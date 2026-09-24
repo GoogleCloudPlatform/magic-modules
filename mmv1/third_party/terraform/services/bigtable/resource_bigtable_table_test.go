@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/services/bigtable"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
@@ -781,6 +782,140 @@ func TestAccBigtableTable_familyUpdate(t *testing.T) {
 	})
 }
 
+func TestAccBigtableTable_tieredStorageConfig(t *testing.T) {
+	acctest.SkipIfVcr(t)
+	t.Parallel()
+
+	instanceName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
+	tableName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
+	family := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBigtableTableDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				// Creating a table with 30 days tiered storage config
+				Config: testAccBigtableTable_tieredStorageConfig(map[string]any{
+					"instance_name":         instanceName,
+					"table_name":            tableName,
+					"family":                family,
+					"include_if_older_than": "720h",
+					"ignore_warnings":       false,
+				}),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_bigtable_table.table", "tiered_storage_config.0.infrequent_access.0.include_if_older_than", "720h0m0s"),
+				),
+			},
+			{
+				ResourceName:            "google_bigtable_table.table",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"ignore_warnings"}, // ignore_warnings is a request-only flag that the API does not return
+			},
+			{
+				// Update to 60 days and toggle ignore_warnings in place
+				Config: testAccBigtableTable_tieredStorageConfig(map[string]any{
+					"instance_name":         instanceName,
+					"table_name":            tableName,
+					"family":                family,
+					"include_if_older_than": "1440h",
+					"ignore_warnings":       true,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bigtable_table.table", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_bigtable_table.table", "tiered_storage_config.0.infrequent_access.0.include_if_older_than", "1440h0m0s"),
+				),
+			},
+			{
+				ResourceName:            "google_bigtable_table.table",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"ignore_warnings"}, // ignore_warnings is a request-only flag that the API does not return
+			},
+			{
+				// Removing the tiered storage config and unsetting ignore_warnings in place
+				Config: testAccBigtableTable_family(instanceName, tableName, family),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bigtable_table.table", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckNoResourceAttr("google_bigtable_table.table", "tiered_storage_config.#"),
+				),
+			},
+			{
+				ResourceName:            "google_bigtable_table.table",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"ignore_warnings"}, // ignore_warnings is a request-only flag that the API does not return
+			},
+		},
+	})
+}
+
+func TestAccBigtableTable_tieredStorageConfigIgnoreWarnings(t *testing.T) {
+	acctest.SkipIfVcr(t)
+	t.Parallel()
+
+	instanceName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
+	tableName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
+	family := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBigtableTableDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				// Creating a table without a tiered storage config
+				Config: testAccBigtableTable_family(instanceName, tableName, family),
+			},
+			{
+				// Enabling tiered storage on the existing table without ignore_warnings is rejected
+				Config: testAccBigtableTable_tieredStorageConfig(map[string]any{
+					"instance_name":         instanceName,
+					"table_name":            tableName,
+					"family":                family,
+					"include_if_older_than": "720h",
+					"ignore_warnings":       nil,
+				}),
+				ExpectError: regexp.MustCompile(regexp.QuoteMeta("Enabling tiered storage on an existing table can increase read latency if appropriate time range filters are missing (https://docs.cloud.google.com/bigtable/docs/tiered-storage#filter-time-range). To proceed, resend the request with ignore_warnings = true.")),
+			},
+			{
+				// Enabling tiered storage with ignore_warnings = true updates the table in place
+				Config: testAccBigtableTable_tieredStorageConfig(map[string]any{
+					"instance_name":         instanceName,
+					"table_name":            tableName,
+					"family":                family,
+					"include_if_older_than": "720h",
+					"ignore_warnings":       true,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bigtable_table.table", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_bigtable_table.table", "tiered_storage_config.0.infrequent_access.0.include_if_older_than", "720h0m0s"),
+				),
+			},
+			{
+				ResourceName:            "google_bigtable_table.table",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"ignore_warnings"}, // ignore_warnings is a request-only flag that the API does not return
+			},
+		},
+	})
+}
+
 func testAccCheckBigtableTableDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
 		var ctx = context.Background()
@@ -1369,4 +1504,37 @@ resource "google_bigtable_instance" "instance" {
   deletion_protection = false
 }
 `, instanceName, instanceName)
+}
+
+func testAccBigtableTable_tieredStorageConfig(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_bigtable_instance" "instance" {
+  name = "%{instance_name}"
+
+  cluster {
+    cluster_id = "%{instance_name}"
+    zone       = "us-central1-b"
+  }
+
+  instance_type       = "DEVELOPMENT"
+  deletion_protection = false
+}
+
+resource "google_bigtable_table" "table" {
+  name          = "%{table_name}"
+  instance_name = google_bigtable_instance.instance.name
+
+  column_family {
+    family = "%{family}"
+  }
+
+  tiered_storage_config {
+    infrequent_access {
+      include_if_older_than = "%{include_if_older_than}"
+    }
+  }
+
+  ignore_warnings = %{ignore_warnings}
+}
+`, context)
 }
