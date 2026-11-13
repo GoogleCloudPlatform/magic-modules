@@ -1,0 +1,11 @@
+resource "google_agent_registry_skill" "{{.PrimaryResourceId}}" {
+  location     = "global"
+  skill_id     = "{{index $.ResourceIdVars "skill_id"}}"
+  display_name = "Updated Test Skill"
+  description  = "A test skill"
+  target_state = "TARGET_STATE_DISABLED"
+  type         = "SIMPLE"
+  scanning_config {
+    policy = "ENABLED_NONBLOCKING"
+  }
+}
