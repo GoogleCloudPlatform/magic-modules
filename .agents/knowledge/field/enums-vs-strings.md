@@ -26,5 +26,6 @@ Trade-off: `Enum` (or handwritten `validation.StringInSlice`) gives plan-time va
 ```
 
 Rules:
-- For `Enum`: omit `*_UNSPECIFIED`; custom `validation` overrides the default enum check.
+- For `Enum`: omit `*_UNSPECIFIED` (likewise on handwritten `Optional: true, Computed: true` `TypeString` fields using `validation.StringInSlice` without diff suppression, unless the API persists it as a distinct user-settable value); custom `validation` overrides the default enum check.
+- For `Enum` (or `Array` of `Enum`): do not manually write `Possible values:` in `description:` — Magic Modules appends `enum_values` automatically to schema and website docs.
 - For `String`: list values and link API docs in `description`.
