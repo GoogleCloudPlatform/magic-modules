@@ -1854,6 +1854,8 @@ func resourceComputeInstanceTemplateCreate(d *schema.ResourceData, meta interfac
 		PrivateIpv6GoogleAccess:    d.Get("private_ipv6_google_access").(string),
 	}
 	if wic := expandWorkloadIdentityConfig(d); wic != nil {
+		// Unpacking into typed compute.WorkloadIdentityConfig drops explicit false via omitempty
+		// unless ForceSendFields is set (unlike region_instance_template, which sends the raw map).
 		wicTyped := &compute.WorkloadIdentityConfig{}
 		if v, ok := wic["identity"].(string); ok {
 			wicTyped.Identity = v
