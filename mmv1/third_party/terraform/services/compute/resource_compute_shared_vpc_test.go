@@ -53,6 +53,12 @@ func TestAccComputeSharedVpc_basic(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckComputeSharedVpcHostProject(t, hostProject, true),
 					testAccCheckComputeSharedVpcServiceProject(t, hostProject, serviceProject, true),
+					// The google_compute_shared_vpc_service_projects data source is checked here, so its test creates no projects of its own.
+					resource.TestCheckResourceAttr("data.google_compute_shared_vpc_service_projects.attached", "id", "projects/"+hostProject+"/getXpnResources"),
+					// This test creates the host project, so the service project is its only attachment.
+					resource.TestCheckResourceAttr("data.google_compute_shared_vpc_service_projects.attached", "service_projects.#", "1"),
+					resource.TestCheckResourceAttr("data.google_compute_shared_vpc_service_projects.attached", "service_projects.0.id", serviceProject),
+					resource.TestCheckResourceAttr("data.google_compute_shared_vpc_service_projects.attached", "service_projects.0.type", "PROJECT"),
 				),
 			},
 			// Test import.
@@ -178,6 +184,10 @@ resource "google_compute_shared_vpc_service_project" "service" {
   depends_on = [
     google_compute_shared_vpc_host_project.host,
   ]
+}
+
+data "google_compute_shared_vpc_service_projects" "attached" {
+  host_project = google_compute_shared_vpc_service_project.service.host_project
 }
 `, hostProject, hostProject, org, billing, serviceProject, serviceProject, org, billing)
 }
