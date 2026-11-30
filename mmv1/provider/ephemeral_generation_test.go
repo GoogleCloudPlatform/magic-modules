@@ -42,17 +42,18 @@ func TestEphemeralArtifactGeneration(t *testing.T) {
 			generator := NewTerraform(r.ProductMetadata, version, time.Now(), os.DirFS(".."))
 			r.ImportPath = ImportPathFromVersion(version)
 			for _, mode := range []struct {
-				name string
-				code bool
+				name       string
+				code, docs bool
 			}{
-				{"code", true}, {"disabled", false},
+				{"code", true, false}, {"docs", false, true}, {"both", true, true},
 			} {
 				t.Run(mode.name, func(t *testing.T) {
 					out := t.TempDir()
 					td := NewTemplateData(out, version, os.DirFS(".."))
-					generator.GenerateEphemeralResource(*r, *td, out, mode.code)
+					generator.GenerateEphemeralResource(*r, *td, out, mode.code, mode.docs)
 					testPath := filepath.Join(out, generator.FolderName(), "services/testproduct", "ephemeral_"+generator.ResourceGoFilename(*r)+"_generated_test.go")
-					for path, expected := range map[string]bool{testPath: mode.code} {
+					docPath := filepath.Join(out, "website/docs/ephemeral-resources", generator.FullResourceName(*r)+".html.markdown")
+					for path, expected := range map[string]bool{testPath: mode.code, docPath: mode.docs} {
 						b, err := os.ReadFile(path)
 						if !expected {
 							if !os.IsNotExist(err) {
@@ -76,20 +77,36 @@ func TestEphemeralArtifactGeneration(t *testing.T) {
 									t.Fatalf("missing %q in test", want)
 								}
 							}
+						} else {
+							arguments := strings.Split(strings.Split(text, "## Argument Reference")[1], "## Attributes Reference")[0]
+							if !strings.Contains(arguments, "`name` - (Required)") || strings.Contains(arguments, "edition_config") {
+								t.Fatal("documentation uses incorrect ephemeral input roles")
+							}
+							for _, want := range []string{"## Attributes Reference", "`edition_config`", "effective_intelligence_config.inner.inner_value", "Terraform 1.10 or later", "Terraform 1.11 or later"} {
+								if !strings.Contains(text, want) {
+									t.Fatalf("documentation missing %q", want)
+								}
+							}
+							if strings.Contains(text, "### beta") != (version == "beta") {
+								t.Fatal("incorrect documentation example filtering")
+							}
 						}
 					}
 				})
 			}
 			r.Ephemeral.ExcludeTest = true
 			outExcluded := t.TempDir()
-			generator.GenerateEphemeralResource(*r, *NewTemplateData(outExcluded, version, os.DirFS("..")), outExcluded, true)
+			generator.GenerateEphemeralResource(*r, *NewTemplateData(outExcluded, version, os.DirFS("..")), outExcluded, true, true)
 			matches, err := filepath.Glob(filepath.Join(outExcluded, generator.FolderName(), "services/testproduct/*_test.go"))
 			if err != nil || len(matches) != 0 {
 				t.Fatal("exclude_test emitted acceptance tests")
 			}
+			if _, err := os.Stat(filepath.Join(outExcluded, "website/docs/ephemeral-resources", generator.FullResourceName(*r)+".html.markdown")); err != nil {
+				t.Fatal("exclude_test must not suppress documentation")
+			}
 			r.Ephemeral.Generate = false
 			out := t.TempDir()
-			generator.GenerateEphemeralResource(*r, *NewTemplateData(out, version, os.DirFS("..")), out, true)
+			generator.GenerateEphemeralResource(*r, *NewTemplateData(out, version, os.DirFS("..")), out, true, true)
 			entries, err := os.ReadDir(out)
 			if err != nil || len(entries) != 0 {
 				t.Fatal("disabled generation emitted artifacts")
@@ -127,7 +144,9 @@ ephemeral "google_test_product_test_resource" "test" { name = google_compute_net
 	})
 	td := NewTemplateData(t.TempDir(), "ga", os.DirFS(".."))
 	testPath := filepath.Join(td.OutputFolder, "ephemeral_test.go")
+	docPath := filepath.Join(td.OutputFolder, "ephemeral.md")
 	td.GenerateEphemeralResourceTestFile(testPath, *r)
+	td.GenerateEphemeralResourceDocumentationFile(docPath, *r)
 	b, err := os.ReadFile(testPath)
 	if err != nil {
 		t.Fatal(err)
@@ -144,5 +163,45 @@ ephemeral "google_test_product_test_resource" "test" { name = google_compute_net
 	steps := r.Ephemeral.Samples[0].Steps
 	if steps[0].TestContextVars["network"] != steps[1].TestContextVars["network"] {
 		t.Fatal("fixture names must remain stable across setup and read")
+	}
+	doc, err := os.ReadFile(docPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(doc), `resource "google_compute_network"`) != 1 || !strings.Contains(string(doc), `ephemeral "google_test_product_test_resource"`) {
+		t.Fatal("documentation must show only selected complete examples")
+	}
+}
+
+func TestEphemeralActionDocumentation(t *testing.T) {
+	r, _ := newEphemeralTestResource()
+	r.ExcludeRead = true
+	r.CreateUrl = "projects/{{project}}/things:run"
+	r.Properties = []*api.Type{
+		{Name: "project", Type: "String", Required: true},
+		{Name: "options", Type: "NestedObject", Required: true, Properties: []*api.Type{{Name: "audience", Type: "String", Required: true, Sensitive: true}}},
+		{Name: "result", Type: "String", Output: true, Sensitive: true},
+	}
+	r.SetDefault(r.ProductMetadata)
+	r.TargetVersionName = "ga"
+	r.Ephemeral = &resource.Ephemeral{Generate: true, Samples: []*resource.Sample{{
+		Name: "action", PrimaryResourceId: "test", Steps: []*resource.Step{{Name: "action", ConfigPath: "action.tf.tmpl", IncludeStepDoc: true, EphemeralAssertions: map[string]string{"has_value": "true"}}},
+	}}}
+	r.TestSampleSetUp(fstest.MapFS{"action.tf.tmpl": {Data: []byte(`ephemeral "google_test_product_test_resource" "test" { project = "example" options = { audience = "example" } }`)}})
+
+	path := filepath.Join(t.TempDir(), "ephemeral.md")
+	NewTemplateData(filepath.Dir(path), "ga", os.DirFS("..")).GenerateEphemeralResourceDocumentationFile(path, *r)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(b)
+	if strings.Count(text, "`project`") != 1 || !strings.Contains(text, "`project` - (Optional)") {
+		t.Fatal("provider-default project documentation is duplicated or has incorrect requiredness")
+	}
+	for _, want := range []string{"`options` - (Required)", "`options.audience` - (Required)", "This argument is sensitive.", "`result`", "This attribute is sensitive.", "Terraform 1.10 or later", "Terraform 1.11 or later"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("action documentation missing %q", want)
+		}
 	}
 }

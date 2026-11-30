@@ -818,6 +818,22 @@ func (t Type) IsEphemeralInput() bool {
 	return t.IsEphemeralURLInput() || (!t.Output && !t.UrlParamOnly && !t.IgnoreWrite && !t.ClientSide)
 }
 
+func (t Type) IsEphemeralDocumentationInput() bool {
+	r := t.ResourceMetadata
+	if r == nil {
+		return false
+	}
+	if r.ExcludeRead {
+		return t.IsEphemeralInput()
+	}
+	for _, id := range r.ExtractIdentifiers(r.SelfLinkUri()) {
+		if google.Underscore(id) == google.Underscore(t.Name) {
+			return true
+		}
+	}
+	return false
+}
+
 func (t Type) IsEphemeralURLInput() bool {
 	r := t.ResourceMetadata
 	if r == nil || !r.ExcludeRead {

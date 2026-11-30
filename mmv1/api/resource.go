@@ -728,6 +728,9 @@ func (r *Resource) Validate() (es []error) {
 				}
 			}
 		}
+		if !r.hasEphemeralDocumentationExample() {
+			es = append(es, fmt.Errorf("resource %s requires an ephemeral sample step selected for documentation", r.Name))
+		}
 	}
 
 	return es
@@ -2864,6 +2867,21 @@ func (r Resource) EphemeralTestSamples() []*resource.Sample {
 func (r Resource) EphemeralTestDependencies() map[string]string {
 	r.Samples = r.EphemeralTestSamples()
 	return r.TestDependencies()
+}
+
+func (r Resource) EphemeralModelProperties() []*Type {
+	return r.AllUserProperties()
+}
+
+func (r Resource) hasEphemeralDocumentationExample() bool {
+	for _, sample := range r.EphemeralSamples() {
+		for i, step := range sample.TestSteps() {
+			if (i == 0 && !sample.ExcludeBasicDoc) || step.IncludeStepDoc {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (r Resource) ValidateEphemeralShape() (es []error) {
