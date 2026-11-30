@@ -28,14 +28,4 @@ func isVertexAIPublisherModelConfigAlreadyExistsError(err error) bool {
 	}
 	return strings.Contains(gerr.Body, "ALREADY_EXISTS") || strings.Contains(strings.ToLower(gerr.Message), "already exists")
 }
-
-// waitForVertexAIPublisherModelConfigOp polls the SetPublisherModelConfig LRO,
-// or returns nil when a synchronous 409 ALREADY_EXISTS left res nil.
-func waitForVertexAIPublisherModelConfigOp(d *schema.ResourceData, config *transport_tpg.Config, res map[string]interface{}, project, activity, userAgent string, timeout time.Duration) error {
-	if res == nil {
-		return nil
-	}
-	endpointLocation := tpgresource.LocationFromId(d.Id())
-	return VertexAIOperationWaitTime(config, res, project, endpointLocation, activity, userAgent, timeout)
-}
 {{- end }}

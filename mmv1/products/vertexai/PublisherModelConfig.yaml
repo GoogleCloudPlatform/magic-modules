@@ -38,25 +38,24 @@ id_format: projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/mo
 import_format:
   - projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/models/{{model}}
 mutex: projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/models/{{model}}
-# SetPublisherModelConfig returns an LRO when mutating configuration, or a
-# synchronous 409 ALREADY_EXISTS error without an LRO when the target
-# configuration already matches. Operation polling is handled conditionally in
-# post_create, post_update, and post_delete while 409 ALREADY_EXISTS is ignored
-# in post_create_failure, post_update_failure, and post_delete_failure.
+async:
+  type: OpAsync
+  operation:
+    base_url: '{{op_id}}'
+  actions: [create, update, delete]
+# SetPublisherModelConfig returns a synchronous 409 ALREADY_EXISTS error, with
+# no operation, when the configuration already matches the request. The
+# post_*_request_failure hooks ignore that error.
 custom_code:
   encoder: templates/terraform/encoders/vertex_ai_publisher_model_config.go.tmpl
-  decoder: templates/terraform/decoders/vertex_ai_publisher_model_config.go.tmpl
   constants: templates/terraform/constants/vertex_ai_publisher_model_config.go.tmpl
   pre_create: templates/terraform/pre_create/vertex_ai_publisher_model_config.go.tmpl
-  post_create: templates/terraform/post_create/vertex_ai_publisher_model_config.go.tmpl
-  post_create_failure: templates/terraform/post_create_failure/vertex_ai_publisher_model_config.go.tmpl
+  post_create_request_failure: templates/terraform/post_create_request_failure/vertex_ai_publisher_model_config.go.tmpl
   pre_read: templates/terraform/pre_create/vertex_ai_publisher_model_config.go.tmpl
   pre_update: templates/terraform/pre_create/vertex_ai_publisher_model_config.go.tmpl
-  post_update: templates/terraform/post_update/vertex_ai_publisher_model_config.go.tmpl
-  post_update_failure: templates/terraform/post_create_failure/vertex_ai_publisher_model_config.go.tmpl
+  post_update_request_failure: templates/terraform/post_create_request_failure/vertex_ai_publisher_model_config.go.tmpl
   pre_delete: templates/terraform/pre_delete/vertex_ai_publisher_model_config.go.tmpl
-  post_delete: templates/terraform/post_delete/vertex_ai_publisher_model_config.go.tmpl
-  post_delete_failure: templates/terraform/post_create_failure/vertex_ai_publisher_model_config.go.tmpl
+  post_delete_request_failure: templates/terraform/post_create_request_failure/vertex_ai_publisher_model_config.go.tmpl
   test_check_destroy: templates/terraform/custom_check_destroy/vertex_ai_publisher_model_config.go.tmpl
 samples:
   - name: vertex_ai_publisher_model_config_basic
@@ -91,10 +90,10 @@ samples:
           dataset_id: publisher_model_logs
   - name: vertex_ai_publisher_model_config_data_sharing
     primary_resource_id: config
-    skip_test: Requires an organization without third-party model provider data-sharing restrictions
+    # Test organizations block data sharing with third-party model providers.
+    exclude_test: true
     steps:
       - name: vertex_ai_publisher_model_config_data_sharing
-      - name: vertex_ai_publisher_model_config_data_sharing_update
   - name: vertex_ai_publisher_model_config_singleton_lifecycle
     primary_resource_id: tf_test_first
     exclude_basic_doc: true
@@ -206,6 +205,7 @@ properties:
     type: NestedObject
     description: Configuration for Claude-specific features on Anthropic publisher models.
     allow_empty_object: true
+    send_empty_value: true
     at_least_one_of:
       - inference_event_logging_config
       - logging_config
