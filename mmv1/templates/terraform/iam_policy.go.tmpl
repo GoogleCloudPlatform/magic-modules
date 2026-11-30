@@ -283,6 +283,9 @@ func (u *{{ $.ResourceName }}IamUpdater) GetResourceIamPolicy() (*cloudresourcem
 {{- if $.ErrorAbortPredicates }}
 		ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{ join $.ErrorAbortPredicates "," }} },
 {{- end }}
+{{- if $.ApiVersion }}
+		ApiVersion: "{{ $.ApiVersion }}",
+{{- end }}
 	})
 	if err != nil {
 		return nil, fmt.Errorf("Error retrieving IAM policy for %s: %w", u.DescribeResource(), err)
@@ -350,6 +353,9 @@ func (u *{{ $.ResourceName }}IamUpdater) SetResourceIamPolicy(policy *cloudresou
 {{- end }}
 {{- if $.ErrorAbortPredicates }}
 		ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{ join $.ErrorAbortPredicates "," }} },
+{{- end }}
+{{- if $.ApiVersion }}
+		ApiVersion: "{{ $.ApiVersion }}",
 {{- end }}
 	})
 	if err != nil {

@@ -193,11 +193,20 @@ func listAndAction{{ $.ResourceName }}(action sweeper.ResourceAction) error {
 		pageUrl := listUrl
 		for {
 			res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+{{- if $.ApiVersion }}
+				Config:     config,
+				Method:     "GET",
+				Project:    config.Project,
+				RawURL:     pageUrl,
+				UserAgent:  config.UserAgent,
+				ApiVersion: "{{ $.ApiVersion }}",
+{{- else }}
 				Config:    config,
 				Method:    "GET",
 				Project:   config.Project,
 				RawURL:    pageUrl,
 				UserAgent: config.UserAgent,
+{{- end }}
 			})
 			if err != nil {
 				log.Printf("[INFO][SWEEPER_LOG] Error in response from request %s: %s", pageUrl, err)
@@ -512,12 +521,22 @@ func deleteResource{{ $.ResourceName }}(config *transport_tpg.Config, d *tpgreso
 
 		// Send the update request using the resource's update verb
 		res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+{{- if $.ApiVersion }}
+			Config:     config,
+			Method:     "{{ $.UpdateVerb }}",
+			Project:    config.Project,
+			RawURL:     updateURL,
+			UserAgent:  config.UserAgent,
+			Body:       updateObj,
+			ApiVersion: "{{ $.ApiVersion }}",
+{{- else }}
 			Config:    config,
 			Method:    "{{ $.UpdateVerb }}",
 			Project:   config.Project,
 			RawURL:    updateURL,
 			UserAgent: config.UserAgent,
 			Body:      updateObj,
+{{- end }}
 		})
 
 		if err != nil {
@@ -573,11 +592,20 @@ func deleteResource{{ $.ResourceName }}(config *transport_tpg.Config, d *tpgreso
 	// Don't wait on operations as we may have a lot to delete
 	_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 	{{- end }}
+{{- if $.ApiVersion }}
+		Config:     config,
+		Method:     "DELETE",
+		Project:    config.Project,
+		RawURL:     url,
+		UserAgent:  config.UserAgent,
+		ApiVersion: "{{ $.ApiVersion }}",
+{{- else }}
 		Config:    config,
 		Method:    "DELETE",
 		Project:   config.Project,
 		RawURL:    url,
 		UserAgent: config.UserAgent,
+{{- end }}
 	})
 	if err != nil {
 		log.Printf("[INFO][SWEEPER_LOG] Error deleting for url %s : %s", url, err)

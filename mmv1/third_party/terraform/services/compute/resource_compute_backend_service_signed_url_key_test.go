@@ -100,10 +100,11 @@ func checkComputeBackendServiceSignedUrlKeyExists(t *testing.T, s *terraform.Sta
 		}
 
 		res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			RawURL:    url,
-			UserAgent: config.UserAgent,
+			Config:     config,
+			Method:     "GET",
+			RawURL:     url,
+			UserAgent:  config.UserAgent,
+			ApiVersion: "2026-11-01",
 		})
 		if err != nil {
 			return false, err

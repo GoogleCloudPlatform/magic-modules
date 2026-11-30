@@ -30,10 +30,12 @@ go_test(
         "template_data_test.go",
         "terraform_tgc_next_test.go",
     ],
+    data = ["//mmv1/templates:templates"],
     embed = [":provider"],
     deps = [
         "//mmv1/api",
         "//mmv1/api/product",
+        "//mmv1/api/resource",
         "//mmv1/google",
     ],
 )

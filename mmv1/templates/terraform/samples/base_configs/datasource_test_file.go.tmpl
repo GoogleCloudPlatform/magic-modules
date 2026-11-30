@@ -50,6 +50,10 @@ func TestAccDataSource{{ $.Res.ResourceName }}_basic(t *testing.T) {
 	{{- end }}
 		"random_suffix": randomSuffix,
 	}
+	{{- if $.Res.ApiVersion }}
+
+	acctest.AssertRequestApiVersion(t, "{{ $.Res.BaseUrl }}", "{{ $.Res.ApiVersion }}")
+	{{- end }}
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },

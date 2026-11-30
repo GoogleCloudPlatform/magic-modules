@@ -21,6 +21,8 @@ references:
     Using Signed URLs: https://cloud.google.com/cdn/docs/using-signed-urls/
   api: https://cloud.google.com/compute/docs/reference/rest/v1/backendServices
 base_url: projects/{{project}}/global/backendServices/{{backend_service}}
+api_version:
+  ga: '2026-11-01'
 immutable: true
 generate_list_resource: true
 self_link: projects/{{project}}/global/backendServices/{{backend_service}}
