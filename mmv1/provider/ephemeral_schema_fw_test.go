@@ -137,6 +137,45 @@ func TestGenerateEphemeralResourceFile(t *testing.T) {
 	}
 }
 
+func TestGenerateActionEphemeralResourceFile(t *testing.T) {
+	res, _ := newEphemeralTestResource()
+	res.Name = "TestAction"
+	res.ExcludeRead = true
+	res.CreateVerb = "POST"
+	res.CreateUrl = "projects/{{action_id}}/locations/global:testAction"
+	res.Properties[0].Name = "actionId"
+	res.Properties[0].ApiName = "actionId"
+	out := t.TempDir()
+	filePath := filepath.Join(out, "ephemeral_test_action.go")
+	NewTemplateData(out, "ga", os.DirFS("..")).GenerateEphemeralResourceFile(filePath, *res)
+
+	generated, err := os.ReadFile(filePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parser.ParseFile(token.NewFileSet(), filePath, generated, parser.AllErrors); err != nil {
+		t.Fatalf("generated action ephemeral resource is invalid Go: %v\n%s", err, generated)
+	}
+	text := string(generated)
+	for _, want := range []string{
+		`Method:    "POST"`,
+		`projects/%s/locations/global:testAction`,
+		`ActionId`,
+		`types.String`,
+		`tfsdk:"action_id"`,
+		`Error executing TestAction`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("generated action ephemeral resource missing %q\n%s", want, text)
+		}
+	}
+	for _, unwanted := range []string{"SettableProperties", `Method:    "GET"`, "Body:"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("generated action unexpectedly contains %q", unwanted)
+		}
+	}
+}
+
 // Parses the given wrapper template alongside schema_property_ephemeral_fw.go.tmpl.
 // Parses/executes directly via text/template rather than TemplateData.GenerateFile,
 // because GenerateFile calls glog.Exit (fatal, kills the whole test binary) on
@@ -298,7 +337,6 @@ func TestValidateGetEphemeralResource(t *testing.T) {
 		want   string
 	}{
 		{name: "supported"},
-		{name: "create only", mutate: func(r *api.Resource) { r.ExcludeRead = true }, want: "action-based"},
 		{name: "non GET read", mutate: func(r *api.Resource) { r.ReadVerb = "POST" }, want: "GET is required"},
 		{name: "nested query", mutate: func(r *api.Resource) { r.NestedQuery = &resource.NestedQuery{} }, want: "nested_query"},
 		{name: "read query parameters", mutate: func(r *api.Resource) { r.ReadQueryParams = "view=FULL" }, want: "read_query_params"},
@@ -316,6 +354,58 @@ func TestValidateGetEphemeralResource(t *testing.T) {
 				tc.mutate(&r)
 			}
 			err := validateGetEphemeralResource(r)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want error containing %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestValidateActionEphemeralResource(t *testing.T) {
+	base := func() api.Resource {
+		res, _ := newEphemeralTestResource()
+		res.ExcludeRead = true
+		res.CreateUrl = "projects/{{name}}/locations/global:testAction"
+		res.CreateVerb = "POST"
+		for _, property := range res.Properties[1:] {
+			property.Output = true
+			property.DefaultFromApi = false
+		}
+		return *res
+	}
+
+	cases := []struct {
+		name   string
+		mutate func(*api.Resource)
+		want   string
+	}{
+		{name: "supported"},
+		{name: "missing create URL", mutate: func(r *api.Resource) { r.CreateUrl = "" }, want: "create_url"},
+		{name: "async", mutate: func(r *api.Resource) { r.AutogenAsync = true }, want: "asynchronous"},
+		{name: "configured async", mutate: func(r *api.Resource) { r.Async = &api.Async{Actions: []string{"create"}} }, want: "asynchronous"},
+		{name: "inherited async", mutate: func(r *api.Resource) { r.ProductMetadata.Async = &api.Async{Actions: []string{"create"}} }, want: "asynchronous"},
+		{name: "custom create", mutate: func(r *api.Resource) { r.CustomCode.CustomCreate = "create.tmpl" }, want: "custom create code"},
+		{name: "custom encoder", mutate: func(r *api.Resource) { r.CustomCode.Encoder = "encoder.tmpl" }, want: "custom create code"},
+		{name: "custom decoder", mutate: func(r *api.Resource) { r.CustomCode.Decoder = "decoder.tmpl" }, want: "custom create code"},
+		{name: "body input", mutate: func(r *api.Resource) { r.Properties[1].Output = false; r.Properties[1].Required = true }, want: "request body input"},
+		{name: "labels body input", mutate: func(r *api.Resource) { r.Properties[1].Type = "KeyValueLabels"; r.Properties[1].Output = false }, want: "request body input"},
+		{name: "escaped URL", mutate: func(r *api.Resource) { r.CreateUrl = "projects/{{%name}}:testAction" }, want: "escaped URL"},
+		{name: "flatten object", mutate: func(r *api.Resource) { r.Properties[0].FlattenObject = true }, want: "flatten_object"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := base()
+			if tc.mutate != nil {
+				tc.mutate(&r)
+			}
+			err := validateEphemeralResource(r)
 			if tc.want == "" {
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)

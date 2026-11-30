@@ -364,7 +364,7 @@ func (t *Terraform) GenerateEphemeralResource(object api.Resource, templateData 
 	if !generateCode || !object.ShouldGenerateEphemeralResource() {
 		return
 	}
-	if err := validateGetEphemeralResource(object); err != nil {
+	if err := validateEphemeralResource(object); err != nil {
 		log.Fatalf("cannot generate ephemeral resource %q: %v", object.Name, err)
 	}
 
@@ -373,10 +373,14 @@ func (t *Terraform) GenerateEphemeralResource(object api.Resource, templateData 
 	templateData.GenerateEphemeralResourceFile(targetFilePath, object)
 }
 
-func validateGetEphemeralResource(object api.Resource) error {
+func validateEphemeralResource(object api.Resource) error {
 	if object.ExcludeRead {
-		return fmt.Errorf("create-only resources require action-based ephemeral generation")
+		return validateActionEphemeralResource(object)
 	}
+	return validateGetEphemeralResource(object)
+}
+
+func validateGetEphemeralResource(object api.Resource) error {
 	if object.ReadVerb != "GET" {
 		return fmt.Errorf("read_verb %q is unsupported; GET is required", object.ReadVerb)
 	}
@@ -389,7 +393,31 @@ func validateGetEphemeralResource(object api.Resource) error {
 	if object.CustomCode.Decoder != "" || object.CustomCode.PreRead != "" || object.CustomCode.PostRead != "" {
 		return fmt.Errorf("custom read code is unsupported")
 	}
-	if strings.Contains(object.SelfLinkUri(), "{{%") {
+	return validateEphemeralResponseShape(object, object.SelfLinkUri())
+}
+
+func validateActionEphemeralResource(object api.Resource) error {
+	if object.CreateUrl == "" {
+		return fmt.Errorf("create_url is required for action-based ephemeral generation")
+	}
+	if object.AutogenAsync || (object.GetAsync() != nil && object.GetAsync().Allow("Create")) {
+		return fmt.Errorf("asynchronous actions are unsupported")
+	}
+	if object.CustomCode.CustomCreate != "" || object.CustomCode.Encoder != "" || object.CustomCode.Decoder != "" || object.CustomCode.PreCreate != "" || object.CustomCode.PostCreate != "" || object.CustomCode.PostCreateFailure != "" {
+		return fmt.Errorf("custom create code is unsupported")
+	}
+	identifiers := object.ExtractIdentifiers(object.CreateUri())
+	for _, property := range object.AllUserProperties() {
+		writable := !property.Output && !property.UrlParamOnly && !property.ClientSide
+		if writable && !slices.Contains(identifiers, google.Underscore(property.Name)) {
+			return fmt.Errorf("request body input %q is unsupported", property.Name)
+		}
+	}
+	return validateEphemeralResponseShape(object, object.CreateUri())
+}
+
+func validateEphemeralResponseShape(object api.Resource, requestURI string) error {
+	if strings.Contains(requestURI, "{{%") {
 		return fmt.Errorf("escaped URL identifiers are unsupported")
 	}
 	for _, property := range object.AllNestedProperties(object.AllUserProperties()) {

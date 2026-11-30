@@ -70,7 +70,9 @@ map[string]attr.Type{
 "{{underscore .Name}}": schema.{{.GetFWType}}Attribute{
   {{- end }}
   {{- $isUrlVar := false }}
-  {{- range $id := .ResourceMetadata.ExtractIdentifiers .ResourceMetadata.SelfLinkUri }}
+  {{- $requestURI := .ResourceMetadata.SelfLinkUri }}
+  {{- if .ResourceMetadata.ExcludeRead }}{{- $requestURI = .ResourceMetadata.CreateUri }}{{- end }}
+  {{- range $id := .ResourceMetadata.ExtractIdentifiers $requestURI }}
     {{- if eq (underscore $.Name) $id }}{{- $isUrlVar = true }}{{- end }}
   {{- end }}
   {{- if $isUrlVar }}

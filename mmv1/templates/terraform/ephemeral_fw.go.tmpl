@@ -105,29 +105,31 @@ func (p *googleEphemeral{{$.ResourceName}}) Open(ctx context.Context, req epheme
 
 	config := p.providerConfig
 	userAgent := config.UserAgent
-	{{- range $id := $.ExtractIdentifiers $.SelfLinkUri }}
+	{{- $requestURI := $.SelfLinkUri }}
+	{{- if $.ExcludeRead }}{{- $requestURI = $.CreateUri }}{{- end }}
+	{{- range $id := $.ExtractIdentifiers $requestURI }}
 	{{ template "EphemeralUrlValueFW" (dict "Resource" $ "Identifier" $id) }}
 	{{- end }}
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	requestURL := fmt.Sprintf("%s{{template "EphemeralUrlFormatFW" (dict "Resource" $ "Url" $.SelfLinkUri)}}", transport_tpg.BaseUrl(Product, config){{range $id := $.ExtractIdentifiers $.SelfLinkUri}}, {{template "EphemeralUrlArgFW" $id}}{{end}})
+	requestURL := fmt.Sprintf("%s{{template "EphemeralUrlFormatFW" (dict "Resource" $ "Url" $requestURI)}}", transport_tpg.BaseUrl(Product, config){{range $id := $.ExtractIdentifiers $requestURI}}, {{template "EphemeralUrlArgFW" $id}}{{end}})
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 		Config:    config,
-		Method:    "GET",
+		Method:    "{{if $.ExcludeRead}}{{$.CreateVerb}}{{else}}GET{{end}}",
 		Project:   {{if $.HasProject}}project{{else}}config.Project{{end}},
 		RawURL:    requestURL,
 		UserAgent: userAgent,
 	})
 	if err != nil {
-		resp.Diagnostics.AddError("Error retrieving {{ $.Name }}", err.Error())
+		resp.Diagnostics.AddError("Error {{if $.ExcludeRead}}executing{{else}}retrieving{{end}} {{ $.Name }}", err.Error())
 		return
 	}
 
 {{- range $prop := $.GettableProperties }}
 	{{- $isUrlVar := false }}
-	{{- range $id := $.ExtractIdentifiers $.SelfLinkUri }}
+	{{- range $id := $.ExtractIdentifiers $requestURI }}
 		{{- if eq (underscore $prop.Name) $id }}{{- $isUrlVar = true }}{{- end }}
 	{{- end }}
 	{{- if not $isUrlVar }}
