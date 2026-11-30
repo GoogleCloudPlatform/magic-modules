@@ -123,8 +123,9 @@ func TestAcc{{ $.ResourceName }}ListQuery_generated(t *testing.T) {
 					),
 					listScope.Capture(map[string]string{
 					{{- range $scope := $.ListScopeProperties }}
-						{{- if $scope.Required }}
-							{{- $n := underscore $scope.Name }}
+						{{- $n := underscore $scope.Name }}
+						{{- /* Also capture the optional synthesized `project` so the query targets the project the sample created the resource in, not the provider default. */}}
+						{{- if or $scope.Required (eq $n "project") }}
 						"{{ $n }}": "{{ $sample.ResourceType $.TerraformName }}.{{ $sample.PrimaryResourceId }}",
 						{{- end }}
 					{{- end }}
@@ -151,8 +152,8 @@ func TestAcc{{ $.ResourceName }}ListQuery_generated(t *testing.T) {
 func testAcc{{ $step.TestStepSlug $.ProductMetadata.Name $.Name }}ListQuery(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 {{- range $scope := $.ListScopeProperties }}
-	{{- if $scope.Required }}
-		{{- $n := underscore $scope.Name }}
+	{{- $n := underscore $scope.Name }}
+	{{- if or $scope.Required (eq $n "project") }}
 variable "{{ $n }}" { type = string }
 	{{- end }}
 {{- end }}
@@ -161,8 +162,8 @@ list "{{ $sample.ResourceType $.TerraformName }}" "list_query" {
 	limit = 10000
     config {
 {{- range $scope := $.ListScopeProperties }}
-        {{- if $scope.Required }}
-            {{- $n := underscore $scope.Name }}
+        {{- $n := underscore $scope.Name }}
+        {{- if or $scope.Required (eq $n "project") }}
         {{ $n }} = var.{{ $n }}
         {{- end }}
 {{- end }}
