@@ -45,11 +45,11 @@ Field tests should exist according to the following rules:
 - Every mutable field must have its value altered in an update step.
 - It's preferable for optional fields to be missing in at least one step to ensure that they're truly optional.
 
-Because you're adding fields to an existing resource, try to modify existing tests if possible rather than adding new tests. For MMv1 resources, prefer multi-step MMv1 `samples` (using `vars` with `null` to omit optional fields in a step) over handwritten `*_test.go` files; multi-step samples automatically generate `ResourceActionUpdate` plan checks and import/ResourceIdentity verification. Only add a handwritten test for an MMv1 resource when `samples` cannot express what you need (e.g., custom `CheckFunc`, `PreConfig`, or `ExpectError`).
+Because you're adding fields to an existing resource, try to modify existing tests if possible rather than adding new tests. For MMv1 resources, prefer MMv1 `samples` over handwritten `*_test.go` tests unless `samples` cannot express what you need.
 
 **Test Locations**:
 
-- MMv1 samples (preferred for MMv1 resources): `mmv1/products/<PRODUCT>/<Resource>.yaml` and `mmv1/templates/terraform/samples/services/<PRODUCT>/`
+- MMv1 samples (preferred): `mmv1/templates/terraform/samples/services/<PRODUCT>/`
 - Handwritten resources (or MMv1 fallback): `mmv1/third_party/terraform/services/<PRODUCT>/resource_<product>_<resource>_test.go`
 
 ### 4. Run Pre-Gen Checks

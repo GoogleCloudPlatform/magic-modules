@@ -84,7 +84,7 @@ An **acceptance test** verifies that a resource can be created, updated, and des
 
 ### Steps
 
-1. Add an entry to your `RESOURCE_NAME.yaml` file's `samples` list. Each sample can contain multiple steps. The first step will generate a `create` test, and any subsequent steps will generate `update` tests (automatically adding `plancheck.ExpectResourceAction(..., plancheck.ResourceActionUpdate)` on every step after the first, plus `ImportStateVerify` and `ImportBlockWithResourceIdentity` on every step). Prefer multi-step `samples` over handwritten tests for MMv1 resources unless you need custom `CheckFunc`, `PreConfig`, or `ExpectError` assertions. For a comprehensive reference, see [MMv1 sample reference ↗]({{< ref "/reference/sample" >}}).
+1. Add an entry to your `RESOURCE_NAME.yaml` file's `samples` list. Each sample can contain multiple steps: the first step generates a `create` test, and subsequent steps generate in-place `update` tests (with `ResourceActionUpdate` plan checks and import/ResourceIdentity checks automatically). Prefer `samples` over handwritten tests for MMv1 resources. For a comprehensive reference, see [MMv1 sample reference ↗]({{< ref "/reference/sample" >}}).
 
    When defining variables for your steps, follow these guidelines:
    - **Use `resource_id_vars` for resource identifiers** (like names or IDs) that need to be unique. Values automatically receive a `tf-test` prefix and random suffix, unless they contain an underscore `_`, in which case they receive a `tf_test` prefix and random suffix. If a resource name doesn't support hyphens `-` or underscores `_`, use `test_vars_overrides` instead. For non-identifier variables, use `vars`.
