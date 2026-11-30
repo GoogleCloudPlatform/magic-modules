@@ -11,6 +11,7 @@ import (
 
 func TestAccComputeRegionNetworkFirewallPolicy_RegionalHandWritten(t *testing.T) {
 	t.Parallel()
+	acctest.AssertRequestApiVersion(t, "projects/{{project}}/regions/{{region}}/firewallPolicies", "2026-11-01")
 
 	context := map[string]interface{}{
 		"project_name":  envvar.GetTestProjectFromEnv(),
@@ -25,6 +26,9 @@ func TestAccComputeRegionNetworkFirewallPolicy_RegionalHandWritten(t *testing.T)
 		Steps: []resource.TestStep{
 			{
 				Config: testAccComputeRegionNetworkFirewallPolicy_RegionalHandWritten(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_compute_region_network_firewall_policy.primary", "policy_source", "USER_DEFINED"),
+				),
 			},
 			{
 				ResourceName:      "google_compute_region_network_firewall_policy.primary",
@@ -33,6 +37,9 @@ func TestAccComputeRegionNetworkFirewallPolicy_RegionalHandWritten(t *testing.T)
 			},
 			{
 				Config: testAccComputeRegionNetworkFirewallPolicy_RegionalHandWrittenUpdate0(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_compute_region_network_firewall_policy.primary", "policy_source", "USER_DEFINED"),
+				),
 			},
 			{
 				ResourceName:      "google_compute_region_network_firewall_policy.primary",
@@ -45,6 +52,7 @@ func TestAccComputeRegionNetworkFirewallPolicy_RegionalHandWritten(t *testing.T)
 
 func TestAccComputeRegionNetworkFirewallPolicy_LongForm(t *testing.T) {
 	t.Parallel()
+	acctest.AssertRequestApiVersion(t, "projects/{{project}}/regions/{{region}}/firewallPolicies", "2026-11-01")
 
 	context := map[string]interface{}{
 		"project_name":  envvar.GetTestProjectFromEnv(),
@@ -59,6 +67,9 @@ func TestAccComputeRegionNetworkFirewallPolicy_LongForm(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccComputeRegionNetworkFirewallPolicy_LongForm(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_compute_region_network_firewall_policy.primary", "policy_source", "USER_DEFINED"),
+				),
 			},
 			{
 				ResourceName:      "google_compute_region_network_firewall_policy.primary",
@@ -77,6 +88,7 @@ resource "google_compute_region_network_firewall_policy" "primary" {
   name = "tf-test-policy%{random_suffix}"
   project = "%{project_name}"
   description = "Sample regional network firewall policy"
+  policy_source = "USER_DEFINED"
   region = "%{region}"
 }
 `, context)
@@ -88,6 +100,7 @@ resource "google_compute_region_network_firewall_policy" "primary" {
   name = "tf-test-policy%{random_suffix}"
   project = "%{project_name}"
   description = "Updated regional network firewall policy"
+  policy_source = "USER_DEFINED"
   region = "%{region}"
 }
 `, context)
