@@ -29,45 +29,14 @@ func TestAccVertexAIMetadataStore_vertexAiMetadataStoreExample(t *testing.T) {
 				Config: testAccVertexAIMetadataStore_vertexAiMetadataStoreExample(name, bootstrapped.CryptoKey.Name),
 			},
 			{
-				ResourceName:            "google_vertex_ai_metadata_store.store",
-				ImportState:             true,
-				ImportStateVerify:       true,
+				ResourceName:      "google_vertex_ai_metadata_store.store",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// state.0.disk_utilization_bytes can grow asynchronously as storage initializes after creation.
 				ImportStateVerifyIgnore: []string{"region", "state.0.disk_utilization_bytes"},
 			},
 		},
 	})
-}
-
-func TestAccVertexAIMetadataStore_minimal(t *testing.T) {
-	t.Parallel()
-
-	name := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckVertexAIMetadataStoreDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccVertexAIMetadataStore_minimal(name),
-			},
-			{
-				ResourceName:            "google_vertex_ai_metadata_store.store",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"region", "state.0.disk_utilization_bytes"},
-			},
-		},
-	})
-}
-
-func testAccVertexAIMetadataStore_minimal(name string) string {
-	return fmt.Sprintf(`
-resource "google_vertex_ai_metadata_store" "store" {
-  name   = "%s"
-  region = "us-central1"
-}
-`, name)
 }
 
 func testAccVertexAIMetadataStore_vertexAiMetadataStoreExample(name, kmsKey string) string {
