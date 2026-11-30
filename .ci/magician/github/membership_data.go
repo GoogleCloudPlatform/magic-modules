@@ -145,7 +145,7 @@ var (
 			vacations: []Vacation{
 				{
 					startDate: newDate(2026, 9, 14),
-					endDate:   newDate(2026, 12, 01),
+					endDate:   newDate(2027, 2, 1),
 				},
 			},
 		},
