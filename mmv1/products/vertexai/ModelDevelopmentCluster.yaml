@@ -54,7 +54,10 @@ custom_code:
   constants: templates/terraform/constants/vertex_ai_model_development_cluster.go.tmpl
   decoder: templates/terraform/decoders/vertex_ai_model_development_cluster.go.tmpl
   pre_create: templates/terraform/pre_create/vertex_ai_model_development_cluster.go.tmpl
+  post_create: templates/terraform/post_create/vertex_ai_model_development_cluster.go.tmpl
   pre_update: templates/terraform/pre_update/vertex_ai_model_development_cluster.go.tmpl
+  post_update: templates/terraform/post_update/vertex_ai_model_development_cluster.go.tmpl
+  pre_delete: templates/terraform/pre_delete/vertex_ai_model_development_cluster.go.tmpl
 autogen_status: TW9kZWxEZXZlbG9wbWVudENsdXN0ZXJBdXRvZ2VuVjJBZ2VudA==
 samples:
   - name: vertex_ai_model_development_cluster_basic
