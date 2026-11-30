@@ -17,7 +17,7 @@ import (
 func TestAccVertexAIMetadataStore_vertexAiMetadataStoreExample(t *testing.T) {
 	t.Parallel()
 
-	bootstrapped := kms.BootstrapKMSKeyInLocation(t, "us-east1")
+	bootstrapped := kms.BootstrapKMSKeyInLocation(t, "us-central1")
 	name := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -31,7 +31,6 @@ func TestAccVertexAIMetadataStore_vertexAiMetadataStoreExample(t *testing.T) {
 			{
 				ResourceName:            "google_vertex_ai_metadata_store.store",
 				ImportState:             true,
-				ImportStateIdPrefix:       "us-east1/",
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"region", "state.0.disk_utilization_bytes"},
 			},
@@ -55,7 +54,6 @@ func TestAccVertexAIMetadataStore_minimal(t *testing.T) {
 			{
 				ResourceName:            "google_vertex_ai_metadata_store.store",
 				ImportState:             true,
-				ImportStateIdPrefix:       "us-east1/",
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"region", "state.0.disk_utilization_bytes"},
 			},
@@ -67,7 +65,7 @@ func testAccVertexAIMetadataStore_minimal(name string) string {
 	return fmt.Sprintf(`
 resource "google_vertex_ai_metadata_store" "store" {
   name   = "%s"
-  region = "us-east1"
+  region = "us-central1"
 }
 `, name)
 }
@@ -77,7 +75,7 @@ func testAccVertexAIMetadataStore_vertexAiMetadataStoreExample(name, kmsKey stri
 resource "google_vertex_ai_metadata_store" "store" {
   name          = "%s"
   description   = "Magic"
-  region        = "us-east1"
+  region        = "us-central1"
   encryption_spec {
 	kms_key_name = "%s"
   }
