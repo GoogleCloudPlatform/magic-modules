@@ -705,6 +705,30 @@ func (r *Resource) Validate() (es []error) {
 	for _, sample := range r.Samples {
 		es = append(es, sample.Validate(r.Name)...)
 	}
+	if r.ShouldGenerateEphemeralResource() {
+		if !r.Ephemeral.ExcludeTest && len(r.Ephemeral.Samples) == 0 {
+			es = append(es, fmt.Errorf("resource %s requires ephemeral_experimental.samples when ephemeral tests are enabled", r.Name))
+		}
+		for _, sample := range r.Ephemeral.Samples {
+			es = append(es, sample.Validate(r.Name)...)
+			es = append(es, sample.ValidateMinVersions(r.Name)...)
+			if len(sample.Steps) == 0 {
+				es = append(es, fmt.Errorf("ephemeral sample %s in resource %s requires at least one step", sample.Name, r.Name))
+			}
+			if !r.Ephemeral.ExcludeTest && !sample.ExcludeTest {
+				for _, step := range sample.Steps {
+					if len(step.EphemeralAssertions) == 0 {
+						es = append(es, fmt.Errorf("ephemeral sample %s step %s requires ephemeral_assertions", sample.Name, step.Name))
+					}
+					for name, expression := range step.EphemeralAssertions {
+						if strings.TrimSpace(name) == "" || strings.TrimSpace(expression) == "" {
+							es = append(es, fmt.Errorf("ephemeral sample %s step %s requires non-empty assertion names and expressions", sample.Name, step.Name))
+						}
+					}
+				}
+			}
+		}
+	}
 
 	return es
 }
@@ -2408,7 +2432,14 @@ func disambiguateStepSlug(sampleName, stepName string, activeIdx int, seenCamel 
 }
 
 func (r Resource) TestSampleSetUp(sysfs fs.FS) {
-	for _, sample := range r.Samples {
+	r.setUpSamples(sysfs, r.Samples, true)
+	if r.ShouldGenerateEphemeralResource() {
+		r.setUpSamples(sysfs, r.Ephemeral.Samples, false)
+	}
+}
+
+func (r Resource) setUpSamples(sysfs fs.FS, samples []*resource.Sample, includeIam bool) {
+	for _, sample := range samples {
 		sample.TargetVersionName = r.TargetVersionName
 		if len(sample.Steps) == 0 {
 			sample.Steps = []*resource.Step{{}}
@@ -2421,7 +2452,7 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 	}
 	var firstStep *resource.Step
 	var iamSampleBody string
-	if r.IamPolicy != nil && !r.IamPolicy.Exclude && r.IamPolicy.SampleConfigBody != "" {
+	if includeIam && r.IamPolicy != nil && !r.IamPolicy.Exclude && r.IamPolicy.SampleConfigBody != "" {
 		if b, err := fs.ReadFile(sysfs, r.IamPolicy.SampleConfigBody); err == nil {
 			firstStep = r.FirstTestConfig().Step
 			iamSampleBody = string(b)
@@ -2430,7 +2461,7 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 	seenHCLByCamelSlug := make(map[string]string)
 	slugByBaseAndHCL := make(map[string]string)
 	packageName := filepath.Base(filepath.Dir(r.SourceYamlFile))
-	for _, sample := range r.Samples {
+	for _, sample := range samples {
 		sample.NewConfigFuncs = nil
 		if sample.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, sample.MinVersion) {
 			continue
@@ -2813,6 +2844,26 @@ func (r *Resource) ShouldGenerateEphemeralResource() bool {
 
 func (r *Resource) ShouldGenerateEphemeralResourceTests() bool {
 	return r.ShouldGenerateEphemeralResource() && !r.Ephemeral.ExcludeTest
+}
+
+func (r Resource) EphemeralSamples() []*resource.Sample {
+	if r.Ephemeral == nil {
+		return nil
+	}
+	return google.Reject(r.Ephemeral.Samples, func(s *resource.Sample) bool {
+		return s.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, s.MinVersion)
+	})
+}
+
+func (r Resource) EphemeralTestSamples() []*resource.Sample {
+	return google.Reject(r.EphemeralSamples(), func(s *resource.Sample) bool {
+		return s.ExcludeTest || len(s.TestSteps()) == 0
+	})
+}
+
+func (r Resource) EphemeralTestDependencies() map[string]string {
+	r.Samples = r.EphemeralTestSamples()
+	return r.TestDependencies()
 }
 
 func (r Resource) ValidateEphemeralShape() (es []error) {

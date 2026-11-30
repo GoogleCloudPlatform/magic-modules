@@ -371,6 +371,10 @@ func (t *Terraform) GenerateEphemeralResource(object api.Resource, templateData 
 	targetFolder := t.makeFolder(outputFolder, t.FolderName(), "services", t.Product.ApiName)
 	targetFilePath := path.Join(targetFolder, fmt.Sprintf("ephemeral_%s.go", t.ResourceGoFilename(object)))
 	templateData.GenerateEphemeralResourceFile(targetFilePath, object)
+	if object.ShouldGenerateEphemeralResourceTests() && len(object.EphemeralTestSamples()) > 0 {
+		testPath := path.Join(targetFolder, fmt.Sprintf("ephemeral_%s_generated_test.go", t.ResourceGoFilename(object)))
+		templateData.GenerateEphemeralResourceTestFile(testPath, object)
+	}
 }
 
 func (t *Terraform) GenerateSingularDataSourceTests(object api.Resource, templateData TemplateData, outputFolder string) {
