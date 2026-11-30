@@ -35,6 +35,7 @@ async:
     resource_inside_response: true
 autogen_status: QW5hbHlzdEFnZW50UGVyc29uYUF1dG9nZW5WMkFnZW50
 autogen_async: true
+generate_list_resource: true
 custom_code:
   encoder: templates/terraform/encoder/agenticapplications_analyst_agent_persona.go.tmpl
 
