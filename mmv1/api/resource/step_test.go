@@ -896,3 +896,82 @@ func TestStep_VersionAtLeast(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_TemplateASTValidation(t *testing.T) {
+	t.Parallel()
+
+	sysfs := fstest.MapFS{
+		"templates/service.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`resource "google_example_service" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "name"}}"
+{{- if $.Has "scaling" }}
+  scaling {
+    min_instances = {{ $.Opt "scaling.min_instances" 1 2 }}
+    max_instances = {{ $.Opt "scaling.max_instances" 5 10 }}
+  }
+{{- end }}
+}
+`),
+		},
+		"templates/non_literal_has.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`{{- if $.Has .Name }}ok{{- end }}` + "\n"),
+		},
+		"templates/short_circuited_bad_ver.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`{{- if false }}{{- if $.VersionAtLeast "v1beta1" }}x{{- end }}{{- end }}` + "\n"),
+		},
+	}
+
+	t.Run("rejects unknown omit and keep tags on step and sample", func(t *testing.T) {
+		t.Parallel()
+		s := &resource.Sample{
+			Name:              "bad_tag",
+			PrimaryResourceId: "primary",
+			ConfigPath:        "templates/service.tf.tmpl",
+			ResourceIdVars:    map[string]string{"name": "my-svc"},
+			Omit:              []string{"sample_typo"},
+			Steps:             []*resource.Step{{Name: "bad_tag", Omit: []string{"scaling.nonexistent"}}},
+		}
+		s.Steps[0].PrimaryResourceId = "primary"
+		s.Steps[0].InheritFromSample(s)
+		s.Steps[0].SetHCLText(sysfs)
+
+		errs := s.Validate("Service")
+		if len(errs) != 2 ||
+			!strings.Contains(errs[0].Error(), `unknown tag "scaling.nonexistent"`) ||
+			!strings.Contains(errs[1].Error(), `unknown tag "sample_typo"`) {
+			t.Errorf("Validate() unknown tags = %v, want 2 unknown tag errors", errs)
+		}
+	})
+
+	t.Run("discovers tags inside short-circuited branches and catches non-literal or invalid AST args", func(t *testing.T) {
+		t.Parallel()
+		s := &resource.Sample{
+			Name:              "short_circuit_ok",
+			PrimaryResourceId: "primary",
+			ConfigPath:        "templates/service.tf.tmpl",
+			ResourceIdVars:    map[string]string{"name": "my-svc"},
+			Omit:              []string{"*"},
+			Steps:             []*resource.Step{{Name: "short_circuit_ok", Omit: []string{"scaling.min_instances"}}},
+		}
+		s.Steps[0].PrimaryResourceId = "primary"
+		s.Steps[0].InheritFromSample(s)
+		s.Steps[0].SetHCLText(sysfs)
+		if errs := s.Validate("Service"); len(errs) != 0 {
+			t.Errorf("Validate() unexpectedly flagged tag inside short-circuited branch: %v", errs)
+		}
+
+		stNonLit := &resource.Step{Name: "nonlit", ConfigPath: "templates/non_literal_has.tf.tmpl"}
+		stNonLit.SetHCLText(sysfs)
+		errs := stNonLit.Validate("Service", "nonlit")
+		if len(errs) != 1 || !strings.Contains(errs[0].Error(), "$.Has tag argument must be a string literal") {
+			t.Errorf("Validate() non-literal Has = %v, want string literal error", errs)
+		}
+
+		stBadVer := &resource.Step{Name: "badver", ConfigPath: "templates/short_circuited_bad_ver.tf.tmpl"}
+		stBadVer.SetHCLText(sysfs)
+		errs = stBadVer.Validate("Service", "badver")
+		if len(errs) != 1 || !strings.Contains(errs[0].Error(), `invalid version "v1beta1"`) {
+			t.Errorf("Validate() short-circuited bad VersionAtLeast = %v, want invalid version error", errs)
+		}
+	})
+}

@@ -196,15 +196,33 @@ func (s *Sample) Validate(rName string) (es []error) {
 	// variables when every step's template has been loaded (hclLoaded) so
 	// variables consumed solely by skipped version-gated steps are not flagged.
 	allLoaded := len(s.Steps) > 0
+	anyLoaded := false
 	usedOrReferenced := make(map[string]bool)
+	unionKnownTags := make(map[string]bool)
 	for _, step := range s.Steps {
 		es = append(es, step.Validate(rName, s.Name)...)
 		if !step.hclLoaded {
 			allLoaded = false
 			continue
 		}
+		anyLoaded = true
 		for k := range step.usedPlaceholders() {
 			usedOrReferenced[k] = true
+		}
+		for t := range step.knownTemplateTags {
+			unionKnownTags[t] = true
+		}
+	}
+	if anyLoaded {
+		for _, p := range s.Omit {
+			if p != "*" && isValidTagName(p) && !matchesAnyTag(p, unionKnownTags) {
+				es = append(es, fmt.Errorf("unknown tag %q in 'omit' for sample %q of resource %q (known tags: %v)", p, s.Name, rName, slices.Sorted(maps.Keys(unionKnownTags))))
+			}
+		}
+		for _, p := range s.Keep {
+			if p != "*" && isValidTagName(p) && !matchesAnyTag(p, unionKnownTags) {
+				es = append(es, fmt.Errorf("unknown tag %q in 'keep' for sample %q of resource %q (known tags: %v)", p, s.Name, rName, slices.Sorted(maps.Keys(unionKnownTags))))
+			}
 		}
 	}
 	if allLoaded {
@@ -244,6 +262,23 @@ func (s *Sample) Validate(rName string) (es []error) {
 			_, inResourceIdVars := s.ResourceIdVars[k]
 			if (inVars || inResourceIdVars) && !isUsed(k) {
 				es = append(es, fmt.Errorf("unused variable %q in 'oics_vars_overrides' for sample %q of resource %q", k, s.Name, rName))
+			}
+		}
+	}
+	if !s.ExcludeTest {
+		active := s.TestSteps()
+		for i := 1; i < len(active); i++ {
+			prev, curr := active[i-1], active[i]
+			if !prev.hclLoaded || !curr.hclLoaded || len(prev.templateErrs) > 0 || len(curr.templateErrs) > 0 {
+				continue
+			}
+			if prev.TestHCLText == curr.TestHCLText &&
+				maps.Equal(prev.TestContextVars, curr.TestContextVars) &&
+				maps.Equal(prev.TestEnvVars, curr.TestEnvVars) {
+				es = append(es, fmt.Errorf(
+					"consecutive active test steps %d (%q) and %d (%q) in sample %q of resource %q render identical Terraform config and context; remove the duplicate step or set min_version on stage-specific steps",
+					i-1, prev.Name, i, curr.Name, s.Name, rName,
+				))
 			}
 		}
 	}

@@ -28,6 +28,7 @@ import (
 	"strconv"
 	"strings"
 	"text/template" // NOLINT
+	"text/template/parse"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
@@ -171,6 +172,7 @@ type Step struct {
 	EffectiveDocVersion        string            `yaml:"-"`
 	sampleOmit                 []string          `yaml:"-"`
 	sampleKeep                 []string          `yaml:"-"`
+	knownTemplateTags          map[string]bool   `yaml:"-"`
 	inheritedVars              map[string]bool   `yaml:"-"`
 	inheritedResourceIdVars    map[string]bool   `yaml:"-"`
 	inheritedTestEnvVars       map[string]bool   `yaml:"-"`
@@ -336,6 +338,19 @@ func isValidTagName(tag string) bool {
 	return true
 }
 
+func matchesAnyTag(pattern string, tags map[string]bool) bool {
+	if tags[pattern] {
+		return true
+	}
+	prefix := pattern + "."
+	for t := range tags {
+		if strings.HasPrefix(t, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 // maxMatchSpec returns -1 if no pattern matches u, 0 for "*", and segment count (>=1)
 // for exact or dotted-prefix match (p == u || strings.HasPrefix(u, p+".")).
 func maxMatchSpec(u string, patterns []string) int {
@@ -383,6 +398,14 @@ func (s *Step) Has(tag string) (bool, error) {
 		return true, nil
 	}
 	prefix := tag + "."
+	if s.knownTemplateTags != nil {
+		for t := range s.knownTemplateTags {
+			if strings.HasPrefix(t, prefix) && s.evalDirect(t) {
+				return true, nil
+			}
+		}
+		return false, nil
+	}
 	for _, patterns := range [][]string{s.Keep, s.sampleKeep} {
 		for _, p := range patterns {
 			if strings.HasPrefix(p, prefix) && s.evalDirect(p) {
@@ -492,6 +515,147 @@ func (s *Step) VersionAtLeast(minVer string) (bool, error) {
 	return slices.Index(product.ORDER, cmpVer) >= minIdx, nil
 }
 
+func stepReceiverMethod(node parse.Node) (string, bool) {
+	switch n := node.(type) {
+	case *parse.VariableNode:
+		if len(n.Ident) == 2 && n.Ident[0] == "$" {
+			return n.Ident[1], true
+		}
+	case *parse.FieldNode:
+		if len(n.Ident) == 1 {
+			return n.Ident[0], true
+		}
+	case *parse.ChainNode:
+		if len(n.Field) == 1 {
+			return n.Field[0], true
+		}
+	}
+	return "", false
+}
+
+func (s *Step) collectAndValidateTemplateAST(tmpl *template.Template) error {
+	tags := make(map[string]bool)
+	visitedTemplates := make(map[string]bool)
+	var astErrs []error
+
+	var walk func(node parse.Node)
+	walk = func(node parse.Node) {
+		if node == nil {
+			return
+		}
+		switch n := node.(type) {
+		case *parse.ListNode:
+			if n == nil {
+				return
+			}
+			for _, child := range n.Nodes {
+				walk(child)
+			}
+		case *parse.ActionNode:
+			if n != nil {
+				walk(n.Pipe)
+			}
+		case *parse.IfNode:
+			if n != nil {
+				walk(n.Pipe)
+				walk(n.List)
+				walk(n.ElseList)
+			}
+		case *parse.WithNode:
+			if n != nil {
+				walk(n.Pipe)
+				walk(n.List)
+				walk(n.ElseList)
+			}
+		case *parse.RangeNode:
+			if n != nil {
+				walk(n.Pipe)
+				walk(n.List)
+				walk(n.ElseList)
+			}
+		case *parse.TemplateNode:
+			if n != nil {
+				walk(n.Pipe)
+				if !visitedTemplates[n.Name] {
+					visitedTemplates[n.Name] = true
+					if sub := tmpl.Lookup(n.Name); sub != nil && sub.Tree != nil {
+						walk(sub.Tree.Root)
+					}
+				}
+			}
+		case *parse.ChainNode:
+			if n != nil {
+				walk(n.Node)
+			}
+		case *parse.PipeNode:
+			if n == nil {
+				return
+			}
+			for cmdIdx, cmd := range n.Cmds {
+				if cmd == nil || len(cmd.Args) == 0 {
+					continue
+				}
+				if method, ok := stepReceiverMethod(cmd.Args[0]); ok {
+					effectiveArgs := len(cmd.Args) - 1
+					if cmdIdx > 0 {
+						effectiveArgs++
+					}
+					switch method {
+					case "Has":
+						if effectiveArgs != 1 {
+							astErrs = append(astErrs, fmt.Errorf("in %s: $.Has expects 1 argument, got %d", s.ConfigPath, effectiveArgs))
+						} else if len(cmd.Args) < 2 {
+							astErrs = append(astErrs, fmt.Errorf("in %s: $.Has tag argument must be a string literal", s.ConfigPath))
+						} else if strNode, ok := cmd.Args[1].(*parse.StringNode); !ok {
+							astErrs = append(astErrs, fmt.Errorf("in %s: $.Has tag argument must be a string literal", s.ConfigPath))
+						} else if !isValidTagName(strNode.Text) {
+							astErrs = append(astErrs, fmt.Errorf("in %s: invalid tag name %q in $.Has", s.ConfigPath, strNode.Text))
+						} else {
+							tags[strNode.Text] = true
+						}
+					case "Opt":
+						if effectiveArgs < 2 || effectiveArgs > 3 {
+							astErrs = append(astErrs, fmt.Errorf("in %s: $.Opt expects a tag and 1 or 2 values, got %d arguments", s.ConfigPath, effectiveArgs))
+						} else if len(cmd.Args) < 2 {
+							astErrs = append(astErrs, fmt.Errorf("in %s: $.Opt tag argument must be a string literal", s.ConfigPath))
+						} else if strNode, ok := cmd.Args[1].(*parse.StringNode); !ok {
+							astErrs = append(astErrs, fmt.Errorf("in %s: $.Opt tag argument must be a string literal", s.ConfigPath))
+						} else if !isValidTagName(strNode.Text) {
+							astErrs = append(astErrs, fmt.Errorf("in %s: invalid tag name %q in $.Opt", s.ConfigPath, strNode.Text))
+						} else {
+							tags[strNode.Text] = true
+						}
+					case "Val":
+						if effectiveArgs != 2 {
+							astErrs = append(astErrs, fmt.Errorf("in %s: $.Val expects 2 arguments, got %d", s.ConfigPath, effectiveArgs))
+						}
+					case "VersionAtLeast":
+						if effectiveArgs != 1 {
+							astErrs = append(astErrs, fmt.Errorf("in %s: $.VersionAtLeast expects 1 argument, got %d", s.ConfigPath, effectiveArgs))
+						} else if len(cmd.Args) < 2 {
+							astErrs = append(astErrs, fmt.Errorf("in %s: $.VersionAtLeast argument must be a string literal", s.ConfigPath))
+						} else if strNode, ok := cmd.Args[1].(*parse.StringNode); !ok {
+							astErrs = append(astErrs, fmt.Errorf("in %s: $.VersionAtLeast argument must be a string literal", s.ConfigPath))
+						} else if strNode.Text == "" || !slices.Contains(product.ORDER, strNode.Text) {
+							astErrs = append(astErrs, fmt.Errorf("in %s: invalid version %q in $.VersionAtLeast (valid: %v)", s.ConfigPath, strNode.Text, product.ORDER))
+						}
+					}
+				}
+				for _, arg := range cmd.Args {
+					walk(arg)
+				}
+			}
+		}
+	}
+
+	if tmpl != nil && tmpl.Tree != nil {
+		visitedTemplates[tmpl.Name()] = true
+		walk(tmpl.Tree.Root)
+	}
+	s.knownTemplateTags = tags
+	return errors.Join(astErrs...)
+}
+
 func (s *Step) usedPlaceholders() map[string]bool {
 	used := make(map[string]bool)
 	for _, match := range testPlaceholderRegexp.FindAllStringSubmatch(s.TestHCLText, -1) {
@@ -575,6 +739,16 @@ func (s *Step) Validate(rName, sName string) (es []error) {
 	// TestSampleSetUp skips steps above TargetVersionName (e.g. min_version: beta
 	// during GA builds), whereas Validate runs on all steps; skip unloaded steps.
 	if s.hclLoaded {
+		for _, p := range s.Omit {
+			if p != "*" && isValidTagName(p) && !matchesAnyTag(p, s.knownTemplateTags) {
+				es = append(es, fmt.Errorf("unknown tag %q in 'omit' for step %q in sample %q of resource %q (known tags in %s: %v)", p, s.Name, sName, rName, s.ConfigPath, slices.Sorted(maps.Keys(s.knownTemplateTags))))
+			}
+		}
+		for _, p := range s.Keep {
+			if p != "*" && isValidTagName(p) && !matchesAnyTag(p, s.knownTemplateTags) {
+				es = append(es, fmt.Errorf("unknown tag %q in 'keep' for step %q in sample %q of resource %q (known tags in %s: %v)", p, s.Name, sName, rName, s.ConfigPath, slices.Sorted(maps.Keys(s.knownTemplateTags))))
+			}
+		}
 		used := s.usedPlaceholders()
 		for _, k := range slices.Sorted(maps.Keys(s.Vars)) {
 			if !used[k] && !s.inheritedVars[k] {
@@ -819,6 +993,9 @@ func (s *Step) ExecuteTemplate(sysfs fs.FS) (string, error) {
 	tmpl, err := template.New(templateFileName).Option("missingkey=error").Funcs(funcs).Parse(fileContentString)
 	if err != nil {
 		return "", fmt.Errorf("parsing sample template %s: %w", s.ConfigPath, err)
+	}
+	if err := s.collectAndValidateTemplateAST(tmpl); err != nil {
+		return "", err
 	}
 
 	contents := bytes.Buffer{}

@@ -292,3 +292,51 @@ func TestSample_PruneUnusedInheritedVars(t *testing.T) {
 		t.Errorf("expected opt_only_step0 to be pruned from step 1 TestContextVars, got %v", s.Steps[1].TestContextVars)
 	}
 }
+
+func TestSample_Validate_ConsecutiveIdenticalActiveSteps(t *testing.T) {
+	t.Parallel()
+
+	sysfs := fstest.MapFS{
+		"templates/beta_unset.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`resource "google_pubsub_topic" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "topic_id"}}"
+{{- if $.VersionAtLeast "beta" }}
+  beta_label = "{{ $.Opt "beta_label" "v1" "v2" }}"
+{{- end }}
+}
+`),
+		},
+	}
+
+	// Step 0 and Step 1 differ only by omitting beta_label; under GA without min_version: beta on Step 1,
+	// both steps render identical HCL and must fail Sample.Validate!
+	s := &resource.Sample{
+		Name:              "topic_beta_unset",
+		PrimaryResourceId: "primary",
+		TargetVersionName: "ga",
+		ConfigPath:        "templates/beta_unset.tf.tmpl",
+		ResourceIdVars:    map[string]string{"topic_id": "my-topic"},
+		Steps: []*resource.Step{
+			{Name: "topic_beta_unset"},
+			{Name: "topic_beta_unset", Omit: []string{"beta_label"}},
+		},
+	}
+	for _, st := range s.Steps {
+		st.PrimaryResourceId = "primary"
+		st.TargetVersionName = "ga"
+		st.EffectiveDocVersion = "ga"
+		st.InheritFromSample(s)
+		st.SetHCLText(sysfs)
+	}
+
+	errs := s.Validate("Topic")
+	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "consecutive active test steps") {
+		t.Errorf("Validate() under GA without min_version = %v, want consecutive active test steps error", errs)
+	}
+
+	// Setting MinVersion: "beta" on Step 1 excludes it from GA active steps so Validate passes!
+	s.Steps[1].MinVersion = "beta"
+	if errs := s.Validate("Topic"); len(errs) != 0 {
+		t.Errorf("Validate() with step MinVersion: beta returned unexpected errors: %v", errs)
+	}
+}
