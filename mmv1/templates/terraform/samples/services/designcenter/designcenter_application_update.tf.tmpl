@@ -121,4 +121,9 @@ resource "google_design_center_application" "example" {
       api = "logging.googleapis.com"
     }
   }
+
+  iac_engine_config {
+    engine             = "TERRAFORM"
+    version_constraint = "1.6.6"
+  }
 }

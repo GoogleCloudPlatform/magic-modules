@@ -55,4 +55,8 @@ resource "google_design_center_application" "example" {
       kubernetes_service_account_creation = true
     }
   }
+
+  iac_engine_config {
+    version_constraint = "1.5.7"
+  }
 }

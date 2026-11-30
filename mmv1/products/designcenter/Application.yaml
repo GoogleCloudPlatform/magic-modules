@@ -79,6 +79,25 @@ samples:
           source_component: 'BootstrapDesignCenterConnectedSourceComponentURI(t)'
           destination_component: 'BootstrapDesignCenterConnectedDestinationComponentURI(t)'
           connection: 'BootstrapDesignCenterConnectedConnectionURI(t)'
+      - name: 'designcenter_application_unset'
+        resource_id_vars:
+          application_id: 'example-full-application'
+        vars:
+          project: 'my-project-name'
+          space: 'example-space'
+          application_template_revision_uri: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/revisions/r-1'
+          service_account: 'projects/my-project-name/serviceAccounts/deployer@my-project-name.iam.gserviceaccount.com'
+          source_component: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/components/source-component'
+          destination_component: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/components/destination-component'
+          connection: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/components/source-component/connections/example-connection'
+        test_vars_overrides:
+          project: 'BootstrapDesignCenterProject(t)'
+          space: 'BootstrapDesignCenterSpace(t)'
+          application_template_revision_uri: 'BootstrapDesignCenterConnectedApplicationTemplateRevisionURI(t)'
+          service_account: 'BootstrapDesignCenterApplicationServiceAccount(t)'
+          source_component: 'BootstrapDesignCenterConnectedSourceComponentURI(t)'
+          destination_component: 'BootstrapDesignCenterConnectedDestinationComponentURI(t)'
+          connection: 'BootstrapDesignCenterConnectedConnectionURI(t)'
 
 parameters:
   - name: 'location'
@@ -428,6 +447,26 @@ properties:
                 output: true
                 description: |
                   Whether Application Design Center added the API.
+  - name: 'iacEngineConfig'
+    type: NestedObject
+    description: |
+      The IaC engine configuration for the application. Overrides the IaC
+      engine configuration of the application template.
+    properties:
+      - name: 'engine'
+        type: String
+        default_from_api: true
+        description: |
+          The IaC engine. Possible values include `TERRAFORM` and `OPENTOFU`.
+          Defaults to `TERRAFORM` if `version_constraint` is set; otherwise the
+          service default engine is used. See the
+          [REST API documentation](https://cloud.google.com/application-design-center/docs/reference/rest/v1/projects.locations.spaces.applications)
+          for all supported values.
+      - name: 'versionConstraint'
+        type: String
+        description: |
+          The version of the IaC engine, for example `1.5.7`. Only exact
+          versions are currently supported.
   - name: 'name'
     type: String
     output: true
