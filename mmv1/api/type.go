@@ -310,6 +310,10 @@ type Type struct {
 	// just as they are in the standard flattener template.
 	CustomFlatten string `yaml:"custom_flatten,omitempty"`
 
+	// A Framework ephemeral response transformer converts a raw API value into
+	// API-shaped data before the generated ephemeral converter runs.
+	CustomFlattenEphemeral string `yaml:"custom_flatten_ephemeral,omitempty"`
+
 	ResourceMetadata *Resource `yaml:"-"`
 
 	ParentMetadata *Type `yaml:"-"`
@@ -532,6 +536,10 @@ func (t *Type) Validate(rName string) (es []error) {
 
 	if t.Output && t.Required {
 		es = append(es, fmt.Errorf("property %s cannot be output and required at the same time in resource %s.", fullFieldPath, rName))
+	}
+
+	if t.ResourceMetadata != nil && t.ResourceMetadata.ShouldGenerateEphemeralResource() && !t.isExcluded() && t.IsEphemeralResponseField() && t.CustomFlatten != "" && t.CustomFlattenEphemeral == "" {
+		es = append(es, fmt.Errorf("property %s in resource %s requires custom_flatten_ephemeral: SDK custom_flatten cannot be used by generated ephemeral resources", fullFieldPath, rName))
 	}
 
 	if t.ResourceMetadata != nil && t.ResourceMetadata.ShouldGenerateEphemeralResource() && t.ResourceMetadata.ExcludeRead && !t.Exclude && t.IsEphemeralInput() {
@@ -821,6 +829,21 @@ func (t Type) IsEphemeralURLInput() bool {
 		}
 	}
 	return false
+}
+
+func (t Type) IsEphemeralResponseField() bool {
+	r := t.ResourceMetadata
+	if r == nil {
+		return false
+	}
+	root := &t
+	for root.ParentMetadata != nil {
+		root = root.ParentMetadata
+	}
+	if root.UrlParamOnly || root.IgnoreRead {
+		return false
+	}
+	return !r.ExcludeRead || !root.IsEphemeralInput()
 }
 
 func (t Type) EphemeralDefaultJSON() string {

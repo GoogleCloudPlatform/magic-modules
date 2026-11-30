@@ -455,7 +455,7 @@ func validateEphemeralResponseShape(object api.Resource, requestURI string) erro
 		if property.FlattenObject {
 			return fmt.Errorf("flatten_object property %q is unsupported", property.Name)
 		}
-		if property.CustomFlatten != "" {
+		if property.IsEphemeralResponseField() && property.CustomFlatten != "" && property.CustomFlattenEphemeral == "" {
 			return fmt.Errorf("custom_flatten property %q is unsupported", property.Name)
 		}
 	}

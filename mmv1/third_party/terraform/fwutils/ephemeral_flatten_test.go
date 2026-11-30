@@ -1,11 +1,97 @@
 package fwutils
 
 import (
+	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
+
+func TestFlattenEphemeralValue_Transform(t *testing.T) {
+	mapping := EphemeralFieldMapping{AttrType: types.StringType, ApiName: "secret", Transform: func(raw interface{}) (interface{}, error) {
+		return strings.ToUpper(raw.(string)), nil
+	}}
+	got, diags := FlattenEphemeralValue("value", mapping)
+	if diags.HasError() || !got.Equal(types.StringValue("VALUE")) {
+		t.Fatalf("got %#v with diagnostics %v", got, diags)
+	}
+
+	mapping.Transform = func(interface{}) (interface{}, error) { return nil, errors.New("secret-value") }
+	got, diags = FlattenEphemeralValue("secret-value", mapping)
+	if !diags.HasError() || !got.Equal(types.StringNull()) {
+		t.Fatalf("expected typed null and transformation diagnostic, got %#v / %v", got, diags)
+	}
+	if strings.Contains(fmt.Sprint(diags), "secret-value") {
+		t.Fatal("diagnostic exposed raw secret or transformation error")
+	}
+}
+
+func TestFlattenEphemeralValue_NestedTransform(t *testing.T) {
+	attrTypes := map[string]attr.Type{"value": types.StringType}
+	mapping := EphemeralFieldMapping{
+		AttrType: types.ObjectType{AttrTypes: attrTypes},
+		Fields: map[string]EphemeralFieldMapping{
+			"value": {ApiName: "encoded", AttrType: types.StringType, Transform: func(raw interface{}) (interface{}, error) {
+				return strings.ToUpper(raw.(string)), nil
+			}},
+		},
+	}
+	got, diags := FlattenEphemeralValue(map[string]interface{}{"encoded": "value"}, mapping)
+	if diags.HasError() {
+		t.Fatal(diags)
+	}
+	want, _ := types.ObjectValue(attrTypes, map[string]attr.Value{"value": types.StringValue("VALUE")})
+	if !got.Equal(want) {
+		t.Fatalf("got %#v, want %#v", got, want)
+	}
+}
+
+func TestFlattenEphemeralValue_RecursiveCollectionTransform(t *testing.T) {
+	objectTypes := map[string]attr.Type{"value": types.StringType}
+	objectType := types.ObjectType{AttrTypes: objectTypes}
+	innerListType := types.ListType{ElemType: objectType}
+	mapping := EphemeralFieldMapping{
+		AttrType: types.ListType{ElemType: innerListType},
+		Element: &EphemeralFieldMapping{
+			AttrType: innerListType,
+			Element: &EphemeralFieldMapping{
+				AttrType: objectType,
+				Fields: map[string]EphemeralFieldMapping{
+					"value": {ApiName: "encoded", AttrType: types.StringType, Transform: func(raw interface{}) (interface{}, error) {
+						return strings.ToUpper(raw.(string)), nil
+					}},
+				},
+			},
+		},
+	}
+	raw := []interface{}{[]interface{}{map[string]interface{}{"encoded": "value"}}}
+	got, diags := FlattenEphemeralValue(raw, mapping)
+	if diags.HasError() {
+		t.Fatal(diags)
+	}
+	object, _ := types.ObjectValue(objectTypes, map[string]attr.Value{"value": types.StringValue("VALUE")})
+	inner, _ := types.ListValue(objectType, []attr.Value{object})
+	want, _ := types.ListValue(innerListType, []attr.Value{inner})
+	if !got.Equal(want) {
+		t.Fatalf("got %#v, want %#v", got, want)
+	}
+}
+
+func TestFlattenEphemeralValue_TransformPanicIsRedacted(t *testing.T) {
+	mapping := EphemeralFieldMapping{AttrType: types.StringType, ApiName: "secret", Transform: func(interface{}) (interface{}, error) {
+		panic("secret-value")
+	}}
+	got, diags := FlattenEphemeralValue(nil, mapping)
+	if !diags.HasError() || !got.Equal(types.StringNull()) {
+		t.Fatalf("expected typed null and diagnostic, got %#v / %v", got, diags)
+	}
+	if strings.Contains(fmt.Sprint(diags), "secret-value") {
+		t.Fatal("panic value was exposed")
+	}
+}
 
 func TestFlattenEphemeralValue_Scalar(t *testing.T) {
 	cases := []struct {

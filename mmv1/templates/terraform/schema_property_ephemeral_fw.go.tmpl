@@ -137,12 +137,15 @@ fwutils.EphemeralRequestField{
 fwutils.EphemeralFieldMapping{
 	ApiName: "{{.ApiName}}",
 	AttrType: {{template "AttrTypeEphemeralFW" .}},
+  {{- if .CustomFlattenEphemeral }}
+	Transform: {{.CustomFlattenEphemeral}},
+  {{- end }}
   {{- if eq .Type "NestedObject" }}
 	Fields: {{template "FieldMappingsEphemeralFW" .}},
-  {{- else if and (eq .Type "Array") (eq .ItemType.Type "NestedObject") }}
-	Fields: {{template "FieldMappingsEphemeralFW" .ItemType}},
-  {{- else if and (eq .Type "Map") (eq .ValueType.Type "NestedObject") }}
-	Fields: {{template "FieldMappingsEphemeralFW" .ValueType}},
+  {{- else if eq .Type "Array" }}
+	Element: &{{template "FieldMappingEphemeralFW" .ItemType}},
+  {{- else if eq .Type "Map" }}
+	Element: &{{template "FieldMappingEphemeralFW" .ValueType}},
   {{- end }}
 }
 {{- end -}}

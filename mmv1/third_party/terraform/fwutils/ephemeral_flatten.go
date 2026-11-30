@@ -28,6 +28,11 @@ type EphemeralFieldMapping struct {
 	// (when AttrType is types.ListType/SetType/MapType). Keyed by Terraform
 	// attribute name; ignored for scalar AttrTypes.
 	Fields map[string]EphemeralFieldMapping
+	// Element describes a list/set element or map value recursively.
+	Element *EphemeralFieldMapping
+	// Transform converts raw API data into the API-shaped value expected by the
+	// generated mapping before Framework conversion.
+	Transform func(interface{}) (interface{}, error)
 }
 
 // FlattenEphemeralValue converts a raw JSON value into an attr.Value matching
@@ -36,18 +41,39 @@ type EphemeralFieldMapping struct {
 // mapping.AttrType's value type (e.g. types.StringType -> types.String), so
 // callers can safely type-assert it into a generated model struct field.
 func FlattenEphemeralValue(raw interface{}, mapping EphemeralFieldMapping) (attr.Value, diag.Diagnostics) {
+	if mapping.Transform != nil {
+		transformed, err := transformEphemeralValue(mapping.Transform, raw)
+		if err != nil {
+			var diags diag.Diagnostics
+			// Transform errors may contain secret material. Do not expose either
+			// the raw value or arbitrary error text in diagnostics.
+			diags.AddError("Error transforming API response", fmt.Sprintf("Could not transform API field %q.", mapping.ApiName))
+			return nullEphemeralValue(mapping.AttrType), diags
+		}
+		raw = transformed
+	}
 	switch t := mapping.AttrType.(type) {
 	case types.ObjectType:
 		return flattenEphemeralObject(raw, t, mapping.Fields)
 	case types.ListType:
-		return flattenEphemeralList(raw, t, mapping.Fields)
+		return flattenEphemeralList(raw, t, mapping)
 	case types.SetType:
-		return flattenEphemeralSet(raw, t, mapping.Fields)
+		return flattenEphemeralSet(raw, t, mapping)
 	case types.MapType:
-		return flattenEphemeralMap(raw, t, mapping.Fields)
+		return flattenEphemeralMap(raw, t, mapping)
 	default:
 		return flattenEphemeralScalar(raw, mapping.AttrType)
 	}
+}
+
+func transformEphemeralValue(transform func(interface{}) (interface{}, error), raw interface{}) (transformed interface{}, err error) {
+	defer func() {
+		if recover() != nil {
+			transformed = nil
+			err = fmt.Errorf("response transformation failed")
+		}
+	}()
+	return transform(raw)
 }
 
 func flattenEphemeralObject(raw interface{}, t types.ObjectType, fields map[string]EphemeralFieldMapping) (attr.Value, diag.Diagnostics) {
@@ -74,7 +100,7 @@ func flattenEphemeralObject(raw interface{}, t types.ObjectType, fields map[stri
 	return objVal, diags
 }
 
-func flattenEphemeralList(raw interface{}, t types.ListType, elemMapping map[string]EphemeralFieldMapping) (attr.Value, diag.Diagnostics) {
+func flattenEphemeralList(raw interface{}, t types.ListType, fieldMapping EphemeralFieldMapping) (attr.Value, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	if raw == nil {
 		return types.ListNull(t.ElemType), diags
@@ -86,7 +112,11 @@ func flattenEphemeralList(raw interface{}, t types.ListType, elemMapping map[str
 		return types.ListNull(t.ElemType), diags
 	}
 
-	mapping := EphemeralFieldMapping{AttrType: t.ElemType, Fields: elemMapping}
+	mapping := EphemeralFieldMapping{AttrType: t.ElemType, Fields: fieldMapping.Fields}
+	if fieldMapping.Element != nil {
+		mapping = *fieldMapping.Element
+		mapping.AttrType = t.ElemType
+	}
 	values := make([]attr.Value, 0, len(arr))
 	for _, item := range arr {
 		val, d := FlattenEphemeralValue(item, mapping)
@@ -99,7 +129,7 @@ func flattenEphemeralList(raw interface{}, t types.ListType, elemMapping map[str
 	return listVal, diags
 }
 
-func flattenEphemeralSet(raw interface{}, t types.SetType, elemMapping map[string]EphemeralFieldMapping) (attr.Value, diag.Diagnostics) {
+func flattenEphemeralSet(raw interface{}, t types.SetType, fieldMapping EphemeralFieldMapping) (attr.Value, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	if raw == nil {
 		return types.SetNull(t.ElemType), diags
@@ -111,7 +141,11 @@ func flattenEphemeralSet(raw interface{}, t types.SetType, elemMapping map[strin
 		return types.SetNull(t.ElemType), diags
 	}
 
-	mapping := EphemeralFieldMapping{AttrType: t.ElemType, Fields: elemMapping}
+	mapping := EphemeralFieldMapping{AttrType: t.ElemType, Fields: fieldMapping.Fields}
+	if fieldMapping.Element != nil {
+		mapping = *fieldMapping.Element
+		mapping.AttrType = t.ElemType
+	}
 	values := make([]attr.Value, 0, len(arr))
 	for _, item := range arr {
 		val, d := FlattenEphemeralValue(item, mapping)
@@ -124,7 +158,7 @@ func flattenEphemeralSet(raw interface{}, t types.SetType, elemMapping map[strin
 	return setVal, diags
 }
 
-func flattenEphemeralMap(raw interface{}, t types.MapType, valueMapping map[string]EphemeralFieldMapping) (attr.Value, diag.Diagnostics) {
+func flattenEphemeralMap(raw interface{}, t types.MapType, fieldMapping EphemeralFieldMapping) (attr.Value, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	if raw == nil {
 		return types.MapNull(t.ElemType), diags
@@ -136,7 +170,11 @@ func flattenEphemeralMap(raw interface{}, t types.MapType, valueMapping map[stri
 		return types.MapNull(t.ElemType), diags
 	}
 
-	mapping := EphemeralFieldMapping{AttrType: t.ElemType, Fields: valueMapping}
+	mapping := EphemeralFieldMapping{AttrType: t.ElemType, Fields: fieldMapping.Fields}
+	if fieldMapping.Element != nil {
+		mapping = *fieldMapping.Element
+		mapping.AttrType = t.ElemType
+	}
 	values := make(map[string]attr.Value, len(m))
 	for k, v := range m {
 		val, d := FlattenEphemeralValue(v, mapping)
@@ -195,7 +233,7 @@ func flattenEphemeralScalar(raw interface{}, t attr.Type) (attr.Value, diag.Diag
 
 	diags.AddError(
 		"Unexpected API response type",
-		fmt.Sprintf("Could not convert value %#v (%T) into attribute type %s. Please report this issue to the provider developers.", raw, raw, t.String()),
+		fmt.Sprintf("Could not convert API value of type %T into attribute type %s.", raw, t.String()),
 	)
 	return nullEphemeralValue(t), diags
 }

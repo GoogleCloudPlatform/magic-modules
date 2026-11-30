@@ -327,6 +327,34 @@ func TestFieldMappingEphemeralFWTemplate(t *testing.T) {
 	}
 }
 
+func TestEphemeralNestedTransformMapping(t *testing.T) {
+	_, object := newEphemeralTestResource()
+	object.Properties[0].CustomFlattenEphemeral = "flattenEphemeralNestedValue"
+	tmpl := parseEphemeralTemplate(t, `{{template "FieldMappingEphemeralFW" .}}`, "templates/terraform/schema_property_ephemeral_fw.go.tmpl")
+	out, err := renderEphemeral(tmpl, object)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Transform: flattenEphemeralNestedValue,") {
+		t.Fatalf("nested custom transform missing from field mapping:\n%s", out)
+	}
+}
+
+func TestEphemeralRecursiveCollectionTransformMapping(t *testing.T) {
+	res, _ := newEphemeralTestResource()
+	nested := &api.Type{Type: "NestedObject", Properties: []*api.Type{{Name: "value", Type: "String", CustomFlattenEphemeral: "flattenEphemeralNestedValue"}}}
+	property := &api.Type{Name: "values", Type: "Array", ItemType: &api.Type{Type: "Array", ItemType: nested}}
+	property.SetDefault(res)
+	tmpl := parseEphemeralTemplate(t, `{{template "FieldMappingEphemeralFW" .}}`, "templates/terraform/schema_property_ephemeral_fw.go.tmpl")
+	out, err := renderEphemeral(tmpl, property)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(out, "Element: &fwutils.EphemeralFieldMapping{") != 2 || !strings.Contains(out, "Transform: flattenEphemeralNestedValue,") {
+		t.Fatalf("recursive collection transform mapping missing:\n%s", out)
+	}
+}
+
 func TestEphemeralUrlTemplate(t *testing.T) {
 	tmpl := parseEphemeralTemplate(t, `fmt.Sprintf("%s{{template "EphemeralUrlFormatFW" .}}", transport_tpg.BaseUrl(Product, config){{range $id := .Resource.ExtractIdentifiers .Url}}, {{template "EphemeralUrlArgFW" $id}}{{end}})`, "templates/terraform/ephemeral_url_fw.go.tmpl")
 
@@ -369,6 +397,10 @@ func TestValidateGetEphemeralResource(t *testing.T) {
 		{name: "flatten object", mutate: func(r *api.Resource) { r.Properties[0].FlattenObject = true }, want: "flatten_object"},
 		{name: "nested flatten object", mutate: func(r *api.Resource) { r.Properties[3].Properties[0].FlattenObject = true }, want: "flatten_object"},
 		{name: "custom flattener", mutate: func(r *api.Resource) { r.Properties[0].CustomFlatten = "flatten.tmpl" }, want: "custom_flatten"},
+		{name: "custom flattener with ephemeral equivalent", mutate: func(r *api.Resource) {
+			r.Properties[0].CustomFlatten = "flatten.tmpl"
+			r.Properties[0].CustomFlattenEphemeral = "flattenEphemeralValue"
+		}},
 	}
 
 	for _, tc := range cases {
