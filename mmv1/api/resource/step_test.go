@@ -775,3 +775,124 @@ func TestStep_LifecycleHelpersAndSpecificity(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_VersionAtLeast(t *testing.T) {
+	t.Parallel()
+
+	sysfs := fstest.MapFS{
+		"templates/service.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`resource "google_example_service" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "name"}}"
+{{- if $.VersionAtLeast "beta" }}
+  launch_stage = "BETA"
+{{- end }}
+}
+`),
+		},
+		"templates/bad_version.tf.tmpl": &fstest.MapFile{
+			Data: []byte("{{- if $.VersionAtLeast \"v1beta1\" }}\n{{- end }}\n"),
+		},
+	}
+
+	renderStep := func(sample *resource.Sample, st *resource.Step, targetVer string) {
+		st.Name = sample.Name
+		st.PrimaryResourceId = sample.PrimaryResourceId
+		st.TargetVersionName = targetVer
+		st.EffectiveDocVersion = resource.MaxVersion(sample.EffectiveMinVersion(), st.MinVersion)
+		st.InheritFromSample(sample)
+		st.SetHCLText(sysfs)
+		st.SetOiCSHCLText(sysfs)
+	}
+
+	t.Run("GA build omits beta block in test, docs, and OiCS", func(t *testing.T) {
+		t.Parallel()
+		s := &resource.Sample{
+			Name:               "service_basic",
+			PrimaryResourceId:  "primary",
+			ResourceMinVersion: "ga",
+			ConfigPath:         "templates/service.tf.tmpl",
+			ResourceIdVars:     map[string]string{"name": "my-svc"},
+			Steps:              []*resource.Step{{}},
+		}
+		renderStep(s, s.Steps[0], "ga")
+
+		if errs := s.Validate("Service"); len(errs) != 0 {
+			t.Fatalf("Validate() unexpected errors: %v", errs)
+		}
+		if strings.Contains(s.Steps[0].TestHCLText, "launch_stage") {
+			t.Errorf("GA TestHCLText leaked beta launch_stage:\n%s", s.Steps[0].TestHCLText)
+		}
+		if strings.Contains(s.Steps[0].DocumentationHCLText, "launch_stage") {
+			t.Errorf("GA DocumentationHCLText leaked beta launch_stage:\n%s", s.Steps[0].DocumentationHCLText)
+		}
+		if strings.Contains(s.Steps[0].OicsHCLText, "launch_stage") {
+			t.Errorf("GA OicsHCLText leaked beta launch_stage:\n%s", s.Steps[0].OicsHCLText)
+		}
+	})
+
+	t.Run("beta build includes beta block in tests while keeping GA sample docs and OiCS stage-safe", func(t *testing.T) {
+		t.Parallel()
+		// Simulates --version beta on a GA sample (including --version beta --no-code GA docs pass):
+		// TargetVersionName="beta" (tests include beta block), EffectiveDocVersion="ga" (docs & OiCS omit beta block).
+		s := &resource.Sample{
+			Name:               "service_basic",
+			PrimaryResourceId:  "primary",
+			ResourceMinVersion: "ga",
+			ConfigPath:         "templates/service.tf.tmpl",
+			ResourceIdVars:     map[string]string{"name": "my-svc"},
+			Steps:              []*resource.Step{{}},
+		}
+		renderStep(s, s.Steps[0], "beta")
+
+		if errs := s.Validate("Service"); len(errs) != 0 {
+			t.Fatalf("Validate() unexpected errors: %v", errs)
+		}
+		if !strings.Contains(s.Steps[0].TestHCLText, `launch_stage = "BETA"`) {
+			t.Errorf("Beta TestHCLText missing launch_stage:\n%s", s.Steps[0].TestHCLText)
+		}
+		if strings.Contains(s.Steps[0].DocumentationHCLText, "launch_stage") {
+			t.Errorf("GA DocumentationHCLText leaked beta launch_stage:\n%s", s.Steps[0].DocumentationHCLText)
+		}
+		if strings.Contains(s.Steps[0].OicsHCLText, "launch_stage") {
+			t.Errorf("GA OicsHCLText leaked beta launch_stage:\n%s", s.Steps[0].OicsHCLText)
+		}
+	})
+
+	t.Run("beta-gated sample includes beta block in docs and OiCS", func(t *testing.T) {
+		t.Parallel()
+		s := &resource.Sample{
+			Name:               "service_beta",
+			PrimaryResourceId:  "primary",
+			ResourceMinVersion: "ga",
+			MinVersion:         "beta",
+			ConfigPath:         "templates/service.tf.tmpl",
+			ResourceIdVars:     map[string]string{"name": "my-svc"},
+			Steps:              []*resource.Step{{}},
+		}
+		renderStep(s, s.Steps[0], "beta")
+
+		if errs := s.Validate("Service"); len(errs) != 0 {
+			t.Fatalf("Validate() unexpected errors: %v", errs)
+		}
+		if !strings.Contains(s.Steps[0].DocumentationHCLText, `launch_stage = "BETA"`) {
+			t.Errorf("Beta sample DocumentationHCLText missing launch_stage:\n%s", s.Steps[0].DocumentationHCLText)
+		}
+		if !strings.Contains(s.Steps[0].OicsHCLText, `launch_stage = "BETA"`) {
+			t.Errorf("Beta sample OicsHCLText missing launch_stage:\n%s", s.Steps[0].OicsHCLText)
+		}
+	})
+
+	t.Run("invalid version returns template error", func(t *testing.T) {
+		t.Parallel()
+		st := &resource.Step{
+			Name:              "badver",
+			ConfigPath:        "templates/bad_version.tf.tmpl",
+			TargetVersionName: "ga",
+		}
+		st.SetHCLText(sysfs)
+		errs := st.Validate("Service", "badver")
+		if len(errs) != 1 || !strings.Contains(errs[0].Error(), `invalid version "v1beta1"`) {
+			t.Errorf("Validate() bad version = %v, want invalid version error", errs)
+		}
+	})
+}
