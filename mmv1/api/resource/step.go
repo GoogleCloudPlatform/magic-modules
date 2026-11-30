@@ -15,6 +15,7 @@ package resource
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log"
@@ -34,6 +35,11 @@ import (
 )
 
 const nullVarSentinel = "\x00NULL\x00"
+const OmitLineSentinel = "__MMV1_OMIT_LINE__"
+
+var omitAttrLineRegexp = regexp.MustCompile(
+	`(?m)^[ \t]*(?:[a-zA-Z0-9_.-]+|"[^"\r\n]+")[ \t]*=[^\r\n]*` + regexp.QuoteMeta(OmitLineSentinel) + `[^\r\n]*(?:\r?\n|$)`,
+)
 
 var nullVarLineRegexp = regexp.MustCompile(`(?m)^[ \t]*[a-zA-Z0-9_-]+[ \t]*=[ \t]*"?` + regexp.QuoteMeta(nullVarSentinel) + `"?[ \t]*\r?\n`)
 
@@ -140,21 +146,27 @@ type Step struct {
 	// Whether to generate docs for this test step (override sample's exclude_basic_doc)
 	IncludeStepDoc bool `yaml:"include_step_doc,omitempty"`
 
-	DocumentationHCLText string            `yaml:"-"`
-	TestHCLText          string            `yaml:"-"`
-	IamHCLText           string            `yaml:"-"`
-	OicsHCLText          string            `yaml:"-"`
-	PrimaryResourceId    string            `yaml:"-"`
-	TestContextVars      map[string]string `yaml:"-"`
-	StepSlug             string            `yaml:"-"`
+	// Lifecycle helpers for shared exhaustive sample templates
+	Modify bool     `yaml:"modify,omitempty"`
+	Omit   []string `yaml:"omit,omitempty"`
+	Keep   []string `yaml:"keep,omitempty"`
 
-	inheritedVars              map[string]bool `yaml:"-"`
-	inheritedResourceIdVars    map[string]bool `yaml:"-"`
-	inheritedTestEnvVars       map[string]bool `yaml:"-"`
-	inheritedTestVarsOverrides map[string]bool `yaml:"-"`
-	inheritedOicsVarsOverrides map[string]bool `yaml:"-"`
-	rawTemplateContent         string          `yaml:"-"`
-	templateErrs               []error         `yaml:"-"`
+	DocumentationHCLText       string            `yaml:"-"`
+	TestHCLText                string            `yaml:"-"`
+	IamHCLText                 string            `yaml:"-"`
+	OicsHCLText                string            `yaml:"-"`
+	PrimaryResourceId          string            `yaml:"-"`
+	TestContextVars            map[string]string `yaml:"-"`
+	StepSlug                   string            `yaml:"-"`
+	sampleOmit                 []string          `yaml:"-"`
+	sampleKeep                 []string          `yaml:"-"`
+	inheritedVars              map[string]bool   `yaml:"-"`
+	inheritedResourceIdVars    map[string]bool   `yaml:"-"`
+	inheritedTestEnvVars       map[string]bool   `yaml:"-"`
+	inheritedTestVarsOverrides map[string]bool   `yaml:"-"`
+	inheritedOicsVarsOverrides map[string]bool   `yaml:"-"`
+	rawTemplateContent         string            `yaml:"-"`
+	templateErrs               []error           `yaml:"-"`
 	hclLoaded                  bool
 }
 
@@ -296,6 +308,125 @@ func (s *Step) InheritFromSample(sample *Sample) {
 		}
 		s.IgnoreReadExtra = combined
 	}
+	s.sampleOmit = sample.Omit
+	s.sampleKeep = sample.Keep
+}
+
+func isValidTagName(tag string) bool {
+	if tag == "" || tag == "*" || strings.HasPrefix(tag, ".") || strings.HasSuffix(tag, ".") || strings.Contains(tag, "..") {
+		return false
+	}
+	for _, r := range tag {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-' || r == '.') {
+			return false
+		}
+	}
+	return true
+}
+
+// maxMatchSpec returns -1 if no pattern matches u, 0 for "*", and segment count (>=1)
+// for exact or dotted-prefix match (p == u || strings.HasPrefix(u, p+".")).
+func maxMatchSpec(u string, patterns []string) int {
+	best := -1
+	for _, p := range patterns {
+		if p == "*" {
+			if best < 0 {
+				best = 0
+			}
+		} else if p == u || strings.HasPrefix(u, p+".") {
+			if spec := strings.Count(p, ".") + 1; spec > best {
+				best = spec
+			}
+		}
+	}
+	return best
+}
+
+// evalLevel returns (decided, keep). Within one level, higher specificity wins,
+// and keep wins ties (keepSpec >= omitSpec).
+func evalLevel(u string, omit, keep []string) (bool, bool) {
+	oSpec := maxMatchSpec(u, omit)
+	kSpec := maxMatchSpec(u, keep)
+	if oSpec < 0 && kSpec < 0 {
+		return false, false
+	}
+	return true, kSpec >= oSpec
+}
+
+func (s *Step) evalDirect(u string) bool {
+	if decided, keep := evalLevel(u, s.Omit, s.Keep); decided {
+		return keep
+	}
+	if decided, keep := evalLevel(u, s.sampleOmit, s.sampleKeep); decided {
+		return keep
+	}
+	return true
+}
+
+func (s *Step) Has(tag string) (bool, error) {
+	if !isValidTagName(tag) {
+		return false, fmt.Errorf("invalid tag name %q", tag)
+	}
+	if s.evalDirect(tag) {
+		return true, nil
+	}
+	prefix := tag + "."
+	for _, patterns := range [][]string{s.Keep, s.sampleKeep} {
+		for _, p := range patterns {
+			if strings.HasPrefix(p, prefix) && s.evalDirect(p) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+func formatTemplateVal(v any) string {
+	if v == nil {
+		return "null"
+	}
+	if f, ok := v.(float64); ok {
+		return strconv.FormatFloat(f, 'f', -1, 64)
+	}
+	if str, ok := v.(string); ok {
+		return str
+	}
+	return fmt.Sprintf("%v", v)
+}
+
+func (s *Step) Val(v1, v2 any) string {
+	if s.Modify {
+		return formatTemplateVal(v2)
+	}
+	return formatTemplateVal(v1)
+}
+
+func (s *Step) Opt(tag string, vals ...any) (string, error) {
+	if len(vals) < 1 || len(vals) > 2 {
+		return "", fmt.Errorf("$.Opt(%q) expects 1 or 2 values, got %d", tag, len(vals))
+	}
+	has, err := s.Has(tag)
+	if err != nil {
+		return "", err
+	}
+	if !has {
+		return OmitLineSentinel, nil
+	}
+	if s.Modify && len(vals) == 2 {
+		return formatTemplateVal(vals[1]), nil
+	}
+	return formatTemplateVal(vals[0]), nil
+}
+
+func (s *Step) stripOmittedLines(hcl string) string {
+	hcl = omitAttrLineRegexp.ReplaceAllString(hcl, "")
+	if strings.Contains(hcl, OmitLineSentinel) && len(s.templateErrs) == 0 {
+		s.templateErrs = append(s.templateErrs, fmt.Errorf(
+			"$.Opt sentinel in %s must appear on a single-line 'attr = ...' assignment; wrap multi-line blocks in {{- if $.Has \"tag\" }}",
+			s.ConfigPath,
+		))
+	}
+	return hcl
 }
 
 // PruneUnusedInheritedVars drops sample-inherited variables that did not
@@ -378,6 +509,16 @@ func (s *Step) Validate(rName, sName string) (es []error) {
 	}
 	if s.Name == "" && sName == "" {
 		es = append(es, fmt.Errorf("missing `name` for one step in test sample %s in resource %s", sName, rName))
+	}
+	for _, p := range s.Omit {
+		if p != "*" && !isValidTagName(p) {
+			es = append(es, fmt.Errorf("invalid tag pattern %q in 'omit' for step %q in sample %q of resource %q", p, s.Name, sName, rName))
+		}
+	}
+	for _, p := range s.Keep {
+		if p != "*" && !isValidTagName(p) {
+			es = append(es, fmt.Errorf("invalid tag pattern %q in 'keep' for step %q in sample %q of resource %q", p, s.Name, sName, rName))
+		}
 	}
 	es = append(es, s.templateErrs...)
 
@@ -487,6 +628,7 @@ func (s *Step) SetHCLText(sysfs fs.FS) {
 		s.TestEnvVars = originalTestEnvVars
 		return
 	}
+	docHCL = s.stripOmittedLines(docHCL)
 	s.DocumentationHCLText = replaceNullVarSentinels(docHCL)
 	s.DocumentationHCLText = trailingBlankLineRegexp.ReplaceAllString(s.DocumentationHCLText, "\n")
 
@@ -552,6 +694,7 @@ func (s *Step) SetHCLText(sysfs fs.FS) {
 		s.TestEnvVars = originalTestEnvVars
 		return
 	}
+	testHCL = s.stripOmittedLines(testHCL)
 	s.TestHCLText = trailingBlankLineRegexp.ReplaceAllString(testHCL, "\n")
 	// Remove region tags
 	s.TestHCLText = re1.ReplaceAllString(s.TestHCLText, "")
@@ -736,6 +879,10 @@ func (s *Step) SetOiCSHCLText(sysfs fs.FS) {
 	oicsHCL, err := s.ExecuteTemplate(sysfs)
 	if err != nil {
 		log.Fatal(err)
+	}
+	oicsHCL = s.stripOmittedLines(oicsHCL)
+	if len(s.templateErrs) > 0 {
+		log.Fatal(errors.Join(s.templateErrs...))
 	}
 	s.OicsHCLText = replaceNullVarSentinels(oicsHCL)
 	s.OicsHCLText = trailingBlankLineRegexp.ReplaceAllString(s.OicsHCLText, "\n")

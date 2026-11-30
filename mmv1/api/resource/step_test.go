@@ -600,3 +600,178 @@ oics_vars_overrides:
 		}
 	})
 }
+
+func TestStep_LifecycleHelpersAndSpecificity(t *testing.T) {
+	t.Parallel()
+
+	sharedTmpl := `resource "google_example_service" "{{$.PrimaryResourceId}}" {
+  name         = "{{index $.ResourceIdVars "name"}}"
+  display_name = "{{ $.Val "Initial Name" "Updated Name" }}"
+  vpc_network  = "{{ $.Opt "vpc_network" "default" }}"
+  description  = "{{ $.Opt "description" "v1" "v2" }}"
+  ratio        = {{ $.Opt "ratio" 0.25 0.75 }}
+  "iam.googleapis.com/role" = "{{ $.Opt "role_annotation" "viewer" "editor" }}"
+{{- if $.Has "scaling" }}
+  scaling {
+    min_instances = {{ $.Opt "scaling.min_instances" 1 2 }}
+    max_instances = {{ $.Opt "scaling.max_instances" 5 10 }}
+  }
+{{- end }}
+}
+`
+	sysfs := fstest.MapFS{
+		"templates/service.tf.tmpl": &fstest.MapFile{Data: []byte(sharedTmpl)},
+		"templates/multiline_opt.tf.tmpl": &fstest.MapFile{
+			Data: []byte("resource \"google_example\" \"p\" {\n  block {\n    {{ $.Opt \"bad\" \"x\" }}\n  }\n}\n"),
+		},
+	}
+
+	renderStep := func(sample *resource.Sample, st *resource.Step) {
+		st.Name = sample.Name
+		st.PrimaryResourceId = sample.PrimaryResourceId
+		st.InheritFromSample(sample)
+		st.SetHCLText(sysfs)
+		st.SetOiCSHCLText(sysfs)
+	}
+
+	t.Run("minimal omit * keeps only required fields across docs, test, and OiCS", func(t *testing.T) {
+		t.Parallel()
+		s := &resource.Sample{
+			Name:              "service_basic",
+			PrimaryResourceId: "primary",
+			ConfigPath:        "templates/service.tf.tmpl",
+			ResourceIdVars:    map[string]string{"name": "my-svc"},
+			Omit:              []string{"*"},
+			Steps:             []*resource.Step{{}},
+		}
+		renderStep(s, s.Steps[0])
+
+		if errs := s.Validate("Service"); len(errs) != 0 {
+			t.Fatalf("Validate() unexpected errors: %v", errs)
+		}
+		wantDoc := `resource "google_example_service" "primary" {
+  name         = "my-svc"
+  display_name = "Initial Name"
+}
+`
+		if diff := cmp.Diff(wantDoc, s.Steps[0].DocumentationHCLText); diff != "" {
+			t.Errorf("DocumentationHCLText mismatch (-want +got):\n%s", diff)
+		}
+		wantOiCS := `resource "google_example_service" "primary" {
+  name         = "my-svc-${local.name_suffix}"
+  display_name = "Initial Name"
+}
+`
+		if diff := cmp.Diff(wantOiCS, s.Steps[0].OicsHCLText); diff != "" {
+			t.Errorf("OicsHCLText mismatch (-want +got):\n%s", diff)
+		}
+	})
+
+	t.Run("modify, 1-arg ForceNew Opt, and quoted HCL keys", func(t *testing.T) {
+		t.Parallel()
+		s := &resource.Sample{
+			Name:              "service_exhaustive",
+			PrimaryResourceId: "primary",
+			ConfigPath:        "templates/service.tf.tmpl",
+			ResourceIdVars:    map[string]string{"name": "my-svc"},
+			Steps: []*resource.Step{
+				{Modify: true},
+			},
+		}
+		renderStep(s, s.Steps[0])
+
+		if errs := s.Validate("Service"); len(errs) != 0 {
+			t.Fatalf("Validate() unexpected errors: %v", errs)
+		}
+		wantTest := `resource "google_example_service" "primary" {
+  name         = "%{name}"
+  display_name = "Updated Name"
+  vpc_network  = "default"
+  description  = "v2"
+  ratio        = 0.75
+  "iam.googleapis.com/role" = "editor"
+  scaling {
+    min_instances = 2
+    max_instances = 10
+  }
+}
+`
+		if diff := cmp.Diff(wantTest, s.Steps[0].TestHCLText); diff != "" {
+			t.Errorf("TestHCLText mismatch (-want +got):\n%s", diff)
+		}
+	})
+
+	t.Run("2-tier Step > Sample specificity and ancestor preservation without empty parent blocks", func(t *testing.T) {
+		t.Parallel()
+		// Sample omits scaling.min_instances, Step keeps * -> Step wins!
+		sOverride := &resource.Sample{
+			Name:              "s1",
+			PrimaryResourceId: "primary",
+			ConfigPath:        "templates/service.tf.tmpl",
+			ResourceIdVars:    map[string]string{"name": "my-svc"},
+			Omit:              []string{"scaling.min_instances"},
+			Steps:             []*resource.Step{{Keep: []string{"*"}}},
+		}
+		renderStep(sOverride, sOverride.Steps[0])
+		if !strings.Contains(sOverride.Steps[0].TestHCLText, "min_instances = 1") {
+			t.Errorf("Step keep:* failed to override Sample omit:scaling.min_instances:\n%s", sOverride.Steps[0].TestHCLText)
+		}
+
+		// omit: [scaling], keep: [scaling.min_instances] -> keeps ancestor scaling & min_instances, omits max_instances
+		sSibling := &resource.Sample{
+			Name:              "s2",
+			PrimaryResourceId: "primary",
+			ConfigPath:        "templates/service.tf.tmpl",
+			ResourceIdVars:    map[string]string{"name": "my-svc"},
+			Steps: []*resource.Step{{
+				Modify: true,
+				Omit:   []string{"scaling"},
+				Keep:   []string{"scaling.min_instances"},
+			}},
+		}
+		renderStep(sSibling, sSibling.Steps[0])
+		if !strings.Contains(sSibling.Steps[0].TestHCLText, "scaling {\n    min_instances = 2\n  }") {
+			t.Errorf("Sibling keep failed to preserve ancestor block cleanly:\n%s", sSibling.Steps[0].TestHCLText)
+		}
+
+		// Sample keeps scaling.min_instances (with omit:*), Step omits scaling.min_instances -> scaling block must NOT render empty!
+		sEmptyAncestor := &resource.Sample{
+			Name:              "s3",
+			PrimaryResourceId: "primary",
+			ConfigPath:        "templates/service.tf.tmpl",
+			ResourceIdVars:    map[string]string{"name": "my-svc"},
+			Omit:              []string{"*"},
+			Keep:              []string{"scaling.min_instances"},
+			Steps:             []*resource.Step{{Omit: []string{"scaling.min_instances", "scaling.max_instances"}}},
+		}
+		renderStep(sEmptyAncestor, sEmptyAncestor.Steps[0])
+		if strings.Contains(sEmptyAncestor.Steps[0].TestHCLText, "scaling {") {
+			t.Errorf("Expected empty ancestor scaling block to be omitted when all kept children omitted on Step:\n%s", sEmptyAncestor.Steps[0].TestHCLText)
+		}
+	})
+
+	t.Run("validation errors on invalid tag pattern and multiline Opt sentinel", func(t *testing.T) {
+		t.Parallel()
+		sInvalid := &resource.Sample{
+			Name:              "bad_pattern",
+			PrimaryResourceId: "primary",
+			Omit:              []string{"bad..tag"},
+			Steps:             []*resource.Step{{Name: "bad_pattern", Keep: []string{".leading_dot"}}},
+		}
+		errs := sInvalid.Validate("Service")
+		if len(errs) != 2 || !strings.Contains(errs[0].Error(), `invalid tag pattern "bad..tag"`) || !strings.Contains(errs[1].Error(), `invalid tag pattern ".leading_dot"`) {
+			t.Errorf("Validate() invalid tag patterns = %v, want 2 invalid tag pattern errors", errs)
+		}
+
+		stMultiline := &resource.Step{
+			Name:       "multi",
+			ConfigPath: "templates/multiline_opt.tf.tmpl",
+			Omit:       []string{"bad"},
+		}
+		stMultiline.SetHCLText(sysfs)
+		errs = stMultiline.Validate("Service", "multi")
+		if len(errs) != 1 || !strings.Contains(errs[0].Error(), "single-line 'attr = ...' assignment") {
+			t.Errorf("Validate() multiline Opt = %v, want single-line error", errs)
+		}
+	})
+}

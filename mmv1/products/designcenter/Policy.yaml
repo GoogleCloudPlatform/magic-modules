@@ -33,51 +33,29 @@ async:
 samples:
   - name: designcenter_policy_basic
     primary_resource_id: example
+    config_path: templates/terraform/samples/services/designcenter/designcenter_policy_basic.tf.tmpl
+    resource_id_vars:
+      policy_id: example-policy
+    vars:
+      project: my-project-name
+      space: example-space
+      application_template: example-template
+    test_vars_overrides:
+      project: BootstrapDesignCenterProject(t)
+      space: BootstrapDesignCenterSpace(t)
+      application_template: BootstrapDesignCenterApplicationTemplate(t)
     steps:
       - name: designcenter_policy_basic
-        resource_id_vars:
-          policy_id: example-policy
-        vars:
-          project: my-project-name
-          space: example-space
-          application_template: example-template
-        test_vars_overrides:
-          project: BootstrapDesignCenterProject(t)
-          space: BootstrapDesignCenterSpace(t)
-          application_template: BootstrapDesignCenterApplicationTemplate(t)
+        omit: ["*"]
+        keep: [policy_uri]
       - name: designcenter_policy_full
-        resource_id_vars:
-          policy_id: example-policy
-        vars:
-          project: my-project-name
-          space: example-space
-          application_template: example-template
-        test_vars_overrides:
-          project: BootstrapDesignCenterProject(t)
-          space: BootstrapDesignCenterSpace(t)
-          application_template: BootstrapDesignCenterApplicationTemplate(t)
+        omit: [policy_revision_uri]
       - name: designcenter_policy_update
-        resource_id_vars:
-          policy_id: example-policy
-        vars:
-          project: my-project-name
-          space: example-space
-          application_template: example-template
-        test_vars_overrides:
-          project: BootstrapDesignCenterProject(t)
-          space: BootstrapDesignCenterSpace(t)
-          application_template: BootstrapDesignCenterApplicationTemplate(t)
+        modify: true
+        omit: [policy_uri, apply_conditions.criticality]
       - name: designcenter_policy_unset
-        resource_id_vars:
-          policy_id: example-policy
-        vars:
-          project: my-project-name
-          space: example-space
-          application_template: example-template
-        test_vars_overrides:
-          project: BootstrapDesignCenterProject(t)
-          space: BootstrapDesignCenterSpace(t)
-          application_template: BootstrapDesignCenterApplicationTemplate(t)
+        omit: ["*"]
+        keep: [policy_uri]
 parameters:
   - name: location
     type: String

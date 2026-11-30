@@ -8,6 +8,23 @@ resource "google_design_center_policy" "example" {
   space                = "{{index $.Vars "space"}}"
   application_template = "{{index $.Vars "application_template"}}"
   policy_id            = "{{index $.ResourceIdVars "policy_id"}}"
+  display_name         = "{{ $.Opt "display_name" "Example Policy" "Updated Example Policy" }}"
+  description          = "{{ $.Opt "description" "Managed by Terraform" "Updated Managed by Terraform" }}"
   policy_type          = "COMPLIANCE_FRAMEWORK"
-  policy_uri           = "projects/${data.google_project.project.number}/locations/global/frameworks/builtin-us-data-boundary"
+  policy_uri           = "{{ $.Opt "policy_uri" "projects/${data.google_project.project.number}/locations/global/frameworks/builtin-us-data-boundary" }}"
+  policy_revision_uri  = "{{ $.Opt "policy_revision_uri" "projects/${data.google_project.project.number}/locations/global/frameworks/builtin-us-data-boundary-and-support" }}"
+{{- if $.Has "apply_conditions" }}
+
+  apply_conditions {
+    condition_key   = "environment"
+    condition_value = "{{ $.Val "PRODUCTION" "STAGING" }}"
+  }
+{{- if $.Has "apply_conditions.criticality" }}
+
+  apply_conditions {
+    condition_key   = "criticality"
+    condition_value = "HIGH"
+  }
+{{- end }}
+{{- end }}
 }

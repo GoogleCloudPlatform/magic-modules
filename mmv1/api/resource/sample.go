@@ -86,6 +86,8 @@ type Sample struct {
 	TestVarsOverrides map[string]string `yaml:"test_vars_overrides,omitempty"`
 	OicsVarsOverrides map[string]string `yaml:"oics_vars_overrides,omitempty"`
 	IgnoreReadExtra   []string          `yaml:"ignore_read_extra,omitempty"`
+	Omit              []string          `yaml:"omit,omitempty"`
+	Keep              []string          `yaml:"keep,omitempty"`
 
 	// Steps
 	Steps []*Step
@@ -156,6 +158,16 @@ func (s *Sample) Validate(rName string) (es []error) {
 	for _, k := range slices.Sorted(maps.Keys(s.Vars)) {
 		if _, exists := s.ResourceIdVars[k]; exists {
 			es = append(es, fmt.Errorf("variable key '%s' cannot exist in both 'vars' and 'resource_id_vars' for sample '%s' of resource '%s'", k, s.Name, rName))
+		}
+	}
+	for _, p := range s.Omit {
+		if p != "*" && !isValidTagName(p) {
+			es = append(es, fmt.Errorf("invalid tag pattern %q in 'omit' for sample %q of resource %q", p, s.Name, rName))
+		}
+	}
+	for _, p := range s.Keep {
+		if p != "*" && !isValidTagName(p) {
+			es = append(es, fmt.Errorf("invalid tag pattern %q in 'keep' for sample %q of resource %q", p, s.Name, rName))
 		}
 	}
 	es = append(es, s.ValidateExternalProviders()...)
