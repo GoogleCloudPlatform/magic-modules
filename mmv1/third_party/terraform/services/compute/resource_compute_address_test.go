@@ -6,6 +6,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
+	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 )
 
@@ -839,4 +840,148 @@ resource "google_compute_address" "ipv6" {
 		i, // google_compute_subnetwork.foo name
 		i, // google_compute_address.ipv6
 	)
+}
+
+func computeAddressTestServiceClassId() string {
+	switch envvar.GetTestProjectFromEnv() {
+	case "ci-test-project-nightly-ga":
+		return "gcp-tf-persistent-service-class-ga"
+	case "ci-test-project-nightly-beta":
+		return "gcp-tf-persistent-service-class-beta"
+	default:
+		return "gcp-tf-persistent-service-class-dev"
+	}
+}
+
+func TestAccComputeAddress_networkAttachmentServiceClass(t *testing.T) {
+	t.Parallel()
+	acctest.AssertRequestApiVersion(t, "projects/{{project}}/regions/{{region}}/addresses", "2026-11-01")
+
+	suffix := acctest.RandString(t, 10)
+	region := "us-central1"
+	serviceClassId := computeAddressTestServiceClassId()
+
+	context := map[string]interface{}{
+		"suffix":           suffix,
+		"region":           region,
+		"service_class_id": serviceClassId,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeAddressDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeAddress_networkAttachmentServiceClass(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_compute_address.default", "address"),
+					resource.TestCheckResourceAttrSet("google_compute_address.default", "network_attachment"),
+					resource.TestCheckResourceAttr("google_compute_address.default", "service_class_id", serviceClassId),
+				),
+			},
+			{
+				ResourceName:      "google_compute_address.default",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccComputeAddress_networkAttachmentServiceClassWithLabels(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_compute_address.default", "address"),
+					resource.TestCheckResourceAttrSet("google_compute_address.default", "network_attachment"),
+					resource.TestCheckResourceAttr("google_compute_address.default", "service_class_id", serviceClassId),
+					resource.TestCheckResourceAttr("google_compute_address.default", "labels.env", "updated"),
+				),
+			},
+			{
+				ResourceName:            "google_compute_address.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+		},
+	})
+}
+
+func testAccComputeAddress_networkAttachmentServiceClass(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_compute_network" "default" {
+  name                    = "tf-test-network-%{suffix}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "default" {
+  name          = "tf-test-subnet-%{suffix}"
+  ip_cidr_range = "10.0.0.0/16"
+  region        = "%{region}"
+  network       = google_compute_network.default.id
+}
+
+resource "google_compute_network_attachment" "default" {
+  name                  = "tf-test-na-%{suffix}"
+  region                = "%{region}"
+  connection_preference = "ACCEPT_MANUAL"
+
+  producer_accept_lists = [
+    "serviceclasses/%{service_class_id}",
+  ]
+
+  subnetworks = [
+    google_compute_subnetwork.default.self_link,
+  ]
+}
+
+resource "google_compute_address" "default" {
+  name               = "tf-test-addr-%{suffix}"
+  region             = "%{region}"
+  address_type       = "INTERNAL"
+  purpose            = "GCE_ENDPOINT"
+  network_attachment = google_compute_network_attachment.default.self_link
+  service_class_id   = "%{service_class_id}"
+}
+`, context)
+}
+
+func testAccComputeAddress_networkAttachmentServiceClassWithLabels(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_compute_network" "default" {
+  name                    = "tf-test-network-%{suffix}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "default" {
+  name          = "tf-test-subnet-%{suffix}"
+  ip_cidr_range = "10.0.0.0/16"
+  region        = "%{region}"
+  network       = google_compute_network.default.id
+}
+
+resource "google_compute_network_attachment" "default" {
+  name                  = "tf-test-na-%{suffix}"
+  region                = "%{region}"
+  connection_preference = "ACCEPT_MANUAL"
+
+  producer_accept_lists = [
+    "serviceclasses/%{service_class_id}",
+  ]
+
+  subnetworks = [
+    google_compute_subnetwork.default.self_link,
+  ]
+}
+
+resource "google_compute_address" "default" {
+  name               = "tf-test-addr-%{suffix}"
+  region             = "%{region}"
+  address_type       = "INTERNAL"
+  purpose            = "GCE_ENDPOINT"
+  network_attachment = google_compute_network_attachment.default.self_link
+  service_class_id   = "%{service_class_id}"
+
+  labels = {
+    env = "updated"
+  }
+}
+`, context)
 }

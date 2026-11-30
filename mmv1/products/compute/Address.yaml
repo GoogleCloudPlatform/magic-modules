@@ -51,6 +51,8 @@ async:
     resource_inside_response: false
 collection_url_key: 'items'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   constants: 'templates/terraform/constants/compute_address.go.tmpl'
   post_create: 'templates/terraform/post_create/labels.tmpl'
@@ -118,6 +120,15 @@ samples:
         test_vars_overrides:
           sub_pdp_ip_cidr: 'fmt.Sprintf("136.124.3.%d/32", 120 + acctest.RandIntRange(t, 0, 7))'
           root_pdp_url: '"projects/tf-static-byoip/regions/us-central1/publicDelegatedPrefixes/tf-enhanced-pdp-136-124-3-120-29"'
+  - name: 'address_with_network_attachment'
+    primary_resource_id: 'default'
+    steps:
+      - name: 'address_with_network_attachment'
+        resource_id_vars:
+          address_name: 'my-internal-address'
+          network_name: 'my-network'
+          subnetwork_name: 'my-subnet'
+          network_attachment_name: 'my-network-attachment'
 parameters:
   - name: 'region'
     type: ResourceRef
@@ -287,3 +298,18 @@ properties:
     description: |
       The unique numeric identifier for the resource. This identifier is defined by the server.
     output: true
+  - name: 'networkAttachment'
+    type: ResourceRef
+    description: |
+      The URL of the network attachment that this address comes from in the
+      following format:
+      `projects/{project}/regions/{region_name}/networkAttachments/{network_attachment_name}`.
+    custom_expand: 'templates/terraform/custom_expand/resourceref_with_validation.go.tmpl'
+    resource: 'NetworkAttachment'
+    imports: 'selfLink'
+  - name: 'serviceClassId'
+    type: String
+    description: |
+      Producer Service's Service class ID for the region of this address. Can
+      only be used with `network_attachment`. It is not possible to use on its
+      own; however, `network_attachment` can be used without `service_class_id`.
