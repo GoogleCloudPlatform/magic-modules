@@ -6,7 +6,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 )
 
@@ -842,24 +841,13 @@ resource "google_compute_address" "ipv6" {
 	)
 }
 
-func computeAddressTestServiceClassId() string {
-	switch envvar.GetTestProjectFromEnv() {
-	case "ci-test-project-nightly-ga":
-		return "gcp-tf-persistent-service-class-ga"
-	case "ci-test-project-nightly-beta":
-		return "gcp-tf-persistent-service-class-beta"
-	default:
-		return "gcp-tf-persistent-service-class-dev"
-	}
-}
-
 func TestAccComputeAddress_networkAttachmentServiceClass(t *testing.T) {
 	t.Parallel()
+	serviceClassId := testAccServiceClassId(t)
 	acctest.AssertRequestApiVersion(t, "projects/{{project}}/regions/{{region}}/addresses", "2026-11-01")
 
 	suffix := acctest.RandString(t, 10)
 	region := "us-central1"
-	serviceClassId := computeAddressTestServiceClassId()
 
 	context := map[string]interface{}{
 		"suffix":           suffix,
