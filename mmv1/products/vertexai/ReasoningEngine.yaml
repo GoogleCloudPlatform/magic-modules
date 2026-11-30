@@ -84,6 +84,14 @@ samples:
           name: 'reasoning-engine'
         ignore_read_extra:
           - 'deletion_policy'
+  - name: 'vertex_ai_reasoning_engine_git_source'
+    primary_resource_id: 'reasoning_engine'
+    steps:
+      - name: 'vertex_ai_reasoning_engine_git_source'
+        resource_id_vars:
+          name: 'reasoning-engine'
+        ignore_read_extra:
+          - 'deletion_policy'
   - name: 'vertex_ai_reasoning_engine_image_spec'
     primary_resource_id: 'reasoning_engine'
     steps:
@@ -858,6 +866,25 @@ properties:
                     required: true
                     description: |
                       The revision to fetch from the Git repository such as a branch, a tag, a commit SHA, or any Git ref.
+          - name: 'gitSource'
+            type: NestedObject
+            description: |-
+              Specification for source code to be fetched from a public Git repository.
+            properties:
+              - name: 'url'
+                type: String
+                required: true
+                description: |-
+                  The HTTPS URL of the public Git repository to clone.
+              - name: 'dir'
+                type: String
+                description: |-
+                  Directory, relative to the source root, in which to run the build.
+              - name: 'revision'
+                type: String
+                required: true
+                description: |-
+                  The revision to fetch from the Git repository: a branch, a tag, or a full commit SHA. Abbreviated commit SHAs are not supported.
           - name: 'agentConfigSource'
             type: NestedObject
             description: |-

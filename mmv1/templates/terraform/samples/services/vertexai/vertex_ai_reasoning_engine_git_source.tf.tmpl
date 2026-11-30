@@ -1,0 +1,22 @@
+resource "google_vertex_ai_reasoning_engine" "{{$.PrimaryResourceId}}" {
+  display_name = "{{index $.ResourceIdVars "name"}}"
+  description  = "A basic reasoning engine"
+  region       = "us-central1"
+
+  spec {
+    source_code_spec {
+      git_source {
+        url      = "https://github.com/GoogleCloudPlatform/magic-modules"
+        dir      = "mmv1/third_party/terraform/services/vertexai/test-fixtures/mds_agent_src"
+        revision = "main"
+      }
+
+      python_spec {
+        version           = "3.12"
+        entrypoint_module = "metadata_agent"
+        entrypoint_object = "root_agent"
+        requirements_file = "requirements.txt"
+      }
+    }
+  }
+}
