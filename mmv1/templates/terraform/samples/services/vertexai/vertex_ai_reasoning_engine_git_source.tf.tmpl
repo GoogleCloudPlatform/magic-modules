@@ -6,16 +6,16 @@ resource "google_vertex_ai_reasoning_engine" "{{$.PrimaryResourceId}}" {
   spec {
     source_code_spec {
       git_source {
-        url      = "https://github.com/GoogleCloudPlatform/magic-modules"
-        dir      = "mmv1/third_party/terraform/services/vertexai/test-fixtures/mds_agent_src"
-        revision = "main"
+        url      = "{{index $.Vars "url"}}"
+        dir      = "{{index $.Vars "dir"}}"
+        revision = "{{index $.Vars "revision"}}"
       }
 
       python_spec {
         version           = "3.12"
-        entrypoint_module = "metadata_agent"
-        entrypoint_object = "root_agent"
-        requirements_file = "requirements.txt"
+        entrypoint_module = "{{index $.Vars "entrypoint_module"}}"
+        entrypoint_object = "{{index $.Vars "entrypoint_object"}}"
+        requirements_file = "{{index $.Vars "requirements_file"}}"
       }
     }
   }

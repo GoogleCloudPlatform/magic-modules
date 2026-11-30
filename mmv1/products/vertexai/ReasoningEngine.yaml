@@ -86,12 +86,30 @@ samples:
           - 'deletion_policy'
   - name: 'vertex_ai_reasoning_engine_git_source'
     primary_resource_id: 'reasoning_engine'
+    resource_id_vars:
+      name: 'reasoning-engine'
+    ignore_read_extra:
+      - 'deletion_policy'
+    vars:
+      url: 'https://github.com/GoogleCloudPlatform/magic-modules'
+      dir: 'mmv1/third_party/terraform/services/vertexai/test-fixtures/mds_agent_src'
+      revision: 'main'
+      entrypoint_module: 'metadata_agent'
+      entrypoint_object: 'root_agent'
+      requirements_file: 'requirements.txt'
     steps:
       - name: 'vertex_ai_reasoning_engine_git_source'
-        resource_id_vars:
-          name: 'reasoning-engine'
-        ignore_read_extra:
-          - 'deletion_policy'
+      - name: 'vertex_ai_reasoning_engine_git_source'
+        vars:
+          url: 'https://github.com/hashicorp/terraform-provider-google'
+          dir: 'google/services/vertexai/test-fixtures/mds_agent_src'
+          revision: 'v8.10.0'
+      - name: 'vertex_ai_reasoning_engine_git_source'
+        vars:
+          dir: null
+          entrypoint_module: 'google.cloud.bigquery'
+          entrypoint_object: 'Client'
+          requirements_file: 'mmv1/third_party/terraform/services/vertexai/test-fixtures/mds_agent_src/requirements.txt'
   - name: 'vertex_ai_reasoning_engine_image_spec'
     primary_resource_id: 'reasoning_engine'
     steps:
