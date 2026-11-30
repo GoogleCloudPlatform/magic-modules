@@ -4329,26 +4329,41 @@ func resourceContainerClusterUpdate(d *schema.ResourceData, meta interface{}) er
 			log.Printf("[INFO] GKE cluster %s stack type has been updated", d.Id())
 		}
 	}
+{{- if ne $.TargetVersionName "ga" }}
 
-	secretSyncEnabled := false
-	if c, ok := d.GetOk("secret_sync_config"); ok {
-		if ssc := expandSecretSyncConfig(c); ssc != nil && ssc.Enabled {
-			secretSyncEnabled = true
+	workloadIdentityUpdated := false
+	secretSyncUpdated := false
+	if wizSensorNeedsSecretSync(d) {
+		if isEnablingWorkloadIdentity(d) {
+			req := &container.UpdateClusterRequest{
+				Update: &container.ClusterUpdate{
+					DesiredWorkloadIdentityConfig: expandWorkloadIdentityConfig(d.Get("workload_identity_config")),
+				},
+			}
+			updateF := updateFunc(req, "updating GKE cluster workload identity config")
+			// Call update serially.
+			if err := updateF(); err != nil {
+				return err
+			}
+			log.Printf("[INFO] GKE cluster %s workload identity config has been updated", d.Id())
+			workloadIdentityUpdated = true
+		}
+
+		if isTransitioningSecretSyncToEnabled(d) {
+			req := &container.UpdateClusterRequest{
+				Update: &container.ClusterUpdate{
+					DesiredSecretSyncConfig: expandSecretSyncConfig(d.Get("secret_sync_config")),
+				},
+			}
+			updateF := updateFunc(req, "updating GKE secret sync add-on")
+			// Call update serially.
+			if err := updateF(); err != nil {
+				return err
+			}
+			secretSyncUpdated = true
 		}
 	}
-
-	if d.HasChange("secret_sync_config") && secretSyncEnabled {
-		req := &container.UpdateClusterRequest{
-			Update: &container.ClusterUpdate{
-				DesiredSecretSyncConfig: expandSecretSyncConfig(d.Get("secret_sync_config")),
-			},
-		}
-		updateF := updateFunc(req, "updating GKE secret sync add-on")
-		// Call update serially.
-		if err := updateF(); err != nil {
-			return err
-		}
-	}
+{{- end }}
 
 	if d.HasChange("addons_config") {
 		if ac, ok := d.GetOk("addons_config"); ok {
@@ -5178,8 +5193,25 @@ func resourceContainerClusterUpdate(d *schema.ResourceData, meta interface{}) er
 		}
 		log.Printf("[INFO] GKE cluster %s secret manager csi add-on has been updated", d.Id())
 	}
+{{- if ne $.TargetVersionName "ga" }}
 
-	if d.HasChange("secret_sync_config") && !secretSyncEnabled {
+	if !workloadIdentityUpdated && isEnablingWorkloadIdentity(d) {
+		req := &container.UpdateClusterRequest{
+			Update: &container.ClusterUpdate{
+				DesiredWorkloadIdentityConfig: expandWorkloadIdentityConfig(d.Get("workload_identity_config")),
+			},
+		}
+		updateF := updateFunc(req, "updating GKE cluster workload identity config")
+		// Call update serially.
+		if err := updateF(); err != nil {
+			return err
+		}
+		log.Printf("[INFO] GKE cluster %s workload identity config has been updated", d.Id())
+		workloadIdentityUpdated = true
+	}
+{{- end }}
+
+	if d.HasChange("secret_sync_config") {{- if ne $.TargetVersionName "ga" }} && !secretSyncUpdated {{- end }} {
 		req := &container.UpdateClusterRequest{}
 		if c, ok := d.GetOk("secret_sync_config"); !ok {
 			req.Update = &container.ClusterUpdate{
@@ -5199,7 +5231,7 @@ func resourceContainerClusterUpdate(d *schema.ResourceData, meta interface{}) er
 		}
 	}
 
-	if d.HasChange("workload_identity_config") {
+	if d.HasChange("workload_identity_config") {{- if ne $.TargetVersionName "ga" }} && !workloadIdentityUpdated {{- end }} {
 		// Because GKE uses a non-RESTful update function, when removing the
 		// feature you need to specify a fairly full request body or it fails:
 		// "update": {"desiredWorkloadIdentityConfig": {"identityNamespace": ""}}
@@ -6152,6 +6184,58 @@ func expandClusterAddonsConfig(configured interface{}) *container.AddonsConfig {
 
 	return ac
 }
+{{- if ne $.TargetVersionName "ga" }}
+
+// wizSensorNeedsSecretSync reports whether addons_config is changing to an enabled
+// wiz_sensor_config with at least one Secret Manager URI configured.
+func wizSensorNeedsSecretSync(d *schema.ResourceData) bool {
+	if !d.HasChange("addons_config") {
+		return false
+	}
+	ac, ok := d.GetOk("addons_config")
+	if !ok {
+		return false
+	}
+	expanded := expandClusterAddonsConfig(ac)
+	if expanded == nil || expanded.WizSensorConfig == nil || !expanded.WizSensorConfig.Enabled {
+		return false
+	}
+	wiz := expanded.WizSensorConfig
+	return wiz.RegistrySecretUri != "" || wiz.ApiKeySecretUri != "" || wiz.ProxySecretUri != ""
+}
+
+// isEnablingWorkloadIdentity reports whether workload_identity_config is changing to a
+// non-empty workload_pool.
+func isEnablingWorkloadIdentity(d *schema.ResourceData) bool {
+	if !d.HasChange("workload_identity_config") {
+		return false
+	}
+	v, ok := d.GetOk("workload_identity_config")
+	if !ok {
+		return false
+	}
+	wic := expandWorkloadIdentityConfig(v)
+	return wic != nil && wic.WorkloadPool != ""
+}
+
+// isTransitioningSecretSyncToEnabled reports whether secret_sync_config is transitioning
+// from disabled/unset to enabled = true. Rotation-only updates when enabled was already
+// true return false so they remain ordered after min_master_version.
+func isTransitioningSecretSyncToEnabled(d *schema.ResourceData) bool {
+	if !d.HasChange("secret_sync_config") {
+		return false
+	}
+	oldRaw, newRaw := d.GetChange("secret_sync_config")
+	var oldCfg, newCfg *container.SecretSyncConfig
+	if oldRaw != nil {
+		oldCfg = expandSecretSyncConfig(oldRaw)
+	}
+	if newRaw != nil {
+		newCfg = expandSecretSyncConfig(newRaw)
+	}
+	return (oldCfg == nil || !oldCfg.Enabled) && newCfg != nil && newCfg.Enabled
+}
+{{- end }}
 
 func expandPodCidrOverprovisionConfig(configured interface{}) *container.PodCIDROverprovisionConfig {
 	l := configured.([]interface{})

@@ -21914,8 +21914,10 @@ func TestAccContainerCluster_withWizSensorConfigEnableSecretSyncInPlace(t *testi
 		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccContainerCluster_withWizSensorNoURIs(clusterName, suffix, networkName, subnetworkName),
+				Config: testAccContainerCluster_withWizSensorNoURIs(clusterName, networkName, subnetworkName),
 				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "workload_identity_config.#", "0"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "secret_sync_config.0.enabled", "false"),
 					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.enabled", "true"),
 					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.registry_secret_uri", ""),
 					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri", ""),
@@ -21936,10 +21938,33 @@ func TestAccContainerCluster_withWizSensorConfigEnableSecretSyncInPlace(t *testi
 					},
 				},
 				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_ss", "workload_identity_config.0.workload_pool"),
 					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "secret_sync_config.0.enabled", "true"),
 					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.enabled", "true"),
 					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.registry_secret_uri"),
 					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri"),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.with_wiz_ss",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version = "latest" is a write-only input resolved by GKE; deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withWizSensorSecretSyncDisabledInPlace(clusterName, suffix, networkName, subnetworkName),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.with_wiz_ss", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "workload_identity_config.0.workload_pool", ""),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "secret_sync_config.0.enabled", "false"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.enabled", "false"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.registry_secret_uri", ""),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri", ""),
 				),
 			},
 			{
@@ -22148,8 +22173,8 @@ resource "google_container_cluster" "with_wiz_sensor" {
 `, clusterName, networkName, subnetworkName)
 }
 
-func testAccContainerCluster_withWizSensorNoURIs(clusterName, suffix, networkName, subnetworkName string) string {
-	return testAccContainerCluster_wizSensorSecretsConfig(suffix, "google_container_cluster.with_wiz_ss") + fmt.Sprintf(`
+func testAccContainerCluster_withWizSensorNoURIs(clusterName, networkName, subnetworkName string) string {
+	return fmt.Sprintf(`
 resource "google_container_cluster" "with_wiz_ss" {
   name                = "%s"
   location            = "us-east1-b"
@@ -22161,10 +22186,6 @@ resource "google_container_cluster" "with_wiz_ss" {
   min_master_version = "latest"
   release_channel {
     channel = "RAPID"
-  }
-
-  workload_identity_config {
-    workload_pool = "${data.google_project.project.project_id}.svc.id.goog"
   }
 
   addons_config {
@@ -22204,6 +22225,38 @@ resource "google_container_cluster" "with_wiz_ss" {
       enabled             = true
       registry_secret_uri = google_secret_manager_secret_version.wiz_registry.name
       api_key_secret_uri  = google_secret_manager_secret_version.wiz_api_key.name
+    }
+  }
+}
+`, clusterName, networkName, subnetworkName)
+}
+
+func testAccContainerCluster_withWizSensorSecretSyncDisabledInPlace(clusterName, suffix, networkName, subnetworkName string) string {
+	return testAccContainerCluster_wizSensorSecretsConfig(suffix, "google_container_cluster.with_wiz_ss") + fmt.Sprintf(`
+resource "google_container_cluster" "with_wiz_ss" {
+  name                = "%s"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  network             = "%s"
+  subnetwork          = "%s"
+  deletion_protection = false
+
+  min_master_version = "latest"
+  release_channel {
+    channel = "RAPID"
+  }
+
+  workload_identity_config {
+    workload_pool = ""
+  }
+
+  secret_sync_config {
+    enabled = false
+  }
+
+  addons_config {
+    wiz_sensor_config {
+      enabled = false
     }
   }
 }

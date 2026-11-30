@@ -1515,3 +1515,226 @@ func TestUnitContainerCluster_dnsConfigPlan(t *testing.T) {
 		})
 	}
 }
+{{- if ne $.TargetVersionName "ga" }}
+
+func TestUnitContainerCluster_wizSensorSecretSyncOrdering(t *testing.T) {
+	t.Parallel()
+
+	clusterSchema := ResourceContainerCluster().Schema
+	r := &schema.Resource{Schema: map[string]*schema.Schema{
+		"addons_config":            clusterSchema["addons_config"],
+		"min_master_version":       clusterSchema["min_master_version"],
+		"secret_sync_config":       clusterSchema["secret_sync_config"],
+		"workload_identity_config": clusterSchema["workload_identity_config"],
+	}}
+
+	// simulateUpdateOrder mirrors the ordering of the four relevant steps in
+	// resourceContainerClusterUpdate.
+	simulateUpdateOrder := func(d *schema.ResourceData) []string {
+		var steps []string
+		workloadIdentityUpdated := false
+		secretSyncUpdated := false
+
+		if wizSensorNeedsSecretSync(d) {
+			if isEnablingWorkloadIdentity(d) {
+				steps = append(steps, "workload_identity_config:enable")
+				workloadIdentityUpdated = true
+			}
+			if isTransitioningSecretSyncToEnabled(d) {
+				steps = append(steps, "secret_sync_config:enable")
+				secretSyncUpdated = true
+			}
+		}
+
+		if d.HasChange("addons_config") {
+			if _, ok := d.GetOk("addons_config"); ok {
+				steps = append(steps, "addons_config")
+			}
+		}
+
+		if ver := d.Get("min_master_version").(string); d.HasChange("min_master_version") && ver != "" {
+			steps = append(steps, "min_master_version")
+		}
+
+		if !workloadIdentityUpdated && isEnablingWorkloadIdentity(d) {
+			steps = append(steps, "workload_identity_config:enable")
+			workloadIdentityUpdated = true
+		}
+
+		if d.HasChange("secret_sync_config") && !secretSyncUpdated {
+			steps = append(steps, "secret_sync_config")
+		}
+
+		if d.HasChange("workload_identity_config") && !workloadIdentityUpdated {
+			steps = append(steps, "workload_identity_config")
+		}
+
+		return steps
+	}
+
+	const (
+		pool   = "my-proj.svc.id.goog"
+		regURI = "projects/my-proj/secrets/wiz-reg/versions/1"
+		keyURI = "projects/my-proj/secrets/wiz-key/versions/1"
+	)
+
+	baseState := func(wiPool string, ssEnabled bool, wizEnabled bool, withURIs bool) *terraform.InstanceState {
+		attrs := map[string]string{
+			"id":                                          "projects/my-proj/locations/us-east1-b/clusters/c1",
+			"min_master_version":                          "1.36.4-gke.1495000",
+			"workload_identity_config.#":                  "1",
+			"workload_identity_config.0.workload_pool":    wiPool,
+			"secret_sync_config.#":                        "1",
+			"secret_sync_config.0.enabled":                "false",
+			"secret_sync_config.0.rotation_config.#":      "0",
+			"addons_config.#":                             "1",
+			"addons_config.0.http_load_balancing.#":       "1",
+			"addons_config.0.http_load_balancing.0.disabled": "false",
+			"addons_config.0.wiz_sensor_config.#":         "1",
+			"addons_config.0.wiz_sensor_config.0.enabled": "false",
+			"addons_config.0.wiz_sensor_config.0.registry_secret_uri": "",
+			"addons_config.0.wiz_sensor_config.0.api_key_secret_uri":  "",
+			"addons_config.0.wiz_sensor_config.0.proxy_secret_uri":    "",
+		}
+		if ssEnabled {
+			attrs["secret_sync_config.0.enabled"] = "true"
+		}
+		if wizEnabled {
+			attrs["addons_config.0.wiz_sensor_config.0.enabled"] = "true"
+		}
+		if withURIs {
+			attrs["addons_config.0.wiz_sensor_config.0.registry_secret_uri"] = regURI
+			attrs["addons_config.0.wiz_sensor_config.0.api_key_secret_uri"] = keyURI
+		}
+		return &terraform.InstanceState{ID: attrs["id"], Attributes: attrs}
+	}
+
+	cases := []struct {
+		name      string
+		prior     *terraform.InstanceState
+		config    map[string]interface{}
+		wantOrder []string
+	}{
+		{
+			name:  "enable WI + secret_sync + wiz secret URIs in single step",
+			prior: baseState("", false, true, false),
+			config: map[string]interface{}{
+				"min_master_version":       "1.36.4-gke.1495000",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled":             true,
+						"registry_secret_uri": regURI,
+						"api_key_secret_uri":  keyURI,
+					}},
+				}},
+			},
+			wantOrder: []string{
+				"workload_identity_config:enable",
+				"secret_sync_config:enable",
+				"addons_config",
+			},
+		},
+		{
+			name:  "enable secret_sync + wiz secret URIs when WI already enabled",
+			prior: baseState(pool, false, true, false),
+			config: map[string]interface{}{
+				"min_master_version":       "1.36.4-gke.1495000",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled":             true,
+						"registry_secret_uri": regURI,
+						"api_key_secret_uri":  keyURI,
+					}},
+				}},
+			},
+			wantOrder: []string{
+				"secret_sync_config:enable",
+				"addons_config",
+			},
+		},
+		{
+			name:  "non-Wiz min_master_version upgrade + WI enable + secret_sync enable stays after master upgrade",
+			prior: baseState("", false, false, false),
+			config: map[string]interface{}{
+				"min_master_version":       "1.37.0-gke.100",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
+			},
+			wantOrder: []string{
+				"min_master_version",
+				"workload_identity_config:enable",
+				"secret_sync_config",
+			},
+		},
+		{
+			name:  "wiz already enabled with URIs: rotation_config update stays after min_master_version",
+			prior: baseState(pool, true, true, true),
+			config: map[string]interface{}{
+				"min_master_version":       "1.37.0-gke.100",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config": []interface{}{map[string]interface{}{
+					"enabled":         true,
+					"rotation_config": []interface{}{map[string]interface{}{"enabled": true, "rotation_interval": "120s"}},
+				}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"http_load_balancing": []interface{}{map[string]interface{}{"disabled": true}},
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled":             true,
+						"registry_secret_uri": regURI,
+						"api_key_secret_uri":  keyURI,
+					}},
+				}},
+			},
+			wantOrder: []string{
+				"addons_config",
+				"min_master_version",
+				"secret_sync_config",
+			},
+		},
+		{
+			name:  "teardown disables addons_config then secret_sync_config then workload_identity_config",
+			prior: baseState(pool, true, true, true),
+			config: map[string]interface{}{
+				"min_master_version":       "1.36.4-gke.1495000",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": ""}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": false}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled": false,
+					}},
+				}},
+			},
+			wantOrder: []string{
+				"addons_config",
+				"secret_sync_config",
+				"workload_identity_config",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			diff, err := r.SimpleDiff(context.Background(), tc.prior, terraform.NewResourceConfigRaw(tc.config), nil)
+			if err != nil {
+				t.Fatalf("SimpleDiff: %v", err)
+			}
+			d, err := schema.InternalMap(r.SchemaMap()).Data(tc.prior, diff)
+			if err != nil {
+				t.Fatalf("Data: %v", err)
+			}
+
+			got := simulateUpdateOrder(d)
+			if diff := cmp.Diff(tc.wantOrder, got); diff != "" {
+				t.Errorf("unexpected update order (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+{{- end }}
