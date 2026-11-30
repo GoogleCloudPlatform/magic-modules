@@ -295,6 +295,9 @@ func newTestApiVersionResource(t *testing.T, fsys google.ReadDirReadFileFS, apiV
 	p.Version = p.Versions[0]
 	res.SetDefault(p)
 	res.ImportPath = ImportPathFromVersion("ga")
+	res.Runtime.ResourcePrefixPkgMap = map[string]string{
+		"google_example_": "services/example",
+	}
 	res.TestSampleSetUp(fsys)
 	return res
 }
@@ -323,12 +326,56 @@ func TestGeneratedTemplatesApiVersion(t *testing.T) {
 		suffixIamUrl    = "projects/{{project}}/locations/{{location}}/widgets/{{name}}"
 		distinctIamUrl  = "v1/projects/{{project}}/locations/{{location}}/widgets/{{name}}"
 		apiVer          = "2026-11-01"
-		wantBaseAssert  = `acctest.AssertRequestApiVersion(t, "projects/{{project}}/locations/{{location}}/widgets", "2026-11-01")`
-		wantIamAssert   = `acctest.AssertRequestApiVersion(t, "v1/projects/{{project}}/locations/{{location}}/widgets/{{name}}", "2026-11-01")`
-		wantSuffixAsset = `acctest.AssertRequestApiVersion(t, "projects/{{project}}/locations/{{location}}/widgets/{{name}}", "2026-11-01")`
+		wantConstDecl   = `const ExampleWidgetApiVersion = "2026-11-01"`
+		wantBaseAssert  = `acctest.AssertRequestApiVersion(t, "projects/{{project}}/locations/{{location}}/widgets", example.ExampleWidgetApiVersion)`
+		wantIamAssert   = `acctest.AssertRequestApiVersion(t, "v1/projects/{{project}}/locations/{{location}}/widgets/{{name}}", example.ExampleWidgetApiVersion)`
+		wantSuffixAsset = `acctest.AssertRequestApiVersion(t, "projects/{{project}}/locations/{{location}}/widgets/{{name}}", example.ExampleWidgetApiVersion)`
+		wantSvcImport   = `"github.com/hashicorp/terraform-provider-google/google/services/example"`
 	)
 
 	td := NewTemplateData(t.TempDir(), "ga", fsys)
+
+	t.Run("resource and sample test file", func(t *testing.T) {
+		for _, withApiVersion := range []bool{true, false} {
+			var vers map[string]string
+			if withApiVersion {
+				vers = map[string]string{"ga": apiVer}
+			}
+			res := newTestApiVersionResource(t, fsys, vers, "", false)
+			dir := t.TempDir()
+
+			resOut := filepath.Join(dir, "resource_example_widget.go")
+			td.GenerateResourceFile(resOut, *res)
+			resBytes, err := os.ReadFile(resOut)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resGot := string(resBytes)
+			if strings.Contains(resGot, wantConstDecl) != withApiVersion {
+				t.Errorf("withApiVersion=%v: unexpected const declaration in resource file", withApiVersion)
+			}
+			if strings.Contains(resGot, `ApiVersion: ExampleWidgetApiVersion,`) != withApiVersion {
+				t.Errorf("withApiVersion=%v: unexpected const reference in resource file", withApiVersion)
+			}
+			if strings.Contains(resGot, `ApiVersion: "2026-11-01"`) {
+				t.Errorf("resource file should not contain magic ApiVersion string literal")
+			}
+
+			testOut := filepath.Join(dir, "resource_example_widget_generated_test.go")
+			td.GenerateTestFile(testOut, *res)
+			testBytes, err := os.ReadFile(testOut)
+			if err != nil {
+				t.Fatal(err)
+			}
+			testGot := string(testBytes)
+			if strings.Contains(testGot, wantBaseAssert) != withApiVersion {
+				t.Errorf("withApiVersion=%v: unexpected AssertRequestApiVersion in sample test", withApiVersion)
+			}
+			if strings.Contains(testGot, `ApiVersion: example.ExampleWidgetApiVersion,`) != withApiVersion {
+				t.Errorf("withApiVersion=%v: unexpected CheckDestroy ApiVersion in sample test", withApiVersion)
+			}
+		}
+	})
 
 	t.Run("datasource test file", func(t *testing.T) {
 		for _, withApiVersion := range []bool{true, false} {
@@ -346,6 +393,9 @@ func TestGeneratedTemplatesApiVersion(t *testing.T) {
 			got := string(gotBytes)
 			if strings.Contains(got, wantBaseAssert) != withApiVersion {
 				t.Errorf("withApiVersion=%v: unexpected AssertRequestApiVersion presence in datasource test:\n%s", withApiVersion, got)
+			}
+			if strings.Contains(got, wantSvcImport) != withApiVersion {
+				t.Errorf("withApiVersion=%v: unexpected service import in datasource test", withApiVersion)
 			}
 		}
 	})
@@ -367,23 +417,31 @@ func TestGeneratedTemplatesApiVersion(t *testing.T) {
 			if strings.Contains(got, wantBaseAssert) != withApiVersion {
 				t.Errorf("withApiVersion=%v: unexpected AssertRequestApiVersion presence in query test:\n%s", withApiVersion, got)
 			}
+			if count := strings.Count(got, wantSvcImport); count != 1 {
+				t.Errorf("withApiVersion=%v: service import count = %d, want 1 (deduped against TestDependencies)", withApiVersion, count)
+			}
+			if withApiVersion && strings.Contains(got, `_ `+wantSvcImport) {
+				t.Errorf("withApiVersion=true: should not emit blank import for own service package")
+			}
 		}
 	})
 
 	t.Run("iam test files and iam policy", func(t *testing.T) {
 		cases := []struct {
-			name        string
-			apiVersions map[string]string
-			iamBaseUrl  string
-			exclude     bool
-			wantSubstrs []string
-			denySubstrs []string
+			name         string
+			apiVersions  map[string]string
+			iamBaseUrl   string
+			exclude      bool
+			compiler     string
+			wantIamConst bool
+			wantSubstrs  []string
+			denySubstrs  []string
 		}{
 			{
 				name:        "default iam base url",
 				apiVersions: map[string]string{"ga": apiVer},
-				wantSubstrs: []string{wantBaseAssert},
-				denySubstrs: []string{wantIamAssert, wantSuffixAsset},
+				wantSubstrs: []string{wantBaseAssert, wantSvcImport},
+				denySubstrs: []string{wantIamAssert, wantSuffixAsset, `_ ` + wantSvcImport},
 			},
 			{
 				name:        "iam base url is suffix of resource base url",
@@ -399,12 +457,20 @@ func TestGeneratedTemplatesApiVersion(t *testing.T) {
 				wantSubstrs: []string{wantIamAssert, wantBaseAssert},
 			},
 			{
-				name:        "excluded parent with distinct iam base url",
-				apiVersions: map[string]string{"ga": apiVer},
-				iamBaseUrl:  distinctIamUrl,
-				exclude:     true,
-				wantSubstrs: []string{wantIamAssert},
-				denySubstrs: []string{wantBaseAssert},
+				name:         "excluded parent with distinct iam base url",
+				apiVersions:  map[string]string{"ga": apiVer},
+				iamBaseUrl:   distinctIamUrl,
+				exclude:      true,
+				wantIamConst: true,
+				wantSubstrs:  []string{wantIamAssert},
+				denySubstrs:  []string{wantBaseAssert},
+			},
+			{
+				name:         "tgc compiler emits const in iam policy",
+				apiVersions:  map[string]string{"ga": apiVer},
+				compiler:     "terraformgoogleconversion-codegen",
+				wantIamConst: true,
+				wantSubstrs:  []string{wantBaseAssert},
 			},
 			{
 				name:        "no api version",
@@ -415,6 +481,7 @@ func TestGeneratedTemplatesApiVersion(t *testing.T) {
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				res := newTestApiVersionResource(t, fsys, tc.apiVersions, tc.iamBaseUrl, tc.exclude)
+				res.ProductMetadata.Compiler = tc.compiler
 				dir := t.TempDir()
 
 				iamTestOut := filepath.Join(dir, "iam_example_widget_generated_test.go")
@@ -438,6 +505,9 @@ func TestGeneratedTemplatesApiVersion(t *testing.T) {
 							t.Errorf("%s: unexpected %q", filepath.Base(f), deny)
 						}
 					}
+					if len(tc.apiVersions) > 0 && strings.Count(got, wantSvcImport) != 1 {
+						t.Errorf("%s: service import count = %d, want 1", filepath.Base(f), strings.Count(got, wantSvcImport))
+					}
 				}
 
 				iamPolicyOut := filepath.Join(dir, "iam_example_widget.go")
@@ -446,12 +516,16 @@ func TestGeneratedTemplatesApiVersion(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				iamPolicyGot := string(iamPolicyBytes)
+				if strings.Contains(iamPolicyGot, wantConstDecl) != tc.wantIamConst {
+					t.Errorf("iam_example_widget.go: const presence = %v, want %v", strings.Contains(iamPolicyGot, wantConstDecl), tc.wantIamConst)
+				}
 				wantCount := 0
 				if len(tc.apiVersions) > 0 {
 					wantCount = 2
 				}
-				if gotCount := strings.Count(string(iamPolicyBytes), `ApiVersion: "2026-11-01"`); gotCount != wantCount {
-					t.Errorf("iam_example_widget.go: ApiVersion count = %d, want %d", gotCount, wantCount)
+				if gotCount := strings.Count(iamPolicyGot, `ApiVersion: ExampleWidgetApiVersion,`); gotCount != wantCount {
+					t.Errorf("iam_example_widget.go: ApiVersion const ref count = %d, want %d", gotCount, wantCount)
 				}
 			})
 		}
@@ -477,7 +551,7 @@ func TestGeneratedTemplatesApiVersion(t *testing.T) {
 			if !bytes.Equal(gotBytes, formatted) {
 				t.Errorf("withApiVersion=%v: generated sweeper is not gofmt-clean", withApiVersion)
 			}
-			if strings.Contains(string(gotBytes), `ApiVersion: "2026-11-01"`) != withApiVersion {
+			if strings.Contains(string(gotBytes), `ApiVersion: ExampleWidgetApiVersion,`) != withApiVersion {
 				t.Errorf("withApiVersion=%v: unexpected ApiVersion presence in sweeper", withApiVersion)
 			}
 		}
@@ -502,7 +576,7 @@ func TestGeneratedTemplatesApiVersion(t *testing.T) {
 					t.Fatal(err)
 				}
 				got := string(gotBytes)
-				hasApiVersion := strings.Contains(got, `ApiVersion:     "2026-11-01"`)
+				hasApiVersion := strings.Contains(got, `ApiVersion:     ExampleWidgetApiVersion,`)
 				if hasApiVersion != withApiVersion {
 					t.Errorf("isArray=%v withApiVersion=%v: unexpected ApiVersion presence in list resource:\n%s", isArray, withApiVersion, got)
 				}

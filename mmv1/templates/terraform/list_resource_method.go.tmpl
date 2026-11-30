@@ -60,7 +60,7 @@ func List{{ $.ResourceName }}s(config *transport_tpg.Config,
 		BillingProject: billingProject,
 		UserAgent:      userAgent,
 		{{- if $.ApiVersion }}
-		ApiVersion:     "{{ $.ApiVersion }}",
+		ApiVersion:     {{ $.ResourceName }}ApiVersion,
 		{{- end }}
 {{- else }}
 	return transport_tpg.ListPages(transport_tpg.ListPagesOptions{
@@ -71,7 +71,7 @@ func List{{ $.ResourceName }}s(config *transport_tpg.Config,
 		BillingProject: billingProject,
 		UserAgent:      userAgent,
 		{{- if $.ApiVersion }}
-		ApiVersion:     "{{ $.ApiVersion }}",
+		ApiVersion:     {{ $.ResourceName }}ApiVersion,
 		{{- end }}
 		ItemName:       "{{ $.CollectionUrlKey }}",
 		{{- if $.ListFilter }}

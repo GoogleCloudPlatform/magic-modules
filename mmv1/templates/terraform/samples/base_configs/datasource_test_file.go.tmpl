@@ -25,6 +25,9 @@ import (
 
 	"{{ $.ImportPath }}/acctest"
 	"{{ $.ImportPath }}/envvar"
+{{- if and $.Res.TestSamples $.Res.ApiVersion }}
+	"{{ $.ImportPath }}/services/{{ lower $.Res.ProductMetadata.Name }}"
+{{- end }}
 	"{{ $.ImportPath }}/tpgresource"
 )
 
@@ -52,7 +55,7 @@ func TestAccDataSource{{ $.Res.ResourceName }}_basic(t *testing.T) {
 	}
 	{{- if $.Res.ApiVersion }}
 
-	acctest.AssertRequestApiVersion(t, "{{ $.Res.BaseUrl }}", "{{ $.Res.ApiVersion }}")
+	acctest.AssertRequestApiVersion(t, "{{ $.Res.BaseUrl }}", {{ lower $.Res.ProductMetadata.Name }}.{{ $.Res.ResourceName }}ApiVersion)
 	{{- end }}
 
 	acctest.VcrTest(t, resource.TestCase{

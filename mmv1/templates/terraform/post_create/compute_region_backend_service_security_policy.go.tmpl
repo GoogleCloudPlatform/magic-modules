@@ -25,7 +25,7 @@ if v, ok := d.GetOkExists("security_policy"); !tpgresource.IsEmptyValue(reflect.
     UserAgent: userAgent,
     Body:      obj,
     {{- if $.ApiVersion }}
-    ApiVersion: "{{ $.ApiVersion }}",
+    ApiVersion: {{ $.ResourceName }}ApiVersion,
     {{- end }}
   })
 

@@ -174,7 +174,7 @@ func testAccCheckComputeUrlMapExists(t *testing.T, n string) resource.TestCheckF
 			Project:    config.Project,
 			RawURL:     url,
 			UserAgent:  config.UserAgent,
-			ApiVersion: "2026-11-01",
+			ApiVersion: tpgcompute.ComputeUrlMapApiVersion,
 		})
 		if err != nil {
 			return err

@@ -199,7 +199,7 @@ func listAndAction{{ $.ResourceName }}(action sweeper.ResourceAction) error {
 				Project:    config.Project,
 				RawURL:     pageUrl,
 				UserAgent:  config.UserAgent,
-				ApiVersion: "{{ $.ApiVersion }}",
+				ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{- else }}
 				Config:    config,
 				Method:    "GET",
@@ -528,7 +528,7 @@ func deleteResource{{ $.ResourceName }}(config *transport_tpg.Config, d *tpgreso
 			RawURL:     updateURL,
 			UserAgent:  config.UserAgent,
 			Body:       updateObj,
-			ApiVersion: "{{ $.ApiVersion }}",
+			ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{- else }}
 			Config:    config,
 			Method:    "{{ $.UpdateVerb }}",
@@ -598,7 +598,7 @@ func deleteResource{{ $.ResourceName }}(config *transport_tpg.Config, d *tpgreso
 		Project:    config.Project,
 		RawURL:     url,
 		UserAgent:  config.UserAgent,
-		ApiVersion: "{{ $.ApiVersion }}",
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{- else }}
 		Config:    config,
 		Method:    "DELETE",

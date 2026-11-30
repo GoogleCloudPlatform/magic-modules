@@ -41,6 +41,10 @@ var (
     _ = strings.Trim
     _ = schema.Noop
 )
+{{- if and $.ApiVersion (or $.IsExcluded (contains $.ProductMetadata.Compiler "terraformgoogleconversion")) }}
+
+const {{ $.ResourceName }}ApiVersion = "{{ $.ApiVersion }}"
+{{- end }}
 
 {{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 func init() {
@@ -284,7 +288,7 @@ func (u *{{ $.ResourceName }}IamUpdater) GetResourceIamPolicy() (*cloudresourcem
 		ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{ join $.ErrorAbortPredicates "," }} },
 {{- end }}
 {{- if $.ApiVersion }}
-		ApiVersion: "{{ $.ApiVersion }}",
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{- end }}
 	})
 	if err != nil {
@@ -355,7 +359,7 @@ func (u *{{ $.ResourceName }}IamUpdater) SetResourceIamPolicy(policy *cloudresou
 		ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{ join $.ErrorAbortPredicates "," }} },
 {{- end }}
 {{- if $.ApiVersion }}
-		ApiVersion: "{{ $.ApiVersion }}",
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{- end }}
 	})
 	if err != nil {

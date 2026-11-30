@@ -305,7 +305,7 @@ func resource{{ $.ResourceName }}ListForPatch(d *schema.ResourceData, meta inter
     ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{- join $.ErrorAbortPredicates "," -}} },
     {{- end }}
     {{- if $.ApiVersion }}
-    ApiVersion: "{{ $.ApiVersion }}",
+    ApiVersion: {{ $.ResourceName }}ApiVersion,
     {{- end }}
   })
   if err != nil {
