@@ -129,6 +129,24 @@ samples:
           network_name: 'my-network'
           subnetwork_name: 'my-subnet'
           network_attachment_name: 'my-network-attachment'
+  - name: 'address_with_network_attachment_service_class'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      address_name: 'my-internal-address'
+      network_name: 'my-network'
+      subnetwork_name: 'my-subnet'
+      network_attachment_name: 'my-network-attachment'
+    vars:
+      service_class_id: 'my-service-class-id'
+    test_vars_overrides:
+      service_class_id: 'testAccServiceClassId(t)'
+    steps:
+      - name: 'address_with_network_attachment_service_class'
+        vars:
+          label_env: 'initial'
+      - name: 'address_with_network_attachment_service_class'
+        vars:
+          label_env: 'updated'
 parameters:
   - name: 'region'
     type: ResourceRef
