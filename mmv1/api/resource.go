@@ -2402,8 +2402,13 @@ func disambiguateStepSlug(sampleName, stepName string, activeIdx int, seenCamel 
 }
 
 func (r Resource) TestSampleSetUp(sysfs fs.FS) {
+	resMinVer := r.MinVersion
+	if resMinVer == "" && r.ProductMetadata != nil && len(r.ProductMetadata.Versions) > 0 {
+		resMinVer = r.ProductMetadata.lowestVersion().Name
+	}
 	for _, sample := range r.Samples {
 		sample.TargetVersionName = r.TargetVersionName
+		sample.ResourceMinVersion = resMinVer
 		if len(sample.Steps) == 0 {
 			sample.Steps = []*resource.Step{{}}
 		}
@@ -2435,6 +2440,8 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 				continue
 			}
 			step.PrimaryResourceId = sample.PrimaryResourceId
+			step.TargetVersionName = r.TargetVersionName
+			step.EffectiveDocVersion = resource.MaxVersion(sample.EffectiveMinVersion(), step.MinVersion)
 			step.InheritFromSample(sample)
 			if step.ConfigPath == "" {
 				step.ConfigPath = fmt.Sprintf("templates/terraform/samples/services/%s/%s.tf.tmpl", packageName, step.Name)

@@ -91,7 +91,8 @@ type Sample struct {
 	Steps []*Step
 
 	// The version name provided by the user through CI
-	TargetVersionName string `yaml:"-"`
+	TargetVersionName  string `yaml:"-"`
+	ResourceMinVersion string `yaml:"-"`
 
 	// Step configs that first appears
 	NewConfigFuncs []*Step `yaml:"-"`
@@ -107,6 +108,23 @@ type Sample struct {
 	// The reason to skip a test. For example, a link to a ticket explaining the issue that needs to be resolved before
 	// unskipping the test. If this is not empty, the test will be skipped.
 	TGCSkipTest string `yaml:"tgc_skip_test,omitempty"`
+}
+
+func MaxVersion(v1, v2 string) string {
+	if v1 == "" {
+		v1 = "ga"
+	}
+	if v2 == "" {
+		v2 = "ga"
+	}
+	if slices.Index(product.ORDER, v2) > slices.Index(product.ORDER, v1) {
+		return v2
+	}
+	return v1
+}
+
+func (s *Sample) EffectiveMinVersion() string {
+	return MaxVersion(s.ResourceMinVersion, s.MinVersion)
 }
 
 func (s *Sample) TestSampleSlug(productName, resourceName string) string {

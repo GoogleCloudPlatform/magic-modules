@@ -28,12 +28,21 @@ import (
 	"strings"
 	"text/template" // NOLINT
 
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
 
 	"gopkg.in/yaml.v3"
 )
 
 const nullVarSentinel = "\x00NULL\x00"
+
+type renderMode int
+
+const (
+	renderModeTest renderMode = iota
+	renderModeDoc
+	renderModeOiCS
+)
 
 var nullVarLineRegexp = regexp.MustCompile(`(?m)^[ \t]*[a-zA-Z0-9_-]+[ \t]*=[ \t]*"?` + regexp.QuoteMeta(nullVarSentinel) + `"?[ \t]*\r?\n`)
 
@@ -140,22 +149,24 @@ type Step struct {
 	// Whether to generate docs for this test step (override sample's exclude_basic_doc)
 	IncludeStepDoc bool `yaml:"include_step_doc,omitempty"`
 
-	DocumentationHCLText string            `yaml:"-"`
-	TestHCLText          string            `yaml:"-"`
-	IamHCLText           string            `yaml:"-"`
-	OicsHCLText          string            `yaml:"-"`
-	PrimaryResourceId    string            `yaml:"-"`
-	TestContextVars      map[string]string `yaml:"-"`
-	StepSlug             string            `yaml:"-"`
-
-	inheritedVars              map[string]bool `yaml:"-"`
-	inheritedResourceIdVars    map[string]bool `yaml:"-"`
-	inheritedTestEnvVars       map[string]bool `yaml:"-"`
-	inheritedTestVarsOverrides map[string]bool `yaml:"-"`
-	inheritedOicsVarsOverrides map[string]bool `yaml:"-"`
-	rawTemplateContent         string          `yaml:"-"`
-	templateErrs               []error         `yaml:"-"`
+	DocumentationHCLText       string            `yaml:"-"`
+	TestHCLText                string            `yaml:"-"`
+	IamHCLText                 string            `yaml:"-"`
+	OicsHCLText                string            `yaml:"-"`
+	PrimaryResourceId          string            `yaml:"-"`
+	TestContextVars            map[string]string `yaml:"-"`
+	StepSlug                   string            `yaml:"-"`
+	TargetVersionName          string            `yaml:"-"`
+	EffectiveDocVersion        string            `yaml:"-"`
+	inheritedVars              map[string]bool   `yaml:"-"`
+	inheritedResourceIdVars    map[string]bool   `yaml:"-"`
+	inheritedTestEnvVars       map[string]bool   `yaml:"-"`
+	inheritedTestVarsOverrides map[string]bool   `yaml:"-"`
+	inheritedOicsVarsOverrides map[string]bool   `yaml:"-"`
+	rawTemplateContent         string            `yaml:"-"`
+	templateErrs               []error           `yaml:"-"`
 	hclLoaded                  bool
+	mode                       renderMode `yaml:"-"`
 }
 
 // StepVars is a map of template variable names to string values that preserves
@@ -334,6 +345,21 @@ func (s *Step) templateRefsVarKey(k string) bool {
 	return strings.Contains(s.rawTemplateContent, `"`+k+`"`) || strings.Contains(s.rawTemplateContent, `.`+k)
 }
 
+func (s *Step) VersionAtLeast(minVer string) (bool, error) {
+	minIdx := slices.Index(product.ORDER, minVer)
+	if minVer == "" || minIdx < 0 {
+		return false, fmt.Errorf("invalid version %q in $.VersionAtLeast (valid: %v)", minVer, product.ORDER)
+	}
+	cmpVer := s.TargetVersionName
+	if s.mode == renderModeDoc || s.mode == renderModeOiCS {
+		cmpVer = s.EffectiveDocVersion
+	}
+	if cmpVer == "" {
+		cmpVer = "ga"
+	}
+	return slices.Index(product.ORDER, cmpVer) >= minIdx, nil
+}
+
 func (s *Step) usedPlaceholders() map[string]bool {
 	used := make(map[string]bool)
 	for _, match := range testPlaceholderRegexp.FindAllStringSubmatch(s.TestHCLText, -1) {
@@ -479,6 +505,7 @@ func (s *Step) SetHCLText(sysfs fs.FS) {
 	}
 	s.Vars = docVars
 	s.TestEnvVars = docTestEnvVars
+	s.mode = renderModeDoc
 	docHCL, err := s.ExecuteTemplate(sysfs)
 	if err != nil {
 		s.templateErrs = append(s.templateErrs, err)
@@ -544,6 +571,7 @@ func (s *Step) SetHCLText(sysfs fs.FS) {
 	s.TestEnvVars = testTestEnvVars
 	s.Vars = testVars
 	s.TestContextVars = testContextVars
+	s.mode = renderModeTest
 	testHCL, err := s.ExecuteTemplate(sysfs)
 	if err != nil {
 		s.templateErrs = append(s.templateErrs, err)
@@ -733,6 +761,7 @@ func (s *Step) SetOiCSHCLText(sysfs fs.FS) {
 
 	s.ResourceIdVars = testResourceIdVars
 	s.Vars = testVars
+	s.mode = renderModeOiCS
 	oicsHCL, err := s.ExecuteTemplate(sysfs)
 	if err != nil {
 		log.Fatal(err)
