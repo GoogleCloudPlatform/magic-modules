@@ -180,7 +180,7 @@ cluster.
     `version_prefix` field to approximate fuzzy versions in a Terraform-compatible way.
 
 * `placement_policy` - (Optional) Specifies a custom placement policy for the
-  nodes.
+  nodes. Structure is [documented below](#nested_placement_policy).
 
 * `queued_provisioning` - (Optional) Specifies node pool-level settings of queued provisioning.
     Structure is [documented below](#nested_queued_provisioning).

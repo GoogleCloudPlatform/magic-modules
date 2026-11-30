@@ -218,7 +218,7 @@ for more details. Structure is [documented below](#nested_cluster_autoscaling).
     Structure is [documented below](#nested_service_external_ips_config).
 
 * `mesh_certificates` - (Optional)
-    Structure is [documented below](#nested_mesh_encryption).
+    Structure is [documented below](#nested_mesh_certificates).
 
 * `database_encryption` - (Optional)
     Structure is [documented below](#nested_database_encryption).
@@ -877,7 +877,7 @@ This block also contains several computed attributes, documented below.
 * `recurring_window` - (Optional) structure documented below
 * `recurring_maintenance_window` - (Optional) structure documented below
 * `maintenance_exclusion` - (Optional) structure documented below
-* `disruption_budget` - (Optional) structure documented below
+* `disruption_budget` - (Optional) structure [documented below](#nested_disruption_budget)
 
 In beta, one of `recurring_window`, `recurring_maintenance_window` and `daily_maintenance_window` is required if a `maintenance_policy` block is supplied.
 
@@ -1580,9 +1580,9 @@ node_pool_auto_config {
 
 <a name="nested_notification_config"></a>The `notification_config` block supports:
 
-* `pubsub` (Required) - The pubsub config for the cluster's upgrade notifications.
+* `pubsub` (Required) - The pubsub config for the cluster's upgrade notifications. Structure is [documented below](#nested_notification_config_pubsub).
 
-The `pubsub` block supports:
+<a name="nested_notification_config_pubsub"></a>The `pubsub` block supports:
 
 * `enabled` (Required) - Whether or not the notification config is enabled
 
