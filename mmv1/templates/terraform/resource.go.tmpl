@@ -404,8 +404,10 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
 {{- end}}
     })
     if err != nil {
-{{- if and ($.CustomCode.PostCreateFailure) (not $.GetAsync) -}}
+{{- if $.CustomCode.PostCreateFailure }}
         err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+    }
+    if err != nil {
 {{- end}}
         return fmt.Errorf("Error creating {{ $.Name -}}: %s", err)
     }
@@ -444,6 +446,8 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     if err != nil {
 {{if $.CustomCode.PostCreateFailure -}}
         err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+    }
+    if err != nil {
 {{- end}}
 {{-          if not $.TaintResourceOnFailedCreate -}}
         // The resource didn't actually create
@@ -524,6 +528,8 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     if err != nil {
 {{if $.CustomCode.PostCreateFailure -}}
         err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+    }
+    if err != nil {
 {{ end}}
 {{-          if not $.TaintResourceOnFailedCreate -}}
         // The resource didn't actually create
@@ -565,6 +571,8 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
 {{-        else }}
 {{- if $.CustomCode.PostCreateFailure -}}
         err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+    }
+    if err != nil {
 {{- end}}
         return fmt.Errorf("Error waiting to create {{ $.Name -}}: %s", err)
 {{- end}}
@@ -1083,8 +1091,10 @@ if len(updateMask) > 0 {
     })
 
     if err != nil {
-{{- if and ($.CustomCode.PostUpdateFailure) (not $.GetAsync) -}}
+{{- if $.CustomCode.PostUpdateFailure }}
         err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+    }
+    if err != nil {
 {{- end}}
         return fmt.Errorf("Error updating {{ $.Name }} %q: %s", d.Id(), err)
     } else {
@@ -1104,6 +1114,8 @@ if len(updateMask) > 0 {
     if err != nil {
 {{- if $.CustomCode.PostUpdateFailure -}}
         err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+    }
+    if err != nil {
 {{- end}}
         return err
     }
@@ -1118,6 +1130,8 @@ if len(updateMask) > 0 {
 {{                      else -}}
 {{- if $.CustomCode.PostUpdateFailure -}}
         err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+    }
+    if err != nil {
 {{ end -}}
         return err
 {{-                     end}}
@@ -1301,8 +1315,10 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 			Headers:   headers,
         })
         if err != nil {
-{{- if and ($.CustomCode.PostUpdateFailure) (not $.GetAsync) -}}
+{{- if $.CustomCode.PostUpdateFailure }}
             err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+        }
+        if err != nil {
 {{- end}}
             return fmt.Errorf("Error updating {{ $.Name }} %q: %s", d.Id(), err)
         } else {
@@ -1321,6 +1337,8 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 	    if err != nil {
 {{- if $.CustomCode.PostUpdateFailure -}}
 	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+	    }
+	    if err != nil {
 {{- end}}
 	        return err
 	    }
@@ -1332,6 +1350,8 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 {{-                          else -}}
 {{- if $.CustomCode.PostUpdateFailure -}}
 	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+	    }
+	    if err != nil {
 {{ end -}}
 	        return err
 {{-                         end}}
@@ -1478,8 +1498,10 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
         {{- end}}
     })
     if err != nil {
-{{- if and ($.CustomCode.PostDeleteFailure) (not $.GetAsync) -}}
+{{- if $.CustomCode.PostDeleteFailure }}
         err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
+    }
+    if err != nil {
 {{- end}}
         return transport_tpg.HandleNotFoundError(err, d, "{{ $.Name }}")
     }
@@ -1492,6 +1514,8 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
             {{- else }}
 {{- if $.CustomCode.PostDeleteFailure -}}
         err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
+    }
+    if err != nil {
 {{- end}}
         return fmt.Errorf("Error waiting to delete {{ $.Name }}: %s", err)
             {{- end }}
@@ -1508,6 +1532,8 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
     if err != nil {
 {{- if $.CustomCode.PostDeleteFailure -}}
         err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
+    }
+    if err != nil {
 {{- end}}
         return err
     }

@@ -193,7 +193,7 @@ custom_code:
   post_delete_failure: templates/terraform/post_delete_failure/PRODUCT_RESOURCE.go.tmpl
 ```
 
-Use `custom_code.post_create_failure`, `custom_code.post_update_failure`, or `custom_code.post_delete_failure` to inject code that runs if a Create, Update, or Delete request to the API returns an error.
+Use `custom_code.post_create_failure`, `custom_code.post_update_failure`, or `custom_code.post_delete_failure` to inject code that runs if a Create, Update, or Delete request to the API returns an error. For async resources, the hook also runs if waiting for the operation fails.
 
 The failure hook code will be wrapped in functions like:
 
@@ -218,7 +218,9 @@ The parameters the functions receive are:
 
 - `d`: Terraform resource data. Use `d.Get("field_name")` to get a field's current value.
 - `meta`: Can be cast to a Config object (which can make API calls) using `meta.(*transport_tpg.Config)`
-- `err`: The error returned by the API call or operation. The hook should return an error (either `err` or a modified error).
+- `err`: The error returned by the API call or operation. The hook should return an error (either `err` or a modified error), or `nil` to ignore the error.
+
+If the hook returns `nil`, the resource continues as though the call succeeded. If the hook ignores an error from the initial request, the response is `nil`: the generated `OperationWaitTime` function returns immediately for a response without an operation `name`, but code that reads the response (such as `OperationWaitTimeWithResponse`, computed ID fields, or custom `post_*` code) does not. Only return `nil` if the resource needs nothing from the response.
 
 ### Custom retry handling
 

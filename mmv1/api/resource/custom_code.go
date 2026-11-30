@@ -81,8 +81,9 @@ type CustomCode struct {
 	// in the Create function directly without modification.
 	PostCreate string `yaml:"post_create,omitempty"`
 
-	// This code is run after the Create call fails before the error is
-	// returned. It is wrapped in a function.
+	// This code is run after the Create call (or, for async resources, the
+	// operation) fails, before the error is returned. It is wrapped in a
+	// function; returning nil ignores the error.
 	PostCreateFailure string `yaml:"post_create_failure,omitempty"`
 
 	// This code replaces the entire contents of the Create call. It
@@ -110,8 +111,9 @@ type CustomCode struct {
 	// false.
 	PostUpdate string `yaml:"post_update,omitempty"`
 
-	// This code is run after the Update call fails before the error is
-	// returned. It is wrapped in a function.
+	// This code is run after the Update call (or, for async resources, the
+	// operation) fails, before the error is returned. It is wrapped in a
+	// function; returning nil ignores the error.
 	PostUpdateFailure string `yaml:"post_update_failure,omitempty"`
 
 	// This code replaces the entire contents of the Update call. It
@@ -127,8 +129,9 @@ type CustomCode struct {
 	// This code is run just after the Delete call happens.
 	PostDelete string `yaml:"post_delete,omitempty"`
 
-	// This code is run after the Delete call fails before the error is
-	// returned. It is wrapped in a function.
+	// This code is run after the Delete call (or, for async resources, the
+	// operation) fails, before the error is returned. It is wrapped in a
+	// function; returning nil ignores the error.
 	PostDeleteFailure string `yaml:"post_delete_failure,omitempty"`
 
 	// This code replaces the entire delete method.  Since the delete
