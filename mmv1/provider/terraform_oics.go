@@ -21,9 +21,12 @@ import (
 	"log"
 	"os"
 	"path"
+	"slices"
 	"time"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api"
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
 )
 
 type TerraformOiCS struct {
@@ -56,7 +59,7 @@ func (toics TerraformOiCS) GenerateObjects(outputFolder, resourceToGenerate stri
 		object.ExcludeIfNotInVersion(toics.Product.Version)
 
 		if resourceToGenerate != "" && object.Name != resourceToGenerate {
-			log.Printf("Excluding %s per user request", object.Name)
+			google.LogVerbose("Excluding %s per user request", object.Name)
 			continue
 		}
 
@@ -68,7 +71,8 @@ func (toics TerraformOiCS) GenerateObject(object api.Resource, outputFolder, res
 	templateData := NewTemplateData(outputFolder, toics.TargetVersionName, toics.templateFS)
 
 	if !object.IsExcluded() {
-		log.Printf("Generating %s resource", object.Name)
+		google.LogVerbose("Generating %s resource", object.Name)
+		google.IncrementResourceGenerated()
 		toics.GenerateResource(object, *templateData, outputFolder, generateCode, generateDocs)
 	}
 }
@@ -82,11 +86,19 @@ func (toics TerraformOiCS) GenerateResource(object api.Resource, templateData Te
 		return
 	}
 
+	seenOiCSDir := make(map[string]bool)
 	for _, sample := range object.TestSamples() {
-		for _, step := range sample.NewConfigFuncs {
-			if len(step.TestEnvVars) > 0 {
+		for index, step := range sample.Steps {
+			if !step.ShouldGenerateDoc(index, sample) {
 				continue
 			}
+			if step.MinVersion != "" && slices.Index(product.ORDER, toics.TargetVersionName) < slices.Index(product.ORDER, step.MinVersion) {
+				continue
+			}
+			if len(step.TestEnvVars) > 0 || seenOiCSDir[step.Name] {
+				continue
+			}
+			seenOiCSDir[step.Name] = true
 
 			step.SetOiCSHCLText(toics.templateFS)
 

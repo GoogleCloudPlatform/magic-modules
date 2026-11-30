@@ -25,6 +25,8 @@ func TestAccOracleDatabaseCloudVmCluster_basic(t *testing.T) {
 					resource.TestCheckResourceAttrSet("data.google_oracle_database_cloud_vm_cluster.my-vmcluster", "identity_connector.#"),
 					resource.TestCheckResourceAttrSet("data.google_oracle_database_cloud_vm_cluster.my-vmcluster", "identity_connector.0.service_agent_email"),
 					resource.TestCheckResourceAttrSet("data.google_oracle_database_cloud_vm_cluster.my-vmcluster", "identity_connector.0.connection_state"),
+					resource.TestCheckResourceAttrSet("data.google_oracle_database_cloud_vm_cluster.my-vmcluster", "identity_connector.0.workload_identity_pool"),
+					resource.TestCheckResourceAttrSet("data.google_oracle_database_cloud_vm_cluster.my-vmcluster", "identity_connector.0.identity_connector_id"),
 					resource.TestCheckResourceAttr("data.google_oracle_database_cloud_vm_cluster.my-vmcluster", "gcp_oracle_zone", "us-east4-b-r1"),
 					resource.TestCheckResourceAttr("data.google_oracle_database_cloud_vm_cluster.my-vmcluster", "properties.0.node_count", "2"),
 					resource.TestCheckResourceAttr("data.google_oracle_database_cloud_vm_cluster.my-vmcluster", "properties.0.state", "AVAILABLE"),
@@ -39,7 +41,7 @@ func testAccOracleDatabaseCloudVmCluster_basic() string {
 	return fmt.Sprintf(`
 data "google_oracle_database_cloud_vm_cluster" "my-vmcluster"{
   cloud_vm_cluster_id = "ofake-do-not-delete-tf-vmcluster"
-  project = "oci-terraform-testing-prod"
+  project = "oasis-terraform-testing-prod"
   location = "us-east4"
 }
 `)

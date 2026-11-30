@@ -14,6 +14,7 @@
 ---
 # API resource name
 name: 'RegionHealthSource'
+api_resource_type_kind: 'HealthSource'
 # Resource description for the provider documentation.
 description: |
   A health source resource specifies the source resources and the health
@@ -68,8 +69,6 @@ samples:
         test_vars_overrides:
           # for backward compatible
           description: '"Example health source basic" + randomSuffix'
-        test_env_vars:
-          project: 'PROJECT_NAME'
 parameters:
   - name: 'region'
     type: String

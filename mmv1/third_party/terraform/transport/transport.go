@@ -3,13 +3,13 @@ package transport
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"net/url"
 	"time"
 
-	"github.com/hashicorp/errwrap"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"google.golang.org/api/googleapi"
 )
@@ -30,6 +30,8 @@ type SendRequestOptions struct {
 	// RPC related opts
 	Product    string
 	RPCService string
+
+	ApiVersion string
 }
 
 func SendRequest(opt SendRequestOptions) (map[string]interface{}, error) {
@@ -43,6 +45,9 @@ func SendRequest(opt SendRequestOptions) (map[string]interface{}, error) {
 	}
 	reqHeaders.Set("User-Agent", opt.UserAgent)
 	reqHeaders.Set("Content-Type", "application/json")
+	if opt.ApiVersion != "" {
+		reqHeaders.Set("X-Goog-Api-Version", opt.ApiVersion)
+	}
 
 	if opt.Config.UserProjectOverride && opt.Project != "" {
 		// When opt.Project is "NO_BILLING_PROJECT_OVERRIDE" in the function GetCurrentUserEmail,
@@ -58,6 +63,11 @@ func SendRequest(opt SendRequestOptions) (map[string]interface{}, error) {
 
 	if opt.Timeout == 0 {
 		opt.Timeout = DefaultRequestTimeout
+	}
+
+	var pollInterval time.Duration
+	if opt.Config != nil && opt.Config.SleepUnit > 0 && opt.Config.SleepUnit != time.Second {
+		pollInterval = opt.Config.SleepUnit
 	}
 
 	var res *http.Response
@@ -94,6 +104,7 @@ func SendRequest(opt SendRequestOptions) (map[string]interface{}, error) {
 			return nil
 		},
 		Timeout:              opt.Timeout,
+		PollInterval:         pollInterval,
 		ErrorRetryPredicates: opt.ErrorRetryPredicates,
 		ErrorAbortPredicates: opt.ErrorAbortPredicates,
 	})
@@ -138,6 +149,11 @@ func SendRequestRPC(opt SendRequestOptions) (map[string]interface{}, error) {
 
 	if opt.Timeout == 0 {
 		opt.Timeout = DefaultRequestTimeout
+	}
+
+	var pollInterval time.Duration
+	if opt.Config != nil && opt.Config.SleepUnit > 0 && opt.Config.SleepUnit != time.Second {
+		pollInterval = opt.Config.SleepUnit
 	}
 
 	var res *http.Response
@@ -187,6 +203,7 @@ func SendRequestRPC(opt SendRequestOptions) (map[string]interface{}, error) {
 			return nil
 		},
 		Timeout:              opt.Timeout,
+		PollInterval:         pollInterval,
 		ErrorRetryPredicates: opt.ErrorRetryPredicates,
 		ErrorAbortPredicates: opt.ErrorAbortPredicates,
 	})
@@ -260,8 +277,7 @@ func HandleNotFoundError(err error, d *schema.ResourceData, resource string) err
 		return nil
 	}
 
-	return errwrap.Wrapf(
-		fmt.Sprintf("Error when reading or editing %s: {{err}}", resource), err)
+	return fmt.Errorf("Error when reading or editing %s: %w", resource, err)
 }
 
 func HandleDataSourceNotFoundError(err error, d *schema.ResourceData, resource, url string) error {
@@ -269,8 +285,7 @@ func HandleDataSourceNotFoundError(err error, d *schema.ResourceData, resource, 
 		return fmt.Errorf("%s not found", url)
 	}
 
-	return errwrap.Wrapf(
-		fmt.Sprintf("Error when reading or editing %s: {{err}}", resource), err)
+	return fmt.Errorf("Error when reading or editing %s: %w", resource, err)
 }
 
 func HandleListGoogleApiError(err error, url string) error {
@@ -278,18 +293,17 @@ func HandleListGoogleApiError(err error, url string) error {
 		return fmt.Errorf("list at %s not found: %w", url, err)
 	}
 
-	return errwrap.Wrapf(
-		fmt.Sprintf("Error when reading list at %s: {{err}}", url), err)
+	return fmt.Errorf("Error when reading list at %s: %w", url, err)
 }
 
 func IsGoogleApiErrorWithCode(err error, errCode int) bool {
-	gerr, ok := errwrap.GetType(err, &googleapi.Error{}).(*googleapi.Error)
-	return ok && gerr != nil && gerr.Code == errCode
+	var gerr *googleapi.Error
+	return errors.As(err, &gerr) && gerr != nil && gerr.Code == errCode
 }
 
 func IsApiNotEnabledError(err error) bool {
-	gerr, ok := errwrap.GetType(err, &googleapi.Error{}).(*googleapi.Error)
-	if !ok {
+	var gerr *googleapi.Error
+	if !errors.As(err, &gerr) {
 		return false
 	}
 	if gerr == nil {
@@ -383,6 +397,118 @@ func ListPages(opt ListPagesOptions) error {
 		}
 		if !ok {
 			break
+		}
+	}
+	return nil
+}
+
+func listItemAsMap(item interface{}) (map[string]interface{}, error) {
+	switch v := item.(type) {
+	case map[string]interface{}:
+		return v, nil
+	case string:
+		// Apigee keyvaluemaps list returns ["kvm1", "kvm2", ...]
+		return map[string]interface{}{"name": v}, nil
+	default:
+		return nil, fmt.Errorf("expected item to be map[string]interface{} or string, got %T", item)
+	}
+}
+
+type ListArrayPagesOptions struct {
+	Config         *Config
+	TempData       *schema.ResourceData
+	Resource       *schema.Resource
+	ListURL        string
+	BillingProject string
+	UserAgent      string
+	Flattener      func(item map[string]interface{}, d *schema.ResourceData, config *Config) error
+	Callback       func(rd *schema.ResourceData) error
+}
+
+// ListArrayPages performs a GET against ListURL where the response body is a
+// top-level JSON array (not a wrapped object). String elements are coerced to
+// {"name": value} so the same flattener path as ListPages can run.
+func ListArrayPages(opt ListArrayPagesOptions) error {
+	if opt.Config == nil || opt.Config.Client == nil {
+		return fmt.Errorf("client is nil for list request to %s", opt.ListURL)
+	}
+
+	url, err := AddQueryParams(opt.ListURL, map[string]string{})
+	if err != nil {
+		return err
+	}
+
+	reqHeaders := make(http.Header)
+	reqHeaders.Set("User-Agent", opt.UserAgent)
+	reqHeaders.Set("Content-Type", "application/json")
+	if opt.Config.UserProjectOverride && opt.BillingProject != "" {
+		if opt.BillingProject == "NO_BILLING_PROJECT_OVERRIDE" {
+			reqHeaders.Set("X-Goog-User-Project", "")
+		} else {
+			reqHeaders.Set("X-Goog-User-Project", opt.BillingProject)
+		}
+	}
+
+	var pollInterval time.Duration
+	if opt.Config != nil && opt.Config.SleepUnit > 0 && opt.Config.SleepUnit != time.Second {
+		pollInterval = opt.Config.SleepUnit
+	}
+
+	var res *http.Response
+	err = Retry(RetryOptions{
+		RetryFunc: func() error {
+			u, err := AddQueryParams(url, map[string]string{"alt": "json"})
+			if err != nil {
+				return err
+			}
+			req, err := http.NewRequest("GET", u, nil)
+			if err != nil {
+				return err
+			}
+			req.Header = reqHeaders
+			res, err = opt.Config.Client.Do(req)
+			if err != nil {
+				return err
+			}
+			if err := googleapi.CheckResponse(res); err != nil {
+				googleapi.CloseBody(res)
+				return err
+			}
+			return nil
+		},
+		Timeout:              DefaultRequestTimeout,
+		PollInterval:         pollInterval,
+		ErrorRetryPredicates: []RetryErrorPredicateFunc{Is429RetryableQuotaError},
+	})
+	if err != nil {
+		return HandleListGoogleApiError(err, url)
+	}
+	if res == nil {
+		return fmt.Errorf("unable to parse server response for list at %s", url)
+	}
+	defer googleapi.CloseBody(res)
+
+	if res.StatusCode == 204 {
+		return nil
+	}
+
+	var items []interface{}
+	if err := json.NewDecoder(res.Body).Decode(&items); err != nil {
+		return fmt.Errorf("error decoding array response from %s: %w", url, err)
+	}
+
+	seedState := opt.TempData.State()
+	for _, item := range items {
+		itemMap, err := listItemAsMap(item)
+		if err != nil {
+			return err
+		}
+		itemResourceData := opt.Resource.Data(seedState)
+		if err := opt.Flattener(itemMap, itemResourceData, opt.Config); err != nil {
+			return fmt.Errorf("error flattening instance: %s", err)
+		}
+		if err := opt.Callback(itemResourceData); err != nil {
+			return err
 		}
 	}
 	return nil
