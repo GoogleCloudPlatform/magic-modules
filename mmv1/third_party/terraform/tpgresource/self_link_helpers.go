@@ -56,7 +56,10 @@ func CompareSelfLinkRelativePaths(_, old, new string, _ *schema.ResourceData) bo
 
 // CompareSelfLinkOrResourceName checks if two resources are the same resource
 //
-// Use this method when the field accepts either a name or a self_link referencing a resource.
+// Use this method when the field accepts a name, a partial path without a project
+// (e.g. `global/{collection}/{name}`, `regions/{region}/{collection}/{name}`,
+// `zones/{zone}/{collection}/{name}`, `locations/{location}/{collection}/{name}`),
+// or a self_link referencing a resource.
 // The value we store (i.e. `old` in this method), must be a self_link.
 func CompareSelfLinkOrResourceName(_, old, new string, _ *schema.ResourceData) bool {
 	newParts := strings.Split(new, "/")
@@ -70,7 +73,22 @@ func CompareSelfLinkOrResourceName(_, old, new string, _ *schema.ResourceData) b
 	}
 
 	// The `new` string is a self_link
-	return CompareSelfLinkRelativePaths("", old, new, nil)
+	if CompareSelfLinkRelativePaths("", old, new, nil) {
+		return true
+	}
+
+	// `new` may be a project-less relative path (e.g. `global/machineImages/foo`,
+	// `regions/us-central1/disks/foo`, `zones/us-central1-a/instantSnapshots/foo`)
+	if new != "" && !strings.Contains(new, "projects/") {
+		if oldRel, err := GetRelativePath(old); err == nil {
+			rest := strings.TrimPrefix(oldRel, "projects/")
+			if project, oldWithoutProject, ok := strings.Cut(rest, "/"); ok && project != "" && oldWithoutProject != "" {
+				return oldWithoutProject == new
+			}
+		}
+	}
+
+	return false
 }
 
 // canonicalizeSelfLink normalizes Compute API self-links by removing the version prefix (v1/beta),
