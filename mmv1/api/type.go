@@ -542,7 +542,7 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s in resource %s requires custom_flatten_ephemeral: SDK custom_flatten cannot be used by generated ephemeral resources", fullFieldPath, rName))
 	}
 
-	if t.ResourceMetadata != nil && t.ResourceMetadata.ShouldGenerateEphemeralResource() && t.ResourceMetadata.ExcludeRead && !t.Exclude && t.IsEphemeralInput() {
+	if t.ResourceMetadata != nil && t.ResourceMetadata.ShouldGenerateEphemeralResource() && t.ResourceMetadata.ExcludeRead && !t.isExcluded() && t.IsEphemeralInput() {
 		if t.CustomExpand != "" || t.FlattenObject || t.IsA("ResourceRef") || t.IsA("JsonValue") {
 			es = append(es, fmt.Errorf("ephemeral action input %s in %s uses unsupported custom expansion, flatten_object, ResourceRef, or JsonValue", fullFieldPath, rName))
 		}

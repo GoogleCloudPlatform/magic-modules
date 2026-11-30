@@ -698,6 +698,9 @@ func (r *Resource) Validate() (es []error) {
 	if r.Examples != nil {
 		es = append(es, fmt.Errorf("Examples weren't converted to samples on %s; this should never happen.", r.Name))
 	}
+	if !r.IsExcluded() && r.ShouldGenerateEphemeralResource() {
+		es = append(es, r.ValidateEphemeralShape()...)
+	}
 
 	for _, sample := range r.Samples {
 		es = append(es, sample.Validate(r.Name)...)
@@ -2810,6 +2813,109 @@ func (r *Resource) ShouldGenerateEphemeralResource() bool {
 
 func (r *Resource) ShouldGenerateEphemeralResourceTests() bool {
 	return r.ShouldGenerateEphemeralResource() && !r.Ephemeral.ExcludeTest
+}
+
+func (r Resource) ValidateEphemeralShape() (es []error) {
+	requestURI := r.SelfLinkUri()
+	if r.ExcludeRead {
+		requestURI = r.CreateUri()
+		if r.CreateUrl == "" {
+			es = append(es, fmt.Errorf("ephemeral action %s requires create_url", r.Name))
+		}
+		if r.AutogenAsync || r.ephemeralCreateIsAsync() {
+			es = append(es, fmt.Errorf("ephemeral action %s does not support asynchronous create operations", r.Name))
+		}
+		if r.CustomCode.CustomCreate != "" || r.CustomCode.Encoder != "" || r.CustomCode.Decoder != "" || r.CustomCode.PreCreate != "" || r.CustomCode.PostCreate != "" || r.CustomCode.PostCreateFailure != "" {
+			es = append(es, fmt.Errorf("ephemeral action %s does not support custom create code", r.Name))
+		}
+		for _, property := range r.AllUserProperties() {
+			if !property.IsEphemeralInput() {
+				continue
+			}
+			hasWritable, hasNonWritable := ephemeralFieldKinds(property)
+			if hasWritable && hasNonWritable {
+				es = append(es, fmt.Errorf("ephemeral action %s input %s mixes input and output fields", r.Name, property.Name))
+			}
+			if !hasWritable {
+				es = append(es, fmt.Errorf("ephemeral action %s input %s has no writable fields", r.Name, property.Name))
+			}
+		}
+	} else {
+		if r.ReadVerb != "GET" {
+			es = append(es, fmt.Errorf("ephemeral resource %s only supports read_verb GET", r.Name))
+		}
+		if r.NestedQuery != nil {
+			es = append(es, fmt.Errorf("ephemeral resource %s does not support nested_query", r.Name))
+		}
+		if r.ReadQueryParams != "" {
+			es = append(es, fmt.Errorf("ephemeral resource %s does not support read_query_params", r.Name))
+		}
+		if r.CustomCode.Decoder != "" || r.CustomCode.PreRead != "" || r.CustomCode.PostRead != "" {
+			es = append(es, fmt.Errorf("ephemeral resource %s does not support custom read code", r.Name))
+		}
+	}
+
+	if strings.Contains(requestURI, "{{%") {
+		es = append(es, fmt.Errorf("ephemeral resource %s does not support escaped URL identifiers", r.Name))
+	}
+	walkEphemeralProperties(r.AllUserProperties(), func(property *Type) {
+		if property.FlattenObject && (!r.ExcludeRead || property.IsEphemeralResponseField()) {
+			es = append(es, fmt.Errorf("ephemeral resource %s does not support flatten_object property %s", r.Name, property.Name))
+		}
+	})
+	return es
+}
+
+func (r Resource) ephemeralCreateIsAsync() bool {
+	async := r.Async
+	if async == nil && r.ProductMetadata != nil {
+		async = r.ProductMetadata.Async
+	}
+	return async != nil && async.Allow("Create")
+}
+
+func walkEphemeralProperties(properties []*Type, visit func(*Type)) {
+	for _, property := range properties {
+		if property == nil || property.isExcluded() {
+			continue
+		}
+		visit(property)
+		switch property.Type {
+		case "NestedObject":
+			walkEphemeralProperties(property.Properties, visit)
+		case "Array":
+			walkEphemeralProperties([]*Type{property.ItemType}, visit)
+		case "Map":
+			walkEphemeralProperties([]*Type{property.ValueType}, visit)
+		}
+	}
+}
+
+func ephemeralFieldKinds(property *Type) (hasWritable, hasNonWritable bool) {
+	if property == nil {
+		return false, false
+	}
+	if property.isExcluded() {
+		return false, false
+	}
+	if property.Output || property.UrlParamOnly || property.IgnoreWrite || property.ClientSide {
+		return false, true
+	}
+	switch property.Type {
+	case "NestedObject":
+		for _, child := range property.Properties {
+			childWritable, childNonWritable := ephemeralFieldKinds(child)
+			hasWritable = hasWritable || childWritable
+			hasNonWritable = hasNonWritable || childNonWritable
+		}
+		return hasWritable, hasNonWritable
+	case "Array":
+		return ephemeralFieldKinds(property.ItemType)
+	case "Map":
+		return ephemeralFieldKinds(property.ValueType)
+	default:
+		return true, false
+	}
 }
 
 func (r Resource) EphemeralBodyProperties() []*Type {
