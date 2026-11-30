@@ -165,6 +165,42 @@ func validateVertexAIModelDevelopmentClusterNodePoolVersions(d vertexAiModelDeve
 }
 
 func resourceVertexAIModelDevelopmentClusterCustomDiff(_ context.Context, diff *schema.ResourceDiff, meta interface{}) error {
+	if v, ok := diff.GetOk("xmanager_config"); ok && len(v.([]interface{})) > 0 {
+		if v2, ok2 := diff.GetOk("orchestrator_spec.0.kubernetes_spec"); !ok2 || len(v2.([]interface{})) == 0 {
+			return fmt.Errorf("xmanager_config is only supported on clusters using the GKE orchestrator (orchestrator_spec.kubernetes_spec)")
+		}
+		if diff.NewValueKnown("xmanager_config.0.network") && diff.NewValueKnown("network.0.network") {
+			xNet, okX := diff.GetOk("xmanager_config.0.network")
+			cNet, okC := diff.GetOk("network.0.network")
+			if okX && okC && xNet.(string) != "" && cNet.(string) != "" {
+				normX := strings.TrimSpace(xNet.(string))
+				if rel, err := tpgresource.GetRelativePath(normX); err == nil {
+					normX = rel
+				}
+				normC := strings.TrimSpace(cNet.(string))
+				if rel, err := tpgresource.GetRelativePath(normC); err == nil {
+					normC = rel
+				}
+				if normX != normC {
+					return fmt.Errorf("xmanager_config.network must match the cluster network.network")
+				}
+			}
+		}
+		if diff.NewValueKnown("xmanager_config.0.subnetwork") && diff.NewValueKnown("region") {
+			xSub, okS := diff.GetOk("xmanager_config.0.subnetwork")
+			cRegStr := ""
+			if cReg, okR := diff.GetOk("region"); okR {
+				cRegStr = cReg.(string)
+			} else if cfg, ok := meta.(*transport_tpg.Config); ok && cfg != nil {
+				cRegStr = cfg.Region
+			}
+			if okS && xSub.(string) != "" && cRegStr != "" {
+				if subRegion := tpgresource.GetRegionFromRegionalSelfLink(xSub.(string)); subRegion != xSub.(string) && subRegion != cRegStr {
+					return fmt.Errorf("xmanager_config.subnetwork region %q must match the cluster region %q", subRegion, cRegStr)
+				}
+			}
+		}
+	}
 	if !vertexAiModelDevelopmentClusterNodePoolVersionsConfigured(diff) {
 		return nil
 	}
@@ -183,4 +219,5 @@ func resourceVertexAIModelDevelopmentClusterCustomDiff(_ context.Context, diff *
 	}
 	return validateVertexAIModelDevelopmentClusterNodePoolVersions(diff)
 }
+
 {{- end }}

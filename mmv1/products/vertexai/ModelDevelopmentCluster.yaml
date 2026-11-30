@@ -200,6 +200,64 @@ virtual_fields:
       for GKE clusters (`kubernetes_spec`).
       Defaults to `USER_AND_SERVICE`. Possible values are `USER_ONLY` and
       `USER_AND_SERVICE`.
+  - name: xmanager_config
+    type: NestedObject
+    description: |-
+      Configuration for enabling a managed Xmanager instance on the cluster.
+      Supported for GKE clusters only (`orchestrator_spec.kubernetes_spec`).
+      Xmanager instances do not support in-place updates; changing any field in
+      `xmanager_config` disables the current instance and enables a new one.
+      Note: input subfields (`network`, `subnetwork`, `xprof_config`)
+      are write-only on `:enableXmanager` and are not populated during `terraform import`,
+      so the first `terraform apply` after importing an enabled cluster disables and
+      re-enables Xmanager unless those fields are in `lifecycle.ignore_changes`.
+    properties:
+      - name: network
+        type: String
+        required: true
+        diff_suppress_func: tpgresource.CompareSelfLinkRelativePaths
+        description: |-
+          The Google Cloud Compute network to which the Xmanager instance is connected.
+          Must match the cluster's `network.network`.
+          Format: `projects/{project}/global/networks/{network}`.
+      - name: subnetwork
+        type: String
+        required: true
+        diff_suppress_func: tpgresource.CompareSelfLinkRelativePaths
+        description: |-
+          The Google Cloud Compute subnetwork to which the Xmanager instance is connected.
+          Must be a subnetwork of `network` in the cluster's region.
+          Format: `projects/{project}/regions/{region}/subnetworks/{subnetwork}`.
+      - name: xprof_config
+        type: NestedObject
+        description: Configuration for managed XProf.
+        properties:
+          - name: gcs_bucket_uri
+            type: String
+            required: true
+            validation:
+              regex: ^gs://[^\s]+$
+            description: |-
+              The Google Cloud Storage bucket URI (`gs://<bucket>`) in the user project
+              for XProf trace data.
+      - name: name
+        type: String
+        description: |-
+          Identifier. The resource name of the Xmanager instance attached to the cluster
+          (`projects/{project}/locations/{location}/xmanagerInstances/{xmanager_instance}`).
+        output: true
+      - name: api_endpoint
+        type: String
+        description: The gRPC API endpoint (Experiment State Server) of the Xmanager instance.
+        output: true
+      - name: ui_endpoint
+        type: String
+        description: The UI endpoint of the Xmanager instance.
+        output: true
+      - name: state
+        type: String
+        description: The current state of the Xmanager instance (`PROVISIONING`, `RUNNING`, `DELETING`, `ERROR`).
+        output: true
 parameters:
   - name: region
     type: String
