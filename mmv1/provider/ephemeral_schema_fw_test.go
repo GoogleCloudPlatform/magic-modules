@@ -145,6 +145,14 @@ func TestGenerateActionEphemeralResourceFile(t *testing.T) {
 	res.CreateUrl = "projects/{{action_id}}/locations/global:testAction"
 	res.Properties[0].Name = "actionId"
 	res.Properties[0].ApiName = "actionId"
+	res.Properties = append(res.Properties,
+		&api.Type{Name: "lifetime", Type: "String", Required: true, Validation: resource.Validation{Regex: `^[0-9]+s$`}},
+		&api.Type{Name: "enabled", Type: "Boolean", DefaultValue: false},
+		&api.Type{Name: "scopes", Type: "Array", IsSet: true, MinSize: intPointer(1), ItemType: &api.Type{Type: "String"}},
+		&api.Type{Name: "metadata", Type: "Map", ValueType: &api.Type{Type: "String"}},
+		&api.Type{Name: "options", Type: "NestedObject", Properties: []*api.Type{{Name: "audience", Type: "String", Required: true}}},
+	)
+	res.SetDefault(res.ProductMetadata)
 	out := t.TempDir()
 	filePath := filepath.Join(out, "ephemeral_test_action.go")
 	NewTemplateData(out, "ga", os.DirFS("..")).GenerateEphemeralResourceFile(filePath, *res)
@@ -164,16 +172,32 @@ func TestGenerateActionEphemeralResourceFile(t *testing.T) {
 		`types.String`,
 		`tfsdk:"action_id"`,
 		`Error executing TestAction`,
+		`body["lifetime"] = lifetimeBody`,
+		`body["enabled"] = enabledBody`,
+		`body["scopes"] = scopesBody`,
+		`body["metadata"] = metadataBody`,
+		`body["options"] = optionsBody`,
+		`Body:      body`,
+		`Pattern:`,
+		`"^[0-9]+s$"`,
+		`MinSize:`,
+		`1,`,
+		`Computed: true`,
+		`DefaultJSON: "false"`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("generated action ephemeral resource missing %q\n%s", want, text)
 		}
 	}
-	for _, unwanted := range []string{"SettableProperties", `Method:    "GET"`, "Body:"} {
+	for _, unwanted := range []string{"SettableProperties", `Method:    "GET"`} {
 		if strings.Contains(text, unwanted) {
 			t.Errorf("generated action unexpectedly contains %q", unwanted)
 		}
 	}
+}
+
+func intPointer(value int) *int {
+	return &value
 }
 
 // Parses the given wrapper template alongside schema_property_ephemeral_fw.go.tmpl.
@@ -393,10 +417,24 @@ func TestValidateActionEphemeralResource(t *testing.T) {
 		{name: "custom create", mutate: func(r *api.Resource) { r.CustomCode.CustomCreate = "create.tmpl" }, want: "custom create code"},
 		{name: "custom encoder", mutate: func(r *api.Resource) { r.CustomCode.Encoder = "encoder.tmpl" }, want: "custom create code"},
 		{name: "custom decoder", mutate: func(r *api.Resource) { r.CustomCode.Decoder = "decoder.tmpl" }, want: "custom create code"},
-		{name: "body input", mutate: func(r *api.Resource) { r.Properties[1].Output = false; r.Properties[1].Required = true }, want: "request body input"},
-		{name: "labels body input", mutate: func(r *api.Resource) { r.Properties[1].Type = "KeyValueLabels"; r.Properties[1].Output = false }, want: "request body input"},
 		{name: "escaped URL", mutate: func(r *api.Resource) { r.CreateUrl = "projects/{{%name}}:testAction" }, want: "escaped URL"},
 		{name: "flatten object", mutate: func(r *api.Resource) { r.Properties[0].FlattenObject = true }, want: "flatten_object"},
+		{name: "mixed nested input and output", mutate: func(r *api.Resource) {
+			r.Properties = append(r.Properties, &api.Type{Name: "mixed", Type: "NestedObject", Properties: []*api.Type{{Name: "input", Type: "String"}, {Name: "output", Type: "String", Output: true}}})
+			r.SetDefault(r.ProductMetadata)
+		}, want: "mixes input and output"},
+		{name: "deep mixed nested input and output", mutate: func(r *api.Resource) {
+			r.Properties = append(r.Properties, &api.Type{Name: "deep", Type: "Array", ItemType: &api.Type{Type: "Map", ValueType: &api.Type{Type: "NestedObject", Properties: []*api.Type{{Name: "input", Type: "String"}, {Name: "output", Type: "String", Output: true}}}}})
+			r.SetDefault(r.ProductMetadata)
+		}, want: "mixes input and output"},
+		{name: "nested all output subtree", mutate: func(r *api.Resource) {
+			r.Properties = append(r.Properties, &api.Type{Name: "container", Type: "NestedObject", Properties: []*api.Type{{Name: "input", Type: "String"}, {Name: "outputs", Type: "NestedObject", Properties: []*api.Type{{Name: "value", Type: "String", Output: true}}}}})
+			r.SetDefault(r.ProductMetadata)
+		}, want: "mixes input and output"},
+		{name: "all output descendants", mutate: func(r *api.Resource) {
+			r.Properties = append(r.Properties, &api.Type{Name: "outputs", Type: "NestedObject", Properties: []*api.Type{{Name: "value", Type: "String", Output: true}}})
+			r.SetDefault(r.ProductMetadata)
+		}, want: "no writable fields"},
 	}
 
 	for _, tc := range cases {

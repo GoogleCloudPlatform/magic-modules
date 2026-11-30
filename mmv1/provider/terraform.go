@@ -406,14 +406,45 @@ func validateActionEphemeralResource(object api.Resource) error {
 	if object.CustomCode.CustomCreate != "" || object.CustomCode.Encoder != "" || object.CustomCode.Decoder != "" || object.CustomCode.PreCreate != "" || object.CustomCode.PostCreate != "" || object.CustomCode.PostCreateFailure != "" {
 		return fmt.Errorf("custom create code is unsupported")
 	}
-	identifiers := object.ExtractIdentifiers(object.CreateUri())
 	for _, property := range object.AllUserProperties() {
-		writable := !property.Output && !property.UrlParamOnly && !property.ClientSide
-		if writable && !slices.Contains(identifiers, google.Underscore(property.Name)) {
-			return fmt.Errorf("request body input %q is unsupported", property.Name)
+		if property.IsEphemeralInput() {
+			hasWritable, hasNonWritable := ephemeralFieldKinds(property)
+			if hasWritable && hasNonWritable {
+				return fmt.Errorf("ephemeral action input %q mixes input and output fields", property.Name)
+			}
+			if !hasWritable {
+				return fmt.Errorf("ephemeral action input %q has no writable fields", property.Name)
+			}
 		}
 	}
 	return validateEphemeralResponseShape(object, object.CreateUri())
+}
+
+func ephemeralFieldKinds(property *api.Type) (hasWritable, hasNonWritable bool) {
+	if property.Output || property.UrlParamOnly || property.IgnoreWrite || property.ClientSide {
+		return false, true
+	}
+	switch property.Type {
+	case "NestedObject":
+		for _, child := range property.UserProperties() {
+			childWritable, childNonWritable := ephemeralFieldKinds(child)
+			hasWritable = hasWritable || childWritable
+			hasNonWritable = hasNonWritable || childNonWritable
+		}
+		return hasWritable, hasNonWritable
+	case "Array":
+		if property.ItemType == nil {
+			return false, false
+		}
+		return ephemeralFieldKinds(property.ItemType)
+	case "Map":
+		if property.ValueType == nil {
+			return false, false
+		}
+		return ephemeralFieldKinds(property.ValueType)
+	default:
+		return true, false
+	}
 }
 
 func validateEphemeralResponseShape(object api.Resource, requestURI string) error {

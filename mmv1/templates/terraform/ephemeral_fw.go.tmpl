@@ -114,6 +114,26 @@ func (p *googleEphemeral{{$.ResourceName}}) Open(ctx context.Context, req epheme
 		return
 	}
 
+{{- if $.ExcludeRead }}
+	body := make(map[string]interface{})
+{{- range $prop := $.EphemeralBodyProperties }}
+	{{camelize $prop.Name "lower"}}Body, {{camelize $prop.Name "lower"}}Input, {{camelize $prop.Name "lower"}}Diags := fwutils.ExpandEphemeralValue(ctx, data.{{camelize $prop.Name "upper"}}, {{template "RequestMappingEphemeralFW" $prop}})
+	resp.Diagnostics.Append({{camelize $prop.Name "lower"}}Diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	{{camelize $prop.Name "lower"}}Typed, ok := {{camelize $prop.Name "lower"}}Input.(types.{{template "EphemeralValueTypeFW" $prop}})
+	if !ok {
+		resp.Diagnostics.AddError("Unexpected Ephemeral Input Type", fmt.Sprintf("Expected {{underscore $prop.Name}} to be types.{{template "EphemeralValueTypeFW" $prop}}, got %T.", {{camelize $prop.Name "lower"}}Input))
+		return
+	}
+	data.{{camelize $prop.Name "upper"}} = {{camelize $prop.Name "lower"}}Typed
+	if !{{camelize $prop.Name "lower"}}Input.IsNull() {
+		body["{{$prop.ApiName}}"] = {{camelize $prop.Name "lower"}}Body
+	}
+{{- end }}
+{{- end }}
+
 	requestURL := fmt.Sprintf("%s{{template "EphemeralUrlFormatFW" (dict "Resource" $ "Url" $requestURI)}}", transport_tpg.BaseUrl(Product, config){{range $id := $.ExtractIdentifiers $requestURI}}, {{template "EphemeralUrlArgFW" $id}}{{end}})
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 		Config:    config,
@@ -121,13 +141,16 @@ func (p *googleEphemeral{{$.ResourceName}}) Open(ctx context.Context, req epheme
 		Project:   {{if $.HasProject}}project{{else}}config.Project{{end}},
 		RawURL:    requestURL,
 		UserAgent: userAgent,
+		{{- if $.ExcludeRead }}
+		Body:      body,
+		{{- end }}
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Error {{if $.ExcludeRead}}executing{{else}}retrieving{{end}} {{ $.Name }}", err.Error())
 		return
 	}
 
-{{- range $prop := $.GettableProperties }}
+{{- range $prop := $.EphemeralResponseProperties }}
 	{{- $isUrlVar := false }}
 	{{- range $id := $.ExtractIdentifiers $requestURI }}
 		{{- if eq (underscore $prop.Name) $id }}{{- $isUrlVar = true }}{{- end }}

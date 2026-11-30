@@ -82,6 +82,13 @@ map[string]attr.Type{
     {{- else }}
 	Required: true,
     {{- end }}
+  {{- else if and .ResourceMetadata.ExcludeRead .IsEphemeralInput }}
+    {{- if .Required }}
+	Required: true,
+    {{- else }}
+	Optional: true,
+    {{- end }}
+	{{- if or .Output .HasEphemeralDefault }}Computed: true,{{- end }}
   {{- else }}
 	Computed: true,
   {{- end }}
@@ -92,6 +99,38 @@ map[string]attr.Type{
 	Sensitive: true,
   {{- end }}
 },
+{{- end -}}
+
+{{- define "RequestMappingEphemeralFW" -}}
+fwutils.EphemeralRequestField{
+	ApiName: {{printf "%q" .ApiName}},
+	AttrType: {{template "AttrTypeEphemeralFW" .}},
+	Required: {{.Required}},
+	Output: {{or .Output .UrlParamOnly .IgnoreWrite .ClientSide}},
+	DefaultJSON: {{printf "%q" .EphemeralDefaultJSON}},
+	MinSize: {{.EphemeralMinSize}},
+	MaxSize: {{.EphemeralMaxSize}},
+  {{- if .EnumValues }}
+	Enum: []string{ {{range .EnumValues}}{{printf "%q" .}},{{end}} },
+  {{- end }}
+  {{- if .Validation.Regex }}
+	Pattern: {{printf "%q" .Validation.Regex}},
+  {{- end }}
+  {{- if eq .Type "NestedObject" }}
+	Fields: map[string]fwutils.EphemeralRequestField{
+    {{- range .UserProperties }}
+		{{printf "%q" (underscore .Name)}}: {{template "RequestMappingEphemeralFW" .}},
+    {{- end }}
+	},
+  {{- else if eq .Type "Array" }}
+	Element: &{{template "RequestMappingEphemeralFW" .ItemType}},
+    {{- if .ItemValidation.Regex }}
+	ElementPattern: {{printf "%q" .ItemValidation.Regex}},
+    {{- end }}
+  {{- else if eq .Type "Map" }}
+	Element: &{{template "RequestMappingEphemeralFW" .ValueType}},
+  {{- end }}
+}
 {{- end -}}
 
 {{- define "FieldMappingEphemeralFW" -}}

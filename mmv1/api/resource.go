@@ -2812,6 +2812,18 @@ func (r *Resource) ShouldGenerateEphemeralResourceTests() bool {
 	return r.ShouldGenerateEphemeralResource() && !r.Ephemeral.ExcludeTest
 }
 
+func (r Resource) EphemeralBodyProperties() []*Type {
+	return google.Select(r.AllUserProperties(), func(p *Type) bool {
+		return r.ExcludeRead && p.IsEphemeralInput() && !p.IsEphemeralURLInput()
+	})
+}
+
+func (r Resource) EphemeralResponseProperties() []*Type {
+	return google.Reject(r.GettableProperties(), func(p *Type) bool {
+		return r.ExcludeRead && p.IsEphemeralInput()
+	})
+}
+
 func (r Resource) ShouldDatasourceSetLabels() bool {
 	for _, p := range r.Properties {
 		if p.Name == "labels" && p.Type == "KeyValueLabels" {
