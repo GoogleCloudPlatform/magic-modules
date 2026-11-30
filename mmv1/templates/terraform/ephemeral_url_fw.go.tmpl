@@ -1,0 +1,63 @@
+{{/* The license inside this block applies to this file
+  Copyright 2026 Google LLC. All Rights Reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License. */ -}}
+
+{{- define "EphemeralUrlFormatFW" -}}
+  {{- $url := .Url -}}
+  {{- range $id := .Resource.ExtractIdentifiers .Url -}}
+    {{- $url = replaceAll $url (printf "{{%s}}" $id) "%s" -}}
+  {{- end -}}
+{{- $url -}}
+{{- end -}}
+
+{{- define "EphemeralUrlValueFW" -}}
+  {{- $id := .Identifier -}}
+  {{- if eq $id "project" }}
+	project := data.Project.ValueString()
+	if data.Project.IsNull() || data.Project.IsUnknown() || project == "" {
+		project = config.Project
+	}
+	if project == "" {
+		resp.Diagnostics.AddError("Missing URL Identifier", "project must be configured on the ephemeral resource or provider.")
+	}
+	data.Project = types.StringValue(project)
+  {{- else if eq $id "region" }}
+	region := data.Region.ValueString()
+	if data.Region.IsNull() || data.Region.IsUnknown() || region == "" {
+		region = config.Region
+	}
+	if region == "" {
+		resp.Diagnostics.AddError("Missing URL Identifier", "region must be configured on the ephemeral resource or provider.")
+	}
+	data.Region = types.StringValue(region)
+  {{- else if eq $id "zone" }}
+	zone := data.Zone.ValueString()
+	if data.Zone.IsNull() || data.Zone.IsUnknown() || zone == "" {
+		zone = config.Zone
+	}
+	if zone == "" {
+		resp.Diagnostics.AddError("Missing URL Identifier", "zone must be configured on the ephemeral resource or provider.")
+	}
+	data.Zone = types.StringValue(zone)
+  {{- else }}
+	{{camelize $id "lower"}} := data.{{camelize $id "upper"}}.ValueString()
+	if data.{{camelize $id "upper"}}.IsNull() || data.{{camelize $id "upper"}}.IsUnknown() || {{camelize $id "lower"}} == "" {
+		resp.Diagnostics.AddError("Missing URL Identifier", "{{$id}} must be configured on the ephemeral resource.")
+	}
+  {{- end -}}
+{{- end -}}
+
+{{- define "EphemeralUrlArgFW" -}}
+{{camelize . "lower"}}
+{{- end -}}
