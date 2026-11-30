@@ -193,5 +193,4 @@ properties:
     type: Integer
     description: |
       Config for data retention policy in offline storage. TTL in days for feature values that will be stored in offline storage. The Feature Store offline storage periodically removes obsolete feature values older than offlineStorageTtlDays since the feature generation time. If unset (or explicitly set to 0), default to 4000 days TTL.
-    min_version: beta
     default_value: 4000
