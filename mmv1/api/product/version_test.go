@@ -75,3 +75,82 @@ func TestVersionRegionalUrl(t *testing.T) {
 		})
 	}
 }
+
+func TestVersionNameHelpers(t *testing.T) {
+	t.Parallel()
+
+	t.Run("IsValidVersion", func(t *testing.T) {
+		t.Parallel()
+		for _, v := range ORDER {
+			if !IsValidVersion(v) {
+				t.Errorf("IsValidVersion(%q) = false, want true", v)
+			}
+		}
+		for _, v := range []string{"", "v1beta1", "GA", "unknown"} {
+			if IsValidVersion(v) {
+				t.Errorf("IsValidVersion(%q) = true, want false", v)
+			}
+		}
+	})
+
+	t.Run("VersionAtLeast", func(t *testing.T) {
+		t.Parallel()
+		cases := []struct {
+			current string
+			min     string
+			want    bool
+			wantErr bool
+		}{
+			{current: "", min: "ga", want: true},
+			{current: "", min: "beta", want: false},
+			{current: "ga", min: "ga", want: true},
+			{current: "ga", min: "beta", want: false},
+			{current: "beta", min: "ga", want: true},
+			{current: "beta", min: "beta", want: true},
+			{current: "beta", min: "nightly", want: false},
+			{current: "private", min: "beta", want: true},
+			{current: "private", min: "internal", want: false},
+			{current: "internal", min: "private", want: true},
+			{current: "ga", min: "", wantErr: true},
+			{current: "ga", min: "v1beta1", wantErr: true},
+			{current: "bogus", min: "ga", wantErr: true},
+		}
+		for _, tc := range cases {
+			got, err := VersionAtLeast(tc.current, tc.min)
+			if tc.wantErr {
+				if err == nil {
+					t.Errorf("VersionAtLeast(%q, %q) = (%v, nil), want error", tc.current, tc.min, got)
+				}
+				continue
+			}
+			if err != nil {
+				t.Errorf("VersionAtLeast(%q, %q) unexpected error: %v", tc.current, tc.min, err)
+				continue
+			}
+			if got != tc.want {
+				t.Errorf("VersionAtLeast(%q, %q) = %v, want %v", tc.current, tc.min, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("MaxVersion", func(t *testing.T) {
+		t.Parallel()
+		cases := []struct {
+			v1, v2, want string
+		}{
+			{"", "", "ga"},
+			{"", "beta", "beta"},
+			{"beta", "", "beta"},
+			{"ga", "beta", "beta"},
+			{"beta", "ga", "beta"},
+			{"beta", "nightly", "nightly"},
+			{"private", "beta", "private"},
+			{"internal", "private", "internal"},
+		}
+		for _, tc := range cases {
+			if got := MaxVersion(tc.v1, tc.v2); got != tc.want {
+				t.Errorf("MaxVersion(%q, %q) = %q, want %q", tc.v1, tc.v2, got, tc.want)
+			}
+		}
+	})
+}

@@ -49,6 +49,17 @@ A sample contains a list of one or more `steps`. Each step has its own configura
 
 ---
 
+## Template Helpers
+
+Sample `.tf.tmpl` files are executed with the current `Step` as `$`.
+
+* `$.VersionAtLeast "<stage>"`: Conditionally includes higher-stage (for example, `"beta"`) fields or blocks inside an **existing** sample template without duplicating the template across stages.
+  * In generated acceptance tests, `$.VersionAtLeast` compares against the build target version so beta tests exercise the guarded fields.
+  * In generated documentation and OiCS configs, it compares against the effective minimum version (`max(resource min_version, sample min_version, step min_version)`), preventing beta-only fields from leaking into GA examples during `--version beta --no-code`.
+  * **Scope:** Use `$.VersionAtLeast` **only** for adding beta-only fields or blocks to existing examples. Do **not** use it to gate `provider = google-beta` or to replace beta-only tests — beta-only tests must still explicitly declare `provider = google-beta` on their resources and be flagged with `min_version: beta` on the sample (or step).
+
+---
+
 ## Example
 
 ```yaml

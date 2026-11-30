@@ -110,21 +110,8 @@ type Sample struct {
 	TGCSkipTest string `yaml:"tgc_skip_test,omitempty"`
 }
 
-func MaxVersion(v1, v2 string) string {
-	if v1 == "" {
-		v1 = "ga"
-	}
-	if v2 == "" {
-		v2 = "ga"
-	}
-	if slices.Index(product.ORDER, v2) > slices.Index(product.ORDER, v1) {
-		return v2
-	}
-	return v1
-}
-
 func (s *Sample) EffectiveMinVersion() string {
-	return MaxVersion(s.ResourceMinVersion, s.MinVersion)
+	return product.MaxVersion(s.ResourceMinVersion, s.MinVersion)
 }
 
 func (s *Sample) TestSampleSlug(productName, resourceName string) string {
@@ -170,6 +157,9 @@ func (s *Sample) ResourceType(terraformName string) string {
 func (s *Sample) Validate(rName string) (es []error) {
 	if s.Name == "" {
 		es = append(es, fmt.Errorf("missing `name` for one sample in resource %s", rName))
+	}
+	if s.MinVersion != "" && !product.IsValidVersion(s.MinVersion) {
+		es = append(es, fmt.Errorf("invalid `min_version` %q for sample %q in resource %s (valid: %v)", s.MinVersion, s.Name, rName, product.ORDER))
 	}
 	for _, k := range slices.Sorted(maps.Keys(s.Vars)) {
 		if _, exists := s.ResourceIdVars[k]; exists {

@@ -2441,7 +2441,7 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 			}
 			step.PrimaryResourceId = sample.PrimaryResourceId
 			step.TargetVersionName = r.TargetVersionName
-			step.EffectiveDocVersion = resource.MaxVersion(sample.EffectiveMinVersion(), step.MinVersion)
+			step.EffectiveDocVersion = product.MaxVersion(sample.EffectiveMinVersion(), step.MinVersion)
 			step.InheritFromSample(sample)
 			if step.ConfigPath == "" {
 				step.ConfigPath = fmt.Sprintf("templates/terraform/samples/services/%s/%s.tf.tmpl", packageName, step.Name)

@@ -184,6 +184,7 @@ An **acceptance test** verifies that a resource can be created, updated, and des
       - Add `min_version: beta` at the top sample level
    - If only a single test step is beta-only
       - Add `min_version: beta` at the individual step level
+   - If you are only adding beta-only fields/blocks to an existing GA example template (without creating a separate beta-only test), wrap those fields in `{{- if $.VersionAtLeast "beta" }}...{{- end }}`. They will be exercised in beta acceptance tests while staying omitted from GA documentation and OiCS configs. Do **not** use `$.VersionAtLeast` for beta-only tests or to conditionally gate `provider = google-beta` — beta-only tests must still declare `provider = google-beta` on every resource and set `min_version: beta`.
 
 {{< /tab >}}
 {{< tab "Handwritten" >}}

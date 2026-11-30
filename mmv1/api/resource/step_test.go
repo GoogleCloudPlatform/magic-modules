@@ -8,6 +8,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"gopkg.in/yaml.v3"
 
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
 )
 
@@ -623,7 +624,7 @@ func TestStep_VersionAtLeast(t *testing.T) {
 		st.Name = sample.Name
 		st.PrimaryResourceId = sample.PrimaryResourceId
 		st.TargetVersionName = targetVer
-		st.EffectiveDocVersion = resource.MaxVersion(sample.EffectiveMinVersion(), st.MinVersion)
+		st.EffectiveDocVersion = product.MaxVersion(sample.EffectiveMinVersion(), st.MinVersion)
 		st.InheritFromSample(sample)
 		st.SetHCLText(sysfs)
 		st.SetOiCSHCLText(sysfs)

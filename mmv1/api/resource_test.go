@@ -1849,3 +1849,100 @@ func TestResource_TestSampleSetUp_ZeroStepShorthandAndBetaValidateUnderGA(t *tes
 		t.Errorf("Validate() under GA returned unexpected errors: %v", errs)
 	}
 }
+
+func TestResource_TestSampleSetUp_VersionAtLeast(t *testing.T) {
+	t.Parallel()
+
+	sysfs := fstest.MapFS{
+		"templates/terraform/samples/services/example/svc_basic.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`resource "google_example_svc" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "name"}}"
+{{- if $.VersionAtLeast "beta" }}
+  beta_field = true
+{{- end }}
+}
+`),
+		},
+	}
+
+	cases := []struct {
+		name            string
+		productVersions []*product.Version
+		resMinVersion   string
+		sampleMinVer    string
+		stepMinVer      string
+		targetVersion   string
+		wantInTest      bool
+		wantInDoc       bool
+	}{
+		{
+			name:            "GA resource on beta build includes beta field in test only",
+			productVersions: []*product.Version{{Name: "ga"}, {Name: "beta"}},
+			targetVersion:   "beta",
+			wantInTest:      true,
+			wantInDoc:       false,
+		},
+		{
+			name:            "beta-only resource includes beta field in both test and doc",
+			productVersions: []*product.Version{{Name: "ga"}, {Name: "beta"}},
+			resMinVersion:   "beta",
+			targetVersion:   "beta",
+			wantInTest:      true,
+			wantInDoc:       true,
+		},
+		{
+			name:            "beta-only product falls back to lowestVersion for docs",
+			productVersions: []*product.Version{{Name: "beta"}},
+			targetVersion:   "beta",
+			wantInTest:      true,
+			wantInDoc:       true,
+		},
+		{
+			name:            "step min_version beta promotes EffectiveDocVersion",
+			productVersions: []*product.Version{{Name: "ga"}, {Name: "beta"}},
+			stepMinVer:      "beta",
+			targetVersion:   "beta",
+			wantInTest:      true,
+			wantInDoc:       true,
+		},
+		{
+			name:            "private build includes beta field in test while keeping GA docs stage-safe",
+			productVersions: []*product.Version{{Name: "ga"}, {Name: "beta"}, {Name: "private"}},
+			targetVersion:   "private",
+			wantInTest:      true,
+			wantInDoc:       false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := api.Resource{
+				Name:              "Svc",
+				MinVersion:        tc.resMinVersion,
+				ProductMetadata:   &api.Product{Name: "Example", Versions: tc.productVersions},
+				SourceYamlFile:    "products/example/Svc.yaml",
+				TargetVersionName: tc.targetVersion,
+				Samples: []*resource.Sample{
+					{
+						Name:              "svc_basic",
+						PrimaryResourceId: "primary",
+						MinVersion:        tc.sampleMinVer,
+						ResourceIdVars:    map[string]string{"name": "my-svc"},
+						Steps: []*resource.Step{
+							{Name: "svc_basic", MinVersion: tc.stepMinVer},
+						},
+					},
+				},
+			}
+			r.TestSampleSetUp(sysfs)
+			st := r.Samples[0].Steps[0]
+			if got := strings.Contains(st.TestHCLText, "beta_field"); got != tc.wantInTest {
+				t.Errorf("TestHCLText contains beta_field = %v, want %v:\n%s", got, tc.wantInTest, st.TestHCLText)
+			}
+			if got := strings.Contains(st.DocumentationHCLText, "beta_field"); got != tc.wantInDoc {
+				t.Errorf("DocumentationHCLText contains beta_field = %v, want %v:\n%s", got, tc.wantInDoc, st.DocumentationHCLText)
+			}
+		})
+	}
+}

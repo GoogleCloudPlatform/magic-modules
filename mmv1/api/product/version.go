@@ -14,6 +14,7 @@
 package product
 
 import (
+	"fmt"
 	"log"
 	"slices"
 
@@ -21,6 +22,55 @@ import (
 )
 
 var ORDER = []string{"ga", "beta", "nightly", "alpha", "private", "internal"}
+
+// IsValidVersion reports whether name is a recognized launch stage in ORDER.
+func IsValidVersion(name string) bool {
+	return slices.Contains(ORDER, name)
+}
+
+// CompareVersionNames compares two version names according to ORDER, returning
+// a negative, zero, or positive integer if v1 is lower than, equal to, or
+// higher than v2. Returns an error if either version name is not in ORDER.
+func CompareVersionNames(v1, v2 string) (int, error) {
+	i1 := slices.Index(ORDER, v1)
+	if i1 < 0 {
+		return 0, fmt.Errorf("invalid version %q (valid: %v)", v1, ORDER)
+	}
+	i2 := slices.Index(ORDER, v2)
+	if i2 < 0 {
+		return 0, fmt.Errorf("invalid version %q (valid: %v)", v2, ORDER)
+	}
+	return i1 - i2, nil
+}
+
+// VersionAtLeast reports whether current is at least min according to ORDER.
+// An empty current defaults to ORDER[0] ("ga"). Both the resolved current
+// version and min must be valid entries in ORDER.
+func VersionAtLeast(current, min string) (bool, error) {
+	if current == "" {
+		current = ORDER[0]
+	}
+	cmp, err := CompareVersionNames(current, min)
+	if err != nil {
+		return false, err
+	}
+	return cmp >= 0, nil
+}
+
+// MaxVersion returns the higher of v1 and v2 according to ORDER.
+// Empty inputs default to ORDER[0] ("ga").
+func MaxVersion(v1, v2 string) string {
+	if v1 == "" {
+		v1 = ORDER[0]
+	}
+	if v2 == "" {
+		v2 = ORDER[0]
+	}
+	if slices.Index(ORDER, v2) > slices.Index(ORDER, v1) {
+		return v2
+	}
+	return v1
+}
 
 // A version of the API for a given product / API group
 // In GCP, different product versions are generally ordered where alpha is

@@ -345,19 +345,29 @@ func (s *Step) templateRefsVarKey(k string) bool {
 	return strings.Contains(s.rawTemplateContent, `"`+k+`"`) || strings.Contains(s.rawTemplateContent, `.`+k)
 }
 
+// VersionAtLeast reports whether the effective stage for the current render pass
+// is at least minVer.
+//
+// Intended use: conditionally adding higher-stage (e.g. "beta") fields or blocks
+// to an existing lower-stage sample template. During test rendering, it compares
+// against TargetVersionName so beta acceptance tests exercise those fields;
+// during documentation and OiCS rendering, it compares against EffectiveDocVersion
+// so GA docs/OiCS do not leak beta-only fields during `--version beta --no-code`.
+//
+// Do NOT use VersionAtLeast for beta-only tests or to conditionally gate
+// `provider = google-beta`: beta-only samples/tests must still declare
+// `provider = google-beta` on every resource and set `min_version: beta` on the
+// sample (or step).
 func (s *Step) VersionAtLeast(minVer string) (bool, error) {
-	minIdx := slices.Index(product.ORDER, minVer)
-	if minVer == "" || minIdx < 0 {
-		return false, fmt.Errorf("invalid version %q in $.VersionAtLeast (valid: %v)", minVer, product.ORDER)
-	}
 	cmpVer := s.TargetVersionName
 	if s.mode == renderModeDoc || s.mode == renderModeOiCS {
 		cmpVer = s.EffectiveDocVersion
 	}
-	if cmpVer == "" {
-		cmpVer = "ga"
+	ok, err := product.VersionAtLeast(cmpVer, minVer)
+	if err != nil {
+		return false, fmt.Errorf("$.VersionAtLeast: %w", err)
 	}
-	return slices.Index(product.ORDER, cmpVer) >= minIdx, nil
+	return ok, nil
 }
 
 func (s *Step) usedPlaceholders() map[string]bool {
@@ -404,6 +414,9 @@ func (s *Step) Validate(rName, sName string) (es []error) {
 	}
 	if s.Name == "" && sName == "" {
 		es = append(es, fmt.Errorf("missing `name` for one step in test sample %s in resource %s", sName, rName))
+	}
+	if s.MinVersion != "" && !product.IsValidVersion(s.MinVersion) {
+		es = append(es, fmt.Errorf("invalid `min_version` %q for step %q in sample %q of resource %s (valid: %v)", s.MinVersion, s.Name, sName, rName, product.ORDER))
 	}
 	es = append(es, s.templateErrs...)
 
@@ -471,6 +484,10 @@ func (s *Step) SetHCLText(sysfs fs.FS) {
 	originalResourceIdVars := s.ResourceIdVars
 	originalVars := s.Vars
 	originalTestEnvVars := s.TestEnvVars
+	prevMode := s.mode
+	defer func() {
+		s.mode = prevMode
+	}()
 	docTestEnvVars := make(map[string]string)
 	docs_defaults := map[string]string{
 		"PROJECT_NAME":         "my-project-name",
@@ -730,6 +747,10 @@ func SubstituteTestPaths(config string) string {
 func (s *Step) SetOiCSHCLText(sysfs fs.FS) {
 	originalResourceIdVars := s.ResourceIdVars
 	originalVars := s.Vars
+	prevMode := s.mode
+	defer func() {
+		s.mode = prevMode
+	}()
 
 	// // Remove region tags
 	re1 := regionTagLineRegexp
