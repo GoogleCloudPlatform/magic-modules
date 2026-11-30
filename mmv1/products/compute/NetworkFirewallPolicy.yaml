@@ -40,10 +40,23 @@ legacy_long_form_project: true
 samples:
   - name: 'network_firewall_policy_full'
     primary_resource_id: 'policy'
+    exclude_basic_doc: true
+    resource_id_vars:
+      policy_name: 'tf-test-policy'
     steps:
       - name: 'network_firewall_policy_full'
-        resource_id_vars:
-          policy_name: 'tf-test-policy'
+        vars:
+          description: 'Terraform test'
+          policy_source: null
+      - name: 'network_firewall_policy_full'
+        include_step_doc: true
+        vars:
+          description: 'Terraform test with policy source'
+          policy_source: 'USER_DEFINED'
+      - name: 'network_firewall_policy_full'
+        vars:
+          description: 'Updated Terraform test'
+          policy_source: null
 iam_policy:
   parent_resource_attribute: 'name'
 parameters:
