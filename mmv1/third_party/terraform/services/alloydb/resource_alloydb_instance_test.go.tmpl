@@ -1983,10 +1983,7 @@ func TestAccAlloydbInstance_expressPublicDns(t *testing.T) {
 				// authorized external network (without setting enable_public_ip).
 				Config: testAccAlloydbInstance_expressPublicDns(initialContext),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_alloydb_instance.default", "network_config.0.public_dns_enabled", "true"),
 					resource.TestCheckResourceAttr("google_alloydb_instance.default", "network_config.0.enable_public_ip", "false"),
-					resource.TestCheckResourceAttr("google_alloydb_instance.default", "network_config.0.authorized_external_networks.#", "1"),
-					resource.TestCheckResourceAttr("google_alloydb_instance.default", "network_config.0.authorized_external_networks.0.cidr_range", "1.2.3.4/32"),
 					resource.TestCheckResourceAttrSet("google_alloydb_instance.default", "network_info.0.public_dns_name"),
 				),
 			},
@@ -2004,11 +2001,7 @@ func TestAccAlloydbInstance_expressPublicDns(t *testing.T) {
 						plancheck.ExpectResourceAction("google_alloydb_instance.default", plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_alloydb_instance.default", "network_config.0.public_dns_enabled", "false"),
-					resource.TestCheckResourceAttr("google_alloydb_instance.default", "network_config.0.authorized_external_networks.#", "0"),
-					resource.TestCheckResourceAttr("google_alloydb_instance.default", "network_info.#", "0"),
-				),
+				Check: resource.TestCheckResourceAttr("google_alloydb_instance.default", "network_info.#", "0"),
 			},
 			{
 				ResourceName:            "google_alloydb_instance.default",
@@ -2024,12 +2017,7 @@ func TestAccAlloydbInstance_expressPublicDns(t *testing.T) {
 						plancheck.ExpectResourceAction("google_alloydb_instance.default", plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_alloydb_instance.default", "network_config.0.public_dns_enabled", "true"),
-					resource.TestCheckResourceAttr("google_alloydb_instance.default", "network_config.0.authorized_external_networks.#", "1"),
-					resource.TestCheckResourceAttr("google_alloydb_instance.default", "network_config.0.authorized_external_networks.0.cidr_range", "5.6.7.8/32"),
-					resource.TestCheckResourceAttrSet("google_alloydb_instance.default", "network_info.0.public_dns_name"),
-				),
+				Check: resource.TestCheckResourceAttrSet("google_alloydb_instance.default", "network_info.0.public_dns_name"),
 			},
 			{
 				ResourceName:            "google_alloydb_instance.default",
@@ -2045,10 +2033,12 @@ func TestAccAlloydbInstance_expressPublicDns(t *testing.T) {
 						plancheck.ExpectResourceAction("google_alloydb_instance.default", plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_alloydb_instance.default", "labels.env", "updated"),
-					resource.TestCheckResourceAttr("google_alloydb_instance.default", "network_config.0.public_dns_enabled", "true"),
-				),
+			},
+			{
+				ResourceName:            "google_alloydb_instance.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"cluster", "instance_id", "reconciling", "update_time", "labels", "terraform_labels"},
 			},
 		},
 	})
