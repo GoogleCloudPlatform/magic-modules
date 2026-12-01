@@ -47,7 +47,6 @@ iam_policy:
   allowed_iam_role: 'roles/compute.admin'
   parent_resource_attribute: 'name'
   iam_conditions_request_type: 'QUERY_PARAM'
-  min_version: 'beta'
 include_in_tgc_next: true
 tgc_tests:
   - name: 'TestAccComputeBackendService_backendServiceCustomMetrics_update'
@@ -147,10 +146,8 @@ samples:
           neg_name: 'network-endpoint'
   - name: 'backend_service_in_flight'
     primary_resource_id: 'default'
-    min_version: 'beta'
     steps:
       - name: 'backend_service_in_flight'
-        min_version: 'beta'
         resource_id_vars:
           backend_service_name: 'backend-service'
           health_check_name: 'health-check'
@@ -396,21 +393,18 @@ properties:
             or instance group. Not available if backend's balancingMode is RATE
             or CONNECTION.
           default_from_api: true
-          min_version: 'beta'
         - name: 'maxInFlightRequestsPerInstance'
           type: Integer
           description: |
             Defines a maximum number of in-flight requests for a single VM.
             Not available if backend's balancingMode is RATE or CONNECTION.
           default_from_api: true
-          min_version: 'beta'
         - name: 'maxInFlightRequestsPerEndpoint'
           type: Integer
           description: |
             Defines a maximum number of in-flight requests for a single endpoint.
             Not available if backend's balancingMode is RATE or CONNECTION.
           default_from_api: true
-          min_version: 'beta'
         - name: 'trafficDuration'
           type: Enum
           description: |
@@ -421,7 +415,6 @@ properties:
           enum_values:
             - 'LONG'
             - 'SHORT'
-          min_version: 'beta'
         - name: 'customMetrics'
           type: Array
           description: |
