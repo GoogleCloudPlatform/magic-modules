@@ -74,7 +74,10 @@ func CompareSelfLinkOrResourceName(_, old, new string, _ *schema.ResourceData) b
 
 	// `new` may be a project-less relative path (e.g. `global/machineImages/foo`,
 	// `regions/us-central1/disks/foo`, `zones/us-central1-a/instantSnapshots/foo`)
-	if new != "" && !strings.Contains(new, "projects/") {
+	if strings.HasPrefix(new, "global/") ||
+		strings.HasPrefix(new, "regions/") ||
+		strings.HasPrefix(new, "zones/") ||
+		strings.HasPrefix(new, "locations/") {
 		if oldRel, err := GetRelativePath(old); err == nil {
 			rest := strings.TrimPrefix(oldRel, "projects/")
 			if project, oldWithoutProject, ok := strings.Cut(rest, "/"); ok && project != "" && oldWithoutProject != "" {
