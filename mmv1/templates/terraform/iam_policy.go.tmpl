@@ -41,6 +41,7 @@ var (
     _ = strings.Trim
     _ = schema.Noop
 )
+{{- /* Normal resources declare <ResourceName>ApiVersion in resource.go.tmpl; emit it here only when resource.go.tmpl is not generated (excluded parent resources and TGC). */}}
 {{- if and $.ApiVersion (or $.IsExcluded (contains $.ProductMetadata.Compiler "terraformgoogleconversion")) }}
 
 const {{ $.ResourceName }}ApiVersion = "{{ $.ApiVersion }}"
