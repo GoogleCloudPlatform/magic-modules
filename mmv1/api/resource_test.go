@@ -1849,3 +1849,54 @@ func TestResource_TestSampleSetUp_ZeroStepShorthandAndBetaValidateUnderGA(t *tes
 		t.Errorf("Validate() under GA returned unexpected errors: %v", errs)
 	}
 }
+
+func TestResourceSetDefaultPostFailureShim(t *testing.T) {
+	t.Parallel()
+
+	opAsync := &api.Async{Type: "OpAsync", Actions: []string{"create", "update", "delete"}}
+	cases := []struct {
+		name         string
+		async        *api.Async
+		productAsync *api.Async
+		customCode   resource.CustomCode
+		want         resource.CustomCode
+	}{
+		{
+			name:       "deprecated hooks without async become request hooks",
+			customCode: resource.CustomCode{PostCreateFailure: "c.tmpl", PostUpdateFailure: "u.tmpl", PostDeleteFailure: "d.tmpl"},
+			want:       resource.CustomCode{PostCreateRequestFailure: "c.tmpl", PostUpdateRequestFailure: "u.tmpl", PostDeleteRequestFailure: "d.tmpl"},
+		},
+		{
+			name:       "deprecated hooks with async become operation hooks",
+			async:      opAsync,
+			customCode: resource.CustomCode{PostCreateFailure: "c.tmpl", PostUpdateFailure: "u.tmpl", PostDeleteFailure: "d.tmpl"},
+			want:       resource.CustomCode{PostCreateOperationFailure: "c.tmpl", PostUpdateOperationFailure: "u.tmpl", PostDeleteOperationFailure: "d.tmpl"},
+		},
+		{
+			name:         "deprecated hooks with product-level async become operation hooks",
+			productAsync: opAsync,
+			customCode:   resource.CustomCode{PostCreateFailure: "c.tmpl"},
+			want:         resource.CustomCode{PostCreateOperationFailure: "c.tmpl"},
+		},
+		{
+			name:       "new hooks are unchanged",
+			async:      opAsync,
+			customCode: resource.CustomCode{PostCreateRequestFailure: "r.tmpl", PostCreateOperationFailure: "o.tmpl"},
+			want:       resource.CustomCode{PostCreateRequestFailure: "r.tmpl", PostCreateOperationFailure: "o.tmpl"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &api.Product{Name: "testproduct", Async: tc.productAsync}
+			p.SetCompiler("terraform")
+			r := &api.Resource{Name: "testresource", Async: tc.async, CustomCode: tc.customCode}
+			// SetDefault can run more than once on a resource.
+			r.SetDefault(p)
+			r.SetDefault(p)
+			if diff := cmp.Diff(tc.want, r.CustomCode); diff != "" {
+				t.Errorf("CustomCode after SetDefault() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
