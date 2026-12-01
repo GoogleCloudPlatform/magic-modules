@@ -41,6 +41,15 @@ samples:
           app_id: app-id
           guardrail_display_name: my-guardrail
           guardrail_id: guardrail-id
+  - name: ces_guardrail_content_filter_sensitive_words
+    primary_resource_id: ces_guardrail_content_filter_sensitive_words
+    steps:
+      - name: ces_guardrail_content_filter_sensitive_words
+        resource_id_vars:
+          app_display_name: my-app
+          app_id: app-id
+          guardrail_display_name: my-guardrail
+          guardrail_id: guardrail-id
   - name: ces_guardrail_generative_answer_llm_prompt_security
     primary_resource_id: ces_guardrail_generative_answer_llm_prompt_security
     steps:
@@ -288,6 +297,16 @@ properties:
         description: List of banned phrases. Applies only to user inputs.
         item_type:
           type: String
+      - name: sensitiveWordsExemptions
+        type: Array
+        description: |-
+          Entries of the sensitive words list that this guardrail allows. Only
+          valid when match_type is SENSITIVE_WORDS. Each value must equal a list
+          entry (case-insensitive, surrounding whitespace ignored); other values
+          have no effect. Applies to this guardrail only. At most 1000 entries of
+          up to 256 characters each.
+        item_type:
+          type: String
       - name: disregardDiacritics
         type: Boolean
         description: If true, diacritics are ignored during matching.
@@ -300,6 +319,7 @@ properties:
           SIMPLE_STRING_MATCH
           WORD_BOUNDARY_STRING_MATCH
           REGEXP_MATCH
+          SENSITIVE_WORDS
   - name: createTime
     type: String
     description: Timestamp when the guardrail was created.
