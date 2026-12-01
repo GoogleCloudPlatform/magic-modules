@@ -1036,6 +1036,7 @@ func TestAccComputeBackendService_trafficDirectorUpdateFull(t *testing.T) {
 		},
 	})
 }
+{{- end }}
 
 func TestAccComputeBackendService_withMaxInFlightRequests(t *testing.T) {
 	t.Parallel()
@@ -1177,7 +1178,6 @@ func TestAccComputeBackendService_withTrafficDuration(t *testing.T) {
 		},
 	})
 }
-{{- end }}
 
 func TestAccComputeBackendService_withPrivateOriginAuth(t *testing.T) {
 	t.Parallel()
@@ -3331,6 +3331,7 @@ resource "google_compute_health_check" "default" {
 }
 `, namePrefix, spillover, ratio, namePrefix, namePrefix, namePrefix, namePrefix)
 }
+{{- end }}
 
 func testAccComputeBackendService_withMaxInFlightRequests(
 	serviceName, igName, itName, checkName string, maxInFlightRequests int64) string {
@@ -3603,7 +3604,6 @@ resource "google_compute_health_check" "default" {
 }
 `, serviceName, duration, igName, itName, checkName)
 }
-{{- end }}
 
 func testAccComputeBackendService_withTags(serviceName, checkName string, tagKey string, tagValue string) string {
 	return fmt.Sprintf(`
