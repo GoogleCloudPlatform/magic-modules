@@ -1,0 +1,114 @@
+{{- if ne $.TargetVersionName "ga" -}}
+package compute_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-provider-google/google/acctest"
+	"github.com/hashicorp/terraform-provider-google/google/envvar"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
+)
+
+func TestAccComputeFutureReservation_advancedDeploymentControl(t *testing.T) {
+	t.Parallel()
+
+	randomSuffix := acctest.RandString(t, 10)
+	offset := acctest.RandIntRange(t, 60, 300)
+	baseDate := time.Date(time.Now().Year(), 12, 31, 0, 0, 0, 0, time.UTC)
+
+	context := map[string]interface{}{
+		"random_suffix":    randomSuffix,
+		"project":          envvar.GetTestProjectFromEnv(),
+		"start_time":       baseDate.AddDate(0, 0, offset).Format(time.RFC3339),
+		"end_time":         baseDate.AddDate(0, 0, offset+2).Format(time.RFC3339),
+		"operational_mode": "HIGHLY_AVAILABLE_CAPACITY",
+	}
+
+	contextAllCapacity := map[string]interface{}{
+		"random_suffix":    randomSuffix,
+		"project":          envvar.GetTestProjectFromEnv(),
+		"start_time":       baseDate.AddDate(0, 0, offset+5).Format(time.RFC3339),
+		"end_time":         baseDate.AddDate(0, 0, offset+7).Format(time.RFC3339),
+		"operational_mode": "ALL_CAPACITY",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		CheckDestroy:             testAccCheckComputeFutureReservationDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeFutureReservation_advancedDeploymentControl(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(
+						"google_compute_future_reservation.gce_future_reservation",
+						"advanced_deployment_control.0.reservation_operational_mode",
+						"HIGHLY_AVAILABLE_CAPACITY",
+					),
+				),
+			},
+			{
+				ResourceName:            "google_compute_future_reservation.gce_future_reservation",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"auto_delete_auto_created_reservations"},
+			},
+			{
+				Config: testAccComputeFutureReservation_advancedDeploymentControl(contextAllCapacity),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_compute_future_reservation.gce_future_reservation", plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(
+						"google_compute_future_reservation.gce_future_reservation",
+						"advanced_deployment_control.0.reservation_operational_mode",
+						"ALL_CAPACITY",
+					),
+				),
+			},
+			{
+				ResourceName:            "google_compute_future_reservation.gce_future_reservation",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"auto_delete_auto_created_reservations"},
+			},
+		},
+	})
+}
+
+func testAccComputeFutureReservation_advancedDeploymentControl(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_compute_future_reservation" "gce_future_reservation" {
+  provider                              = google-beta
+  name                                  = "tf-test-fr-adc-%{random_suffix}"
+  name_prefix                           = "fradc-%{random_suffix}"
+  project                               = "%{project}"
+  zone                                  = "us-central1-a"
+  planning_status                       = "DRAFT"
+  auto_delete_auto_created_reservations = true
+  description                           = "test future reservation with advanced deployment control"
+
+  advanced_deployment_control {
+    reservation_operational_mode = "%{operational_mode}"
+  }
+
+  time_window {
+    start_time = "%{start_time}"
+    end_time   = "%{end_time}"
+  }
+
+  specific_sku_properties {
+    total_count = "1"
+    instance_properties {
+      machine_type = "e2-standard-2"
+    }
+  }
+}
+`, context)
+}
+{{- end }}

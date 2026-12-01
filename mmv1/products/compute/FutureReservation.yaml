@@ -457,6 +457,22 @@ properties:
     enum_values:
       - 'CALENDAR'
       - 'DEFAULT'
+  - name: 'advancedDeploymentControl'
+    type: NestedObject
+    description: |
+      Advanced control for cluster management, applicable only to DENSE
+      deployment type future reservations.
+    min_version: 'beta'
+    immutable: true
+    properties:
+      - name: 'reservationOperationalMode'
+        type: Enum
+        description: |
+          Indicates chosen reservation operational mode for the future reservation.
+        immutable: true
+        enum_values:
+          - 'ALL_CAPACITY'
+          - 'HIGHLY_AVAILABLE_CAPACITY'
   - name: 'commitmentInfo'
     type: NestedObject
     description: |
