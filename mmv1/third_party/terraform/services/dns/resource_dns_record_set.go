@@ -51,8 +51,9 @@ func rrdatasDnsDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
 	return RrdatasListDiffSuppress(oList, nList, parseFunc, d)
 }
 
-// normalizeRrdata returns the form of a record that is used to compare old and
-// new rrdatas, so that equivalent values are not reported as a diff.
+// normalizeRrdata returns the form of record, an rrdata of type recordType (such
+// as "TXT"), that is used to compare old and new rrdatas, so that equivalent
+// values are not reported as a diff.
 func normalizeRrdata(recordType, record string) string {
 	switch recordType {
 	case "AAAA":
