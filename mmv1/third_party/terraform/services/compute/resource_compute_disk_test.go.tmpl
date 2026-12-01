@@ -1022,7 +1022,6 @@ func TestAccComputeDisk_pdExtremeImplicitProvisionedIops(t *testing.T) {
 	})
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func TestAccComputeDisk_resourcePolicies(t *testing.T) {
 	t.Parallel()
 
@@ -1044,9 +1043,7 @@ func TestAccComputeDisk_resourcePolicies(t *testing.T) {
 		},
 	})
 }
-{{- end }}
 
-{{ if ne $.TargetVersionName `ga` -}}
 func TestAccComputeDisk_updateResourcePolicies(t *testing.T) {
 	t.Parallel()
 
@@ -1076,7 +1073,6 @@ func TestAccComputeDisk_updateResourcePolicies(t *testing.T) {
 		},
 	})
 }
-{{- end }}
 
 {{ if ne $.TargetVersionName `ga` -}}
 func TestAccComputeDisk_multiWriter(t *testing.T) {
@@ -1786,7 +1782,6 @@ resource "google_compute_disk" "foobar" {
 `, diskName)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeDisk_resourcePolicies(diskName, policyName string) string {
 	return fmt.Sprintf(`
 data "google_compute_image" "my_image" {
@@ -1817,9 +1812,7 @@ resource "google_compute_disk" "foobar" {
 }
 `, policyName, diskName)
 }
-{{- end }}
 
-{{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeDisk_updateResourcePolicies(diskName, policyName string) string {
 	return fmt.Sprintf(`
 data "google_compute_image" "my_image" {
@@ -1850,7 +1843,6 @@ resource "google_compute_disk" "foobar" {
 }
 `, policyName, diskName)
 }
-{{- end }}
 
 {{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeDisk_multiWriter(instance string, diskName string, enableMultiwriter bool) string {

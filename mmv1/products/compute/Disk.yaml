@@ -485,7 +485,6 @@ properties:
       one at a time. Use
       [`google_compute_disk_resource_policy_attachment`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_disk_resource_policy_attachment)
       to allow for updating the resource policy attached to the disk.
-    min_version: 'beta'
     default_from_api: true
     custom_expand: 'templates/terraform/custom_expand/array_resourceref_with_validation.go.tmpl'
     item_type:
