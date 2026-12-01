@@ -23,6 +23,7 @@ Before you begin implementation, read the following documents:
 - `docs/content/develop/add-fields.md` — Complete procedural guide for adding fields to MMv1 and handwritten resources.
 - `docs/content/reference/field.md` — Comprehensive MMv1 field configuration reference.
 - `docs/content/test/test.md` - Complete procedural guide for adding tests.
+- `docs/content/test/exhaustive-testing.md` - Exhaustive `SET`/`MODIFY`/`UNSET` acceptance testing patterns and `--exhaustive` validation.
 - `docs/content/reference/sample.md` - Comprehensive MMv1 sample configuration reference.
 - `.agents/knowledge/index.md` for general information.
 
