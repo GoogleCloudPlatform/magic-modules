@@ -84,6 +84,32 @@ samples:
           name: 'reasoning-engine'
         ignore_read_extra:
           - 'deletion_policy'
+  - name: 'vertex_ai_reasoning_engine_git_source'
+    primary_resource_id: 'reasoning_engine'
+    resource_id_vars:
+      name: 'reasoning-engine'
+    ignore_read_extra:
+      - 'deletion_policy'
+    vars:
+      url: 'https://github.com/GoogleCloudPlatform/magic-modules'
+      dir: 'mmv1/third_party/terraform/services/vertexai/test-fixtures/mds_agent_src'
+      revision: 'main'
+      entrypoint_module: 'metadata_agent'
+      entrypoint_object: 'root_agent'
+      requirements_file: 'requirements.txt'
+    steps:
+      - name: 'vertex_ai_reasoning_engine_git_source'
+      - name: 'vertex_ai_reasoning_engine_git_source'
+        vars:
+          url: 'https://github.com/hashicorp/terraform-provider-google'
+          dir: 'google/services/vertexai/test-fixtures/mds_agent_src'
+          revision: 'v8.10.0'
+      - name: 'vertex_ai_reasoning_engine_git_source'
+        vars:
+          dir: null
+          entrypoint_module: 'google.cloud.bigquery'
+          entrypoint_object: 'Client'
+          requirements_file: 'mmv1/third_party/terraform/services/vertexai/test-fixtures/mds_agent_src/requirements.txt'
   - name: 'vertex_ai_reasoning_engine_image_spec'
     primary_resource_id: 'reasoning_engine'
     steps:
@@ -259,7 +285,7 @@ properties:
         description: |
           Optional. The OSS agent framework used to develop the agent.
       - name: 'classMethods'
-        type: String
+        type: JsonValue
         description: |
           Optional. Declarations for object class methods in OpenAPI
           specification format.
@@ -509,11 +535,6 @@ properties:
             }
           ])
           ```
-        state_func: 'func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }'
-        custom_flatten: 'templates/terraform/custom_flatten/json_schema.tmpl'
-        custom_expand: 'templates/terraform/custom_expand/json_value.tmpl'
-        validation:
-          function: 'validation.StringIsJSON'
       - name: 'deploymentSpec'
         type: NestedObject
         default_from_api: true
@@ -670,9 +691,6 @@ properties:
             min_version: 'beta'
             description: |-
               Optional. The agent server mode specifies what features are used when deploy the agent to agent engine.
-              Possible values:
-              * `STABLE`: Stable agent server mode.
-              * `EXPERIMENTAL`: Experimental agent server mode.
             enum_values:
               - 'STABLE'
               - 'EXPERIMENTAL'
@@ -866,6 +884,25 @@ properties:
                     required: true
                     description: |
                       The revision to fetch from the Git repository such as a branch, a tag, a commit SHA, or any Git ref.
+          - name: 'gitSource'
+            type: NestedObject
+            description: |-
+              Specification for source code to be fetched from a public Git repository.
+            properties:
+              - name: 'url'
+                type: String
+                required: true
+                description: |-
+                  The HTTPS URL of the public Git repository to clone.
+              - name: 'dir'
+                type: String
+                description: |-
+                  Directory, relative to the source root, in which to run the build.
+              - name: 'revision'
+                type: String
+                required: true
+                description: |-
+                  The revision to fetch from the Git repository: a branch, a tag, or a full commit SHA. Abbreviated commit SHAs are not supported.
           - name: 'agentConfigSource'
             type: NestedObject
             description: |-
@@ -877,15 +914,10 @@ properties:
                   Required. Configuration for the Agent Development Kit (ADK).
                 properties:
                   - name: 'jsonConfig'
-                    type: String
+                    type: JsonValue
                     required: true
                     description: |-
                       Required. The value of the ADK config in JSON format.
-                    state_func: 'func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }'
-                    custom_flatten: 'templates/terraform/custom_flatten/json_schema.tmpl'
-                    custom_expand: 'templates/terraform/custom_expand/json_value.tmpl'
-                    validation:
-                      function: 'validation.StringIsJSON'
               - name: 'inlineSource'
                 type: NestedObject
                 description: |-
@@ -910,7 +942,6 @@ properties:
           Optional. The identity type to use for the Reasoning Engine.
           If not specified, the `service_account` field will be used if set,
           otherwise the default Vertex AI Reasoning Engine Service Agent in the project will be used.
-          Possible values:
           * `SERVICE_ACCOUNT`: Use a custom service account if the `service_account` field is set, otherwise use the default Vertex AI Reasoning Engine Service Agent in the project.
           * `AGENT_IDENTITY`: Use Agent Identity. The `service_account` field must not be set.
         enum_values:
@@ -927,15 +958,10 @@ properties:
         description: |-
           Optional. The resource name of the linked ExampleStore.
       - name: 'agentCard'
-        type: String
+        type: JsonValue
         min_version: 'beta'
         description: |-
           Optional. The A2A Agent Card for the agent (if available).
-        state_func: 'func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }'
-        custom_flatten: 'templates/terraform/custom_flatten/json_schema.tmpl'
-        custom_expand: 'templates/terraform/custom_expand/json_value.tmpl'
-        validation:
-          function: 'validation.StringIsJSON'
       - name: 'buildSpec'
         type: NestedObject
         description: |-
@@ -1194,14 +1220,9 @@ properties:
                                                 description: |-
                                                   The name of the function to call.
                                               - name: 'args'
-                                                type: String
+                                                type: JsonValue
                                                 description: |-
                                                   The function parameters and values in JSON object format.
-                                                state_func: 'func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }'
-                                                custom_flatten: 'templates/terraform/custom_flatten/json_schema.tmpl'
-                                                custom_expand: 'templates/terraform/custom_expand/json_value.tmpl'
-                                                validation:
-                                                  function: 'validation.StringIsJSON'
                                           - name: 'functionResponse'
                                             type: NestedObject
                                             description: |-
@@ -1217,14 +1238,9 @@ properties:
                                                   The name of the function to call.
                                                 required: true
                                               - name: 'response'
-                                                type: String
+                                                type: JsonValue
                                                 description: |-
                                                   The function response in JSON object format.
-                                                state_func: 'func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }'
-                                                custom_flatten: 'templates/terraform/custom_flatten/json_schema.tmpl'
-                                                custom_expand: 'templates/terraform/custom_expand/json_value.tmpl'
-                                                validation:
-                                                  function: 'validation.StringIsJSON'
                                           - name: 'executableCode'
                                             type: NestedObject
                                             description: |-
@@ -1377,15 +1393,10 @@ properties:
                           Required. Unique ID identifying the memory schema.
                         required: true
                       - name: 'memorySchema'
-                        type: String
+                        type: JsonValue
                         api_name: 'schema'
                         description: |-
                           Optional. The memory schema defined as an OpenAPI Schema Object JSON string.
-                        state_func: 'func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }'
-                        custom_flatten: 'templates/terraform/custom_flatten/json_schema.tmpl'
-                        custom_expand: 'templates/terraform/custom_expand/json_value.tmpl'
-                        validation:
-                          function: 'validation.StringIsJSON'
       - name: 'exampleStoreConfig'
         type: NestedObject
         min_version: 'beta'

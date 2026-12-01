@@ -50,13 +50,12 @@ samples:
         resource_id_vars:
           backup_vault_id: bv-app-update
           instance_backup_plan_id: bp-app-update-vm
-          disk_backup_plan_id: bp-app-update-disk
           auto_protection_policy_id: app-update
       - name: backup_dr_auto_protection_policy_full_update
         resource_id_vars:
           backup_vault_id: bv-app-update
           instance_backup_plan_id: bp-app-update-vm
-          disk_backup_plan_id: bp-app-update-disk
+          updated_instance_backup_plan_id: bp-app-update-vm-2
           auto_protection_policy_id: app-update
 parameters:
   - name: location
@@ -130,6 +129,7 @@ properties:
         - name: resourceType
           type: String
           required: true
+          immutable: true
           description: |
             The type of resource that this policy automatically protects, for example
             `compute.googleapis.com/Instance` or `compute.googleapis.com/Disk`.
@@ -151,7 +151,7 @@ properties:
     type: String
     output: true
     description: |
-      The etag of the auto protection policy, used for optimistic concurrency control.
+      The etag of the auto protection policy.
   - name: createTime
     type: String
     output: true

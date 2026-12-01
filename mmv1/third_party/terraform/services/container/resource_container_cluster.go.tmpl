@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
@@ -56,36 +57,41 @@ var (
 				// This should be kept Optional. Expressing the
 				// parent with no entries and omitting the
 				// parent entirely are semantically different.
-				Optional: true,
-				Elem:     cidrBlockConfig,
-				Description: `External networks that can access the Kubernetes cluster master through HTTPS.`,
+				Optional:         true,
+				Elem:             cidrBlockConfig,
+				DiffSuppressFunc: containerClusterMasterAuthorizedNetworksConfigSuppress,
+				Description:      `External networks that can access the Kubernetes cluster master through HTTPS.`,
 			},
 			"gcp_public_cidrs_access_enabled": {
-				Type: schema.TypeBool,
-				Optional: true,
-				Computed: true,
-				Description: `Whether Kubernetes master is accessible via Google Compute Engine Public IPs.`,
+				Type:             schema.TypeBool,
+				Optional:         true,
+				Computed:         true,
+				DiffSuppressFunc: containerClusterMasterAuthorizedNetworksConfigSuppress,
+				Description:      `Whether Kubernetes master is accessible via Google Compute Engine Public IPs.`,
 			},
 			"private_endpoint_enforcement_enabled": {
-				Type:        schema.TypeBool,
-				Optional:    true,
-				Computed: 	 true,
-				Description: `Whether authorized networks is enforced on the private endpoint or not. Defaults to false.`,
+				Type:             schema.TypeBool,
+				Optional:         true,
+				Computed:         true,
+				DiffSuppressFunc: containerClusterMasterAuthorizedNetworksConfigSuppress,
+				Description:      `Whether authorized networks is enforced on the private endpoint or not. Defaults to false.`,
 			},
 		},
 	}
 	cidrBlockConfig = &schema.Resource{
 		Schema: map[string]*schema.Schema{
 			"cidr_block": {
-				Type:         schema.TypeString,
-				Required:     true,
-				ValidateFunc: validation.IsCIDRNetwork(0, 32),
-				Description: `External network that can access Kubernetes master through HTTPS. Must be specified in CIDR notation.`,
+				Type:             schema.TypeString,
+				Required:         true,
+				ValidateFunc:     validation.IsCIDRNetwork(0, 32),
+				DiffSuppressFunc: containerClusterMasterAuthorizedNetworksConfigSuppress,
+				Description:      `External network that can access Kubernetes master through HTTPS. Must be specified in CIDR notation.`,
 			},
 			"display_name": {
-				Type:     schema.TypeString,
-				Optional: true,
-				Description: `Field for users to identify CIDR blocks.`,
+				Type:             schema.TypeString,
+				Optional:         true,
+				DiffSuppressFunc: containerClusterMasterAuthorizedNetworksConfigSuppress,
+				Description:      `Field for users to identify CIDR blocks.`,
 			},
 		},
 	}
@@ -1156,11 +1162,10 @@ func ResourceContainerCluster() *schema.Resource {
 				Optional:    true,
 				ForceNew:    true,
 				Description: `Whether to enable Cloud TPU resources in this cluster.`,
+				Deprecated:  "`enable_tpu` is deprecated and will be removed in a future major release. Configure TPUs using `google_container_node_pool` instead. See https://docs.cloud.google.com/kubernetes-engine/docs/how-to/tpus#terraform",
 {{- if ne $.TargetVersionName "ga" }}
 				ConflictsWith: []string{"tpu_config"},
-				Computed: true,
-				// TODO: deprecate when tpu_config is correctly returned by the API
-				// Deprecated: "Deprecated in favor of tpu_config",
+				Computed:      true,
 {{- end }}
 			},
 
@@ -1171,6 +1176,7 @@ func ResourceContainerCluster() *schema.Resource {
 				Computed:    true,
 				MaxItems:    1,
 				Description: `TPU configuration for the cluster.`,
+				Deprecated:  "`tpu_config` is deprecated and will be removed in a future major release. Configure TPUs using `google_container_node_pool` instead. See https://docs.cloud.google.com/kubernetes-engine/docs/how-to/tpus#terraform",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"enabled": {
@@ -1822,12 +1828,13 @@ func ResourceContainerCluster() *schema.Resource {
 			},
 
 			"master_authorized_networks_config": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				Computed:    true,
-				MaxItems:    1,
-				Elem:        masterAuthorizedNetworksConfig,
-				Description: `The desired configuration options for master authorized networks. Omit the nested cidr_blocks attribute to disallow external access (except the cluster node IPs, which GKE automatically whitelists).`,
+				Type:             schema.TypeList,
+				Optional:         true,
+				Computed:         true,
+				MaxItems:         1,
+				Elem:             masterAuthorizedNetworksConfig,
+				DiffSuppressFunc: containerClusterMasterAuthorizedNetworksConfigSuppress,
+				Description:      `The desired configuration options for master authorized networks. Omit the nested cidr_blocks attribute to disallow external access (except the cluster node IPs, which GKE automatically whitelists).`,
 			},
 
 			"min_master_version": {
@@ -1902,7 +1909,7 @@ func ResourceContainerCluster() *schema.Resource {
 				Optional:    true,
 				Computed:    true,
 				MaxItems:    1,
-				Description: `Node pool configs that apply to all auto-provisioned node pools in autopilot clusters and node auto-provisioning enabled clusters.`,
+				Description: `Node pool configs that apply to all auto-provisioned node pools in autopilot clusters, node auto-provisioning enabled clusters, and node pools auto-created by ComputeClasses in Standard clusters.`,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"node_kubelet_config": schemaNodePoolAutoConfigNodeKubeletConfig(),
@@ -2318,6 +2325,7 @@ func ResourceContainerCluster() *schema.Resource {
 									"allow_external_traffic": {
 										Type:        schema.TypeBool,
 										Optional:    true,
+										Computed:    true,
 										Description: `Controls whether user traffic is allowed over this endpoint. Note that GCP-managed services may still use the endpoint even if this is false.`,
 									},
 									"enable_k8s_tokens_via_dns": {
@@ -2344,6 +2352,7 @@ func ResourceContainerCluster() *schema.Resource {
 									"enabled": {
 										Type:        schema.TypeBool,
 										Optional:    true,
+										Computed:    true,
 										Description: `Controls whether to allow direct IP access.`,
 									},
 								},
@@ -3268,7 +3277,7 @@ func resourceContainerClusterCreate(d *schema.ResourceData, meta interface{}) er
 		Name:                           clusterName,
 		InitialNodeCount:               int64(d.Get("initial_node_count").(int)),
 		MaintenancePolicy:              expandMaintenancePolicy(d, meta),
-		ControlPlaneEndpointsConfig:    expandControlPlaneEndpointsConfig(d),
+		ControlPlaneEndpointsConfig:    expandControlPlaneEndpointsConfig(d, true),
 		InitialClusterVersion:          d.Get("min_master_version").(string),
 		ClusterIpv4Cidr:                d.Get("cluster_ipv4_cidr").(string),
 		Description:                    d.Get("description").(string),
@@ -3470,10 +3479,6 @@ func resourceContainerClusterCreate(d *schema.ResourceData, meta interface{}) er
 
 	if v, ok := d.GetOk("user_managed_keys_config"); ok {
 		cluster.UserManagedKeysConfig = expandUserManagedKeysConfig(v)
-	}
-
-	if err := validateNodePoolAutoConfig(cluster); err != nil {
-		return err
 	}
 
 	if v, ok := d.GetOk("security_posture_config"); ok {
@@ -4242,7 +4247,7 @@ func resourceContainerClusterUpdate(d *schema.ResourceData, meta interface{}) er
 		d.HasChange("private_cluster_config.0.master_global_access_config") {
 		req := &container.UpdateClusterRequest{
 			Update: &container.ClusterUpdate{
-				DesiredControlPlaneEndpointsConfig: expandControlPlaneEndpointsConfig(d),
+				DesiredControlPlaneEndpointsConfig: expandControlPlaneEndpointsConfig(d, false),
 			},
 		}
 
@@ -6798,8 +6803,14 @@ func expandMasterAuthorizedNetworksConfig(d *schema.ResourceData) *container.Mas
 	if v, ok := d.GetOk("master_authorized_networks_config.0.cidr_blocks"); ok {
 		result.CidrBlocks = expandManCidrBlocks(v)
 	}
-	if v, ok := d.GetOkExists("master_authorized_networks_config.0.gcp_public_cidrs_access_enabled"); ok {
-		result.GcpPublicCidrsAccessEnabled = v.(bool)
+	// gcp_public_cidrs_access_enabled is Optional+Computed, so d.Get and d.GetOkExists also return
+	// the value read back from state when it is omitted from config, which is false when GKE left
+	// the field unset. GKE treats an explicit false as an opt-out and, on PSC clusters, starts
+	// enforcing reserved-range validation that rejects non-internet-routable CIDRs, so only send
+	// the field when it is set in raw config and otherwise let GKE keep or default its value.
+	gcpPublicCidrsPath := cty.GetAttrPath("master_authorized_networks_config").IndexInt(0).GetAttr("gcp_public_cidrs_access_enabled")
+	if val, diags := d.GetRawConfigAt(gcpPublicCidrsPath); !diags.HasError() && !val.IsNull() && val.IsKnown() {
+		result.GcpPublicCidrsAccessEnabled = val.True()
 		result.ForceSendFields = append(result.ForceSendFields, "GcpPublicCidrsAccessEnabled")
 	}
 	if v, ok := d.GetOkExists("master_authorized_networks_config.0.private_endpoint_enforcement_enabled"); ok {
@@ -6979,10 +6990,22 @@ func expandDefaultEnablePrivateNodes(d *schema.ResourceData) bool {
 	return false
 }
 
-func expandControlPlaneEndpointsConfig(d *schema.ResourceData) *container.ControlPlaneEndpointsConfig {
+// expandControlPlaneEndpointsConfig builds the control plane endpoints config for cluster
+// create (isCreate = true) and update requests.
+//
+// Direct IP access (ip_endpoints_config.enabled) and DNS external traffic
+// (dns_endpoint_config.allow_external_traffic) are only sent when explicitly set in raw config,
+// so GKE applies its own defaults when they are omitted on create (for example, DNS-based access
+// with direct IP access disabled on newer GKE versions) and preserves existing settings on update.
+func expandControlPlaneEndpointsConfig(d *schema.ResourceData, isCreate bool) *container.ControlPlaneEndpointsConfig {
 	dns := &container.DNSEndpointConfig{}
-	if v := d.Get("control_plane_endpoints_config.0.dns_endpoint_config.0.allow_external_traffic"); v != nil {
-		dns.AllowExternalTraffic = v.(bool)
+	allowExternalTrafficPath := cty.GetAttrPath("control_plane_endpoints_config").IndexInt(0).
+		GetAttr("dns_endpoint_config").IndexInt(0).
+		GetAttr("allow_external_traffic")
+	if val, diags := d.GetRawConfigAt(allowExternalTrafficPath); !diags.HasError() && !val.IsNull() && val.IsKnown() {
+		dns.AllowExternalTraffic = val.True()
+		// The API client drops false bools unless they are force-sent, so an explicit
+		// allow_external_traffic = false must be force-sent.
 		dns.ForceSendFields = append(dns.ForceSendFields, "AllowExternalTraffic")
 	}
 
@@ -6996,12 +7019,13 @@ func expandControlPlaneEndpointsConfig(d *schema.ResourceData) *container.Contro
 		dns.ForceSendFields = append(dns.ForceSendFields, "EnableK8sCertsViaDns")
 	}
 
-	ip := &container.IPEndpointsConfig{
-		Enabled:         true,
-		ForceSendFields: []string{"Enabled"},
-	}
-	if v := d.Get("control_plane_endpoints_config.0.ip_endpoints_config.#"); v != 0 {
-		ip.Enabled = d.Get("control_plane_endpoints_config.0.ip_endpoints_config.0.enabled").(bool)
+	ip := &container.IPEndpointsConfig{}
+	ipEnabledPath := cty.GetAttrPath("control_plane_endpoints_config").IndexInt(0).
+		GetAttr("ip_endpoints_config").IndexInt(0).
+		GetAttr("enabled")
+	if val, diags := d.GetRawConfigAt(ipEnabledPath); !diags.HasError() && !val.IsNull() && val.IsKnown() {
+		ip.Enabled = val.True()
+		ip.ForceSendFields = []string{"Enabled"}
 
 		if !ip.Enabled {
 			return &container.ControlPlaneEndpointsConfig{
@@ -7009,7 +7033,19 @@ func expandControlPlaneEndpointsConfig(d *schema.ResourceData) *container.Contro
 				IpEndpointsConfig: ip,
 			}
 		}
+	} else if !isCreate &&
+		d.Get("control_plane_endpoints_config.0.ip_endpoints_config.#") != 0 &&
+		!d.Get("control_plane_endpoints_config.0.ip_endpoints_config.0.enabled").(bool) {
+		// On update, when ip_endpoints_config.0.enabled is omitted in config and state indicates
+		// IP endpoints are disabled on the cluster, return early before populating IP-endpoint
+		// fields so GKE does not reject dns_endpoint_config updates on DNS-only clusters.
+		return &container.ControlPlaneEndpointsConfig{
+			DnsEndpointConfig: dns,
+			IpEndpointsConfig: ip,
+		}
 	}
+	// When ip_endpoints_config.0.enabled is omitted in config, Enabled is left unset so GKE picks
+	// the default on create and preserves the cluster's existing setting on update.
 	if v := d.Get("private_cluster_config.0.enable_private_endpoint"); v != nil {
 		ip.EnablePublicEndpoint = !v.(bool)
 		ip.ForceSendFields = append(ip.ForceSendFields, "EnablePublicEndpoint")
@@ -9046,10 +9082,25 @@ func containerClusterApiDictatedPrivateEndpointField(k string, d privateClusterC
 	return containerClusterIpEndpointsDisabled(d)
 }
 
+// Suppress diffs on master_authorized_networks_config and its nested fields when
+// control_plane_endpoints_config.ip_endpoints_config.enabled = false. With IP endpoints
+// disabled, expandControlPlaneEndpointsConfig returns early without sending
+// master_authorized_networks_config and GKE does not return it, so any configured block
+// would permanently diff against the state.
+func containerClusterMasterAuthorizedNetworksConfigSuppress(k, old, new string, d *schema.ResourceData) bool {
+	if d == nil {
+		return false
+	}
+	return containerClusterIpEndpointsDisabled(d)
+}
+
 // containerClusterIpEndpointsDisabled reports whether control_plane_endpoints_config
 // turns off IP access (ip_endpoints_config.enabled = false). IP endpoints are enabled by
 // default, so this is only true when the block is present and explicitly disabled.
 func containerClusterIpEndpointsDisabled(d privateClusterConfigDiffSuppressData) bool {
+	if d == nil {
+		return false
+	}
 	if v, ok := d.GetOk("control_plane_endpoints_config.0.ip_endpoints_config.#"); !ok || v.(int) == 0 {
 		return false
 	}
@@ -9216,19 +9267,6 @@ func BinaryAuthorizationDiffSuppress(k, old, new string, r *schema.ResourceData)
 	}
 
 	return false
-}
-
-func validateNodePoolAutoConfig(cluster *container.Cluster) error {
-	if cluster == nil || cluster.NodePoolAutoConfig == nil {
-		return nil
-	}
-	if cluster.NodePoolAutoConfig != nil && cluster.NodePoolAutoConfig.NetworkTags != nil && len(cluster.NodePoolAutoConfig.NetworkTags.Tags) > 0 {
-		if (cluster.Autopilot == nil || !cluster.Autopilot.Enabled) && (cluster.Autoscaling == nil || !cluster.Autoscaling.EnableNodeAutoprovisioning) {
-			return fmt.Errorf("node_pool_auto_config network tags can only be set if enable_autopilot or cluster_autoscaling is enabled")
-		}
-	}
-
-	return nil
 }
 
 func containerClusterSurgeSettingsCustomizeDiff(_ context.Context, d *schema.ResourceDiff, meta interface{}) error {

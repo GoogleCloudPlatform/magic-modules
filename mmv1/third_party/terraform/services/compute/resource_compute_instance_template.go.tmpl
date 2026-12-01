@@ -40,9 +40,9 @@ var (
 		"scheduling.0.on_instance_stop_action",
 		"scheduling.0.termination_time",
 		"scheduling.0.host_error_timeout_seconds",
+		"scheduling.0.graceful_shutdown",
 {{- if ne $.TargetVersionName "ga" }}
 		"scheduling.0.maintenance_interval",
-		"scheduling.0.graceful_shutdown",
 		"scheduling.0.skip_guest_os_shutdown",
 {{- end }}
 		"scheduling.0.preemption_notice_duration",
@@ -962,7 +962,6 @@ be from 0 to 999,999,999 inclusive.`,
 								},
 							},
 						},
-{{ if ne $.TargetVersionName `ga` }}
 						"graceful_shutdown": {
 							Type:        schema.TypeList,
 							Optional:    true,
@@ -1008,6 +1007,7 @@ be from 0 to 999,999,999 inclusive.`,
 								},
 							},
 						},
+{{ if ne $.TargetVersionName `ga` }}
 						"skip_guest_os_shutdown": {
 							Type:        schema.TypeBool,
 							Optional:    true,
@@ -1366,26 +1366,15 @@ be from 0 to 999,999,999 inclusive.`,
 						"identity": {
 							Type:         schema.TypeString,
 							Optional:     true,
-							Computed:     true,
 							ForceNew:     true,
 							Description:  `Identity SPIFFE id.`,
 						},
 						"identity_certificate_enabled": {
 							Type:         schema.TypeBool,
 							Optional:     true,
-							Computed:     true,
 							ForceNew:     true,
 							Description:  `Specifies whether identity certificates are enabled.`,
 						},
-						{{- if ne $.TargetVersionName "ga" }}
-						"identity_type": {
-							Type:         schema.TypeString,
-							Optional:     true,
-							Computed:     true,
-							ForceNew:     true,
-							Description:  `The type of identity to use.`,
-						},
-						{{- end }}
 					},
 				},
 			},
@@ -1793,11 +1782,6 @@ func resourceComputeInstanceTemplateCreate(d *schema.ResourceData, meta interfac
 			Identity:                   wic["identity"].(string),
 			IdentityCertificateEnabled: wic["identityCertificateEnabled"].(bool),
 		}
-		{{- if ne $.TargetVersionName "ga" }}
-		if v, ok := wic["identityType"]; ok {
-			instanceProperties.WorkloadIdentityConfig.IdentityType = v.(string)
-		}
-		{{- end }}
 	}
 	if cic := expandConfidentialInstanceConfig(d); cic != nil {
 		instanceProperties.ConfidentialInstanceConfig = &compute.ConfidentialInstanceConfig{
@@ -2186,7 +2170,6 @@ func resourceComputeInstanceTemplateRead(d *schema.ResourceData, meta interface{
 			return fmt.Errorf("Error converting scheduling: %s", err)
 		}
 		scheduling := flattenScheduling(schedulingMap)
-{{ if ne $.TargetVersionName `ga` }}
 		// Workaroud: API doesn't update the scheduling.graceful_shutdown.max_duration.nanos field.
 		// To avoid diff, we need to set the value from the state not from API response.
 		if nanos, ok := d.GetOk("scheduling.0.graceful_shutdown.0.max_duration.0.nanos"); ok {
@@ -2201,7 +2184,6 @@ func resourceComputeInstanceTemplateRead(d *schema.ResourceData, meta interface{
 				}
 			}
 		}
-{{- end }}
 		if err = d.Set("scheduling", scheduling); err != nil {
 			return fmt.Errorf("Error setting scheduling: %s", err)
 		}

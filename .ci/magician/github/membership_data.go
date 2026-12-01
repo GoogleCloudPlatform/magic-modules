@@ -79,13 +79,17 @@ var (
 					startDate: newDate(2026, 9, 17),
 					endDate:   newDate(2026, 9, 23),
 				},
+				{
+					startDate: newDate(2026, 11, 7),
+					endDate:   newDate(2026, 11, 15),
+				},
 			},
 		},
 		"melinath": {
 			vacations: []Vacation{
 				{
-					startDate: newDate(2026, 9, 18),
-					endDate:   newDate(2026, 9, 22),
+					startDate: newDate(2026, 11, 19),
+					endDate:   newDate(2026, 11, 29),
 				},
 			},
 		},
@@ -115,6 +119,10 @@ var (
 					startDate: newDate(2026, 06, 29),
 					endDate:   newDate(2026, 07, 06),
 				},
+				{
+					startDate: newDate(2026, 11, 21),
+					endDate:   newDate(2026, 11, 29),
+				},
 			},
 		},
 		"roaks3": {
@@ -137,7 +145,7 @@ var (
 			vacations: []Vacation{
 				{
 					startDate: newDate(2026, 9, 14),
-					endDate:   newDate(2026, 11, 18),
+					endDate:   newDate(2027, 2, 1),
 				},
 			},
 		},
@@ -152,8 +160,8 @@ var (
 		"slevenick": {
 			vacations: []Vacation{
 				{
-					startDate: newDate(2026, 5, 7),
-					endDate:   newDate(2026, 5, 12),
+					startDate: newDate(2026, 11, 21),
+					endDate:   newDate(2026, 11, 29),
 				},
 			},
 		},

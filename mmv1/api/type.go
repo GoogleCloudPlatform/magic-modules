@@ -16,6 +16,7 @@ package api
 import (
 	"fmt"
 	"log"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -35,6 +36,13 @@ var defaultFromApiConflictAllowlist = []string{
 	"EkmConnection.service_resolvers.server_certificates.subject_alternative_dns_names",
 	"LinkedDataset.bigquery_dataset",
 	"Rule.rule_id",
+}
+
+// Existing output-only fields under a writable parent that also set send_empty_value,
+// grandfathered to avoid changing existing request-expansion behavior.
+// Keys use "<product_folder>/<Resource>.<field_path>". Do not add new fields to this list.
+var sendEmptyValueOutputAllowlist = []string{
+	"agentidentity/AuthProvider.auth_provider_type_params.ge_auth_provider",
 }
 
 // Represents a property type
@@ -511,16 +519,39 @@ func (t *Type) Validate(rName string) (es []error) {
 	}
 
 	// Check type is valid. Also allow empty as it's currently used in unit tests.
-	if !slices.Contains([]string{"Boolean", "Double", "Integer", "String", "Time", "Enum", "ResourceRef", "NestedObject", "Array", "KeyValuePairs", "KeyValueLabels", "KeyValueTerraformLabels", "KeyValueEffectiveLabels", "KeyValueAnnotations", "Map", "Fingerprint"}, t.Type) {
+	if !slices.Contains([]string{"Boolean", "Double", "Integer", "String", "Time", "Enum", "ResourceRef", "NestedObject", "Array", "KeyValuePairs", "KeyValueLabels", "KeyValueTerraformLabels", "KeyValueEffectiveLabels", "KeyValueAnnotations", "Map", "Fingerprint", "JsonValue"}, t.Type) {
 		es = append(es, fmt.Errorf("property %s unknown type %q in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if t.CustomExpand == "templates/terraform/custom_expand/json_schema.tmpl" ||
+		t.CustomExpand == "templates/terraform/custom_expand/json_value.tmpl" ||
+		t.CustomFlatten == "templates/terraform/custom_flatten/json_schema.tmpl" {
+		es = append(es, fmt.Errorf("property %s cannot use json_schema.tmpl or json_value.tmpl in resource %s; use type JsonValue instead", fullFieldPath, rName))
 	}
 
 	if t.Output && t.Required {
 		es = append(es, fmt.Errorf("property %s cannot be output and required at the same time in resource %s.", fullFieldPath, rName))
 	}
 
+	if t.Required && t.hasOutputAncestor() {
+		es = append(es, fmt.Errorf("property %s cannot be required because it has an output ancestor in resource %s", fullFieldPath, rName))
+	}
+
 	if t.Output && (t.IsA("Enum") || (t.IsA("Array") && t.ItemType != nil && t.ItemType.IsA("Enum"))) {
 		es = append(es, fmt.Errorf("property %s cannot be an output-only Enum in resource %s; use String instead", fullFieldPath, rName))
+	}
+
+	if !t.isExcluded() && t.IsA("Enum") && len(t.EnumValues) == 0 {
+		es = append(es, fmt.Errorf("property %s of type Enum must specify non-empty enum_values in resource %s", fullFieldPath, rName))
+	}
+
+	if !t.isExcluded() && (t.IsA("Enum") || (t.IsA("Array") && t.ItemType != nil && t.ItemType.IsA("Enum"))) &&
+		strings.Contains(strings.ToLower(t.Description), "possible values:") {
+		es = append(es, fmt.Errorf("property %s cannot manually include 'Possible values:' in description in resource %s; enum_values are appended automatically", fullFieldPath, rName))
+	}
+
+	if !t.isExcluded() && t.SendEmptyValue && t.Output && !slices.Contains(sendEmptyValueOutputAllowlist, t.allowlistKey(rName, fullFieldPath)) {
+		es = append(es, fmt.Errorf("property %s cannot set both send_empty_value and output in resource %s", fullFieldPath, rName))
 	}
 
 	if t.DefaultFromApi && t.Required {
@@ -542,6 +573,20 @@ func (t *Type) Validate(rName string) (es []error) {
 	if t.WriteOnly && t.Sensitive {
 		es = append(es, fmt.Errorf("property %s cannot be write_only and sensitive at the same time in resource %s", fullFieldPath, rName))
 	}
+
+	for _, f := range []struct{ name, val string }{
+		{"description", t.Description},
+		{"deprecation_message", t.DeprecationMessage},
+		{"removed_message", t.RemovedMessage},
+	} {
+		if err := ValidateNoInternalRefs(f.val, "property %s `%s` in resource %s", fullFieldPath, f.name, rName); err != nil {
+			es = append(es, err)
+		}
+	}
+
+	es = append(es, t.validateDefaultValue(fullFieldPath, rName)...)
+	es = append(es, t.validateEnumValues(fullFieldPath, rName)...)
+	es = append(es, t.validateRequiredConstraints(fullFieldPath, rName)...)
 
 	t.validateLabelsField()
 
@@ -633,10 +678,40 @@ func (t *Type) isExcluded() bool {
 	return false
 }
 
+// allowlistKey returns "<product_folder>/<Resource>.<field_path>" for scoping validation allowlists.
+func (t *Type) allowlistKey(rName, fullFieldPath string) string {
+	productFolder := ""
+	if t != nil && t.ResourceMetadata != nil && t.ResourceMetadata.ProductMetadata != nil {
+		if t.ResourceMetadata.ProductMetadata.PackagePath != "" {
+			productFolder = filepath.Base(t.ResourceMetadata.ProductMetadata.PackagePath)
+		} else if t.ResourceMetadata.ProductMetadata.Name != "" {
+			productFolder = strings.ToLower(t.ResourceMetadata.ProductMetadata.Name)
+		}
+	}
+	if productFolder == "" {
+		return fmt.Sprintf("%s.%s", rName, fullFieldPath)
+	}
+	return fmt.Sprintf("%s/%s.%s", productFolder, rName, fullFieldPath)
+}
+
+// hasOutputAncestor reports whether any ancestor of t has Output set to true.
+func (t *Type) hasOutputAncestor() bool {
+	if t == nil {
+		return false
+	}
+	seen := map[*Type]bool{t: true}
+	for p := t.ParentMetadata; p != nil && !seen[p]; p = p.ParentMetadata {
+		seen[p] = true
+		if p.Output {
+			return true
+		}
+	}
+	return false
+}
+
 // TODO rewrite: add validations
 // check :description, required: true
 // check :update_verb, allowed: %i[POST PUT PATCH NONE],
-// check_default_value_property
 // check the allowed fields for each type, for example, KeyName is only allowed for Map
 
 // Returns a slice of Terraform field names representing where the field is nested within the parent resource.
@@ -757,30 +832,91 @@ func (t Type) FWResourceType() string {
 	return path[len(path)-1]
 }
 
-// TODO rewrite: validation
-// func (t *Type) check_default_value_property() {
-// return if @default_value.nil?
+func (t *Type) validateDefaultValue(fullFieldPath, rName string) (es []error) {
+	if t.DefaultValue == nil {
+		return nil
+	}
 
-// case self
-// when Api::Type::String
-//   clazz = ::String
-// when Api::Type::Integer
-//   clazz = ::Integer
-// when Api::Type::Double
-//   clazz = ::Float
-// when Api::Type::Enum
-//   clazz = ::Symbol
-// when Api::Type::Boolean
-//   clazz = :boolean
-// when Api::Type::ResourceRef
-//   clazz = [::String, ::Hash]
-// else
-//   raise "Update 'check_default_value_property' method to support " \
-//         "default value for type //{self.class}"
-// end
+	if t.Required {
+		es = append(es, fmt.Errorf("property %s cannot set both default_value and required in resource %s", fullFieldPath, rName))
+	}
 
-// check :default_value, type: clazz
-// }
+	if t.Output {
+		es = append(es, fmt.Errorf("property %s cannot set both default_value and output in resource %s", fullFieldPath, rName))
+	}
+
+	switch {
+	case t.IsA("Boolean"):
+		if _, ok := t.DefaultValue.(bool); !ok {
+			es = append(es, fmt.Errorf("property %s has default_value %v of type %T, expected bool for Boolean in resource %s", fullFieldPath, t.DefaultValue, t.DefaultValue, rName))
+		}
+	case t.IsA("Integer"):
+		switch t.DefaultValue.(type) {
+		case int, int64:
+		default:
+			es = append(es, fmt.Errorf("property %s has default_value %v of type %T, expected int or int64 for Integer in resource %s", fullFieldPath, t.DefaultValue, t.DefaultValue, rName))
+		}
+	case t.IsA("Double"):
+		switch t.DefaultValue.(type) {
+		case float64, int, int64:
+		default:
+			es = append(es, fmt.Errorf("property %s has default_value %v of type %T, expected float64, int, or int64 for Double in resource %s", fullFieldPath, t.DefaultValue, t.DefaultValue, rName))
+		}
+	case t.IsA("String"), t.IsA("Enum"), t.IsA("ResourceRef"):
+		val, ok := t.DefaultValue.(string)
+		if !ok {
+			es = append(es, fmt.Errorf("property %s has default_value %v of type %T, expected string for %s in resource %s", fullFieldPath, t.DefaultValue, t.DefaultValue, t.Type, rName))
+		} else if t.IsA("Enum") && len(t.EnumValues) > 0 && !slices.Contains(t.EnumValues, val) {
+			es = append(es, fmt.Errorf("property %s has default_value %q which is not in enum_values %v in resource %s", fullFieldPath, val, t.EnumValues, rName))
+		}
+	default:
+		es = append(es, fmt.Errorf("property %s cannot set default_value for type %s in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	return es
+}
+
+func (t *Type) validateEnumValues(fullFieldPath, rName string) (es []error) {
+	if !t.IsA("Enum") || len(t.EnumValues) == 0 {
+		return nil
+	}
+
+	seen := make(map[string]struct{}, len(t.EnumValues))
+	reported := make(map[string]struct{})
+	for _, v := range t.EnumValues {
+		if _, dup := seen[v]; dup {
+			if _, already := reported[v]; !already {
+				es = append(es, fmt.Errorf("property %s has duplicate enum_values entry %q in resource %s", fullFieldPath, v, rName))
+				reported[v] = struct{}{}
+			}
+		}
+		seen[v] = struct{}{}
+	}
+
+	return es
+}
+
+func (t *Type) validateRequiredConstraints(fullFieldPath, rName string) (es []error) {
+	if !t.Required {
+		return nil
+	}
+
+	hasConstraint := func(raw []string, group *[]string) bool {
+		return len(raw) > 0 || (group != nil && len(*group) > 0)
+	}
+
+	if hasConstraint(t.Conflicts, t.ConflictsGroup) {
+		es = append(es, fmt.Errorf("property %s cannot set both required and conflicts in resource %s", fullFieldPath, rName))
+	}
+	if hasConstraint(t.ExactlyOneOf, t.ExactlyOneOfGroup) {
+		es = append(es, fmt.Errorf("property %s cannot set both required and exactly_one_of in resource %s", fullFieldPath, rName))
+	}
+	if hasConstraint(t.AtLeastOneOf, t.AtLeastOneOfGroup) {
+		es = append(es, fmt.Errorf("property %s cannot set both required and at_least_one_of in resource %s", fullFieldPath, rName))
+	}
+
+	return es
+}
 
 // Returns list of properties that are in conflict with this property.
 func (t Type) Conflicting() []string {
@@ -961,6 +1097,15 @@ func (t *Type) GetDescription() string {
 	return strings.TrimSpace(strings.TrimRight(t.Description, "\n"))
 }
 
+// AsDatasourceArgument returns a copy of the property marked as a Required or
+// Optional argument, so that its documentation reflects how it is used on the
+// generated data source rather than on the resource.
+func (t Type) AsDatasourceArgument(required bool) *Type {
+	t.Required = required
+	t.Output = false
+	return &t
+}
+
 func (t *Type) FieldType() []string {
 	ret := []string{}
 	if t.Required {
@@ -1038,6 +1183,8 @@ func (t Type) TFType(s string) string {
 		return "schema.TypeSet"
 	case "Fingerprint":
 		return "schema.TypeString"
+	case "JsonValue":
+		return "schema.TypeString"
 	}
 
 	return "schema.TypeString"
@@ -1076,6 +1223,8 @@ func (t Type) GetFWType() string {
 	case "Map":
 		return "Map"
 	case "Fingerprint":
+		return "String"
+	case "JsonValue":
 		return "String"
 	}
 
@@ -1621,13 +1770,7 @@ func (t Type) GetPropertySchemaPathList(propertyList []string) []string {
 }
 
 func (t Type) IsJsonField() bool {
-	if t.CustomFlatten == "templates/terraform/custom_flatten/json_schema.tmpl" {
-		return true
-	}
-	if t.CustomExpand == "templates/terraform/custom_expand/json_schema.tmpl" || t.CustomExpand == "templates/terraform/custom_expand/json_value.tmpl" {
-		return true
-	}
-	return false
+	return t.IsA("JsonValue")
 }
 
 // Checks if the empty value should be set in CAI assets during tfplan2cai conversion
