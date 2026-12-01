@@ -234,6 +234,8 @@ func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.As
 	hclData["logging_config"] = flattenContainerClusterLoggingConfig(asset.Resource.Data["loggingConfig"])
 	hclData["monitoring_config"] = flattenMonitoringConfig(asset.Resource.Data["monitoringConfig"])
 	hclData["managed_opentelemetry_config"] = flattenManagedOpenTelemetryConfig(asset.Resource.Data["managedOpentelemetryConfig"])
+	hclData["rollback_safe_upgrade"] = flattenRollbackSafeUpgrade(asset.Resource.Data["rollbackSafeUpgrade"])
+	hclData["schedule_upgrade_config"] = flattenScheduleUpgradeConfig(asset.Resource.Data["scheduleUpgradeConfig"])
 	hclData["node_pool_auto_config"] = flattenNodePoolAutoConfig(asset.Resource.Data["nodePoolAutoConfig"])
 	hclData["rbac_binding_config"] = flattenRBACBindingConfig(asset.Resource.Data["rbacBindingConfig"])
 
@@ -2035,8 +2037,12 @@ func flattenNodeCreationConfig(v interface{}) []map[string]interface{} {
 	if !ok {
 		return nil
 	}
+	mode, ok := ncc["nodeCreationMode"].(string)
+	if !ok || mode == "" || mode == "NODE_CREATION_MODE_UNSPECIFIED" {
+		return nil
+	}
 	transformed := map[string]interface{}{
-		"node_creation_mode": ncc["nodeCreationMode"],
+		"node_creation_mode": mode,
 	}
 	return []map[string]interface{}{transformed}
 }
@@ -2070,6 +2076,44 @@ func flattenManagedOpenTelemetryConfig(v interface{}) []map[string]interface{} {
 	return []map[string]interface{}{
 		{
 			"scope": scope,
+		},
+	}
+}
+
+func flattenRollbackSafeUpgrade(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	soakDuration, ok := c["controlPlaneSoakDuration"].(string)
+	if !ok || soakDuration == "" {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"control_plane_soak_duration": soakDuration,
+		},
+	}
+}
+
+func flattenScheduleUpgradeConfig(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	enabled := false
+	if val, ok := c["enabled"].(bool); ok {
+		enabled = val
+	}
+	return []map[string]interface{}{
+		{
+			"enabled": enabled,
 		},
 	}
 }
