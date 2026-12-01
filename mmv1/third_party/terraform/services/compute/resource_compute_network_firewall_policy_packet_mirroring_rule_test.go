@@ -1,18 +1,157 @@
 package compute_test
-{{- if ne $.TargetVersionName "ga" }}
+
 import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/querycheck"
+	"github.com/hashicorp/terraform-plugin-testing/querycheck/queryfilter"
+	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
+	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/networksecurity"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/tags"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
 )
+
+func TestAccComputeNetworkFirewallPolicyPacketMirroringRule_basicUpdate(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"project_name":  envvar.GetTestProjectFromEnv(),
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	var listDisplayName acctest.ListDisplayName
+	var listScope acctest.ListScopeCapture
+
+	acctest.VcrTest(t, resource.TestCase{
+		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
+			tfversion.SkipBelow(tfversion.Version1_14_0),
+		},
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeNetworkFirewallPolicyPacketMirroringRuleDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeNetworkFirewallPolicyPacketMirroringRule_basicNoOrg(context),
+			},
+			{
+				ResourceName:            "google_compute_network_firewall_policy_packet_mirroring_rule.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"firewall_policy"},
+			},
+			{
+				Config: testAccComputeNetworkFirewallPolicyPacketMirroringRule_basicNoOrgUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_compute_network_firewall_policy_packet_mirroring_rule.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					listDisplayName.Capture(
+						"google_compute_network_firewall_policy_packet_mirroring_rule.primary",
+						[]string{"priority"},
+					),
+					listScope.Capture(map[string]string{
+						"firewall_policy": "google_compute_network_firewall_policy_packet_mirroring_rule.primary",
+					}),
+				),
+			},
+			{
+				ResourceName:            "google_compute_network_firewall_policy_packet_mirroring_rule.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"firewall_policy"},
+			},
+			{
+				Query:           true,
+				Config:          testAccComputeNetworkFirewallPolicyPacketMirroringRule_basicNoOrgListQuery(context),
+				ConfigVariables: listScope.AsConfigVariables(),
+				QueryResultChecks: []querycheck.QueryResultCheck{
+					querycheck.ExpectLengthAtLeast("google_compute_network_firewall_policy_packet_mirroring_rule.list_query", 1),
+					querycheck.ExpectResourceDisplayName(
+						"google_compute_network_firewall_policy_packet_mirroring_rule.list_query",
+						queryfilter.ByDisplayName(listDisplayName.CheckValue()),
+						listDisplayName.CheckValue(),
+					),
+				},
+			},
+		},
+	})
+}
+
+func testAccComputeNetworkFirewallPolicyPacketMirroringRule_basicNoOrg(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_compute_network_firewall_policy" "basic_network_firewall_policy" {
+  name        = "tf-test-fw-policy%{random_suffix}"
+  description = "Sample global network firewall policy"
+  project     = "%{project_name}"
+}
+
+resource "google_compute_network_firewall_policy_packet_mirroring_rule" "primary" {
+  action          = "do_not_mirror"
+  description     = "Initial packet mirroring rule description"
+  direction       = "INGRESS"
+  disabled        = false
+  firewall_policy = google_compute_network_firewall_policy.basic_network_firewall_policy.name
+  priority        = 1000
+  rule_name       = "test-rule-initial"
+
+  match {
+    src_ip_ranges = ["10.100.0.1/32"]
+    layer4_configs {
+      ip_protocol = "all"
+    }
+  }
+}
+`, context)
+}
+
+func testAccComputeNetworkFirewallPolicyPacketMirroringRule_basicNoOrgUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_compute_network_firewall_policy" "basic_network_firewall_policy" {
+  name        = "tf-test-fw-policy%{random_suffix}"
+  description = "Sample global network firewall policy"
+  project     = "%{project_name}"
+}
+
+resource "google_compute_network_firewall_policy_packet_mirroring_rule" "primary" {
+  action          = "goto_next"
+  description     = "Updated packet mirroring rule description"
+  direction       = "INGRESS"
+  disabled        = true
+  firewall_policy = google_compute_network_firewall_policy.basic_network_firewall_policy.name
+  priority        = 1000
+  rule_name       = "test-rule-updated"
+
+  match {
+    src_ip_ranges = ["192.168.0.1/32"]
+    layer4_configs {
+      ip_protocol = "tcp"
+      ports       = ["80", "443"]
+    }
+  }
+}
+`, context)
+}
+
+func testAccComputeNetworkFirewallPolicyPacketMirroringRule_basicNoOrgListQuery(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+variable "firewall_policy" { type = string }
+list "google_compute_network_firewall_policy_packet_mirroring_rule" "list_query" {
+  provider = google
+  limit    = 10000
+  config {
+    firewall_policy = var.firewall_policy
+  }
+}
+`, context)
+}
 
 func TestAccComputeNetworkFirewallPolicyPacketMirroringRule_update(t *testing.T) {
 	t.Parallel()
@@ -25,7 +164,7 @@ func TestAccComputeNetworkFirewallPolicyPacketMirroringRule_update(t *testing.T)
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckComputeNetworkFirewallPolicyPacketMirroringRuleDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -58,24 +197,20 @@ func TestAccComputeNetworkFirewallPolicyPacketMirroringRule_update(t *testing.T)
 func testAccComputeNetworkFirewallPolicyPacketMirroringRule_basic(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 data "google_project" "project" {
-  provider = google-beta
 }
 
 resource "google_compute_network" "default" {
-  provider                = google-beta
   name                    = "tf-test-network%{random_suffix}"
   auto_create_subnetworks = false
 }
 
 resource "google_compute_network_firewall_policy" "basic_network_firewall_policy" {
-  provider    = google-beta
   name        = "tf-test-fw-policy%{random_suffix}"
   description = "Sample global network firewall policy"
   project     = "%{project_name}"
 }
 
 resource "google_compute_network_firewall_policy_packet_mirroring_rule" "primary" {
-  provider                = google-beta
   action                  = "do_not_mirror"
   direction               = "INGRESS"
   firewall_policy         = google_compute_network_firewall_policy.basic_network_firewall_policy.name
@@ -95,24 +230,20 @@ resource "google_compute_network_firewall_policy_packet_mirroring_rule" "primary
 func testAccComputeNetworkFirewallPolicyPacketMirroringRule_update(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 data "google_project" "project" {
-  provider = google-beta
 }
 
 resource "google_compute_network" "default" {
-  provider                = google-beta
   name                    = "tf-test-network%{random_suffix}"
   auto_create_subnetworks = false
 }
 
 resource "google_compute_network_firewall_policy" "basic_network_firewall_policy" {
-  provider    = google-beta
   name        = "tf-test-fw-policy%{random_suffix}"
   description = "Sample global network firewall policy"
   project     = "%{project_name}"
 }
 
 resource "google_compute_network_firewall_policy_packet_mirroring_rule" "primary" {
-  provider                = google-beta
   action                  = "mirror"
   description             = "This is a simple packet mirroring rule description"
   direction               = "INGRESS"
@@ -137,21 +268,18 @@ resource "google_compute_network_firewall_policy_packet_mirroring_rule" "primary
 }
 
 resource "google_network_security_mirroring_deployment_group" "default" {
-  provider                      = google-beta
   mirroring_deployment_group_id = "tf-test-deployment-group%{random_suffix}"
   location                      = "global"
   network                       = google_compute_network.default.id
 }
 
 resource "google_network_security_mirroring_endpoint_group" "default" {
-  provider                      = google-beta
   mirroring_endpoint_group_id   = "tf-test-endpoint-group%{random_suffix}"
   location                      = "global"
   mirroring_deployment_group    = google_network_security_mirroring_deployment_group.default.id
 }
 
 resource "google_network_security_security_profile" "default" {
-  provider    = google-beta
   name        = "tf-test-sec-profile%{random_suffix}"
   parent      = "organizations/%{org_id}"
   description = "my description"
@@ -163,7 +291,6 @@ resource "google_network_security_security_profile" "default" {
 }
 
 resource "google_network_security_security_profile_group" "security_profile_group_1" {
-  provider                 = google-beta
   name                     = "tf-test-sec-profile-group%{random_suffix}"
   parent                   = "organizations/%{org_id}"
   description              = "my description"
@@ -171,7 +298,6 @@ resource "google_network_security_security_profile_group" "security_profile_grou
 }
 
 resource "google_tags_tag_key" "secure_tag_key_1" {
-  provider    = google-beta
   description = "Test tag key description"
   parent      = "organizations/%{org_id}"
   purpose     = "GCE_FIREWALL"
@@ -182,11 +308,9 @@ resource "google_tags_tag_key" "secure_tag_key_1" {
 }
 
 resource "google_tags_tag_value" "secure_tag_value_1" {
-  provider    = google-beta
   description = "Test tag value description."
   parent      = google_tags_tag_key.secure_tag_key_1.id
   short_name  = "tf-test-tag-value%{random_suffix}"
 }
 `, context)
 }
-{{- end }}
