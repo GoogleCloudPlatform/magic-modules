@@ -49,27 +49,25 @@ func DataSourceGoogleComputeMachineTypes() *schema.Resource {
 							Computed:    true,
 							Description: `The amount of physical memory available to the instance, defined in MB.`,
 						},
-						{{- if ne $.TargetVersionName "ga" }}
 						"bundled_local_ssds": {
-							Type: schema.TypeSet,
-							Computed: true,
+							Type:        schema.TypeSet,
+							Computed:    true,
 							Description: `The configuration of bundled local SSD for the machine type.`,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
 									"default_interface": {
-										Type: schema.TypeString,
-										Computed: true,
+										Type:        schema.TypeString,
+										Computed:    true,
 										Description: `The default disk interface if the interface is not specified.`,
 									},
 									"partition_count": {
-										Type: schema.TypeInt,
-										Computed: true,
+										Type:        schema.TypeInt,
+										Computed:    true,
 										Description: `The number of partitions.`,
 									},
 								},
 							},
 						},
-						{{- end }}
 						"deprecated": {
 							Type:        schema.TypeSet,
 							Computed:    true,
@@ -243,7 +241,6 @@ func flattenDatasourceGoogleComputeMachineTypesListV2(v interface{}) []map[strin
 				})
 			}
 		}
-		{{- if ne $.TargetVersionName "ga" }}
 		var localSSDs []map[string]interface{}
 		if bls, ok := mt["bundledLocalSsds"].(map[string]interface{}); ok {
 			localSSDs = []map[string]interface{}{
@@ -253,7 +250,6 @@ func flattenDatasourceGoogleComputeMachineTypesListV2(v interface{}) []map[strin
 				},
 			}
 		}
-		{{- end }}
 		var maxPersistentDisksSizeGb int64
 		if s, ok := mt["maximumPersistentDisksSizeGb"].(string); ok {
 			maxPersistentDisksSizeGb, _ = strconv.ParseInt(s, 10, 64)
@@ -263,9 +259,7 @@ func flattenDatasourceGoogleComputeMachineTypesListV2(v interface{}) []map[strin
 			"architecture":                     mt["architecture"],
 			"guest_cpus":                       mt["guestCpus"],
 			"memory_mb":                        mt["memoryMb"],
-			{{- if ne $.TargetVersionName "ga" }}
 			"bundled_local_ssds":               localSSDs,
-			{{- end }}
 			"maximum_persistent_disks":         mt["maximumPersistentDisks"],
 			"maximum_persistent_disks_size_gb": maxPersistentDisksSizeGb,
 			"description":                      mt["description"],
@@ -288,9 +282,9 @@ func flattenDatasourceGoogleComputeMachineTypesListV2(v interface{}) []map[strin
 
 func init() {
 	registry.Schema{
-		Name: "google_compute_machine_types",
+		Name:        "google_compute_machine_types",
 		ProductName: "compute",
-		Type: registry.SchemaTypeDataSource,
-		Schema: DataSourceGoogleComputeMachineTypes(),
+		Type:        registry.SchemaTypeDataSource,
+		Schema:      DataSourceGoogleComputeMachineTypes(),
 	}.Register()
 }
