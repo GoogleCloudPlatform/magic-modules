@@ -2,9 +2,9 @@ package compute_test
 
 import (
 	"fmt"
-	"testing"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
+	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -15,7 +15,7 @@ func TestAccDataSourceComputeAddresses(t *testing.T) {
 
 	addressName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
 
-	region := "europe-west8"
+	region := "europe-west1"
 	region_bis := "asia-east1"
 	dsName := "regional_addresses"
 	dsFullName := fmt.Sprintf("data.google_compute_addresses.%s", dsName)
@@ -66,11 +66,9 @@ resource "google_compute_address" "address" {
 
   region = local.region
   name = "${local.address_name}-${local.region}-${count.index}"
-{{- if ne $.TargetVersionName "ga" }}
   labels = {
 	mykey = "myvalue"
   }
-{{- end }}
 }
 
 resource "google_compute_address" "address_region_bis" {
@@ -78,11 +76,9 @@ resource "google_compute_address" "address_region_bis" {
 
   region = local.region_bis
   name = "${local.address_name}-${local.region_bis}-${count.index}"
-{{- if ne $.TargetVersionName "ga" }}
   labels = {
 	mykey = "myvalue"
   }
-{{- end }}
 }
 
 data "google_compute_addresses" "regional_addresses" {
@@ -120,7 +116,6 @@ func (r expectedAddress) checkAddressMatch(index int, attrs map[string]string) (
 		return false, fmt.Errorf("Unexpected region: got %s expected %s", region, r.region)
 	}
 
-{{ if ne $.TargetVersionName `ga` -}} 
 	map_label := fmt.Sprintf("addresses.%d.labels.mykey", index)
 	label_value, found := attrs[map_label]
 	if !found {
@@ -129,7 +124,6 @@ func (r expectedAddress) checkAddressMatch(index int, attrs map[string]string) (
 	if label_value != "myvalue" {
 		return false, fmt.Errorf("label value of 'mykey' not equal to 'myvalue' for %s, got %s", address_name, label_value)
 	}
-{{- end }}
 
 	return true, nil
 }

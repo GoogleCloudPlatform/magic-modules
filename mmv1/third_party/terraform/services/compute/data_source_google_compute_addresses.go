@@ -59,16 +59,14 @@ func DataSourceGoogleComputeAddresses() *schema.Resource {
 							Type:     schema.TypeString,
 							Computed: true,
 						},
-{{- if ne $.TargetVersionName "ga" }}
 						"labels": {
 							Type: schema.TypeMap,
 							Elem: &schema.Schema{
 								Type: schema.TypeString,
 							},
-                            Description: `Labels attached to this address`,
+							Description: `Labels attached to this address`,
 							Computed:    true,
 						},
-{{- end }}
 					},
 				},
 			},
@@ -118,7 +116,7 @@ AND (scheduling.automaticRestart = true) """`,
 
 func dataSourceGoogleComputeAddressesRead(context context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	config := meta.(*transport_tpg.Config)
-	userAgent, err :=  tpgresource.GenerateUserAgentString(d, config.UserAgent)
+	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -246,9 +244,7 @@ func generateTfAddress(address map[string]interface{}) map[string]interface{} {
 		"status":        address["status"],
 		"self_link":     address["selfLink"],
 	}
-{{- if ne $.TargetVersionName "ga" }}
 	result["labels"] = address["labels"]
-{{- end }}
 	return result
 }
 
@@ -274,9 +270,9 @@ func regionFromUrl(url string) string {
 
 func init() {
 	registry.Schema{
-		Name: "google_compute_addresses",
+		Name:        "google_compute_addresses",
 		ProductName: "compute",
-		Type: registry.SchemaTypeDataSource,
-		Schema: DataSourceGoogleComputeAddresses(),
+		Type:        registry.SchemaTypeDataSource,
+		Schema:      DataSourceGoogleComputeAddresses(),
 	}.Register()
 }
