@@ -1,4 +1,4 @@
-// Copyright (c) HashiCorp, Inc.
+// Copyright IBM Corp. 2014, 2026
 // SPDX-License-Identifier: MPL-2.0
 
 // Shared core for IAM list resources (member, binding, policy).
@@ -17,6 +17,7 @@ package tpgiamresource
 import (
 	"context"
 	"fmt"
+	"sort"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/list"
@@ -25,21 +26,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
-
-// suportedScopeFields are the scope dimensions added to a list config
-// automatically when the member resource's schema declares them.
-// All are optional: when ommited, the value is resolved downstream from the provider
-// config(GetProject/GetRegion/GetZone/GetLocation) or environment variables.
-var supportedScopeFields = []tpgresource.ListConfigField{
-	{Name: "project", Kind: tpgresource.ListConfigKindString, Optional: true},
-	{Name: "region", Kind: tpgresource.ListConfigKindString, Optional: true},
-	{Name: "zone", Kind: tpgresource.ListConfigKindString, Optional: true},
-	{Name: "location", Kind: tpgresource.ListConfigKindString, Optional: true},
-}
 
 // IamListCallConfig holds resource-specific pieces shared by all IAM list types.
 // (Renamed conceptually from IAmMemberListCallConfig; see alias below for
@@ -68,26 +59,42 @@ type IamListCore struct {
 }
 
 func buildIamListCore(typeName string, iamResource *schema.Resource, newUpdater NewResourceIamUpdaterFunc, listCallConfig IamListCallConfig) IamListCore {
-	if iamResource.Identity == nil {
+	if iamResource.Identity == nil || iamResource.Identity.SchemaFunc == nil {
 		panic("tpgiamresource: IAM List resource requires a iamResource with identity (use IamWithResourceIdentity)")
 	}
 
-	listConfigFields := []tpgresource.ListConfigField{
-		{
-			Name: listCallConfig.ParentResourceField,
-			Kind: tpgresource.ListConfigKindString,
-		},
+	// Derive list config fields from the resource identity (all parent fields
+	// in the IAm URL e.g. project, dataset_id, table_id), not ParentResourceField alone.
+
+	identitySchema := iamResource.Identity.SchemaFunc()
+	parentKeys := make([]string, 0, len(identitySchema))
+	for k := range identitySchema {
+		if isIAmBaseIdentityKey(k) {
+			continue
+		}
+		if _, ok := iamResource.Schema[k]; !ok {
+			continue
+		}
+		parentKeys = append(parentKeys, k)
+	}
+	sort.Strings(parentKeys)
+
+	listConfigFields := make([]tpgresource.ListConfigField, 0, len(parentKeys)+3)
+	seen := map[string]bool{}
+	for _, k := range parentKeys {
+		listConfigFields = append(listConfigFields, tpgresource.ListConfigField{
+			Name:     k,
+			Kind:     tpgresource.ListConfigKindString,
+			Optional: !identitySchema[k].RequiredForImport,
+		})
+		seen[k] = true
 	}
 
-	// Auto-expose target-scope dimensions (project/region/zone/location) when the
-	// member resource declares them and they are not  already the parent field.
-	for _, sf := range supportedScopeFields {
-		if sf.Name == listCallConfig.ParentResourceField {
-			continue // scope dimension is itself the parent (e.g. project-iam-member)
-		}
-		if _, ok := iamResource.Schema[sf.Name]; ok {
-			listConfigFields = append(listConfigFields, sf)
-		}
+	if !seen[listCallConfig.ParentResourceField] {
+		listConfigFields = append(listConfigFields, tpgresource.ListConfigField{
+			Name: listCallConfig.ParentResourceField,
+			Kind: tpgresource.ListConfigKindString,
+		})
 	}
 
 	if listCallConfig.EnableRoleFilter {
@@ -130,6 +137,14 @@ func buildIamListCore(typeName string, iamResource *schema.Resource, newUpdater 
 	}
 }
 
+// isIamBaseIdentityKey reports whether k is a non -parent identity attribute
+// (role, member, condition_title) from the member/binding base identity schema.
+func isIAmBaseIdentityKey(k string) bool {
+	_, inMember := IamMemberBaseIdentitySchema[k]
+	_, inBinding := IamBindingBaseIdentitySchema[k]
+	return inMember || inBinding
+}
+
 func (r *IamListCore) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = r.typeName
 }
@@ -160,9 +175,14 @@ func (r *IamListCore) RawV5Schemas(ctx context.Context, _ list.RawV5SchemaReques
 	}
 }
 
+func iamListResourceData(r *schema.Resource) *schema.ResourceData {
+	// Resource.Data retains timeout fields so SDK state matches the list schema.
+	return r.Data(&terraform.InstanceState{})
+}
+
 // discoverPolicyTargets returns one ResourceData per GCP resource whose IAM policy should be read.
 func (r *IamListCore) discoverPolicyTargets(ctx context.Context, req list.ListRequest) ([]*schema.ResourceData, error) {
-	baseRd := r.iamResource.TestResourceData()
+	baseRd := iamListResourceData(r.iamResource)
 
 	// Set every target-identifying field (parent + scope dimensions like project/region/
 	// zone/location) from the list config onto the ResourceData the updater reads.
@@ -203,7 +223,7 @@ func (r *IamListCore) discoverPolicyTargets(ctx context.Context, req list.ListRe
 	}
 
 	listOpts.Callback = func(rd *schema.ResourceData) error {
-		targetRd := r.iamResource.TestResourceData()
+		targetRd := iamListResourceData(r.iamResource)
 		targets = append(targets, targetRd)
 		return nil
 	}
@@ -214,7 +234,7 @@ func (r *IamListCore) discoverPolicyTargets(ctx context.Context, req list.ListRe
 	return targets, nil
 }
 
-func (r *IamMemberListResource) readFilters(ctx context.Context, req list.ListRequest) (string, string, diag.Diagnostics) {
+func (r *IamListCore) readFilters(ctx context.Context, req list.ListRequest) (string, string, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	roleFilter := ""
 	memberFilter := ""

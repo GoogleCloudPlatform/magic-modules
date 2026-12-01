@@ -29,7 +29,7 @@ func testAccAccessContextManagerServicePerimeterIngressPolicy_basicTest(t *testi
 	serviceAccount := iambeta.BootstrapServiceAccount(t, "acm-ingress-2", initialServiceAccount)
 
 	policyTitle := acctest.RandString(t, 10)
-	perimeterTitle := "perimeter"
+	perimeterTitle := "tf_test_perimeter"
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -133,7 +133,7 @@ resource "google_access_context_manager_service_perimeter_ingress_policy" "test-
 
 resource "google_access_context_manager_access_level" "test-access" {
   parent      = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}"
-  name        = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}/accessLevels/level"
+  name        = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}/accessLevels/tf_test_level"
   title       = "level"
   description = "hello"
   basic {
@@ -177,9 +177,10 @@ resource "google_access_context_manager_service_perimeter_ingress_policy" "test-
 
 func testAccAccessContextManagerServicePerimeterIngressPolicy_updateTest(t *testing.T) {
 	org := envvar.GetTestOrgFromEnv(t)
+	orgTarget := envvar.GetTestOrgTargetFromEnv(t)
 
 	policyTitle := acctest.RandString(t, 10)
-	perimeterTitle := "perimeter"
+	perimeterTitle := "tf_test_perimeter"
 	projects := BootstrapServicePerimeterProjects(t, 2)
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -201,7 +202,7 @@ func testAccAccessContextManagerServicePerimeterIngressPolicy_updateTest(t *test
 				},
 			},
 			{
-				Config: testAccAccessContextManagerServicePerimeterIngressPolicy_ingressPolicyUpdate_step3(org, policyTitle, perimeterTitle, projects[0].ProjectNumber),
+				Config: testAccAccessContextManagerServicePerimeterIngressPolicy_ingressPolicyUpdate_step3(org, orgTarget, policyTitle, perimeterTitle, projects[0].ProjectNumber),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(
@@ -212,7 +213,7 @@ func testAccAccessContextManagerServicePerimeterIngressPolicy_updateTest(t *test
 				},
 			},
 			{
-				Config: testAccAccessContextManagerServicePerimeterIngressPolicy_ingressPolicyUpdate_step4(org, policyTitle, perimeterTitle, projects[1].ProjectNumber),
+				Config: testAccAccessContextManagerServicePerimeterIngressPolicy_ingressPolicyUpdate_step4(org, orgTarget, policyTitle, perimeterTitle, projects[1].ProjectNumber),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(
@@ -261,7 +262,7 @@ func testAccAccessContextManagerServicePerimeterIngressPolicy_ingressPolicyUpdat
 
 resource "google_access_context_manager_access_level" "update-test1" {
   parent      = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}"
-  name        = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}/accessLevels/updatetestlevel1"
+  name        = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}/accessLevels/tf_test_updatetestlevel1"
   title       = "updatetestlevel1"
   description = "Access level 1 for ingress update test"
   basic {
@@ -289,13 +290,19 @@ resource "google_access_context_manager_service_perimeter_ingress_policy" "test-
 }
 
 // step 3: omit identity_type, add identities, update access_level source and add resource source, update resources and roles
-func testAccAccessContextManagerServicePerimeterIngressPolicy_ingressPolicyUpdate_step3(org, policyTitle, perimeterTitleName string, projectNumber int64) string {
+func testAccAccessContextManagerServicePerimeterIngressPolicy_ingressPolicyUpdate_step3(org, orgTarget, policyTitle, perimeterTitleName string, projectNumber int64) string {
 	return fmt.Sprintf(`
 %s
 
+resource "google_folder" "test-folder" {
+  parent              = "organizations/%s"
+  display_name        = "tf-test-%s"
+  deletion_protection = false
+}
+
 resource "google_access_context_manager_access_level" "update-test1" {
   parent      = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}"
-  name        = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}/accessLevels/updatetestlevel1"
+  name        = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}/accessLevels/tf_test_updatetestlevel1"
   title       = "updatetestlevel1"
   description = "Access level 1 for ingress update test"
   basic {
@@ -307,7 +314,7 @@ resource "google_access_context_manager_access_level" "update-test1" {
 
 resource "google_access_context_manager_access_level" "update-test2" {
   parent      = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}"
-  name        = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}/accessLevels/updatetestlevel2"
+  name        = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}/accessLevels/tf_test_updatetestlevel2"
   title       = "updatetestlevel2"
   description = "Access level 2 for ingress update test"
   basic {
@@ -328,23 +335,35 @@ resource "google_access_context_manager_service_perimeter_ingress_policy" "test-
     sources {
       resource = "projects/%d"
     }
+    sources {
+      resource = google_folder.test-folder.name
+    }
+    sources {
+      resource = "organizations/%s"
+    }
   }
   ingress_to {
     resources = ["*"]
     roles     = ["roles/bigquery.dataViewer"]
   }
 }
-`, testAccAccessContextManagerServicePerimeterIngressPolicy_destroy(org, policyTitle, perimeterTitleName), projectNumber)
+`, testAccAccessContextManagerServicePerimeterIngressPolicy_destroy(org, policyTitle, perimeterTitleName), org, policyTitle, projectNumber, orgTarget)
 }
 
 // step 4: update identities, update resource source and omit access_level source, update resources, omit roles and add updated operations
-func testAccAccessContextManagerServicePerimeterIngressPolicy_ingressPolicyUpdate_step4(org, policyTitle, perimeterTitleName string, projectNumber int64) string {
+func testAccAccessContextManagerServicePerimeterIngressPolicy_ingressPolicyUpdate_step4(org, orgTarget, policyTitle, perimeterTitleName string, projectNumber int64) string {
 	return fmt.Sprintf(`
 %s
 
+resource "google_folder" "test-folder" {
+  parent              = "organizations/%s"
+  display_name        = "tf-test-%s"
+  deletion_protection = false
+}
+
 resource "google_access_context_manager_access_level" "update-test1" {
   parent      = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}"
-  name        = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}/accessLevels/updatetestlevel1"
+  name        = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}/accessLevels/tf_test_updatetestlevel1"
   title       = "updatetestlevel1"
   description = "Access level 1 for ingress update test"
   basic {
@@ -356,7 +375,7 @@ resource "google_access_context_manager_access_level" "update-test1" {
 
 resource "google_access_context_manager_access_level" "update-test2" {
   parent      = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}"
-  name        = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}/accessLevels/updatetestlevel2"
+  name        = "accessPolicies/${google_access_context_manager_access_policy.test-access.name}/accessLevels/tf_test_updatetestlevel2"
   title       = "updatetestlevel2"
   description = "Access level 2 for ingress update test"
   basic {
@@ -376,7 +395,7 @@ resource "google_access_context_manager_service_perimeter_ingress_policy" "test-
     }
   }
   ingress_to {
-    resources = ["projects/%d"]
+    resources = ["projects/%d", google_folder.test-folder.name, "organizations/%s"]
     operations {
       service_name = "bigquery.googleapis.com"
       method_selectors {
@@ -388,7 +407,7 @@ resource "google_access_context_manager_service_perimeter_ingress_policy" "test-
     }
   }
 }
-`, testAccAccessContextManagerServicePerimeterIngressPolicy_destroy(org, policyTitle, perimeterTitleName), projectNumber, projectNumber)
+`, testAccAccessContextManagerServicePerimeterIngressPolicy_destroy(org, policyTitle, perimeterTitleName), org, policyTitle, projectNumber, projectNumber, orgTarget)
 }
 
 func testAccAccessContextManagerServicePerimeterIngressPolicy_destroy(org, policyTitle, perimeterTitleName string) string {
@@ -422,7 +441,7 @@ func testAccAccessContextManagerServicePerimeterIngressPolicy_pscEndpointTest(t 
 	}
 
 	policyTitle := acctest.RandString(t, 10)
-	perimeterTitle := "perimeter"
+	perimeterTitle := "tf_test_perimeter"
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },

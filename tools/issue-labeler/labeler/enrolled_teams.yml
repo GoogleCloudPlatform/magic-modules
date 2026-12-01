@@ -84,6 +84,7 @@ service/artifactregistry:
 service/assuredworkloads:
   resources:
   - google_assured_workloads_workload
+  - google_assured_workloads_v2_.*
 service/backupdr:
   resources:
   - google_backup_dr_.*
@@ -397,12 +398,16 @@ service/deploymentmanager:
   resources:
   - google_deployment_manager_.*
   - google_runtimeconfig_.*
+service/designcenter:
+  resources:
+  - google_design_center_.*
 service/developerconnect:
   resources:
   - google_developer_connect_.*
   - google_cloudbuildv2_.*
 service/dialogflow:
   resources:
+  - google_dialogflow_companion_agent
   - google_dialogflow_conversation_profile
   - google_dialogflow_sip_trunk
 service/dialogflow-cx:
@@ -415,6 +420,7 @@ service/dialogflow-cx:
   - google_dialogflow_fulfillment
   - google_dialogflow_generator
   - google_dialogflow_intent
+  - google_dialogflow_tool
   - google_dialogflow_version
 service/discoveryengine:
   resources:
@@ -491,7 +497,12 @@ service/gce-rollout-plan:
   - google_compute_rollout_plan
 service/gemini:
   resources:
-  - google_gemini_.*
+  - google_gemini_code_repository_index
+  - google_gemini_repository_group.*
+  - google_gemini_.*_setting(_binding)?
+service/geminidataanalytics:
+  resources:
+  - google_gemini_data_analytics_.*
 service/gkebackup:
   resources:
   - google_gke_backup_.*
@@ -692,6 +703,7 @@ service/networkservices-traffic-director:
   - google_network_services_mesh
   - google_network_services_service_binding
   - google_network_services_tcp_route
+  - google_network_services_telemetry_policy
   - google_network_services_tls_route
 service/notebooks:
   resources:

@@ -86,6 +86,15 @@ samples:
           app_id: app-id
           guardrail_display_name: my-guardrail
           guardrail_id: guardrail-id
+  - name: ces_guardrail_supervisor
+    primary_resource_id: ces_guardrail_supervisor
+    steps:
+      - name: ces_guardrail_supervisor
+        resource_id_vars:
+          app_display_name: my-app
+          app_id: app-id
+          guardrail_display_name: my-guardrail
+          guardrail_id: guardrail-id
 parameters:
   - name: location
     type: String
@@ -354,6 +363,15 @@ properties:
               controls the randomness of the model's responses. Lower temperatures
               produce responses that are more predictable. Higher temperatures produce
               responses that are more creative.
+          - name: thinkingLevel
+            type: Enum
+            description: |-
+              The thinking level of the model.
+            enum_values:
+              - DEFAULT
+              - LOW
+              - MEDIUM
+              - HIGH
       - name: policyScope
         type: Enum
         required: true
@@ -362,10 +380,6 @@ properties:
           `POLICY_SCOPE_UNSPECIFIED`, the policy will be applied to the user input.
           When applying the policy to the agent response, additional latency will
           be introduced before the agent can respond.
-          Possible values:
-          USER_QUERY
-          AGENT_RESPONSE
-          USER_QUERY_AND_AGENT_RESPONSE
         enum_values:
           - USER_QUERY
           - AGENT_RESPONSE
@@ -427,6 +441,15 @@ properties:
                   controls the randomness of the model's responses. Lower temperatures
                   produce responses that are more predictable. Higher temperatures produce
                   responses that are more creative.
+              - name: thinkingLevel
+                type: Enum
+                description: |-
+                  The thinking level of the model.
+                enum_values:
+                  - DEFAULT
+                  - LOW
+                  - MEDIUM
+                  - HIGH
           - name: policyScope
             type: String
             required: true
@@ -479,13 +502,7 @@ properties:
             - name: category
               type: Enum
               required: true
-              description: |-
-                The harm category.
-                Possible values:
-                HARM_CATEGORY_HATE_SPEECH
-                HARM_CATEGORY_DANGEROUS_CONTENT
-                HARM_CATEGORY_HARASSMENT
-                HARM_CATEGORY_SEXUALLY_EXPLICIT
+              description: The harm category.
               enum_values:
                 - HARM_CATEGORY_HATE_SPEECH
                 - HARM_CATEGORY_DANGEROUS_CONTENT
@@ -494,14 +511,7 @@ properties:
             - name: threshold
               type: Enum
               required: true
-              description: |-
-                The harm block threshold.
-                Possible values:
-                BLOCK_LOW_AND_ABOVE
-                BLOCK_MEDIUM_AND_ABOVE
-                BLOCK_ONLY_HIGH
-                BLOCK_NONE
-                OFF
+              description: The harm block threshold.
               enum_values:
                 - BLOCK_LOW_AND_ABOVE
                 - BLOCK_MEDIUM_AND_ABOVE
@@ -516,6 +526,34 @@ properties:
       `projects/{project}/locations/{location}/apps/{app}/guardrails/{guardrail}`
     output: true
     custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+  - name: supervisor
+    type: NestedObject
+    description: Guardrail that runs supervisor intervention.
+    properties:
+      - name: detectionMode
+        type: String
+        description: |-
+          The detection mode of the supervisor.
+          Possible values:
+          NON_BLOCKING
+          BLOCKING
+          See the [API reference](https://docs.cloud.google.com/customer-engagement-ai/conversational-agents/ps/reference/rpc/google.cloud.ces.v1#google.cloud.ces.v1.Guardrail.Supervisor.DetectionMode) for more details.
+      - name: type
+        type: String
+        description: |-
+          The type of the supervisor.
+          Possible values:
+          INVALID_TEXT
+          LANGUAGE_SHIFT
+          SPEAKER_SHIFT
+          AUDIO_MISMATCH
+          MISSING_TOOL_CALL
+          CUSTOM
+          CHOPPY_AUDIO
+          PROFANITY
+          THOUGHT_LEAKAGE
+          AUTOMATED_BOT
+          See the [API reference](https://docs.cloud.google.com/customer-engagement-ai/conversational-agents/ps/reference/rpc/google.cloud.ces.v1#google.cloud.ces.v1.Guardrail.Supervisor.Type) for more details.
   - name: updateTime
     type: String
     description: Timestamp when the guardrail was last updated.
