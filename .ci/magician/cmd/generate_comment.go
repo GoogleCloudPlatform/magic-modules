@@ -64,6 +64,60 @@ type MissingTestInfo struct {
 	Tests         []string
 }
 
+// ExhaustiveTransitionResult represents coverage for a single SET/MODIFY/UNSET
+// transition returned by `diff-processor detect-missing-tests --exhaustive`.
+type ExhaustiveTransitionResult struct {
+	Status     string `json:"status"`
+	CoveredBy  string `json:"coveredBy,omitempty"`
+	UnsetMode  string `json:"unsetMode,omitempty"`
+	ExemptCode string `json:"exemptCode,omitempty"`
+}
+
+// FormatCell formats a transition result for a Markdown table cell.
+func (tr ExhaustiveTransitionResult) FormatCell() string {
+	switch tr.Status {
+	case "COVERED":
+		if tr.CoveredBy != "" {
+			if tr.UnsetMode != "" {
+				return fmt.Sprintf("COVERED (%s, %s)", tr.CoveredBy, tr.UnsetMode)
+			}
+			return fmt.Sprintf("COVERED (%s)", tr.CoveredBy)
+		}
+		return "COVERED"
+	case "EXEMPT":
+		if tr.ExemptCode != "" {
+			return fmt.Sprintf("EXEMPT (%s)", tr.ExemptCode)
+		}
+		return "EXEMPT"
+	default:
+		return "MISSING"
+	}
+}
+
+type ExhaustiveFieldStatus struct {
+	FieldPath     string                     `json:"fieldPath"`
+	IsNestedBlock bool                       `json:"isNestedBlock"`
+	Set           ExhaustiveTransitionResult `json:"set"`
+	Modify        ExhaustiveTransitionResult `json:"modify"`
+	Unset         ExhaustiveTransitionResult `json:"unset"`
+}
+
+// Kind returns "NestedBlock" or "Leaf" for the Markdown table Kind column.
+func (f *ExhaustiveFieldStatus) Kind() string {
+	if f.IsNestedBlock {
+		return "NestedBlock"
+	}
+	return "Leaf"
+}
+
+// The output of `diff-processor detect-missing-tests --exhaustive`.
+type ExhaustiveMissingTestInfo struct {
+	Fields             map[string]*ExhaustiveFieldStatus `json:"fields"`
+	IncompleteFields   []string                          `json:"incompleteFields"`
+	SkippedUpdateSteps []string                          `json:"skippedUpdateSteps,omitempty"`
+	SuggestedTestNote  string                            `json:"suggestedTestNote,omitempty"`
+}
+
 // The output of `diff-processor detect-unreadable-tests`.
 type UnreadableTestsReport struct {
 	NewUnreadableTests   map[string]string
@@ -92,16 +146,17 @@ type Errors struct {
 }
 
 type diffCommentData struct {
-	CommitSHA            string
-	Diffs                []Diff
-	BreakingChanges      []BreakingChange
-	MissingServiceLabels []string
-	MissingTests         map[string]*MissingTestInfo
-	UnreadableTests      *UnreadableTestsReport
-	MissingDocs          *MissingDocsSummary
-	MissingIdentity      map[string]*MissingIdentityInfo
-	MultipleResources    []string
-	Errors               []Errors
+	CommitSHA              string
+	Diffs                  []Diff
+	BreakingChanges        []BreakingChange
+	MissingServiceLabels   []string
+	MissingTests           map[string]*MissingTestInfo
+	ExhaustiveMissingTests map[string]*ExhaustiveMissingTestInfo
+	UnreadableTests        *UnreadableTestsReport
+	MissingDocs            *MissingDocsSummary
+	MissingIdentity        map[string]*MissingIdentityInfo
+	MultipleResources      []string
+	Errors                 []Errors
 }
 
 type simpleSchemaDiff struct {
@@ -360,6 +415,13 @@ func execGenerateComment(prNumber int, ghTokenMagicModules, buildId, buildStep, 
 				errors[repo.Title] = append(errors[repo.Title], "The missing test detector failed to run.")
 			}
 			data.MissingTests = missingTests
+
+			exhaustiveMissingTests, err := detectExhaustiveMissingTests(diffProcessorPath, repo.Path, rnr)
+			if err != nil {
+				fmt.Println("Error running exhaustive missing test detector: ", err)
+				errors[repo.Title] = append(errors[repo.Title], "The exhaustive missing test detector failed to run.")
+			}
+			data.ExhaustiveMissingTests = exhaustiveMissingTests
 
 			unreadableTests, err := detectUnreadableTests(diffProcessorPath, repo.Path, changedServices(repo.ChangedFiles), rnr)
 			if err != nil {
@@ -648,6 +710,28 @@ func detectMissingTests(diffProcessorPath, tpgbLocalPath string, rnr ExecRunner)
 		return nil, err
 	}
 	return missingTests, rnr.PopDir()
+}
+
+// Run the exhaustive missing test detector and return the results.
+func detectExhaustiveMissingTests(diffProcessorPath, tpgbLocalPath string, rnr ExecRunner) (results map[string]*ExhaustiveMissingTestInfo, err error) {
+	if err := rnr.PushDir(diffProcessorPath); err != nil {
+		return nil, err
+	}
+	defer func() {
+		if popErr := rnr.PopDir(); popErr != nil && err == nil {
+			err = popErr
+		}
+	}()
+
+	output, err := rnr.Run("bin/diff-processor", []string{"detect-missing-tests", "--exhaustive", fmt.Sprintf("%s/google-beta/services", tpgbLocalPath)}, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if err = json.Unmarshal([]byte(output), &results); err != nil {
+		return nil, err
+	}
+	return results, nil
 }
 
 // Run the unreadable test detector on the given services and return the
