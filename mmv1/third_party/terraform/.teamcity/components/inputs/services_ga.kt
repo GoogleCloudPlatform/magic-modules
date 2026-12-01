@@ -411,6 +411,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Dialogflowcx",
         "path" to "./google/services/dialogflowcx"
     ),
+    "dialogflowv2" to mapOf(
+        "name" to "dialogflowv2",
+        "displayName" to "Dialogflowv2",
+        "path" to "./google/services/dialogflowv2"
+    ),
     "discoveryengine" to mapOf(
         "name" to "discoveryengine",
         "displayName" to "Discoveryengine",

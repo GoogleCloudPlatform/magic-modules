@@ -1,0 +1,136 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: ConversationDataset
+description: |
+  Conversation datasets contain raw conversation files and their customizable metadata that can be used for model training.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/dialogflow/docs/
+  api: https://cloud.google.com/dialogflow/es/docs/reference/rest/v2/projects.locations.conversationDatasets
+base_url: projects/{{project}}/locations/{{location}}/conversationDatasets
+self_link: '{{name}}'
+create_url: projects/{{project}}/locations/{{location}}/conversationDatasets
+immutable: true
+id_format: '{{name}}'
+import_format:
+  - '{{name}}'
+async:
+  actions:
+    - create
+    - delete
+  type: OpAsync
+  operation:
+    base_url: '{{op_id}}'
+  result:
+    resource_inside_response: true
+# Sweeper skipped because pre_delete dynamically rewrites the endpoint host for regional locations.
+exclude_sweeper: true
+custom_code:
+  pre_create: templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl
+  pre_read: templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl
+  pre_delete: templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl
+  custom_import: templates/terraform/custom_import/self_link_as_name_set_project_and_location.go.tmpl
+  test_check_destroy: templates/terraform/test_check_destroy/dialogflow_conversation_dataset.go.tmpl
+samples:
+  - name: dialogflow_conversation_dataset_basic
+    primary_resource_id: default
+    steps:
+      - name: dialogflow_conversation_dataset_basic
+        resource_id_vars:
+          dataset_name: dialogflow-dataset
+  - name: dialogflow_conversation_dataset_full
+    primary_resource_id: default
+    steps:
+      - name: dialogflow_conversation_dataset_full
+        resource_id_vars:
+          dataset_name: dialogflow-dataset-full
+parameters:
+  - name: location
+    type: String
+    url_param_only: true
+    description: |
+      The location of the conversation dataset.
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      ConversationDataset resource name. Format:
+      `projects/<Project ID>/locations/<Location ID>/conversationDatasets/<Conversation Dataset ID>`
+    output: true
+  - name: displayName
+    type: String
+    description: |
+      The display name of the dataset. Maximum of 64 bytes.
+    required: true
+  - name: description
+    type: String
+    description: |
+      The description of the dataset. Maximum of 10000 bytes.
+  - name: createTime
+    type: String
+    description: |
+      Creation time of this dataset.
+    output: true
+  - name: inputConfig
+    type: NestedObject
+    description: |
+      Input configurations set during conversation data import.
+    output: true
+    properties:
+      - name: gcsSource
+        type: NestedObject
+        description: |
+          The Cloud Storage URI has the form `gs://<Google Cloud Storage bucket name>//agent*.json`.
+          Wildcards are allowed and will be expanded into all matched JSON files, which will be read as one conversation per file.
+        output: true
+        properties:
+          - name: uris
+            type: Array
+            description: |
+              Google Cloud Storage URIs for the inputs. A URI is of the form:
+              `gs://bucket/object-prefix-or-name`
+              Whether a prefix or name is used depends on the use case.
+            output: true
+            item_type:
+              type: String
+  - name: conversationInfo
+    type: NestedObject
+    description: |
+      Metadata set during conversation data import.
+    output: true
+    properties:
+      - name: languageCode
+        type: String
+        description: |
+          The language code of the conversation data within this dataset.
+          Supports all UTF-8 languages.
+        output: true
+  - name: conversationCount
+    type: Integer
+    description: |
+      The number of conversations this conversation dataset contains.
+    output: true
+  - name: satisfiesPzi
+    type: Boolean
+    description: |
+      A read only boolean field reflecting Zone Isolation status of the dataset.
+    output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: |
+      A read only boolean field reflecting Zone Separation status of the dataset.
+    output: true
