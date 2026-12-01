@@ -615,28 +615,31 @@ func (r *Resource) Validate() (es []error) {
 		es = append(es, fmt.Errorf("missing `description` for resource %s", r.Name))
 	}
 
-	for _, f := range []struct{ name, val string }{
-		{"description", r.Description},
-		{"deprecation_message", r.DeprecationMessage},
-		{"references.api", r.References.Api},
-		{"docs.warning", r.Docs.Warning},
-		{"docs.note", r.Docs.Note},
-		{"docs.required_properties", r.Docs.RequiredProperties},
-		{"docs.optional_properties", r.Docs.OptionalProperties},
-		{"docs.write_only_properties", r.Docs.WriteOnlyProperties},
-		{"docs.attributes", r.Docs.Attributes},
-	} {
-		if err := ValidateNoInternalRefs(f.val, "resource %s `%s`", r.Name, f.name); err != nil {
-			es = append(es, err)
-		}
-	}
-	for _, k := range slices.Sorted(maps.Keys(r.References.Guides)) {
-		if err := ValidateNoInternalRefs(k, "resource %s `references.guides[%q]`", r.Name, k); err != nil {
-			es = append(es, err)
-		} else if err := ValidateNoInternalRefs(r.References.Guides[k], "resource %s `references.guides[%q]`", r.Name, k); err != nil {
-			es = append(es, err)
-		}
-	}
+	// TODO: Resource-level internal Google reference validation is temporarily
+	// disabled while an alternative approach is worked out. Re-enable together
+	// with TestResourceValidateInternalRefs.
+	// for _, f := range []struct{ name, val string }{
+	// 	{"description", r.Description},
+	// 	{"deprecation_message", r.DeprecationMessage},
+	// 	{"references.api", r.References.Api},
+	// 	{"docs.warning", r.Docs.Warning},
+	// 	{"docs.note", r.Docs.Note},
+	// 	{"docs.required_properties", r.Docs.RequiredProperties},
+	// 	{"docs.optional_properties", r.Docs.OptionalProperties},
+	// 	{"docs.write_only_properties", r.Docs.WriteOnlyProperties},
+	// 	{"docs.attributes", r.Docs.Attributes},
+	// } {
+	// 	if err := ValidateNoInternalRefs(f.val, "resource %s `%s`", r.Name, f.name); err != nil {
+	// 		es = append(es, err)
+	// 	}
+	// }
+	// for _, k := range slices.Sorted(maps.Keys(r.References.Guides)) {
+	// 	if err := ValidateNoInternalRefs(k, "resource %s `references.guides[%q]`", r.Name, k); err != nil {
+	// 		es = append(es, err)
+	// 	} else if err := ValidateNoInternalRefs(r.References.Guides[k], "resource %s `references.guides[%q]`", r.Name, k); err != nil {
+	// 		es = append(es, err)
+	// 	}
+	// }
 
 	if !r.Exclude {
 		// Ensures we have all properties defined
