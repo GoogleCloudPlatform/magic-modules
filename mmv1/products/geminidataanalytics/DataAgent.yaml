@@ -1292,123 +1292,123 @@ properties:
     type: Boolean
     send_empty_value: true
     description: |-
-      Optional. Controls whether BigQuery Agent Analytics trace logging is
+      Controls whether BigQuery Agent Analytics trace logging is
       enabled for the agent.
       Trace rows are written only when this is `true` and
       `bigquery_agent_analytics_table` is set.
   - name: 'bigqueryAgentAnalyticsTable'
     type: NestedObject
     description: |-
-      Optional. The BigQuery table that BigQuery Agent Analytics trace rows are
+      The BigQuery table that BigQuery Agent Analytics trace rows are
       written to. Has no effect unless `bigquery_agent_analytics_enabled` is
       `true`.
     properties:
       - name: 'projectId'
         type: String
         description: |-
-          Required. The project that the table belongs to.
+          The project that the table belongs to.
         required: true
       - name: 'datasetId'
         type: String
         description: |-
-          Required. The dataset that the table belongs to.
+          The dataset that the table belongs to.
         required: true
       - name: 'tableId'
         type: String
         description: |-
-          Required. The table ID.
+          The table ID.
         required: true
       - name: 'schema'
         type: NestedObject
         description: |-
-          Optional. The schema of the datasource.
+          The schema of the datasource.
         properties:
           - name: 'description'
             type: String
             description: |-
-              Optional. A textual description of the table's content and purpose.
+              A textual description of the table's content and purpose.
           - name: 'displayName'
             type: String
             description: |-
-              Optional. Table display name.
+              Table display name.
           - name: 'synonyms'
             type: Array
             description: |-
-              Optional. A list of alternative names or synonyms that can be used to refer to the table.
+              A list of alternative names or synonyms that can be used to refer to the table.
             item_type:
               type: String
           - name: 'tags'
             type: Array
             description: |-
-              Optional. A list of tags or keywords associated with the table, used for categorization.
+              A list of tags or keywords associated with the table, used for categorization.
             item_type:
               type: String
           - name: 'fields'
             type: Array
             description: |-
-              Optional. The fields in the schema.
+              The fields in the schema.
             item_type:
               type: NestedObject
               properties:
                 - name: 'name'
                   type: String
                   description: |-
-                    Optional. The name of the field.
+                    The name of the field.
                 - name: 'type'
                   type: String
                   description: |-
-                    Optional. The type of the field.
+                    The type of the field.
                 - name: 'description'
                   type: String
                   description: |-
-                    Optional. A brief description of the field.
+                    A brief description of the field.
                 - name: 'mode'
                   type: String
                   description: |-
-                    Optional. The mode of the field (e.g., NULLABLE, REPEATED).
+                    The mode of the field (e.g., NULLABLE, REPEATED).
                 - name: 'synonyms'
                   type: Array
                   description: |-
-                    Optional. A list of alternative names or synonyms that can be used to refer to this field.
+                    A list of alternative names or synonyms that can be used to refer to this field.
                   item_type:
                     type: String
                 - name: 'tags'
                   type: Array
                   description: |-
-                    Optional. A list of tags or keywords associated with the field, used for categorization.
+                    A list of tags or keywords associated with the field, used for categorization.
                   item_type:
                     type: String
                 - name: 'subfields'
                   type: JsonValue
                   description: |-
-                    Optional. Recursive property for nested schema structures, encoded as a JSON string representing a list of Field objects.
+                    Recursive property for nested schema structures, encoded as a JSON string representing a list of Field objects.
                 - name: 'category'
                   type: String
                   description: |-
-                    Optional. Field category.
+                    Field category.
                 - name: 'valueFormat'
                   type: String
                   description: |-
-                    Optional. Value format of the field.
+                    Value format of the field.
           - name: 'filters'
             type: Array
             description: |-
-              Optional. The filters on the datasource's underlying data.
+              The filters on the datasource's underlying data.
             item_type:
               type: NestedObject
               properties:
                 - name: 'field'
                   type: String
                   description: |-
-                    Optional. The field to filter on.
+                    The field to filter on.
                 - name: 'value'
                   type: String
                   description: |-
-                    Optional. The default value used for this filter if the filter is not overridden in a query.
+                    The default value used for this filter if the filter is not overridden in a query.
                 - name: 'type'
                   type: String
                   description: |-
-                    Optional. The type of filter present on a datasource, such as ALWAYS_FILTER.
+                    The type of filter present on a datasource, such as ALWAYS_FILTER.
   - name: 'createTime'
     type: String
     description: |-
