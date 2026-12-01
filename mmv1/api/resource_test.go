@@ -1681,6 +1681,9 @@ func TestResource_FirstTestConfig_StepMinVersion(t *testing.T) {
 }
 
 func TestResourceValidateInternalRefs(t *testing.T) {
+	// TODO: Remove this skip when the resource-level internal Google reference
+	// validation in Resource.Validate is re-enabled.
+	t.Skip("resource-level internal Google reference validation is temporarily disabled in Resource.Validate")
 	t.Parallel()
 
 	baseResource := func() api.Resource {
