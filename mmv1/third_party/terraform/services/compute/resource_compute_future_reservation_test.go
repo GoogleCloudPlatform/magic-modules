@@ -1,4 +1,3 @@
-{{- if ne $.TargetVersionName "ga" -}}
 package compute_test
 
 import (
@@ -6,11 +5,11 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
+	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	"github.com/hashicorp/terraform-provider-google/google/services/tags"
-	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
 func TestAccComputeFutureReservation_update(t *testing.T) {
@@ -19,13 +18,13 @@ func TestAccComputeFutureReservation_update(t *testing.T) {
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
 		"project":       envvar.GetTestProjectFromEnv(),
-		"end_time":        time.Date(time.Now().Year(), 12, 31, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 10).Format(time.RFC3339),
-		"start_time":      time.Date(time.Now().Year(), 12, 31, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1).Format(time.RFC3339),
+		"end_time":      time.Date(time.Now().Year(), 12, 31, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 10).Format(time.RFC3339),
+		"start_time":    time.Date(time.Now().Year(), 12, 31, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1).Format(time.RFC3339),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccComputeFutureReservation_full(context),
@@ -57,7 +56,6 @@ func TestAccComputeFutureReservation_update(t *testing.T) {
 func testAccComputeFutureReservation_full(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_compute_future_reservation" "gce_future_reservation" {
-  provider = google-beta
   name     = "tf-test-fr%{random_suffix}"
   name_prefix = "fr-%{random_suffix}"
   project  = "%{project}"
@@ -83,7 +81,6 @@ resource "google_compute_future_reservation" "gce_future_reservation" {
 func testAccComputeFutureReservation_update(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_compute_future_reservation" "gce_future_reservation" {
-  provider = google-beta
   name     = "tf-test-fr%{random_suffix}"
   name_prefix = "fru-%{random_suffix}"
   project  = "%{project}"
@@ -125,7 +122,7 @@ func TestAccComputeFutureReservation_resourceManagerTags(t *testing.T) {
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccComputeFutureReservation_resourceManagerTags(context),
@@ -143,7 +140,6 @@ func TestAccComputeFutureReservation_resourceManagerTags(t *testing.T) {
 func testAccComputeFutureReservation_resourceManagerTags(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_compute_future_reservation" "gce_future_reservation" {
-  provider    = google-beta
   name        = "tf-test-fr%{random_suffix}"
   name_prefix = "fr-%{random_suffix}"
   project     = "%{project}"
@@ -170,5 +166,3 @@ resource "google_compute_future_reservation" "gce_future_reservation" {
 }
 `, context)
 }
-
-{{- end }}
