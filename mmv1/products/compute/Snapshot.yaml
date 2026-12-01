@@ -76,10 +76,8 @@ samples:
           disk_name: 'debian-disk'
   - name: 'snapshot_basic_2'
     primary_resource_id: 'snapshot'
-    min_version: 'beta'
     steps:
       - name: 'snapshot_basic_2'
-        min_version: 'beta'
         resource_id_vars:
           snapshot_name: 'my-snapshot'
           disk_name: 'debian-disk'
@@ -322,7 +320,6 @@ properties:
     description: |
       Whether to attempt an application consistent snapshot by informing the OS to prepare for the snapshot process.
     ignore_read: true
-    min_version: 'beta'
   - name: 'snapshotType'
     type: Enum
     description: |
