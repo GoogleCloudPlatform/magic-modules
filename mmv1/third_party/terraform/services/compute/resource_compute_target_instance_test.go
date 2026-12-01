@@ -1,5 +1,4 @@
 package compute_test
-{{- if ne $.TargetVersionName "ga" }}
 
 import (
 	"testing"
@@ -19,7 +18,7 @@ func TestAccComputeTargetInstance_withSecurityPolicy(t *testing.T) {
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckComputeTargetInstanceDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -68,14 +67,12 @@ func testAccComputeTargetInstance_withSecurityPolicy(context map[string]interfac
 
 	return acctest.Nprintf(`
 resource "google_compute_network" "default" {
-  provider                = google-beta
   name                    = "tf-test-up-pol-net%{random_suffix}"
   auto_create_subnetworks = false
   routing_mode            = "REGIONAL"
 }
-      
+
 resource "google_compute_subnetwork" "default" {
-  provider                   = google-beta
   name                       = "tf-test-up-pol-subnet%{random_suffix}"
   ip_cidr_range              = "10.1.2.0/24"
   network                    = google_compute_network.default.id
@@ -86,13 +83,11 @@ resource "google_compute_subnetwork" "default" {
 }
 
 data "google_compute_image" "vmimage" {
-  provider = google-beta
   family   = "debian-13"
   project  = "debian-cloud"
 }
 
 resource "google_compute_instance" "target-vm" {
-  provider     = google-beta
   name         = "tf-test-up-pol-target-vm%{random_suffix}"
   machine_type = "e2-micro"
   zone         = "us-west3-a"
@@ -103,8 +98,8 @@ resource "google_compute_instance" "target-vm" {
     }
   }
 
-  network_interface {       
-    network = google_compute_network.default.self_link
+  network_interface {
+    network    = google_compute_network.default.self_link
     subnetwork = google_compute_subnetwork.default.self_link
     access_config {
     }
@@ -112,7 +107,6 @@ resource "google_compute_instance" "target-vm" {
 }
 
 resource "google_compute_region_security_policy" "policyddosprotection" {
-  provider    = google-beta
   region      = "us-west3"
   name        = "tf-test-up-pol-policyddos%{random_suffix}"
   description = "ddos protection security policy to set target instance"
@@ -125,14 +119,12 @@ resource "google_compute_region_security_policy" "policyddosprotection" {
 # Only one google_compute_network_edge_security_service can exist per region per project.
 # Use us-west3 to avoid colliding with other tests using us-central1 (such as TestAccComputeNetworkEdgeSecurityService_update).
 resource "google_compute_network_edge_security_service" "edge_sec_service" {
-  provider        = google-beta
   region          = "us-west3"
   name            = "tf-test-up-pol-edgesec%{random_suffix}"
   security_policy = google_compute_region_security_policy.policyddosprotection.self_link
 }
 
 resource "google_compute_region_security_policy" "regionsecuritypolicy1" {
-  provider    = google-beta
   name        = "tf-test-up-pol-region-secpolicy1%{random_suffix}"
   region      = "us-west3"
   description = "basic security policy one for target instance"
@@ -141,7 +133,6 @@ resource "google_compute_region_security_policy" "regionsecuritypolicy1" {
 }
 
 resource "google_compute_region_security_policy" "regionsecuritypolicy2" {
-  provider    = google-beta
   name        = "tf-test-up-pol-region-secpolicy2%{random_suffix}"
   region      = "us-west3"
   description = "basic security policy two for target instance"
@@ -150,7 +141,6 @@ resource "google_compute_region_security_policy" "regionsecuritypolicy2" {
 }
 
 resource "google_compute_target_instance" "default" {
-  provider        = google-beta
   name            = "tf-test-up-pol-target-instance%{random_suffix}"
   zone            = "us-west3-a"
   instance        = google_compute_instance.target-vm.id
@@ -159,4 +149,3 @@ resource "google_compute_target_instance" "default" {
 }
 `, context)
 }
-{{- end }}
