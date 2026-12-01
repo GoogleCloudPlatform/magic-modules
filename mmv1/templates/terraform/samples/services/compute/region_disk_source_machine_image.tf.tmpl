@@ -1,9 +1,7 @@
 data "google_compute_default_service_account" "default" {
-  provider = google-beta
 }
 
 resource "google_compute_instance" "vm" {
-  provider     = google-beta
   name         = "{{index $.ResourceIdVars "vm_name"}}"
   machine_type = "e2-micro"
   zone         = "us-central1-a"
@@ -21,7 +19,6 @@ resource "google_compute_instance" "vm" {
 }
 
 resource "google_compute_machine_image" "image" {
-  provider        = google-beta
   name            = "{{index $.ResourceIdVars "machine_image_name"}}"
   source_instance = google_compute_instance.vm.self_link
 
@@ -31,7 +28,6 @@ resource "google_compute_machine_image" "image" {
 }
 
 resource "google_compute_region_disk" "{{$.PrimaryResourceId}}" {
-  provider                              = google-beta
   name                                  = "{{index $.ResourceIdVars "region_disk_name"}}"
   region                                = "us-central1"
   replica_zones                         = ["us-central1-a", "us-central1-f"]

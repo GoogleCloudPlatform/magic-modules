@@ -37,6 +37,8 @@ references:
 docs:
 cai_resource_kind: 'RegionDisk'
 base_url: 'projects/{{project}}/regions/{{region}}/disks'
+api_version:
+  ga: '2026-11-01'
 has_self_link: true
 immutable: true
 timeouts:
@@ -121,7 +123,6 @@ samples:
           region_disk_name: 'my-region-hyperdisk'
   - name: 'region_disk_source_machine_image'
     primary_resource_id: 'regiondisk'
-    min_version: 'beta'
     bootstrap_iam:
       - member: 'serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com'
         role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
@@ -323,7 +324,6 @@ properties:
     output: true
   - name: 'sourceMachineImage'
     type: String
-    min_version: 'beta'
     description: |
       The source machine image used to create this disk. If the source machine image is
       encrypted with a customer-managed encryption key, you must also specify the
@@ -339,7 +339,6 @@ properties:
     diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
   - name: 'sourceMachineImageDiskDeviceName'
     type: String
-    min_version: 'beta'
     description: |
       The device name of the disk in the source machine image to restore from. If
       `source_machine_image` is set, this field is required. Otherwise, setting this
@@ -347,7 +346,6 @@ properties:
     immutable: true
   - name: 'sourceMachineImageEncryptionKey'
     type: NestedObject
-    min_version: 'beta'
     description: |
       The customer-managed encryption key (CMEK) of the source machine image. Required if
       the source machine image is protected by a customer-managed encryption key.
@@ -366,7 +364,6 @@ properties:
           If absent, the Compute Engine Service Agent service account is used.
   - name: 'sourceMachineImageId'
     type: String
-    min_version: 'beta'
     description: |
       The ID value of the machine image used to create this disk. This value
       identifies the exact machine image that was used to create this persistent
