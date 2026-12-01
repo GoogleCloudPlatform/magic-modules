@@ -590,7 +590,24 @@ func (r *Resource) SetDefault(product *Product) {
 	r.setShallowDefaults() // Set defaults for the current level.
 
 	r.ProductMetadata = product
-	r.resolvePostFailureAliases()
+
+	// Compatibility shim for in-flight PRs; remove once they have migrated.
+	// post_*_failure ran on request errors for resources without async, and on
+	// operation errors for async resources.
+	cc := &r.CustomCode
+	if cc.PostCreateFailure != "" || cc.PostUpdateFailure != "" || cc.PostDeleteFailure != "" {
+		if cc.PostCreateRequestFailure != "" || cc.PostUpdateRequestFailure != "" || cc.PostDeleteRequestFailure != "" ||
+			cc.PostCreateOperationFailure != "" || cc.PostUpdateOperationFailure != "" || cc.PostDeleteOperationFailure != "" {
+			log.Fatalf("resource %s: deprecated post_*_failure hooks can't be combined with post_*_request_failure or post_*_operation_failure", r.Name)
+		}
+		if r.GetAsync() == nil {
+			cc.PostCreateRequestFailure, cc.PostUpdateRequestFailure, cc.PostDeleteRequestFailure = cc.PostCreateFailure, cc.PostUpdateFailure, cc.PostDeleteFailure
+		} else {
+			cc.PostCreateOperationFailure, cc.PostUpdateOperationFailure, cc.PostDeleteOperationFailure = cc.PostCreateFailure, cc.PostUpdateFailure, cc.PostDeleteFailure
+		}
+		cc.PostCreateFailure, cc.PostUpdateFailure, cc.PostDeleteFailure = "", "", ""
+	}
+
 	for _, property := range r.AllProperties() {
 		property.SetDefault(r)
 	}
@@ -700,8 +717,6 @@ func (r *Resource) Validate() (es []error) {
 	for _, sample := range r.Samples {
 		es = append(es, sample.Validate(r.Name)...)
 	}
-
-	es = append(es, r.validatePostFailureHooks()...)
 
 	return es
 }
