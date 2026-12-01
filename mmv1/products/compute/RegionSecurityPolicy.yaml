@@ -217,7 +217,6 @@ properties:
           - "32KB"
           - "48KB"
           - "64KB"
-        min_version: beta
   - name: 'selfLink'
     type: String
     description: |
