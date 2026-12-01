@@ -35,6 +35,8 @@ async:
     resource_inside_response: true
 autogen_status: QXBw
 autogen_async: true
+custom_code:
+  constants: 'templates/terraform/constants/ces_app.go.tmpl'
 samples:
   - name: ces_app_basic
     primary_resource_id: ces_app_basic
@@ -143,6 +145,18 @@ properties:
               description: |-
                 Natural language instructions for voice style, tone, pacing, or
                 pronunciation.
+              diff_suppress_func: 'cesAppCustomVoiceSampleVoiceInstructionDiffSuppress'
+            - name: voiceInstructionMode
+              type: String
+              description: |-
+                Instruction mode for the voice sample. If unspecified, defaults to
+                NO_INSTRUCTION.
+                Possible values:
+                VOICE_INSTRUCTION_MODE_UNSPECIFIED
+                NO_INSTRUCTION
+                GENERATE_INSTRUCTION
+                CUSTOM_INSTRUCTION
+                See the [API reference](https://docs.cloud.google.com/customer-engagement-ai/conversational-agents/ps/reference/rest/v1/projects.locations.apps#VoiceInstructionMode) for more details.
             - name: voiceSampleGcsUri
               type: String
               description: |-
