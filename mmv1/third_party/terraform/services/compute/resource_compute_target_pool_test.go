@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	tpgcompute "github.com/hashicorp/terraform-provider-google/google/services/compute"
+	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -84,7 +84,6 @@ func TestAccComputeTargetPool_update(t *testing.T) {
 	})
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func TestAccComputeTargetPool_withSecurityPolicy(t *testing.T) {
 	t.Parallel()
 
@@ -141,7 +140,6 @@ func TestAccComputeTargetPool_withSecurityPolicy(t *testing.T) {
 	})
 }
 
-{{ end }}
 func testAccCheckComputeTargetPoolDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
 		config := acctest.GoogleProviderConfig(t)
@@ -312,7 +310,6 @@ resource "google_compute_instance" "bar" {
 `, tpname, instances, name1, name2)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeTargetPool_withSecurityPolicy(ddosPolicy, edgeSecService, pol1, pol2, tpname, polToSet string) string {
 	return fmt.Sprintf(`
 resource "google_compute_region_security_policy" "policyddosprotection" {
@@ -356,5 +353,3 @@ resource "google_compute_target_pool" "foo" {
 }
 `, ddosPolicy, edgeSecService, pol1, pol2, tpname, polToSet)
 }
-
-{{ end }}
