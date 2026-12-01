@@ -5,7 +5,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/dialogflowcx"
 )
 
@@ -13,9 +12,7 @@ func TestAccDialogflowCXIntent_update(t *testing.T) {
 	t.Parallel()
 
 	context := map[string]interface{}{
-		"org_id":          envvar.GetTestOrgFromEnv(t),
-		"billing_account": envvar.GetTestBillingAccountFromEnv(t),
-		"random_suffix":   acctest.RandString(t, 10),
+		"random_suffix": acctest.RandString(t, 10),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -33,6 +30,24 @@ func TestAccDialogflowCXIntent_update(t *testing.T) {
 			},
 			{
 				Config: testAccDialogflowCXIntent_full(context),
+			},
+			{
+				ResourceName:            "google_dialogflow_cx_intent.my_intent",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+			{
+				Config: testAccDialogflowCXIntent_fullUpdate(context),
+			},
+			{
+				ResourceName:            "google_dialogflow_cx_intent.my_intent",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+			{
+				Config: testAccDialogflowCXIntent_basic(context),
 			},
 			{
 				ResourceName:            "google_dialogflow_cx_intent.my_intent",
@@ -112,6 +127,59 @@ func testAccDialogflowCXIntent_full(context map[string]interface{}) string {
         display_name = "Example"
         priority     = 1
         description  = "Intent example"
+        dtmf_pattern = "12345"
+        training_phrases {
+            parts {
+                text = "training"
+            }
+
+            parts {
+                text = "phrase"
+            }
+
+            parts {
+                text = "example"
+            }
+
+			repeat_count = 1
+        }
+
+        parameters {
+            id          = "param1"
+            entity_type = "projects/-/locations/-/agents/-/entityTypes/sys.date"
+        }
+
+        labels  = {
+            label1 = "value1",
+            label2 = "value2"
+        } 
+    } 
+	  `, context)
+}
+
+func testAccDialogflowCXIntent_fullUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+	resource "google_dialogflow_cx_agent" "agent_intent" {
+		display_name = "tf-test-%{random_suffix}update"
+		location = "global"
+		default_language_code = "en"
+		supported_language_codes = ["no"]
+		time_zone = "Europe/London"
+		description = "Description 2!"
+		avatar_uri = "https://storage.cloud.google.com/dialogflow-test-host-image/cloud-logo-2.png"
+		enable_stackdriver_logging = true
+        enable_spell_correction    = true
+		speech_to_text_settings {
+			enable_speech_adaptation = true
+		}
+	}
+    
+	resource "google_dialogflow_cx_intent" "my_intent" {
+        parent       = google_dialogflow_cx_agent.agent_intent.id
+        display_name = "Example"
+        priority     = 1
+        description  = "Intent example"
+        dtmf_pattern = "67890"
         training_phrases {
             parts {
                 text = "training"
