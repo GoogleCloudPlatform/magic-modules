@@ -384,7 +384,7 @@ type Resource struct {
 
 	// If true, resources that failed creation will be marked as tainted. As a consequence
 	// these resources will be deleted and recreated on the next apply call. This pattern
-	// is preferred over deleting the resource directly in post_create_failure hooks.
+	// is preferred over deleting the resource directly in post_create_operation_failure hooks.
 	TaintResourceOnFailedCreate bool `yaml:"taint_resource_on_failed_create,omitempty"`
 
 	// Add a deprecation message for a resource that's been deprecated in the API.
@@ -699,6 +699,8 @@ func (r *Resource) Validate() (es []error) {
 	for _, sample := range r.Samples {
 		es = append(es, sample.Validate(r.Name)...)
 	}
+
+	es = append(es, r.validatePostFailureHooks()...)
 
 	return es
 }

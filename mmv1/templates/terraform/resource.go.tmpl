@@ -404,10 +404,12 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
 {{- end}}
     })
     if err != nil {
-{{- if $.CustomCode.PostCreateFailure }}
-        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+{{- with $.PostFailureHook "create" "request" -}}
+        err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
     }
     if err != nil {
+{{- end }}
 {{- end}}
         return fmt.Errorf("Error creating {{ $.Name -}}: %s", err)
     }
@@ -444,10 +446,12 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     config, res, &opRes, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }},{{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Creating {{ $.Name -}}", userAgent,
         d.Timeout(schema.TimeoutCreate))
     if err != nil {
-{{if $.CustomCode.PostCreateFailure -}}
-        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+{{with $.PostFailureHook "create" "operation" -}}
+        err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
     }
     if err != nil {
+{{- end }}
 {{- end}}
 {{-          if not $.TaintResourceOnFailedCreate -}}
         // The resource didn't actually create
@@ -526,10 +530,12 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
         d.Timeout(schema.TimeoutCreate))
 
     if err != nil {
-{{if $.CustomCode.PostCreateFailure -}}
-        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+{{with $.PostFailureHook "create" "operation" -}}
+        err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
     }
     if err != nil {
+{{- end }}
 {{ end}}
 {{-          if not $.TaintResourceOnFailedCreate -}}
         // The resource didn't actually create
@@ -569,10 +575,12 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
         log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name }} %q finished updating: %q", d.Id(), err)
 
 {{-        else }}
-{{- if $.CustomCode.PostCreateFailure -}}
-        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+{{- with $.PostFailureHook "create" "operation" -}}
+        err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
     }
     if err != nil {
+{{- end }}
 {{- end}}
         return fmt.Errorf("Error waiting to create {{ $.Name -}}: %s", err)
 {{- end}}
@@ -1091,10 +1099,12 @@ if len(updateMask) > 0 {
     })
 
     if err != nil {
-{{- if $.CustomCode.PostUpdateFailure }}
-        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+{{- with $.PostFailureHook "update" "request" -}}
+        err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
     }
     if err != nil {
+{{- end }}
 {{- end}}
         return fmt.Errorf("Error updating {{ $.Name }} %q: %s", d.Id(), err)
     } else {
@@ -1112,10 +1122,12 @@ if len(updateMask) > 0 {
         d.Timeout(schema.TimeoutUpdate))
 
     if err != nil {
-{{- if $.CustomCode.PostUpdateFailure -}}
-        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+{{- with $.PostFailureHook "update" "operation" -}}
+        err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
     }
     if err != nil {
+{{- end }}
 {{- end}}
         return err
     }
@@ -1128,10 +1140,12 @@ if len(updateMask) > 0 {
 {{                      if $.GetAsync.SuppressError -}}
         log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name -}} %q finished updating: %q", d.Id(), err)
 {{                      else -}}
-{{- if $.CustomCode.PostUpdateFailure -}}
-        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+{{- with $.PostFailureHook "update" "operation" -}}
+        err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
     }
     if err != nil {
+{{- end }}
 {{ end -}}
         return err
 {{-                     end}}
@@ -1315,10 +1329,12 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 			Headers:   headers,
         })
         if err != nil {
-{{- if $.CustomCode.PostUpdateFailure }}
-            err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+{{- with $.PostFailureHook "update" "request" -}}
+            err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
         }
         if err != nil {
+{{- end }}
 {{- end}}
             return fmt.Errorf("Error updating {{ $.Name }} %q: %s", d.Id(), err)
         } else {
@@ -1335,10 +1351,12 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 	        config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Updating {{ $.Name -}}", userAgent,
 	        d.Timeout(schema.TimeoutUpdate))
 	    if err != nil {
-{{- if $.CustomCode.PostUpdateFailure -}}
-	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+{{- with $.PostFailureHook "update" "operation" -}}
+	        err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
 	    }
 	    if err != nil {
+{{- end }}
 {{- end}}
 	        return err
 	    }
@@ -1348,10 +1366,12 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 {{-                          if $.GetAsync.SuppressError -}}
 	        log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name -}} %q finished updating: %q", d.Id(), err)
 {{-                          else -}}
-{{- if $.CustomCode.PostUpdateFailure -}}
-	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+{{- with $.PostFailureHook "update" "operation" -}}
+	        err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
 	    }
 	    if err != nil {
+{{- end }}
 {{ end -}}
 	        return err
 {{-                         end}}
@@ -1498,10 +1518,12 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
         {{- end}}
     })
     if err != nil {
-{{- if $.CustomCode.PostDeleteFailure }}
-        err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
+{{- with $.PostFailureHook "delete" "request" -}}
+        err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
     }
     if err != nil {
+{{- end }}
 {{- end}}
         return transport_tpg.HandleNotFoundError(err, d, "{{ $.Name }}")
     }
@@ -1512,10 +1534,12 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
             {{- if $.Async.SuppressError }}
         log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name }} %q finished updating: %q", d.Id(), err)
             {{- else }}
-{{- if $.CustomCode.PostDeleteFailure -}}
-        err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
+{{- with $.PostFailureHook "delete" "operation" -}}
+        err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
     }
     if err != nil {
+{{- end }}
 {{- end}}
         return fmt.Errorf("Error waiting to delete {{ $.Name }}: %s", err)
             {{- end }}
@@ -1530,10 +1554,12 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
         d.Timeout(schema.TimeoutDelete))
 
     if err != nil {
-{{- if $.CustomCode.PostDeleteFailure -}}
-        err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
+{{- with $.PostFailureHook "delete" "operation" -}}
+        err = resource{{ $.ResourceName }}{{ .FuncName }}(d, meta, err)
+{{- if not .Legacy }}
     }
     if err != nil {
+{{- end }}
 {{- end}}
         return err
     }
@@ -1616,22 +1642,10 @@ func resource{{ $.ResourceName -}}Decoder(d *schema.ResourceData, meta interface
     {{ customTemplate $ $.CustomCode.Decoder false -}}
 }
 {{- end }}
-{{- if $.CustomCode.PostCreateFailure }}
-func resource{{ $.ResourceName -}}PostCreateFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_create_failure hook: %v", err)
-    {{ customTemplate $ $.CustomCode.PostCreateFailure false -}}
-}
-{{- end }}
-{{- if $.CustomCode.PostUpdateFailure }}
-func resource{{ $.ResourceName -}}PostUpdateFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_update_failure hook: %v", err)
-    {{ customTemplate $ $.CustomCode.PostUpdateFailure false -}}
-}
-{{- end }}
-{{- if $.CustomCode.PostDeleteFailure }}
-func resource{{ $.ResourceName -}}PostDeleteFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_delete_failure hook: %v", err)
-    {{ customTemplate $ $.CustomCode.PostDeleteFailure false -}}
+{{- range $hook := $.PostFailureHooks }}
+func resource{{ $.ResourceName }}{{ $hook.FuncName }}(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before {{ $hook.Name }} hook: %v", err)
+    {{ customTemplate $ $hook.Path false -}}
 }
 {{- end }}
 {{- if and $.SchemaVersion $.StateUpgraders }}

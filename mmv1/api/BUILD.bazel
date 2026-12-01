@@ -5,6 +5,7 @@ go_library(
     srcs = [
         "async.go",
         "compiler.go",
+        "post_failure_hook.go",
         "product.go",
         "resource.go",
         "runtime.go",
@@ -25,6 +26,7 @@ go_library(
 go_test(
     name = "api_test",
     srcs = [
+        "post_failure_hook_test.go",
         "product_test.go",
         "resource_test.go",
         "type_test.go",

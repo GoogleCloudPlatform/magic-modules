@@ -188,28 +188,24 @@ CRUD operations can be modified with pre/post hooks. This code will be injected 
 
 ```yaml
 custom_code:
-  post_create_failure: templates/terraform/post_create_failure/PRODUCT_RESOURCE.go.tmpl
-  post_update_failure: templates/terraform/post_update_failure/PRODUCT_RESOURCE.go.tmpl
-  post_delete_failure: templates/terraform/post_delete_failure/PRODUCT_RESOURCE.go.tmpl
+  post_create_request_failure: templates/terraform/post_create_request_failure/PRODUCT_RESOURCE.go.tmpl
+  post_create_operation_failure: templates/terraform/post_create_operation_failure/PRODUCT_RESOURCE.go.tmpl
+  post_update_request_failure: templates/terraform/post_update_request_failure/PRODUCT_RESOURCE.go.tmpl
+  post_update_operation_failure: templates/terraform/post_update_operation_failure/PRODUCT_RESOURCE.go.tmpl
+  post_delete_request_failure: templates/terraform/post_delete_request_failure/PRODUCT_RESOURCE.go.tmpl
+  post_delete_operation_failure: templates/terraform/post_delete_operation_failure/PRODUCT_RESOURCE.go.tmpl
 ```
 
-Use `custom_code.post_create_failure`, `custom_code.post_update_failure`, or `custom_code.post_delete_failure` to inject code that runs if a Create, Update, or Delete request to the API returns an error. For async resources, the hook also runs if waiting for the operation fails.
+Use these hooks to inject code that runs when a Create, Update, or Delete call fails:
+
+- `post_*_request_failure` runs if the API request returns an error, for both synchronous and async resources. The error is usually a `*googleapi.Error`.
+- `post_*_operation_failure` runs if waiting for the operation of an async resource fails, for example because the operation finished with an error or timed out. It requires `async` with the matching action.
 
 The failure hook code will be wrapped in functions like:
 
 ```go
-func resourceProductResourcePostCreateFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_create_failure hook: %v", err)
-    // Your code will be injected here.
-}
-
-func resourceProductResourcePostUpdateFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_update_failure hook: %v", err)
-    // Your code will be injected here.
-}
-
-func resourceProductResourcePostDeleteFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_delete_failure hook: %v", err)
+func resourceProductResourcePostCreateRequestFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_create_request_failure hook: %v", err)
     // Your code will be injected here.
 }
 ```
@@ -218,9 +214,11 @@ The parameters the functions receive are:
 
 - `d`: Terraform resource data. Use `d.Get("field_name")` to get a field's current value.
 - `meta`: Can be cast to a Config object (which can make API calls) using `meta.(*transport_tpg.Config)`
-- `err`: The error returned by the API call or operation. The hook should return an error (either `err` or a modified error), or `nil` to ignore the error.
+- `err`: The error returned by the API request or operation.
 
-If the hook returns `nil`, the resource continues as though the call succeeded. If the hook ignores an error from the initial request, the response is `nil`: the generated `OperationWaitTime` function returns immediately for a response without an operation `name`, but code that reads the response (such as `OperationWaitTimeWithResponse`, computed ID fields, or custom `post_*` code) does not. Only return `nil` if the resource needs nothing from the response.
+The hook should return an error: either `err`, or a new error that wraps it with `%w`. It can also return `nil` to ignore the error, and the resource then continues as though the call succeeded. Only do this if the resource needs nothing from the response. After an ignored request error the response (`res`) is `nil`. The generated `OperationWaitTime` function returns immediately for a response without an operation `name`, but other code that uses the response doesn't, such as `OperationWaitTimeWithResponse` (`async.result.resource_inside_response` with computed ID fields), handwritten operation waiters, and custom `post_*` code. `PollAsync` resources don't use the response; they still poll until the resource is in the expected state.
+
+`post_create_failure`, `post_update_failure`, and `post_delete_failure` are deprecated. They run on the request error for resources without `async` and on the operation error for async resources, and returning `nil` from them doesn't ignore the error. They can't be combined with the new hooks for the same action.
 
 ### Custom retry handling
 
