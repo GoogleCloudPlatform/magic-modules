@@ -16,12 +16,11 @@ name: 'NetworkFirewallPolicyPacketMirroringRule'
 api_resource_type_kind: FirewallPolicy
 api_resource_field: 'packetMirroringRules'
 kind: 'compute#packetMirroringRule'
-min_version: 'beta'
 description: |
   Represents a packet mirroring rule that describes one or more match conditions along with the action to be taken when traffic matches this condition (mirror or do_not_mirror).
 references:
   guides:
-  api: 'https://cloud.google.com/compute/docs/reference/rest/beta/networkFirewallPolicies/addPacketMirroringRule'
+  api: 'https://cloud.google.com/compute/docs/reference/rest/v1/networkFirewallPolicies/addPacketMirroringRule'
 docs:
 id_format: 'projects/{{project}}/global/firewallPolicies/{{firewall_policy}}/packetMirroringRules/{{priority}}'
 base_url: 'projects/{{project}}/global/firewallPolicies/{{firewall_policy}}'
