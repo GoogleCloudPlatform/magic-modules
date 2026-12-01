@@ -2,9 +2,6 @@ package alloydb_test
 
 import (
 	"testing"
-{{- if ne $.TargetVersionName "ga" }}
-	"time"
-{{- end }}
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -2000,13 +1997,6 @@ func TestAccAlloydbInstance_expressPublicDns(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"cluster", "instance_id", "reconciling", "update_time", "labels", "terraform_labels"},
 			},
 			{
-				// AlloyDB Express instant provisioning marks the primary instance READY within a few
-				// seconds while an internal post-create setup workflow continues asynchronously in
-				// the background (typically 3-4 minutes, not exposed as an LRO or status field).
-				// Per the AlloyDB team's guidance, wait 10 minutes before applying updates.
-				PreConfig: func() {
-					acctest.Sleep(10 * time.Minute)
-				},
 				// Disable Public DNS in place and clear authorized_external_networks.
 				Config: testAccAlloydbInstance_expressPublicDnsDisabled(initialContext),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
