@@ -14,6 +14,9 @@
 		Project:   project,
 		RawURL:    listUrl,
 		UserAgent: userAgent,
+{{- if $.ApiVersion }}
+		ApiVersion: "{{ $.ApiVersion }}",
+{{- end }}
 	})
 	if err != nil {
 		return fmt.Errorf("Error listing ReservationBlocks: %s", err)

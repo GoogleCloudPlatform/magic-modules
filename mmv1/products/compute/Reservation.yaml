@@ -28,6 +28,8 @@ references:
     'Reserving zonal resources': 'https://cloud.google.com/compute/docs/instances/reserving-zonal-resources'
   api: 'https://cloud.google.com/compute/docs/reference/rest/v1/reservations'
 docs:
+api_version:
+  ga: '2026-11-01'
 base_url: 'projects/{{project}}/zones/{{zone}}/reservations'
 has_self_link: true
 update_url: 'projects/{{project}}/zones/{{zone}}/reservations/{{name}}'
@@ -413,6 +415,19 @@ properties:
     description: |
       Reserved for future use.
     output: true
+  - name: 'advancedDeploymentControl'
+    type: NestedObject
+    description: |
+      Advanced control for cluster management, applicable only to DENSE deployment
+      type reservations.
+    output: true
+    properties:
+      - name: 'reservationOperationalMode'
+        type: String
+        description: |
+          Indicates chosen reservation operational mode for the reservation.
+          Possible values include `HIGHLY_AVAILABLE_CAPACITY` and `ALL_CAPACITY`.
+        output: true
   - name: 'resourceStatus'
     type: NestedObject
     description: |
@@ -486,6 +501,13 @@ properties:
                 type: Array
                 description: |
                   The reasons for the maintenance. Only valid for vms.
+                  Possible values include `FAILURE_CUSTOMER_REPORTED`, `FAILURE_DISK`, `FAILURE_GPU`,
+                  `FAILURE_GPU_MULTIPLE_FAULTY_HOSTS_CUSTOMER_REPORTED`,
+                  `FAILURE_GPU_NVLINK_SWITCH_CUSTOMER_REPORTED`, `FAILURE_GPU_TEMPERATURE`,
+                  `FAILURE_GPU_XID`, `FAILURE_INFRA`, `FAILURE_INTERFACE`, `FAILURE_MEMORY`,
+                  `FAILURE_NETWORK`, `FAILURE_NVLINK`, `FAILURE_REDUNDANT_HARDWARE_FAULT`,
+                  `FAILURE_TPU`, `INFRASTRUCTURE_RELOCATION`, `MAINTENANCE_REASON_UNKNOWN`,
+                  `PLANNED_NETWORK_UPDATE`, and `PLANNED_UPDATE`.
                 output: true
                 item_type:
                   type: String

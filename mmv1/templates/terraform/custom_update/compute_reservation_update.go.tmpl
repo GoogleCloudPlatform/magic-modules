@@ -76,6 +76,9 @@
 			Body:      reqBody,
 			Timeout:   d.Timeout(schema.TimeoutUpdate),
 			Headers:   make(http.Header),
+{{- if $.ApiVersion }}
+			ApiVersion: "{{ $.ApiVersion }}",
+{{- end }}
 		})
 		if err != nil {
 			return fmt.Errorf("Error updating Reservation %q: %s", d.Id(), err)
@@ -288,6 +291,9 @@
 			Body:      resizeObj,
 			Timeout:   d.Timeout(schema.TimeoutUpdate),
 			Headers:   make(http.Header),
+{{- if $.ApiVersion }}
+			ApiVersion: "{{ $.ApiVersion }}",
+{{- end }}
 		})
 		if err != nil {
 			return fmt.Errorf("Error updating Reservation %q: %s", d.Id(), err)
