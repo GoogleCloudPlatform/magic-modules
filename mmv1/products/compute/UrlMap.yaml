@@ -1393,6 +1393,8 @@ properties:
                           - 'DISABLED'
                   - name: 'imageOptimizationPolicy'
                     type: NestedObject
+                    # imageOptimizationPolicy is not present in CAI asset
+                    is_missing_in_cai: true
                     description: |
                       Specifies the policy for optimizing images returned in the HTTP response.
                     properties:
@@ -2536,6 +2538,8 @@ properties:
                           - 'DISABLED'
                   - name: 'imageOptimizationPolicy'
                     type: NestedObject
+                    # imageOptimizationPolicy is not present in CAI asset
+                    is_missing_in_cai: true
                     description: |
                       Specifies the policy for optimizing images returned in the HTTP response.
                     properties:
@@ -3471,6 +3475,8 @@ properties:
                     - 'DISABLED'
             - name: 'imageOptimizationPolicy'
               type: NestedObject
+              # imageOptimizationPolicy is not present in CAI asset
+              is_missing_in_cai: true
               description: |
                 Specifies the policy for optimizing images returned in the HTTP response.
               properties:
@@ -4746,6 +4752,8 @@ properties:
               - 'DISABLED'
       - name: 'imageOptimizationPolicy'
         type: NestedObject
+        # imageOptimizationPolicy is not present in CAI asset
+        is_missing_in_cai: true
         description: |
           Specifies the policy for optimizing images returned in the HTTP response.
         at_least_one_of:

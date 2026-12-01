@@ -1649,6 +1649,8 @@ properties:
           Must be greater than 0. If subsetSize is larger than the number of backends/endpoints, then subsetting is disabled.
   - name: 'dynamicForwarding'
     type: NestedObject
+    # dynamicForwarding is not present in CAI asset
+    is_missing_in_cai: true
     description: |
       Dynamic forwarding configuration. This field is used to configure the backend service with dynamic forwarding
       feature which together with Service Extension allows customized and complex routing logic.
