@@ -651,6 +651,20 @@ properties:
           Azure Blob, Cloud Storage, or S3. The connection is needed to read the open source table
           from BigQuery Engine. The connection_id can have the form `<project_id>.<location_id>.<connection_id>`
           or `projects/<project_id>/locations/<location_id>/connections/<connection_id>`.
+  - name: 'policyMember'
+    type: NestedObject
+    description: |
+      Contains the resource identity token of the view that users can use to include in their
+      policy bindings for authorization. This should be set only for views.
+    output: true
+    properties:
+      - name: 'iamPolicyUidPrincipal'
+        type: String
+        description: |
+          IAM policy binding member referring to a Google Cloud resource by system-assigned unique
+          identifier (https://google.aip.dev/148#uid). If a resource is deleted and recreated with
+          the same name, the binding will not be applicable to the new resource.
+        output: true
 virtual_fields:
   - name: 'table_metadata_view'
     type: String

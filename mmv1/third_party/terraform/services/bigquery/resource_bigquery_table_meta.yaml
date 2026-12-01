@@ -96,6 +96,7 @@ fields:
   - api_field: 'numBytes'
   - api_field: 'numLongTermBytes'
   - api_field: 'numRows'
+  - api_field: 'policyMember.iamPolicyUidPrincipal'
   - field: 'project'
   - api_field: 'rangePartitioning.field'
   - api_field: 'rangePartitioning.range.end'

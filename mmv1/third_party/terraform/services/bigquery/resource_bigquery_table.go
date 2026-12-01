@@ -1541,6 +1541,24 @@ func ResourceBigQueryTable() *schema.Resource {
 				Description: `The number of rows of data in this table, excluding any data in the streaming buffer.`,
 			},
 
+			// PolicyMember: [Output-only] Contains the resource identity token of the view
+			// that users can use to include in their policy bindings for authorization.
+			// This should be set only for views.
+			"policy_member": {
+				Type:        schema.TypeList,
+				Computed:    true,
+				Description: `Contains the resource identity token of the view that users can use to include in their policy bindings for authorization. This should be set only for views.`,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"iam_policy_uid_principal": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `IAM policy binding member referring to a Google Cloud resource by system-assigned unique identifier (https://google.aip.dev/148#uid). If a resource is deleted and recreated with the same name, the binding will not be applicable to the new resource.`,
+						},
+					},
+				},
+			},
+
 			// SelfLink: [Output-only] A URL that can be used to access this
 			// resource again.
 			"self_link": {
@@ -2468,6 +2486,16 @@ func resourceBigQueryTableRead(d *schema.ResourceData, meta interface{}) error {
 
 		if err := d.Set("external_catalog_table_options", externalCatalogTableOptions); err != nil {
 			return fmt.Errorf("Error setting external_catalog_table_options: %s", err)
+		}
+	}
+
+	if pmRaw, ok := rawRes["policyMember"].(map[string]interface{}); ok {
+		if err := d.Set("policy_member", flattenPolicyMember(pmRaw)); err != nil {
+			return fmt.Errorf("Error setting policy_member: %s", err)
+		}
+	} else {
+		if err := d.Set("policy_member", nil); err != nil {
+			return fmt.Errorf("Error setting policy_member: %s", err)
 		}
 	}
 
@@ -4003,6 +4031,23 @@ func flattenSerDeInfo(si map[string]interface{}) []map[string]interface{} {
 
 	if v, ok := si["parameters"].(map[string]interface{}); ok {
 		result["parameters"] = v
+	}
+
+	return []map[string]interface{}{result}
+}
+
+func flattenPolicyMember(pm map[string]interface{}) []map[string]interface{} {
+	if len(pm) == 0 {
+		return nil
+	}
+
+	result := map[string]interface{}{}
+	if v, ok := pm["iamPolicyUidPrincipal"].(string); ok && v != "" {
+		result["iam_policy_uid_principal"] = v
+	}
+
+	if len(result) == 0 {
+		return nil
 	}
 
 	return []map[string]interface{}{result}

@@ -623,9 +623,15 @@ exported:
 
 * `num_rows` - The number of rows of data in this table, excluding any data in the streaming buffer.
 
+* `policy_member` - Contains the resource identity token of the view that users can use to include in their policy bindings for authorization. This should be set only for views. Structure is [documented below](#nested_policy_member).
+
 * `self_link` - The URI of the created resource.
 
 * `type` - Describes the table type.
+
+<a name="nested_policy_member"></a>The `policy_member` block contains:
+
+* `iam_policy_uid_principal` - IAM policy binding member referring to a Google Cloud resource by system-assigned unique identifier (https://google.aip.dev/148#uid). If a resource is deleted and recreated with the same name, the binding will not be applicable to the new resource.
 
 ## Import
 

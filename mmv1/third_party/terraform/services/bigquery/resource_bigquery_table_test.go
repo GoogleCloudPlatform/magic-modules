@@ -35,6 +35,9 @@ func TestAccBigQueryTable_Basic(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBigQueryTableTimePartitioning(datasetID, tableID, "DAY"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_bigquery_table.test", "policy_member.#", "0"),
+				),
 			},
 			{
 				ResourceName:            "google_bigquery_table.test",
@@ -790,6 +793,13 @@ func TestAccBigQueryTable_View(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBigQueryTableWithView(datasetID, tableID),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestMatchResourceAttr(
+						"google_bigquery_table.test",
+						"policy_member.0.iam_policy_uid_principal",
+						regexp.MustCompile(fmt.Sprintf(`^principal://bigquery\.googleapis\.com/projects/[0-9]+/uid/datasets/%s/tables/%s\?v=.+$`, datasetID, tableID)),
+					),
+				),
 			},
 			{
 				ResourceName:            "google_bigquery_table.test",
@@ -814,6 +824,13 @@ func TestAccBigQueryTable_updateView(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBigQueryTableWithView(datasetID, tableID),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestMatchResourceAttr(
+						"google_bigquery_table.test",
+						"policy_member.0.iam_policy_uid_principal",
+						regexp.MustCompile(fmt.Sprintf(`^principal://bigquery\.googleapis\.com/projects/[0-9]+/uid/datasets/%s/tables/%s\?v=.+$`, datasetID, tableID)),
+					),
+				),
 			},
 			{
 				ResourceName:            "google_bigquery_table.test",
