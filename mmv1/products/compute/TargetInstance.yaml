@@ -60,19 +60,15 @@ samples:
           instance_name: 'target-vm'
   - name: 'target_instance_custom_network'
     primary_resource_id: 'custom_network'
-    min_version: 'beta'
     steps:
       - name: 'target_instance_custom_network'
-        min_version: 'beta'
         resource_id_vars:
           target_name: 'custom-network'
           instance_name: 'custom-network-target-vm'
   - name: 'target_instance_with_security_policy'
     primary_resource_id: 'default'
-    min_version: 'beta'
     steps:
       - name: 'target_instance_with_security_policy'
-        min_version: 'beta'
         resource_id_vars:
           network_name: 'custom-default-network'
           subnetname_name: 'custom-default-subnet'
@@ -109,7 +105,6 @@ properties:
   - name: 'network'
     type: String
     description: 'The URL of the network this target instance uses to forward traffic. If not specified, the traffic will be forwarded to the network that the default network interface belongs to.'
-    min_version: 'beta'
     immutable: true
   - name: 'description'
     type: String
@@ -142,6 +137,5 @@ properties:
     type: String
     description: |
       The resource URL for the security policy associated with this target instance.
-    min_version: 'beta'
     update_url: 'projects/{{project}}/zones/{{zone}}/targetInstances/{{name}}/setSecurityPolicy'
     update_verb: 'POST'
