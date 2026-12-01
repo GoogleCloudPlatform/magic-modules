@@ -139,3 +139,12 @@ properties:
       Regular expression constraint for dynamic tag values, follows RE2 syntax. If present, it implicitly allows dynamic values (constrained by the regex).
     validation:
       function: verify.ValidateTagKeyAllowedValuesRegex
+  - name: demoMutableField
+    type: String
+    description: |
+      Temporary mutable field to demonstrate the collapsible exhaustive test report in CI.
+  - name: demoImmutableField
+    type: String
+    description: |
+      Temporary immutable field to demonstrate the collapsible exhaustive test report in CI.
+    immutable: true
