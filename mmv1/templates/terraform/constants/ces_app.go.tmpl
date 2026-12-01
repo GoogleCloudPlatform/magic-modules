@@ -1,3 +1,4 @@
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 func cesAppCustomVoiceSampleVoiceInstructionDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
 	if d == nil || new != "" || !strings.HasSuffix(k, ".voice_instruction") {
 		return false
@@ -22,3 +23,4 @@ func cesAppCustomVoiceSampleVoiceInstructionDiffSuppress(k, old, new string, d *
 	oldUri, newUri := d.GetChange(prefix + ".voice_sample_gcs_uri")
 	return oldMode == "GENERATE_INSTRUCTION" && newMode == "GENERATE_INSTRUCTION" && oldUri == newUri
 }
+{{- end }}
