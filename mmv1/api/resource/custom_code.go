@@ -82,9 +82,8 @@ type CustomCode struct {
 	PostCreate string `yaml:"post_create,omitempty"`
 
 	// Deprecated: use post_create_request_failure or post_create_operation_failure.
-	// Runs like post_create_request_failure without async, and like
-	// post_create_operation_failure with async, but a nil return doesn't ignore
-	// the error.
+	// This is an alias for post_create_request_failure on resources without async,
+	// and for post_create_operation_failure on async resources.
 	PostCreateFailure string `yaml:"post_create_failure,omitempty"`
 
 	// This code is run after the Create request fails. It is wrapped in a
@@ -121,9 +120,8 @@ type CustomCode struct {
 	PostUpdate string `yaml:"post_update,omitempty"`
 
 	// Deprecated: use post_update_request_failure or post_update_operation_failure.
-	// Runs like post_update_request_failure without async, and like
-	// post_update_operation_failure with async, but a nil return doesn't ignore
-	// the error.
+	// This is an alias for post_update_request_failure on resources without async,
+	// and for post_update_operation_failure on async resources.
 	PostUpdateFailure string `yaml:"post_update_failure,omitempty"`
 
 	// This code is run after the Update request fails. It is wrapped in a
@@ -148,9 +146,8 @@ type CustomCode struct {
 	PostDelete string `yaml:"post_delete,omitempty"`
 
 	// Deprecated: use post_delete_request_failure or post_delete_operation_failure.
-	// Runs like post_delete_request_failure without async, and like
-	// post_delete_operation_failure with async, but a nil return doesn't ignore
-	// the error.
+	// This is an alias for post_delete_request_failure on resources without async,
+	// and for post_delete_operation_failure on async resources.
 	PostDeleteFailure string `yaml:"post_delete_failure,omitempty"`
 
 	// This code is run after the Delete request fails. It is wrapped in a

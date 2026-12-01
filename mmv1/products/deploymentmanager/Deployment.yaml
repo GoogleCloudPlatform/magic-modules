@@ -58,7 +58,7 @@ custom_code:
   # Custom diff to force new if 'preview' is true
   constants: templates/terraform/constants/deployment_manager_deployment.go.tmpl
   # post-create failure: Delete deployment if an invalid deployment was created
-  post_create_failure: templates/terraform/post_create_failure/delete_on_failure.go.tmpl
+  post_create_operation_failure: templates/terraform/post_create_operation_failure/delete_on_failure.go.tmpl
 samples:
   - name: deployment_manager_deployment_basic
     primary_resource_id: deployment

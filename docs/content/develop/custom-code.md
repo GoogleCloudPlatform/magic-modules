@@ -199,7 +199,7 @@ custom_code:
 Use these hooks to inject code that runs when a Create, Update, or Delete call fails:
 
 - `post_*_request_failure` runs if the API request returns an error, for both synchronous and async resources. The error is usually a `*googleapi.Error`.
-- `post_*_operation_failure` runs if waiting for the operation of an async resource fails, for example because the operation finished with an error or timed out. It requires `async` with the matching action.
+- `post_*_operation_failure` runs if waiting for the operation of an async resource fails, for example because the operation finished with an error or timed out. It requires `async`, and only runs for actions that `async` covers.
 
 The failure hook code will be wrapped in functions like:
 
@@ -218,7 +218,7 @@ The parameters the functions receive are:
 
 The hook should return an error: either `err`, or a new error that wraps it with `%w`. It can also return `nil` to ignore the error, and the resource then continues as though the call succeeded. Only do this if the resource needs nothing from the response. After an ignored request error the response (`res`) is `nil`. The generated `OperationWaitTime` function returns immediately for a response without an operation `name`, but other code that uses the response doesn't, such as `OperationWaitTimeWithResponse` (`async.result.resource_inside_response` with computed ID fields), handwritten operation waiters, and custom `post_*` code. `PollAsync` resources don't use the response; they still poll until the resource is in the expected state.
 
-`post_create_failure`, `post_update_failure`, and `post_delete_failure` are deprecated. They run on the request error for resources without `async` and on the operation error for async resources, and returning `nil` from them doesn't ignore the error. They can't be combined with the new hooks for the same action.
+`post_create_failure`, `post_update_failure`, and `post_delete_failure` are deprecated. Each is an alias for the matching `post_*_request_failure` hook on resources without `async`, and for the matching `post_*_operation_failure` hook on async resources. They can't be combined with the new hooks for the same action.
 
 ### Custom retry handling
 

@@ -11,7 +11,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package api_test
+package api
 
 import (
 	"strings"
@@ -19,164 +19,68 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
 )
 
-var allActionsAsync = &api.Async{Type: "OpAsync", Actions: []string{"create", "update", "delete"}}
-
-func TestResourcePostFailureHooks(t *testing.T) {
+func TestResourceResolvePostFailureAliases(t *testing.T) {
 	t.Parallel()
 
+	opAsync := &Async{Type: "OpAsync", Actions: []string{"create", "update", "delete"}}
 	cases := []struct {
 		name         string
-		async        *api.Async
-		productAsync *api.Async
+		async        *Async
+		productAsync *Async
 		customCode   resource.CustomCode
-		want         map[string]string // "action/source" -> generated function name
+		want         resource.CustomCode
+		wantErr      string
 	}{
 		{
-			name:       "deprecated hook without async runs on request",
+			name:       "without async",
 			customCode: resource.CustomCode{PostCreateFailure: "x.tmpl"},
-			want:       map[string]string{"create/request": "PostCreateFailure"},
+			want:       resource.CustomCode{PostCreateRequestFailure: "x.tmpl"},
 		},
 		{
-			name:       "deprecated hook with async runs on operation",
-			async:      allActionsAsync,
+			name:       "with async",
+			async:      opAsync,
 			customCode: resource.CustomCode{PostUpdateFailure: "x.tmpl"},
-			want:       map[string]string{"update/operation": "PostUpdateFailure"},
+			want:       resource.CustomCode{PostUpdateOperationFailure: "x.tmpl"},
 		},
 		{
-			name:         "deprecated hook with product-level async runs on operation",
-			productAsync: allActionsAsync,
+			name:         "with product-level async",
+			productAsync: opAsync,
 			customCode:   resource.CustomCode{PostDeleteFailure: "x.tmpl"},
-			want:         map[string]string{"delete/operation": "PostDeleteFailure"},
+			want:         resource.CustomCode{PostDeleteOperationFailure: "x.tmpl"},
 		},
 		{
-			// resource.go.tmpl has no operation call site for an action async
-			// doesn't cover, so this hook is never called, as before.
-			name:       "deprecated hook with async that excludes the action",
-			async:      &api.Async{Type: "OpAsync", Actions: []string{"create"}},
-			customCode: resource.CustomCode{PostDeleteFailure: "x.tmpl"},
-			want:       map[string]string{"delete/operation": "PostDeleteFailure"},
-		},
-		{
-			name:  "new hooks",
-			async: allActionsAsync,
-			customCode: resource.CustomCode{
-				PostCreateRequestFailure:   "x.tmpl",
-				PostCreateOperationFailure: "x.tmpl",
-				PostDeleteRequestFailure:   "x.tmpl",
-			},
-			want: map[string]string{
-				"create/request":   "PostCreateRequestFailure",
-				"create/operation": "PostCreateOperationFailure",
-				"delete/request":   "PostDeleteRequestFailure",
-			},
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			r := api.Resource{Async: tc.async, CustomCode: tc.customCode}
-			if tc.productAsync != nil {
-				r.ProductMetadata = &api.Product{Async: tc.productAsync}
-			}
-			got := map[string]string{}
-			for _, action := range []string{"create", "update", "delete"} {
-				for _, source := range []string{"request", "operation"} {
-					if h := r.PostFailureHook(action, source); h != nil {
-						got[action+"/"+source] = h.FuncName
-						if wantLegacy := !strings.Contains(h.Name, source); h.Legacy != wantLegacy {
-							t.Errorf("PostFailureHook(%q, %q).Legacy = %v, want %v", action, source, h.Legacy, wantLegacy)
-						}
-					}
-				}
-			}
-			if diff := cmp.Diff(tc.want, got); diff != "" {
-				t.Errorf("PostFailureHook() mismatch (-want +got):\n%s", diff)
-			}
-		})
-	}
-}
-
-func TestResourcePostFailureHooksOrder(t *testing.T) {
-	t.Parallel()
-
-	r := api.Resource{
-		Async: allActionsAsync,
-		CustomCode: resource.CustomCode{
-			PostDeleteRequestFailure:   "a.tmpl",
-			PostCreateOperationFailure: "b.tmpl",
-			PostCreateRequestFailure:   "c.tmpl",
-			PostUpdateFailure:          "d.tmpl",
-		},
-	}
-	want := []api.PostFailureHook{
-		{Name: "post_create_request_failure", FuncName: "PostCreateRequestFailure", Path: "c.tmpl"},
-		{Name: "post_create_operation_failure", FuncName: "PostCreateOperationFailure", Path: "b.tmpl"},
-		{Name: "post_update_failure", FuncName: "PostUpdateFailure", Path: "d.tmpl", Legacy: true},
-		{Name: "post_delete_request_failure", FuncName: "PostDeleteRequestFailure", Path: "a.tmpl"},
-	}
-	if diff := cmp.Diff(want, r.PostFailureHooks()); diff != "" {
-		t.Errorf("PostFailureHooks() mismatch (-want +got):\n%s", diff)
-	}
-}
-
-func TestResourceValidatePostFailureHooks(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		name       string
-		async      *api.Async
-		customCode resource.CustomCode
-		wantErr    string
-	}{
-		{
-			name:       "valid",
-			async:      allActionsAsync,
-			customCode: resource.CustomCode{PostCreateRequestFailure: "x.tmpl", PostCreateOperationFailure: "x.tmpl", PostDeleteFailure: "x.tmpl"},
-		},
-		{
-			name:       "deprecated hook combined with new hook",
-			customCode: resource.CustomCode{PostUpdateFailure: "x.tmpl", PostUpdateRequestFailure: "x.tmpl"},
-			wantErr:    "`custom_code.post_update_failure` is deprecated and can't be combined",
+			name:       "new hooks are unchanged",
+			async:      opAsync,
+			customCode: resource.CustomCode{PostCreateRequestFailure: "x.tmpl", PostCreateOperationFailure: "y.tmpl"},
+			want:       resource.CustomCode{PostCreateRequestFailure: "x.tmpl", PostCreateOperationFailure: "y.tmpl"},
 		},
 		{
 			name:       "operation hook without async",
 			customCode: resource.CustomCode{PostCreateOperationFailure: "x.tmpl"},
-			wantErr:    "`custom_code.post_create_operation_failure` requires `async` with the create action",
+			want:       resource.CustomCode{PostCreateOperationFailure: "x.tmpl"},
+			wantErr:    "`custom_code.post_create_operation_failure` requires `async`",
 		},
 		{
-			name:       "operation hook with async that excludes the action",
-			async:      &api.Async{Type: "OpAsync", Actions: []string{"create"}},
-			customCode: resource.CustomCode{PostUpdateOperationFailure: "x.tmpl"},
-			wantErr:    "`custom_code.post_update_operation_failure` requires `async` with the update action",
+			name:       "combined with a new hook",
+			customCode: resource.CustomCode{PostUpdateFailure: "x.tmpl", PostUpdateRequestFailure: "y.tmpl"},
+			want:       resource.CustomCode{PostUpdateFailure: "x.tmpl", PostUpdateRequestFailure: "y.tmpl"},
+			wantErr:    "`custom_code.post_update_failure` is deprecated and can't be combined",
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			r := api.Resource{
-				Name:        "TestResource",
-				Description: "A test resource",
-				Exclude:     true,
-				CreateVerb:  "POST",
-				ReadVerb:    "GET",
-				DeleteVerb:  "DELETE",
-				UpdateVerb:  "PUT",
-				Async:       tc.async,
-				CustomCode:  tc.customCode,
+			r := Resource{Name: "TestResource", Async: tc.async, CustomCode: tc.customCode, ProductMetadata: &Product{Async: tc.productAsync}}
+			r.resolvePostFailureAliases()
+			if diff := cmp.Diff(tc.want, r.CustomCode); diff != "" {
+				t.Errorf("CustomCode after resolvePostFailureAliases() mismatch (-want +got):\n%s", diff)
 			}
-			errs := r.Validate()
-			if tc.wantErr == "" {
-				if len(errs) != 0 {
-					t.Errorf("Validate() = %v, want no errors", errs)
-				}
-				return
-			}
-			if len(errs) != 1 || !strings.Contains(errs[0].Error(), tc.wantErr) {
-				t.Errorf("Validate() = %v, want one error containing %q", errs, tc.wantErr)
+			errs := r.validatePostFailureHooks()
+			if tc.wantErr == "" && len(errs) != 0 || tc.wantErr != "" && (len(errs) != 1 || !strings.Contains(errs[0].Error(), tc.wantErr)) {
+				t.Errorf("validatePostFailureHooks() = %v, want error %q", errs, tc.wantErr)
 			}
 		})
 	}

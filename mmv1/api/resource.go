@@ -590,6 +590,7 @@ func (r *Resource) SetDefault(product *Product) {
 	r.setShallowDefaults() // Set defaults for the current level.
 
 	r.ProductMetadata = product
+	r.resolvePostFailureAliases()
 	for _, property := range r.AllProperties() {
 		property.SetDefault(r)
 	}
