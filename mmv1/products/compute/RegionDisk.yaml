@@ -290,6 +290,9 @@ properties:
       if the source snapshot is protected by a customer-supplied encryption
       key.
     immutable: true
+    # The Compute API uses sourceSnapshotEncryptionKey only at creation time to decrypt
+    # the source snapshot and does not return it in GET responses.
+    ignore_read: true
     properties:
       - name: 'rawKey'
         type: String
@@ -302,7 +305,6 @@ properties:
         type: String
         description: |
           The name of the encryption key that is stored in Google Cloud KMS.
-        min_version: 'beta'
       - name: 'sha256'
         type: String
         description: |
