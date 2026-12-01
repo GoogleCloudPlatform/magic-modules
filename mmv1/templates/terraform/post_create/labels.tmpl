@@ -37,7 +37,7 @@ if v, ok := d.GetOkExists("effective_labels"); !tpgresource.IsEmptyValue(reflect
 		ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{- join $.ErrorAbortPredicates "," -}} },
 		{{- end }}
 		{{- if $.ApiVersion }}
-		ApiVersion: "{{ $.ApiVersion }}",
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
 		{{- end }}
 	})
 	if err != nil {

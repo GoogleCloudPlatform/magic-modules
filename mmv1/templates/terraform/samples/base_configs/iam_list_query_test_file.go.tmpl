@@ -28,6 +28,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"{{ $.ImportPath }}/acctest"
 	"{{ $.ImportPath }}/envvar"
+{{- if and $.ApiVersion $.IamPolicy.MemberListResource.ShouldGenerate }}
+	"{{ $.ImportPath }}/services/{{ lower $.ProductMetadata.Name }}"
+{{- end }}
 )
 
 var (
@@ -65,6 +68,14 @@ func TestAcc{{ $.ResourceName }}IamMemberListQuery_generated(t *testing.T) {
 	"random_suffix": randomSuffix,
     "iam_member": "user:admin@hashicorptest.com",
 	}
+{{- if $.ApiVersion }}
+{{- $iamBaseUrl := $.IamPolicy.BaseUrl }}
+{{ if and $iamBaseUrl (or $.Exclude (not $.BaseUrl) (and (ne $iamBaseUrl $.BaseUrl) (not (hasPrefix $iamBaseUrl (printf "%s/" $.BaseUrl))))) }}
+	acctest.AssertRequestApiVersion(t, "{{ $iamBaseUrl }}", {{ lower $.ProductMetadata.Name }}.{{ $.ResourceName }}ApiVersion)
+{{- end }}{{ if or (and (not $.Exclude) $.BaseUrl) (and (not $iamBaseUrl) $.BaseUrl) }}
+	acctest.AssertRequestApiVersion(t, "{{ $.BaseUrl }}", {{ lower $.ProductMetadata.Name }}.{{ $.ResourceName }}ApiVersion)
+{{- end }}
+{{- end }}
 
 	var listScope acctest.ListScopeCapture
 
