@@ -137,9 +137,10 @@ ignore_read: true
 
 ### `default_value`
 Sets a client-side default value for the field. This should be used if the
-API has a default value that applies in all cases and is stable. Removing
-or changing a default value is a breaking change. If unset, the field defaults
-to an "empty" value (such as zero, false, or an empty string).
+API has a default value that applies in all cases and is stable. Changing a
+default value, or removing it without switching to `default_from_api: true`,
+is a breaking change. If unset, the field defaults to an "empty" value (such
+as zero, false, or an empty string).
 
 Example:
 
