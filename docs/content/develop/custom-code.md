@@ -189,17 +189,17 @@ CRUD operations can be modified with pre/post hooks. This code will be injected 
 ```yaml
 custom_code:
   post_create_request_failure: templates/terraform/post_create_request_failure/PRODUCT_RESOURCE.go.tmpl
-  post_create_operation_failure: templates/terraform/post_create_operation_failure/PRODUCT_RESOURCE.go.tmpl
+  post_create_failure: templates/terraform/post_create_failure/PRODUCT_RESOURCE.go.tmpl
   post_update_request_failure: templates/terraform/post_update_request_failure/PRODUCT_RESOURCE.go.tmpl
-  post_update_operation_failure: templates/terraform/post_update_operation_failure/PRODUCT_RESOURCE.go.tmpl
+  post_update_failure: templates/terraform/post_update_failure/PRODUCT_RESOURCE.go.tmpl
   post_delete_request_failure: templates/terraform/post_delete_request_failure/PRODUCT_RESOURCE.go.tmpl
-  post_delete_operation_failure: templates/terraform/post_delete_operation_failure/PRODUCT_RESOURCE.go.tmpl
+  post_delete_failure: templates/terraform/post_delete_failure/PRODUCT_RESOURCE.go.tmpl
 ```
 
 Use these hooks to inject code that runs when a Create, Update, or Delete call fails:
 
 - `post_*_request_failure` runs if the API request returns an error, for both synchronous and async resources. The error is usually a `*googleapi.Error`.
-- `post_*_operation_failure` runs if waiting for the operation of an async resource fails, for example because the operation finished with an error or timed out. It only runs for actions that use async operations.
+- `post_*_failure` runs if waiting for the operation of an async resource fails, for example because the operation finished with an error or timed out. It only runs for actions that use async operations, and can't be used on resources without async.
 
 The failure hook code will be wrapped in functions like:
 

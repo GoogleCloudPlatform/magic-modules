@@ -444,8 +444,8 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     config, res, &opRes, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }},{{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Creating {{ $.Name -}}", userAgent,
         d.Timeout(schema.TimeoutCreate))
     if err != nil {
-{{if $.CustomCode.PostCreateOperationFailure -}}
-        err = resource{{ $.ResourceName -}}PostCreateOperationFailure(d, meta, err)
+{{if $.CustomCode.PostCreateFailure -}}
+        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
     }
     if err != nil {
 {{- end}}
@@ -526,8 +526,8 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
         d.Timeout(schema.TimeoutCreate))
 
     if err != nil {
-{{if $.CustomCode.PostCreateOperationFailure -}}
-        err = resource{{ $.ResourceName -}}PostCreateOperationFailure(d, meta, err)
+{{if $.CustomCode.PostCreateFailure -}}
+        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
     }
     if err != nil {
 {{ end}}
@@ -569,8 +569,8 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
         log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name }} %q finished updating: %q", d.Id(), err)
 
 {{-        else }}
-{{- if $.CustomCode.PostCreateOperationFailure -}}
-        err = resource{{ $.ResourceName -}}PostCreateOperationFailure(d, meta, err)
+{{- if $.CustomCode.PostCreateFailure -}}
+        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
     }
     if err != nil {
 {{- end}}
@@ -1112,8 +1112,8 @@ if len(updateMask) > 0 {
         d.Timeout(schema.TimeoutUpdate))
 
     if err != nil {
-{{- if $.CustomCode.PostUpdateOperationFailure -}}
-        err = resource{{ $.ResourceName -}}PostUpdateOperationFailure(d, meta, err)
+{{- if $.CustomCode.PostUpdateFailure -}}
+        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
     }
     if err != nil {
 {{- end}}
@@ -1128,8 +1128,8 @@ if len(updateMask) > 0 {
 {{                      if $.GetAsync.SuppressError -}}
         log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name -}} %q finished updating: %q", d.Id(), err)
 {{                      else -}}
-{{- if $.CustomCode.PostUpdateOperationFailure -}}
-        err = resource{{ $.ResourceName -}}PostUpdateOperationFailure(d, meta, err)
+{{- if $.CustomCode.PostUpdateFailure -}}
+        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
     }
     if err != nil {
 {{ end -}}
@@ -1335,8 +1335,8 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 	        config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Updating {{ $.Name -}}", userAgent,
 	        d.Timeout(schema.TimeoutUpdate))
 	    if err != nil {
-{{- if $.CustomCode.PostUpdateOperationFailure -}}
-	        err = resource{{ $.ResourceName -}}PostUpdateOperationFailure(d, meta, err)
+{{- if $.CustomCode.PostUpdateFailure -}}
+	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
 	    }
 	    if err != nil {
 {{- end}}
@@ -1348,8 +1348,8 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 {{-                          if $.GetAsync.SuppressError -}}
 	        log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name -}} %q finished updating: %q", d.Id(), err)
 {{-                          else -}}
-{{- if $.CustomCode.PostUpdateOperationFailure -}}
-	        err = resource{{ $.ResourceName -}}PostUpdateOperationFailure(d, meta, err)
+{{- if $.CustomCode.PostUpdateFailure -}}
+	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
 	    }
 	    if err != nil {
 {{ end -}}
@@ -1512,8 +1512,8 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
             {{- if $.Async.SuppressError }}
         log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name }} %q finished updating: %q", d.Id(), err)
             {{- else }}
-{{- if $.CustomCode.PostDeleteOperationFailure -}}
-        err = resource{{ $.ResourceName -}}PostDeleteOperationFailure(d, meta, err)
+{{- if $.CustomCode.PostDeleteFailure -}}
+        err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
     }
     if err != nil {
 {{- end}}
@@ -1530,8 +1530,8 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
         d.Timeout(schema.TimeoutDelete))
 
     if err != nil {
-{{- if $.CustomCode.PostDeleteOperationFailure -}}
-        err = resource{{ $.ResourceName -}}PostDeleteOperationFailure(d, meta, err)
+{{- if $.CustomCode.PostDeleteFailure -}}
+        err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
     }
     if err != nil {
 {{- end}}
@@ -1616,16 +1616,28 @@ func resource{{ $.ResourceName -}}Decoder(d *schema.ResourceData, meta interface
     {{ customTemplate $ $.CustomCode.Decoder false -}}
 }
 {{- end }}
+{{- if $.CustomCode.PostCreateFailure }}
+func resource{{ $.ResourceName -}}PostCreateFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_create_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostCreateFailure false -}}
+}
+{{- end }}
+{{- if $.CustomCode.PostUpdateFailure }}
+func resource{{ $.ResourceName -}}PostUpdateFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_update_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostUpdateFailure false -}}
+}
+{{- end }}
+{{- if $.CustomCode.PostDeleteFailure }}
+func resource{{ $.ResourceName -}}PostDeleteFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_delete_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostDeleteFailure false -}}
+}
+{{- end }}
 {{- if $.CustomCode.PostCreateRequestFailure }}
 func resource{{ $.ResourceName -}}PostCreateRequestFailure(d *schema.ResourceData, meta interface{}, err error) error {
     log.Printf("[DEBUG] Error before post_create_request_failure hook: %v", err)
     {{ customTemplate $ $.CustomCode.PostCreateRequestFailure false -}}
-}
-{{- end }}
-{{- if $.CustomCode.PostCreateOperationFailure }}
-func resource{{ $.ResourceName -}}PostCreateOperationFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_create_operation_failure hook: %v", err)
-    {{ customTemplate $ $.CustomCode.PostCreateOperationFailure false -}}
 }
 {{- end }}
 {{- if $.CustomCode.PostUpdateRequestFailure }}
@@ -1634,22 +1646,10 @@ func resource{{ $.ResourceName -}}PostUpdateRequestFailure(d *schema.ResourceDat
     {{ customTemplate $ $.CustomCode.PostUpdateRequestFailure false -}}
 }
 {{- end }}
-{{- if $.CustomCode.PostUpdateOperationFailure }}
-func resource{{ $.ResourceName -}}PostUpdateOperationFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_update_operation_failure hook: %v", err)
-    {{ customTemplate $ $.CustomCode.PostUpdateOperationFailure false -}}
-}
-{{- end }}
 {{- if $.CustomCode.PostDeleteRequestFailure }}
 func resource{{ $.ResourceName -}}PostDeleteRequestFailure(d *schema.ResourceData, meta interface{}, err error) error {
     log.Printf("[DEBUG] Error before post_delete_request_failure hook: %v", err)
     {{ customTemplate $ $.CustomCode.PostDeleteRequestFailure false -}}
-}
-{{- end }}
-{{- if $.CustomCode.PostDeleteOperationFailure }}
-func resource{{ $.ResourceName -}}PostDeleteOperationFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_delete_operation_failure hook: %v", err)
-    {{ customTemplate $ $.CustomCode.PostDeleteOperationFailure false -}}
 }
 {{- end }}
 {{- if and $.SchemaVersion $.StateUpgraders }}

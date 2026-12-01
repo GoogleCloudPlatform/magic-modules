@@ -42,7 +42,7 @@ async:
 custom_code:
   constants: 'templates/terraform/constants/gke_hub_rollout_sequence.go.tmpl'
   post_create: 'templates/terraform/post_create/gke_hub_rollout_sequence.go.tmpl'
-  post_create_operation_failure: 'templates/terraform/post_create_operation_failure/delete_on_failure.go.tmpl'
+  post_create_failure: 'templates/terraform/post_create_failure/delete_on_failure.go.tmpl'
   post_update: 'templates/terraform/post_update/gke_hub_rollout_sequence.go.tmpl'
 parameters:
   - name: 'rollout_sequence_id'

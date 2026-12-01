@@ -54,5 +54,5 @@ if err := func() error {
 	}
 	return nil
 }(); err != nil {
-	return resourceGKEHub2RolloutSequencePostCreateOperationFailure(d, meta, err)
+	return resourceGKEHub2RolloutSequencePostCreateFailure(d, meta, err)
 }

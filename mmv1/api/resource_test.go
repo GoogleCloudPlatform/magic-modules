@@ -1493,6 +1493,45 @@ func TestResourceValidateApiVersions(t *testing.T) {
 	})
 }
 
+func TestResourceValidatePostFailure(t *testing.T) {
+	t.Parallel()
+
+	opAsync := &api.Async{Type: "OpAsync", Actions: []string{"create", "update", "delete"}}
+	cases := []struct {
+		name         string
+		async        *api.Async
+		productAsync *api.Async
+		customCode   resource.CustomCode
+		wantErr      bool
+	}{
+		{name: "post_create_failure with async", async: opAsync, customCode: resource.CustomCode{PostCreateFailure: "x.tmpl"}},
+		{name: "post_update_failure with product-level async", productAsync: opAsync, customCode: resource.CustomCode{PostUpdateFailure: "x.tmpl"}},
+		{name: "post_delete_failure without async", customCode: resource.CustomCode{PostDeleteFailure: "x.tmpl"}, wantErr: true},
+		{name: "post_create_request_failure without async", customCode: resource.CustomCode{PostCreateRequestFailure: "x.tmpl"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := api.Resource{
+				Name:            "TestResource",
+				Description:     "A test resource",
+				Exclude:         true,
+				CreateVerb:      "POST",
+				ReadVerb:        "GET",
+				DeleteVerb:      "DELETE",
+				UpdateVerb:      "PUT",
+				Async:           tc.async,
+				ProductMetadata: &api.Product{Async: tc.productAsync},
+				CustomCode:      tc.customCode,
+			}
+			errs := r.Validate()
+			if gotErr := len(errs) == 1 && strings.Contains(errs[0].Error(), "use post_*_request_failure"); gotErr != tc.wantErr || !tc.wantErr && len(errs) != 0 {
+				t.Errorf("Validate() = %v, want error: %v", errs, tc.wantErr)
+			}
+		})
+	}
+}
+
 func TestMergeApiVersions(t *testing.T) {
 	t.Parallel()
 
@@ -1847,56 +1886,5 @@ func TestResource_TestSampleSetUp_ZeroStepShorthandAndBetaValidateUnderGA(t *tes
 	}
 	if errs := r.Validate(); len(errs) != 0 {
 		t.Errorf("Validate() under GA returned unexpected errors: %v", errs)
-	}
-}
-
-func TestResourceSetDefaultPostFailureShim(t *testing.T) {
-	t.Parallel()
-
-	opAsync := &api.Async{Type: "OpAsync", Actions: []string{"create", "update", "delete"}}
-	cases := []struct {
-		name         string
-		async        *api.Async
-		productAsync *api.Async
-		customCode   resource.CustomCode
-		want         resource.CustomCode
-	}{
-		{
-			name:       "deprecated hooks without async become request hooks",
-			customCode: resource.CustomCode{PostCreateFailure: "c.tmpl", PostUpdateFailure: "u.tmpl", PostDeleteFailure: "d.tmpl"},
-			want:       resource.CustomCode{PostCreateRequestFailure: "c.tmpl", PostUpdateRequestFailure: "u.tmpl", PostDeleteRequestFailure: "d.tmpl"},
-		},
-		{
-			name:       "deprecated hooks with async become operation hooks",
-			async:      opAsync,
-			customCode: resource.CustomCode{PostCreateFailure: "c.tmpl", PostUpdateFailure: "u.tmpl", PostDeleteFailure: "d.tmpl"},
-			want:       resource.CustomCode{PostCreateOperationFailure: "c.tmpl", PostUpdateOperationFailure: "u.tmpl", PostDeleteOperationFailure: "d.tmpl"},
-		},
-		{
-			name:         "deprecated hooks with product-level async become operation hooks",
-			productAsync: opAsync,
-			customCode:   resource.CustomCode{PostCreateFailure: "c.tmpl"},
-			want:         resource.CustomCode{PostCreateOperationFailure: "c.tmpl"},
-		},
-		{
-			name:       "new hooks are unchanged",
-			async:      opAsync,
-			customCode: resource.CustomCode{PostCreateRequestFailure: "r.tmpl", PostCreateOperationFailure: "o.tmpl"},
-			want:       resource.CustomCode{PostCreateRequestFailure: "r.tmpl", PostCreateOperationFailure: "o.tmpl"},
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			p := &api.Product{Name: "testproduct", Async: tc.productAsync}
-			p.SetCompiler("terraform")
-			r := &api.Resource{Name: "testresource", Async: tc.async, CustomCode: tc.customCode}
-			// SetDefault can run more than once on a resource.
-			r.SetDefault(p)
-			r.SetDefault(p)
-			if diff := cmp.Diff(tc.want, r.CustomCode); diff != "" {
-				t.Errorf("CustomCode after SetDefault() mismatch (-want +got):\n%s", diff)
-			}
-		})
 	}
 }

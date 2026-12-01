@@ -384,7 +384,7 @@ type Resource struct {
 
 	// If true, resources that failed creation will be marked as tainted. As a consequence
 	// these resources will be deleted and recreated on the next apply call. This pattern
-	// is preferred over deleting the resource directly in post_create_operation_failure hooks.
+	// is preferred over deleting the resource directly in post_create_failure hooks.
 	TaintResourceOnFailedCreate bool `yaml:"taint_resource_on_failed_create,omitempty"`
 
 	// Add a deprecation message for a resource that's been deprecated in the API.
@@ -590,24 +590,6 @@ func (r *Resource) SetDefault(product *Product) {
 	r.setShallowDefaults() // Set defaults for the current level.
 
 	r.ProductMetadata = product
-
-	// Compatibility shim for in-flight PRs; remove once they have migrated.
-	// post_*_failure ran on request errors for resources without async, and on
-	// operation errors for async resources.
-	cc := &r.CustomCode
-	if cc.PostCreateFailure != "" || cc.PostUpdateFailure != "" || cc.PostDeleteFailure != "" {
-		if cc.PostCreateRequestFailure != "" || cc.PostUpdateRequestFailure != "" || cc.PostDeleteRequestFailure != "" ||
-			cc.PostCreateOperationFailure != "" || cc.PostUpdateOperationFailure != "" || cc.PostDeleteOperationFailure != "" {
-			log.Fatalf("resource %s: deprecated post_*_failure hooks can't be combined with post_*_request_failure or post_*_operation_failure", r.Name)
-		}
-		if r.GetAsync() == nil {
-			cc.PostCreateRequestFailure, cc.PostUpdateRequestFailure, cc.PostDeleteRequestFailure = cc.PostCreateFailure, cc.PostUpdateFailure, cc.PostDeleteFailure
-		} else {
-			cc.PostCreateOperationFailure, cc.PostUpdateOperationFailure, cc.PostDeleteOperationFailure = cc.PostCreateFailure, cc.PostUpdateFailure, cc.PostDeleteFailure
-		}
-		cc.PostCreateFailure, cc.PostUpdateFailure, cc.PostDeleteFailure = "", "", ""
-	}
-
 	for _, property := range r.AllProperties() {
 		property.SetDefault(r)
 	}
@@ -716,6 +698,10 @@ func (r *Resource) Validate() (es []error) {
 
 	for _, sample := range r.Samples {
 		es = append(es, sample.Validate(r.Name)...)
+	}
+
+	if cc := r.CustomCode; (cc.PostCreateFailure != "" || cc.PostUpdateFailure != "" || cc.PostDeleteFailure != "") && r.GetAsync() == nil {
+		es = append(es, fmt.Errorf("resource %s: post_*_failure hooks only run when an async operation fails; use post_*_request_failure for resources without async", r.Name))
 	}
 
 	return es
