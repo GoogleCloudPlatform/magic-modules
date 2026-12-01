@@ -1,0 +1,20 @@
+location := d.Get("location").(string)
+universeDomain := config.UniverseDomain
+
+if universeDomain != "" && universeDomain != "googleapis.com" {
+	url = strings.Replace(url, "googleapis.com", universeDomain, 1)
+}
+
+if strings.HasPrefix(url, "https://dialogflow") {
+	if location != "" && location != "global" {
+		url = strings.Replace(url, "https://dialogflow", fmt.Sprintf("https://%s-dialogflow", location), 1)
+	}
+}
+
+// Add force=true query param if deletion_policy is FORCE to delete any documents in the knowledge base.
+if deletionPolicy := d.Get("deletion_policy"); deletionPolicy == "FORCE" {
+	url, err = transport_tpg.AddQueryParams(url, map[string]string{"force": strconv.FormatBool(true)})
+	if err != nil {
+		return err
+	}
+}
