@@ -77,7 +77,7 @@ func TestSignatureAlgorithmDiffSuppress(t *testing.T) {
 
 An **acceptance test** verifies that a resource can be created, updated, and destroyed successfully.
 
-> **Note:** All resources should have a "basic" test covering the minimal required fields. Additional tests should be added to cover all fields, with updatable fields being covered by an update step. Updatable fields are fields that can be updated without recreating the entire resource; that is, they are not marked `immutable` in MMv1 or `ForceNew` in handwritten code
+> **Note:** All resources should have a "basic" test covering the minimal required fields. Additional tests should be added to cover all fields, with updatable fields being covered by an update step. Updatable fields are fields that can be updated without recreating the entire resource; that is, they are not marked `immutable` in MMv1 or `ForceNew` in handwritten code. For full `SET`/`MODIFY`/`UNSET` coverage rules and `--exhaustive` validation patterns, see [Exhaustive acceptance testing]({{< ref "/test/exhaustive-testing" >}}).
 
 {{% tabs "add-acceptance-test" %}}
 {{< tab "MMv1" >}}
