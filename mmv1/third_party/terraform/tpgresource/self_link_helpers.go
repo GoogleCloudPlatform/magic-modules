@@ -72,11 +72,6 @@ func CompareSelfLinkOrResourceName(_, old, new string, _ *schema.ResourceData) b
 		}
 	}
 
-	// The `new` string is a self_link
-	if CompareSelfLinkRelativePaths("", old, new, nil) {
-		return true
-	}
-
 	// `new` may be a project-less relative path (e.g. `global/machineImages/foo`,
 	// `regions/us-central1/disks/foo`, `zones/us-central1-a/instantSnapshots/foo`)
 	if new != "" && !strings.Contains(new, "projects/") {
@@ -88,7 +83,8 @@ func CompareSelfLinkOrResourceName(_, old, new string, _ *schema.ResourceData) b
 		}
 	}
 
-	return false
+	// The `new` string is a self_link
+	return CompareSelfLinkRelativePaths("", old, new, nil)
 }
 
 // canonicalizeSelfLink normalizes Compute API self-links by removing the version prefix (v1/beta),
