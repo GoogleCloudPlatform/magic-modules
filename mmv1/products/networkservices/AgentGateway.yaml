@@ -79,16 +79,43 @@ samples:
           project: PROJECT_NAME
   - name: network_services_agent_gateway_self_managed_uris
     primary_resource_id: default
+    resource_id_vars:
+      name: my-self-managed-agent-gateway
+      gateway_name: my-swp-gateway
+      gateway_scope: my-default-scope
+      secondary_gateway_name: my-swp-gateway-secondary
+      secondary_gateway_scope: my-secondary-scope
+    test_env_vars:
+      project: PROJECT_NAME
+    ignore_read_extra:
+      - self_managed.0.resource_uris
     steps:
       - name: network_services_agent_gateway_self_managed_uris
-        resource_id_vars:
-          name: my-self-managed-agent-gateway
-          gateway_name: my-swp-gateway
-          gateway_scope: my-default-scope
-        test_env_vars:
-          project: PROJECT_NAME
-        ignore_read_extra:
-          - self_managed.0.resource_uris
+      - name: network_services_agent_gateway_self_managed_uris_update
+        vars:
+          resource_uris: '[google_network_services_gateway.secondary.id, google_network_services_gateway.default.id]'
+      - name: network_services_agent_gateway_self_managed_uris_update
+        vars:
+          resource_uris: '[google_network_services_gateway.secondary.id]'
+  - name: network_services_agent_gateway_self_managed_uris_forwarding_rule
+    exclude_basic_doc: true
+    primary_resource_id: default
+    resource_id_vars:
+      name: my-ag-fr
+      network_name: my-ag-fr-net
+      subnetwork_name: my-ag-fr-subnet
+      proxy_subnetwork_name: my-ag-fr-proxy-subnet
+      health_check_name: my-ag-fr-hc
+      backend_service_name: my-ag-fr-bs
+      url_map_name: my-ag-fr-um
+      target_proxy_name: my-ag-fr-tp
+      forwarding_rule_name: my-ag-fr-rule
+    test_env_vars:
+      project: PROJECT_NAME
+    ignore_read_extra:
+      - self_managed.0.resource_uris
+    steps:
+      - name: network_services_agent_gateway_self_managed_uris_forwarding_rule
   - name: network_services_agent_gateway_client_to_agent
     primary_resource_id: default
     steps:
