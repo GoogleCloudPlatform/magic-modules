@@ -1,8 +1,9 @@
 package securityscanner_test
-{{- if ne $.TargetVersionName "ga" }}
 
 import (
 	"testing"
+	"time"
+
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/securityscanner"
@@ -38,7 +39,13 @@ func TestAccSecurityScannerScanConfig_scanConfigUpdate(t *testing.T) {
 		CheckDestroy:             testAccCheckSecurityScannerScanConfigDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccSecurityScannerScanConfig(context),
+				Config: testAccSecurityScannerScanConfig_addresses(context),
+			},
+			{
+				// Newly reserved addresses can be rejected as starting URLs for a few
+				// seconds (SEED_URL_HAS_UNRESERVED_IP_ADDRESS), so wait before using them.
+				PreConfig: func() { acctest.Sleep(15 * time.Second) },
+				Config:    testAccSecurityScannerScanConfig(context),
 			},
 			{
 				ResourceName:      "google_security_scanner_scan_config.terraform-scan-config",
@@ -50,6 +57,18 @@ func TestAccSecurityScannerScanConfig_scanConfigUpdate(t *testing.T) {
 			},
 		},
 	})
+}
+
+func testAccSecurityScannerScanConfig_addresses(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_compute_address" "scanner_static_ip" {
+  name     = "tf-test-scan-static-ip-%{random_suffix}"
+}
+
+resource "google_compute_address" "scanner_static_ip_update" {
+  name     = "tf-test-scan-static-ip-%{random_suffix2}"
+}
+`, context)
 }
 
 func testAccSecurityScannerScanConfig(context map[string]interface{}) string {
@@ -72,7 +91,3 @@ resource "google_security_scanner_scan_config" "terraform-scan-config" {
 }
 `, context)
 }
-{{- else }}
-// Magic Modules doesn't let us remove files - blank out beta-only common-compile files for now.
-{{- end }}
-
