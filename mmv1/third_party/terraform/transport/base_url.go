@@ -71,10 +71,16 @@ func BaseUrl(product registry.Product, config *Config) string {
 
 // VersionedUrl returns the interface-based versioning (IBV) base URL for a
 // product taking into account custom endpoints, mTLS, and universe domain.
+// Prefers VersionedCustomEndpointField over CustomEndpointField when set.
 // Falls back to BaseUrl if VersionedUrl is not set on the product.
 func VersionedUrl(product registry.Product, config *Config) string {
 	if product.VersionedUrl == "" {
 		return BaseUrl(product, config)
+	}
+	if product.VersionedCustomEndpointField != "" {
+		if v := config.CustomEndpoints[product.VersionedCustomEndpointField]; v != "" {
+			return v
+		}
 	}
 	if v := config.CustomEndpoints[product.CustomEndpointField]; v != "" {
 		return v

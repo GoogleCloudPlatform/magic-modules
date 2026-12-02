@@ -9,10 +9,12 @@ import (
 
 func TestBaseUrl(t *testing.T) {
 	computeProduct := registry.Product{
-		Name:                 "compute",
-		BaseUrl:              "https://compute.googleapis.com/compute/beta/",
-		CustomEndpointField:  "compute_custom_endpoint",
-		CustomEndpointEnvVar: "GOOGLE_COMPUTE_CUSTOM_ENDPOINT",
+		Name:                          "compute",
+		BaseUrl:                       "https://compute.googleapis.com/compute/beta/",
+		CustomEndpointField:           "compute_custom_endpoint",
+		CustomEndpointEnvVar:          "GOOGLE_COMPUTE_CUSTOM_ENDPOINT",
+		VersionedCustomEndpointField:  "compute_versioned_custom_endpoint",
+		VersionedCustomEndpointEnvVar: "GOOGLE_COMPUTE_VERSIONED_CUSTOM_ENDPOINT",
 	}
 	artifactregistryProduct := registry.Product{
 		Name:                 "artifactregistry",
@@ -149,6 +151,16 @@ func TestBaseUrl(t *testing.T) {
 			want: "https://artifactregistry.{{location}}.rep.mtls.fakedomain.test/v1/",
 		},
 		{
+			name:    "VersionedCustomEndpoint does not override BaseUrl",
+			product: computeProduct,
+			config: &transport_tpg.Config{
+				CustomEndpoints: map[string]string{
+					computeProduct.VersionedCustomEndpointField: "https://sandbox.compute.google.com/v1/",
+				},
+			},
+			want: computeProduct.BaseUrl,
+		},
+		{
 			name:    "CustomEndpoint",
 			product: computeProduct,
 			config: &transport_tpg.Config{
@@ -188,11 +200,13 @@ func TestBaseUrl(t *testing.T) {
 
 func TestVersionedUrl(t *testing.T) {
 	computeProduct := registry.Product{
-		Name:                 "compute",
-		BaseUrl:              "https://compute.googleapis.com/compute/beta/",
-		VersionedUrl:         "https://compute.googleapis.com/compute/v1/",
-		CustomEndpointField:  "compute_custom_endpoint",
-		CustomEndpointEnvVar: "GOOGLE_COMPUTE_CUSTOM_ENDPOINT",
+		Name:                          "compute",
+		BaseUrl:                       "https://compute.googleapis.com/compute/beta/",
+		VersionedUrl:                  "https://compute.googleapis.com/compute/v1/",
+		CustomEndpointField:           "compute_custom_endpoint",
+		CustomEndpointEnvVar:          "GOOGLE_COMPUTE_CUSTOM_ENDPOINT",
+		VersionedCustomEndpointField:  "compute_versioned_custom_endpoint",
+		VersionedCustomEndpointEnvVar: "GOOGLE_COMPUTE_VERSIONED_CUSTOM_ENDPOINT",
 	}
 	artifactregistryProduct := registry.Product{
 		Name:                 "artifactregistry",
@@ -247,7 +261,7 @@ func TestVersionedUrl(t *testing.T) {
 			want: "https://compute.mtls.fakedomain.test/compute/v1/",
 		},
 		{
-			name:    "CustomEndpoint overrides VersionedUrl",
+			name:    "CustomEndpoint overrides VersionedUrl as fallback",
 			product: computeProduct,
 			config: &transport_tpg.Config{
 				CustomEndpoints: map[string]string{
@@ -257,6 +271,29 @@ func TestVersionedUrl(t *testing.T) {
 				IsMtls:         true,
 			},
 			want: "https://sandbox.compute.google.com/v1/",
+		},
+		{
+			name:    "VersionedCustomEndpoint overrides VersionedUrl",
+			product: computeProduct,
+			config: &transport_tpg.Config{
+				CustomEndpoints: map[string]string{
+					computeProduct.VersionedCustomEndpointField: "https://sandbox-ibv.compute.google.com/v1/",
+				},
+				UniverseDomain: "fakedomain.test",
+				IsMtls:         true,
+			},
+			want: "https://sandbox-ibv.compute.google.com/v1/",
+		},
+		{
+			name:    "VersionedCustomEndpoint takes precedence over CustomEndpoint",
+			product: computeProduct,
+			config: &transport_tpg.Config{
+				CustomEndpoints: map[string]string{
+					computeProduct.CustomEndpointField:          "https://sandbox.compute.google.com/beta/",
+					computeProduct.VersionedCustomEndpointField: "https://sandbox-ibv.compute.google.com/v1/",
+				},
+			},
+			want: "https://sandbox-ibv.compute.google.com/v1/",
 		},
 	}
 
