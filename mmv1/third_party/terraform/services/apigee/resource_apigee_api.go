@@ -40,6 +40,8 @@ func ResourceApigeeApi() *schema.Resource {
 			tpgresource.SetLabelsDiffWithoutAttributionLabel,
 			// A labels PATCH bumps meta_data.last_modified_at.
 			customdiff.ComputedIf("meta_data", apigeeApiDetectLabelsUpdate),
+			// A space move bumps meta_data.last_modified_at.
+			customdiff.ComputedIf("meta_data", apigeeApiDetectSpaceUpdate),
 			/*
 				If any of the config_bundle, detect_md5hash or md5hash is changed,
 				then an update is expected, so we tell Terraform core to expect update on meta_data,
@@ -167,6 +169,11 @@ Please refer to the field 'effective_labels' for all of the labels present on th
 				Description: `All of labels (key/value pairs) present on the resource in GCP, including the labels configured through Terraform, other clients and services.`,
 				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
+			"space": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: `The ID of the space associated with this proxy. Any IAM policies applied to the space will control access to this proxy. Clearing or omitting this field moves the proxy back to the organization level.`,
+			},
 			//UDP schema start
 			"deletion_policy": tpgresource.DeletionPolicySchemaEntry("DELETE"),
 			//UDP schema end
@@ -206,6 +213,13 @@ func resourceApigeeApiCreate(d *schema.ResourceData, meta interface{}) error {
 	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"organizations/{{org_id}}/apis?name={{name}}&action=import")
 	if err != nil {
 		return err
+	}
+	// Apigee requires the matching space query parameter on both initial creation and revision imports for space-assigned proxies.
+	if v, ok := d.GetOk("space"); ok {
+		url, err = transport_tpg.AddQueryParams(url, map[string]string{"space": v.(string)})
+		if err != nil {
+			return err
+		}
 	}
 	billingProject := ""
 
@@ -267,6 +281,12 @@ func resourceApigeeApiUpdate(d *schema.ResourceData, meta interface{}) error {
 		billingProject = bp
 	}
 
+	if d.HasChange("space") {
+		if err := resourceApigeeApiUpdateSpace(d, config, billingProject, userAgent, d.Timeout(schema.TimeoutUpdate)); err != nil {
+			return err
+		}
+	}
+
 	if apigeeApiBundleChanged(d) {
 		//For how API proxy api is implemented, just treat an update as create, when the name is same, it will create a new revision
 		return resourceApigeeApiCreate(d, meta)
@@ -326,6 +346,40 @@ func resourceApigeeApiUpdateLabels(d *schema.ResourceData, config *transport_tpg
 	return nil
 }
 
+// resourceApigeeApiUpdateSpace moves the API proxy to the configured space (or organization level if empty).
+func resourceApigeeApiUpdateSpace(d *schema.ResourceData, config *transport_tpg.Config, billingProject, userAgent string, timeout time.Duration) error {
+	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"organizations/{{org_id}}/apis/{{name}}:move")
+	if err != nil {
+		return err
+	}
+
+	obj := map[string]interface{}{
+		"space": d.Get("space").(string),
+	}
+
+	log.Printf("[DEBUG] Moving API proxy %q to space %q", d.Id(), obj["space"])
+	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "POST",
+		Project:   billingProject,
+		RawURL:    url,
+		UserAgent: userAgent,
+		Body:      obj,
+		Timeout:   timeout,
+	})
+	if err != nil {
+		return fmt.Errorf("Error updating space of API proxy %q: %s", d.Id(), err)
+	}
+
+	// The move bumps lastModifiedAt. Storing it now keeps Read from mistaking our own change for an
+	// out-of-band bundle change, which would force a needless bundle import on the next plan.
+	if err := d.Set("meta_data", flattenApigeeApiMetaData(res["metaData"], d, config)); err != nil {
+		return fmt.Errorf("Error setting meta_data after updating space of API proxy %q: %s", d.Id(), err)
+	}
+
+	return nil
+}
+
 func resourceApigeeApiRead(d *schema.ResourceData, meta interface{}) error {
 	config := meta.(*transport_tpg.Config)
 	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
@@ -370,6 +424,9 @@ func resourceApigeeApiRead(d *schema.ResourceData, meta interface{}) error {
 		return fmt.Errorf("Error reading API proxy: %s", err)
 	}
 	if err := d.Set("latest_revision_id", flattenApigeeApiLatestRevisionId(res["latestRevisionId"], d, config)); err != nil {
+		return fmt.Errorf("Error reading API proxy: %s", err)
+	}
+	if err := d.Set("space", flattenApigeeApiSpace(res["space"], d, config)); err != nil {
 		return fmt.Errorf("Error reading API proxy: %s", err)
 	}
 	labels := flattenApigeeApiEffectiveLabels(res["labels"])
@@ -522,6 +579,10 @@ func flattenApigeeApiLatestRevisionId(v interface{}, d *schema.ResourceData, con
 	return v
 }
 
+func flattenApigeeApiSpace(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	return v
+}
+
 // flattenApigeeApiEffectiveLabels converts the labels of an API response into a string map.
 //
 // Parameters:
@@ -541,6 +602,10 @@ func expandApigeeApiName(v interface{}, d tpgresource.TerraformResourceData, con
 
 func apigeeApiDetectLabelsUpdate(_ context.Context, diff *schema.ResourceDiff, v interface{}) bool {
 	return diff.HasChange("effective_labels")
+}
+
+func apigeeApiDetectSpaceUpdate(_ context.Context, diff *schema.ResourceDiff, v interface{}) bool {
+	return diff.HasChange("space")
 }
 
 func apigeeApiDetectBundleUpdate(_ context.Context, diff *schema.ResourceDiff, v interface{}) bool {
