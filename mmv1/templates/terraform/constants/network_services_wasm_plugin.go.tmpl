@@ -1,0 +1,7 @@
+func isWasmPluginKmsKeyAddedOrRemoved(_ context.Context, old, new, _ interface{}) bool {
+	oldStr, _ := old.(string)
+	newStr, _ := new.(string)
+	// WasmPlugin supports rotating between two KMS keys in place,
+	// but adding or removing CMEK after creation is rejected by the API.
+	return (oldStr == "" && newStr != "") || (oldStr != "" && newStr == "")
+}

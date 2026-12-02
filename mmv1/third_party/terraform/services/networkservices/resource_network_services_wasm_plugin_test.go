@@ -6,12 +6,14 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/artifactregistry"
+	"github.com/hashicorp/terraform-provider-google/google/services/kms"
 	"github.com/hashicorp/terraform-provider-google/google/services/networkservices"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
+	"github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
@@ -259,6 +261,128 @@ func TestAccNetworkServicesWasmPlugin_wasmPluginLocation(t *testing.T) {
 	})
 }
 
+func TestAccNetworkServicesWasmPlugin_wasmPluginKmsKeyNameUpdate(t *testing.T) {
+	t.Parallel()
+
+	resourcemanager.BootstrapIamMembers(t, []resourcemanager.IamMember{
+		{
+			Member: "serviceAccount:service-{project_number}@gcp-sa-networkactions.iam.gserviceaccount.com",
+			Role:   "roles/cloudkms.cryptoKeyEncrypterDecrypter",
+		},
+	})
+
+	kmsKey1 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-wasm-plugin-key1").CryptoKey.Name
+	kmsKey2 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-wasm-plugin-key2").CryptoKey.Name
+	randomSuffix := acctest.RandString(t, 10)
+	projectID := envvar.GetTestProjectFromEnv()
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckNetworkServicesWasmPluginDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccNetworkServicesWasmPlugin_artifactRegistryRepositorySetup(map[string]interface{}{
+					"random_suffix":   randomSuffix,
+					"test_project_id": projectID,
+				}),
+				Check: resource.ComposeTestCheckFunc(
+					acctest.TestAccCheckNetworkServicesWasmPlugin_uploadCompiledCode(
+						t,
+						"google_artifact_registry_repository.test_repository",
+						"my-wasm-plugin",
+						"v1",
+						"test-fixtures/compiled-package/plugin.wasm",
+						"plugin.wasm",
+					),
+				),
+			},
+			{
+				Config: testAccNetworkServicesWasmPlugin_wasmPluginKmsKeyName(map[string]interface{}{
+					"random_suffix":   randomSuffix,
+					"test_project_id": projectID,
+					"kms_key_name":    kmsKey1,
+				}),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_network_services_wasm_plugin.wasm_plugin", "kms_key_name", kmsKey1),
+					resource.TestCheckResourceAttrSet("google_network_services_wasm_plugin.wasm_plugin", "kms_key_version"),
+				),
+			},
+			{
+				ResourceName:            "google_network_services_wasm_plugin.wasm_plugin",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "name", "terraform_labels"},
+			},
+			{
+				Config: testAccNetworkServicesWasmPlugin_wasmPluginKmsKeyName(map[string]interface{}{
+					"random_suffix":   randomSuffix,
+					"test_project_id": projectID,
+					"kms_key_name":    kmsKey2,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_network_services_wasm_plugin.wasm_plugin", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_network_services_wasm_plugin.wasm_plugin", "kms_key_name", kmsKey2),
+					resource.TestCheckResourceAttrSet("google_network_services_wasm_plugin.wasm_plugin", "kms_key_version"),
+				),
+			},
+			{
+				ResourceName:            "google_network_services_wasm_plugin.wasm_plugin",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "name", "terraform_labels"},
+			},
+			{
+				Config: testAccNetworkServicesWasmPlugin_wasmPluginKmsKeyNameOmitted(map[string]interface{}{
+					"random_suffix":   randomSuffix,
+					"test_project_id": projectID,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_network_services_wasm_plugin.wasm_plugin", plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_network_services_wasm_plugin.wasm_plugin", "kms_key_name", ""),
+					resource.TestCheckResourceAttr("google_network_services_wasm_plugin.wasm_plugin", "kms_key_version", ""),
+				),
+			},
+			{
+				ResourceName:            "google_network_services_wasm_plugin.wasm_plugin",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "name", "terraform_labels"},
+			},
+			{
+				Config: testAccNetworkServicesWasmPlugin_wasmPluginKmsKeyName(map[string]interface{}{
+					"random_suffix":   randomSuffix,
+					"test_project_id": projectID,
+					"kms_key_name":    kmsKey1,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_network_services_wasm_plugin.wasm_plugin", plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_network_services_wasm_plugin.wasm_plugin", "kms_key_name", kmsKey1),
+					resource.TestCheckResourceAttrSet("google_network_services_wasm_plugin.wasm_plugin", "kms_key_version"),
+				),
+			},
+			{
+				ResourceName:            "google_network_services_wasm_plugin.wasm_plugin",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "name", "terraform_labels"},
+			},
+		},
+	})
+}
+
 func testAccNetworkServicesWasmPlugin_wasmPluginBasicCreate(context map[string]interface{}) string {
 	return fmt.Sprint(testAccNetworkServicesWasmPlugin_artifactRegistryRepositorySetup(context), acctest.Nprintf(`
 resource "google_network_services_wasm_plugin" "wasm_plugin" {
@@ -489,6 +613,45 @@ resource "google_network_services_wasm_plugin" "wasm_plugin" {
     labels = {
       test_label =  "test_value"
     }
+  }
+}
+`, context))
+}
+
+func testAccNetworkServicesWasmPlugin_wasmPluginKmsKeyName(context map[string]interface{}) string {
+	return fmt.Sprint(testAccNetworkServicesWasmPlugin_artifactRegistryRepositorySetup(context), acctest.Nprintf(`
+resource "google_network_services_wasm_plugin" "wasm_plugin" {
+  name         = "tf-test-my-wasm-plugin%{random_suffix}"
+  description  = "my wasm plugin with cmek"
+  location     = "us-central1"
+  kms_key_name = "%{kms_key_name}"
+
+  main_version_id = "v1"
+
+  versions {
+    version_name       = "v1"
+    description        = "v1 version of my wasm plugin"
+    image_uri          = "projects/%{test_project_id}/locations/us-central1/repositories/tf-test-repository-standard%{random_suffix}/genericArtifacts/my-wasm-plugin:v1"
+    plugin_config_data = base64encode(file("test-fixtures/compiled-package/plugin.config"))
+  }
+}
+`, context))
+}
+
+func testAccNetworkServicesWasmPlugin_wasmPluginKmsKeyNameOmitted(context map[string]interface{}) string {
+	return fmt.Sprint(testAccNetworkServicesWasmPlugin_artifactRegistryRepositorySetup(context), acctest.Nprintf(`
+resource "google_network_services_wasm_plugin" "wasm_plugin" {
+  name        = "tf-test-my-wasm-plugin%{random_suffix}"
+  description = "my wasm plugin without cmek"
+  location    = "us-central1"
+
+  main_version_id = "v1"
+
+  versions {
+    version_name       = "v1"
+    description        = "v1 version of my wasm plugin"
+    image_uri          = "projects/%{test_project_id}/locations/us-central1/repositories/tf-test-repository-standard%{random_suffix}/genericArtifacts/my-wasm-plugin:v1"
+    plugin_config_data = base64encode(file("test-fixtures/compiled-package/plugin.config"))
   }
 }
 `, context))
