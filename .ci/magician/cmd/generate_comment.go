@@ -73,24 +73,30 @@ type ExhaustiveTransitionResult struct {
 	ExemptCode string `json:"exemptCode,omitempty"`
 }
 
-// FormatCell formats a transition result for a Markdown table cell.
+// IsMissing reports whether the transition is neither covered nor exempt.
+func (tr ExhaustiveTransitionResult) IsMissing() bool {
+	return tr.Status != "COVERED" && tr.Status != "EXEMPT"
+}
+
+// FormatCell formats a transition result for a GitHub Markdown table cell,
+// visually distinguishing action needed (MISSING) from covered and exempt.
 func (tr ExhaustiveTransitionResult) FormatCell() string {
 	switch tr.Status {
 	case "COVERED":
 		if tr.CoveredBy != "" {
 			if tr.UnsetMode != "" {
-				return fmt.Sprintf("COVERED (%s, %s)", tr.CoveredBy, tr.UnsetMode)
+				return fmt.Sprintf("✅ Covered<br><sub>%s, %s</sub>", tr.CoveredBy, tr.UnsetMode)
 			}
-			return fmt.Sprintf("COVERED (%s)", tr.CoveredBy)
+			return fmt.Sprintf("✅ Covered<br><sub>%s</sub>", tr.CoveredBy)
 		}
-		return "COVERED"
+		return "✅ Covered"
 	case "EXEMPT":
 		if tr.ExemptCode != "" {
-			return fmt.Sprintf("EXEMPT (%s)", tr.ExemptCode)
+			return fmt.Sprintf("➖ *Exempt*<br><sub><code>%s</code></sub>", tr.ExemptCode)
 		}
-		return "EXEMPT"
+		return "➖ *Exempt*"
 	default:
-		return "MISSING"
+		return "❌ **MISSING**"
 	}
 }
 
@@ -108,6 +114,19 @@ func (f *ExhaustiveFieldStatus) Kind() string {
 		return "NestedBlock"
 	}
 	return "Leaf"
+}
+
+// HasMissing reports whether any transition on the field requires action.
+func (f *ExhaustiveFieldStatus) HasMissing() bool {
+	return f.Set.IsMissing() || f.Modify.IsMissing() || f.Unset.IsMissing()
+}
+
+// StatusIcon returns ❌ if any transition on the field is missing, or ✅ otherwise.
+func (f *ExhaustiveFieldStatus) StatusIcon() string {
+	if f.HasMissing() {
+		return "❌"
+	}
+	return "✅"
 }
 
 // The output of `diff-processor detect-missing-tests --exhaustive`.
@@ -170,7 +189,7 @@ func (d diffCommentData) HasIncompleteExhaustiveTests() bool {
 			return true
 		}
 		for _, field := range info.Fields {
-			if field != nil && (field.Set.Status == "MISSING" || field.Modify.Status == "MISSING" || field.Unset.Status == "MISSING") {
+			if field != nil && field.HasMissing() {
 				return true
 			}
 		}

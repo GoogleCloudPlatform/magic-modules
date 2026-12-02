@@ -51,13 +51,15 @@ Your PR includes newly added resource fields with incomplete exhaustive lifecycl
 {{- else -}}
 All newly added resource fields have exhaustive lifecycle test coverage (`SET`, `MODIFY`, `UNSET`). See the [exhaustive acceptance testing guide](https://googlecloudplatform.github.io/magic-modules/test/exhaustive-testing/) for details.
 {{- end }}
+
+**Legend:** ✅ Covered (no action needed) · ➖ *Exempt* (no action needed) · ❌ **MISSING** (action needed)
 {{ range $resourceName, $info := .ExhaustiveMissingTests }}
 ### `{{ $resourceName }}`
 
-| Field Path | Kind | SET | MODIFY | UNSET |
-| :--- | :--- | :--- | :--- | :--- |
+| Status | Field Path | Kind | SET | MODIFY | UNSET |
+| :---: | :--- | :--- | :--- | :--- | :--- |
 {{- range $fieldPath, $field := $info.Fields }}
-| `{{ $fieldPath }}` | {{ $field.Kind }} | {{ $field.Set.FormatCell }} | {{ $field.Modify.FormatCell }} | {{ $field.Unset.FormatCell }} |
+| {{ $field.StatusIcon }} | `{{ $fieldPath }}` | {{ $field.Kind }} | {{ $field.Set.FormatCell }} | {{ $field.Modify.FormatCell }} | {{ $field.Unset.FormatCell }} |
 {{- end }}
 {{- if gt (len $info.SkippedUpdateSteps) 0 }}
 

@@ -512,14 +512,15 @@ func TestFormatDiffComment(t *testing.T) {
 				"## Exhaustive test report\n\n<details>\n<summary>❌ Click here to see exhaustive test results</summary>\n\n",
 				"Your PR includes newly added resource fields with incomplete exhaustive lifecycle test coverage",
 				"https://googlecloudplatform.github.io/magic-modules/test/exhaustive-testing/",
-				"### `google_example_resource`\n\n| Field Path | Kind | SET | MODIFY | UNSET |\n| :--- | :--- | :--- | :--- | :--- |\n",
-				"| `description` | Leaf | COVERED (TestAccExample_full (step 1)) | MISSING | COVERED (TestAccExample_full (step 2), null) |",
-				"| `nested` | NestedBlock | COVERED (TestAccExample_full (step 1)) | EXEMPT (force_new) | COVERED (TestAccExample_basic (step 1), omitted) |",
+				"**Legend:** ✅ Covered (no action needed) · ➖ *Exempt* (no action needed) · ❌ **MISSING** (action needed)",
+				"### `google_example_resource`\n\n| Status | Field Path | Kind | SET | MODIFY | UNSET |\n| :---: | :--- | :--- | :--- | :--- | :--- |\n",
+				"| ❌ | `description` | Leaf | ✅ Covered<br><sub>TestAccExample_full (step 1)</sub> | ❌ **MISSING** | ✅ Covered<br><sub>TestAccExample_full (step 2), null</sub> |",
+				"| ✅ | `nested` | NestedBlock | ✅ Covered<br><sub>TestAccExample_full (step 1)</sub> | ➖ *Exempt*<br><sub><code>force_new</code></sub> | ✅ Covered<br><sub>TestAccExample_basic (step 1), omitted</sub> |",
 				"> **Note:** Skipped step transition(s) without an in-place update plancheck (`plancheck.ResourceActionUpdate` required):\n> - `TestAccExample_full (step 1 -> 2: missing plancheck.ResourceActionUpdate on google_example_resource.default)`\n\n</details>",
 			},
 			notExpectedStrings: []string{
 				"<details open",
-				"✅",
+				"<summary>✅",
 				"All newly added resource fields have exhaustive lifecycle test coverage",
 				"## Missing test report",
 				"## Breaking Change(s) Detected",
@@ -572,12 +573,14 @@ func TestFormatDiffComment(t *testing.T) {
 			expectedStrings: []string{
 				"## Exhaustive test report\n\n<details>\n<summary>✅ Click here to see exhaustive test results</summary>\n\n",
 				"All newly added resource fields have exhaustive lifecycle test coverage",
-				"| `description` | Leaf | COVERED (TestAccExample_full (step 1)) | COVERED (TestAccExample_full (step 1 -> 2)) | COVERED (TestAccExample_full (step 2 -> 3), null) |",
-				"| `immutable_flag` | Leaf | COVERED (TestAccExample_full (step 1)) | EXEMPT (force_new) | COVERED (TestAccExample_basic (step 1), omitted) |",
+				"**Legend:** ✅ Covered (no action needed) · ➖ *Exempt* (no action needed) · ❌ **MISSING** (action needed)",
+				"| ✅ | `description` | Leaf | ✅ Covered<br><sub>TestAccExample_full (step 1)</sub> | ✅ Covered<br><sub>TestAccExample_full (step 1 -> 2)</sub> | ✅ Covered<br><sub>TestAccExample_full (step 2 -> 3), null</sub> |",
+				"| ✅ | `immutable_flag` | Leaf | ✅ Covered<br><sub>TestAccExample_full (step 1)</sub> | ➖ *Exempt*<br><sub><code>force_new</code></sub> | ✅ Covered<br><sub>TestAccExample_basic (step 1), omitted</sub> |",
 			},
 			notExpectedStrings: []string{
 				"<details open",
-				"❌",
+				"<summary>❌",
+				"| ❌ |",
 				"incomplete exhaustive lifecycle test coverage",
 			},
 		},
@@ -804,9 +807,9 @@ func TestDetectExhaustiveMissingTests(t *testing.T) {
 		info := got["google_example_resource"]
 		assert.NotNil(t, info)
 		assert.Equal(t, []string{"field_one"}, info.IncompleteFields)
-		assert.Equal(t, "COVERED (TestAccExample (step 1))", info.Fields["field_one"].Set.FormatCell())
-		assert.Equal(t, "MISSING", info.Fields["field_one"].Modify.FormatCell())
-		assert.Equal(t, "EXEMPT (required)", info.Fields["field_one"].Unset.FormatCell())
+		assert.Equal(t, "✅ Covered<br><sub>TestAccExample (step 1)</sub>", info.Fields["field_one"].Set.FormatCell())
+		assert.Equal(t, "❌ **MISSING**", info.Fields["field_one"].Modify.FormatCell())
+		assert.Equal(t, "➖ *Exempt*<br><sub><code>required</code></sub>", info.Fields["field_one"].Unset.FormatCell())
 		assert.Equal(t, []string{"TestAccExample (step 1 -> 2: missing plancheck.ResourceActionUpdate on google_example_resource.default)"}, info.SkippedUpdateSteps)
 	})
 
@@ -843,37 +846,37 @@ func TestExhaustiveTransitionResultFormatCell(t *testing.T) {
 		{
 			name: "covered with test and unset mode",
 			tr:   ExhaustiveTransitionResult{Status: "COVERED", CoveredBy: "TestAccFoo (step 2)", UnsetMode: "omitted"},
-			want: "COVERED (TestAccFoo (step 2), omitted)",
+			want: "✅ Covered<br><sub>TestAccFoo (step 2), omitted</sub>",
 		},
 		{
 			name: "covered with test only",
 			tr:   ExhaustiveTransitionResult{Status: "COVERED", CoveredBy: "TestAccFoo (step 1)"},
-			want: "COVERED (TestAccFoo (step 1))",
+			want: "✅ Covered<br><sub>TestAccFoo (step 1)</sub>",
 		},
 		{
 			name: "covered bare",
 			tr:   ExhaustiveTransitionResult{Status: "COVERED"},
-			want: "COVERED",
+			want: "✅ Covered",
 		},
 		{
 			name: "exempt with code",
 			tr:   ExhaustiveTransitionResult{Status: "EXEMPT", ExemptCode: "force_new"},
-			want: "EXEMPT (force_new)",
+			want: "➖ *Exempt*<br><sub><code>force_new</code></sub>",
 		},
 		{
 			name: "exempt bare",
 			tr:   ExhaustiveTransitionResult{Status: "EXEMPT"},
-			want: "EXEMPT",
+			want: "➖ *Exempt*",
 		},
 		{
 			name: "missing",
 			tr:   ExhaustiveTransitionResult{Status: "MISSING"},
-			want: "MISSING",
+			want: "❌ **MISSING**",
 		},
 		{
 			name: "empty defaults to missing",
 			tr:   ExhaustiveTransitionResult{},
-			want: "MISSING",
+			want: "❌ **MISSING**",
 		},
 	}
 
