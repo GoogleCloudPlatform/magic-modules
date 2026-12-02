@@ -54,6 +54,21 @@ samples:
         resource_id_vars:
           subscription_name: example-subscription
           topic_name: example-topic
+  - name: pubsub_subscription_push_pubsub_wrapper
+    primary_resource_id: example
+    steps:
+      - name: pubsub_subscription_push_pubsub_wrapper
+        resource_id_vars:
+          subscription_name: example-subscription
+          topic_name: example-topic
+      - name: pubsub_subscription_push
+        resource_id_vars:
+          subscription_name: example-subscription
+          topic_name: example-topic
+      - name: pubsub_subscription_push_pubsub_wrapper
+        resource_id_vars:
+          subscription_name: example-subscription
+          topic_name: example-topic
   - name: pubsub_subscription_pull
     primary_resource_id: example
     steps:
@@ -530,6 +545,16 @@ properties:
               Pub/Sub message attributes to `<KEY>:<VAL>` headers of the HTTP request.
             send_empty_value: true
             is_missing_in_cai: true
+      - name: pubsubWrapper
+        type: NestedObject
+        description: |
+          When set, the payload to the push endpoint is in the form of the JSON
+          representation of a [PubsubMessage](https://cloud.google.com/pubsub/docs/reference/rpc/google.pubsub.v1#pubsubmessage).
+        conflicts:
+          - push_config.0.no_wrapper
+        send_empty_value: true
+        allow_empty_object: true
+        properties: []
   - name: ackDeadlineSeconds
     type: Integer
     description: |
@@ -814,3 +839,12 @@ properties:
       resource.
     immutable: true
     ignore_read: true
+  - name: detached
+    type: Boolean
+    description: |
+      Indicates whether the subscription is detached from its topic. Detached
+      subscriptions don't receive messages from their topic and don't retain any
+      backlog. `Pull` and `StreamingPull` requests will return
+      FAILED_PRECONDITION. If the subscription is a push subscription, pushes to
+      the endpoint will not be made.
+    output: true
