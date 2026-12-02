@@ -27,8 +27,7 @@ data "google_parameter_manager_regional_template_version_render" "basic" {
 
 The following arguments are supported:
 
-* `template` - (Required) The Regional Template for obtaining the Regional Template Version.
-    This can be either the reference of the template as in `projects/{{project}}/locations/{{location}}/templates/{{template_id}}` or only the name of the template as in `{{template_id}}`.
+* `template` - (Required) ID of the Regional Template resource.
 
 * `template_version_id` - (Required) The version of the regional template to render.
 
@@ -36,7 +35,7 @@ The following arguments are supported:
 
 - - -
 
-* `location` - (Optional) Location of the Regional Template resource. It must be provided when the `template` field consists of only the name of the template.
+* `location` - (Optional) Location of the Regional Template resource. If not specified, the provider region or zone will be used.
 
 * `project` - (Optional) The project for retrieving the Regional Template Version. If not specified, the provider project will be used.
 

@@ -5,9 +5,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/http"
-	"net/url"
-	"regexp"
-	"strings"
 
 	"github.com/hashicorp/terraform-provider-google/google/registry"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
@@ -15,8 +12,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
-
-var parameterManagerRegionalTemplateReferenceRegex = regexp.MustCompile(`^projects/([^/\s]+)/locations/([^/\s]+)/templates/([^/\s]+)$`)
 
 func DataSourceParameterManagerRegionalTemplateVersionRender() *schema.Resource {
 	return &schema.Resource{
@@ -63,53 +58,7 @@ func DataSourceParameterManagerRegionalTemplateVersionRender() *schema.Resource 
 				Computed: true,
 			},
 		},
-		UseJSONNumber: true,
 	}
-}
-
-func resolveParameterManagerRegionalTemplateReference(d *schema.ResourceData, config *transport_tpg.Config) (string, string, string, error) {
-	dTemplate, ok := d.Get("template").(string)
-	if !ok {
-		return "", "", "", fmt.Errorf("wrong type for template field (%T), expected string", d.Get("template"))
-	}
-	if dTemplate == "" {
-		return "", "", "", fmt.Errorf("template field cannot be empty")
-	}
-
-	parts := parameterManagerRegionalTemplateReferenceRegex.FindStringSubmatch(dTemplate)
-	if len(parts) == 4 {
-		project := parts[1]
-		location := parts[2]
-		if dProject, ok := d.Get("project").(string); !ok {
-			return "", "", "", fmt.Errorf("wrong type for project (%T), expected string", d.Get("project"))
-		} else if dProject != "" && dProject != project {
-			return "", "", "", fmt.Errorf("project field value (%s) does not match project of regional template (%s).", dProject, project)
-		}
-		if dLocation, ok := d.Get("location").(string); !ok {
-			return "", "", "", fmt.Errorf("wrong type for location (%T), expected string", d.Get("location"))
-		} else if dLocation != "" && dLocation != location {
-			return "", "", "", fmt.Errorf("location field value (%s) does not match location of regional template (%s).", dLocation, location)
-		}
-		return project, location, parts[3], nil
-	}
-
-	if strings.ContainsAny(dTemplate, "/ \t\n\r") {
-		return "", "", "", fmt.Errorf("invalid template reference (%s), expected template_id or projects/{project}/locations/{location}/templates/{template_id}", dTemplate)
-	}
-
-	dLocation, ok := d.Get("location").(string)
-	if !ok {
-		return "", "", "", fmt.Errorf("wrong type for location (%T), expected string", d.Get("location"))
-	}
-	if dLocation == "" {
-		return "", "", "", fmt.Errorf("location must be set when providing only regional template name")
-	}
-
-	project, err := tpgresource.GetProject(d, config)
-	if err != nil {
-		return "", "", "", fmt.Errorf("error fetching project for regional template: %s", err)
-	}
-	return project, dLocation, dTemplate, nil
 }
 
 func dataSourceParameterManagerRegionalTemplateVersionRenderRead(d *schema.ResourceData, meta interface{}) error {
@@ -119,20 +68,20 @@ func dataSourceParameterManagerRegionalTemplateVersionRenderRead(d *schema.Resou
 		return err
 	}
 
-	project, location, templateID, err := resolveParameterManagerRegionalTemplateReference(d, config)
+	project, err := tpgresource.GetProject(d, config)
 	if err != nil {
-		return err
+		return fmt.Errorf("error fetching project for regional template: %s", err)
 	}
 	if err := d.Set("project", project); err != nil {
 		return fmt.Errorf("error setting project: %s", err)
 	}
+
+	location, err := tpgresource.GetLocation(d, config)
+	if err != nil {
+		return err
+	}
 	if err := d.Set("location", location); err != nil {
 		return fmt.Errorf("error setting location: %s", err)
-	}
-
-	dTemplateVersionId, ok := d.Get("template_version_id").(string)
-	if !ok {
-		return fmt.Errorf("wrong type for template version id field (%T), expected string", d.Get("template_version_id"))
 	}
 
 	dParameterVersion, ok := d.Get("parameter_version").(string)
@@ -140,23 +89,12 @@ func dataSourceParameterManagerRegionalTemplateVersionRenderRead(d *schema.Resou
 		return fmt.Errorf("wrong type for parameter version field (%T), expected string", d.Get("parameter_version"))
 	}
 
-	endpointBase, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config))
+	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}location{{"}}"}}/templates/{{"{{"}}template{{"}}"}}/versions/{{"{{"}}template_version_id{{"}}"}}:render")
 	if err != nil {
 		return err
 	}
-	if strings.Contains(endpointBase, "{{"{{"}}location{{"}}"}}") {
-		return fmt.Errorf("failed to qualify endpoint for a resource with a regionalized endpoint %s", endpointBase)
-	}
 
-	baseURL := fmt.Sprintf("%sprojects/%s/locations/%s/templates/%s/versions/%s:render",
-		endpointBase,
-		url.PathEscape(project),
-		url.PathEscape(location),
-		url.PathEscape(templateID),
-		url.PathEscape(dTemplateVersionId),
-	)
-
-	reqURL, err := transport_tpg.AddQueryParams(baseURL, map[string]string{
+	url, err = transport_tpg.AddQueryParams(url, map[string]string{
 		"parameter_version": dParameterVersion,
 	})
 	if err != nil {
@@ -173,7 +111,7 @@ func dataSourceParameterManagerRegionalTemplateVersionRenderRead(d *schema.Resou
 		Config:    config,
 		Method:    "GET",
 		Project:   billingProject,
-		RawURL:    reqURL,
+		RawURL:    url,
 		UserAgent: userAgent,
 		Headers:   headers,
 	})
