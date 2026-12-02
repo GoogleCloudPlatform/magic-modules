@@ -1,4 +1,4 @@
-// GetFeature does not currently return pointOfContact due to an upstream API issue,
+// GetFeature does not currently return pointOfContact due to an upstream API issue (b/592736737),
 // whereas ListFeatures does. Fall back to ListFeatures when pointOfContact is absent.
 if _, ok := res["pointOfContact"]; !ok {
 	config := meta.(*transport_tpg.Config)
