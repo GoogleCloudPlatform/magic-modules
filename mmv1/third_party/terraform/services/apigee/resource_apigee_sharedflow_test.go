@@ -22,8 +22,6 @@ func TestAccApigeeSharedFlow_apigeeSharedflowTestExample(t *testing.T) {
 	acctest.SkipIfVcr(t)
 	t.Parallel()
 
-	t.Logf("from t: org_id %s", envvar.GetTestOrgFromEnv(t))
-
 	context := map[string]interface{}{
 		"org_id":          envvar.GetTestOrgFromEnv(t),
 		"billing_account": envvar.GetTestBillingAccountFromEnv(t),
@@ -155,7 +153,6 @@ func testAccCheckApigeeSharedFlowDestroyProducer(t *testing.T) func(s *terraform
 			if config.BillingProject != "" {
 				billingProject = config.BillingProject
 			}
-			t.Logf("testAccCheckApigeeSharedFlowDestroyProducer, url %s", url)
 			_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 				Config:    config,
 				Method:    "GET",
