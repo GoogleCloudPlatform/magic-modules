@@ -53,13 +53,12 @@ samples:
   - name: apigee_app_group_with_attributes_test
     primary_resource_id: apigee_app_group
     exclude_basic_doc: true
-    skip_vcr: true
     external_providers: [time]
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
     steps:
       - name: apigee_app_group_with_attributes_test
-        test_env_vars:
-          org_id: ORG_ID
-          billing_account: BILLING_ACCT
 parameters:
   - name: orgId
     type: String
