@@ -1,0 +1,8 @@
+resource "google_vm_migration_source" "{{$.PrimaryResourceId}}" {
+  location  = "us-central1"
+  source_id = "{{index $.ResourceIdVars "source_id"}}"
+
+  vmware {
+    password = "updated-secret-password"
+  }
+}

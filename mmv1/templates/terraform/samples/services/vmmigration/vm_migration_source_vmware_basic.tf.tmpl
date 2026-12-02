@@ -1,0 +1,16 @@
+resource "google_vm_migration_source" "{{$.PrimaryResourceId}}" {
+  location    = "us-central1"
+  source_id   = "{{index $.ResourceIdVars "source_id"}}"
+  description = "VMware source for migration"
+  labels = {
+    env = "test"
+  }
+
+  vmware {
+    username              = "vcenter-user"
+    password              = "initial-secret-password"
+    vcenter_ip            = "192.0.2.10"
+    thumbprint            = "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD"
+    resolved_vcenter_host = "vcenter.example.com"
+  }
+}

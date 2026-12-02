@@ -1,0 +1,16 @@
+resource "google_vm_migration_source" "{{$.PrimaryResourceId}}" {
+  location    = "us-central1"
+  source_id   = "{{index $.ResourceIdVars "source_id"}}"
+  description = "Updated VMware source description"
+  labels = {
+    env = "updated"
+  }
+
+  vmware {
+    username              = "vcenter-user-updated"
+    password              = "updated-secret-password"
+    vcenter_ip            = "192.0.2.20"
+    thumbprint            = "11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44"
+    resolved_vcenter_host = "vcenter-updated.example.com"
+  }
+}
