@@ -255,6 +255,18 @@ func resourceApigeeApiUpdate(d *schema.ResourceData, meta interface{}) error {
 		return ResourceApigeeApi().Read(d, meta)
 	}
 
+	config := meta.(*transport_tpg.Config)
+	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
+	if err != nil {
+		return err
+	}
+
+	billingProject := ""
+	// err == nil indicates that the billing_project value was found
+	if bp, err := tpgresource.GetBillingProject(d, config); err == nil {
+		billingProject = bp
+	}
+
 	if apigeeApiBundleChanged(d) {
 		//For how API proxy api is implemented, just treat an update as create, when the name is same, it will create a new revision
 		return resourceApigeeApiCreate(d, meta)
@@ -262,18 +274,6 @@ func resourceApigeeApiUpdate(d *schema.ResourceData, meta interface{}) error {
 
 	// Labels-only change: patch them without importing the bundle again, which would create a new revision.
 	if d.HasChange("effective_labels") {
-		config := meta.(*transport_tpg.Config)
-		userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
-		if err != nil {
-			return err
-		}
-
-		billingProject := ""
-		// err == nil indicates that the billing_project value was found
-		if bp, err := tpgresource.GetBillingProject(d, config); err == nil {
-			billingProject = bp
-		}
-
 		if err := resourceApigeeApiUpdateLabels(d, config, billingProject, userAgent, d.Timeout(schema.TimeoutUpdate)); err != nil {
 			return err
 		}
