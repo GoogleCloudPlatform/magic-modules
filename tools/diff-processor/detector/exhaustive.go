@@ -86,7 +86,7 @@ func DetectExhaustiveTests(schemaDiff diff.SchemaDiff, resourceMap map[string]*s
 		resourceDiff := schemaDiff[resourceName]
 		fullSchema := buildFullSchema(resourceDiff)
 		updatable := hasUpdate(resourceMap[resourceName], fullSchema)
-		targetFields := getExhaustiveTargetFields(resourceName, resourceDiff, updatable, opts.IncludeChangedFields)
+		targetFields := getExhaustiveTargetFields(resourceName, resourceDiff, fullSchema, updatable, opts.IncludeChangedFields)
 		if len(targetFields) == 0 {
 			continue
 		}
@@ -166,6 +166,7 @@ func isIAMResource(resourceName string) bool {
 func getExhaustiveTargetFields(
 	resourceName string,
 	resourceDiff diff.ResourceDiff,
+	fullSchema map[string]*schema.Schema,
 	hasUpdate bool,
 	includeChangedFields bool,
 ) map[string]*ExhaustiveFieldStatus {
@@ -195,7 +196,7 @@ func getExhaustiveTargetFields(
 			FieldPath:     fieldName,
 			IsNestedBlock: isNestedBlock,
 			Set:           TransitionResult{Status: StatusMissing},
-			Modify:        initialModifyStatus(newField, hasUpdate),
+			Modify:        initialModifyStatus(fieldName, newField, fullSchema, hasUpdate),
 			Unset:         initialUnsetStatus(fieldName, newField),
 		}
 	}
@@ -571,9 +572,10 @@ func isFieldModified(prevBlock, currBlock reader.Block, fieldPath string) bool {
 
 // isModifiedInUpdateStep reports whether an in-place update step modifies
 // fieldPath. Multi-value fields require two distinct non-null values
-// (prevPresent && currPresent), whereas optional single-value enums have only
-// two distinct states (unset and their sole value) and therefore satisfy MODIFY
-// via an in-place unset -> value transition.
+// (prevPresent && currPresent), whereas optional single-value enums and empty
+// MaxItems: 1 nested blocks have only two distinct HCL states (absent and their
+// sole present value) and therefore satisfy MODIFY via an in-place
+// absent -> present transition.
 func isModifiedInUpdateStep(
 	prevBlock, currBlock reader.Block,
 	prevPresent, currPresent bool,
@@ -583,7 +585,8 @@ func isModifiedInUpdateStep(
 	if prevPresent && currPresent {
 		return isFieldModified(prevBlock, currBlock, fieldPath)
 	}
-	if !prevPresent && currPresent && isSingleValueEnum(fullSchema[fieldPath]) {
+	if !prevPresent && currPresent &&
+		(isSingleValueEnum(fullSchema[fieldPath]) || isEmptySingleItemBlock(fieldPath, fullSchema[fieldPath], fullSchema)) {
 		return isParentOrSoleChildAncestorPresent(prevBlock, fieldPath, fullSchema)
 	}
 	return false
