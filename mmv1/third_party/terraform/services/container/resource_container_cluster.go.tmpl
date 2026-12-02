@@ -4997,21 +4997,24 @@ func resourceContainerClusterUpdate(d *schema.ResourceData, meta interface{}) er
 			return err
 		}
 
-		// Only upgrade the master if the current version is lower than the desired version
-		if cur.LessThan(des) {
+		emulatedVersion := d.Get("emulated_version").(string)
+		shouldUpdateMaster, attachRollbackSafe := masterVersionUpdateAction(cur, des, emulatedVersion)
+		if shouldUpdateMaster {
 			req := &container.UpdateClusterRequest{
 				Update: &container.ClusterUpdate{
 					DesiredMasterVersion: ver,
 				},
 			}
 
-			if r, ok := d.GetOk("rollback_safe_upgrade"); ok {
-				rls := r.([]interface{})
-				if len(rls) > 0 && rls[0] != nil {
-					req.Update.DesiredRollbackSafeUpgrade = &container.RollbackSafeUpgrade{}
-					rl := rls[0].(map[string]interface{})
-					if soakDuration, ok := rl["control_plane_soak_duration"].(string); ok && soakDuration != "" {
-						req.Update.DesiredRollbackSafeUpgrade.ControlPlaneSoakDuration = soakDuration
+			if attachRollbackSafe {
+				if r, ok := d.GetOk("rollback_safe_upgrade"); ok {
+					rls := r.([]interface{})
+					if len(rls) > 0 && rls[0] != nil {
+						req.Update.DesiredRollbackSafeUpgrade = &container.RollbackSafeUpgrade{}
+						rl := rls[0].(map[string]interface{})
+						if soakDuration, ok := rl["control_plane_soak_duration"].(string); ok && soakDuration != "" {
+							req.Update.DesiredRollbackSafeUpgrade.ControlPlaneSoakDuration = soakDuration
+						}
 					}
 				}
 			}
@@ -9789,6 +9792,44 @@ func flattenAgentSandboxConfig(v *container.AgentSandboxConfig) []interface{} {
             "enabled": v.Enabled,
         },
     }
+}
+
+func getMajorMinor(v *version.Version) (int, int, bool) {
+	if v == nil {
+		return 0, 0, false
+	}
+	segs := v.Segments()
+	if len(segs) < 2 {
+		return 0, 0, false
+	}
+	return segs[0], segs[1], true
+}
+
+func isMinorUpgrade(cur, des *version.Version) bool {
+	curMaj, curMin, ok1 := getMajorMinor(cur)
+	desMaj, desMin, ok2 := getMajorMinor(des)
+	return ok1 && ok2 && (desMaj > curMaj || (desMaj == curMaj && desMin > curMin))
+}
+
+func isMinorDowngrade(cur, des *version.Version) bool {
+	curMaj, curMin, ok1 := getMajorMinor(cur)
+	desMaj, desMin, ok2 := getMajorMinor(des)
+	return ok1 && ok2 && (desMaj < curMaj || (desMaj == curMaj && desMin < curMin))
+}
+
+// masterVersionUpdateAction decides whether min_master_version should trigger a
+// GKE master version update and whether rollback_safe_upgrade should be attached.
+// Upgrades run whenever cur < des. Minor downgrades are allowed only while the
+// cluster is in a rollback-safe soak (emulatedVersion != ""), preserving
+// min_master_version floor semantics for normal clusters and same-minor bumps.
+// rollback_safe_upgrade is attached only on minor upgrades.
+func masterVersionUpdateAction(cur, des *version.Version, emulatedVersion string) (shouldUpdateMaster bool, attachRollbackSafe bool) {
+	if cur == nil || des == nil {
+		return false, false
+	}
+	isUpgrade := cur.LessThan(des)
+	isRollback := isMinorDowngrade(cur, des) && emulatedVersion != ""
+	return isUpgrade || isRollback, isUpgrade && isMinorUpgrade(cur, des)
 }
 
 func init() {

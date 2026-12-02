@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
@@ -1582,6 +1583,210 @@ func TestUnitContainerCluster_expandControlPlaneEndpointsAndManConfig(t *testing
 			}
 			if string(got) != tc.wantJSON {
 				t.Errorf("got %s, want %s", got, tc.wantJSON)
+			}
+		})
+	}
+}
+
+func TestUnitContainerCluster_masterVersionHelpers(t *testing.T) {
+	t.Parallel()
+
+	mustVer := func(s string) *version.Version {
+		t.Helper()
+		v, err := version.NewVersion(s)
+		if err != nil {
+			t.Fatalf("version.NewVersion(%q): %v", s, err)
+		}
+		return v
+	}
+
+	if maj, min, ok := getMajorMinor(nil); ok || maj != 0 || min != 0 {
+		t.Errorf("getMajorMinor(nil) = (%d, %d, %v), want (0, 0, false)", maj, min, ok)
+	}
+
+	majorMinorCases := []struct {
+		in      string
+		wantMaj int
+		wantMin int
+	}{
+		{"1.32", 1, 32},
+		{"1.33.0", 1, 33},
+		{"1.33.2-gke.1297002", 1, 33},
+		{"2.0.1-gke.100", 2, 0},
+	}
+	for _, tc := range majorMinorCases {
+		maj, min, ok := getMajorMinor(mustVer(tc.in))
+		if !ok || maj != tc.wantMaj || min != tc.wantMin {
+			t.Errorf("getMajorMinor(%q) = (%d, %d, %v), want (%d, %d, true)", tc.in, maj, min, ok, tc.wantMaj, tc.wantMin)
+		}
+	}
+
+	cmpCases := []struct {
+		name        string
+		cur         *version.Version
+		des         *version.Version
+		wantUpgrade bool
+		wantDown    bool
+	}{
+		{"minor upgrade", mustVer("1.32.4-gke.100"), mustVer("1.33.2-gke.100"), true, false},
+		{"major upgrade", mustVer("1.35.0-gke.100"), mustVer("2.0.0-gke.100"), true, false},
+		{"minor downgrade", mustVer("1.33.2-gke.100"), mustVer("1.32.4-gke.100"), false, true},
+		{"major downgrade", mustVer("2.0.0-gke.100"), mustVer("1.35.0-gke.100"), false, true},
+		{"same minor patch upgrade", mustVer("1.33.2-gke.100"), mustVer("1.33.3-gke.100"), false, false},
+		{"same minor patch downgrade", mustVer("1.33.5-gke.100"), mustVer("1.33.4-gke.100"), false, false},
+		{"2-segment minor upgrade", mustVer("1.32"), mustVer("1.33"), true, false},
+		{"2-segment minor downgrade", mustVer("1.33"), mustVer("1.32"), false, true},
+		{"nil cur", nil, mustVer("1.33.0"), false, false},
+		{"nil des", mustVer("1.33.0"), nil, false, false},
+	}
+	for _, tc := range cmpCases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := isMinorUpgrade(tc.cur, tc.des); got != tc.wantUpgrade {
+				t.Errorf("isMinorUpgrade(%v, %v) = %v, want %v", tc.cur, tc.des, got, tc.wantUpgrade)
+			}
+			if got := isMinorDowngrade(tc.cur, tc.des); got != tc.wantDown {
+				t.Errorf("isMinorDowngrade(%v, %v) = %v, want %v", tc.cur, tc.des, got, tc.wantDown)
+			}
+		})
+	}
+}
+
+func TestUnitContainerCluster_masterVersionUpdateAction(t *testing.T) {
+	t.Parallel()
+
+	mustVer := func(s string) *version.Version {
+		t.Helper()
+		v, err := version.NewVersion(s)
+		if err != nil {
+			t.Fatalf("version.NewVersion(%q): %v", s, err)
+		}
+		return v
+	}
+
+	cases := []struct {
+		name               string
+		cur                *version.Version
+		des                *version.Version
+		emulatedVersion    string
+		wantUpdate         bool
+		wantRollbackSafe   bool
+	}{
+		{
+			name:             "minor upgrade attaches rollback_safe_upgrade",
+			cur:              mustVer("1.32.4-gke.1415000"),
+			des:              mustVer("1.33.2-gke.1297002"),
+			emulatedVersion:  "",
+			wantUpdate:       true,
+			wantRollbackSafe: true,
+		},
+		{
+			name:             "patch upgrade omits rollback_safe_upgrade",
+			cur:              mustVer("1.33.2-gke.1297002"),
+			des:              mustVer("1.33.3-gke.1000000"),
+			emulatedVersion:  "",
+			wantUpdate:       true,
+			wantRollbackSafe: false,
+		},
+		{
+			name:             "gke build suffix bump omits rollback_safe_upgrade",
+			cur:              mustVer("1.33.2-gke.1000"),
+			des:              mustVer("1.33.2-gke.2000"),
+			emulatedVersion:  "",
+			wantUpdate:       true,
+			wantRollbackSafe: false,
+		},
+		{
+			name:             "patch upgrade during soak omits rollback_safe_upgrade",
+			cur:              mustVer("1.33.2-gke.1297002"),
+			des:              mustVer("1.33.3-gke.1000000"),
+			emulatedVersion:  "1.32",
+			wantUpdate:       true,
+			wantRollbackSafe: false,
+		},
+		{
+			name:             "same-minor floor bump during soak stays no-op",
+			cur:              mustVer("1.33.5-gke.1000000"),
+			des:              mustVer("1.33.4-gke.1000000"),
+			emulatedVersion:  "1.32",
+			wantUpdate:       false,
+			wantRollbackSafe: false,
+		},
+		{
+			name:             "minor downgrade during soak triggers rollback without rollback_safe_upgrade",
+			cur:              mustVer("1.33.2-gke.1297002"),
+			des:              mustVer("1.32.4-gke.1415000"),
+			emulatedVersion:  "1.32",
+			wantUpdate:       true,
+			wantRollbackSafe: false,
+		},
+		{
+			name:             "older minor downgrade during soak forwards to API for validation",
+			cur:              mustVer("1.33.2-gke.1297002"),
+			des:              mustVer("1.31.4-gke.1000000"),
+			emulatedVersion:  "1.32",
+			wantUpdate:       true,
+			wantRollbackSafe: false,
+		},
+		{
+			name:             "non-soaking minor downgrade preserves floor no-op",
+			cur:              mustVer("1.33.2-gke.1297002"),
+			des:              mustVer("1.32.4-gke.1415000"),
+			emulatedVersion:  "",
+			wantUpdate:       false,
+			wantRollbackSafe: false,
+		},
+		{
+			name:             "non-soaking patch downgrade preserves floor no-op",
+			cur:              mustVer("1.33.5-gke.1000000"),
+			des:              mustVer("1.33.2-gke.1000000"),
+			emulatedVersion:  "",
+			wantUpdate:       false,
+			wantRollbackSafe: false,
+		},
+		{
+			name:             "equal versions stays no-op",
+			cur:              mustVer("1.33.2-gke.1297002"),
+			des:              mustVer("1.33.2-gke.1297002"),
+			emulatedVersion:  "1.32",
+			wantUpdate:       false,
+			wantRollbackSafe: false,
+		},
+		{
+			name:             "2-segment minor upgrade attaches rollback_safe_upgrade",
+			cur:              mustVer("1.32"),
+			des:              mustVer("1.33"),
+			emulatedVersion:  "",
+			wantUpdate:       true,
+			wantRollbackSafe: true,
+		},
+		{
+			name:             "2-segment rollback during soak triggers update",
+			cur:              mustVer("1.33"),
+			des:              mustVer("1.32"),
+			emulatedVersion:  "1.32",
+			wantUpdate:       true,
+			wantRollbackSafe: false,
+		},
+		{
+			name:             "nil versions stay no-op",
+			cur:              nil,
+			des:              mustVer("1.33.0"),
+			emulatedVersion:  "1.32",
+			wantUpdate:       false,
+			wantRollbackSafe: false,
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			gotUpdate, gotRollbackSafe := masterVersionUpdateAction(tc.cur, tc.des, tc.emulatedVersion)
+			if gotUpdate != tc.wantUpdate || gotRollbackSafe != tc.wantRollbackSafe {
+				t.Errorf("masterVersionUpdateAction(%v, %v, %q) = (%v, %v), want (%v, %v)",
+					tc.cur, tc.des, tc.emulatedVersion, gotUpdate, gotRollbackSafe, tc.wantUpdate, tc.wantRollbackSafe)
 			}
 		})
 	}

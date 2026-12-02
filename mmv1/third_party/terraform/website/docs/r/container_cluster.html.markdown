@@ -95,14 +95,14 @@ resource "google_container_cluster" "primary" {
 
 ## Example Usage - Rollback-safe (Two-Step) Upgrades
 
-To perform a rollback-safe (two-step) control plane upgrade, you first specify a soak duration in the `rollback_safe_upgrade` block when changing the `min_master_version`. This upgrades the master but keeps the control plane emulating the older version.
+To perform a rollback-safe (two-step) control plane upgrade, you first specify a soak duration in the `rollback_safe_upgrade` block when upgrading `min_master_version` to a new minor version (1.33.0 or later). This upgrades the control plane binaries while keeping the control plane emulating the previous minor version.
 
 ```hcl
 resource "google_container_cluster" "primary" {
   name               = "my-gke-cluster"
   location           = "us-central1"
   initial_node_count = 1
-  min_master_version = "1.32.4-gke.200" # Upgrading to the 1.32 minor track
+  min_master_version = "1.33.2-gke.1297002" # Upgrading to the 1.33 minor track
 
   # Phase 1: Explicitly opt-in to a rollback-safe upgrade
   rollback_safe_upgrade {
@@ -118,18 +118,29 @@ resource "google_container_cluster" "primary" {
   name               = "my-gke-cluster"
   location           = "us-central1"
   initial_node_count = 1
-  min_master_version = "1.32.4-gke.200"
+  min_master_version = "1.33.2-gke.1297002"
 
   rollback_safe_upgrade {
     control_plane_soak_duration = "604800s"
   }
 
-  # Phase 2: Complete the upgrade (updates emulated_version to 1.32)
-  desired_emulated_version = "1.32"
+  # Phase 2: Complete the upgrade (updates emulated_version to 1.33)
+  desired_emulated_version = "1.33"
 }
 ```
 
-~> **Note:** If you omit the `control_plane_soak_duration` field completely, GKE bypasses the two-step feature and performs a standard one-step upgrade. You must specify a duration between 6 hours and 7 days.
+If you need to roll back during the soak period (while `emulated_version` is set), lower `min_master_version` back to the exact previous control plane version and remove `rollback_safe_upgrade`.
+
+```hcl
+resource "google_container_cluster" "primary" {
+  name               = "my-gke-cluster"
+  location           = "us-central1"
+  initial_node_count = 1
+  min_master_version = "1.32.4-gke.1415000" # Exact previous version
+}
+```
+
+~> **Note:** `rollback_safe_upgrade` is only applied on minor version upgrades. If you omit `control_plane_soak_duration`, GKE bypasses the two-step feature and performs a standard one-step upgrade. You must specify a duration between 6 hours and 7 days (or up to 30 days for allowlisted organizations).
 
 ## Example Usage - GKE Cluster with KCP_HPA Logging
 
