@@ -1,11 +1,10 @@
 package networkservices_test
-{{- if ne $.TargetVersionName "ga" }}
 
 import (
 	"fmt"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/networkservices"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/networkservices"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -14,30 +13,41 @@ import (
 func TestAccNetworkServicesTlsRoute_update(t *testing.T) {
 	t.Parallel()
 
-  tlsServiceName := fmt.Sprintf("tf-test-tls-service-%s", acctest.RandString(t, 10))
-  tlsHealthCheckName := fmt.Sprintf("tf-test-tls-healthcheck-%s", acctest.RandString(t, 10))
+	tlsServiceName := fmt.Sprintf("tf-test-tls-service-%s", acctest.RandString(t, 10))
+	tlsHealthCheckName := fmt.Sprintf("tf-test-tls-healthcheck-%s", acctest.RandString(t, 10))
 	tlsRouteName := fmt.Sprintf("tf-test-tls-route-%s", acctest.RandString(t, 10))
 
 	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:     func() { acctest.AccTestPreCheck(t) },
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy: testAccCheckNetworkServicesTlsRouteDestroyProducer(t),
+		CheckDestroy:             testAccCheckNetworkServicesTlsRouteDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-        Config: testAccNetworkServicesTlsRoute_basic(tlsServiceName, tlsHealthCheckName, tlsRouteName),
+				Config: testAccNetworkServicesTlsRoute_basic(tlsServiceName, tlsHealthCheckName, tlsRouteName),
 			},
 			{
-				ResourceName:      "google_network_services_tls_route.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_network_services_tls_route.foobar",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 			{
 				Config: testAccNetworkServicesTlsRoute_update(tlsServiceName, tlsHealthCheckName, tlsRouteName),
 			},
 			{
-				ResourceName:      "google_network_services_tls_route.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_network_services_tls_route.foobar",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+			{
+				Config: testAccNetworkServicesTlsRoute_update2(tlsServiceName, tlsHealthCheckName, tlsRouteName),
+			},
+			{
+				ResourceName:            "google_network_services_tls_route.foobar",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 		},
 	})
@@ -97,6 +107,9 @@ func testAccNetworkServicesTlsRoute_update(tlsServiceName string, tlsHealthCheck
   resource "google_network_services_tls_route" "foobar" {
     name                   = "%s"
     description             = "update description"
+    labels = {
+      foo = "bar"
+    }
     rules                   {
       matches {
         sni_host = ["example.com"]
@@ -107,10 +120,49 @@ func testAccNetworkServicesTlsRoute_update(tlsServiceName string, tlsHealthCheck
           service_name = google_compute_backend_service.foo.id
           weight = 1
         }
+        idle_timeout = "60s"
       }
     }
   }
 `, tlsServiceName, tlsHealthCheckName, tlsRouteName)
 }
 
-{{ end }}
+func testAccNetworkServicesTlsRoute_update2(tlsServiceName string, tlsHealthCheckName string, tlsRouteName string) string {
+	return fmt.Sprintf(`
+  resource "google_compute_backend_service" "foo" {
+    name          = "%s"
+    load_balancing_scheme = "INTERNAL_SELF_MANAGED"
+    health_checks         = [google_compute_health_check.bar.id]
+  }
+
+  resource "google_compute_health_check" "bar" {
+    name = "%s"
+
+    https_health_check {
+      port = 443
+    }
+  }
+
+  resource "google_network_services_tls_route" "foobar" {
+    name                   = "%s"
+    description             = "update description 2"
+    labels = {
+      foo = "baz"
+      env = "test"
+    }
+    rules                   {
+      matches {
+        sni_host = ["example.com"]
+        alpn = ["http/1.1"]
+      }
+      action {
+        destinations {
+          service_name = google_compute_backend_service.foo.id
+          weight = 1
+        }
+        idle_timeout = "120s"
+      }
+    }
+  }
+`, tlsServiceName, tlsHealthCheckName, tlsRouteName)
+}
