@@ -59,6 +59,14 @@ samples:
       billing_account: BILLING_ACCT
     steps:
       - name: apigee_app_group_with_attributes_test
+        vars:
+          email: test@example.com
+      - name: apigee_app_group_with_attributes_test
+        vars:
+          email: updated@example.com
+      - name: apigee_app_group_with_attributes_test
+        vars:
+          email: null
 parameters:
   - name: orgId
     type: String
@@ -129,3 +137,7 @@ properties:
     description: |
       Modified time as milliseconds since epoch.
     output: true
+  - name: email
+    type: String
+    description: |
+      Email of the AppGroup.
