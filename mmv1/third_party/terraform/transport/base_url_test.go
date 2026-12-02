@@ -261,16 +261,14 @@ func TestVersionedUrl(t *testing.T) {
 			want: "https://compute.mtls.fakedomain.test/compute/v1/",
 		},
 		{
-			name:    "CustomEndpoint overrides VersionedUrl as fallback",
+			name:    "CustomEndpoint does not override VersionedUrl",
 			product: computeProduct,
 			config: &transport_tpg.Config{
 				CustomEndpoints: map[string]string{
-					computeProduct.CustomEndpointField: "https://sandbox.compute.google.com/v1/",
+					computeProduct.CustomEndpointField: "https://sandbox.compute.google.com/beta/",
 				},
-				UniverseDomain: "fakedomain.test",
-				IsMtls:         true,
 			},
-			want: "https://sandbox.compute.google.com/v1/",
+			want: computeProduct.VersionedUrl,
 		},
 		{
 			name:    "VersionedCustomEndpoint overrides VersionedUrl",
@@ -285,7 +283,7 @@ func TestVersionedUrl(t *testing.T) {
 			want: "https://sandbox-ibv.compute.google.com/v1/",
 		},
 		{
-			name:    "VersionedCustomEndpoint takes precedence over CustomEndpoint",
+			name:    "VersionedCustomEndpoint used when both custom endpoints are set",
 			product: computeProduct,
 			config: &transport_tpg.Config{
 				CustomEndpoints: map[string]string{

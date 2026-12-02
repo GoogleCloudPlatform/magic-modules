@@ -1979,13 +1979,13 @@ func TestProvider_ProviderConfigure_versionedCustomEndpoint(t *testing.T) {
 			WantBaseUrl:   "https://sandbox.compute.google.com/compute/beta/",
 			WantVersioned: "https://sandbox.compute.google.com/compute/v1/",
 		},
-		"custom endpoint acts as fallback when versioned custom endpoint is unset": {
+		"custom endpoint does not affect versioned url": {
 			ConfigValues: map[string]interface{}{
 				"credentials":             transport_tpg.TestFakeCredentialsPath,
-				"compute_custom_endpoint": "https://sandbox.compute.google.com/compute/v1/",
+				"compute_custom_endpoint": "https://sandbox.compute.google.com/compute/beta/",
 			},
-			WantBaseUrl:   "https://sandbox.compute.google.com/compute/v1/",
-			WantVersioned: "https://sandbox.compute.google.com/compute/v1/",
+			WantBaseUrl:   "https://sandbox.compute.google.com/compute/beta/",
+			WantVersioned: computeProduct.VersionedUrl,
 		},
 	}
 
