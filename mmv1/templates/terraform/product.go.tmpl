@@ -26,6 +26,9 @@ import (
 var Product = registry.Product{
     Name: "{{ lower $.Name }}",
     BaseUrl: "{{ $.Version.BaseUrl }}",
+    {{- if $.VersionedUrl }}
+    VersionedUrl: "{{ $.VersionedUrl }}",
+    {{- end }}
     {{- if $.Version.RepUrl }}
     RepUrl: "{{ $.Version.RepUrl }}",
     RepByDefault: {{ $.RepByDefault }},

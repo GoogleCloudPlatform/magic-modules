@@ -22,6 +22,8 @@ type Product struct {
 	Name string
 	// BaseUrl is the base URL for API requests. It may contain Magic Modules templating directives.
 	BaseUrl string
+	// VersionedUrl is the base URL for interface-based versioning (IBV) API requests.
+	VersionedUrl string
 	// RepUrl is the base URL for regional API requests. It may contain Magic Modules templating directives.
 	RepUrl string
 	// RepByDefault is if this product should default to REP endpoints if available.
