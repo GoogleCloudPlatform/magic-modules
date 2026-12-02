@@ -308,6 +308,92 @@ iam_policy:
   min_version: beta
 ```
 
+## Data sources
+
+### `datasource_experimental`
+
+Generates a data source that reads one existing resource. The data source has the same name as
+the resource, for example `google_compute_backend_bucket`. This feature is experimental and
+[supports only some data sources](#datasource-limitations). For other data sources,
+[add a handwritten data source]({{< ref "/develop/add-handwritten-datasource" >}}) instead.
+
+Can contain two attributes:
+
+- `generate`: If true, generates the data source and its documentation. Default: `false`
+- `exclude_test`: If true, doesn't generate an acceptance test for the data source. Set this only
+  for data sources that [the generated test doesn't support](#datasource-test-limitations), and
+  cover them with a handwritten test instead. Default: `false`
+
+Example:
+
+```yaml
+datasource_experimental:
+  generate: true
+```
+
+#### Generation limitations {#datasource-limitations}
+
+Generation has the following limitations. If a data source needs something that generation
+doesn't support, write a handwritten data source instead.
+
+- **It only supports singular data sources for MMv1 resources.** The data source reads one
+  resource that's generated from MMv1 YAML, so it doesn't support handwritten resources or
+  resources with `exclude_resource: true`. It always has the same name as the resource. Plural
+  data sources (such as `google_compute_zones`) and data sources that aren't backed by a resource
+  (such as `google_client_config`) need to be handwritten. IAM policy data sources are generated
+  through [`iam_policy`](#iam_policy).
+- **It only supports the arguments in `id_format`.** The fields in the resource's `id_format`
+  (which defaults to the [`self_link`](#self_link)) are the only arguments. `project`, `region`
+  and `zone` are always optional and default to the provider configuration, and the other fields
+  are always required. For example, a `location` can't default to `global` or to the provider's
+  region, and the resource can't be looked up by a display name or filter. If `id_format` leaves
+  out a field that's in the URL, such as `project`, the data source doesn't have that argument.
+- **It only supports identifiers in the form that `id_format` uses.** Arguments are substituted
+  into the URL as given, so the data source doesn't accept a full resource path or self link
+  where `id_format` expects a short name.
+- **It doesn't support custom read behavior.** The data source reads the resource with the
+  resource's read code, including its custom code (such as decoders and `post_read`), and has no
+  custom code of its own. It can't make extra API calls, rewrite its ID, clear or set fields after
+  reading (for example, clearing `deletion_protection`), or return anything other than an error
+  when the resource doesn't exist.
+- **It always uses the resource's schema and versions.** The data source has every resource
+  field, so you can't remove or rename fields. It's available at the same versions as the
+  resource, so a GA resource can't have a beta-only data source, for example.
+- **It uses the resource's field descriptions.** Argument descriptions in the generated page come
+  from the resource YAML, including wording that only applies to the resource, such as a default
+  value that the data source doesn't apply or an input format that it doesn't accept. Reword the
+  field's `description` so that it's accurate for both, or write a handwritten data source.
+- **It only generates a standard documentation page.** The page has one example, which is built
+  from the resource's first sample and references that sample's resource without including it.
+  If the resource has no samples, the example is empty. The page links to the resource's page
+  instead of listing attributes. It doesn't include the resource's [`docs`](#docs) note or
+  warning, and it doesn't support notes of its own.
+
+#### Generated test limitations {#datasource-test-limitations}
+
+The generated test creates the resource from the first sample that generates tests at the version
+being generated (one without `exclude_test`), using that sample's first step. It then checks that
+the data source's state matches the resource's. For data sources that it doesn't support, set
+`exclude_test: true` and cover the data source with a handwritten test
+(`data_source_<resource>_test.go` in `mmv1/third_party/terraform/services/<product>/`). Don't use
+`exclude_test: true` to leave a data source untested. If there's no handwritten test, add one.
+
+- **It requires a sample that generates tests.** Without one, the generated test file has no
+  tests.
+- **It doesn't support `skip_test` or `skip_vcr`.** The test runs even if the sample sets them.
+- **It doesn't support beta-only samples.** The generated `data` block doesn't set
+  `provider = google-beta`, which samples with `min_version: beta` need.
+- **It only supports helpers from the `acctest`, `envvar` and `tpgresource` packages.** If the
+  sample's `test_vars_overrides` call a helper from another package, such as
+  `servicenetworking.BootstrapSharedServiceNetworkingConnection`, the test doesn't compile.
+- **It requires the data source's state to match the resource's.** The test fails if a compared
+  field differs, for example when the data source reads a reference as a full URL but the
+  resource stores a relative path.
+- **It only compares some fields, from one sample.** It doesn't compare fields that are only URL
+  parameters, reference (`ResourceRef`) fields, or fields that the resource's import test ignores
+  (such as `ignore_read` fields and the step's `ignore_read_extra`). Keep the handwritten test if
+  it checks more.
+
 ## Resource behavior
 
 ### `custom_code`
