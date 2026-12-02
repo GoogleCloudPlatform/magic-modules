@@ -166,6 +166,8 @@ samples:
           workstation_config_name: workstation-config
   - name: workstation_config_hyperdisk
     primary_resource_id: default
+    # Step 1 starts unset to verify default omission; Step 2 renders public docs with provisioned values.
+    exclude_basic_doc: true
     steps:
       - name: workstation_config_hyperdisk
         resource_id_vars:
@@ -174,6 +176,46 @@ samples:
           key_short_name: keyname
           value_short_name: valuename
           org_id: '0123456789'
+        vars:
+          provisioned_iops: null
+          provisioned_throughput: null
+        test_vars_overrides:
+          org_id: envvar.GetTestOrgFromEnv(t)
+      - name: workstation_config_hyperdisk
+        include_step_doc: true
+        resource_id_vars:
+          workstation_cluster_name: workstation-cluster
+          workstation_config_name: workstation-config
+          key_short_name: keyname
+          value_short_name: valuename
+          org_id: '0123456789'
+        vars:
+          provisioned_iops: '3000'
+          provisioned_throughput: '140'
+        test_vars_overrides:
+          org_id: envvar.GetTestOrgFromEnv(t)
+      - name: workstation_config_hyperdisk
+        resource_id_vars:
+          workstation_cluster_name: workstation-cluster
+          workstation_config_name: workstation-config
+          key_short_name: keyname
+          value_short_name: valuename
+          org_id: '0123456789'
+        vars:
+          provisioned_iops: '4000'
+          provisioned_throughput: '200'
+        test_vars_overrides:
+          org_id: envvar.GetTestOrgFromEnv(t)
+      - name: workstation_config_hyperdisk
+        resource_id_vars:
+          workstation_cluster_name: workstation-cluster
+          workstation_config_name: workstation-config
+          key_short_name: keyname
+          value_short_name: valuename
+          org_id: '0123456789'
+        vars:
+          provisioned_iops: null
+          provisioned_throughput: null
         test_vars_overrides:
           org_id: envvar.GetTestOrgFromEnv(t)
   - name: workstation_config_encryption_key
