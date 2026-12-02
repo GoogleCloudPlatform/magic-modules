@@ -116,4 +116,51 @@ func TestDetectMissingTestsCmdRun(t *testing.T) {
 			t.Errorf("expected 0 incomplete fields when covered_resource is NoUpdate (SET + omission UNSET both covered in testdata), got %+v", got)
 		}
 	})
+
+	t.Run("exhaustive-include-covered-via-resource-map", func(t *testing.T) {
+		dummyCRUD := func(d *schema.ResourceData, meta interface{}) error { return nil }
+		var buf bytes.Buffer
+		o := &detectMissingTestsOptions{
+			computeSchemaDiff: func() diff.SchemaDiff { return sd },
+			resourceMap: func() map[string]*schema.Resource {
+				return map[string]*schema.Resource{
+					"covered_resource": {
+						Create: dummyCRUD,
+						Read:   dummyCRUD,
+						Delete: dummyCRUD,
+					},
+				}
+			},
+			stdout:         &buf,
+			exhaustive:     true,
+			includeCovered: true,
+			format:         "json",
+		}
+		if err := o.run([]string{"../../test-reader/reader/testdata"}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		var got map[string]*detector.ExhaustiveMissingTestInfo
+		if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
+			t.Fatalf("unmarshal error: %v", err)
+		}
+		info, ok := got["covered_resource"]
+		if !ok {
+			t.Fatalf("expected covered_resource in output when includeCovered is true, got %+v", got)
+		}
+		if len(info.IncompleteFields) != 0 {
+			t.Errorf("expected 0 incomplete fields, got %v", info.IncompleteFields)
+		}
+		if info.SuggestedTestNote != "" {
+			t.Errorf("expected empty SuggestedTestNote for passing resource, got %q", info.SuggestedTestNote)
+		}
+		if info.Fields["field_one"].Set.Status != detector.StatusCovered {
+			t.Errorf("expected field_one SET to be COVERED, got %+v", info.Fields["field_one"].Set)
+		}
+		if info.Fields["field_one"].Modify.Status != detector.StatusExempt {
+			t.Errorf("expected field_one MODIFY to be EXEMPT, got %+v", info.Fields["field_one"].Modify)
+		}
+		if info.Fields["field_one"].Unset.Status != detector.StatusCovered {
+			t.Errorf("expected field_one UNSET to be COVERED, got %+v", info.Fields["field_one"].Unset)
+		}
+	})
 }
