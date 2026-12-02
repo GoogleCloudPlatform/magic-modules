@@ -149,6 +149,7 @@ properties:
   - name: bindingEvaluationSummary
     type: NestedObject
     output: true
+    allow_empty_object: true
     description: |
       A summary of the last run of the job that applies the policy to matching resources within the binding's scope.
     properties:

@@ -164,6 +164,7 @@ properties:
   - name: policyEvaluationSummary
     type: NestedObject
     output: true
+    allow_empty_object: true
     description: |
       A summary of the last run of the job that applies the policy to matching resources.
     properties:
@@ -188,6 +189,7 @@ properties:
   - name: bindingSummary
     type: NestedObject
     output: true
+    allow_empty_object: true
     description: |
       A summary of the scopes that the policy is applied to through bindings.
     properties:
