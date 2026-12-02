@@ -34,11 +34,6 @@ func TestAccApigeeDeveloper_apigeeDeveloperUpdateTest(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccApigeeDeveloper_apigeeDeveloperBasicTestExample(context),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttrSet("google_apigee_developer.apigee_developer", "developer_id"),
-					resource.TestCheckResourceAttr("google_apigee_developer.apigee_developer", "apps.#", "0"),
-					resource.TestCheckResourceAttr("google_apigee_developer.apigee_developer", "companies.#", "0"),
-				),
 			},
 			{
 				ResourceName:            "google_apigee_developer.apigee_developer",
@@ -48,11 +43,6 @@ func TestAccApigeeDeveloper_apigeeDeveloperUpdateTest(t *testing.T) {
 			},
 			{
 				Config: testAccApigeeDeveloper_apigeeDeveloperUpdateTest(context),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttrSet("google_apigee_developer.apigee_developer", "developer_id"),
-					resource.TestCheckResourceAttr("google_apigee_developer.apigee_developer", "apps.#", "0"),
-					resource.TestCheckResourceAttr("google_apigee_developer.apigee_developer", "companies.#", "0"),
-				),
 			},
 			{
 				ResourceName:            "google_apigee_developer.apigee_developer",

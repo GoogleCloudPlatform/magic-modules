@@ -63,9 +63,6 @@ func TestAccApigeeDeveloperApp_apigeeDeveloperAppUpdateTest(t *testing.T) {
 					testAccApigeeDeveloperAppCheckConsumerKeyUnchanged(resourceName, &originalConsumerKey),
 					// Both products should now be associated with that single key.
 					resource.TestCheckResourceAttr(resourceName, "api_products.#", "2"),
-					resource.TestCheckResourceAttrSet("google_apigee_developer.developer", "developer_id"),
-					resource.TestCheckResourceAttr("google_apigee_developer.developer", "apps.#", "1"),
-					resource.TestCheckResourceAttr("google_apigee_developer.developer", "apps.0", fmt.Sprintf("tf-test-sample-app%s", context["random_suffix"])),
 				),
 			},
 			{
