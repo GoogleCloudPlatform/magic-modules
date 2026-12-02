@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/bigqueryreservation"
 )
@@ -43,8 +44,6 @@ func TestAccBigqueryReservation_withDisasterRecovery_update(t *testing.T) {
 	})
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
-
 func TestAccBigqueryReservation_withScalingMode_update(t *testing.T) {
 	t.Parallel()
 
@@ -54,7 +53,7 @@ func TestAccBigqueryReservation_withScalingMode_update(t *testing.T) {
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBigqueryReservation_withScalingMode_basic(context),
@@ -66,6 +65,24 @@ func TestAccBigqueryReservation_withScalingMode_update(t *testing.T) {
 			},
 			{
 				Config: testAccBigqueryReservation_withScalingMode_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bigquery_reservation.reservation", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_bigquery_reservation.reservation",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccBigqueryReservation_withScalingMode_unset(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bigquery_reservation.reservation", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:      "google_bigquery_reservation.reservation",
@@ -75,8 +92,6 @@ func TestAccBigqueryReservation_withScalingMode_update(t *testing.T) {
 		},
 	})
 }
-
-{{ end }}
 
 func TestAccBigqueryReservation_labels_update(t *testing.T) {
 	t.Parallel()
@@ -320,12 +335,9 @@ resource "google_bigquery_reservation" "reservation" {
 `, context)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
-
 func testAccBigqueryReservation_withScalingMode_basic(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_bigquery_reservation" "reservation" {
-  provider       = google-beta
   name           = "tf-test-reservation-%{random_suffix}"
   location       = "us-west2"
 
@@ -344,7 +356,6 @@ resource "google_bigquery_reservation" "reservation" {
 func testAccBigqueryReservation_withScalingMode_update(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_bigquery_reservation" "reservation" {
-  provider       = google-beta
   name           = "tf-test-reservation-%{random_suffix}"
   location       = "us-west2"
 
@@ -360,4 +371,18 @@ resource "google_bigquery_reservation" "reservation" {
 `, context)
 }
 
-{{ end }}
+func testAccBigqueryReservation_withScalingMode_unset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_bigquery_reservation" "reservation" {
+  name           = "tf-test-reservation-%{random_suffix}"
+  location       = "us-west2"
+
+  // Set to 0 for testing purposes
+  // In reality this would be larger than zero
+  slot_capacity     = 0
+  edition           = "ENTERPRISE_PLUS"
+  ignore_idle_slots = false
+  concurrency       = 0
+}
+`, context)
+}
