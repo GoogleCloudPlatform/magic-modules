@@ -1,0 +1,21 @@
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+// Suppress backoff diffs when task_retry_disabled is true, because the Managed
+// Kafka Connect API ignores and does not persist minimum_backoff or
+// maximum_backoff when task retry is disabled.
+func managedKafkaConnectorTaskRestartPolicyBackoffDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
+	if d == nil || old != "" {
+		return false
+	}
+	if d.GetRawConfig().IsNull() {
+		_, n := d.GetChange("task_restart_policy.0.task_retry_disabled")
+		disabled, ok := n.(bool)
+		return ok && disabled
+	}
+	v, diags := d.GetRawConfigAt(cty.GetAttrPath("task_restart_policy").IndexInt(0).GetAttr("task_retry_disabled"))
+	if len(diags) > 0 {
+		return false
+	}
+	v, _ = v.Unmark()
+	return !v.IsNull() && v.IsKnown() && v.Type() == cty.Bool && v.True()
+}
+{{- end }}
