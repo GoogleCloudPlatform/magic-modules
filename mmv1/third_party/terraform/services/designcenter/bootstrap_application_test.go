@@ -16,6 +16,7 @@ const (
 	bootstrapDesignCenterDeployerAccountID        = "tf-bootstrap-dc-deployer"
 	bootstrapDesignCenterConnectedAppTemplateID   = "tf-bootstrap-connected-app-template"
 	bootstrapDesignCenterConnectedAppConnectionID = "tf-bootstrap-connection"
+	bootstrapDesignCenterSharedAppTemplateID      = "tf-bootstrap-shared-app-template"
 	bootstrapDesignCenterServiceAccountUserRole   = "roles/iam.serviceAccountUser"
 	// There is no operation to wait on for an IAM grant, so wait this long
 	// after granting the Design Center service agent a role.
@@ -210,4 +211,103 @@ func bootstrapDesignCenterConnectedAppTemplateName(t *testing.T) string {
 	BootstrapDesignCenterConnectedApplicationTemplateRevisionURI(t)
 	_, space := bootstrapDesignCenterSpaceName(t)
 	return space + "/applicationTemplates/" + bootstrapDesignCenterConnectedAppTemplateID
+}
+
+// BootstrapDesignCenterApplicationCatalog ensures the shared Catalog exists in
+// the bootstrapped Space, cleans up any leftover Share from interrupted test
+// runs (only one Share is allowed per Catalog), and returns its catalog_id.
+func BootstrapDesignCenterApplicationCatalog(t *testing.T) string {
+	t.Helper()
+
+	project, space := bootstrapDesignCenterSpaceName(t)
+	catalogID := BootstrapDesignCenterCatalog(t)
+	catalog := space + "/catalogs/" + catalogID
+	return bootstrapDesignCenterOnce(t, catalog+"/application-shares-cleanup", catalogID, func(config *transport_tpg.Config) string {
+		cleanupDesignCenterResources(t, config, project, catalog+"/shares", false)
+		return catalogID
+	})
+}
+
+// BootstrapDesignCenterSharedSourceAppTemplateRevision1URI ensures a dedicated
+// ApplicationTemplate has committed revisions r-1 and r-2 and returns the full
+// URI of r-1.
+func BootstrapDesignCenterSharedSourceAppTemplateRevision1URI(t *testing.T) string {
+	t.Helper()
+
+	return bootstrapDesignCenterSharedSourceAppTemplate(t) + "/revisions/r-1"
+}
+
+// BootstrapDesignCenterSharedSourceAppTemplateRevision2URI ensures a dedicated
+// ApplicationTemplate has committed revisions r-1 and r-2 and returns the full
+// URI of r-2.
+func BootstrapDesignCenterSharedSourceAppTemplateRevision2URI(t *testing.T) string {
+	t.Helper()
+
+	return bootstrapDesignCenterSharedSourceAppTemplate(t) + "/revisions/r-2"
+}
+
+// bootstrapDesignCenterSharedSourceAppTemplate ensures a dedicated
+// ApplicationTemplate with two distinct committed revisions (r-1 and r-2,
+// differing in component parameters) exists in the bootstrapped Space and
+// returns the template's full resource name.
+func bootstrapDesignCenterSharedSourceAppTemplate(t *testing.T) string {
+	t.Helper()
+
+	project, space := bootstrapDesignCenterSpaceName(t)
+	appTemplate := space + "/applicationTemplates/" + bootstrapDesignCenterSharedAppTemplateID
+	rev1 := appTemplate + "/revisions/r-1"
+	rev2 := appTemplate + "/revisions/r-2"
+	return bootstrapDesignCenterOnce(t, rev2, appTemplate, func(config *transport_tpg.Config) string {
+		if _, err := designCenterBootstrapRequest(config, project, "GET", bootstrapDesignCenterBaseURL+rev2, nil); err == nil {
+			return appTemplate
+		} else if !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+			t.Fatalf("Bootstrapping failed. Error getting Design Center application template revision %s: %s", rev2, err)
+		}
+
+		ensureDesignCenterResource(t, config, project, appTemplate, "applicationTemplateId", false, map[string]interface{}{
+			"displayName": "Bootstrap Shared Source Application Template",
+			"description": "Bootstrapped for Terraform acceptance tests",
+		})
+		component := appTemplate + "/components/" + bootstrapDesignCenterComponentID
+		ensureDesignCenterResource(t, config, project, component, "componentId", false, map[string]interface{}{
+			"displayName":               "Bootstrap Shared Source Component",
+			"sharedTemplateRevisionUri": bootstrapDesignCenterCloudRunTemplateURI,
+			"parameters": []map[string]interface{}{
+				{
+					"key":   "service_name",
+					"value": "rev1-service",
+				},
+			},
+		})
+
+		if _, err := designCenterBootstrapRequest(config, project, "GET", bootstrapDesignCenterBaseURL+rev1, nil); err != nil {
+			if !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+				t.Fatalf("Bootstrapping failed. Error getting Design Center application template revision %s: %s", rev1, err)
+			}
+			res, err := designCenterBootstrapRequest(config, project, "POST", bootstrapDesignCenterBaseURL+appTemplate+":commit", map[string]interface{}{})
+			if err != nil {
+				t.Fatalf("Bootstrapping failed. Error committing Design Center application template %s for r-1: %s", appTemplate, err)
+			}
+			waitForDesignCenterBootstrapOperation(t, config, project, bootstrapDesignCenterBaseURL, res)
+		}
+
+		_, err := designCenterBootstrapRequest(config, project, "PATCH", bootstrapDesignCenterBaseURL+component+"?updateMask=parameters", map[string]interface{}{
+			"parameters": []map[string]interface{}{
+				{
+					"key":   "service_name",
+					"value": "rev2-service",
+				},
+			},
+		})
+		if err != nil {
+			t.Fatalf("Bootstrapping failed. Error updating Design Center component %s before r-2 commit: %s", component, err)
+		}
+
+		res, err := designCenterBootstrapRequest(config, project, "POST", bootstrapDesignCenterBaseURL+appTemplate+":commit", map[string]interface{}{})
+		if err != nil {
+			t.Fatalf("Bootstrapping failed. Error committing Design Center application template %s for r-2: %s", appTemplate, err)
+		}
+		waitForDesignCenterBootstrapOperation(t, config, project, bootstrapDesignCenterBaseURL, res)
+		return appTemplate
+	})
 }
