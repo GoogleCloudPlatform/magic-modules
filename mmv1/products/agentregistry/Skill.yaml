@@ -15,6 +15,11 @@
 name: Skill
 description: |-
   A Skill represents a registered agentic capability.
+references:
+  guides:
+    'Skills Architecture': 'https://docs.cloud.google.com/agent-registry/skills-architecture'
+    'Manage Skills': 'https://docs.cloud.google.com/agent-registry/manage-skills'
+  api: 'https://docs.cloud.google.com/agent-registry/reference/rest/v1/projects.locations.skills'
 base_url: projects/{{project}}/locations/{{location}}/skills
 self_link: projects/{{project}}/locations/{{location}}/skills/{{canonical_skill_id}}
 create_url: projects/{{project}}/locations/{{location}}/skills?skillId={{skill_id}}
