@@ -166,32 +166,38 @@ properties:
   - name: policyEvaluationSummary
     type: NestedObject
     output: true
+    allow_empty_object: true
     description: |
       A summary of the last run of the job that applies the policy to matching resources.
     properties:
       - name: matchingResourceCount
         type: String
         output: true
+        custom_flatten: templates/terraform/custom_flatten/default_zero_string.go.tmpl
         description: |
           The number of resources that currently match the policy's criteria.
       - name: protectedResourceCount
         type: String
         output: true
+        custom_flatten: templates/terraform/custom_flatten/default_zero_string.go.tmpl
         description: |
           The number of matching resources that are successfully protected.
       - name: failedResourceCount
         type: String
         output: true
+        custom_flatten: templates/terraform/custom_flatten/default_zero_string.go.tmpl
         description: |
           The number of matching resources whose protection failed during the last job run.
   - name: bindingSummary
     type: NestedObject
     output: true
+    allow_empty_object: true
     description: |
       A summary of the scopes that the policy is applied to through bindings.
     properties:
       - name: projectCount
         type: String
         output: true
+        custom_flatten: templates/terraform/custom_flatten/default_zero_string.go.tmpl
         description: |
           The total number of projects protected by the policy.
