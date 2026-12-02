@@ -116,8 +116,8 @@ have specific mitigating circumstances that make them non-breaking.&lt;/p&gt;</d
  &lt;/tr&gt;
  &lt;tr&gt;
  &lt;td&gt;&lt;strong&gt;&lt;code&gt;MODIFY&lt;/code&gt;&lt;/strong&gt;&lt;/td&gt;
- &lt;td&gt;Changes value across consecutive steps on the same resource instance with an in-place &lt;code&gt;PreApply&lt;/code&gt; plan check (&lt;code&gt;plancheck.ResourceActionUpdate&lt;/code&gt; or &lt;code&gt;acctest.ExpectNoDelete()&lt;/code&gt;). Optional defaultless single-value enums satisfy &lt;code&gt;MODIFY&lt;/code&gt; via an in-place &lt;code&gt;unset -&amp;gt; value&lt;/code&gt; transition.&lt;/td&gt;
- &lt;td&gt;Resource is not updatable (&lt;code&gt;resource_not_updatable&lt;/code&gt;), field is &lt;code&gt;ForceNew&lt;/code&gt; / &lt;code&gt;immutable: true&lt;/code&gt; (&lt;code&gt;force_new&lt;/code&gt;), or field is a &lt;code&gt;Required&lt;/code&gt; or schema-defaulted single-value enum (&lt;code&gt;single_value_enum&lt;/code&gt;).&lt;/td&gt;
+ &lt;td&gt;Changes value across consecutive steps on the same resource instance with an in-place &lt;code&gt;PreApply&lt;/code&gt; plan check (&lt;code&gt;plancheck.ResourceActionUpdate&lt;/code&gt; or &lt;code&gt;acctest.ExpectNoDelete()&lt;/code&gt;). Optional defaultless single-value enums and optional empty &lt;code&gt;MaxItems: 1&lt;/code&gt; nested blocks satisfy &lt;code&gt;MODIFY&lt;/code&gt; via an in-place &lt;code&gt;unset -&amp;gt; set&lt;/code&gt; transition.&lt;/td&gt;
+ &lt;td&gt;Resource is not updatable (&lt;code&gt;resource_not_updatable&lt;/code&gt;), field is &lt;code&gt;ForceNew&lt;/code&gt; / &lt;code&gt;immutable: true&lt;/code&gt; (&lt;code&gt;force_new&lt;/code&gt;), field is a &lt;code&gt;Required&lt;/code&gt; or schema-defaulted single-value enum (&lt;code&gt;single_value_enum&lt;/code&gt;), or field is a &lt;code&gt;Required&lt;/code&gt; empty &lt;code&gt;MaxItems: 1&lt;/code&gt; nested block (&lt;code&gt;empty_block&lt;/code&gt;).&lt;/td&gt;
  &lt;/tr&gt;
  &lt;tr&gt;
  &lt;td&gt;&lt;strong&gt;&lt;code&gt;UNSET&lt;/code&gt;&lt;/strong&gt;&lt;/td&gt;
