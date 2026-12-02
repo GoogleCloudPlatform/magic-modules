@@ -44,9 +44,13 @@ Please add an acceptance test which includes these fields. The test should inclu
 ## Exhaustive test report
 
 <details>
-<summary>Click here to see exhaustive missing test results</summary>
+<summary>{{if .HasIncompleteExhaustiveTests}}❌{{else}}✅{{end}} Click here to see exhaustive test results</summary>
 
+{{if .HasIncompleteExhaustiveTests -}}
 Your PR includes newly added resource fields with incomplete exhaustive lifecycle test coverage (`SET`, `MODIFY`, `UNSET`). See the [exhaustive acceptance testing guide](https://googlecloudplatform.github.io/magic-modules/test/exhaustive-testing/) for details.
+{{- else -}}
+All newly added resource fields have exhaustive lifecycle test coverage (`SET`, `MODIFY`, `UNSET`). See the [exhaustive acceptance testing guide](https://googlecloudplatform.github.io/magic-modules/test/exhaustive-testing/) for details.
+{{- end }}
 {{ range $resourceName, $info := .ExhaustiveMissingTests }}
 ### `{{ $resourceName }}`
 

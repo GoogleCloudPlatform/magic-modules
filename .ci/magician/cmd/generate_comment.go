@@ -159,6 +159,25 @@ type diffCommentData struct {
 	Errors                 []Errors
 }
 
+// HasIncompleteExhaustiveTests reports whether any evaluated resource has
+// incomplete exhaustive lifecycle test coverage.
+func (d diffCommentData) HasIncompleteExhaustiveTests() bool {
+	for _, info := range d.ExhaustiveMissingTests {
+		if info == nil {
+			continue
+		}
+		if len(info.IncompleteFields) > 0 {
+			return true
+		}
+		for _, field := range info.Fields {
+			if field != nil && (field.Set.Status == "MISSING" || field.Modify.Status == "MISSING" || field.Unset.Status == "MISSING") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 type simpleSchemaDiff struct {
 	AddedResources, ModifiedResources, RemovedResources []string
 }
@@ -723,7 +742,7 @@ func detectExhaustiveMissingTests(diffProcessorPath, tpgbLocalPath string, rnr E
 		}
 	}()
 
-	output, err := rnr.Run("bin/diff-processor", []string{"detect-missing-tests", "--exhaustive", fmt.Sprintf("%s/google-beta/services", tpgbLocalPath)}, nil)
+	output, err := rnr.Run("bin/diff-processor", []string{"detect-missing-tests", "--exhaustive", "--include-covered", fmt.Sprintf("%s/google-beta/services", tpgbLocalPath)}, nil)
 	if err != nil {
 		return nil, err
 	}
