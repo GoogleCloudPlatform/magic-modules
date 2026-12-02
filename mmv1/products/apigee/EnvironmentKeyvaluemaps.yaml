@@ -54,6 +54,20 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+        vars:
+          masked_values: false
+      - name: apigee_environment_keyvaluemaps_test
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+        vars:
+          masked_values: true
+      - name: apigee_environment_keyvaluemaps_test
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+        vars:
+          masked_values: null
   - name: apigee_environment_keyvaluemaps_beta_test
     primary_resource_id: apigee_environment_keyvaluemaps
     min_version: beta
@@ -65,6 +79,22 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+        vars:
+          masked_values: false
+      - name: apigee_environment_keyvaluemaps_beta_test
+        min_version: beta
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+        vars:
+          masked_values: true
+      - name: apigee_environment_keyvaluemaps_beta_test
+        min_version: beta
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+        vars:
+          masked_values: null
 parameters:
   - name: envId
     type: String
