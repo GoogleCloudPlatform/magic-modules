@@ -41,6 +41,11 @@ var (
     _ = strings.Trim
     _ = schema.Noop
 )
+{{- /* Normal resources declare <ResourceName>ApiVersion in resource.go.tmpl; emit it here only when resource.go.tmpl is not generated (excluded parent resources and TGC). */}}
+{{- if and $.ApiVersion (or $.IsExcluded (contains $.ProductMetadata.Compiler "terraformgoogleconversion")) }}
+
+const {{ $.ResourceName }}ApiVersion = "{{ $.ApiVersion }}"
+{{- end }}
 
 {{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 func init() {
@@ -283,6 +288,9 @@ func (u *{{ $.ResourceName }}IamUpdater) GetResourceIamPolicy() (*cloudresourcem
 {{- if $.ErrorAbortPredicates }}
 		ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{ join $.ErrorAbortPredicates "," }} },
 {{- end }}
+{{- if $.ApiVersion }}
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 	})
 	if err != nil {
 		return nil, fmt.Errorf("Error retrieving IAM policy for %s: %w", u.DescribeResource(), err)
@@ -350,6 +358,9 @@ func (u *{{ $.ResourceName }}IamUpdater) SetResourceIamPolicy(policy *cloudresou
 {{- end }}
 {{- if $.ErrorAbortPredicates }}
 		ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{ join $.ErrorAbortPredicates "," }} },
+{{- end }}
+{{- if $.ApiVersion }}
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{- end }}
 	})
 	if err != nil {

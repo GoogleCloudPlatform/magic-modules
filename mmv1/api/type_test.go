@@ -1566,6 +1566,9 @@ func TestTypeValidateRequiredUnderOutput(t *testing.T) {
 }
 
 func TestTypeValidateInternalRefs(t *testing.T) {
+	// TODO: Remove this skip when the property-level internal Google reference
+	// validation in Type.Validate is re-enabled.
+	t.Skip("property-level internal Google reference validation is temporarily disabled in Type.Validate")
 	t.Parallel()
 
 	p := &Product{

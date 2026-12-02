@@ -59,6 +59,10 @@ import (
 {{if $.CustomCode.Constants -}} 
     {{- customTemplate $ $.CustomCode.Constants true -}}
 {{- end}}
+{{- if $.ApiVersion }}
+
+const {{ $.ResourceName }}ApiVersion = "{{ $.ApiVersion }}"
+{{- end }}
 
 var (
     _ = bytes.Clone
@@ -400,7 +404,7 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
         ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{ join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{- end}}
 {{- if $.ApiVersion }}
-        ApiVersion: "{{ $.ApiVersion }}",
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{- end}}
     })
     if err != nil {
@@ -668,7 +672,7 @@ func resource{{ $.ResourceName -}}PollRead(d *schema.ResourceData, meta interfac
             ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{- end}}
 {{- if $.ApiVersion }}
-            ApiVersion: "{{ $.ApiVersion }}",
+            ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{- end}}
         })
         if err != nil {
@@ -774,7 +778,7 @@ func resource{{ $.ResourceName -}}Read(d *schema.ResourceData, meta interface{})
         ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{- end}}
 {{- if $.ApiVersion }}
-        ApiVersion: "{{ $.ApiVersion }}",
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{- end}}
     })
     if err != nil {
@@ -1078,7 +1082,7 @@ if len(updateMask) > 0 {
         ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{-             end}}
 {{-             if $.ApiVersion }}
-        ApiVersion: "{{ $.ApiVersion }}",
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{-             end}}
     })
 
@@ -1191,7 +1195,7 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
         	ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorRetryPredicates "," -}}{{"}"}},
 {{-                     end}}
 {{-                     if $.ApiVersion }}
-            ApiVersion: "{{ $.ApiVersion }}",
+            ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{-                     end}}
         })
         if err != nil {
@@ -1296,7 +1300,7 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
         	ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{-                 end}}
 {{-                 if $.ApiVersion }}
-            ApiVersion: "{{ $.ApiVersion }}",
+            ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{-                 end}}
 			Headers:   headers,
         })
@@ -1474,7 +1478,7 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
         ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{- join $.ErrorAbortPredicates "," -}}{{"}"}},
         {{- end }}
         {{- if $.ApiVersion }}
-        ApiVersion: "{{ $.ApiVersion }}",
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
         {{- end}}
     })
     if err != nil {

@@ -5,7 +5,7 @@ weight: 25
 
 # MMv1 sample reference
 
-A sample is a collection of one or more `steps`, where each step represents a distinct Terraform configuration and test step (for example, create, update).
+A sample is a collection of one or more `steps`, where each step represents a distinct Terraform configuration and test step (for example, create, update). If `steps` is omitted (0-step shorthand), MMv1 expands the sample to a single step with `name` equal to the sample's `name`.
 
 Each sample supports the following attributes at the top level, with more granular control inside each step.
 
@@ -19,9 +19,9 @@ These attributes are defined once for an entire sample.
 * `primary_resource_id`: The ID of the main resource under test for the entire sample. Tests use this to run additional checks automatically.
 * `primary_resource_type`: Optional resource type override of the primary resource. Used for import assertion validations.
 * `bootstrap_iam`: Specify member/role pairs that should exist before the test runs. This avoids race conditions on global IAM permissions. `{project_number}` and `{organization_id}` are replaced automatically.
-* `min_version`: Sets a minimum provider version for the entire sample (for example, `beta`). This can be overridden by the `min_version` attribute within a specific step.
+* `min_version`: Sets a minimum provider version for the entire sample (for example, `beta`). When set on the resource or sample, MMv1 uses `ProtoV5ProviderBetaFactories` and every Google resource/data block in the template must set `provider = google-beta` (or `google-nightly`). Can be narrowed by `min_version` on an individual step.
 * `exclude_test`: If `true`, no tests are generated for this entire sample.
-* `exclude_basic_doc`: If `true`, excludes the first step of this sample from the generated documentation. By default, the first step is automatically included as a use case in the documentation. Use this if you want to skip it.
+* `exclude_basic_doc`: If `true`, excludes the first step of this sample from generated documentation and Open in Cloud Shell (OiCS) configs. By default, only the first step is included in docs and OiCS.
 * `skip_vcr`: If `true`, skips VCR testing for the entire sample.
 * `skip_test`: If not empty, the entire sample is skipped during tests. The value should be a link to a ticket explaining why.
 * `skip_func`: A custom function call to run to determine if tests should be skipped.
@@ -29,23 +29,34 @@ These attributes are defined once for an entire sample.
 * `external_providers`: A list of external providers (such as `random`, `time`) needed for the sample.
 * `tgc_skip_test`: Skips generated conversion tests specifically running inside the TGC (Terraform Google Conversion) suite (value should be a ticket link reason).
 
+### Inheritable Defaults (Sample-Level)
+
+You can also specify `config_path`, `resource_id_vars`, `vars`, `test_env_vars`, `test_vars_overrides`, `oics_vars_overrides`, and `ignore_read_extra` at the top `sample` level. Steps inherit these defaults and override any keys they specify (`ignore_read_extra` merges without duplicates).
+
+* Sample-inherited variables in `vars`, `resource_id_vars`, and `test_vars_overrides` that are not referenced by a particular step's rendered test HCL are automatically pruned from that step's generated `context` map (so multi-step samples with different `.tf.tmpl` files do not fail per-step unused-variable checks). Sample validation still fails if a sample-level variable is unused across every loaded step.
+
 ---
 
 ## Step Attributes
 
-A sample contains a list of one or more `steps`. Each step has its own configuration and test-specific attributes.
+A sample optionally contains a list of `steps` (omit `steps` for single-step samples). Each step has its own configuration and test-specific attributes.
 
-* `name`: `snake_case` name of the individual step. This is used for generating test configuration function names and documentation headers.
-* `config_path`: The path to the step's configuration file. If omitted, it defaults to `templates/terraform/samples/services/{{product}}/{{step_name}}.tf.tmpl`.
+* `name`: Optional `snake_case` name of the individual step. Defaults to the parent sample's `name` if omitted. Used for generating test configuration function names and documentation headers.
+* `config_path`: The path to the step's configuration file. If omitted, inherits the sample-level `config_path`, or defaults to `templates/terraform/samples/services/{{product}}/{{step_name}}.tf.tmpl`.
 * `resource_id_vars`: Key/value pairs to inject into the configuration file. Reference them with `{{index $.ResourceIdVars "key"}}`. Values here automatically receive a `tf-test` prefix and random suffix, unless they contain an underscore `_`, in which case they receive a `tf_test` prefix and random suffix. **Note:** If a resource name doesn't support hyphens `-` or underscores `_`, use `test_vars_overrides` instead. For non-identifier variables, use `vars`.
-* `vars`: Key/value pairs that are copied directly to tests without a prefix. Reference with `{{index $.Vars "key"}}`. **Note:** This should ONLY be used for fields that vary between steps (for example, to test update functionality). Constant values should be hardcoded directly in the `.tf.tmpl` file. Set a value to `null` to unset the field in that step (`field = null` in generated tests, and omitted in generated documentation and OiCS configs).
+* `vars`: Key/value pairs that are copied directly to tests without a prefix. Reference with `{{index $.Vars "key"}}`. **Note:** This should ONLY be used for fields that vary between steps (for example, to test update functionality). Constant values should be hardcoded directly in the `.tf.tmpl` file. Set a value to `null` (or `~`) to unset the field in that step (`field = null` in generated tests, and omitted in generated documentation and OiCS configs).
 * `test_env_vars`: Key/value pairs that map variable names to environment variables for tests (for example, `PROJECT_NAME`, `REGION`, `ORG_ID`).
-* `test_vars_overrides`: Key/value pairs to override variables with literal values or function calls specifically for tests.
+* `test_vars_overrides`: Key/value pairs to override variables with literal Go expressions or helper calls specifically for tests.
 * `oics_vars_overrides`: Key/value pairs to override variables with literal values specifically for Open in Cloud Shell (OiCS) tutorial generation.
-* `min_version`: Overrides the sample-level `min_version` for this specific step.
+* `min_version`: Sets a minimum provider version for this specific step (for example, `beta`). **Note:** When used on a step inside a GA sample, MMv1 still generates `ProtoV5ProviderFactories` (backed by the beta provider in `google-beta` builds), so do **not** add `provider = google-beta` to that step's template.
 * `ignore_read_extra`: A list of properties to ignore during the import test for this step, typically for write-only fields.
 * `exclude_import_test`: If `true`, no import test is generated for this specific step.
-* `include_step_doc`: If `true`, forces this specific step to be included in the generated documentation. By default, only the first step of a sample is included in the documentation as a use case. Use this on later steps to showcase update scenarios or complex configurations. This will override a top-level `exclude_basic_doc` setting if applied to the first step.
+* `include_step_doc`: If `true`, forces this specific step to be included in generated documentation and OiCS configs. By default, only the first step of a sample is included in docs and OiCS (undocumented steps are skipped in both). This overrides a top-level `exclude_basic_doc` setting if applied to the first step.
+
+### Template Validation
+
+* Templates execute with `missingkey=error` and strict map indexing (`strictIndex`), so referencing an undefined key via `index $.Vars`, `index $.ResourceIdVars`, or `index $.TestEnvVars` fails generation.
+* Values in `vars`, `resource_id_vars`, and `oics_vars_overrides` are substituted verbatim into HCL templates and must not be wrapped in literal quotes (for example, use `DELETE`, not `'"DELETE"'`; literal Go string quotes belong only in `test_vars_overrides`).
 
 ---
 
@@ -64,13 +75,13 @@ samples:
     skip_vcr: true
     external_providers:
       - "time"
+    resource_id_vars: # Inherited by all steps; unused keys are pruned per step
+      dataset_id: "my-dataset"
+      network_name: "my-network"
     steps:
       - name: service_resource_minimal # Matches templates/terraform/samples/services/{{product}}/service_resource_minimal.tf.tmpl
         vars: # Varies between steps to test update functionality
-          description: "A minimal description" 
-        resource_id_vars: # Used for resource id in the configuration file
-          dataset_id: "my-dataset"
-          network_name: "my-network"
+          description: "A minimal description"
         test_env_vars:
           org_id: "ORG_ID"
         test_vars_overrides:
@@ -81,7 +92,4 @@ samples:
       - name: service_resource_update # Matches templates/terraform/samples/services/{{product}}/service_resource_update.tf.tmpl
         vars:
           description: "An updated description" # This value updates the description field
-        resource_id_vars:
-          dataset_id: "my-dataset"
-          network_name: "my-network"
 ```

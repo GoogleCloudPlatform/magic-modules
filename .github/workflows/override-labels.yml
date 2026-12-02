@@ -11,7 +11,7 @@ on:
 
 jobs:
   override-breaking-change:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     if: github.event.label.name == 'override-breaking-change'
     permissions:
       statuses: write
@@ -34,7 +34,7 @@ jobs:
             https://api.github.com/repos/${REPO}/statuses/${HEAD_SHA} \
             -d "{\"state\":\"${STATE}\",\"description\":\"${DESCRIPTION}\",\"context\":\"terraform-provider-breaking-change-test\"}"
   override-missing-service-label:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     if: github.event.label.name == 'override-missing-service-labels'
     permissions:
       statuses: write

@@ -365,6 +365,8 @@ properties:
   - name: 'ipAddresses'
     api_name: 'IPAddresses'
     type: Array
+    # IPAddresses is not present in CAI asset
+    is_missing_in_cai: true
     description: |
       IP addresses for which this forwarding rule accepts traffic, ordered by
       Availability Group 0 followed by Availability Group 1. Specify literal

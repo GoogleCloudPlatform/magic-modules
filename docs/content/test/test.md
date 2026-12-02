@@ -77,14 +77,14 @@ func TestSignatureAlgorithmDiffSuppress(t *testing.T) {
 
 An **acceptance test** verifies that a resource can be created, updated, and destroyed successfully.
 
-> **Note:** All resources should have a "basic" test covering the minimal required fields. Additional tests should be added to cover all fields, with updatable fields being covered by an update step. Updatable fields are fields that can be updated without recreating the entire resource; that is, they are not marked `immutable` in MMv1 or `ForceNew` in handwritten code
+> **Note:** All resources should have a "basic" test covering the minimal required fields. Additional tests should be added to cover all fields, with updatable fields being covered by an update step. Updatable fields are fields that can be updated without recreating the entire resource; that is, they are not marked `immutable` in MMv1 or `ForceNew` in handwritten code. For full `SET`/`MODIFY`/`UNSET` coverage rules and `--exhaustive` validation patterns, see [Exhaustive acceptance testing]({{< ref "/test/exhaustive-testing" >}}).
 
 {{% tabs "add-acceptance-test" %}}
 {{< tab "MMv1" >}}
 
 ### Steps
 
-1. Add an entry to your `RESOURCE_NAME.yaml` file's `samples` list. Each sample can contain multiple steps. The first step will generate a `create` test, and any subsequent steps will generate `update` tests. For a comprehensive reference, see [MMv1 sample reference ↗]({{< ref "/reference/sample" >}}).
+1. Add an entry to your `RESOURCE_NAME.yaml` file's `samples` list. Each sample can contain multiple steps: the first step generates a `create` test, and subsequent steps generate in-place `update` tests (with `ResourceActionUpdate` plan checks and import/ResourceIdentity checks automatically). Prefer `samples` over handwritten tests for MMv1 resources. For a comprehensive reference, see [MMv1 sample reference ↗]({{< ref "/reference/sample" >}}).
 
    When defining variables for your steps, follow these guidelines:
    - **Use `resource_id_vars` for resource identifiers** (like names or IDs) that need to be unique. Values automatically receive a `tf-test` prefix and random suffix, unless they contain an underscore `_`, in which case they receive a `tf_test` prefix and random suffix. If a resource name doesn't support hyphens `-` or underscores `_`, use `test_vars_overrides` instead. For non-identifier variables, use `vars`.

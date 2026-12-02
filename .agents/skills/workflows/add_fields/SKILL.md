@@ -23,6 +23,7 @@ Before you begin implementation, read the following documents:
 - `docs/content/develop/add-fields.md` — Complete procedural guide for adding fields to MMv1 and handwritten resources.
 - `docs/content/reference/field.md` — Comprehensive MMv1 field configuration reference.
 - `docs/content/test/test.md` - Complete procedural guide for adding tests.
+- `docs/content/test/exhaustive-testing.md` - Exhaustive `SET`/`MODIFY`/`UNSET` acceptance testing patterns and `--exhaustive` validation.
 - `docs/content/reference/sample.md` - Comprehensive MMv1 sample configuration reference.
 - `.agents/knowledge/index.md` for general information.
 
@@ -45,12 +46,12 @@ Field tests should exist according to the following rules:
 - Every mutable field must have its value altered in an update step.
 - It's preferable for optional fields to be missing in at least one step to ensure that they're truly optional.
 
-Because you're adding fields to an existing resource, try to modify existing tests if possible rather than adding new tests.
+Because you're adding fields to an existing resource, try to modify existing tests if possible rather than adding new tests. For MMv1 resources, prefer MMv1 `samples` over handwritten `*_test.go` tests unless `samples` cannot express what you need.
 
 **Test Locations**:
 
-- Generated : `mmv1/templates/terraform/samples/services/<PRODUCT>/`
-- Handwritten resources: `mmv1/third_party/terraform/services/<PRODUCT>/resource_<product>_<resource>_test.go`
+- MMv1 samples (preferred): `mmv1/templates/terraform/samples/services/<PRODUCT>/`
+- Handwritten resources (or MMv1 fallback): `mmv1/third_party/terraform/services/<PRODUCT>/resource_<product>_<resource>_test.go`
 
 ### 4. Run Pre-Gen Checks
 

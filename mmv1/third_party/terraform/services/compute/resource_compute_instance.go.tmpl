@@ -172,8 +172,8 @@ var (
 		"scheduling.0.graceful_shutdown",
 {{- if ne $.TargetVersionName "ga" }}
 		"scheduling.0.maintenance_interval",
-		"scheduling.0.skip_guest_os_shutdown",
 {{- end }}
+		"scheduling.0.skip_guest_os_shutdown",
 		"scheduling.0.preemption_notice_duration",
 		"scheduling.0.local_ssd_recovery_timeout",
 	}
@@ -801,13 +801,11 @@ func ResourceComputeInstance() *schema.Resource {
 										Optional:    true,
 										Description: `The DNS domain name for the public PTR record.`,
 									},
-									{{- if ne $.TargetVersionName "ga" }}
 									"security_policy": {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: `A full or partial URL to a security policy to add to this instance. If this field is set to an empty string it will remove the associated security policy.`,
 									},
-									{{- end }}
 								},
 							},
 						},
@@ -916,13 +914,11 @@ func ResourceComputeInstance() *schema.Resource {
 										ForceNew:    true,
 										Description: `The name of this access configuration. In ipv6AccessConfigs, the recommended name is External IPv6.`,
 									},
-									{{- if ne $.TargetVersionName "ga" }}
 									"security_policy": {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: `A full or partial URL to a security policy to add to this instance. If this field is set to an empty string it will remove the associated security policy.`,
 									},
-									{{- end }}
 								},
 							},
 						},
@@ -957,13 +953,11 @@ func ResourceComputeInstance() *schema.Resource {
 							Description: `The networking queue count that's specified by users for the network interface. Both Rx and Tx queues will be set to this number. It will be empty if not specified.`,
 						},
 
-						{{ if ne $.TargetVersionName `ga` -}}
 						"security_policy": {
 							Type:        schema.TypeString,
 							Optional:    true,
 							Description: `A full or partial URL to a security policy to add to this instance. If this field is set to an empty string it will remove the associated security policy.`,
 						},
-						{{- end }}
 					},
 				},
 			},
@@ -1410,14 +1404,12 @@ be from 0 to 999,999,999 inclusive.`,
 								},
 							},
 						},
-						{{ if ne $.TargetVersionName `ga` -}}
 						"skip_guest_os_shutdown": {
 							Type:        schema.TypeBool,
 							Optional:    true,
 							Default:     false,
 							Description: `Default is false and there will be 120 seconds between GCE ACPI G2 Soft Off and ACPI G3 Mechanical Off for Standard VMs and 30 seconds for Spot VMs.`,
 						},
-						{{- end }}
 						"preemption_notice_duration": {
 							Type:        schema.TypeList,
 							Optional:    true,
@@ -2188,12 +2180,10 @@ func resourceComputeInstanceCreate(d *schema.ResourceData, meta interface{}) err
 		return err
 	}
 
-	{{ if ne $.TargetVersionName `ga` -}}
 	securityPolicies, err := computeInstanceMapSecurityPoliciesCreate(d, config)
 	if err != nil {
 		return err
 	}
-	{{- end }}
 
 	log.Printf("[INFO] Requesting instance creation")
 	instanceBody := instance
@@ -2259,12 +2249,10 @@ func resourceComputeInstanceCreate(d *schema.ResourceData, meta interface{}) err
 		return waitErr
 	}
 
-	{{ if ne $.TargetVersionName `ga` -}}
 	err = computeInstanceAddSecurityPolicy(d, config, securityPolicies, project, z, userAgent, d.Get("name").(string))
 	if err != nil {
 		return fmt.Errorf("Error creating instance while setting the security policies: %s", err)
 	}
-	{{- end }}
 
 	err = waitUntilInstanceHasDesiredStatus(config, d, "RUNNING")
 	if err != nil {
@@ -3072,7 +3060,6 @@ func resourceComputeInstanceUpdate(d *schema.ResourceData, meta interface{}) err
 		return fmt.Errorf("Instance had unexpected number of network interfaces: %d", len(instNics))
 	}
 
-	{{ if ne $.TargetVersionName `ga` -}}
 	updateSecurityPolicy := false
 	for i := 0; i < len(instNics); i++ {
 		prefix := fmt.Sprintf("network_interface.%d", i)
@@ -3094,7 +3081,6 @@ func resourceComputeInstanceUpdate(d *schema.ResourceData, meta interface{}) err
 			return err
 		}
 	}
-	{{- end }}
 
 	var updatesToNIWhileStopped []func(inst map[string]interface{}) error
 	for i := 0; i < len(networkInterfaces); i++ {
@@ -4178,13 +4164,11 @@ func resourceComputeInstanceUpdate(d *schema.ResourceData, meta interface{}) err
 		}
 	}
 
-	{{ if ne $.TargetVersionName `ga` -}}
 	// The access config must be updated only if the machine is still RUNNING and after each access_config for each interface has been re-created.
 	err = computeInstanceAddSecurityPolicy(d, config, securityPolicies, project, zone, userAgent, d.Get("name").(string))
 	if err != nil {
 		return fmt.Errorf("Error updating instance while setting the security policies: %s", err)
 	}
-	{{- end }}
 
 	// We made it, disable partial mode
 	d.Partial(false)

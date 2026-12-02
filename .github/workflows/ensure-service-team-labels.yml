@@ -12,7 +12,7 @@ on:
 jobs:
   modify-labels:
     if: github.repository == 'GoogleCloudPlatform/magic-modules' ||  github.repository == 'hashicorp/terraform-provider-google'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
