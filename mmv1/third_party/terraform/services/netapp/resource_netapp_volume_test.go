@@ -1737,7 +1737,7 @@ func bootstrapSharedNetappCachePools(t *testing.T, networkName string) (string, 
 					err = gErr
 					break
 				}
-				time.Sleep(15 * time.Second)
+				acctest.Sleep(15 * time.Second)
 			}
 		}
 		if err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
@@ -1795,7 +1795,7 @@ func bootstrapSharedNetappCachePools(t *testing.T, networkName string) (string, 
 			if time.Now().After(deadline) {
 				t.Fatalf("Timed out waiting for bootstrap NetApp storage pool %q to become READY (last state=%q)", spec.name, state)
 			}
-			time.Sleep(15 * time.Second)
+			acctest.Sleep(15 * time.Second)
 		}
 	}
 
@@ -1938,7 +1938,7 @@ func testAccNetappOntapWaitForJob(config *transport_tpg.Config, ontapBaseURL str
 		case "failure":
 			return fmt.Errorf("ONTAP job %s failed: %v", jobUUID, jobResp["message"])
 		}
-		time.Sleep(5 * time.Second)
+		acctest.Sleep(5 * time.Second)
 	}
 	return fmt.Errorf("timed out waiting for ONTAP job %s", jobUUID)
 }
@@ -2136,7 +2136,7 @@ func testAccNetappVolume_establishCachePeering(t *testing.T, ontapBaseURL, srcSV
 		if state == "ERROR" {
 			t.Fatalf("cache volume entered ERROR state while waiting for peering: %s", stateDetails)
 		}
-		time.Sleep(15 * time.Second)
+		acctest.Sleep(15 * time.Second)
 	}
 
 	// 2. Establish cluster peering if needed
@@ -2193,7 +2193,7 @@ func testAccNetappVolume_establishCachePeering(t *testing.T, ontapBaseURL, srcSV
 			if state == "ERROR" {
 				t.Fatalf("cache volume entered ERROR state after cluster peering: %s", stateDetails)
 			}
-			time.Sleep(15 * time.Second)
+			acctest.Sleep(15 * time.Second)
 		}
 	}
 
@@ -2271,7 +2271,7 @@ func testAccNetappVolume_establishCachePeering(t *testing.T, ontapBaseURL, srcSV
 		if state == "ERROR" {
 			t.Fatalf("cache volume entered ERROR state while waiting for PEERED/READY: %s", stateDetails)
 		}
-		time.Sleep(15 * time.Second)
+		acctest.Sleep(15 * time.Second)
 	}
 
 	t.Fatalf("timed out waiting for cache volume to reach PEERED/READY, last volState=%q cacheState=%q stateDetails=%q", volState, state, stateDetails)
@@ -2341,7 +2341,7 @@ func testAccNetappVolume_deleteOntapOriginVolume(config *transport_tpg.Config, o
 		} else {
 			lastErr = err
 		}
-		time.Sleep(10 * time.Second)
+		acctest.Sleep(10 * time.Second)
 	}
 	return lastErr
 }
