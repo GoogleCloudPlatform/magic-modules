@@ -14,7 +14,7 @@ When enabled, `diff-processor detect-missing-tests --exhaustive` inspects every 
 | Transition | Requirement | Exempt when |
 | --- | --- | --- |
 | **`SET`** | Present (non-null) in at least one applied test step. | Never exempt for configurable fields. |
-| **`MODIFY`** | Changes value across consecutive steps on the same resource instance with an in-place `PreApply` plan check (`plancheck.ResourceActionUpdate` or `acctest.ExpectNoDelete()`). Optional defaultless single-value enums satisfy `MODIFY` via an in-place `unset -> value` transition. | Resource is not updatable (`resource_not_updatable`), field is `ForceNew` / `immutable: true` (`force_new`), or field is a `Required` or schema-defaulted single-value enum (`single_value_enum`). |
+| **`MODIFY`** | Changes value across consecutive steps on the same resource instance with an in-place `PreApply` plan check (`plancheck.ResourceActionUpdate` or `acctest.ExpectNoDelete()`). Optional defaultless single-value enums and optional empty `MaxItems: 1` nested blocks satisfy `MODIFY` via an in-place `unset -> set` transition. | Resource is not updatable (`resource_not_updatable`), field is `ForceNew` / `immutable: true` (`force_new`), field is a `Required` or schema-defaulted single-value enum (`single_value_enum`), or field is a `Required` empty `MaxItems: 1` nested block (`empty_block`). |
 | **`UNSET`** | **Mutable fields/blocks:** transitions from present to absent (omitted or `= null`) in an in-place update step while its immediate parent block remains present.<br>**`ForceNew` fields or non-updatable resources:** omitted in at least one valid apply step (for example, a separate minimal test) while its parent remains present. | Top-level `Required` (`required`), nested `Required` (`required_in_parent`), or `Optional+Computed` such as `default_from_api: true` (`optional_computed`). |
 
 > **Single-child block shortcut:** If an optional, non-`Computed` ancestor block has only one configurable child lineage in the schema and that child has no schema default (`Default` / `DefaultFunc`), omitting the ancestor block (while its own parent stays present) satisfies `UNSET` for that child without writing an empty `block {}`.
@@ -87,6 +87,7 @@ resource "google_example_widget" "{{$.PrimaryResourceId}}" {
 Nested HCL blocks cannot be assigned `= null`. Use separate plain-HCL `.tf.tmpl` files per structural step, and tear down blocks **bottom-up** so each child is unset while its parent remains present:
 
 - **Single-child optional non-`Computed` block** (defaultless child): unsetting the parent block directly covers both child and parent `UNSET`.
+- **Optional empty `MaxItems: 1` block (`properties: []` / `allow_empty_object: true`):** Because the block only has two HCL states (absent and `{}`), cover `SET`, `UNSET`, and `MODIFY` with an in-place `SET -> UNSET -> re-SET` (or `UNSET -> SET -> UNSET`) sequence while its parent block remains present.
 - **Multi-child block that disallows empty objects (`!allow_empty_object`):** Use a 2-step sibling swap before removing the parent (scales to any number of optional children `c1..cN` in 2 steps):
   1. **Create (`_full`):** set `c1` and `c2..cN`.
   2. **Modify (`_update`):** modify `c1` and `c2..cN` in place.
