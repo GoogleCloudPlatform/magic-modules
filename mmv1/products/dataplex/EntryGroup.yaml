@@ -111,6 +111,15 @@ properties:
     type: KeyValueLabels
     description: |
       User-defined labels for the EntryGroup.
+  - name: type
+    type: String
+    description: |
+      The type of this EntryGroup. The default value is an empty string.
+      Recognized values include:
+      * `context-set`: EntryGroup containing context set data assets.
+
+      See the [REST API documentation](https://cloud.google.com/dataplex/docs/reference/rest/v1/projects.locations.entryGroups#EntryGroup) for recognized values.
+    immutable: true
   - name: transferStatus
     type: String
     description: |
