@@ -87,7 +87,7 @@ resource "google_example_widget" "{{$.PrimaryResourceId}}" {
 Nested HCL blocks cannot be assigned `= null`. Use separate plain-HCL `.tf.tmpl` files per structural step, and tear down blocks **bottom-up** so each child is unset while its parent remains present:
 
 - **Single-child optional non-`Computed` block** (defaultless child): unsetting the parent block directly covers both child and parent `UNSET`.
-- **Optional empty `MaxItems: 1` block (`properties: []` / `allow_empty_object: true`):** Because the block only has two HCL states (absent and `{}`), cover `SET`, `UNSET`, and `MODIFY` with an in-place `SET -> UNSET -> re-SET` (or `UNSET -> SET -> UNSET`) sequence while its parent block remains present.
+  - **Optional empty `MaxItems: 1` block (`properties: []` or only children with `output: true`, with `allow_empty_object: true`):** Because the block only has two HCL states (absent and `{}`), cover `SET`, `UNSET`, and `MODIFY` with an in-place `SET -> UNSET -> re-SET` (or `UNSET -> SET -> UNSET`) sequence while its parent block remains present.
 - **Multi-child block that disallows empty objects (`!allow_empty_object`):** Use a 2-step sibling swap before removing the parent (scales to any number of optional children `c1..cN` in 2 steps):
   1. **Create (`_full`):** set `c1` and `c2..cN`.
   2. **Modify (`_update`):** modify `c1` and `c2..cN` in place.
