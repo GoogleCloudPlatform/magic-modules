@@ -147,3 +147,33 @@ if newPolicyListVal, ok := newPolicyList.([]interface{}); ok && len(newPolicyLis
 if len(newExportPolicy) > 0 {
     obj["exportPolicy"] = newExportPolicy[0]
 }
+
+// Replace generic cacheParameters updateMask with specific mutable cache_config subfields
+if d.HasChange("cache_parameters") {
+    newUpdateMask := make([]string, 0, len(updateMask)+3)
+    for _, mask := range updateMask {
+        if mask == "cacheParameters" {
+            continue
+        }
+        newUpdateMask = append(newUpdateMask, mask)
+    }
+    if d.HasChange("cache_parameters.0.cache_config.0.cifs_change_notify_enabled") {
+        newUpdateMask = append(newUpdateMask, "cache_parameters.cache_config.cifs_change_notify_enabled")
+    }
+    if d.HasChange("cache_parameters.0.cache_config.0.cache_pre_populate") {
+        newUpdateMask = append(newUpdateMask, "cache_parameters.cache_config.cache_pre_populate")
+    }
+    if d.HasChange("cache_parameters.0.cache_config.0.writeback_enabled") {
+        newUpdateMask = append(newUpdateMask, "cache_parameters.cache_config.writeback_enabled")
+    }
+    updateMask = newUpdateMask
+
+    url, err = tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}location{{"}}"}}/volumes/{{"{{"}}name{{"}}"}}")
+    if err != nil {
+        return err
+    }
+    url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(updateMask, ",")})
+    if err != nil {
+        return err
+    }
+}
