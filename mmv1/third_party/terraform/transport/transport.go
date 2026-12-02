@@ -390,14 +390,14 @@ func ListPages(opt ListPagesOptions) error {
 				}
 			}
 		}
-		// Handle pagination for next loop, or break loop
-		v, ok := res["nextPageToken"]
-		if ok {
-			params["pageToken"] = v.(string)
-		}
-		if !ok {
+		// Handle pagination for next loop, or break loop. An absent or empty
+		// token means there are no more pages (some APIs, e.g. Apigee, return
+		// an empty nextPageToken on the last page).
+		token, _ := res["nextPageToken"].(string)
+		if token == "" {
 			break
 		}
+		params["pageToken"] = token
 	}
 	return nil
 }
