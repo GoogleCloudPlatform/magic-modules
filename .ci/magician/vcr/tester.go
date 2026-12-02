@@ -127,22 +127,27 @@ var safeToLog = map[string]bool{
 	"VCR_PATH":                                   true,
 } // true if shown, false if hidden (default false)
 
-// Create a new tester in the current working directory and write the service account key file.
+var scrubbedSubprocessEnvVars = map[string]bool{
+	"GITHUB_TOKEN":               true,
+	"GITHUB_TOKEN_CLASSIC":       true,
+	"GITHUB_TOKEN_DOWNSTREAMS":   true,
+	"GITHUB_TOKEN_MAGIC_MODULES": true,
+	"SA_KEY":                     true,
+}
+
+var replayScrubbedEnvVars = map[string]bool{
+	"GOOGLE_APPLICATION_CREDENTIALS": true,
+	"GOOGLE_CREDENTIALS":             true,
+}
+
+// Create a new tester in the current working directory.
 func NewTester(env map[string]string, cassetteBucket, logBucket string, rnr ExecRunner, enableAsyncUpload bool) (*Tester, error) {
-	var saKeyPath string
-	if saKeyVal, ok := env["SA_KEY"]; ok {
-		saKeyPath = "sa_key.json"
-		if err := rnr.WriteFile(saKeyPath, saKeyVal); err != nil {
-			return nil, err
-		}
-	}
 	vt := &Tester{
 		env:            env,
 		rnr:            rnr,
 		cassetteBucket: cassetteBucket,
 		logBucket:      logBucket,
 		baseDir:        rnr.GetCWD(),
-		saKeyPath:      saKeyPath,
 		cassettePaths:  make(map[provider.Version]string, provider.NumVersions),
 		logPaths:       make(map[logKey]string, provider.NumVersions*numModes),
 		repoPaths:      make(map[provider.Version]string, provider.NumVersions),
@@ -153,6 +158,61 @@ func NewTester(env map[string]string, cassetteBucket, logBucket string, rnr Exec
 		vt.uploadFunc = vt.uploadOneCassetteFile
 	}
 	return vt, nil
+}
+
+// ensureSAKeyFile writes sa_key.json to baseDir if SA_KEY is present and it has not been written yet.
+// Must be called when rnr's working directory is baseDir (or via an absolute path).
+func (vt *Tester) ensureSAKeyFile() error {
+	if vt.saKeyPath != "" {
+		return nil
+	}
+	if saKeyVal, ok := vt.env["SA_KEY"]; ok && saKeyVal != "" {
+		saKeyPath := "sa_key.json"
+		if err := vt.rnr.WriteFile(filepath.Join(vt.baseDir, saKeyPath), saKeyVal); err != nil {
+			return err
+		}
+		vt.saKeyPath = saKeyPath
+	}
+	return nil
+}
+
+// buildTestEnv constructs the environment for a `go test` subprocess, scrubbing
+// magician PATs and omitting GCP service account credentials in Replaying mode.
+func (vt *Tester) buildTestEnv(mode Mode, testDir, logPath, cassettePath, parallelism string) map[string]string {
+	env := map[string]string{
+		"VCR_PATH":                   cassettePath,
+		"VCR_MODE":                   mode.Upper(),
+		"ACCTEST_PARALLELISM":        parallelism,
+		"GOOGLE_TEST_DIRECTORY":      testDir,
+		"TF_LOG":                     "DEBUG",
+		"TF_LOG_CORE":                "WARN",
+		"TF_LOG_SDK_FRAMEWORK":       "INFO",
+		"TF_LOG_PATH_MASK":           filepath.Join(logPath, "%s.log"),
+		"TF_ACC":                     "1",
+		"TF_ACC_REFRESH_AFTER_APPLY": "1",
+		"TF_SCHEMA_PANIC_ON_ERROR":   "1",
+	}
+	for ev, val := range vt.env {
+		if scrubbedSubprocessEnvVars[ev] {
+			continue
+		}
+		if mode == Replaying && replayScrubbedEnvVars[ev] {
+			continue
+		}
+		env[ev] = val
+	}
+	if mode == Recording {
+		if saKey, ok := vt.env["SA_KEY"]; ok && saKey != "" {
+			env["GOOGLE_CREDENTIALS"] = saKey
+		}
+		if vt.saKeyPath != "" {
+			env["GOOGLE_APPLICATION_CREDENTIALS"] = filepath.Join(vt.baseDir, vt.saKeyPath)
+		}
+	} else {
+		// AccTestPreCheck requires one of CredsEnvVars to be set even in Replaying mode.
+		env["GOOGLE_USE_DEFAULT_CREDENTIALS"] = "true"
+	}
+	return env
 }
 
 func (vt *Tester) SetRepoPath(version provider.Version, repoPath string) {
@@ -251,6 +311,9 @@ func (vt *Tester) Run(opt RunOptions) (Result, error) {
 			return Result{}, fmt.Errorf("cassettes not fetched for version %s", opt.Version)
 		}
 	case Recording:
+		if err := vt.ensureSAKeyFile(); err != nil {
+			return Result{}, fmt.Errorf("error writing sa_key.json: %v", err)
+		}
 		if err := vt.rnr.RemoveAll(cassettePath); err != nil {
 			return Result{}, fmt.Errorf("error removing cassettes: %v", err)
 		}
@@ -276,26 +339,7 @@ func (vt *Tester) Run(opt RunOptions) (Result, error) {
 		"-ldflags=-X=github.com/hashicorp/terraform-provider-google-beta/version.ProviderVersion=acc",
 		"-vet=off",
 	)
-	env := map[string]string{
-		"VCR_PATH":                   cassettePath,
-		"VCR_MODE":                   opt.Mode.Upper(),
-		"ACCTEST_PARALLELISM":        strconv.Itoa(accTestParallelism),
-		"GOOGLE_CREDENTIALS":         vt.env["SA_KEY"],
-		"GOOGLE_TEST_DIRECTORY":      strings.Join(opt.TestDirs, " "),
-		"TF_LOG":                     "DEBUG",
-		"TF_LOG_CORE":                "WARN",
-		"TF_LOG_SDK_FRAMEWORK":       "INFO",
-		"TF_LOG_PATH_MASK":           filepath.Join(logPath, "%s.log"),
-		"TF_ACC":                     "1",
-		"TF_ACC_REFRESH_AFTER_APPLY": "1",
-		"TF_SCHEMA_PANIC_ON_ERROR":   "1",
-	}
-	if vt.saKeyPath != "" {
-		env["GOOGLE_APPLICATION_CREDENTIALS"] = filepath.Join(vt.baseDir, vt.saKeyPath)
-	}
-	for ev, val := range vt.env {
-		env[ev] = val
-	}
+	env := vt.buildTestEnv(opt.Mode, strings.Join(opt.TestDirs, " "), logPath, cassettePath, strconv.Itoa(accTestParallelism))
 	var printedEnv string
 	for ev, val := range env {
 		if !safeToLog[ev] {
@@ -364,6 +408,9 @@ func (vt *Tester) RunParallel(opt RunOptions) (Result, error) {
 			return Result{}, fmt.Errorf("cassettes not fetched for version %s", opt.Version)
 		}
 	case Recording:
+		if err := vt.ensureSAKeyFile(); err != nil {
+			return Result{}, fmt.Errorf("error writing sa_key.json: %v", err)
+		}
 		if err := vt.rnr.RemoveAll(cassettePath); err != nil {
 			return Result{}, fmt.Errorf("error removing cassettes: %v", err)
 		}
@@ -438,26 +485,7 @@ func (vt *Tester) runInParallel(mode Mode, version provider.Version, testDir, te
 		"-ldflags=-X=github.com/hashicorp/terraform-provider-google-beta/version.ProviderVersion=acc",
 		"-vet=off",
 	}
-	env := map[string]string{
-		"VCR_PATH":                   cassettePath,
-		"VCR_MODE":                   mode.Upper(),
-		"ACCTEST_PARALLELISM":        "1",
-		"GOOGLE_CREDENTIALS":         vt.env["SA_KEY"],
-		"GOOGLE_TEST_DIRECTORY":      testDir,
-		"TF_LOG":                     "DEBUG",
-		"TF_LOG_CORE":                "WARN",
-		"TF_LOG_SDK_FRAMEWORK":       "INFO",
-		"TF_LOG_PATH_MASK":           filepath.Join(logPath, "%s.log"),
-		"TF_ACC":                     "1",
-		"TF_ACC_REFRESH_AFTER_APPLY": "1",
-		"TF_SCHEMA_PANIC_ON_ERROR":   "1",
-	}
-	if vt.saKeyPath != "" {
-		env["GOOGLE_APPLICATION_CREDENTIALS"] = filepath.Join(vt.baseDir, vt.saKeyPath)
-	}
-	for ev, val := range vt.env {
-		env[ev] = val
-	}
+	env := vt.buildTestEnv(mode, testDir, logPath, cassettePath, "1")
 	output, testErr := vt.rnr.Run("go", args, env)
 	outputs <- output
 	if testErr != nil {
