@@ -79,6 +79,25 @@ samples:
           source_component: 'BootstrapDesignCenterConnectedSourceComponentURI(t)'
           destination_component: 'BootstrapDesignCenterConnectedDestinationComponentURI(t)'
           connection: 'BootstrapDesignCenterConnectedConnectionURI(t)'
+      - name: 'designcenter_application_unset'
+        resource_id_vars:
+          application_id: 'example-full-application'
+        vars:
+          project: 'my-project-name'
+          space: 'example-space'
+          application_template_revision_uri: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/revisions/r-1'
+          service_account: 'projects/my-project-name/serviceAccounts/deployer@my-project-name.iam.gserviceaccount.com'
+          source_component: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/components/source-component'
+          destination_component: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/components/destination-component'
+          connection: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/components/source-component/connections/example-connection'
+        test_vars_overrides:
+          project: 'BootstrapDesignCenterProject(t)'
+          space: 'BootstrapDesignCenterSpace(t)'
+          application_template_revision_uri: 'BootstrapDesignCenterConnectedApplicationTemplateRevisionURI(t)'
+          service_account: 'BootstrapDesignCenterApplicationServiceAccount(t)'
+          source_component: 'BootstrapDesignCenterConnectedSourceComponentURI(t)'
+          destination_component: 'BootstrapDesignCenterConnectedDestinationComponentURI(t)'
+          connection: 'BootstrapDesignCenterConnectedConnectionURI(t)'
 
 parameters:
   - name: 'location'
@@ -235,6 +254,16 @@ properties:
               required: true
               description: |
                 Email address of the contact.
+            - name: 'channel'
+              type: NestedObject
+              description: |
+                Communication channel of the contacts.
+              properties:
+                - name: 'uri'
+                  type: String
+                  required: true
+                  description: |
+                    URI of the channel.
       - name: 'operatorOwners'
         type: Array
         description: |
@@ -251,6 +280,16 @@ properties:
               required: true
               description: |
                 Email address of the contact.
+            - name: 'channel'
+              type: NestedObject
+              description: |
+                Communication channel of the contacts.
+              properties:
+                - name: 'uri'
+                  type: String
+                  required: true
+                  description: |
+                    URI of the channel.
       - name: 'businessOwners'
         type: Array
         description: |
@@ -267,6 +306,21 @@ properties:
               required: true
               description: |
                 Email address of the contact.
+            - name: 'channel'
+              type: NestedObject
+              description: |
+                Communication channel of the contacts.
+              properties:
+                - name: 'uri'
+                  type: String
+                  required: true
+                  description: |
+                    URI of the channel.
+  - name: 'importExistingResources'
+    type: Boolean
+    immutable: true
+    description: |
+      Whether to import existing resources into the application.
   - name: 'deploymentRegion'
     type: String
     immutable: true
@@ -428,6 +482,24 @@ properties:
                 output: true
                 description: |
                   Whether Application Design Center added the API.
+  - name: 'iacEngineConfig'
+    type: NestedObject
+    description: |
+      Configuration of the Infrastructure as Code (IaC) engine, such as
+      Terraform, and the engine version used to actuate IaC. Overrides the IaC
+      engine configuration of the application template.
+    properties:
+      - name: 'engine'
+        type: String
+        default_from_api: true
+        description: |
+          The IaC engine. Defaults to `TERRAFORM` if `version_constraint` is
+          set. Possible values include `TERRAFORM` and `OPENTOFU`.
+      - name: 'versionConstraint'
+        type: String
+        description: |
+          The version of the IaC engine, for example `1.5.7`. Only exact
+          Major.Minor.Patch versions are supported.
   - name: 'name'
     type: String
     output: true
@@ -438,6 +510,12 @@ properties:
     output: true
     description: |
       State of the application.
+  - name: 'type'
+    type: String
+    output: true
+    description: |
+      The type of the application. Possible values include `TERRAFORM_APP` and
+      `HELM_APP`.
   - name: 'deploymentMetadata'
     type: NestedObject
     output: true
