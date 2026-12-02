@@ -1084,7 +1084,7 @@ pick a specific range to use.
 
 * `stack_type` - (Optional) The IP Stack Type of the cluster.
 Default value is `IPV4`.
-Possible values are `IPV4` and `IPV4_IPV6`.
+Possible values are `IPV4` and `IPV4_IPV6`. In beta provider, `IPV6` (single-stack IPv6) is also supported. Changing `stack_type` to or from `IPV6` forces recreation of the cluster.
 
 * `additional_pod_ranges_config` - (Optional) The configuration for additional pod secondary ranges at
 the cluster level. Used for Autopilot clusters and Standard clusters with which control of the
