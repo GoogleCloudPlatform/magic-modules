@@ -67,6 +67,11 @@ resource "google_network_services_service_lb_policies" "foobar" {
   failover_config {
     failover_health_threshold = 70
   }
+
+  isolation_config {
+    isolation_granularity = "REGION"
+    isolation_mode        = "NEAREST"
+  }
   
   labels = {
     foo = "bar"

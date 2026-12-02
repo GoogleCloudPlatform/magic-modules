@@ -146,13 +146,11 @@ properties:
     type: NestedObject
     description: |
       Configuration to provide isolation support for the associated Backend Service.
-    min_version: beta
     properties:
       - name: isolationGranularity
         type: Enum
         description: |
           The isolation granularity of the load balancer.
-        min_version: beta
         enum_values:
           - ISOLATION_GRANULARITY_UNSPECIFIED
           - REGION
@@ -160,7 +158,6 @@ properties:
         type: Enum
         description: |
           The isolation mode of the load balancer.
-        min_version: beta
         enum_values:
           - ISOLATION_MODE_UNSPECIFIED
           - NEAREST
