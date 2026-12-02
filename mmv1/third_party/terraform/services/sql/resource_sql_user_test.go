@@ -141,6 +141,7 @@ func TestAccSqlUser_iamGroupUser(t *testing.T) {
 				Config: testGoogleSqlUser_iamGroupUser("iam-group-auth-test-group@google.com", instance),
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckGoogleSqlUserExists(t, "google_sql_user.user"),
+					resource.TestCheckResourceAttrSet("google_sql_user.user", "iam_status"),
 				),
 			},
 			{
@@ -1333,4 +1334,131 @@ resource "google_sql_user" "user" {
   password = "%s"
 }
 `, instance, password)
+}
+
+func TestAccSqlUser_mysqlDualPasswordType(t *testing.T) {
+	t.Parallel()
+
+	randomSuffix := acctest.RandString(t, 10)
+	instance := fmt.Sprintf("tf-test-%s", randomSuffix)
+
+	contextCreate := map[string]interface{}{
+		"random_suffix":      randomSuffix,
+		"password":           "password",
+		"dual_password_type": nil,
+	}
+	contextDual := map[string]interface{}{
+		"random_suffix":      randomSuffix,
+		"password":           "new_password",
+		"dual_password_type": "DUAL_PASSWORD",
+	}
+	contextDualRotate := map[string]interface{}{
+		"random_suffix":      randomSuffix,
+		"password":           "newer_password",
+		"dual_password_type": "DUAL_PASSWORD",
+	}
+	contextNoDual := map[string]interface{}{
+		"random_suffix":      randomSuffix,
+		"password":           "newer_password",
+		"dual_password_type": "NO_DUAL_PASSWORD",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccSqlUserDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testGoogleSqlUser_mysqlDualPasswordType(contextCreate),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckGoogleSqlUserExists(t, "google_sql_user.user"),
+				),
+			},
+			{
+				ResourceName:            "google_sql_user.user",
+				ImportStateId:           fmt.Sprintf("%s/%s/gmail.com/admin", envvar.GetTestProjectFromEnv(), instance),
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
+			{
+				Config: testGoogleSqlUser_mysqlDualPasswordType(contextDual),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_sql_user.user", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckGoogleSqlUserExists(t, "google_sql_user.user"),
+					resource.TestCheckResourceAttr("google_sql_user.user", "dual_password_type", "DUAL_PASSWORD"),
+				),
+			},
+			{
+				ResourceName:            "google_sql_user.user",
+				ImportStateId:           fmt.Sprintf("%s/%s/gmail.com/admin", envvar.GetTestProjectFromEnv(), instance),
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
+			{
+				Config: testGoogleSqlUser_mysqlDualPasswordType(contextDualRotate),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_sql_user.user", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckGoogleSqlUserExists(t, "google_sql_user.user"),
+					resource.TestCheckResourceAttr("google_sql_user.user", "dual_password_type", "DUAL_PASSWORD"),
+				),
+			},
+			{
+				ResourceName:            "google_sql_user.user",
+				ImportStateId:           fmt.Sprintf("%s/%s/gmail.com/admin", envvar.GetTestProjectFromEnv(), instance),
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
+			{
+				Config: testGoogleSqlUser_mysqlDualPasswordType(contextNoDual),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_sql_user.user", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckGoogleSqlUserExists(t, "google_sql_user.user"),
+				),
+			},
+			{
+				ResourceName:            "google_sql_user.user",
+				ImportStateId:           fmt.Sprintf("%s/%s/gmail.com/admin", envvar.GetTestProjectFromEnv(), instance),
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
+		},
+	})
+}
+
+func testGoogleSqlUser_mysqlDualPasswordType(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_sql_database_instance" "instance" {
+  name                = "tf-test-%{random_suffix}"
+  region              = "us-central1"
+  database_version    = "MYSQL_8_0"
+  deletion_protection = false
+  settings {
+    tier = "db-f1-micro"
+  }
+}
+
+resource "google_sql_user" "user" {
+  name               = "admin"
+  instance           = google_sql_database_instance.instance.name
+  host               = "gmail.com"
+  password           = "%{password}"
+  dual_password_type = "%{dual_password_type}"
+}
+`, context)
 }

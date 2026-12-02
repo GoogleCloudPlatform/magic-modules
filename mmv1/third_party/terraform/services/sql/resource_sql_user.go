@@ -12,8 +12,19 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	sqladmin "google.golang.org/api/sqladmin/v1beta4"
 )
+
+func diffSuppressDualPasswordType(_, old, new string, _ *schema.ResourceData) bool {
+	if old == "" && (new == "NO_DUAL_PASSWORD" || new == "NO_MODIFY_DUAL_PASSWORD" || new == "DUAL_PASSWORD_TYPE_UNSPECIFIED") {
+		return true
+	}
+	if old == "DUAL_PASSWORD_TYPE_UNSPECIFIED" && (new == "" || new == "NO_DUAL_PASSWORD" || new == "NO_MODIFY_DUAL_PASSWORD") {
+		return true
+	}
+	return false
+}
 
 func diffSuppressIamUserName(_, old, new string, d *schema.ResourceData) bool {
 	strippedName := strings.Split(new, "@")[0]
@@ -252,6 +263,19 @@ func ResourceSqlUser() *schema.Resource {
 				ForceNew:    true,
 				Description: `The email address for MySQL IAM database users.`,
 			},
+			"dual_password_type": {
+				Type:             schema.TypeString,
+				Optional:         true,
+				Computed:         true,
+				ValidateFunc:     validation.StringInSlice([]string{"NO_MODIFY_DUAL_PASSWORD", "NO_DUAL_PASSWORD", "DUAL_PASSWORD"}, false),
+				DiffSuppressFunc: diffSuppressDualPasswordType,
+				Description:      `Dual password status for the user. Possible values: "NO_MODIFY_DUAL_PASSWORD", "NO_DUAL_PASSWORD", "DUAL_PASSWORD".`,
+			},
+			"iam_status": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `Indicates if a group is active or inactive for IAM database authentication. Possible values: "INACTIVE", "ACTIVE".`,
+			},
 		},
 		UseJSONNumber: true,
 	}
@@ -410,6 +434,12 @@ func flattenSqlUser(user *sqladmin.User, d *schema.ResourceData, project string)
 	}
 	if err := d.Set("iam_email", user.IamEmail); err != nil {
 		return fmt.Errorf("Error setting iam_email: %s", err)
+	}
+	if err := d.Set("dual_password_type", user.DualPasswordType); err != nil {
+		return fmt.Errorf("Error setting dual_password_type: %s", err)
+	}
+	if err := d.Set("iam_status", user.IamStatus); err != nil {
+		return fmt.Errorf("Error setting iam_status: %s", err)
 	}
 	if err := d.Set("project", project); err != nil {
 		return fmt.Errorf("Error setting project: %s", err)
@@ -584,7 +614,7 @@ func resourceSqlUserUpdate(d *schema.ResourceData, meta interface{}) error {
 		return err
 	}
 	hasPasswordChange := d.HasChange("password") || d.HasChange("password_policy") || d.HasChange("password_wo_version")
-	if hasPasswordChange || d.HasChange("database_roles") {
+	if hasPasswordChange || d.HasChange("database_roles") || d.HasChange("dual_password_type") {
 		project, err := tpgresource.GetProject(d, config)
 		if err != nil {
 			return err
@@ -626,6 +656,13 @@ func resourceSqlUserUpdate(d *schema.ResourceData, meta interface{}) error {
 
 		if hasPasswordChange {
 			user.Password = password
+		}
+
+		if v, ok := d.GetOk("dual_password_type"); ok {
+			dualPasswordType := v.(string)
+			if d.HasChange("dual_password_type") || (hasPasswordChange && dualPasswordType == "DUAL_PASSWORD") {
+				user.DualPasswordType = dualPasswordType
+			}
 		}
 
 		transport_tpg.MutexStore.Lock(instanceMutexKey(project, instance))
