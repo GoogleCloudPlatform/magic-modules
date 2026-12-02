@@ -25,7 +25,7 @@ jobs:
 
       - name: Unzip the artifacts and delete the zip
         run: |
-          unzip artifacts/output.zip -d ./
+          unzip -q artifacts/output.zip -d ./
           rm artifacts/output.zip
 
       - name: Set up Go

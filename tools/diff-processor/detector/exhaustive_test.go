@@ -1415,6 +1415,88 @@ func TestDetectExhaustiveMissingTests_SingleValueEnum(t *testing.T) {
 	}
 }
 
+func TestDetectExhaustiveTests_IncludeCovered(t *testing.T) {
+	schemaDiff := diff.SchemaDiff{
+		"google_example_covered": {
+			Fields: map[string]diff.FieldDiff{
+				"description": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true},
+				},
+			},
+		},
+		"google_example_output_only": {
+			Fields: map[string]diff.FieldDiff{
+				"uid": {
+					New: &schema.Schema{Type: schema.TypeString, Computed: true},
+				},
+			},
+		},
+	}
+
+	tests := []*reader.Test{
+		{
+			Name: "TestAccExampleCovered_update",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_example_covered": {
+							"primary": {
+								"description": `"initial"`,
+							},
+						},
+					},
+				},
+				{
+					reader.ResourceBlock: {
+						"google_example_covered": {
+							"primary": {
+								"description": `"updated"`,
+							},
+						},
+					},
+				},
+				{
+					reader.ResourceBlock: {
+						"google_example_covered": {
+							"primary": {},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	gotDefault, err := DetectExhaustiveMissingTests(schemaDiff, nil, tests, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(gotDefault) != 0 {
+		t.Fatalf("expected empty default result when all target fields are covered, got %+v", gotDefault)
+	}
+
+	gotAll, err := DetectExhaustiveTests(schemaDiff, nil, tests, ExhaustiveOptions{IncludeCovered: true})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, hasOutputOnly := gotAll["google_example_output_only"]; hasOutputOnly {
+		t.Errorf("expected resource with no configurable target fields to be omitted")
+	}
+	info, ok := gotAll["google_example_covered"]
+	if !ok {
+		t.Fatalf("expected google_example_covered to be returned when IncludeCovered is true")
+	}
+	if len(info.IncompleteFields) != 0 {
+		t.Errorf("expected 0 IncompleteFields, got %v", info.IncompleteFields)
+	}
+	if info.SuggestedTestNote != "" {
+		t.Errorf("expected empty SuggestedTestNote, got %q", info.SuggestedTestNote)
+	}
+	desc := info.Fields["description"]
+	if desc.Set.Status != StatusCovered || desc.Modify.Status != StatusCovered || desc.Unset.Status != StatusCovered {
+		t.Errorf("expected SET/MODIFY/UNSET all COVERED, got %+v", desc)
+	}
+}
+
 func TestDetectExhaustiveMissingTests_EmptySingleItemBlock(t *testing.T) {
 	emptyMax1 := func(opt, req, comp, forceNew bool) *schema.Schema {
 		return &schema.Schema{
