@@ -36,6 +36,43 @@ update_mask: true
 import_format:
   - '{{%org_id}}/securityProfiles/{{profile_id}}'
   - '{{%org_id}}/{{profile_id}}'
+samples:
+  - name: apigee_security_profile_basic
+    primary_resource_id: security_profile
+    exclude_test: true
+    steps:
+      - name: apigee_security_profile_basic
+        resource_id_vars:
+          profile_id: my-profile
+  - name: apigee_security_profile_basic_test
+    primary_resource_id: security_profile
+    exclude_basic_doc: true
+    external_providers: [time]
+    steps:
+      - name: apigee_security_profile_basic_test
+        resource_id_vars:
+          profile_id: my-profile
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+      - name: apigee_security_profile_update_test
+        resource_id_vars:
+          profile_id: my-profile
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+      - name: apigee_security_profile_update_all_test
+        resource_id_vars:
+          profile_id: my-profile
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+      - name: apigee_security_profile_basic_test
+        resource_id_vars:
+          profile_id: my-profile
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
 parameters:
   - name: orgId
     type: String
