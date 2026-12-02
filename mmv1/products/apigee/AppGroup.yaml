@@ -58,15 +58,12 @@ samples:
       org_id: ORG_ID
       billing_account: BILLING_ACCT
     steps:
-      - name: apigee_app_group_with_attributes_test
-        vars:
-          email: test@example.com
-      - name: apigee_app_group_with_attributes_test
-        vars:
-          email: updated@example.com
-      - name: apigee_app_group_with_attributes_test
-        vars:
+      - vars:
           email: null
+      - vars:
+          email: test@example.com
+      - vars:
+          email: updated@example.com
 parameters:
   - name: orgId
     type: String
@@ -140,4 +137,4 @@ properties:
   - name: email
     type: String
     description: |
-      Email of the AppGroup.
+      Email of the AppGroup. Once set, this field can be updated to a new valid email address, but cannot be cleared.
