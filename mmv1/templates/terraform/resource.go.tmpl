@@ -403,13 +403,15 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
         ApiVersion: "{{ $.ApiVersion }}",
 {{- end}}
     })
-{{ if $.CustomCode.PostCreateRequestFailure -}}
     if err != nil {
+{{- if $.CustomCode.PostCreateRequestFailure -}}
         err = resource{{ $.ResourceName -}}PostCreateRequestFailure(d, meta, err)
-    }
-{{ end -}}
-    if err != nil {
+        if err != nil {
+{{- end}}
         return fmt.Errorf("Error creating {{ $.Name -}}: %s", err)
+{{- if $.CustomCode.PostCreateRequestFailure }}
+        }
+{{- end }}
     }
 {{- /* Set computed resource properties required for building the ID from create API response (as long as Create doesn't use an async operation) */}}
 {{- /* This is necessary so that the ID is set correctly (and so that the following Read can succeed.) */}}
@@ -443,18 +445,20 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     err = {{ $.ClientNamePascal -}}OperationWaitTimeWithResponse(
     config, res, &opRes, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }},{{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Creating {{ $.Name -}}", userAgent,
         d.Timeout(schema.TimeoutCreate))
-{{ if $.CustomCode.PostCreateFailure -}}
     if err != nil {
+{{if $.CustomCode.PostCreateFailure -}}
         err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
-    }
-{{ end -}}
-    if err != nil {
-{{          if not $.TaintResourceOnFailedCreate -}}
+        if err != nil {
+{{- end}}
+{{-          if not $.TaintResourceOnFailedCreate -}}
         // The resource didn't actually create
         d.SetId("")
 
 {{           end -}}
         return fmt.Errorf("Error waiting to create {{ $.Name -}}: %s", err)
+{{- if $.CustomCode.PostCreateFailure }}
+        }
+{{- end }}
     }
 
 {{if $.CustomCode.Decoder -}}
@@ -525,17 +529,19 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Creating {{ $.Name -}}", userAgent,
         d.Timeout(schema.TimeoutCreate))
 
-{{ if $.CustomCode.PostCreateFailure -}}
     if err != nil {
+{{if $.CustomCode.PostCreateFailure -}}
         err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
-    }
-{{ end -}}
-    if err != nil {
-{{          if not $.TaintResourceOnFailedCreate -}}
+        if err != nil {
+{{ end}}
+{{-          if not $.TaintResourceOnFailedCreate -}}
         // The resource didn't actually create
         d.SetId("")
 {{- end}}
         return fmt.Errorf("Error waiting to create {{ $.Name -}}: %s", err)
+{{- if $.CustomCode.PostCreateFailure }}
+        }
+{{- end }}
     }
 
 {{        end  -}}
@@ -563,19 +569,21 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
 {{if and ($.GetAsync) ($.GetAsync.Allow "Create") -}}
 {{if $.GetAsync.IsA "PollAsync" -}}
     err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName -}}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncExistence -}}, "Creating {{ $.Name -}}", d.Timeout(schema.TimeoutCreate), {{ $.GetAsync.TargetOccurrences -}}, config.SleepUnit)
-{{ if and $.CustomCode.PostCreateFailure (not $.GetAsync.SuppressError) -}}
-    if err != nil {
-        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
-    }
-{{ end -}}
     if err != nil {
 {{- if $.GetAsync.SuppressError -}}
 
         log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name }} %q finished updating: %q", d.Id(), err)
 
 {{-        else }}
+{{- if $.CustomCode.PostCreateFailure -}}
+        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+        if err != nil {
+{{- end}}
         return fmt.Errorf("Error waiting to create {{ $.Name -}}: %s", err)
 {{- end}}
+{{- if and $.CustomCode.PostCreateFailure (not $.GetAsync.SuppressError) }}
+        }
+{{- end }}
     }
 {{- end}}
 {{- end}}
@@ -1090,13 +1098,15 @@ if len(updateMask) > 0 {
 {{-             end}}
     })
 
-{{ if $.CustomCode.PostUpdateRequestFailure -}}
     if err != nil {
+{{- if $.CustomCode.PostUpdateRequestFailure -}}
         err = resource{{ $.ResourceName -}}PostUpdateRequestFailure(d, meta, err)
-    }
-{{ end -}}
-    if err != nil {
+        if err != nil {
+{{- end}}
         return fmt.Errorf("Error updating {{ $.Name }} %q: %s", d.Id(), err)
+{{- if $.CustomCode.PostUpdateRequestFailure }}
+        }
+{{- end }}
     } else {
         log.Printf("[DEBUG] Finished updating {{ $.Name }} %q: %#v", d.Id(), res)
     }
@@ -1111,30 +1121,34 @@ if len(updateMask) > 0 {
         config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Updating {{ $.Name -}}", userAgent,
         d.Timeout(schema.TimeoutUpdate))
 
-{{ if $.CustomCode.PostUpdateFailure -}}
     if err != nil {
+{{- if $.CustomCode.PostUpdateFailure -}}
         err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
-    }
-{{ end -}}
-    if err != nil {
+        if err != nil {
+{{- end}}
         return err
+{{- if $.CustomCode.PostUpdateFailure }}
+        }
+{{- end }}
     }
 {{-             if not $.FieldSpecificUpdateMethods }}
 {{""}}
 {{-             end}}
 {{-                  else if $.GetAsync.IsA "PollAsync" -}}
     err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName -}}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncExistence -}}, "Updating {{ $.Name -}}", d.Timeout(schema.TimeoutUpdate), {{ $.GetAsync.TargetOccurrences -}}, config.SleepUnit)
-{{ if and $.CustomCode.PostUpdateFailure (not $.GetAsync.SuppressError) -}}
-    if err != nil {
-        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
-    }
-{{ end -}}
     if err != nil {
 {{                      if $.GetAsync.SuppressError -}}
         log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name -}} %q finished updating: %q", d.Id(), err)
 {{                      else -}}
+{{- if $.CustomCode.PostUpdateFailure -}}
+        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+        if err != nil {
+{{ end -}}
         return err
 {{-                     end}}
+{{- if and $.CustomCode.PostUpdateFailure (not $.GetAsync.SuppressError) }}
+        }
+{{- end }}
     }
 {{-                 end}}
 {{-             end}}
@@ -1314,13 +1328,15 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 {{-                 end}}
 			Headers:   headers,
         })
-{{ if $.CustomCode.PostUpdateRequestFailure -}}
         if err != nil {
+{{- if $.CustomCode.PostUpdateRequestFailure -}}
             err = resource{{ $.ResourceName -}}PostUpdateRequestFailure(d, meta, err)
-        }
-{{ end -}}
-        if err != nil {
+            if err != nil {
+{{- end}}
             return fmt.Errorf("Error updating {{ $.Name }} %q: %s", d.Id(), err)
+{{- if $.CustomCode.PostUpdateRequestFailure }}
+            }
+{{- end }}
         } else {
         log.Printf("[DEBUG] Finished updating {{ $.Name }} %q: %#v", d.Id(), res)
     }
@@ -1334,27 +1350,31 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 	    err = {{ $.ClientNamePascal -}}OperationWaitTime(
 	        config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Updating {{ $.Name -}}", userAgent,
 	        d.Timeout(schema.TimeoutUpdate))
-{{ if $.CustomCode.PostUpdateFailure -}}
 	    if err != nil {
+{{- if $.CustomCode.PostUpdateFailure -}}
 	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
-	    }
-{{ end -}}
-	    if err != nil {
+	        if err != nil {
+{{- end}}
 	        return err
+{{- if $.CustomCode.PostUpdateFailure }}
+	        }
+{{- end }}
 	    }
 {{-                      else if $.GetAsync.IsA "PollAsync" -}}
 	    err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName -}}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncExistence -}}, "Updating {{ $.Name -}}", d.Timeout(schema.TimeoutUpdate), {{ $.GetAsync.TargetOccurrences -}}, config.SleepUnit)
-{{ if and $.CustomCode.PostUpdateFailure (not $.GetAsync.SuppressError) -}}
-	    if err != nil {
-	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
-	    }
-{{ end -}}
 	    if err != nil {
 {{-                          if $.GetAsync.SuppressError -}}
 	        log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name -}} %q finished updating: %q", d.Id(), err)
 {{-                          else -}}
+{{- if $.CustomCode.PostUpdateFailure -}}
+	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+	        if err != nil {
+{{ end -}}
 	        return err
 {{-                         end}}
+{{- if and $.CustomCode.PostUpdateFailure (not $.GetAsync.SuppressError) }}
+	        }
+{{- end }}
         }
 {{-                     end}}
 {{-                 end}}
@@ -1497,28 +1517,32 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
         ApiVersion: "{{ $.ApiVersion }}",
         {{- end}}
     })
-{{ if $.CustomCode.PostDeleteRequestFailure -}}
     if err != nil {
+{{- if $.CustomCode.PostDeleteRequestFailure -}}
         err = resource{{ $.ResourceName -}}PostDeleteRequestFailure(d, meta, err)
-    }
-{{ end -}}
-    if err != nil {
+        if err != nil {
+{{- end}}
         return transport_tpg.HandleNotFoundError(err, d, "{{ $.Name }}")
+{{- if $.CustomCode.PostDeleteRequestFailure }}
+        }
+{{- end }}
     }
     {{ if and $.GetAsync ($.GetAsync.Allow "Delete") -}}
         {{ if $.GetAsync.IsA "PollAsync" }}
     err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName }}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncAbsence }}, "Deleting {{ $.Name }}", d.Timeout(schema.TimeoutCreate), {{ $.Async.TargetOccurrences }}, config.SleepUnit)
-{{ if and $.CustomCode.PostDeleteFailure (not $.Async.SuppressError) -}}
-    if err != nil {
-        err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
-    }
-{{ end -}}
     if err != nil {
             {{- if $.Async.SuppressError }}
         log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name }} %q finished updating: %q", d.Id(), err)
             {{- else }}
+{{- if $.CustomCode.PostDeleteFailure -}}
+        err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
+        if err != nil {
+{{- end}}
         return fmt.Errorf("Error waiting to delete {{ $.Name }}: %s", err)
             {{- end }}
+{{- if and $.CustomCode.PostDeleteFailure (not $.Async.SuppressError) }}
+        }
+{{- end }}
     }
         {{- else }}
 {{- if $.ProductMetadata.Version.HasRegionalUrl }}
@@ -1529,13 +1553,15 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
         config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Deleting {{ $.Name -}}", userAgent,
         d.Timeout(schema.TimeoutDelete))
 
-{{ if $.CustomCode.PostDeleteFailure -}}
     if err != nil {
+{{- if $.CustomCode.PostDeleteFailure -}}
         err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
-    }
-{{ end -}}
-    if err != nil {
+        if err != nil {
+{{- end}}
         return err
+{{- if $.CustomCode.PostDeleteFailure }}
+        }
+{{- end }}
     }
     {{- end }}
 {{- end }}
