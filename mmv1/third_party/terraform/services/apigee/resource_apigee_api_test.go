@@ -22,7 +22,7 @@ func TestAccApigeeApi_apigeeApiTestExample(t *testing.T) {
 	acctest.SkipIfVcr(t)
 	t.Parallel()
 
-	fmt.Printf("from t: org_id %s", envvar.GetTestOrgFromEnv(t))
+	t.Logf("from t: org_id %s", envvar.GetTestOrgFromEnv(t))
 
 	context := map[string]interface{}{
 		"org_id":          envvar.GetTestOrgFromEnv(t),
@@ -156,7 +156,7 @@ func testAccCheckApigeeApiDestroyProducer(t *testing.T) func(s *terraform.State)
 			if config.BillingProject != "" {
 				billingProject = config.BillingProject
 			}
-			fmt.Printf("testAccCheckApigeeApiDestroyProducer, url %s", url)
+			t.Logf("testAccCheckApigeeApiDestroyProducer, url %s", url)
 			_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 				Config:    config,
 				Method:    "GET",
