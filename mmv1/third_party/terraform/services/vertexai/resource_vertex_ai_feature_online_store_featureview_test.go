@@ -30,7 +30,7 @@ func TestAccVertexAIFeatureOnlineStoreFeatureview_vertexAiFeatureonlinestoreFeat
 				ResourceName:            "google_vertex_ai_feature_online_store_featureview.featureview",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"name", "etag", "feature_online_store", "labels", "terraform_labels"},
+				ImportStateVerifyIgnore: []string{"name", "etag", "feature_online_store", "labels", "terraform_labels", "service_agent_type"},
 			},
 			{
 				Config: testAccVertexAIFeatureOnlineStoreFeatureview_vertexAiFeatureonlinestoreFeatureview_update(context),
@@ -39,7 +39,7 @@ func TestAccVertexAIFeatureOnlineStoreFeatureview_vertexAiFeatureonlinestoreFeat
 				ResourceName:            "google_vertex_ai_feature_online_store_featureview.featureview",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"name", "feature_online_store", "labels", "terraform_labels"},
+				ImportStateVerifyIgnore: []string{"name", "feature_online_store", "labels", "terraform_labels", "service_agent_type"},
 			},
 		},
 	})
@@ -100,8 +100,9 @@ func testAccVertexAIFeatureOnlineStoreFeatureview_vertexAiFeatureonlinestoreFeat
   }
   
   resource "google_vertex_ai_feature_online_store_featureview" "featureview" {
-    name   = "tf_test_fv%{random_suffix}"
-    region = "us-central1"
+    name               = "tf_test_fv%{random_suffix}"
+    region             = "us-central1"
+    service_agent_type = "SERVICE_AGENT_TYPE_FEATURE_VIEW"
     labels = {
       foo = "bar"
     }
@@ -177,8 +178,9 @@ func testAccVertexAIFeatureOnlineStoreFeatureview_vertexAiFeatureonlinestoreFeat
   }
   
   resource "google_vertex_ai_feature_online_store_featureview" "featureview" {
-    name   = "tf_test_fv%{random_suffix}"
-    region = "us-central1"
+    name               = "tf_test_fv%{random_suffix}"
+    region             = "us-central1"
+    service_agent_type = "SERVICE_AGENT_TYPE_FEATURE_VIEW"
     labels = {
       foo1 = "bar1"
     }
