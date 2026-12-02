@@ -1,8 +1,8 @@
 package apigateway_test
-{{- if ne $.TargetVersionName "ga" }}
 
 import (
 	"testing"
+
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/apigateway"
 
@@ -21,13 +21,13 @@ func TestAccApiGatewayApi_apigatewayApiBasicExampleUpdated(t *testing.T) {
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckApiGatewayApiDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccApiGatewayApi_apigatewayApiBasicExample(context),
 			},
-		    {
+			{
 				Config: testAccApiGatewayApi_apigatewayApiBasicExampleUpdated(context),
 			},
 		},
@@ -37,7 +37,6 @@ func TestAccApiGatewayApi_apigatewayApiBasicExampleUpdated(t *testing.T) {
 func testAccApiGatewayApi_apigatewayApiBasicExampleUpdated(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_api_gateway_api" "api" {
-  provider = google-beta
   api_id = "%{api_id}"
   display_name = "Magical API"
   labels = {
@@ -46,5 +45,3 @@ resource "google_api_gateway_api" "api" {
 }
 `, context)
 }
-
-{{ end }}
