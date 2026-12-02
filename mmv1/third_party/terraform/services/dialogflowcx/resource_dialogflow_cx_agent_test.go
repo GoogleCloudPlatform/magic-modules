@@ -4,20 +4,19 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/dialogflowcx"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/storage"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
 func TestAccDialogflowCXAgent_update(t *testing.T) {
 	t.Parallel()
 
+	randomSuffix := acctest.RandString(t, 10)
 	context := map[string]interface{}{
-		"org_id":          envvar.GetTestOrgFromEnv(t),
-		"billing_account": envvar.GetTestBillingAccountFromEnv(t),
-		"random_suffix":   acctest.RandString(t, 10),
+		"random_suffix": randomSuffix,
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -34,7 +33,22 @@ func TestAccDialogflowCXAgent_update(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"git_integration_settings.0.github_settings.0.access_token", "enable_stackdriver_logging", "advanced_settings.0.logging_settings"},
 			},
 			{
-				Config: testAccDialogflowCXAgent_full(context),
+				Config: testAccDialogflowCXAgent_full(map[string]interface{}{
+					"random_suffix":                randomSuffix,
+					"max_digits":                   1,
+					"finish_digit":                 "#",
+					"interdigit_timeout_duration":  nil,
+					"endpointing_timeout_duration": nil,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dialogflow_cx_agent.foobar", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dialogflow_cx_agent.foobar", "advanced_settings.0.dtmf_settings.0.interdigit_timeout_duration", "0s"),
+					resource.TestCheckResourceAttr("google_dialogflow_cx_agent.foobar", "advanced_settings.0.dtmf_settings.0.endpointing_timeout_duration", "0s"),
+				),
 			},
 			{
 				ResourceName:            "google_dialogflow_cx_agent.foobar",
@@ -43,7 +57,38 @@ func TestAccDialogflowCXAgent_update(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"git_integration_settings.0.github_settings.0.access_token", "enable_stackdriver_logging", "advanced_settings.0.logging_settings"},
 			},
 			{
-				Config: testAccDialogflowCXAgent_fullUpdate(context),
+				Config: testAccDialogflowCXAgent_full(map[string]interface{}{
+					"random_suffix":                randomSuffix,
+					"max_digits":                   1,
+					"finish_digit":                 "#",
+					"interdigit_timeout_duration":  "3.5s",
+					"endpointing_timeout_duration": "4.5s",
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dialogflow_cx_agent.foobar", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_dialogflow_cx_agent.foobar",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"git_integration_settings.0.github_settings.0.access_token", "enable_stackdriver_logging", "advanced_settings.0.logging_settings"},
+			},
+			{
+				Config: testAccDialogflowCXAgent_full(map[string]interface{}{
+					"random_suffix":                randomSuffix,
+					"max_digits":                   2,
+					"finish_digit":                 "*",
+					"interdigit_timeout_duration":  "5s",
+					"endpointing_timeout_duration": "6s",
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dialogflow_cx_agent.foobar", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_dialogflow_cx_agent.foobar",
@@ -53,6 +98,11 @@ func TestAccDialogflowCXAgent_update(t *testing.T) {
 			},
 			{
 				Config: testAccDialogflowCXAgent_removeSettings(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dialogflow_cx_agent.foobar", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_dialogflow_cx_agent.foobar",
@@ -115,80 +165,10 @@ func testAccDialogflowCXAgent_full(context map[string]interface{}) string {
 			}
 			dtmf_settings {
 				enabled                      = true
-				max_digits                   = 1
-				finish_digit                 = "#"
-				interdigit_timeout_duration  = "3.5s"
-				endpointing_timeout_duration = "4.5s"
-			}
-			logging_settings {
-				enable_stackdriver_logging     = true
-				enable_interaction_logging     = true
-				enable_consent_based_redaction = true
-			}
-		}
-		git_integration_settings {
-			github_settings {
-				display_name = "Github Repo"
-				repository_uri = "https://api.github.com/repos/githubtraining/hellogitworld"
-				tracking_branch = "main"
-				access_token = "secret-token"
-				branches = ["main"]
-			}
-		}
-		text_to_speech_settings {
-			synthesize_speech_configs = jsonencode({
-				en = {
-					voice = {
-						name = "en-US-Neural2-A"
-					}
-				}
-			})
-		}
-	}
-	  `, context)
-}
-
-func testAccDialogflowCXAgent_fullUpdate(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-	resource "google_storage_bucket" "bucket" {
-		name                        = "tf-test-dialogflowcx-bucket%{random_suffix}"
-		location                    = "US"
-		uniform_bucket_level_access = true
-	}
-
-	resource "google_dialogflow_cx_agent" "foobar" {
-		display_name = "tf-test-%{random_suffix}update"
-		location = "global"
-		default_language_code = "en"
-		supported_language_codes = ["no"]
-		time_zone = "Europe/London"
-		description = "Description 2!"
-		avatar_uri = "https://storage.cloud.google.com/dialogflow-test-host-image/cloud-logo-2.png"
-		enable_stackdriver_logging = true
-		enable_spell_correction    = true
-		speech_to_text_settings {
-			enable_speech_adaptation = true
-		}
-		advanced_settings {
-			audio_export_gcs_destination {
-				uri = "${google_storage_bucket.bucket.url}/prefix-"
-			}
-			speech_settings {
-				endpointer_sensitivity        = 30
-				no_speech_timeout             = "3.500s"
-				use_timeout_based_endpointing = true
-				models = {
-				name : "wrench"
-				mass : "1.3kg"
-				count : "3"
-				}
-			}
-			dtmf_settings {
-				enabled                      = true
-				max_digits                   = 2
-				finish_digit                 = "*"
-				interdigit_timeout_duration  = "5s"
-				endpointing_timeout_duration = "6s"
+				max_digits                   = %{max_digits}
+				finish_digit                 = "%{finish_digit}"
+				interdigit_timeout_duration  = "%{interdigit_timeout_duration}"
+				endpointing_timeout_duration = "%{endpointing_timeout_duration}"
 			}
 			logging_settings {
 				enable_stackdriver_logging     = true
