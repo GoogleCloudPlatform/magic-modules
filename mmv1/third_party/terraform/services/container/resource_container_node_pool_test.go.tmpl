@@ -1048,6 +1048,8 @@ func TestAccContainerNodePool_withKubeletConfig(t *testing.T) {
 		"single_process_oom_kill":                true,
 		"pod_pids_limit":                         2048,
 		"container_log_max_files":                10,
+		"container_log_max_workers":              2,
+		"container_log_monitor_interval":         "15s",
 		"image_gc_low_threshold_percent":         10,
 		"image_gc_high_threshold_percent":        85,
 		"max_container_restart":                  "100s",
@@ -1071,6 +1073,33 @@ func TestAccContainerNodePool_withKubeletConfig(t *testing.T) {
 		"single_process_oom_kill":                true,
 		"pod_pids_limit":                         1024,
 		"container_log_max_files":                5,
+		"container_log_max_workers":              4,
+		"container_log_monitor_interval":         "30s",
+		"image_gc_low_threshold_percent":         50,
+		"image_gc_high_threshold_percent":        80,
+		"max_container_restart":                  "60s",
+	}
+
+	contextUnset := map[string]interface{}{
+		"cluster":                                cluster,
+		"np":                                     np,
+		"policy":                                 "",
+		"memory_manager_policy":                  "Static",
+		"topology_manager_policy":                "single-numa-node",
+		"topology_manager_scope":                 "container",
+		"period":                                 "",
+		"network_name":                           networkName,
+		"subnetwork_name":                        subnetworkName,
+		"insecure_kubelet_readonly_port_enabled": "FALSE",
+		"container_log_max_size":                 "200Mi",
+		"image_minimum_gc_age":                   "30s",
+		"image_maximum_gc_age":                   "",
+		"quota":                                  false,
+		"single_process_oom_kill":                true,
+		"pod_pids_limit":                         1024,
+		"container_log_max_files":                5,
+		"container_log_max_workers":              nil,
+		"container_log_monitor_interval":         nil,
 		"image_gc_low_threshold_percent":         50,
 		"image_gc_high_threshold_percent":        80,
 		"max_container_restart":                  "60s",
@@ -1102,6 +1131,10 @@ func TestAccContainerNodePool_withKubeletConfig(t *testing.T) {
 					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
 						"node_config.0.kubelet_config.0.container_log_max_files", "10"),
 					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
+						"node_config.0.kubelet_config.0.container_log_max_workers", "2"),
+					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
+						"node_config.0.kubelet_config.0.container_log_monitor_interval", "15s"),
+					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
 						"node_config.0.kubelet_config.0.image_gc_low_threshold_percent", "10"),
 					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
 						"node_config.0.kubelet_config.0.image_gc_high_threshold_percent", "85"),
@@ -1131,6 +1164,7 @@ func TestAccContainerNodePool_withKubeletConfig(t *testing.T) {
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction("google_container_node_pool.with_kubelet_config", plancheck.ResourceActionUpdate),
 					},
 				},
 				Check: resource.ComposeTestCheckFunc(
@@ -1138,6 +1172,10 @@ func TestAccContainerNodePool_withKubeletConfig(t *testing.T) {
 						"node_config.0.kubelet_config.0.cpu_cfs_quota", "false"),
 					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
 						"node_config.0.kubelet_config.0.insecure_kubelet_readonly_port_enabled", "FALSE"),
+					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
+						"node_config.0.kubelet_config.0.container_log_max_workers", "4"),
+					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
+						"node_config.0.kubelet_config.0.container_log_monitor_interval", "30s"),
 					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
 						"node_config.0.kubelet_config.0.memory_manager.0.policy", "Static"),
 					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
@@ -1147,6 +1185,26 @@ func TestAccContainerNodePool_withKubeletConfig(t *testing.T) {
 						"node_config.0.kubelet_config.0.topology_manager.0.scope", "container"),
 					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
 						"node_config.0.kubelet_config.0.crash_loop_back_off.0.max_container_restart_period", "60s"),
+				),
+			},
+			{
+				ResourceName:      "google_container_node_pool.with_kubelet_config",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccContainerNodePool_withKubeletConfig(contextUnset),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction("google_container_node_pool.with_kubelet_config", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
+						"node_config.0.kubelet_config.0.container_log_max_workers", "0"),
+					resource.TestCheckResourceAttr("google_container_node_pool.with_kubelet_config",
+						"node_config.0.kubelet_config.0.container_log_monitor_interval", ""),
 				),
 			},
 			{
@@ -1217,6 +1275,8 @@ func TestAccContainerNodePool_withInvalidKubeletCpuManagerPolicy(t *testing.T) {
 		"single_process_oom_kill":                true,
 		"pod_pids_limit":                         1024,
 		"container_log_max_files":                2,
+		"container_log_max_workers":              2,
+		"container_log_monitor_interval":         "15s",
 		"image_gc_low_threshold_percent":         70,
 		"image_gc_high_threshold_percent":        75,
 		"max_container_restart":                  "300s",
@@ -4951,6 +5011,8 @@ resource "google_container_node_pool" "with_kubelet_config" {
       pod_pids_limit                         = %{pod_pids_limit}
       container_log_max_size                 = "%{container_log_max_size}"
       container_log_max_files                = %{container_log_max_files}
+      container_log_max_workers              = %{container_log_max_workers}
+      container_log_monitor_interval         = "%{container_log_monitor_interval}"
       image_gc_low_threshold_percent         = %{image_gc_low_threshold_percent}
       image_gc_high_threshold_percent        = %{image_gc_high_threshold_percent}
       image_minimum_gc_age                   = "%{image_minimum_gc_age}"
