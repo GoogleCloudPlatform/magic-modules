@@ -344,15 +344,15 @@ func TestEphemeralExperimentalYAML(t *testing.T) {
 	t.Run("decodes supported fields", func(t *testing.T) {
 		t.Parallel()
 		var got Resource
-		raw := "ephemeral_experimental:\n  generate: true\n  exclude_test: true\n"
+		raw := "ephemeral_experimental:\n  generate: true\n  exclude_test: true\n  create_if_missing: true\n"
 		if err := strictDecode(raw, &got); err != nil {
 			t.Fatal(err)
 		}
 		if got.Ephemeral == nil {
 			t.Fatal("ephemeral_experimental did not decode")
 		}
-		if !got.Ephemeral.Generate || !got.Ephemeral.ExcludeTest {
-			t.Fatalf("decoded ephemeral config = %#v, want generate and exclude_test enabled", got.Ephemeral)
+		if !got.Ephemeral.Generate || !got.Ephemeral.ExcludeTest || !got.Ephemeral.CreateIfMissing {
+			t.Fatalf("decoded ephemeral config = %#v, want all fields enabled", got.Ephemeral)
 		}
 	})
 
@@ -375,6 +375,11 @@ func TestEphemeralExperimentalYAML(t *testing.T) {
 			name:      "exclude_test typo",
 			raw:       "ephemeral_experimental:\n  generate: true\n  exclude_tests: true\n",
 			wantField: "exclude_tests",
+		},
+		{
+			name:      "create_if_missing typo",
+			raw:       "ephemeral_experimental:\n  generate: true\n  create_if_mising: true\n",
+			wantField: "create_if_mising",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

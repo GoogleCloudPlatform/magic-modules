@@ -201,6 +201,44 @@ func intPointer(value int) *int {
 	return &value
 }
 
+func TestGenerateCreateIfMissingEphemeralResourceFile(t *testing.T) {
+	res, _ := newEphemeralTestResource()
+	res.Ephemeral.CreateIfMissing = true
+	res.CreateVerb = "POST"
+	res.CreateUrl = "projects/{{name}}/locations/global/intelligenceConfigs"
+	res.Properties = append(res.Properties, &api.Type{Name: "edition", Type: "String", Required: true})
+	res.SetDefault(res.ProductMetadata)
+	out := t.TempDir()
+	filePath := filepath.Join(out, "ephemeral_test_create_if_missing.go")
+	NewTemplateData(out, "ga", os.DirFS("..")).GenerateEphemeralResourceFile(filePath, *res)
+
+	generated, err := os.ReadFile(filePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parser.ParseFile(token.NewFileSet(), filePath, generated, parser.AllErrors); err != nil {
+		t.Fatalf("generated create-if-missing ephemeral resource is invalid Go: %v\n%s", err, generated)
+	}
+	text := string(generated)
+	for _, want := range []string{
+		`Method:    "GET"`,
+		`Method:    "POST"`,
+		`fwtransport.GetOrCreate(`,
+		`projects/{{name}}/locations/global/intelligenceConfig`,
+		`projects/{{name}}/locations/global/intelligenceConfigs`,
+		`Error retrieving or creating TestResource`,
+		`body["edition"] = editionBody`,
+		`Body:      body`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("generated create-if-missing resource missing %q\n%s", want, text)
+		}
+	}
+	if got := strings.Count(text, `Method:    "GET"`); got != 1 {
+		t.Errorf("generated create-if-missing resource has %d configured GET requests, want 1", got)
+	}
+}
+
 // Parses the given wrapper template alongside schema_property_ephemeral_fw.go.tmpl.
 // Parses/executes directly via text/template rather than TemplateData.GenerateFile,
 // because GenerateFile calls glog.Exit (fatal, kills the whole test binary) on
@@ -340,6 +378,33 @@ func TestValidateGetEphemeralResource(t *testing.T) {
 		want   string
 	}{
 		{name: "supported"},
+		{name: "create if missing", mutate: func(r *api.Resource) {
+			r.Ephemeral.CreateIfMissing = true
+			r.CreateUrl = "projects/{{name}}/locations/global/intelligenceConfigs"
+			for _, property := range r.Properties[1:] {
+				property.Output = true
+				property.DefaultFromApi = false
+			}
+		}},
+		{name: "create if missing with derived create URI", mutate: func(r *api.Resource) {
+			r.Ephemeral.CreateIfMissing = true
+			r.CreateUrl = ""
+			r.BaseUrl = "projects/{{name}}/locations/global/intelligenceConfigs"
+			for _, property := range r.Properties[1:] {
+				property.Output = true
+				property.DefaultFromApi = false
+			}
+		}},
+		{name: "create if missing without create URI", mutate: func(r *api.Resource) {
+			r.Ephemeral.CreateIfMissing = true
+			r.CreateUrl = ""
+			r.BaseUrl = ""
+		}, want: "create URI"},
+		{name: "create if missing async", mutate: func(r *api.Resource) {
+			r.Ephemeral.CreateIfMissing = true
+			r.CreateUrl = "projects/{{name}}/locations/global/intelligenceConfigs"
+			r.AutogenAsync = true
+		}, want: "asynchronous"},
 		{name: "non GET read", mutate: func(r *api.Resource) { r.ReadVerb = "POST" }, want: "GET is required"},
 		{name: "nested query", mutate: func(r *api.Resource) { r.NestedQuery = &resource.NestedQuery{} }, want: "nested_query"},
 		{name: "read query parameters", mutate: func(r *api.Resource) { r.ReadQueryParams = "view=FULL" }, want: "read_query_params"},
@@ -356,7 +421,7 @@ func TestValidateGetEphemeralResource(t *testing.T) {
 			if tc.mutate != nil {
 				tc.mutate(&r)
 			}
-			err := validateGetEphemeralResource(r)
+			err := validateEphemeralResource(r)
 			if tc.want == "" {
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
@@ -389,6 +454,7 @@ func TestValidateActionEphemeralResource(t *testing.T) {
 		want   string
 	}{
 		{name: "supported"},
+		{name: "create if missing", mutate: func(r *api.Resource) { r.Ephemeral.CreateIfMissing = true }, want: "readable resource"},
 		{name: "missing create URL", mutate: func(r *api.Resource) { r.CreateUrl = "" }, want: "create_url"},
 		{name: "async", mutate: func(r *api.Resource) { r.AutogenAsync = true }, want: "asynchronous"},
 		{name: "configured async", mutate: func(r *api.Resource) { r.Async = &api.Async{Actions: []string{"create"}} }, want: "asynchronous"},
