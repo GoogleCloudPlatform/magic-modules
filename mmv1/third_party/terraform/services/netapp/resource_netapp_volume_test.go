@@ -2120,7 +2120,7 @@ func testAccNetappVolume_establishCachePeering(t *testing.T, ontapBaseURL, srcSV
 
 	// 1. Wait for PENDING_CLUSTER_PEERING with command & passphrase populated (or already further along)
 	var volState, state, command, passphrase, stateDetails string
-	deadline := time.Now().Add(15 * time.Minute)
+	deadline := time.Now().Add(30 * time.Minute)
 	for time.Now().Before(deadline) {
 		var err error
 		volState, state, command, passphrase, stateDetails, err = getCacheParams()
@@ -2180,7 +2180,7 @@ func testAccNetappVolume_establishCachePeering(t *testing.T, ontapBaseURL, srcSV
 		}
 
 		// Wait for PENDING_SVM_PEERING (with command) or PEERED
-		deadline = time.Now().Add(15 * time.Minute)
+		deadline = time.Now().Add(30 * time.Minute)
 		for time.Now().Before(deadline) {
 			volState, state, command, _, stateDetails, err = getCacheParams()
 			if err != nil {
@@ -2257,7 +2257,7 @@ func testAccNetappVolume_establishCachePeering(t *testing.T, ontapBaseURL, srcSV
 	}
 
 	// 4. Wait for PEERED and volume READY
-	deadline = time.Now().Add(15 * time.Minute)
+	deadline = time.Now().Add(30 * time.Minute)
 	for time.Now().Before(deadline) {
 		var err error
 		volState, state, _, _, stateDetails, err = getCacheParams()
