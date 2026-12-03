@@ -31,7 +31,7 @@ description: |
   configuration leaves its last value in place.
 references:
   guides:
-    'Groups Settings API overview': 'https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups'
+    'Groups Settings API overview': 'https://developers.google.com/workspace/admin/groups-settings/concepts'
   api: 'https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups'
 docs:
   warning: |
@@ -67,6 +67,8 @@ custom_code:
   pre_create: 'templates/terraform/pre_create/groups_settings_group_settings.go.tmpl'
   encoder: 'templates/terraform/encoders/groups_settings_group_settings.go.tmpl'
   constants: 'templates/terraform/constants/groups_settings_group_settings.go.tmpl'
+custom_diff:
+  - 'groupsSettingsCustomReplyToCustomizeDiff'
 samples:
   - name: 'cloud_identity_group_settings_basic'
     primary_resource_id: 'group_settings'
@@ -124,7 +126,9 @@ properties:
     type: String
     description: |
       Moderation level of incoming messages.
+
       ~> **Warning:** Setting `MODERATE_NEW_MEMBERS` makes the API switch the group to archive-only, which sets `who_can_post_message` to `NONE_CAN_POST` so nobody can post. Leave `who_can_post_message` unset if you use it.
+
       Possible values include `MODERATE_ALL_MESSAGES`, `MODERATE_NON_MEMBERS`, `MODERATE_NEW_MEMBERS`, `MODERATE_NONE`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
     default_from_api: true
   - name: 'spamModerationLevel'
@@ -298,8 +302,10 @@ properties:
     type: String
     description: |
       The email address that replies go to when `reply_to` is `REPLY_TO_CUSTOM`.
+      Required when `reply_to` is `REPLY_TO_CUSTOM`.
       The API doesn't return this value, so Terraform keeps the configured value
-      in state and can't detect changes made outside Terraform.
+      in state and can't detect changes made outside Terraform. After an import,
+      the first plan shows it being set.
     ignore_read: true
     diff_suppress_func: 'groupsSettingsUnsetTextDiffSuppress'
     # Lets a configured empty string clear the text; the encoder drops the
@@ -316,7 +322,7 @@ properties:
   - name: 'defaultMessageDenyNotificationText'
     type: String
     description: |
-      Text of the notification sent to a message's author when the message is rejected, at most 10,000 characters. Requires `send_message_deny_notification` to be `true`.
+      Text of the notification sent to a message's author when the message is rejected, at most 10,000 characters. Sent only when `send_message_deny_notification` is `true`.
     diff_suppress_func: 'groupsSettingsUnsetTextDiffSuppress'
     # Lets a configured empty string clear the text; the encoder drops the
     # field when the configuration doesn't set it.

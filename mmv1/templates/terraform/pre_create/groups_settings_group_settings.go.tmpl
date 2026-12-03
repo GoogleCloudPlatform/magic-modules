@@ -30,5 +30,13 @@ _, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 	ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{transport_tpg.IsNotFoundRetryableError("group settings read")},
 })
 if err != nil {
-	return fmt.Errorf("Error reading the settings of group %q after waiting %s for it to appear. Check that group_email is the group's address and that the group exists: %s", d.Get("group_email").(string), waitTimeout, err)
+	groupEmail := d.Get("group_email").(string)
+	switch {
+	case transport_tpg.IsGoogleApiErrorWithCode(err, 404):
+		return fmt.Errorf("Error reading the settings of group %q: it didn't appear within %s. Check that group_email is the group's address and that the group exists: %s", groupEmail, waitTimeout, err)
+	case transport_tpg.IsGoogleApiErrorWithCode(err, 403):
+		return fmt.Errorf("Error reading the settings of group %q: permission denied. Check that the provider's scopes include https://www.googleapis.com/auth/apps.groups.settings and that the caller can manage the group: %s", groupEmail, err)
+	default:
+		return fmt.Errorf("Error reading the settings of group %q: %s", groupEmail, err)
+	}
 }

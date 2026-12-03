@@ -21,3 +21,24 @@ func groupsSettingsUnsetTextDiffSuppress(k, _, _ string, d *schema.ResourceData)
 	}
 	return raw.GetAttr(k).IsNull()
 }
+
+// The API refuses REPLY_TO_CUSTOM without a custom address, with only
+// "Failed status in update settings response". Catch it at plan time instead.
+func groupsSettingsCustomReplyToCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	raw := diff.GetRawConfig()
+	if raw.IsNull() || !raw.IsKnown() {
+		return nil
+	}
+	replyTo := raw.GetAttr("reply_to")
+	if replyTo.IsNull() || !replyTo.IsKnown() || replyTo.AsString() != "REPLY_TO_CUSTOM" {
+		return nil
+	}
+	customReplyTo := raw.GetAttr("custom_reply_to")
+	if !customReplyTo.IsKnown() {
+		return nil
+	}
+	if customReplyTo.IsNull() || customReplyTo.AsString() == "" {
+		return fmt.Errorf("custom_reply_to must be set when reply_to is REPLY_TO_CUSTOM")
+	}
+	return nil
+}

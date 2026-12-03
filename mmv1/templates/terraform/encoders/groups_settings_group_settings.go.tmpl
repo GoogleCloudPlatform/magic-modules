@@ -32,7 +32,7 @@ fields := map[string]string{
 // Free-text settings that a configured empty string clears.
 clearable := map[string]bool{
 {{- range $prop := $.SettableProperties }}
-{{- if and $prop.SendEmptyValue (eq $prop.Type "String") }}
+{{- if eq $prop.DiffSuppressFunc "groupsSettingsUnsetTextDiffSuppress" }}
 	"{{ $prop.ApiName }}": true,
 {{- end }}
 {{- end }}
@@ -50,11 +50,16 @@ for apiName, field := range fields {
 	switch {
 	case v.IsNull():
 		delete(obj, apiName)
-	case clearable[apiName] && v.IsKnown() && v.AsString() == "" && plannedEmpty(field):
-		// The SDK can read a configured empty string as unset, which
-		// would leave it out of the request; send it so it clears the text.
-		// Check the plan too, so text kept by ignore_changes isn't cleared.
-		obj[apiName] = ""
+	case clearable[apiName] && v.IsKnown() && v.AsString() == "":
+		if plannedEmpty(field) {
+			// The SDK can read a configured empty string as unset, which
+			// would leave it out of the request; send it so it clears the text.
+			obj[apiName] = ""
+		} else {
+			// ignore_changes kept the old text in the plan. Leave it out, so
+			// an edit made since the plan isn't overwritten.
+			delete(obj, apiName)
+		}
 	}
 }
 {{- end }}

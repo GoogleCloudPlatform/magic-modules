@@ -1,13 +1,16 @@
 package cloudidentity_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
+	"github.com/hashicorp/terraform-provider-google/google/provider"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
@@ -41,7 +44,7 @@ func testAccGroupSettingsExpectUpdate() resource.ConfigPlanChecks {
 // Runs from TestAccCloudIdentityGroup, which runs every test that creates a
 // Cloud Identity group serially. Covers the behaviour around unset fields:
 // a configured false or empty string reaches the API, unset settings are left
-// alone, drift is corrected, and archiving doesn't resend a value the API set.
+// alone, text kept by ignore_changes survives, and drift is corrected.
 func testAccCloudIdentityGroupSettings_updateTest(t *testing.T) {
 	context := testAccCloudIdentityGroupSettingsContext(t)
 
@@ -72,12 +75,23 @@ func testAccCloudIdentityGroupSettings_updateTest(t *testing.T) {
 			},
 			testAccGroupSettingsImportStep(),
 			{
+				// Removing a text setting from the configuration leaves it alone.
+				Config: testAccCloudIdentityGroupSettings_footerUnset(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "custom_footer_text", "Sent by Terraform"),
+				),
+			},
+			{
 				// Text kept by ignore_changes must survive an unrelated update,
 				// even when the configuration sets it to "".
 				Config:           testAccCloudIdentityGroupSettings_footerIgnored(context),
 				ConfigPlanChecks: testAccGroupSettingsExpectUpdate(),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "spam_moderation_level", "ALLOW"),
+					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "who_can_add_external_members", "ONLY_ADMINS_CAN_ADD_EXTERNAL_MEMBERS"),
 					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "custom_footer_text", "Sent by Terraform"),
 				),
 			},
@@ -119,6 +133,7 @@ func testAccCloudIdentityGroupSettings_archiveTest(t *testing.T) {
 			{
 				Config: testAccCloudIdentityGroupSettings_basic(context),
 			},
+			testAccGroupSettingsImportStep(),
 			{
 				// Archiving keeps the group open for posting; it isn't archive-only.
 				Config:           testAccCloudIdentityGroupSettings_archived(context),
@@ -161,6 +176,7 @@ func testAccCloudIdentityGroupSettings_fullTest(t *testing.T) {
 					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "reply_to", "REPLY_TO_CUSTOM"),
 				),
 			},
+			// The API never returns custom_reply_to, so an import can't read it back.
 			testAccGroupSettingsImportStep("custom_reply_to"),
 			{
 				Config:           testAccCloudIdentityGroupSettings_fullUpdate(context),
@@ -170,16 +186,39 @@ func testAccCloudIdentityGroupSettings_fullTest(t *testing.T) {
 					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "allow_web_posting", "false"),
 				),
 			},
+			// The API never returns custom_reply_to, so an import can't read it back.
 			testAccGroupSettingsImportStep("custom_reply_to"),
 		},
 	})
+}
+
+// Returns a config whose credentials carry the Groups Settings scope. With VCR,
+// the cached config comes from the test's provider block, which sets it.
+// Without VCR, acctest.GoogleProviderConfig would use the default scopes, so
+// build one with them added.
+func testAccGroupSettingsAdminConfig(t *testing.T) *transport_tpg.Config {
+	if acctest.IsVcrEnabled() {
+		return acctest.GoogleProviderConfig(t)
+	}
+	p := provider.Provider()
+	rc := terraform.NewResourceConfigRaw(map[string]interface{}{
+		"scopes": []interface{}{
+			"https://www.googleapis.com/auth/cloud-platform",
+			"https://www.googleapis.com/auth/userinfo.email",
+			"https://www.googleapis.com/auth/apps.groups.settings",
+		},
+	})
+	if diags := p.Configure(context.Background(), rc); diags.HasError() {
+		t.Fatalf("Error configuring a provider with the Groups Settings scope: %v", diags)
+	}
+	return p.Meta().(*transport_tpg.Config)
 }
 
 // Changes a setting directly through the Groups Settings API, as an admin
 // editing it in the Admin console would.
 func testAccCloudIdentityGroupSettings_setSpamLevel(t *testing.T, context map[string]interface{}, level string) func() {
 	return func() {
-		config := acctest.GoogleProviderConfig(t)
+		config := testAccGroupSettingsAdminConfig(t)
 		email := fmt.Sprintf("tf-test-group-settings%s@%s", context["random_suffix"], context["org_domain"])
 		_, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 			Config:    config,
@@ -248,6 +287,21 @@ resource "google_cloud_identity_group_settings" "group_settings" {
 `, context)
 }
 
+// The footer configuration without custom_footer_text.
+func testAccCloudIdentityGroupSettings_footerUnset(context map[string]interface{}) string {
+	return testAccCloudIdentityGroupSettings_group(context) + acctest.Nprintf(`
+resource "google_cloud_identity_group_settings" "group_settings" {
+  group_email = google_cloud_identity_group.group.group_key[0].id
+
+  who_can_post_message         = "ALL_IN_DOMAIN_CAN_POST"
+  spam_moderation_level        = "MODERATE"
+  allow_external_members       = true
+  who_can_add_external_members = "END_USERS_CAN_ADD_EXTERNAL_MEMBERS"
+  include_custom_footer        = true
+}
+`, context)
+}
+
 func testAccCloudIdentityGroupSettings_footerIgnored(context map[string]interface{}) string {
 	return testAccCloudIdentityGroupSettings_group(context) + acctest.Nprintf(`
 resource "google_cloud_identity_group_settings" "group_settings" {
@@ -256,7 +310,7 @@ resource "google_cloud_identity_group_settings" "group_settings" {
   who_can_post_message         = "ALL_IN_DOMAIN_CAN_POST"
   spam_moderation_level        = "ALLOW"
   allow_external_members       = true
-  who_can_add_external_members = "END_USERS_CAN_ADD_EXTERNAL_MEMBERS"
+  who_can_add_external_members = "ONLY_ADMINS_CAN_ADD_EXTERNAL_MEMBERS"
   include_custom_footer        = true
   custom_footer_text           = ""
 
