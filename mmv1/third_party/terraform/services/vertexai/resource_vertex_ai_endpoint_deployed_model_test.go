@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -12,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	"github.com/hashicorp/terraform-provider-google/google/services/vertexai"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
 func TestAccVertexAIEndpointDeployedModel_invalidID(t *testing.T) {
@@ -350,4 +353,63 @@ resource "google_vertex_ai_model" "model" {
   source_model = "%{source_model}"
 }
 `, context)
+}
+
+// The GPU example needs a GPU-serving copy source instead of the shared CPU model.
+func uploadVertexAIGPUModelForTest(t *testing.T, suffix string) string {
+	t.Helper()
+	const region = "us-central1"
+	project := envvar.GetTestProjectFromEnv()
+	parent := fmt.Sprintf("projects/%s/locations/%s", project, region)
+	modelID := "tf-test-deployed-model-gpu-src-" + suffix
+	modelName := parent + "/models/" + modelID
+	if acctest.IsVcrReplaying() {
+		return modelName
+	}
+
+	config := transport_tpg.BootstrapConfig(t)
+	apiURL := strings.ReplaceAll(transport_tpg.BaseUrl(vertexai.Product, config), "{{region}}", region)
+	op, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "POST",
+		Project:   project,
+		RawURL:    apiURL + parent + "/models:upload",
+		UserAgent: config.UserAgent,
+		Body: map[string]interface{}{
+			"modelId": modelID,
+			"model": map[string]interface{}{
+				"displayName": modelID,
+				"artifactUri": "gs://cloud-samples-data/vertex-ai/model-deployment/models/resnet",
+				"containerSpec": map[string]interface{}{
+					"imageUri": "us-docker.pkg.dev/vertex-ai/prediction/tf2-gpu.2-15:latest",
+				},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Error uploading GPU source model %q: %s", modelName, err)
+	}
+	t.Cleanup(func() {
+		op, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "DELETE",
+			Project:   project,
+			RawURL:    apiURL + modelName,
+			UserAgent: config.UserAgent,
+		})
+		if transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+			return
+		}
+		if err != nil {
+			t.Errorf("Error deleting GPU source model %q: %s", modelName, err)
+			return
+		}
+		if err := vertexai.VertexAIOperationWaitTime(config, op, project, region, "Deleting GPU source model", config.UserAgent, 5*time.Minute); err != nil {
+			t.Errorf("Error waiting for deletion of GPU source model %q: %s", modelName, err)
+		}
+	})
+	if err := vertexai.VertexAIOperationWaitTime(config, op, project, region, "Uploading GPU source model", config.UserAgent, 20*time.Minute); err != nil {
+		t.Fatalf("Error waiting for GPU source model %q: %s", modelName, err)
+	}
+	return modelName
 }

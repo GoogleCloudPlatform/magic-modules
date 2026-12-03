@@ -126,8 +126,6 @@ samples:
           source_model: vertexai.BootstrapVertexAIModel(t, "us-central1")
   - name: vertex_ai_endpoint_deployed_model_gpu
     primary_resource_id: deployed_model
-    # The shared bootstrap model uses a CPU-only serving container.
-    exclude_test: true
     steps:
       - name: vertex_ai_endpoint_deployed_model_gpu
         vars:
@@ -138,6 +136,9 @@ samples:
           model_id: model-id
         test_env_vars:
           project_name: PROJECT_NAME
+        test_vars_overrides:
+          deployed_model_id: 'fmt.Sprintf("%d", acctest.RandIntRange(t, 1000000000, 2147483647))'
+          source_model: uploadVertexAIGPUModelForTest(t, randomSuffix)
 parameters:
   - name: endpoint
     type: ResourceRef
