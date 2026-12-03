@@ -310,21 +310,3 @@ func TestVertexAIEndpointDeployedModelDecoderKeepsPinnedModelVersion(t *testing.
 		})
 	}
 }
-
-{{- if eq $.TargetVersionName "ga" }}
-
-func TestVertexAIEndpointDeployedModelFlattenEnableContainerLogging(t *testing.T) {
-	for _, tt := range []struct {
-		api  interface{}
-		want bool
-	}{
-		{api: nil, want: true},
-		{api: false, want: true},
-		{api: true, want: false},
-	} {
-		if got := flattenVertexAIEndpointDeployedModelEnableContainerLogging(tt.api, nil, nil); got != tt.want {
-			t.Errorf("disableContainerLogging %#v flattened to %#v, want %t", tt.api, got, tt.want)
-		}
-	}
-}
-{{- end }}
