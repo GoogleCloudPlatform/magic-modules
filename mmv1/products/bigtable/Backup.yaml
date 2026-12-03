@@ -20,6 +20,15 @@ references:
     'Official Documentation': 'https://cloud.google.com/bigtable/docs/backups'
   api: 'https://cloud.google.com/bigtable/docs/reference/admin/rest/v2/projects.instances.clusters.backups'
 docs:
+  note: |
+    Cloud Bigtable backups are expiring resources. Once `expire_time` passes,
+    the backup is automatically deleted by Cloud Bigtable and removed from
+    Terraform state on the next refresh. Additionally, if `hot_to_standard_time`
+    is set on a `HOT` backup, Cloud Bigtable automatically converts the backup
+    to `STANDARD` and clears `hot_to_standard_time` after that time passes.
+    Because `backup_type` is immutable, consider adding
+    `lifecycle { ignore_changes = [backup_type, hot_to_standard_time] }` to avoid
+    unexpected replacement after conversion.
 base_url: 'projects/{{project}}/instances/{{instance}}/clusters/{{cluster}}/backups'
 self_link: 'projects/{{project}}/instances/{{instance}}/clusters/{{cluster}}/backups/{{backup_id}}'
 create_url: 'projects/{{project}}/instances/{{instance}}/clusters/{{cluster}}/backups?backupId={{backup_id}}'
