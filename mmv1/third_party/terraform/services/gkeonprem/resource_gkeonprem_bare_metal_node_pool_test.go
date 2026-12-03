@@ -265,6 +265,7 @@ func testAccGkeonpremBareMetalNodePool_bareMetalNodePoolUpdateMinAvailableZeroOn
         node_ip = "10.200.0.12"
         labels = {}
       }
+      kubelet_config {}
     }
     upgrade_policy {
       parallel_upgrade_config {
