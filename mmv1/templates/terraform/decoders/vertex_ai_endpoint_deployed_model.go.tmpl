@@ -23,6 +23,14 @@ for _, rawDeployedModel := range deployedModels {
 	if deployedModel["id"] == d.Get("deployed_model_id") {
 		deployedModel["endpoint"] = d.Get("endpoint")
 		deployedModel["deployedModelId"] = d.Get("deployed_model_id")
+		// The API returns the model without the configured @version or @alias
+		// suffix, so keep the configured value when the base model matches.
+		if configured := d.Get("model").(string); strings.Contains(configured, "@") {
+			base := configured[:strings.LastIndex(configured, "@")]
+			if apiModel, ok := deployedModel["model"].(string); ok && (apiModel == base || tpgresource.ProjectNumberDiffSuppress("", apiModel, base, nil)) {
+				deployedModel["model"] = configured
+			}
+		}
 		return deployedModel, nil
 	}
 }

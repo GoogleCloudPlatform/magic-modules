@@ -445,6 +445,35 @@ func TestVertexAIEndpointDeployedModelModelProjectNumberNoDiff(t *testing.T) {
 	}
 }
 
+func TestVertexAIEndpointDeployedModelDecoderKeepsPinnedModelVersion(t *testing.T) {
+	const pinned = "projects/test-project/locations/us-central1/models/example@1"
+	for _, tt := range []struct {
+		name, configured, api, want string
+	}{
+		{name: "version suffix", configured: pinned, api: "projects/test-project/locations/us-central1/models/example", want: pinned},
+		{name: "project number", configured: pinned, api: "projects/123456789/locations/us-central1/models/example", want: pinned},
+		{name: "suffix echoed", configured: pinned, api: pinned, want: pinned},
+		{name: "different model", configured: pinned, api: "projects/test-project/locations/us-central1/models/other", want: "projects/test-project/locations/us-central1/models/other"},
+		{name: "unpinned", configured: "projects/test-project/locations/us-central1/models/example", api: "projects/123456789/locations/us-central1/models/example", want: "projects/123456789/locations/us-central1/models/example"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d := endpointDeployedModelTestData(t)
+			if err := d.Set("model", tt.configured); err != nil {
+				t.Fatal(err)
+			}
+			res, err := resourceVertexAIEndpointDeployedModelDecoder(d, &transport_tpg.Config{}, map[string]interface{}{
+				"deployedModels": []interface{}{map[string]interface{}{"id": "456", "model": tt.api, "modelVersionId": "1"}},
+			})
+			if err != nil {
+				t.Fatalf("decode failed: %v", err)
+			}
+			if got := res["model"]; got != tt.want {
+				t.Errorf("model = %v, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestVertexAIEndpointDeployedModelUpdatesReplicasInPlace(t *testing.T) {
 	base := func(min, max int) map[string]interface{} {
 		return map[string]interface{}{

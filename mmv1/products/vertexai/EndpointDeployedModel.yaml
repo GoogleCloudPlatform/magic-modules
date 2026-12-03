@@ -169,7 +169,9 @@ properties:
     description: |
       The resource name of the Model to deploy. The resource name may include a
       version ID or version alias, for example
-      `projects/{project}/locations/{location}/models/{model}@2`.
+      `projects/{project}/locations/{location}/models/{model}@2`. The deployed
+      version is reported in `model_version_id`. An imported deployment's
+      `model` doesn't include a version suffix.
     required: true
     immutable: true
     diff_suppress_func: 'tpgresource.ProjectNumberDiffSuppress'
