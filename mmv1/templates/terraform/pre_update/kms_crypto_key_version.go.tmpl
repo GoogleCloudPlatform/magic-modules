@@ -4,17 +4,24 @@ if d.HasChange("state") {
 	newUpdateMask = append(newUpdateMask, "state")
 }
 
-// Validate updated fields based on protection level (EXTERNAL vs EXTERNAL_VPC)
-if d.HasChange("external_protection_level_options") {
-	if d.Get("protection_level") == "EXTERNAL" {
-		newUpdateMask = append(newUpdateMask, "externalProtectionLevelOptions.externalKeyUri")
-	} else if d.Get("protection_level") == "EXTERNAL_VPC" {
-		newUpdateMask = append(newUpdateMask, "externalProtectionLevelOptions.ekmConnectionKeyPath")
+// Build per-subfield updateMask entries because the API rejects the parent
+// externalProtectionLevelOptions path and validates protection-level compatibility.
+if d.HasChange("external_protection_level_options.0.external_key_uri") {
+	newUpdateMask = append(newUpdateMask, "externalProtectionLevelOptions.externalKeyUri")
+}
+if d.HasChange("external_protection_level_options.0.ekm_connection_key_path") {
+	newUpdateMask = append(newUpdateMask, "externalProtectionLevelOptions.ekmConnectionKeyPath")
+}
+if d.HasChange("external_protection_level_options.0.ekm_connection_backend_override") {
+	newUpdateMask = append(newUpdateMask, "externalProtectionLevelOptions.ekmConnectionBackendOverride")
+	if obj["externalProtectionLevelOptions"] == nil {
+		obj["externalProtectionLevelOptions"] = map[string]interface{}{}
 	}
 }
+updateMask = newUpdateMask
 // updateMask is a URL parameter but not present in the schema, so ReplaceVars
 // won't set it
-url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(newUpdateMask, ",")})
+url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(updateMask, ",")})
 if err != nil {
 	return err
 }
