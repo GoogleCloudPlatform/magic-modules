@@ -6,7 +6,7 @@ resource "google_kms_crypto_key_iam_member" "kms_iam" {
   member        = "serviceAccount:service-${data.google_project.project.number}@gcp-sa-vmmigration.iam.gserviceaccount.com"
 }
 
-resource "google_vm_migration_source" "{{$.PrimaryResourceId}}" {
+resource "google_vmmigration_source" "{{$.PrimaryResourceId}}" {
   location  = "us-central1"
   source_id = "{{index $.ResourceIdVars "source_id"}}"
 

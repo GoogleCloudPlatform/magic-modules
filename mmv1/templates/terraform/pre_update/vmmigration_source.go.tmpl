@@ -11,7 +11,7 @@
 	limitations under the License.
 */}}
 if d.HasChange("vmware") {
-	vmwareProp, err := expandVMMigrationSourceVmware(d.Get("vmware"), d, config)
+	vmwareProp, err := expandVmmigrationSourceVmware(d.Get("vmware"), d, config)
 	if err != nil {
 		return err
 	} else if v, ok := d.GetOkExists("vmware"); !tpgresource.IsEmptyValue(reflect.ValueOf(v)) && (ok || !reflect.DeepEqual(v, vmwareProp)) {
@@ -35,7 +35,7 @@ if d.HasChange("vmware") {
 }
 
 if d.HasChange("aws") {
-	awsProp, err := expandVMMigrationSourceAws(d.Get("aws"), d, config)
+	awsProp, err := expandVmmigrationSourceAws(d.Get("aws"), d, config)
 	if err != nil {
 		return err
 	} else if v, ok := d.GetOkExists("aws"); !tpgresource.IsEmptyValue(reflect.ValueOf(v)) && (ok || !reflect.DeepEqual(v, awsProp)) {
@@ -72,7 +72,7 @@ if d.HasChange("aws") {
 }
 
 if d.HasChange("azure") {
-	azureProp, err := expandVMMigrationSourceAzure(d.Get("azure"), d, config)
+	azureProp, err := expandVmmigrationSourceAzure(d.Get("azure"), d, config)
 	if err != nil {
 		return err
 	} else if v, ok := d.GetOkExists("azure"); !tpgresource.IsEmptyValue(reflect.ValueOf(v)) && (ok || !reflect.DeepEqual(v, azureProp)) {

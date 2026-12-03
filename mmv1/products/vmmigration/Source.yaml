@@ -44,17 +44,17 @@ async:
     resource_inside_response: true
 autogen_async: true
 custom_code:
-  pre_update: templates/terraform/pre_update/vm_migration_source.go.tmpl
+  pre_update: templates/terraform/pre_update/vmmigration_source.go.tmpl
 samples:
-  - name: vm_migration_source_vmware
+  - name: vmmigration_source_vmware
     primary_resource_id: default
     resource_id_vars:
       source_id: my-vmware-source
     steps:
-      - name: vm_migration_source_vmware_basic
-      - name: vm_migration_source_vmware_update
-      - name: vm_migration_source_vmware_unset
-  - name: vm_migration_source_vmware_cmek
+      - name: vmmigration_source_vmware_basic
+      - name: vmmigration_source_vmware_update
+      - name: vmmigration_source_vmware_unset
+  - name: vmmigration_source_vmware_cmek
     primary_resource_id: default
     resource_id_vars:
       source_id: my-vmware-cmek-source
@@ -62,23 +62,23 @@ samples:
     test_vars_overrides:
       kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
     steps:
-      - name: vm_migration_source_vmware_cmek
-  - name: vm_migration_source_aws
+      - name: vmmigration_source_vmware_cmek
+  - name: vmmigration_source_aws
     primary_resource_id: default
     resource_id_vars:
       source_id: my-aws-source
     steps:
-      - name: vm_migration_source_aws_basic
-      - name: vm_migration_source_aws_update
-      - name: vm_migration_source_aws_unset
-  - name: vm_migration_source_azure
+      - name: vmmigration_source_aws_basic
+      - name: vmmigration_source_aws_update
+      - name: vmmigration_source_aws_unset
+  - name: vmmigration_source_azure
     primary_resource_id: default
     resource_id_vars:
       source_id: my-azure-source
     steps:
-      - name: vm_migration_source_azure_basic
-      - name: vm_migration_source_azure_update
-      - name: vm_migration_source_azure_unset
+      - name: vmmigration_source_azure_basic
+      - name: vmmigration_source_azure_update
+      - name: vmmigration_source_azure_unset
 parameters:
   - name: location
     type: String

@@ -1,4 +1,4 @@
-resource "google_vm_migration_source" "{{$.PrimaryResourceId}}" {
+resource "google_vmmigration_source" "{{$.PrimaryResourceId}}" {
   location  = "us-central1"
   source_id = "{{index $.ResourceIdVars "source_id"}}"
 
@@ -7,13 +7,13 @@ resource "google_vm_migration_source" "{{$.PrimaryResourceId}}" {
     azure_location  = "eastus"
 
     client_secret_creds {
-      tenant_id     = "00000000-0000-0000-0000-000000000004"
-      client_id     = "00000000-0000-0000-0000-000000000005"
-      client_secret = "updated-azure-secret"
+      tenant_id     = "00000000-0000-0000-0000-000000000002"
+      client_id     = "00000000-0000-0000-0000-000000000003"
+      client_secret = "initial-azure-secret"
     }
 
     migration_resources_user_tags = {
-      team = "platform"
+      team = "infra"
     }
   }
 }
