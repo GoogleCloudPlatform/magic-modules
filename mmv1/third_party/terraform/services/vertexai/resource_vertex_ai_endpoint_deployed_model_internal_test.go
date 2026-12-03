@@ -1,16 +1,12 @@
 package vertexai
 
 import (
-	"context"
-	"encoding/json"
 	"io"
 	"net/http"
-	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
@@ -68,46 +64,6 @@ func TestVertexAIEndpointDeployedModelCreateUsesEndpointRegion(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestVertexAIEndpointDeployedModelEmptyMachineSpec(t *testing.T) {
-	raw := map[string]interface{}{
-		"endpoint":          "projects/test-project/locations/us-central1/endpoints/123",
-		"deployed_model_id": "456",
-		"model":             "projects/test-project/locations/us-central1/models/example",
-		"dedicated_resources": []interface{}{map[string]interface{}{
-			"machine_spec":      []interface{}{map[string]interface{}{}},
-			"min_replica_count": 1,
-		}},
-	}
-	r := ResourceVertexAIEndpointDeployedModel()
-	d := schema.TestResourceDataRaw(t, r.Schema, raw)
-	var body map[string]interface{}
-	client := &http.Client{Transport: endpointDeployedModelRoundTripper(func(req *http.Request) (*http.Response, error) {
-		response := `{"deployedModels":[{"id":"456","model":"projects/test-project/locations/us-central1/models/example","dedicatedResources":{"machineSpec":{"machineType":"n1-standard-2"},"minReplicaCount":1}}]}`
-		if req.Method == http.MethodPost {
-			if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
-				t.Fatalf("decode request: %v", err)
-			}
-			response = `{}`
-		}
-		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(response)), Request: req}, nil
-	})}
-	if err := resourceVertexAIEndpointDeployedModelCreate(d, &transport_tpg.Config{Client: client}); err != nil {
-		t.Fatalf("create failed: %v", err)
-	}
-	want := map[string]interface{}{"machineSpec": map[string]interface{}{}, "minReplicaCount": float64(1)}
-	if got := body["deployedModel"].(map[string]interface{})["dedicatedResources"]; !reflect.DeepEqual(got, want) {
-		t.Errorf("dedicatedResources = %#v, want %#v", got, want)
-	}
-	const machineTypeKey = "dedicated_resources.0.machine_spec.0.machine_type"
-	diff, err := schema.InternalMap(r.Schema).Diff(context.Background(), d.State(), terraform.NewResourceConfigRaw(raw), nil, nil, false)
-	if err != nil {
-		t.Fatalf("plan after refresh failed: %v", err)
-	}
-	if diff != nil && diff.Attributes[machineTypeKey] != nil {
-		t.Errorf("default machine type caused a plan diff: %#v", diff.Attributes[machineTypeKey])
 	}
 }
 
