@@ -168,7 +168,7 @@ func TestGenerateActionEphemeralResourceFile(t *testing.T) {
 	text := string(generated)
 	for _, want := range []string{
 		`Method:    "POST"`,
-		`projects/%s/locations/global:testAction`,
+		`projects/{{action_id}}/locations/global:testAction`,
 		`ActionId`,
 		`types.String`,
 		`tfsdk:"action_id"`,
