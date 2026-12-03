@@ -363,7 +363,7 @@ url_param_only: true
 ## `Enum` properties
 
 ### `enum_values`
-Enum only. Use `Enum` when new values require new configuration settings or the enum changes less frequently than yearly (excluding open-ended external versions or catalogs); otherwise use a String field and link to API documentation stating the current allowed values in the String field's description.
+Enum only. Use `Enum` when new values require new config or values change less than yearly (excluding external versions/catalogs); otherwise use `String` and link API docs in the description.
 See [Best practices: Validation]({{< ref "/best-practices/validation" >}}) for more information.
 
 Do not include UNSPECIFIED values in this list.

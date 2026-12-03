@@ -23,20 +23,11 @@ Adding validation for the last part of the path (`resource_id`) may be safe if t
 
 ## Enum
 
-API enums can be modeled either with strict enum validation (`type: Enum` in MMv1, or `TypeString` with `validation.StringInSlice` in handwritten resources) or as an unvalidated `String`. Strict validation surfaces invalid values at plan time and generates explicit value lists in documentation, whereas an unvalidated `String` stays forward-compatible when the API adds new values (avoiding a forced provider upgrade or broken imports).
+Use `Enum` in MMv1 (or `validation.StringInSlice` on handwritten `TypeString` fields) for configurable fields when **either**:
+- **New values require new configuration settings** (on that resource or a related one, so users must upgrade the provider anyway).
+- **The enum changes less than yearly**, *unless* it is an open-ended external version or catalog (e.g., Node.js, Ubuntu/Debian, or SQL versions). Judge stability from API history or domain semantics.
 
-Always use an unvalidated `String` for output-only fields (`output: true` in MMv1, or `Computed: true` without `Optional: true` in handwritten resources) — MMv1 rejects output-only `Enum` fields.
-
-For configurable fields, use `Enum` (or `validation.StringInSlice`) when **either** condition holds:
-
-1. **New values require new configuration settings:** Using a new enum value requires adding new schema fields or blocks — either on the same resource (e.g., a type discriminator paired with `oneof` config blocks) or on a related resource (e.g., a migration group's `migration_target_type` where a new target type requires new target-defaults fields on migrating VMs). Because users must upgrade the provider to configure the new capability anyway, strict validation adds plan-time safety without extra upgrade friction.
-2. **The enum changes less frequently than yearly — unless it is an open-ended external version or catalog:** The value set represents a stable domain (e.g., `severity`: `LOW`, `MEDIUM`, `HIGH`, or fixed protocol/behavioral modes) where additions occur less than once a year, judged from API/proto history or domain semantics. **Exception:** even if updates occur less than yearly, use `String` for open-ended external versions or externally driven catalogs (such as Node.js, Ubuntu/Debian, Python, Kubernetes, or SQL/Postgres/MySQL versions) that inevitably grow on an external release cadence, unless a new value strictly requires new schema configuration settings.
-
-Otherwise, use `String` without enum validation and document the possible values with a link to the API documentation in the field description so users do not only discover valid values mid-apply.
-
-When using `Enum`:
-- Omit `*_UNSPECIFIED` sentinel values from `enum_values`.
-- Adding a custom `validation` block on an `Enum` overrides the default enum check, so any custom validator must re-check `enum_values` if needed.
+Otherwise—and always for output-only fields—use `String` without enum validation, and link to the API documentation for possible values in the description. Omit `*_UNSPECIFIED` from `enum_values` when using `Enum`.
 
 ## Inter-field relationships
 
