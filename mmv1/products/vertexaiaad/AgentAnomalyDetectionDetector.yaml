@@ -1,0 +1,269 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: 'AgentAnomalyDetectionDetector'
+min_version: 'beta'
+# Excluded from TGC, like AgentAnomalyDetectionScope: this beta-only product
+# is served only from regional (REP) endpoints.
+exclude_tgc: true
+description: |-
+  A custom detector for Vertex AI Agent Anomaly Detection (AAD) that scans
+  monitored agent sessions for anomalous behavior using deterministic filters,
+  an LLM-evaluated anomaly analysis prompt, or both.
+
+  Requires an active `google_vertex_ai_agent_anomaly_detection_scope` in the
+  same project and region. Up to 5 custom detectors may exist per project and
+  region.
+references:
+  guides:
+    'Agent Anomaly Detection': 'https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/'
+  api: 'https://cloud.google.com/vertex-ai/docs/reference/rest/v1beta1/projects.locations.detectors'
+base_url: 'projects/{{project}}/locations/{{region}}/detectors'
+collection_url_key: 'detectors'
+self_link: 'projects/{{project}}/locations/{{region}}/detectors/{{detector_id}}'
+id_format: 'projects/{{project}}/locations/{{region}}/detectors/{{detector_id}}'
+import_format:
+  - 'projects/{{project}}/locations/{{region}}/detectors/{{detector_id}}'
+create_url: 'projects/{{project}}/locations/{{region}}/detectors?detectorId={{detector_id}}'
+update_verb: 'PATCH'
+update_mask: true
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+# Sweeping a tf-test- scope also deletes its region's detectors, including server-generated detector-* IDs.
+sweeper:
+  url_substitutions:
+    - region: us
+custom_diff:
+  - 'vertexAiAadDetectorRevisionCustomizeDiff'
+# UpdateDetector rejects `enabled` in its update mask and never changes the
+# selected revision. pre_update drops `enabled` from the update mask, and
+# post_update calls :enable or :disable.
+custom_code:
+  constants: 'templates/terraform/constants/vertex_ai_aad_detector.go.tmpl'
+  encoder: 'templates/terraform/encoders/vertex_ai_aad_detector.go.tmpl'
+  decoder: 'templates/terraform/decoders/vertex_ai_aad_detector.go.tmpl'
+  post_create: 'templates/terraform/post_create/vertex_ai_aad_detector.go.tmpl'
+  pre_update: 'templates/terraform/pre_update/vertex_ai_aad_detector.go.tmpl'
+  post_update: 'templates/terraform/post_update/vertex_ai_aad_detector.go.tmpl'
+samples:
+  - name: 'vertex_ai_agent_anomaly_detection_detector_basic'
+    primary_resource_id: 'detector'
+    # Required: product.yaml has no ga version, so a sample that defaults to
+    # ga fails generation ("Could not find object for version ga").
+    min_version: 'beta'
+    # AAD allows one scope per project and region, and a detector needs an
+    # ACTIVE scope. The scope and detector tests run one after the other in
+    # resource_vertex_ai_aad_test.go.tmpl instead of as generated tests.
+    exclude_test: true
+    resource_id_vars:
+      scope_id: 'aad-detector-scope'
+      log_bucket_id: 'aad-detector-log-bucket'
+      detector_id: 'aad-custom-detector'
+    steps:
+      - name: 'vertex_ai_agent_anomaly_detection_detector_basic'
+parameters:
+  - name: 'region'
+    type: String
+    description: |-
+      The region of the AgentAnomalyDetectionDetector, e.g. `us` or `eu`.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: 'name'
+    type: String
+    description: |-
+      The resource name of the detector, in the format
+      `projects/{{project}}/locations/{{region}}/detectors/{{detector_id}}`.
+    output: true
+  - name: 'detectorId'
+    type: String
+    description: |-
+      The ID to use for the detector, which will become the final component of
+      the detector's resource name. This value should be 1-63 characters, and
+      valid characters are `/[a-z]([a-z0-9-]{0,61}[a-z0-9])?/`. If omitted,
+      the server generates an ID.
+    immutable: true
+    default_from_api: true
+    custom_flatten: 'templates/terraform/custom_flatten/id_from_name.tmpl'
+  - name: 'displayName'
+    type: String
+    description: |-
+      The human-readable name of the detector.
+  - name: 'description'
+    type: String
+    description: |-
+      A description of what the detector scans for.
+  - name: 'enabled'
+    type: Boolean
+    description: |-
+      Whether the detector is enabled and actively scanning. New detectors
+      start disabled. When `true`, the detector's latest revision is enabled
+      after creation and after any configuration or metadata update, because
+      an update creates a new revision without running it. When `false` or
+      unset, the detector is disabled.
+
+      If `enabled` is `true` and an `ACTIVE` detector runs an older revision
+      than its latest one (`revision_id` differs from `selected_revision_id`),
+      for example after an edit made outside Terraform, Terraform plans an
+      in-place update of `selected_revision_id`, and the apply enables the
+      latest revision.
+  - name: 'customDetectorConfig'
+    type: NestedObject
+    description: |-
+      The detection logic of a customer-defined detector: deterministic filters,
+      an LLM-evaluated anomaly analysis, or both. At least one of `filters` or
+      `anomaly_analysis` must be set.
+    required: true
+    properties:
+      - name: 'filters'
+        type: Array
+        description: |-
+          Deterministic predicates a session must satisfy. At most five filters
+          may be specified.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: 'field'
+              type: NestedObject
+              description: |-
+                What the filter observes.
+              required: true
+              properties:
+                - name: 'type'
+                  type: String
+                  description: |-
+                    The observable property of a session.
+                    Possible values include:
+                    * `USER_PROMPT_TEXT`: The text of a user prompt in the session.
+                    * `USER_PROMPT_LENGTH_CHARS`: The length in characters of a user prompt in the session.
+                    * `USER_PROMPT_TURN_COUNT`: The number of user-prompt turns in the session.
+                    * `LLM_RESPONSE_TEXT`: The text of a final model response in the session.
+                    * `LLM_RESPONSE_LENGTH_CHARS`: The length in characters of a final model response in the session.
+                    * `LLM_RESPONSE_TURN_COUNT`: The number of model-response turns in the session.
+                    * `TOOL_CALL_COUNT`: The number of calls to a given tool in the session.
+                    * `TOOL_CALL_ARGS`: The value of a named argument to a named tool call.
+                    * `TOOL_CALL_RESPONSE`: The response returned by a named tool call.
+                    * `ERROR_COUNT`: The number of errors recorded anywhere in the session.
+                    * `AGENT_ID`: The agent the session ran against.
+                    Additional values may be added in the future.
+                  required: true
+                - name: 'qualifiers'
+                  type: NestedObject
+                  description: |-
+                    Additional context for `field.type`.
+                  properties:
+                    - name: 'toolName'
+                      type: String
+                      description: |-
+                        The tool this field refers to. Supported for
+                        `TOOL_CALL_COUNT`, `TOOL_CALL_ARGS`, and
+                        `TOOL_CALL_RESPONSE`.
+                    - name: 'toolParameterName'
+                      type: String
+                      description: |-
+                        The tool parameter whose argument this field refers to.
+                        Supported for `TOOL_CALL_ARGS`.
+            - name: 'operation'
+              type: NestedObject
+              description: |-
+                How `field` is compared against `value`.
+              required: true
+              properties:
+                - name: 'type'
+                  type: String
+                  description: |-
+                    The comparison to apply.
+                    Possible values include:
+                    * `CONTAINS`: The field contains the value as a substring.
+                    * `NOT_CONTAINS`: The field does not contain the value as a substring.
+                    * `MATCH_REGEX`: The field matches the value interpreted as an RE2 regular expression.
+                    * `GREATER_THAN`: The field is greater than the value.
+                    * `GREATER_THAN_OR_EQUALS`: The field is greater than or equal to the value.
+                    * `LESS_THAN`: The field is less than the value.
+                    * `LESS_THAN_OR_EQUALS`: The field is less than or equal to the value.
+                    * `EQUALS`: The field equals the value.
+                    * `NOT_EQUALS`: The field does not equal the value.
+                    Additional values may be added in the future.
+                  required: true
+            - name: 'value'
+              type: NestedObject
+              description: |-
+                The literal compared against `field`.
+              required: true
+              properties:
+                - name: 'literal'
+                  type: String
+                  description: |-
+                    The literal, always carried as a string. `field.type`
+                    determines how it is interpreted, except for
+                    `TOOL_CALL_ARGS` and `TOOL_CALL_RESPONSE`, where
+                    `data_type` determines how it is interpreted.
+                  required: true
+            - name: 'dataType'
+              type: String
+              description: |-
+                How to interpret the field and value before applying the
+                operation. Required for `TOOL_CALL_ARGS` and
+                `TOOL_CALL_RESPONSE`, and must be unset for all other field
+                types.
+                Possible values include:
+                * `STRING`: Compare as strings.
+                * `NUMBER`: Compare as numbers.
+                * `BOOL`: Compare as booleans.
+                Additional values may be added in the future.
+      - name: 'filterCombination'
+        type: String
+        description: |-
+          How the entries in `filters` combine, as a join over their 1-based
+          positions, for example `"1 AND 2"` or `"(1 AND 2) OR 3"`. Operators
+          must be uppercase `AND` or `OR`. Required when `filters` holds more
+          than one entry.
+      - name: 'anomalyAnalysis'
+        type: NestedObject
+        description: |-
+          The anomaly criterion evaluated by an LLM against the sessions
+          admitted by `filters`, or against every session when no filter is
+          set.
+        properties:
+          - name: 'prompt'
+            type: String
+            description: |-
+              What the detector should flag, written as a description of the
+              anomaly rather than as instructions to the model. Evaluated
+              against each session's transcript.
+            required: true
+  - name: 'state'
+    type: String
+    description: |-
+      The state of the detector. Only an `ACTIVE` detector scans. Possible
+      values include `ACTIVE` and `DISABLED`.
+    output: true
+  - name: 'revisionId'
+    type: String
+    description: |-
+      The revision ID of the configuration in this response.
+    output: true
+  - name: 'revisionCreateTime'
+    type: String
+    description: |-
+      When this revision was created, in RFC3339 format.
+    output: true
+  - name: 'selectedRevisionId'
+    type: String
+    description: |-
+      The revision that runs when this detector is `ACTIVE`.
+    output: true

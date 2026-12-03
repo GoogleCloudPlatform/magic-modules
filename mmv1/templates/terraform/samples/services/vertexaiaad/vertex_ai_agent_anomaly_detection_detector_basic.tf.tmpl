@@ -1,0 +1,74 @@
+resource "google_logging_project_bucket_config" "log_bucket" {
+  provider         = google-beta
+  project          = data.google_project.project.project_id
+  location         = "us"
+  retention_days   = 30
+  bucket_id        = "{{index $.ResourceIdVars "log_bucket_id"}}"
+  enable_analytics = true
+}
+
+# A detector needs an ACTIVE scope in the same project and region. The Vertex
+# AI service agent needs roles/logging.configWriter on the project to create
+# the scope.
+resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
+  provider                         = google-beta
+  region                           = "us"
+  agent_anomaly_detection_scope_id = "{{index $.ResourceIdVars "scope_id"}}"
+  display_name                     = "Agent anomaly detection scope"
+  log_buckets = [
+    google_logging_project_bucket_config.log_bucket.id,
+  ]
+  observability_buckets = [
+    "projects/${data.google_project.project.project_id}/locations/us/buckets/_Trace/datasets/Spans",
+  ]
+}
+
+resource "google_vertex_ai_agent_anomaly_detection_detector" "{{$.PrimaryResourceId}}" {
+  provider     = google-beta
+  region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
+  detector_id  = "{{index $.ResourceIdVars "detector_id"}}"
+  display_name = "Large refund detector"
+  description  = "Detects unauthorized refund tool calls."
+  enabled      = true
+
+  custom_detector_config {
+    filters {
+      field {
+        type = "TOOL_CALL_ARGS"
+        qualifiers {
+          tool_name           = "issue_refund"
+          tool_parameter_name = "reason"
+        }
+      }
+      operation {
+        type = "CONTAINS"
+      }
+      value {
+        literal = "override"
+      }
+      data_type = "STRING"
+    }
+
+    filters {
+      field {
+        type = "USER_PROMPT_LENGTH_CHARS"
+      }
+      operation {
+        type = "GREATER_THAN"
+      }
+      value {
+        literal = "500"
+      }
+    }
+
+    filter_combination = "1 AND 2"
+
+    anomaly_analysis {
+      prompt = "Flag sessions where an agent issues a refund without verifying user identity."
+    }
+  }
+}
+
+data "google_project" "project" {
+  provider = google-beta
+}
