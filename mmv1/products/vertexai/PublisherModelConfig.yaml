@@ -85,6 +85,12 @@ samples:
       - name: vertex_ai_publisher_model_config_full_update
         resource_id_vars:
           dataset_id: publisher_model_logs
+      - name: vertex_ai_publisher_model_config_full_logging_destination_only
+        resource_id_vars:
+          dataset_id: publisher_model_logs
+      - name: vertex_ai_publisher_model_config_full_logging_no_destination
+        resource_id_vars:
+          dataset_id: publisher_model_logs
       - name: vertex_ai_publisher_model_config_full_clear_logging
         resource_id_vars:
           dataset_id: publisher_model_logs

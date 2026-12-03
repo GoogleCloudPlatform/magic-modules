@@ -11,10 +11,6 @@ resource "google_vertex_ai_publisher_model_config" "{{$.PrimaryResourceId}}" {
   publisher = "anthropic"
   model     = "claude-3-5-haiku"
 
-  inference_event_logging_config {
-    state = "DISABLED"
-  }
-
   logging_config {
     enabled             = false
     sampling_rate       = 0.25
@@ -24,5 +20,9 @@ resource "google_vertex_ai_publisher_model_config" "{{$.PrimaryResourceId}}" {
     bigquery_destination {
       output_uri = "bq://${google_bigquery_dataset.logs.project}.${google_bigquery_dataset.logs.dataset_id}.request_response_logs_v2"
     }
+  }
+
+  claude_feature_config {
+    advanced_ai_enabled = false
   }
 }
