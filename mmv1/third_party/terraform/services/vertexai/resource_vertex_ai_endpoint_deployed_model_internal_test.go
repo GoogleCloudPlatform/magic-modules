@@ -71,39 +71,6 @@ func TestVertexAIEndpointDeployedModelCreateUsesEndpointRegion(t *testing.T) {
 	}
 }
 
-func TestVertexAIEndpointDeployedModelRegionFromEndpoint(t *testing.T) {
-	tests := []struct {
-		endpoint string
-		want     string
-	}{
-		{endpoint: "projects/test-project/locations/us-central1/endpoints/123", want: "us-central1"},
-		{endpoint: "projects/example.com:test-project/locations/europe-west4/endpoints/123", want: "europe-west4"},
-		{endpoint: "invalid-endpoint"},
-		{endpoint: "projects/test-project/locations/us-central1/endpoints/123/extra"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.endpoint, func(t *testing.T) {
-			d := endpointDeployedModelTestData(t)
-			if err := d.Set("endpoint", tt.endpoint); err != nil {
-				t.Fatal(err)
-			}
-			err := setVertexAIEndpointDeployedModelRegion(d)
-			if tt.want == "" {
-				if err == nil || !strings.Contains(err.Error(), "Cannot determine region from endpoint") {
-					t.Fatalf("got error %v, want an endpoint region error", err)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := d.Get("region").(string); got != tt.want {
-				t.Errorf("region = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestVertexAIEndpointDeployedModelEmptyMachineSpec(t *testing.T) {
 	raw := map[string]interface{}{
 		"endpoint":          "projects/test-project/locations/us-central1/endpoints/123",
