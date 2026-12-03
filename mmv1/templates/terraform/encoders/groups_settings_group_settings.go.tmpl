@@ -1,0 +1,39 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+// Send only the settings the configuration sets. Every field is
+// default_from_api, so resource data also holds the values read from Google
+// for unset fields; sending those back would overwrite changes made since the
+// last refresh, and can be refused outright (for example, the API sets
+// whoCanPostMessage to NONE_CAN_POST while a group is archived, and rejects
+// that value once archive_only is false again). Checking the raw configuration
+// for presence, not truthiness, also lets a configured false or empty string
+// through.
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+raw := d.GetRawConfig()
+if raw.IsNull() || !raw.IsKnown() {
+	// Without the configuration every setting would be sent, overwriting
+	// ones the user doesn't manage, so refuse instead.
+	return nil, fmt.Errorf("can't tell which group settings are configured: the configuration isn't available")
+}
+fields := map[string]string{
+{{- range $prop := $.SettableProperties }}
+	"{{ $prop.ApiName }}": "{{ underscore $prop.Name }}",
+{{- end }}
+}
+for apiName := range obj {
+	if field, ok := fields[apiName]; ok && raw.GetAttr(field).IsNull() {
+		delete(obj, apiName)
+	}
+}
+{{- end }}
+return obj, nil
