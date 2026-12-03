@@ -1,22 +1,31 @@
 ---
 name: enums-vs-strings
-description: Model an API enum as Enum (strict, plan-time) or String (forward-compatible) - the deliberate trade-off.
+description: Model an API enum as Enum or String using config-coupling, <yearly churn, and external-version rules.
 topics: [field]
 task_types: [field-add, new-resource]
-source: docs/content/best-practices/validation.md + the schema-review skill's original trade-off note
-status: draft
-last_verified: 2026-07-09
+source: docs/content/best-practices/validation.md
+status: certified
+last_verified: 2026-12-03
 ---
 
 # Enum vs. String
 
-**The trade-off (decide deliberately, per field):**
-- **`Enum`** when the value set is exhaustive for a clearly-defined domain and new values are extremely
-  unlikely. Buys strict plan-time validation — users fail fast instead of mid-apply.
-- **`String`** (with allowed values named in the description and a link to API docs) when the API is
-  likely to add values. **Why:** an Enum's value list lives in the provider; when the API adds a value,
-  every user needs a provider upgrade before they can use it — and imports of resources using the new
-  value break. A String stays forward-compatible.
+Canonical contributor doc: [`docs/content/best-practices/validation.md`](../../../docs/content/best-practices/validation.md).
+
+**Trade-off:** `Enum` (or `validation.StringInSlice` in handwritten Go) buys plan-time validation and automatic docs, but locks the allowed values in the provider — new API values block users until they upgrade and break `terraform import` / refresh. `String` stays forward-compatible.
+
+## Decision model
+
+1. **Output-only fields -> always `String`** (`output: true` in MMv1 is invalid on `Enum`; `Computed`-only in handwritten Go).
+2. **Configurable fields -> `Enum` (or `validation.StringInSlice`) if EITHER holds:**
+   - **New values require new configuration settings:** Using a new value requires new schema fields/blocks on the same resource *or* a related resource (e.g., `vmmigration` `Group.migration_target_type`, where a new target type requires new target-defaults fields on `MigratingVm`). Users already need a provider upgrade to configure the new capability, so strict validation costs zero forward-compatibility.
+   - **Changes less frequently than yearly, AND is NOT an open-ended external version/catalog:** Judge by API/proto history when available, or domain semantics when not (stable protocol/mode/behavioral enums -> `Enum`; expanding feature/tier/integration lists -> `String`). Do **not** use `Enum` for open-ended external versions or externally driven catalogs (e.g., Node.js, Ubuntu/Debian, Python, Kubernetes, SQL/Postgres/MySQL versions) even if they change less than yearly — unless a new value strictly requires new schema config settings.
+3. **Otherwise -> `String`** (no enum validation).
+
+## Examples
+
+- `Enum`: `migration_target_type` (`MIGRATION_TARGET_TYPE_GCE`, `MIGRATION_TARGET_TYPE_DISKS` — new target types require new config on `MigratingVm`); `severity` (`LOW`, `MEDIUM`, `HIGH` — stable domain, < yearly change).
+- `String`: `runtime` / `database_version` / `os_version` (`nodejs20`, `POSTGRES_15`, `UBUNTU_22_04` — external version); expanding catalogs of detectors/metrics/integrations that work without new schema fields.
 
 ```yaml
 - name: 'severity'
@@ -27,11 +36,7 @@ last_verified: 2026-07-09
     - 'HIGH'
 ```
 
-**Rules for Enum:**
-- Omit the `FIELD_NAME_UNSPECIFIED` value from `enum_values` — it is the proto convention's first enum
-  value, representing 0/unset, not a real choice.
-- Enums validate against the list automatically; a custom `validation` **overrides** that default — if you
-  add one, it must re-verify the enum values itself.
+## Field rules
 
-**Rule for String-instead-of-enum:** list the allowed values in the field description with a link to the
-API docs — otherwise users only discover an invalid value when the API rejects it mid-apply.
+- **For `Enum`:** omit `*_UNSPECIFIED` from `enum_values` (proto 0/unset sentinel). A custom `validation` **overrides** default enum validation, so it must re-verify `enum_values` itself.
+- **For `String`:** document the allowed values (or representative values) and include a link to the API docs in `description` so users aren't forced to discover valid values mid-apply.
