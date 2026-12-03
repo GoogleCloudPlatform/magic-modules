@@ -134,6 +134,12 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			{
+				// Deletion never changes the endpoint's traffic split, so clear it
+				// before the deployment is destroyed.
+				Config: testAccVertexAIEndpointDeployedModel_mutation(context(1, 1, 1, 60, false, strconv.Quote("{}"))),
+				Check:  resource.TestCheckResourceAttr("google_vertex_ai_endpoint.endpoint", "traffic_split", "{}"),
+			},
 		},
 	})
 }
