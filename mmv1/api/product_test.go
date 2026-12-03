@@ -331,3 +331,59 @@ func TestCustomUnmarshalYAMLRejectsUnknownFields(t *testing.T) {
 		})
 	}
 }
+
+func TestEphemeralExperimentalYAML(t *testing.T) {
+	t.Parallel()
+
+	strictDecode := func(raw string, out interface{}) error {
+		dec := yaml.NewDecoder(bytes.NewReader([]byte(raw)))
+		dec.KnownFields(true)
+		return dec.Decode(out)
+	}
+
+	t.Run("decodes supported fields", func(t *testing.T) {
+		t.Parallel()
+		var got Resource
+		raw := "ephemeral_experimental:\n  generate: true\n  exclude_test: true\n"
+		if err := strictDecode(raw, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Ephemeral == nil {
+			t.Fatal("ephemeral_experimental did not decode")
+		}
+		if !got.Ephemeral.Generate || !got.Ephemeral.ExcludeTest {
+			t.Fatalf("decoded ephemeral config = %#v, want generate and exclude_test enabled", got.Ephemeral)
+		}
+	})
+
+	for _, tc := range []struct {
+		name      string
+		raw       string
+		wantField string
+	}{
+		{
+			name:      "resource block typo",
+			raw:       "ephemeral_experimentl:\n  generate: true\n",
+			wantField: "ephemeral_experimentl",
+		},
+		{
+			name:      "generate typo",
+			raw:       "ephemeral_experimental:\n  genrate: true\n",
+			wantField: "genrate",
+		},
+		{
+			name:      "exclude_test typo",
+			raw:       "ephemeral_experimental:\n  generate: true\n  exclude_tests: true\n",
+			wantField: "exclude_tests",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var got Resource
+			err := strictDecode(tc.raw, &got)
+			if err == nil || !strings.Contains(err.Error(), tc.wantField) {
+				t.Fatalf("got %v, want strict YAML error containing %q", err, tc.wantField)
+			}
+		})
+	}
+}
