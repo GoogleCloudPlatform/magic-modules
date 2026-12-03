@@ -703,6 +703,10 @@ func (r *Resource) Validate() (es []error) {
 		es = append(es, sample.Validate(r.Name)...)
 	}
 
+	if cc := r.CustomCode; (cc.PostCreateFailure != "" || cc.PostUpdateFailure != "" || cc.PostDeleteFailure != "") && r.GetAsync() == nil {
+		es = append(es, fmt.Errorf("resource %s: post_*_failure hooks only run when an async operation fails; use post_*_request_failure for resources without async", r.Name))
+	}
+
 	return es
 }
 
