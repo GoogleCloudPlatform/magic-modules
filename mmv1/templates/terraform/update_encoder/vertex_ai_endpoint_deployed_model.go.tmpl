@@ -1,36 +1,30 @@
 deployedModel := map[string]interface{}{"id": d.Get("deployed_model_id")}
 updateMask := []string{}
-for _, resources := range []struct {
-	terraformName string
-	apiName       string
-	fields        []struct{ terraformName, apiName string }
+dedicatedResources := map[string]interface{}{}
+for _, field := range []struct {
+	terraformName, apiName string
 }{
-	{"dedicated_resources", "dedicatedResources", []struct{ terraformName, apiName string }{
-		{"min_replica_count", "minReplicaCount"},
-		{"max_replica_count", "maxReplicaCount"},
-		{"required_replica_count", "requiredReplicaCount"},
-	}},
+	{"min_replica_count", "minReplicaCount"},
+	{"max_replica_count", "maxReplicaCount"},
+	{"required_replica_count", "requiredReplicaCount"},
 } {
-	changed := map[string]interface{}{}
-	for _, field := range resources.fields {
-		path := resources.terraformName + ".0." + field.terraformName
-		if d.HasChange(path) {
-			changed[field.apiName] = d.Get(path)
-			updateMask = append(updateMask, resources.apiName+"."+field.apiName)
-		}
+	path := "dedicated_resources.0." + field.terraformName
+	if d.HasChange(path) {
+		dedicatedResources[field.apiName] = d.Get(path)
+		updateMask = append(updateMask, "dedicatedResources."+field.apiName)
 	}
-	if resources.terraformName == "dedicated_resources" && d.HasChange("dedicated_resources.0.autoscaling_metric_specs") {
-		metrics, err := expandVertexAIEndpointDeployedModelDedicatedResourcesAutoscalingMetricSpecs(
-			d.Get("dedicated_resources.0.autoscaling_metric_specs"), d, meta.(*transport_tpg.Config))
-		if err != nil {
-			return nil, err
-		}
-		changed["autoscalingMetricSpecs"] = metrics
-		updateMask = append(updateMask, "dedicatedResources.autoscalingMetricSpecs")
+}
+if d.HasChange("dedicated_resources.0.autoscaling_metric_specs") {
+	metrics, err := expandVertexAIEndpointDeployedModelDedicatedResourcesAutoscalingMetricSpecs(
+		d.Get("dedicated_resources.0.autoscaling_metric_specs"), d, meta.(*transport_tpg.Config))
+	if err != nil {
+		return nil, err
 	}
-	if len(changed) != 0 {
-		deployedModel[resources.apiName] = changed
-	}
+	dedicatedResources["autoscalingMetricSpecs"] = metrics
+	updateMask = append(updateMask, "dedicatedResources.autoscalingMetricSpecs")
+}
+if len(dedicatedResources) != 0 {
+	deployedModel["dedicatedResources"] = dedicatedResources
 }
 if d.HasChange("enable_container_logging") {
 {{- if eq $.TargetVersionName "ga" }}
