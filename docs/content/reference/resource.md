@@ -339,35 +339,27 @@ doesn't support, write a handwritten data source instead.
 - **It only supports singular data sources for MMv1 resources.** The data source reads one
   resource that's generated from MMv1 YAML, so it doesn't support handwritten resources or
   resources with `exclude_resource: true`. It always has the same name as the resource. Plural
-  data sources (such as `google_compute_zones`) and data sources that aren't backed by a resource
-  (such as `google_client_config`) need to be handwritten. IAM policy data sources are generated
-  through [`iam_policy`](#iam_policy).
+  data sources and data sources that aren't backed by a resource need to be handwritten. IAM
+  policy data sources are generated through [`iam_policy`](#iam_policy).
 - **It only supports the arguments in `id_format`.** The fields in the resource's `id_format`
   (which defaults to the [`self_link`](#self_link)) are the only arguments. `project`, `region`
   and `zone` are always optional and default to the provider configuration, and the other fields
-  are always required. For example, a `location` can't default to `global` or to the provider's
-  region, and the resource can't be looked up by a display name or filter. If `id_format` leaves
-  out a field that's in the URL, such as `project`, the data source doesn't have that argument.
+  are always required. If `id_format` leaves out a field that's in the URL, such as `project`, the
+  data source doesn't have that argument.
 - **It only supports identifiers in the form that `id_format` uses.** Arguments are substituted
   into the URL as given, so the data source doesn't accept a full resource path or self link
   where `id_format` expects a short name.
 - **It doesn't support custom read behavior.** The data source reads the resource with the
-  resource's read code, including its custom code (such as decoders and `post_read`), and has no
-  custom code of its own. It can't make extra API calls, rewrite its ID, clear or set fields after
-  reading (for example, clearing `deletion_protection`), or return anything other than an error
-  when the resource doesn't exist.
+  resource's read code, including its custom code.
 - **It always uses the resource's schema and versions.** The data source has every resource
-  field, so you can't remove or rename fields. It's available at the same versions as the
-  resource, so a GA resource can't have a beta-only data source, for example.
+  field and is available at the same versions (GA, beta, etc.) as the resource.
 - **It uses the resource's field descriptions.** Argument descriptions in the generated page come
-  from the resource YAML, including wording that only applies to the resource, such as a default
-  value that the data source doesn't apply or an input format that it doesn't accept. Reword the
-  field's `description` so that it's accurate for both, or write a handwritten data source.
+  from the resource YAML, including wording that only applies to the resource. Reword the field's
+  `description` so that it's accurate for both, or write a handwritten data source.
 - **It only generates a standard documentation page.** The page has one example, which is built
-  from the resource's first sample and references that sample's resource without including it.
-  If the resource has no samples, the example is empty. The page links to the resource's page
-  instead of listing attributes. It doesn't include the resource's [`docs`](#docs) note or
-  warning, and it doesn't support notes of its own.
+  from the resource's first sample and references that sample's resource without including it. If
+  the resource has no samples, the example is empty. It doesn't include the resource's
+  [`docs`](#docs) note or warning, and it doesn't support notes of its own.
 
 #### Generated test limitations {#datasource-test-limitations}
 
