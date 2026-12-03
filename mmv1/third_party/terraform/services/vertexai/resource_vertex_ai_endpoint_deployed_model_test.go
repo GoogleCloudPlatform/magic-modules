@@ -200,11 +200,13 @@ func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
 		CheckDestroy:             testAccCheckVertexAIEndpointDeployedModelDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				// Both models are deployed to the same endpoint concurrently.
+				// Both models are deployed to the same endpoint concurrently. The
+				// second pins a model version, which must not cause a diff.
 				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(true, nil)),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.a", "deployed_model_id", idA),
 					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.b.0", "deployed_model_id", idB),
+					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.b.0", "model_version_id", "1"),
 				),
 			},
 			{
@@ -289,7 +291,7 @@ resource "google_vertex_ai_endpoint_deployed_model" "b" {
   count             = %{include_b} ? 1 : 0
   endpoint          = google_vertex_ai_endpoint.endpoint.id
   deployed_model_id = "%{id_b}"
-  model             = google_vertex_ai_model.model.id
+  model             = "${google_vertex_ai_model.model.id}@1"
 
   dedicated_resources {
     machine_spec {
