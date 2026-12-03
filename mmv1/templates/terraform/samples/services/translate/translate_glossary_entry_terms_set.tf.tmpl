@@ -1,0 +1,16 @@
+resource "google_translate_glossary_entry" "{{$.PrimaryResourceId}}" {
+  location    = "us-central1"
+  glossary    = "{{index $.Vars "glossary"}}"
+  description = "An equivalent term set glossary entry"
+
+  terms_set {
+    terms {
+      language_code = "en"
+      text          = "{{index $.Vars "en_text"}}"
+    }
+    terms {
+      language_code = "es"
+      text          = "buenos dias"
+    }
+  }
+}

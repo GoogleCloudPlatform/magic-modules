@@ -1,0 +1,141 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: GlossaryEntry
+description: Represents a single entry in a glossary.
+references:
+  guides:
+    'Managing Glossaries': 'https://cloud.google.com/translate/docs/advanced/glossary'
+  api: 'https://cloud.google.com/translate/docs/reference/rest/v3/projects.locations.glossaries.glossaryEntries'
+base_url: projects/{{project}}/locations/{{location}}/glossaries/{{glossary}}/glossaryEntries
+self_link: projects/{{project}}/locations/{{location}}/glossaries/{{glossary}}/glossaryEntries/{{glossary_entry}}
+create_url: projects/{{project}}/locations/{{location}}/glossaries/{{glossary}}/glossaryEntries
+update_verb: PATCH
+id_format: projects/{{project}}/locations/{{location}}/glossaries/{{glossary}}/glossaryEntries/{{glossary_entry}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/glossaries/{{glossary}}/glossaryEntries/{{glossary_entry}}
+custom_code:
+  test_constants: 'templates/terraform/test_constants/translate_glossary_entry.go.tmpl'
+samples:
+  - name: translate_glossary_entry_basic
+    primary_resource_id: default
+    steps:
+      - name: translate_glossary_entry_basic
+        vars:
+          glossary: my-glossary
+          source_text: good morning
+        test_vars_overrides:
+          glossary: 'bootstrapTranslateGlossary(t, "pair")'
+          source_text: '"good morning " + randomSuffix'
+      - name: translate_glossary_entry_basic_update
+        vars:
+          glossary: my-glossary
+          source_text: good afternoon
+        test_vars_overrides:
+          glossary: 'bootstrapTranslateGlossary(t, "pair")'
+          source_text: '"good afternoon " + randomSuffix'
+  - name: translate_glossary_entry_terms_set
+    primary_resource_id: default
+    steps:
+      - name: translate_glossary_entry_terms_set
+        vars:
+          glossary: my-terms-set-glossary
+          en_text: good morning
+        test_vars_overrides:
+          glossary: 'bootstrapTranslateGlossary(t, "set")'
+          en_text: '"good morning " + randomSuffix'
+      - name: translate_glossary_entry_terms_set_update
+        vars:
+          glossary: my-terms-set-glossary
+          en_text: good afternoon
+        test_vars_overrides:
+          glossary: 'bootstrapTranslateGlossary(t, "set")'
+          en_text: '"good afternoon " + randomSuffix'
+parameters:
+  - name: location
+    type: String
+    description: The location of the glossary entry.
+    immutable: true
+    url_param_only: true
+    required: true
+  - name: glossary
+    type: String
+    description: The ID of the glossary that this entry belongs to.
+    immutable: true
+    url_param_only: true
+    required: true
+  - name: glossaryEntry
+    type: String
+    description: The server-generated ID of the glossary entry.
+    immutable: true
+    output: true
+    custom_flatten: 'templates/terraform/custom_flatten/id_from_name.tmpl'
+properties:
+  - name: name
+    type: String
+    description: |-
+      Identifier. The resource name of the entry.
+      Format: `projects/*/locations/*/glossaries/*/glossaryEntries/*`
+    output: true
+  - name: description
+    type: String
+    description: Describes the glossary entry.
+  - name: termsPair
+    type: NestedObject
+    description: Used for an unidirectional glossary.
+    exactly_one_of:
+      - terms_pair
+      - terms_set
+    properties:
+      - name: sourceTerm
+        type: NestedObject
+        description: The source term is the term that will get match in the text.
+        properties:
+          - name: languageCode
+            type: String
+            description: The language for this glossary term.
+          - name: text
+            type: String
+            description: The text for the glossary term.
+      - name: targetTerm
+        type: NestedObject
+        description: The term that will replace the match source term.
+        properties:
+          - name: languageCode
+            type: String
+            description: The language for this glossary term.
+          - name: text
+            type: String
+            description: The text for the glossary term.
+  - name: termsSet
+    type: NestedObject
+    description: |-
+      Used for an equivalent term set glossary. This is used for equivalent term sets
+      where each term can be replaced by the other terms in the set.
+    exactly_one_of:
+      - terms_pair
+      - terms_set
+    properties:
+      - name: terms
+        type: Array
+        description: Each term in the set represents a term that can be replaced by the other terms.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: languageCode
+              type: String
+              description: The language for this glossary term.
+            - name: text
+              type: String
+              description: The text for the glossary term.

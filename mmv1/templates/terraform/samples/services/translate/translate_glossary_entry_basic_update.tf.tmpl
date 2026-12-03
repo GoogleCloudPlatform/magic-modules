@@ -1,0 +1,16 @@
+resource "google_translate_glossary_entry" "{{$.PrimaryResourceId}}" {
+  location    = "us-central1"
+  glossary    = "{{index $.Vars "glossary"}}"
+  description = "An updated unidirectional glossary entry"
+
+  terms_pair {
+    source_term {
+      language_code = "en"
+      text          = "{{index $.Vars "source_text"}}"
+    }
+    target_term {
+      language_code = "es"
+      text          = "buenas tardes"
+    }
+  }
+}

@@ -844,6 +844,9 @@ service/tpu:
 service/transcoder:
   resources:
   - google_transcoder_.*
+service/translate:
+  resources:
+  - google_translate_.*
 service/vectorsearch:
   resources:
   - google_vector_search_.*

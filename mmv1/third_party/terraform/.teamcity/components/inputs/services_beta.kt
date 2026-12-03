@@ -947,6 +947,11 @@ var ServicesListBeta = mapOf(
         "displayName" to "Transcoder",
         "path" to "./google-beta/services/transcoder"
     ),
+    "translate" to mapOf(
+        "name" to "translate",
+        "displayName" to "Translate",
+        "path" to "./google-beta/services/translate"
+    ),
     "vectorsearch" to mapOf(
         "name" to "vectorsearch",
         "displayName" to "VectorSearch",
