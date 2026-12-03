@@ -43,26 +43,26 @@ async:
     resource_inside_response: true
 autogen_async: true
 samples:
-  - name: vm_migration_group_basic
+  - name: vmmigration_group_basic
     primary_resource_id: default
     resource_id_vars:
       group_id: my-group
     steps:
-      - name: vm_migration_group_basic
-  - name: vm_migration_group_full
+      - name: vmmigration_group_basic
+  - name: vmmigration_group_full
     primary_resource_id: default
     resource_id_vars:
       group_id: my-group-full
     steps:
-      - name: vm_migration_group_full
+      - name: vmmigration_group_full
         vars:
           display_name: Initial display name
           description: Initial group description
-      - name: vm_migration_group_full
+      - name: vmmigration_group_full
         vars:
           display_name: Updated display name
           description: Updated group description
-      - name: vm_migration_group_full
+      - name: vmmigration_group_full
         vars:
           display_name: null
           description: null

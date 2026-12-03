@@ -12,7 +12,7 @@
 # limitations under the License.
 
 ---
-name: VMMigration
+name: Vmmigration
 display_name: VM Migration
 scopes:
   - https://www.googleapis.com/auth/cloud-platform

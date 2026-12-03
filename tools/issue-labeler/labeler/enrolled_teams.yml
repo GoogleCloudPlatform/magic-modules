@@ -849,7 +849,7 @@ service/vectorsearch:
   - google_vector_search_.*
 service/vmmigration:
   resources:
-  - google_vm_migration_.*
+  - google_vmmigration_.*
 service/vmwareengine:
   resources:
   - google_vmwareengine_.*
