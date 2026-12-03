@@ -891,6 +891,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Transcoder",
         "path" to "./google/services/transcoder"
     ),
+    "translate" to mapOf(
+        "name" to "translate",
+        "displayName" to "Translate",
+        "path" to "./google/services/translate"
+    ),
     "vectorsearch" to mapOf(
         "name" to "vectorsearch",
         "displayName" to "VectorSearch",
