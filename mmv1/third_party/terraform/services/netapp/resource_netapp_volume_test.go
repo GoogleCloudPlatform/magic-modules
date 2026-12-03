@@ -1605,7 +1605,6 @@ func TestAccNetappVolume_cacheConfig_update(t *testing.T) {
 		}
 		config := acctest.GoogleProviderConfig(t)
 		_ = testAccNetappVolume_deleteOntapOriginVolume(config, ontapBaseURL, ontapOriginVolUUID)
-		_ = testAccNetappVolume_cleanupOntapPeers(config, ontapBaseURL)
 	})
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -2133,7 +2132,7 @@ func testAccNetappVolume_establishCachePeering(t *testing.T, ontapBaseURL, srcSV
 			state == "PEERED" {
 			break
 		}
-		if state == "ERROR" {
+		if state == "ERROR" || volState == "ERROR" {
 			t.Fatalf("cache volume entered ERROR state while waiting for peering: %s", stateDetails)
 		}
 		acctest.Sleep(15 * time.Second)
@@ -2167,13 +2166,17 @@ func testAccNetappVolume_establishCachePeering(t *testing.T, ontapBaseURL, srcSV
 				"name": "Gcnv",
 			},
 		}
-		// Clean up any stale SVM/cluster peers left over from prior runs on the shared ONTAP pool.
-		if err := testAccNetappVolume_cleanupOntapPeers(config, ontapBaseURL); err != nil {
-			t.Logf("Note: cleaning up stale ONTAP peers returned: %v", err)
-		}
 		resp, err := testAccNetappOntapRequest(config, "POST", ontapBaseURL+"/ontap/api/cluster/peers", peerReq)
 		if err != nil {
-			t.Fatalf("failed to create cluster peer on ONTAP origin pool: %v", err)
+			// Only tear down stale source-side peers if creating the cluster peer fails (e.g. 409 duplicate).
+			t.Logf("Creating cluster peer returned %v; cleaning up stale ONTAP peers and retrying", err)
+			if cErr := testAccNetappVolume_cleanupOntapPeers(config, ontapBaseURL); cErr != nil {
+				t.Logf("Note: cleaning up stale ONTAP peers returned: %v", cErr)
+			}
+			resp, err = testAccNetappOntapRequest(config, "POST", ontapBaseURL+"/ontap/api/cluster/peers", peerReq)
+			if err != nil {
+				t.Fatalf("failed to create cluster peer on ONTAP origin pool: %v", err)
+			}
 		}
 		if err := testAccNetappOntapWaitForJob(config, ontapBaseURL, resp); err != nil {
 			t.Fatalf("ONTAP cluster peer job failed: %v", err)
@@ -2190,7 +2193,7 @@ func testAccNetappVolume_establishCachePeering(t *testing.T, ontapBaseURL, srcSV
 			if (state == "PENDING_SVM_PEERING" && command != "") || state == "PEERED" {
 				break
 			}
-			if state == "ERROR" {
+			if state == "ERROR" || volState == "ERROR" {
 				t.Fatalf("cache volume entered ERROR state after cluster peering: %s", stateDetails)
 			}
 			acctest.Sleep(15 * time.Second)
@@ -2213,7 +2216,9 @@ func testAccNetappVolume_establishCachePeering(t *testing.T, ontapBaseURL, srcSV
 					detail, dErr := testAccNetappOntapRequest(config, "GET", ontapBaseURL+"/ontap/api/svm/peers/"+uuid, nil)
 					if dErr == nil {
 						if pState, _ := detail["state"].(string); pState == "peered" {
-							continue
+							t.Logf("SVM peer %s is already in state %q; reusing existing peer", uuid, pState)
+							accepted = true
+							break
 						}
 					}
 					patchResp, err := testAccNetappOntapRequest(config, "PATCH", ontapBaseURL+"/ontap/api/svm/peers/"+uuid, map[string]interface{}{
@@ -2268,7 +2273,7 @@ func testAccNetappVolume_establishCachePeering(t *testing.T, ontapBaseURL, srcSV
 		if state == "PEERED" && volState == "READY" {
 			return
 		}
-		if state == "ERROR" {
+		if state == "ERROR" || volState == "ERROR" {
 			t.Fatalf("cache volume entered ERROR state while waiting for PEERED/READY: %s", stateDetails)
 		}
 		acctest.Sleep(15 * time.Second)
