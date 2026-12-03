@@ -187,12 +187,15 @@ func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				// Both models are deployed to the same endpoint concurrently. The
-				// second pins a model version, which must not cause a diff.
+				// second pins a model version, which must not cause a diff, and runs
+				// on spot VMs as a custom service account.
 				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(true, nil)),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.a", "deployed_model_id", idA),
 					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.b.0", "deployed_model_id", idB),
 					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.b.0", "model_version_id", "1"),
+					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.b.0", "dedicated_resources.0.spot", "true"),
+					resource.TestCheckResourceAttrPair("google_vertex_ai_endpoint_deployed_model.b.0", "service_account", "google_service_account.deployed_model", "email"),
 				),
 			},
 			{
@@ -273,6 +276,7 @@ resource "google_vertex_ai_endpoint_deployed_model" "b" {
   endpoint          = google_vertex_ai_endpoint.endpoint.id
   deployed_model_id = "%{id_b}"
   model             = "${google_vertex_ai_model.model.id}@1"
+  service_account   = google_service_account.deployed_model.email
 
   dedicated_resources {
     machine_spec {
@@ -281,7 +285,13 @@ resource "google_vertex_ai_endpoint_deployed_model" "b" {
 
     min_replica_count = 1
     max_replica_count = 1
+    spot              = true
   }
+}
+
+resource "google_service_account" "deployed_model" {
+  account_id   = "tf-test-dm-%{suffix}"
+  display_name = "Vertex AI deployed model"
 }
 
 resource "google_vertex_ai_endpoint" "endpoint" {

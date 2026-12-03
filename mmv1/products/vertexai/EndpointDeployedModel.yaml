@@ -89,6 +89,8 @@ samples:
           source_model: vertexai.BootstrapVertexAIModel(t, "us-central1")
   - name: vertex_ai_endpoint_deployed_model_spot_service_account
     primary_resource_id: deployed_model
+    # Covered by TestAccVertexAIEndpointDeployedModel_multipleModels.
+    exclude_test: true
     steps:
       - name: vertex_ai_endpoint_deployed_model_spot_service_account
         vars:
