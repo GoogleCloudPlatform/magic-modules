@@ -194,6 +194,11 @@ func TestVertexAIEndpointDeployedModelDeleteTraffic(t *testing.T) {
 			wantMethods: []string{"GET", "POST"},
 		},
 		{
+			name:        "zero traffic recipient",
+			endpoint:    `{"trafficSplit":{"456":0,"789":100},"etag":"version-1"}`,
+			wantMethods: []string{"GET", "POST"},
+		},
+		{
 			name:        "sole recipient",
 			endpoint:    `{"trafficSplit":{"456":100,"789":0},"etag":"version-1"}`,
 			wantMethods: []string{"GET", "PATCH", "POST"},
@@ -234,6 +239,12 @@ func TestVertexAIEndpointDeployedModelDeleteTraffic(t *testing.T) {
 			endpoint:    `{"trafficSplit":{"456":"100"},"etag":"version-1"}`,
 			wantMethods: []string{"GET"},
 			wantError:   "traffic",
+		},
+		{
+			name:        "invalid traffic split total",
+			endpoint:    `{"trafficSplit":{"456":40,"789":40},"etag":"version-1"}`,
+			wantMethods: []string{"GET"},
+			wantError:   "percentages total 80, want 100",
 		},
 		{
 			name:        "endpoint already deleted",

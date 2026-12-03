@@ -15,6 +15,7 @@ if err != nil {
 deployedModelID := d.Get("deployed_model_id").(string)
 receivesTraffic, otherReceivesTraffic := false, false
 percents := map[string]int{}
+total := 0
 if rawSplit := endpoint["trafficSplit"]; rawSplit != nil {
 	split, ok := rawSplit.(map[string]interface{})
 	if !ok {
@@ -26,6 +27,7 @@ if rawSplit := endpoint["trafficSplit"]; rawSplit != nil {
 			return fmt.Errorf("Invalid traffic percentage for deployed model %q on endpoint %q: %v", modelID, d.Get("endpoint"), rawPercent)
 		}
 		percents[modelID] = int(percent)
+		total += int(percent)
 		if percent > 0 {
 			if modelID == deployedModelID {
 				receivesTraffic = true
@@ -34,16 +36,18 @@ if rawSplit := endpoint["trafficSplit"]; rawSplit != nil {
 			}
 		}
 	}
+	if len(percents) != 0 && total != 100 {
+		return fmt.Errorf("Invalid traffic split on endpoint %q: percentages total %d, want 100", d.Get("endpoint"), total)
+	}
 }
 
 var redistributedSplit map[string]interface{}
 if receivesTraffic && otherReceivesTraffic {
 	// Hand this model's share to the remaining recipients in proportion to
 	// their current share, using largest remainders so the split stays whole.
-	total, othersTotal := 0, 0
+	othersTotal := 0
 	var recipients []string
 	for modelID, percent := range percents {
-		total += percent
 		if modelID != deployedModelID && percent > 0 {
 			othersTotal += percent
 			recipients = append(recipients, modelID)
