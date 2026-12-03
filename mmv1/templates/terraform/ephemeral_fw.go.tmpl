@@ -26,7 +26,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/ephemeral/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
+	{{- if or $.HasProject $.HasRegion $.HasZone }}
 	"{{ $.ImportPath }}/fwresource"
+	{{- end }}
 	"{{ $.ImportPath }}/fwtransport"
 	"{{ $.ImportPath }}/fwutils"
 	"{{ $.ImportPath }}/registry"
