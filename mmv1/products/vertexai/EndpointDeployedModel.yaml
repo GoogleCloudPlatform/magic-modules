@@ -279,7 +279,11 @@ properties:
           properties:
             - name: metricName
               type: String
-              description: The resource metric name.
+              description: |
+                The resource metric name, for example
+                `aiplatform.googleapis.com/prediction/online/cpu/utilization`. See
+                [AutoscalingMetricSpec](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest/v1/DedicatedResources#AutoscalingMetricSpec)
+                for the supported metrics.
               required: true
             - name: target
               type: Integer
