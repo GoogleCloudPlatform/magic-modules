@@ -169,6 +169,77 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 	})
 }
 
+func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
+	t.Parallel()
+
+	project := envvar.GetTestProjectFromEnv()
+	sourceModel := vertexai.BootstrapVertexAIModel(t, "us-central1")
+	suffix := acctest.RandString(t, 10)
+	// Consecutive IDs with the same number of digits keep the traffic split's
+	// JSON keys in the order the API returns them.
+	id := acctest.RandIntRange(t, 1000000000, 2147483646)
+	idA, idB := fmt.Sprintf("%d", id), fmt.Sprintf("%d", id+1)
+	splitAB := fmt.Sprintf(`{"%s":50,"%s":50}`, idA, idB)
+	splitA := fmt.Sprintf(`{"%s":100}`, idA)
+	context := func(includeB bool, trafficSplit interface{}) map[string]interface{} {
+		return map[string]interface{}{
+			"project":       project,
+			"source_model":  sourceModel,
+			"suffix":        suffix,
+			"id_a":          idA,
+			"id_b":          idB,
+			"include_b":     includeB,
+			"traffic_split": trafficSplit,
+		}
+	}
+	const endpointName = "google_vertex_ai_endpoint.endpoint"
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckVertexAIEndpointDeployedModelDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				// Both models are deployed to the same endpoint concurrently.
+				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(true, nil)),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.a", "deployed_model_id", idA),
+					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.b.0", "deployed_model_id", idB),
+				),
+			},
+			{
+				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(true, strconv.Quote(splitAB))),
+				Check:  resource.TestCheckResourceAttr(endpointName, "traffic_split", splitAB),
+			},
+			{
+				// The API refuses to undeploy a model that still receives traffic.
+				Config:      testAccVertexAIEndpointDeployedModel_multipleModels(context(false, strconv.Quote(splitAB))),
+				ExpectError: regexp.MustCompile(`(?i)traffic`),
+			},
+			{
+				// Stop routing traffic to the model before removing it.
+				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(true, strconv.Quote(splitA))),
+				Check:  resource.TestCheckResourceAttr(endpointName, "traffic_split", splitA),
+			},
+			{
+				// Removing a model without traffic leaves the endpoint's split unchanged.
+				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(false, strconv.Quote(splitA))),
+				Check:  resource.TestCheckResourceAttr(endpointName, "traffic_split", splitA),
+			},
+			{
+				ResourceName:      "google_vertex_ai_endpoint_deployed_model.a",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				// Clear the split so the remaining deployment can be destroyed.
+				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(false, strconv.Quote("{}"))),
+				Check:  resource.TestCheckResourceAttr(endpointName, "traffic_split", "{}"),
+			},
+		},
+	})
+}
+
 func testAccVertexAIEndpointDeployedModel_invalidID(id string) string {
 	// Prevent a regressed validation from creating an untracked deployment.
 	return fmt.Sprintf(`
@@ -195,6 +266,57 @@ resource "google_vertex_ai_endpoint_deployed_model" "model" {
   }
 }
 `, id)
+}
+
+func testAccVertexAIEndpointDeployedModel_multipleModels(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_vertex_ai_endpoint_deployed_model" "a" {
+  endpoint          = google_vertex_ai_endpoint.endpoint.id
+  deployed_model_id = "%{id_a}"
+  model             = google_vertex_ai_model.model.id
+
+  dedicated_resources {
+    machine_spec {
+      machine_type = "n1-standard-2"
+    }
+
+    min_replica_count = 1
+    max_replica_count = 1
+  }
+}
+
+resource "google_vertex_ai_endpoint_deployed_model" "b" {
+  count             = %{include_b} ? 1 : 0
+  endpoint          = google_vertex_ai_endpoint.endpoint.id
+  deployed_model_id = "%{id_b}"
+  model             = google_vertex_ai_model.model.id
+
+  dedicated_resources {
+    machine_spec {
+      machine_type = "n1-standard-2"
+    }
+
+    min_replica_count = 1
+    max_replica_count = 1
+  }
+}
+
+resource "google_vertex_ai_endpoint" "endpoint" {
+  name          = "tf-test-multi-%{suffix}"
+  display_name  = "Terraform deployed models endpoint"
+  location      = "us-central1"
+  region        = "us-central1"
+  project       = "%{project}"
+  traffic_split = %{traffic_split}
+}
+
+resource "google_vertex_ai_model" "model" {
+  model_id     = "tf-test-multi-%{suffix}"
+  project      = "%{project}"
+  region       = "us-central1"
+  source_model = "%{source_model}"
+}
+`, context)
 }
 
 func testAccVertexAIEndpointDeployedModel_mutation(context map[string]interface{}) string {
