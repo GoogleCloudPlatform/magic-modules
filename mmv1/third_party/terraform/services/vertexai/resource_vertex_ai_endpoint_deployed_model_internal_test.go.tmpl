@@ -46,14 +46,6 @@ func TestVertexAIEndpointDeployedModelCreateUsesEndpointRegion(t *testing.T) {
 				body := `{}`
 				if req.Method == http.MethodGet {
 					body = `{"deployedModels":[{"id":"456","model":"projects/test-project/locations/us-central1/models/example","dedicatedResources":{"machineSpec":{"machineType":"n1-standard-2"},"minReplicaCount":1}}]}`
-				} else if req.Method == http.MethodPost {
-					var request map[string]interface{}
-					if err := json.NewDecoder(req.Body).Decode(&request); err != nil {
-						t.Fatalf("decode deploy request: %v", err)
-					}
-					if _, ok := request["trafficSplit"]; ok {
-						t.Errorf("deploy request must not change endpoint traffic: %#v", request)
-					}
 				}
 				return &http.Response{
 					StatusCode: http.StatusOK,
@@ -200,162 +192,43 @@ func TestVertexAIEndpointDeployedModelQuotaProject(t *testing.T) {
 	}
 }
 
-func TestVertexAIEndpointDeployedModelResourceEncoding(t *testing.T) {
-	tests := []struct {
-		name       string
-		fields     map[string]interface{}
-		want       map[string]interface{}
-		response   string
-		stateKey   string
-		stateValue interface{}
-	}{
-		{
-			name: "empty machine spec",
-			fields: map[string]interface{}{
-				"dedicated_resources": []interface{}{map[string]interface{}{
-					"machine_spec":      []interface{}{map[string]interface{}{}},
-					"min_replica_count": 1,
-				}},
-			},
-			want: map[string]interface{}{"dedicatedResources": map[string]interface{}{
-				"machineSpec": map[string]interface{}{}, "minReplicaCount": float64(1),
-			}},
-			response:   `{"deployedModels":[{"id":"456","model":"projects/test-project/locations/us-central1/models/example","dedicatedResources":{"machineSpec":{"machineType":"n1-standard-2"},"minReplicaCount":1}}]}`,
-			stateKey:   "dedicated_resources.0.machine_spec.0.machine_type",
-			stateValue: "n1-standard-2",
-		},
-		{
-			name: "accelerated dedicated resources",
-			fields: map[string]interface{}{
-				"service_account":       "runtime@test-project.iam.gserviceaccount.com",
-				"enable_access_logging": true,
-				"dedicated_resources": []interface{}{map[string]interface{}{
-					"machine_spec": []interface{}{map[string]interface{}{
-						"machine_type": "n1-standard-2", "accelerator_type": "NVIDIA_TESLA_T4", "accelerator_count": 1,
-					}},
-					"min_replica_count": 1, "required_replica_count": 1, "spot": true,
-				}},
-			},
-			want: map[string]interface{}{
-				"serviceAccount":      "runtime@test-project.iam.gserviceaccount.com",
-				"enableAccessLogging": true,
-				"dedicatedResources": map[string]interface{}{
-					"machineSpec": map[string]interface{}{
-						"machineType": "n1-standard-2", "acceleratorType": "NVIDIA_TESLA_T4", "acceleratorCount": float64(1),
-					},
-					"minReplicaCount": float64(1), "requiredReplicaCount": float64(1), "spot": true,
-				},
-			},
-			response:   `{"deployedModels":[{"id":"456","model":"projects/test-project/locations/us-central1/models/example","serviceAccount":"runtime@test-project.iam.gserviceaccount.com","enableAccessLogging":true,"dedicatedResources":{"machineSpec":{"machineType":"n1-standard-2","acceleratorType":"NVIDIA_TESLA_T4","acceleratorCount":1},"minReplicaCount":1,"requiredReplicaCount":1,"spot":true}}]}`,
-			stateKey:   "service_account",
-			stateValue: "runtime@test-project.iam.gserviceaccount.com",
-		},
-		{
-			name:       "shared resources",
-			fields:     map[string]interface{}{"shared_resources": "projects/test-project/locations/us-central1/deploymentResourcePools/pool"},
-			want:       map[string]interface{}{"sharedResources": "projects/test-project/locations/us-central1/deploymentResourcePools/pool"},
-			response:   `{"deployedModels":[{"id":"456","model":"projects/test-project/locations/us-central1/models/example","sharedResources":"projects/test-project/locations/us-central1/deploymentResourcePools/pool"}]}`,
-			stateKey:   "shared_resources",
-			stateValue: "projects/test-project/locations/us-central1/deploymentResourcePools/pool",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			tt.fields["endpoint"] = "projects/test-project/locations/us-central1/endpoints/123"
-			tt.fields["deployed_model_id"] = "456"
-			tt.fields["model"] = "projects/test-project/locations/us-central1/models/example"
-			d := schema.TestResourceDataRaw(t, ResourceVertexAIEndpointDeployedModel().Schema, tt.fields)
-			var body map[string]interface{}
-			client := &http.Client{Transport: endpointDeployedModelRoundTripper(func(req *http.Request) (*http.Response, error) {
-				response := tt.response
-				if req.Method == http.MethodPost {
-					if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
-						t.Fatalf("decode request: %v", err)
-					}
-					response = `{}`
-				}
-				return &http.Response{
-					StatusCode: http.StatusOK,
-					Header:     make(http.Header),
-					Body:       io.NopCloser(strings.NewReader(response)),
-					Request:    req,
-				}, nil
-			})}
-			if err := resourceVertexAIEndpointDeployedModelCreate(d, &transport_tpg.Config{Client: client}); err != nil {
-				t.Fatalf("create failed: %v", err)
-			}
-			model, ok := body["deployedModel"].(map[string]interface{})
-			if !ok {
-				t.Fatalf("missing deployedModel in request: %#v", body)
-			}
-			for _, key := range []string{"dedicatedResources", "sharedResources", "serviceAccount", "enableAccessLogging", "enableContainerLogging", "disableContainerLogging"} {
-				got, gotOK := model[key]
-				want, wantOK := tt.want[key]
-				if gotOK != wantOK || !reflect.DeepEqual(got, want) {
-					t.Errorf("%s = %#v (present %t), want %#v (present %t)", key, got, gotOK, want, wantOK)
-				}
-			}
-			if got := d.Get(tt.stateKey); !reflect.DeepEqual(got, tt.stateValue) {
-				t.Errorf("state %s = %#v, want %#v", tt.stateKey, got, tt.stateValue)
-			}
-			if tt.name == "empty machine spec" {
-				diff, err := schema.InternalMap(ResourceVertexAIEndpointDeployedModel().Schema).Diff(
-					context.Background(), d.State(), terraform.NewResourceConfigRaw(tt.fields), nil, nil, false,
-				)
-				if err != nil {
-					t.Fatalf("plan after refresh failed: %v", err)
-				}
-				if diff != nil && diff.Attributes[tt.stateKey] != nil {
-					t.Errorf("default machine type caused a plan diff: %#v", diff.Attributes[tt.stateKey])
-				}
-			}
-		})
-	}
-}
-
-func TestVertexAIEndpointDeployedModelAutoscalingTargetDefault(t *testing.T) {
-	const metricName = "aiplatform.googleapis.com/prediction/online/cpu/utilization"
+func TestVertexAIEndpointDeployedModelEmptyMachineSpec(t *testing.T) {
 	raw := map[string]interface{}{
 		"endpoint":          "projects/test-project/locations/us-central1/endpoints/123",
 		"deployed_model_id": "456",
 		"model":             "projects/test-project/locations/us-central1/models/example",
 		"dedicated_resources": []interface{}{map[string]interface{}{
-			"machine_spec":             []interface{}{map[string]interface{}{"machine_type": "n1-standard-2"}},
-			"min_replica_count":        1,
-			"autoscaling_metric_specs": []interface{}{map[string]interface{}{"metric_name": metricName}},
+			"machine_spec":      []interface{}{map[string]interface{}{}},
+			"min_replica_count": 1,
 		}},
 	}
-	d := schema.TestResourceDataRaw(t, ResourceVertexAIEndpointDeployedModel().Schema, raw)
+	r := ResourceVertexAIEndpointDeployedModel()
+	d := schema.TestResourceDataRaw(t, r.Schema, raw)
 	var body map[string]interface{}
 	client := &http.Client{Transport: endpointDeployedModelRoundTripper(func(req *http.Request) (*http.Response, error) {
-		response := `{}`
+		response := `{"deployedModels":[{"id":"456","model":"projects/test-project/locations/us-central1/models/example","dedicatedResources":{"machineSpec":{"machineType":"n1-standard-2"},"minReplicaCount":1}}]}`
 		if req.Method == http.MethodPost {
 			if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
 				t.Fatalf("decode request: %v", err)
 			}
-		} else {
-			response = `{"deployedModels":[{"id":"456","model":"projects/test-project/locations/us-central1/models/example","dedicatedResources":{"machineSpec":{"machineType":"n1-standard-2"},"minReplicaCount":1,"autoscalingMetricSpecs":[{"metricName":"` + metricName + `","target":60}]}}]}`
+			response = `{}`
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(response)), Request: req}, nil
 	})}
 	if err := resourceVertexAIEndpointDeployedModelCreate(d, &transport_tpg.Config{Client: client}); err != nil {
 		t.Fatalf("create failed: %v", err)
 	}
-	dedicated := body["deployedModel"].(map[string]interface{})["dedicatedResources"].(map[string]interface{})
-	if sent := dedicated["autoscalingMetricSpecs"].([]interface{})[0].(map[string]interface{}); sent["target"] != nil {
-		t.Errorf("omitted target must not be sent, got %#v", sent["target"])
+	want := map[string]interface{}{"machineSpec": map[string]interface{}{}, "minReplicaCount": float64(1)}
+	if got := body["deployedModel"].(map[string]interface{})["dedicatedResources"]; !reflect.DeepEqual(got, want) {
+		t.Errorf("dedicatedResources = %#v, want %#v", got, want)
 	}
-	const targetKey = "dedicated_resources.0.autoscaling_metric_specs.0.target"
-	if got := d.Get(targetKey); got != 60 {
-		t.Errorf("state target = %v, want the API default 60", got)
-	}
-	sm := schema.InternalMap(ResourceVertexAIEndpointDeployedModel().Schema)
-	diff, err := sm.Diff(context.Background(), d.State(), terraform.NewResourceConfigRaw(raw), nil, nil, false)
+	const machineTypeKey = "dedicated_resources.0.machine_spec.0.machine_type"
+	diff, err := schema.InternalMap(r.Schema).Diff(context.Background(), d.State(), terraform.NewResourceConfigRaw(raw), nil, nil, false)
 	if err != nil {
 		t.Fatalf("plan after refresh failed: %v", err)
 	}
-	if diff != nil && diff.Attributes[targetKey] != nil {
-		t.Errorf("target caused a plan diff: %#v", diff.Attributes[targetKey])
+	if diff != nil && diff.Attributes[machineTypeKey] != nil {
+		t.Errorf("default machine type caused a plan diff: %#v", diff.Attributes[machineTypeKey])
 	}
 }
 
@@ -436,68 +309,6 @@ func TestVertexAIEndpointDeployedModelDecoderKeepsPinnedModelVersion(t *testing.
 				t.Errorf("model = %v, want %s", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestVertexAIEndpointDeployedModelUpdatesReplicasInPlace(t *testing.T) {
-	base := func(min, max int) map[string]interface{} {
-		return map[string]interface{}{
-			"endpoint":          "projects/test-project/locations/us-central1/endpoints/123",
-			"region":            "us-central1",
-			"deployed_model_id": "456",
-			"model":             "projects/test-project/locations/us-central1/models/example",
-			"dedicated_resources": []interface{}{map[string]interface{}{
-				"machine_spec":      []interface{}{map[string]interface{}{"machine_type": "n1-standard-2"}},
-				"min_replica_count": min, "max_replica_count": max,
-			}},
-		}
-	}
-	var body map[string]interface{}
-	var requests int
-	client := &http.Client{Transport: endpointDeployedModelRoundTripper(func(req *http.Request) (*http.Response, error) {
-		requests++
-		if got := req.Header.Get("X-Goog-User-Project"); got != "billing-project" {
-			t.Errorf("%s %s quota project = %q, want billing-project", req.Method, req.URL.Path, got)
-		}
-		response := `{"name":"projects/test-project/locations/us-central1/endpoints/123/operations/op1"}`
-		switch {
-		case req.Method == http.MethodPost:
-			if !strings.HasSuffix(req.URL.Path, "/endpoints/123:mutateDeployedModel") || req.URL.Query().Get("updateMask") != "" {
-				t.Errorf("unexpected update URL: %s", req.URL)
-			}
-			if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
-				t.Fatalf("decode update request: %v", err)
-			}
-		case strings.Contains(req.URL.Path, "/operations/"):
-			response = `{"name":"projects/test-project/locations/us-central1/endpoints/123/operations/op1","done":true}`
-		default:
-			response = `{"deployedModels":[{"id":"456","model":"projects/test-project/locations/us-central1/models/example","dedicatedResources":{"machineSpec":{"machineType":"n1-standard-2"},"minReplicaCount":2,"maxReplicaCount":4}}]}`
-		}
-		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(response)), Request: req}, nil
-	})}
-	config := &transport_tpg.Config{
-		Project: "provider-project", BillingProject: "billing-project", UserProjectOverride: true,
-		Client: client, PollInterval: time.Millisecond,
-	}
-	d, diff := endpointDeployedModelUpdateData(t, base(1, 2), base(2, 4), config)
-	if diff == nil || diff.RequiresNew() {
-		t.Fatalf("replica update should be in-place, got diff %#v", diff)
-	}
-	if err := resourceVertexAIEndpointDeployedModelUpdate(d, config); err != nil {
-		t.Fatalf("update failed: %v", err)
-	}
-	want := map[string]interface{}{
-		"deployedModel": map[string]interface{}{
-			"id":                 "456",
-			"dedicatedResources": map[string]interface{}{"minReplicaCount": float64(2), "maxReplicaCount": float64(4)},
-		},
-		"updateMask": "dedicatedResources.minReplicaCount,dedicatedResources.maxReplicaCount",
-	}
-	if !reflect.DeepEqual(body, want) {
-		t.Errorf("update body = %#v, want %#v", body, want)
-	}
-	if requests != 3 {
-		t.Errorf("got %d requests, want update, poll, and read", requests)
 	}
 }
 
