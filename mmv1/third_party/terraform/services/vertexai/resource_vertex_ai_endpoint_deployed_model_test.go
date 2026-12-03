@@ -14,22 +14,36 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/services/vertexai"
 )
 
-func TestAccVertexAIEndpointDeployedModel_emptyID(t *testing.T) {
+func TestAccVertexAIEndpointDeployedModel_invalidID(t *testing.T) {
 	t.Parallel()
 
-	emptyIDError := regexp.MustCompile(`expected "deployed_model_id" to not be an empty string`)
+	invalidIDError := regexp.MustCompile(`"deployed_model_id".*doesn't match regexp`)
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		Steps: []resource.TestStep{
 			{
-				Config:      testAccVertexAIEndpointDeployedModel_emptyID(`""`),
+				Config:      testAccVertexAIEndpointDeployedModel_invalidID(`""`),
 				PlanOnly:    true,
-				ExpectError: emptyIDError,
+				ExpectError: invalidIDError,
 			},
 			{
-				Config:      testAccVertexAIEndpointDeployedModel_emptyID("terraform_data.empty_id.output"),
-				ExpectError: emptyIDError,
+				Config:      testAccVertexAIEndpointDeployedModel_invalidID(`"abc"`),
+				PlanOnly:    true,
+				ExpectError: invalidIDError,
+			},
+			{
+				Config:      testAccVertexAIEndpointDeployedModel_invalidID(`"12345678901"`),
+				PlanOnly:    true,
+				ExpectError: invalidIDError,
+			},
+			{
+				Config:   testAccVertexAIEndpointDeployedModel_invalidID(`"1"`),
+				PlanOnly: true,
+			},
+			{
+				Config:      testAccVertexAIEndpointDeployedModel_invalidID("terraform_data.empty_id.output"),
+				ExpectError: invalidIDError,
 			},
 		},
 	})
@@ -124,7 +138,7 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 	})
 }
 
-func testAccVertexAIEndpointDeployedModel_emptyID(id string) string {
+func testAccVertexAIEndpointDeployedModel_invalidID(id string) string {
 	// Prevent a regressed validation from creating an untracked deployment.
 	return fmt.Sprintf(`
 provider "google" {

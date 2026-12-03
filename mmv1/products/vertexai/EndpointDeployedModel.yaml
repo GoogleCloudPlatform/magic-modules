@@ -165,7 +165,7 @@ properties:
       numeric characters and must be unique among the models deployed to the Endpoint.
     required: true
     validation:
-      function: validation.StringIsNotEmpty
+      regex: '^[0-9]{1,10}$'
     immutable: true
   - name: model
     type: String
