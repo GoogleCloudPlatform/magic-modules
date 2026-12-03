@@ -1,7 +1,3 @@
-if obj["updateMask"] == "" {
-	return resourceVertexAIEndpointDeployedModelRead(d, meta)
-}
-
 project = tpgresource.GetProjectFromRegionalSelfLink(d.Get("endpoint").(string))
 if bp, err := tpgresource.GetBillingProject(d, config); err == nil {
 	project = bp
