@@ -324,13 +324,13 @@ resource "google_vertex_ai_model" "model" {
 func testAccVertexAIEndpointDeployedModel_mutation(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_vertex_ai_endpoint_deployed_model" "model" {
-  endpoint              = google_vertex_ai_endpoint.endpoint.id
-  deployed_model_id     = "%{deployed_model_id}"
-  model                 = google_vertex_ai_model.model.id
-  display_name          = "Terraform deployed model"
-  enable_access_logging = true
-  region                = "us-central1"
+  endpoint                 = google_vertex_ai_endpoint.endpoint.id
+  deployed_model_id        = "%{deployed_model_id}"
+  model                    = google_vertex_ai_model.model.id
+  display_name             = "Terraform deployed model"
+  enable_access_logging    = true
   enable_container_logging = %{container_logging}
+  region                   = "us-central1"
 
   dedicated_resources {
     machine_spec {
@@ -348,11 +348,11 @@ resource "google_vertex_ai_endpoint_deployed_model" "model" {
 }
 
 resource "google_vertex_ai_endpoint" "endpoint" {
-  name         = "tf-test-deployment-%{suffix}"
-  display_name = "Terraform deployed model endpoint"
-  location     = "us-central1"
-  region       = "us-central1"
-  project      = "%{project}"
+  name          = "tf-test-deployment-%{suffix}"
+  display_name  = "Terraform deployed model endpoint"
+  location      = "us-central1"
+  region        = "us-central1"
+  project       = "%{project}"
   traffic_split = %{traffic_split}
 }
 
