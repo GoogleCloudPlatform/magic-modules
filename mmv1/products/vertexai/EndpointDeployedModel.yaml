@@ -230,6 +230,7 @@ properties:
         description: The specification of a single machine used by the deployment.
         required: true
         allow_empty_object: true
+        send_empty_value: true
         immutable: true
         properties:
           - name: machineType

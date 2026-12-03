@@ -2,17 +2,4 @@ if err := setVertexAIEndpointDeployedModelRegion(d); err != nil {
 	return nil, err
 }
 
-if _, ok := d.GetOk("dedicated_resources.0.machine_spec"); ok {
-	if resources, ok := obj["dedicatedResources"].(map[string]interface{}); ok {
-		if _, exists := resources["machineSpec"]; !exists {
-			resources["machineSpec"] = map[string]interface{}{}
-		}
-	}
-}
-
-deployedModel := obj
-deployedModel["id"] = d.Get("deployed_model_id")
-delete(deployedModel, "deployedModelId")
-delete(deployedModel, "endpoint")
-delete(deployedModel, "region")
-return map[string]interface{}{"deployedModel": deployedModel}, nil
+return map[string]interface{}{"deployedModel": obj}, nil
