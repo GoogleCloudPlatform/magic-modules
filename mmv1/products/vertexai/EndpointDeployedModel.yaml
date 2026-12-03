@@ -170,11 +170,12 @@ properties:
       The resource name of the Model to deploy. The resource name may include a
       version ID or version alias, for example
       `projects/{project}/locations/{location}/models/{model}@2`. The deployed
-      version is reported in `model_version_id`. An imported deployment's
-      `model` doesn't include a version suffix.
+      version is reported in `model_version_id`. After import, a version
+      alias such as `@default` shows a diff and forces replacement; pin the
+      deployed version ID instead.
     required: true
     immutable: true
-    diff_suppress_func: 'tpgresource.ProjectNumberDiffSuppress'
+    diff_suppress_func: 'vertexAIEndpointDeployedModelModelDiffSuppress'
   - name: displayName
     type: String
     description: The display name of the DeployedModel. If omitted, the Model's display name is used.

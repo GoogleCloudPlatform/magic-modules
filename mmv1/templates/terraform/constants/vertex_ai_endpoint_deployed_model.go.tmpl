@@ -29,3 +29,16 @@ func resourceVertexAIEndpointDeployedModelCustomDiff(_ context.Context, d *schem
 	}
 	return nil
 }
+
+// An imported deployment's model has no version suffix, so treat a config pinned
+// to the deployed version as unchanged.
+func vertexAIEndpointDeployedModelModelDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
+	if tpgresource.ProjectNumberDiffSuppress(k, old, new, d) {
+		return true
+	}
+	i := strings.LastIndex(new, "@")
+	if strings.Contains(old, "@") || i < 0 || new[i+1:] != d.Get("model_version_id").(string) {
+		return false
+	}
+	return old == new[:i] || tpgresource.ProjectNumberDiffSuppress(k, old, new[:i], d)
+}

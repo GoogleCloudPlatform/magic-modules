@@ -443,25 +443,31 @@ func TestVertexAIEndpointDeployedModelOmittedTargetRetainsState(t *testing.T) {
 	}
 }
 
-func TestVertexAIEndpointDeployedModelModelProjectNumberNoDiff(t *testing.T) {
-	config := func(model string) map[string]interface{} {
-		return map[string]interface{}{
-			"endpoint":          "projects/test-project/locations/us-central1/endpoints/123",
-			"region":            "us-central1",
-			"deployed_model_id": "456",
-			"model":             model,
-			"dedicated_resources": []interface{}{map[string]interface{}{
-				"machine_spec":      []interface{}{map[string]interface{}{"machine_type": "n1-standard-2"}},
-				"min_replica_count": 1,
-			}},
-		}
+func TestVertexAIEndpointDeployedModelModelDiffSuppress(t *testing.T) {
+	const model = "projects/test-project/locations/us-central1/models/example"
+	tests := []struct {
+		name     string
+		old, new string
+		want     bool
+	}{
+		{name: "project number", old: "projects/123456789/locations/us-central1/models/example", new: model, want: true},
+		{name: "imported, pinned to deployed version", old: model, new: model + "@1", want: true},
+		{name: "imported with project number, pinned to deployed version", old: "projects/123456789/locations/us-central1/models/example", new: model + "@1", want: true},
+		{name: "imported, pinned to another version", old: model, new: model + "@2", want: false},
+		{name: "imported, alias", old: model, new: model + "@default", want: false},
+		{name: "version change", old: model + "@2", new: model + "@1", want: false},
+		{name: "different model", old: "projects/test-project/locations/us-central1/models/other", new: model + "@1", want: false},
 	}
-	_, diff := endpointDeployedModelUpdateData(t,
-		config("projects/123456789/locations/us-central1/models/example"),
-		config("projects/test-project/locations/us-central1/models/example"),
-		&transport_tpg.Config{})
-	if diff != nil && diff.RequiresNew() {
-		t.Fatalf("model returned with a project number must not force replacement, got diff %#v", diff)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := endpointDeployedModelTestData(t)
+			if err := d.Set("model_version_id", "1"); err != nil {
+				t.Fatal(err)
+			}
+			if got := vertexAIEndpointDeployedModelModelDiffSuppress("model", tt.old, tt.new, d); got != tt.want {
+				t.Errorf("suppress(%q, %q) = %v, want %v", tt.old, tt.new, got, tt.want)
+			}
+		})
 	}
 }
 
