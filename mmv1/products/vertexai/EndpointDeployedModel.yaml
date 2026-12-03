@@ -25,17 +25,14 @@ description: |
   again. Use the known `deployed_model_id` in the endpoint's split instead
   of a reference to this resource, which would create a dependency cycle.
 
-  When a model that shares traffic is deleted, its share is redistributed to
-  the remaining models in proportion to their current share, atomically as
-  part of the undeploy request. The request overwrites the entire split based
-  on an earlier read, so avoid concurrent traffic changes or undeployments on
-  the same endpoint. When deleting multiple deployments in one Terraform
-  operation, use `-parallelism=1` to avoid concurrent undeployments. If the
-  model is the only one receiving traffic, deletion clears the split using
-  the endpoint's etag before undeploying it, stopping prediction traffic. This
-  requires permission to update the endpoint. If the endpoint remains managed,
-  also update its `traffic_split` configuration so it no longer references the
-  deleted model.
+  Deleting this resource undeploys the model and never changes the endpoint's
+  `traffic_split`. The API rejects the undeploy while the model still receives
+  traffic, which ensures no prediction traffic is routed to a model when it is
+  undeployed. Removing a deployment that receives traffic therefore takes two
+  applies: first stop routing traffic to the model in the endpoint's
+  `traffic_split` and apply, then remove this resource and apply again. The
+  same applies before running `terraform destroy`, because the deployment is
+  destroyed before the endpoint.
 references:
   guides:
     Deploy a model to an endpoint: https://docs.cloud.google.com/gemini-enterprise-agent-platform/machine-learning/general/deployment
