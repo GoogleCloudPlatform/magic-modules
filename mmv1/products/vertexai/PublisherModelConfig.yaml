@@ -226,7 +226,8 @@ properties:
               With a 1-part or 2-part URI and `enabled = true`, Vertex AI creates
               a `request_response_logging` table, and for a 1-part URI also a
               `publishers_<publisher>_models_<model>_<id>` dataset. These aren't
-              deleted when this resource is destroyed.
+              deleted when this resource is destroyed. In the `global` location,
+              the dataset must already exist, so a 1-part URI is rejected.
             required: true
             diff_suppress_func: 'vertexAIPublisherModelConfigOutputUriDiffSuppress'
   - name: claudeFeatureConfig
