@@ -251,7 +251,10 @@ properties:
         required: true
       - name: maxReplicaCount
         type: Integer
-        description: The maximum number of machine replicas that may be deployed.
+        description: |
+          The maximum number of machine replicas that may be deployed. If
+          omitted, this defaults to `min_replica_count`. CPU and GPU quota is
+          charged against this value.
         default_from_api: true
       - name: requiredReplicaCount
         type: Integer
