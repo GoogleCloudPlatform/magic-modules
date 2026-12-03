@@ -28,4 +28,25 @@ func isVertexAIPublisherModelConfigAlreadyExistsError(err error) bool {
 	}
 	return strings.Contains(gerr.Body, "ALREADY_EXISTS") || strings.Contains(strings.ToLower(gerr.Message), "already exists")
 }
+
+var vertexAIPublisherModelConfigAutoDatasetRe = regexp.MustCompile(`^publishers_[a-z0-9_]+_models_[a-z0-9_]+$`)
+
+// vertexAIPublisherModelConfigOutputUriDiffSuppress suppresses the diff between
+// a configured bq://project or bq://project.dataset URI and the canonical
+// bq://project.dataset.table URI the API returns. For bq://project the API
+// creates a publishers_<publisher>_models_<model>... dataset, and for both it
+// creates a request_response_logging table.
+func vertexAIPublisherModelConfigOutputUriDiffSuppress(_, old, new string, _ *schema.ResourceData) bool {
+	o, n := strings.Split(old, "."), strings.Split(new, ".")
+	if len(o) != 3 || o[2] != "request_response_logging" || o[0] != n[0] {
+		return old == new
+	}
+	switch len(n) {
+	case 1:
+		return vertexAIPublisherModelConfigAutoDatasetRe.MatchString(o[1])
+	case 2:
+		return o[1] == n[1]
+	}
+	return old == new
+}
 {{- end }}

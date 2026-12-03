@@ -204,12 +204,12 @@ properties:
               characters long, in the form `bq://projectId`,
               `bq://projectId.bqDatasetId`, or
               `bq://projectId.bqDatasetId.bqTableId`. When a 3-part table URI is
-              specified, the dataset must already exist; when a 1-part or 2-part
-              URI is specified with `enabled = true`, Vertex AI creates and
-              persists a `request_response_logging` table URI. Prefer a full
-              3-part `bq://projectId.bqDatasetId.bqTableId` URI to avoid plan
-              diffs from server-side table name defaults.
+              specified, the dataset must already exist. When a 1-part or 2-part
+              URI is specified with `enabled = true`, Vertex AI creates a
+              `request_response_logging` table, and for a 1-part URI also a
+              `publishers_<publisher>_models_<model>_<id>` dataset.
             required: true
+            diff_suppress_func: 'vertexAIPublisherModelConfigOutputUriDiffSuppress'
   - name: claudeFeatureConfig
     type: NestedObject
     description: Configuration for Claude-specific features on Anthropic publisher models.
