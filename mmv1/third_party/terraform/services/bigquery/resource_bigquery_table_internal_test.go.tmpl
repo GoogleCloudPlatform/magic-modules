@@ -856,3 +856,47 @@ func TestMergeDataPoliciesIntoMap(t *testing.T) {
 		t.Errorf("dataPolicies were not merged into the map")
 	}
 }
+
+func TestBigLakeConfigurationExpandFlatten(t *testing.T) {
+	t.Parallel()
+
+	expanded, err := expandBigLakeConfiguration([]interface{}{
+		map[string]interface{}{
+			"connection_id":        "projects/my-proj/locations/us/connections/my-conn",
+			"storage_uri":          "gs://my-bucket/data/",
+			"file_format":          "PARQUET",
+			"table_format":         "ICEBERG",
+			"metadata_export_mode": "ASYNC",
+		},
+	})
+	if err != nil {
+		t.Fatalf("expandBigLakeConfiguration failed: %v", err)
+	}
+	if got := expanded["metadataExportMode"]; got != "ASYNC" {
+		t.Errorf("expected metadataExportMode ASYNC, got %v", got)
+	}
+
+	flattened, err := flattenBigLakeConfiguration(expanded)
+	if err != nil {
+		t.Fatalf("flattenBigLakeConfiguration failed: %v", err)
+	}
+	if len(flattened) != 1 || flattened[0]["metadata_export_mode"] != "ASYNC" {
+		t.Errorf("expected flattened metadata_export_mode ASYNC, got %v", flattened)
+	}
+
+	expandedOmitted, err := expandBigLakeConfiguration([]interface{}{
+		map[string]interface{}{
+			"connection_id":        "projects/my-proj/locations/us/connections/my-conn",
+			"storage_uri":          "gs://my-bucket/data/",
+			"file_format":          "PARQUET",
+			"table_format":         "ICEBERG",
+			"metadata_export_mode": "",
+		},
+	})
+	if err != nil {
+		t.Fatalf("expandBigLakeConfiguration (omitted) failed: %v", err)
+	}
+	if _, exists := expandedOmitted["metadataExportMode"]; exists {
+		t.Errorf("expected metadataExportMode to be omitted when empty, got %v", expandedOmitted["metadataExportMode"])
+	}
+}
