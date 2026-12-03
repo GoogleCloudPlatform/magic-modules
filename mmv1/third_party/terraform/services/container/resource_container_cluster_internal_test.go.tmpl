@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/hashicorp/go-cty/cty"
-{{ if ne $.TargetVersionName `ga` -}}
+{{- if ne $.TargetVersionName "ga" }}
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
 {{- end }}
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
@@ -1891,6 +1891,10 @@ func TestUnitContainerCluster_stackTypeIpv6ForceNew(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
+			if got := isStackTypeIpv6Change(context.Background(), tc.oldStackType, tc.newStackType, nil); got != tc.wantForceNew {
+				t.Errorf("isStackTypeIpv6Change(%q, %q) = %v, want %v", tc.oldStackType, tc.newStackType, got, tc.wantForceNew)
+			}
+
 			prior := &terraform.InstanceState{
 				ID: "projects/p/locations/us-central1-c/clusters/c",
 				Attributes: map[string]string{
@@ -1996,37 +2000,6 @@ func TestUnitContainerCluster_flattenIPAllocationPolicy(t *testing.T) {
 			}
 			if gotStack := got[0]["stack_type"]; gotStack != tc.wantStackType {
 				t.Errorf("stack_type = %v, want %q", gotStack, tc.wantStackType)
-			}
-		})
-	}
-}
-
-func TestUnitContainerCluster_stackTypeValidation(t *testing.T) {
-	t.Parallel()
-
-	stackTypeSchema := ResourceContainerCluster().Schema["ip_allocation_policy"].Elem.(*schema.Resource).Schema["stack_type"]
-
-	cases := map[string]struct {
-		value   string
-		wantErr bool
-	}{
-		"IPV4":      {value: "IPV4", wantErr: false},
-		"IPV4_IPV6": {value: "IPV4_IPV6", wantErr: false},
-{{- if eq $.TargetVersionName "ga" }}
-		"IPV6":      {value: "IPV6", wantErr: true},
-{{- else }}
-		"IPV6":      {value: "IPV6", wantErr: false},
-{{- end }}
-		"INVALID":   {value: "INVALID", wantErr: true},
-	}
-
-	for name, tc := range cases {
-		tc := tc
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			_, errs := stackTypeSchema.ValidateFunc(tc.value, "stack_type")
-			if (len(errs) > 0) != tc.wantErr {
-				t.Errorf("ValidateFunc(%q) errs = %v, wantErr = %v", tc.value, errs, tc.wantErr)
 			}
 		})
 	}

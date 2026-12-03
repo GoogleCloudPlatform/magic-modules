@@ -239,7 +239,7 @@ func isBeenEnabled(_ context.Context, old, new, _ interface{}) bool {
 func isStackTypeIpv6Change(_ context.Context, old, new, _ interface{}) bool {
 	oldStr, _ := old.(string)
 	newStr, _ := new.(string)
-	return oldStr != "" && newStr != "" && (oldStr == "IPV6" || newStr == "IPV6")
+	return oldStr != "" && newStr != "" && oldStr != newStr && (oldStr == "IPV6" || newStr == "IPV6")
 }
 {{- end }}
 

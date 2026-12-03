@@ -211,10 +211,14 @@ func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.As
 
 	if ipAlloc, ok := asset.Resource.Data["ipAllocationPolicy"].(map[string]interface{}); !ok || ipAlloc == nil {
 		hclData["networking_mode"] = "ROUTES"
-	} else if useIpAliases, ok := ipAlloc["useIpAliases"].(bool); !ok || !useIpAliases {
-		hclData["networking_mode"] = "ROUTES"
 	} else {
-		hclData["networking_mode"] = "VPC_NATIVE"
+		useIpAliases, _ := ipAlloc["useIpAliases"].(bool)
+		stackType, _ := ipAlloc["stackType"].(string)
+		if !useIpAliases && stackType != "IPV6" {
+			hclData["networking_mode"] = "ROUTES"
+		} else {
+			hclData["networking_mode"] = "VPC_NATIVE"
+		}
 	}
 
 	hclData["maintenance_policy"] = flattenMaintenancePolicy(asset.Resource.Data["maintenancePolicy"])
@@ -1010,8 +1014,9 @@ func flattenIPAllocationPolicy(v interface{}, d *schema.ResourceData, config *tr
 		return nil, nil // Should not happen if v is not nil and correct type is passed
 	}
 
-	useIpAliases, ok := p["useIpAliases"].(bool)
-	if !ok || !useIpAliases {
+	useIpAliases, _ := p["useIpAliases"].(bool)
+	stackType, _ := p["stackType"].(string)
+	if !useIpAliases && stackType != "IPV6" {
 		if d != nil {
 			if err := d.Set("networking_mode", "ROUTES"); err != nil {
 				return nil, fmt.Errorf("Error setting networking_mode: %s", err)
@@ -1029,7 +1034,6 @@ func flattenIPAllocationPolicy(v interface{}, d *schema.ResourceData, config *tr
 	// handle older clusters that return JSON null
 	// corresponding to "STACK_TYPE_UNSPECIFIED" due to GKE declining to backfill
 	// equivalent to default_if_empty
-	stackType, _ := p["stackType"].(string)
 	if stackType == "" {
 		stackType = "IPV4"
 	}
