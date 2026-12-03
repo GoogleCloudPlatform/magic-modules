@@ -343,29 +343,3 @@ func TestSqlUser_entraidUserLifecycle(t *testing.T) {
 		})
 	}
 }
-
-func TestSqlUser_diffSuppressDualPasswordType(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		name string
-		old  string
-		new  string
-		want bool
-	}{
-		{name: "empty old and NO_DUAL_PASSWORD new", old: "", new: "NO_DUAL_PASSWORD", want: true},
-		{name: "empty old and NO_MODIFY_DUAL_PASSWORD new", old: "", new: "NO_MODIFY_DUAL_PASSWORD", want: true},
-		{name: "empty old and DUAL_PASSWORD_TYPE_UNSPECIFIED new", old: "", new: "DUAL_PASSWORD_TYPE_UNSPECIFIED", want: true},
-		{name: "empty old and DUAL_PASSWORD new", old: "", new: "DUAL_PASSWORD", want: false},
-		{name: "DUAL_PASSWORD old and NO_DUAL_PASSWORD new", old: "DUAL_PASSWORD", new: "NO_DUAL_PASSWORD", want: false},
-		{name: "DUAL_PASSWORD_TYPE_UNSPECIFIED old and empty new", old: "DUAL_PASSWORD_TYPE_UNSPECIFIED", new: "", want: true},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := diffSuppressDualPasswordType("dual_password_type", tc.old, tc.new, nil); got != tc.want {
-				t.Fatalf("diffSuppressDualPasswordType(%q, %q) = %v, want %v", tc.old, tc.new, got, tc.want)
-			}
-		})
-	}
-}

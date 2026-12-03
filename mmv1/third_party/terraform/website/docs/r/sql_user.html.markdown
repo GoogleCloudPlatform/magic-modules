@@ -182,9 +182,6 @@ The following arguments are supported:
 
 * `iam_email` - (read only) IAM email address for MySQL IAM database users.
 
-* `dual_password_type` - (Optional) Dual password status for the user. Only supported for MySQL 8.0+ instances.
-    Possible values are `NO_MODIFY_DUAL_PASSWORD`, `NO_DUAL_PASSWORD`, and `DUAL_PASSWORD`.
-
 * `database_roles` - (Optional) A list of database roles to be assigned to the user.
     This option is only available for MySQL 8+ and PostgreSQL instances. You
     can include predefined Cloud SQL roles, like cloudsqlsuperuser, or your
@@ -218,7 +215,9 @@ The following arguments are supported:
 
 In addition to the arguments listed above, the following computed attributes are exported:
 
-* `iam_status` - (read only) Indicates if a group is active or inactive for IAM database authentication. Possible values are `INACTIVE` and `ACTIVE`.
+* `dual_password_type` - (read only) Dual password status for the user. Only populated as `DUAL_PASSWORD` when a dual password is active on MySQL 8.0+ instances. See the [REST API documentation](https://cloud.google.com/sql/docs/mysql/admin-api/rest/v1/users#dualpasswordtype) for details.
+
+* `iam_status` - (read only) Indicates if a group is active or inactive for IAM database authentication. Possible values are `IAM_STATUS_UNSPECIFIED`, `INACTIVE`, and `ACTIVE`. See the [REST API documentation](https://cloud.google.com/sql/docs/mysql/admin-api/rest/v1/users#iamstatus) for details.
 
 * `sql_server_user_details` - (read only) SQL Server specific user details. Structure is [documented below](#nested_sql_server_user_details).
 
