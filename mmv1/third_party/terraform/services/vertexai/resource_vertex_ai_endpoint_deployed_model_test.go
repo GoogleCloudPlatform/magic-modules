@@ -2,6 +2,7 @@ package vertexai_test
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"testing"
 
@@ -12,6 +13,27 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	"github.com/hashicorp/terraform-provider-google/google/services/vertexai"
 )
+
+func TestAccVertexAIEndpointDeployedModel_emptyID(t *testing.T) {
+	t.Parallel()
+
+	emptyIDError := regexp.MustCompile(`expected "deployed_model_id" to not be an empty string`)
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		Steps: []resource.TestStep{
+			{
+				Config:      testAccVertexAIEndpointDeployedModel_emptyID(`""`),
+				PlanOnly:    true,
+				ExpectError: emptyIDError,
+			},
+			{
+				Config:      testAccVertexAIEndpointDeployedModel_emptyID("terraform_data.empty_id.output"),
+				ExpectError: emptyIDError,
+			},
+		},
+	})
+}
 
 func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 	t.Parallel()
@@ -100,6 +122,34 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 			},
 		},
 	})
+}
+
+func testAccVertexAIEndpointDeployedModel_emptyID(id string) string {
+	// Prevent a regressed validation from creating an untracked deployment.
+	return fmt.Sprintf(`
+provider "google" {
+  vertex_ai_custom_endpoint = "http://127.0.0.1:1/v1/"
+}
+
+resource "terraform_data" "empty_id" {
+  input = ""
+}
+
+resource "google_vertex_ai_endpoint_deployed_model" "model" {
+  endpoint          = "projects/test-project/locations/us-central1/endpoints/123"
+  region            = "us-central1"
+  deployed_model_id = %s
+  model             = "projects/test-project/locations/us-central1/models/123"
+
+  dedicated_resources {
+    machine_spec {
+      machine_type = "n1-standard-2"
+    }
+
+    min_replica_count = 1
+  }
+}
+`, id)
 }
 
 func testAccVertexAIEndpointDeployedModel_mutation(context map[string]interface{}) string {

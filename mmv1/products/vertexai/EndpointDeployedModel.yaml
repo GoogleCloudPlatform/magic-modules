@@ -160,6 +160,8 @@ properties:
       The user-specified ID of the DeployedModel. The ID must contain 1 to 10
       numeric characters and must be unique among the models deployed to the Endpoint.
     required: true
+    validation:
+      function: validation.StringIsNotEmpty
     immutable: true
   - name: model
     type: String
