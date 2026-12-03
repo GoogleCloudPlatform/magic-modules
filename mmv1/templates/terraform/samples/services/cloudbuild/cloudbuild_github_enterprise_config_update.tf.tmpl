@@ -72,7 +72,7 @@ resource "google_cloudbuild_github_enterprise_config" "{{$.PrimaryResourceId}}" 
   host_url      = "https://ghe-updated.example.com"
   app_id        = 67890
   display_name  = "{{index $.Vars "display_name"}}"
-  webhook_key   = "{{index $.ResourceIdVars "webhook_key"}}"
+  webhook_key   = "{{index $.Vars "webhook_key_prefix"}}-{{index $.ResourceIdVars "config_id"}}"
 
   secrets {
     private_key_version_name     = google_secret_manager_secret_version.private_key_v2.name

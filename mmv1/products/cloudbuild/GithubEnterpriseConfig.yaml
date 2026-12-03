@@ -57,20 +57,17 @@ samples:
     steps:
       - name: cloudbuild_github_enterprise_config_basic
       - name: cloudbuild_github_enterprise_config_update
-        resource_id_vars:
-          webhook_key: initial-webhook-key
         vars:
           display_name: 'My GitHub Enterprise Config'
+          webhook_key_prefix: initial-webhook-key
       - name: cloudbuild_github_enterprise_config_update
-        resource_id_vars:
-          webhook_key: updated-webhook-key
         vars:
           display_name: 'Updated GitHub Enterprise Config'
+          webhook_key_prefix: updated-webhook-key
       - name: cloudbuild_github_enterprise_config_update
-        resource_id_vars:
-          webhook_key: updated-webhook-key
         vars:
-          display_name: ''
+          display_name: null
+          webhook_key_prefix: updated-webhook-key
   - name: cloudbuild_github_enterprise_config_peered_network
     primary_resource_id: ghe_config_peered
     bootstrap_iam:
@@ -94,7 +91,7 @@ samples:
           ssl_ca: '-----BEGIN CERTIFICATE-----\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\n-----END CERTIFICATE-----\n'
       - name: cloudbuild_github_enterprise_config_peered_network
         vars:
-          ssl_ca: ''
+          ssl_ca: null
 parameters:
   - name: ghe_config_id
     type: String
