@@ -1583,6 +1583,8 @@ func testAccNetappVolume_LargeCapacityScaleTypeConfig_updated(context map[string
 }
 
 func TestAccNetappVolume_cacheConfig_update(t *testing.T) {
+	acctest.SkipIfVcr(t) // Skipped due to side effects
+
 	networkName := servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
 	ontapPoolName, cachePoolName := bootstrapSharedNetappCachePools(t, networkName)
 
@@ -1682,10 +1684,6 @@ func bootstrapSharedNetappCachePools(t *testing.T, networkName string) (string, 
 		cachePoolName = "tf-bootstrap-netapp-cache-dest"
 		cacheLocation = "us-central1-c"
 	)
-
-	if os.Getenv("VCR_PATH") != "" && os.Getenv("VCR_MODE") == "REPLAYING" {
-		return ontapPoolName, cachePoolName
-	}
 
 	config := transport_tpg.BootstrapConfig(t)
 	if config == nil {
