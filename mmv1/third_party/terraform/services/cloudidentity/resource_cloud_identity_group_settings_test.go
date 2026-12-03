@@ -72,6 +72,17 @@ func testAccCloudIdentityGroupSettings_updateTest(t *testing.T) {
 			},
 			testAccGroupSettingsImportStep(),
 			{
+				// Text kept by ignore_changes must survive an unrelated update,
+				// even when the configuration sets it to "".
+				Config:           testAccCloudIdentityGroupSettings_footerIgnored(context),
+				ConfigPlanChecks: testAccGroupSettingsExpectUpdate(),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "spam_moderation_level", "ALLOW"),
+					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "custom_footer_text", "Sent by Terraform"),
+				),
+			},
+			testAccGroupSettingsImportStep(),
+			{
 				// A configured false and a configured empty string must reach the API.
 				Config:           testAccCloudIdentityGroupSettings_clear(context),
 				ConfigPlanChecks: testAccGroupSettingsExpectUpdate(),
@@ -233,6 +244,25 @@ resource "google_cloud_identity_group_settings" "group_settings" {
   who_can_add_external_members = "END_USERS_CAN_ADD_EXTERNAL_MEMBERS"
   include_custom_footer        = true
   custom_footer_text           = "Sent by Terraform"
+}
+`, context)
+}
+
+func testAccCloudIdentityGroupSettings_footerIgnored(context map[string]interface{}) string {
+	return testAccCloudIdentityGroupSettings_group(context) + acctest.Nprintf(`
+resource "google_cloud_identity_group_settings" "group_settings" {
+  group_email = google_cloud_identity_group.group.group_key[0].id
+
+  who_can_post_message         = "ALL_IN_DOMAIN_CAN_POST"
+  spam_moderation_level        = "ALLOW"
+  allow_external_members       = true
+  who_can_add_external_members = "END_USERS_CAN_ADD_EXTERNAL_MEMBERS"
+  include_custom_footer        = true
+  custom_footer_text           = ""
+
+  lifecycle {
+    ignore_changes = [custom_footer_text]
+  }
 }
 `, context)
 }

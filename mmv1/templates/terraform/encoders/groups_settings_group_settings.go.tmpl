@@ -37,14 +37,23 @@ clearable := map[string]bool{
 {{- end }}
 {{- end }}
 }
+plan := d.GetRawPlan()
+plannedEmpty := func(field string) bool {
+	if plan.IsNull() || !plan.IsKnown() {
+		return false
+	}
+	p := plan.GetAttr(field)
+	return !p.IsNull() && p.IsKnown() && p.AsString() == ""
+}
 for apiName, field := range fields {
 	v := raw.GetAttr(field)
 	switch {
 	case v.IsNull():
 		delete(obj, apiName)
-	case clearable[apiName] && v.IsKnown() && v.AsString() == "":
+	case clearable[apiName] && v.IsKnown() && v.AsString() == "" && plannedEmpty(field):
 		// The SDK can read a configured empty string as unset, which
 		// would leave it out of the request; send it so it clears the text.
+		// Check the plan too, so text kept by ignore_changes isn't cleared.
 		obj[apiName] = ""
 	}
 }
