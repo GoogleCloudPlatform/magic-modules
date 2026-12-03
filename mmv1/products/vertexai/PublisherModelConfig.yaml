@@ -91,6 +91,13 @@ samples:
       - name: vertex_ai_publisher_model_config_full_logging_no_destination
         resource_id_vars:
           dataset_id: publisher_model_logs
+      - name: vertex_ai_publisher_model_config_full_logging_disabled
+        resource_id_vars:
+          dataset_id: publisher_model_logs
+        # The API returns nothing for an all-zero logging_config, so import
+        # can't recover the block.
+        ignore_read_extra:
+          - logging_config
       - name: vertex_ai_publisher_model_config_full_clear_logging
         resource_id_vars:
           dataset_id: publisher_model_logs
@@ -165,6 +172,10 @@ properties:
     description: |-
       Configuration for logging prediction requests and responses to a BigQuery
       table.
+    # The API returns an empty loggingConfig when every field is a zero value,
+    # the same as when logging_config is unset. Without the custom flatten, a
+    # block like `logging_config { enabled = false }` would always show a diff.
+    custom_flatten: templates/terraform/custom_flatten/vertex_ai_publisher_model_config_logging_config.go.tmpl
     at_least_one_of:
       - inference_event_logging_config
       - logging_config

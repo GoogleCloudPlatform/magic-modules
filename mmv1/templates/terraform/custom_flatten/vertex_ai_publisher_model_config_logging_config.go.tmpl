@@ -1,0 +1,43 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	original, _ := v.(map[string]interface{})
+	if len(original) == 0 {
+		// The API returns an empty loggingConfig both when logging_config is
+		// unset and when it only has zero values (such as enabled = false), so
+		// keep a configured all-zero block instead of reporting it as removed.
+		if d.Get("logging_config.#").(int) == 1 &&
+			!d.Get("logging_config.0.enabled").(bool) &&
+			d.Get("logging_config.0.sampling_rate").(float64) == 0 &&
+			d.Get("logging_config.0.error_sampling_rate").(float64) == 0 &&
+			!d.Get("logging_config.0.enable_otel_logging").(bool) &&
+			d.Get("logging_config.0.bigquery_destination.#").(int) == 0 {
+			return d.Get("logging_config")
+		}
+		return nil
+	}
+	// Child flatteners aren't generated under a custom_flatten; update this if
+	// logging_config gains fields.
+	transformed := map[string]interface{}{
+		"enabled":             original["enabled"],
+		"sampling_rate":       original["samplingRate"],
+		"error_sampling_rate": original["errorSamplingRate"],
+		"enable_otel_logging": original["enableOtelLogging"],
+	}
+	if dest, ok := original["bigqueryDestination"].(map[string]interface{}); ok && len(dest) > 0 {
+		transformed["bigquery_destination"] = []interface{}{map[string]interface{}{
+			"output_uri": dest["outputUri"],
+		}}
+	}
+	return []interface{}{transformed}
+}
