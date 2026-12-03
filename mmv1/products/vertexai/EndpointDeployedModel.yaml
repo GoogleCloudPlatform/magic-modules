@@ -256,13 +256,15 @@ properties:
         description: |
           The maximum number of machine replicas that may be deployed. If
           omitted, this defaults to `min_replica_count`. CPU and GPU quota is
-          charged against this value.
+          charged against this value. Removing this field from the
+          configuration keeps the current value.
         default_from_api: true
       - name: requiredReplicaCount
         type: Integer
         description: |
           The number of available replicas required for the deployment operation
-          to succeed. If omitted, this defaults to `min_replica_count`.
+          to succeed. If omitted, this defaults to `min_replica_count`. Removing
+          this field from the configuration keeps the current value.
         default_from_api: true
       - name: spot
         type: Boolean
