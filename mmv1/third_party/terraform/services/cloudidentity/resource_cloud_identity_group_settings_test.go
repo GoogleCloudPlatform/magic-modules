@@ -96,7 +96,7 @@ func testAccCloudIdentityGroupSettings_updateTest(t *testing.T) {
 	})
 }
 
-// Runs from TestAccCloudIdentityGroup. Turns archive-only mode on and off.
+// Runs from TestAccCloudIdentityGroup. Turns archiving on and off on its own.
 func testAccCloudIdentityGroupSettings_archiveTest(t *testing.T) {
 	context := testAccCloudIdentityGroupSettingsContext(t)
 
@@ -109,21 +109,21 @@ func testAccCloudIdentityGroupSettings_archiveTest(t *testing.T) {
 				Config: testAccCloudIdentityGroupSettings_basic(context),
 			},
 			{
-				// Archiving makes the API set who_can_post_message to NONE_CAN_POST.
+				// Archiving keeps the group open for posting; it isn't archive-only.
 				Config:           testAccCloudIdentityGroupSettings_archived(context),
 				ConfigPlanChecks: testAccGroupSettingsExpectUpdate(),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "who_can_post_message", "NONE_CAN_POST"),
+					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "is_archived", "true"),
+					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "archive_only", "false"),
+					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "who_can_post_message", "ALL_IN_DOMAIN_CAN_POST"),
 				),
 			},
 			testAccGroupSettingsImportStep(),
 			{
-				// Unarchiving must not send the NONE_CAN_POST read from the API back,
-				// which the API refuses for an active group.
 				Config:           testAccCloudIdentityGroupSettings_unarchived(context),
 				ConfigPlanChecks: testAccGroupSettingsExpectUpdate(),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "archive_only", "false"),
+					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "is_archived", "false"),
 				),
 			},
 			testAccGroupSettingsImportStep(),
@@ -131,10 +131,9 @@ func testAccCloudIdentityGroupSettings_archiveTest(t *testing.T) {
 	})
 }
 
-// Runs from TestAccCloudIdentityGroup. Sets every settable field except
-// archive_only (see the archive test), then updates every one in place, with
-// each boolean going from true to false. The API doesn't return
-// custom_reply_to, so imports can't verify it.
+// Runs from TestAccCloudIdentityGroup. Sets every settable field, then
+// updates every one in place, with each boolean going from true to false.
+// The API doesn't return custom_reply_to, so imports can't verify it.
 func testAccCloudIdentityGroupSettings_fullTest(t *testing.T) {
 	context := testAccCloudIdentityGroupSettingsContext(t)
 
@@ -251,13 +250,13 @@ resource "google_cloud_identity_group_settings" "group_settings" {
 `, context)
 }
 
-// Leaves who_can_post_message unset, so the API manages it while archiving.
 func testAccCloudIdentityGroupSettings_archived(context map[string]interface{}) string {
 	return testAccCloudIdentityGroupSettings_group(context) + acctest.Nprintf(`
 resource "google_cloud_identity_group_settings" "group_settings" {
   group_email = google_cloud_identity_group.group.group_key[0].id
 
-  archive_only = true
+  who_can_post_message = "ALL_IN_DOMAIN_CAN_POST"
+  is_archived          = true
 }
 `, context)
 }
@@ -267,7 +266,8 @@ func testAccCloudIdentityGroupSettings_unarchived(context map[string]interface{}
 resource "google_cloud_identity_group_settings" "group_settings" {
   group_email = google_cloud_identity_group.group.group_key[0].id
 
-  archive_only = false
+  who_can_post_message = "ALL_IN_DOMAIN_CAN_POST"
+  is_archived          = false
 }
 `, context)
 }
@@ -283,7 +283,7 @@ resource "google_cloud_identity_group_settings" "group_settings" {
   allow_external_members       = true
   who_can_add_external_members = "ONLY_ADMINS_CAN_ADD_EXTERNAL_MEMBERS"
   who_can_post_message         = "ALL_MEMBERS_CAN_POST"
-  message_moderation_level     = "MODERATE_NEW_MEMBERS"
+  message_moderation_level     = "MODERATE_ALL_MESSAGES"
   spam_moderation_level        = "SILENTLY_MODERATE"
   reply_to                     = "REPLY_TO_CUSTOM"
   custom_reply_to              = google_cloud_identity_group.group.group_key[0].id

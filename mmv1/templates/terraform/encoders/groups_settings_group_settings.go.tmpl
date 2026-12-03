@@ -10,14 +10,13 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-// Send only the settings the configuration sets. Every field is
+// Send only the settings the configuration sets. Most fields are
 // default_from_api, so resource data also holds the values read from Google
 // for unset fields; sending those back would overwrite changes made since the
 // last refresh, and can be refused outright (for example, the API sets
-// whoCanPostMessage to NONE_CAN_POST while a group is archived, and rejects
-// that value once archive_only is false again). Checking the raw configuration
-// for presence, not truthiness, also lets a configured false or empty string
-// through.
+// whoCanPostMessage to NONE_CAN_POST while a group is archive-only, and
+// rejects that value otherwise). Checking the raw configuration for presence,
+// not truthiness, also lets a configured false or empty string through.
 {{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 raw := d.GetRawConfig()
 if raw.IsNull() || !raw.IsKnown() {

@@ -117,13 +117,14 @@ properties:
   - name: 'whoCanPostMessage'
     type: String
     description: |
-      Who can post messages to the group. `NONE_CAN_POST` is only accepted when `archive_only` is `true`. `ANYONE_CAN_POST` lets anyone on the internet, including people outside your organization, email the group.
+      Who can post messages to the group. `NONE_CAN_POST` is only accepted while the group is archive-only (see `archive_only`). `ANYONE_CAN_POST` lets anyone on the internet, including people outside your organization, email the group.
       Possible values include `NONE_CAN_POST`, `ALL_MANAGERS_CAN_POST`, `ALL_MEMBERS_CAN_POST`, `ALL_OWNERS_CAN_POST`, `ALL_IN_DOMAIN_CAN_POST`, `ANYONE_CAN_POST`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
     default_from_api: true
   - name: 'messageModerationLevel'
     type: String
     description: |
       Moderation level of incoming messages.
+      ~> **Warning:** Setting `MODERATE_NEW_MEMBERS` makes the API switch the group to archive-only, which sets `who_can_post_message` to `NONE_CAN_POST` so nobody can post. Leave `who_can_post_message` unset if you use it.
       Possible values include `MODERATE_ALL_MESSAGES`, `MODERATE_NON_MEMBERS`, `MODERATE_NEW_MEMBERS`, `MODERATE_NONE`. See the [API reference](https://developers.google.com/workspace/admin/groups-settings/v1/reference/groups) for the current list.
     default_from_api: true
   - name: 'spamModerationLevel'
@@ -216,13 +217,10 @@ properties:
   - name: 'archiveOnly'
     type: Boolean
     description: |
-      Whether the group is archived and inactive. When `true`, new messages are rejected and the API sets `who_can_post_message` to `NONE_CAN_POST`. Leave `who_can_post_message` unset while `archive_only` is `true`, or every plan shows a diff.
-    default_from_api: true
-    # The API takes and returns the strings "true" and "false". send_empty_value
-    # lets a configured false through; the encoder drops fields the
-    # configuration doesn't set.
-    send_empty_value: true
-    custom_expand: 'templates/terraform/custom_expand/bool_to_string.go.tmpl'
+      Whether the group is archive-only: new messages are rejected and `who_can_post_message` is `NONE_CAN_POST`.
+      This is read-only here because the API ignores writes to it. The API turns it on when `message_moderation_level` is set to `MODERATE_NEW_MEMBERS`.
+    output: true
+    # The API returns the strings "true" and "false".
     custom_flatten: 'templates/terraform/custom_flatten/string_to_bool.tmpl'
   - name: 'includeCustomFooter'
     type: Boolean
