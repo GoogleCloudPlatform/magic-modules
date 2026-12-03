@@ -5235,6 +5235,63 @@ func TestAccContainerCluster_stackType_withSingleStack(t *testing.T) {
 	})
 }
 
+{{ if ne $.TargetVersionName `ga` -}}
+func TestAccContainerCluster_stackType_withIPV6Only(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"cluster_name":             fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10)),
+		"container_net_name":       fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10)),
+		"enable_k8s_tokens_via_dns": false,
+	}
+	updateContext := map[string]interface{}{
+		"cluster_name":             context["cluster_name"],
+		"container_net_name":       context["container_net_name"],
+		"enable_k8s_tokens_via_dns": true,
+	}
+	resourceName := "google_container_cluster.with_stack_type"
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_stackType_withIPV6Only(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "ip_allocation_policy.0.stack_type", "IPV6"),
+					resource.TestCheckResourceAttr(resourceName, "control_plane_endpoints_config.0.dns_endpoint_config.0.enable_k8s_tokens_via_dns", "false"),
+				),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_stackType_withIPV6Only(updateContext),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "ip_allocation_policy.0.stack_type", "IPV6"),
+					resource.TestCheckResourceAttr(resourceName, "control_plane_endpoints_config.0.dns_endpoint_config.0.enable_k8s_tokens_via_dns", "true"),
+				),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+		},
+	})
+}
+{{- end }}
+
 func TestAccContainerCluster_with_PodCIDROverprovisionDisabled(t *testing.T) {
 	t.Parallel()
 
@@ -13746,6 +13803,75 @@ resource "google_container_cluster" "with_ip_allocation_policy" {
 }
 `, containerNetName, clusterName)
 }
+
+{{ if ne $.TargetVersionName `ga` -}}
+func testAccContainerCluster_stackType_withIPV6Only(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_compute_network" "container_network" {
+  name                     = "%{container_net_name}"
+  auto_create_subnetworks  = false
+  enable_ula_internal_ipv6 = true
+}
+
+resource "google_compute_subnetwork" "nodes_subnetwork" {
+  name             = "%{container_net_name}-nodes"
+  network          = google_compute_network.container_network.name
+  region           = "us-central1"
+  stack_type       = "IPV6_ONLY"
+  ipv6_access_type = "EXTERNAL"
+}
+
+resource "google_compute_subnetwork" "psc_subnetwork" {
+  name             = "%{container_net_name}-psc"
+  network          = google_compute_network.container_network.name
+  region           = "us-central1"
+  stack_type       = "IPV6_ONLY"
+  ipv6_access_type = "INTERNAL"
+}
+
+resource "google_container_cluster" "with_stack_type" {
+  name       = "%{cluster_name}"
+  location   = "us-central1-c"
+  network    = google_compute_network.container_network.name
+  subnetwork = google_compute_subnetwork.nodes_subnetwork.name
+
+  release_channel {
+    channel = "RAPID"
+  }
+
+  initial_node_count       = 1
+  datapath_provider        = "ADVANCED_DATAPATH"
+  enable_l4_ilb_subsetting = true
+
+  dns_config {
+    cluster_dns        = "CLOUD_DNS"
+    cluster_dns_scope  = "VPC_SCOPE"
+    cluster_dns_domain = "example.com"
+  }
+
+  control_plane_endpoints_config {
+    dns_endpoint_config {
+      allow_external_traffic    = true
+      enable_k8s_tokens_via_dns = %{enable_k8s_tokens_via_dns}
+    }
+    ip_endpoints_config {
+      enabled = false
+    }
+  }
+
+  private_cluster_config {
+    private_endpoint_subnetwork = google_compute_subnetwork.psc_subnetwork.name
+  }
+
+  ip_allocation_policy {
+    stack_type = "IPV6"
+  }
+
+  deletion_protection = false
+}
+`, context)
+}
+{{- end }}
 
 func testAccContainerCluster_stackType_withDualStack(containerNetName, clusterName, stack string) string {
 	return fmt.Sprintf(`
