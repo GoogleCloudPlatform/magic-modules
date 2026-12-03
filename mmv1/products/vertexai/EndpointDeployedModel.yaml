@@ -67,8 +67,6 @@ custom_code:
   encoder: templates/terraform/encoders/vertex_ai_endpoint_deployed_model.go.tmpl
   update_encoder: templates/terraform/update_encoder/vertex_ai_endpoint_deployed_model.go.tmpl
   decoder: templates/terraform/decoders/vertex_ai_endpoint_deployed_model.go.tmpl
-  pre_create: templates/terraform/pre_create/vertex_ai_endpoint_deployed_model.go.tmpl
-  pre_update: templates/terraform/pre_update/vertex_ai_endpoint_deployed_model.go.tmpl
   pre_delete: templates/terraform/pre_delete/vertex_ai_endpoint_deployed_model.go.tmpl
   post_import: templates/terraform/post_import/vertex_ai_endpoint_deployed_model.go.tmpl
 samples:
