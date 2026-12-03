@@ -17,7 +17,7 @@ Trade-off: `Enum` (or handwritten `validation.StringInSlice`) gives plan-time va
 - Use `String` (no enum validation) for output-only fields, or when neither `Enum` rule below holds.
 - Use `Enum` for configurable fields when either holds:
   1. New values require new configuration settings (on this resource or a related one, e.g., `migration_target_type` needing new config on `MigratingVm`) — a provider upgrade is already required.
-  2. Values change less than yearly (judged by API history or domain semantics, e.g., `severity`), unless it is an open-ended external version or catalog (e.g., Node.js, Ubuntu/Debian, SQL versions).
+  2. Values change less frequently than once a year (judged by API history or domain semantics, e.g., `severity`), unless it is an open-ended external version or catalog (e.g., Node.js, Ubuntu/Debian, SQL versions).
 
 ```yaml
 - name: 'severity'
