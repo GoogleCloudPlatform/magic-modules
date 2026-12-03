@@ -62,8 +62,6 @@ async:
   result:
     resource_inside_response: true
   include_project: true
-custom_diff:
-  - resourceVertexAIEndpointDeployedModelCustomDiff
 custom_code:
   constants: templates/terraform/constants/vertex_ai_endpoint_deployed_model.go.tmpl
   encoder: templates/terraform/encoders/vertex_ai_endpoint_deployed_model.go.tmpl
