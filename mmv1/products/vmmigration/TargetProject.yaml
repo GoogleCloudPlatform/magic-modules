@@ -48,19 +48,21 @@ samples:
     primary_resource_id: default
     resource_id_vars:
       target_project_id: my-target-project
-      target_project: a
     steps:
       - name: vm_migration_target_project_basic
+        resource_id_vars:
+          target_project: my-target
         vars:
-          target_project_prefix: my-target
           description: Target project for VM migration
       - name: vm_migration_target_project_basic
+        resource_id_vars:
+          target_project: my-dest
         vars:
-          target_project_prefix: my-dest
           description: Updated target project description
       - name: vm_migration_target_project_basic
+        resource_id_vars:
+          target_project: my-dest
         vars:
-          target_project_prefix: my-dest
           description: null
 parameters:
   - name: targetProjectId
