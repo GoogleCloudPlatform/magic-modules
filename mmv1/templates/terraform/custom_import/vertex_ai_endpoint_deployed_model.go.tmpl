@@ -6,9 +6,9 @@ if err := tpgresource.ParseImportId([]string{
 	return nil, err
 }
 
-endpointRe := regexp.MustCompile(`^projects/(?P<project>[^/]+)/locations/(?P<region>[^/]+)/endpoints/[^/]+$`)
+endpointRe := regexp.MustCompile(`^projects/[^/]+/locations/(?P<region>[^/]+)/endpoints/[^/]+$`)
 if m := endpointRe.FindStringSubmatch(d.Get("endpoint").(string)); m != nil {
-	if err := d.Set("region", m[2]); err != nil {
+	if err := d.Set("region", m[1]); err != nil {
 		return nil, fmt.Errorf("Error setting region: %s", err)
 	}
 }
