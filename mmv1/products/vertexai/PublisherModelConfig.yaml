@@ -94,14 +94,17 @@ samples:
     exclude_test: true
     steps:
       - name: vertex_ai_publisher_model_config_data_sharing
-  - name: vertex_ai_publisher_model_config_singleton_lifecycle
+  # Two resources apply the same config to the same model on purpose, so that
+  # create, update, and delete each hit the synchronous 409 ALREADY_EXISTS
+  # that post_*_request_failure ignores.
+  - name: vertex_ai_publisher_model_config_already_exists_409
     primary_resource_id: tf_test_first
     exclude_basic_doc: true
     steps:
-      - name: vertex_ai_publisher_model_config_singleton_lifecycle
+      - name: vertex_ai_publisher_model_config_already_exists_409
         vars:
           state: ENABLED
-      - name: vertex_ai_publisher_model_config_singleton_lifecycle
+      - name: vertex_ai_publisher_model_config_already_exists_409
         vars:
           state: DISABLED
 parameters:
