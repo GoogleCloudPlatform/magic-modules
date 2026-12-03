@@ -375,9 +375,18 @@ func (t *Terraform) GenerateEphemeralResource(object api.Resource, templateData 
 
 func validateEphemeralResource(object api.Resource) error {
 	if object.ExcludeRead {
+		if object.Ephemeral.CreateIfMissing {
+			return fmt.Errorf("create_if_missing requires a readable resource")
+		}
 		return validateActionEphemeralResource(object)
 	}
-	return validateGetEphemeralResource(object)
+	if err := validateGetEphemeralResource(object); err != nil {
+		return err
+	}
+	if object.Ephemeral.CreateIfMissing {
+		return validateEphemeralCreateRequest(object, false)
+	}
+	return nil
 }
 
 func validateGetEphemeralResource(object api.Resource) error {
@@ -397,8 +406,18 @@ func validateGetEphemeralResource(object api.Resource) error {
 }
 
 func validateActionEphemeralResource(object api.Resource) error {
-	if object.CreateUrl == "" {
-		return fmt.Errorf("create_url is required for action-based ephemeral generation")
+	if err := validateEphemeralCreateRequest(object, true); err != nil {
+		return err
+	}
+	return validateEphemeralResponseShape(object, object.CreateUri())
+}
+
+func validateEphemeralCreateRequest(object api.Resource, requireCreateURL bool) error {
+	if requireCreateURL && object.CreateUrl == "" {
+		return fmt.Errorf("create_url is required for ephemeral creation")
+	}
+	if object.CreateUri() == "" {
+		return fmt.Errorf("create URI is required for ephemeral creation")
 	}
 	if object.AutogenAsync || (object.GetAsync() != nil && object.GetAsync().Allow("Create")) {
 		return fmt.Errorf("asynchronous actions are unsupported")
@@ -413,7 +432,7 @@ func validateActionEphemeralResource(object api.Resource) error {
 			return fmt.Errorf("request body input %q is unsupported", property.Name)
 		}
 	}
-	return validateEphemeralResponseShape(object, object.CreateUri())
+	return nil
 }
 
 func validateEphemeralResponseShape(object api.Resource, requestURI string) error {

@@ -18,4 +18,6 @@ type Ephemeral struct {
 	Generate bool `yaml:"generate"`
 	// ExcludeTest determines whether tests should be generated for an ephemeral resource.
 	ExcludeTest bool `yaml:"exclude_test"`
+	// CreateIfMissing creates a readable resource when its initial GET returns 404.
+	CreateIfMissing bool `yaml:"create_if_missing"`
 }

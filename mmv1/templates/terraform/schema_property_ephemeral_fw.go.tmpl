@@ -75,6 +75,11 @@ map[string]attr.Type{
   {{- range $id := .ResourceMetadata.ExtractIdentifiers $requestURI }}
     {{- if eq (underscore $.Name) $id }}{{- $isUrlVar = true }}{{- end }}
   {{- end }}
+  {{- if and .ResourceMetadata.Ephemeral .ResourceMetadata.Ephemeral.CreateIfMissing }}
+    {{- range $id := .ResourceMetadata.ExtractIdentifiers .ResourceMetadata.CreateUri }}
+      {{- if eq (underscore $.Name) $id }}{{- $isUrlVar = true }}{{- end }}
+    {{- end }}
+  {{- end }}
   {{- if $isUrlVar }}
     {{- if or (eq (underscore .Name) "project") (eq (underscore .Name) "region") (eq (underscore .Name) "zone") }}
 	Optional: true,
