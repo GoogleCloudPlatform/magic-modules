@@ -125,6 +125,7 @@ func TestGenerateEphemeralResourceFile(t *testing.T) {
 		`Method:    "GET"`,
 		`Name:        "google_test_product_test_resource"`,
 		"if p.providerConfig == nil",
+		"fwtransport.ReplaceVars(ctx, req, &resp.Diagnostics",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("generated ephemeral resource missing %q\n%s", want, text)
@@ -352,28 +353,6 @@ func TestEphemeralRecursiveCollectionTransformMapping(t *testing.T) {
 	}
 	if strings.Count(out, "Element: &fwutils.EphemeralFieldMapping{") != 2 || !strings.Contains(out, "Transform: flattenEphemeralNestedValue,") {
 		t.Fatalf("recursive collection transform mapping missing:\n%s", out)
-	}
-}
-
-func TestEphemeralUrlTemplate(t *testing.T) {
-	tmpl := parseEphemeralTemplate(t, `fmt.Sprintf("%s{{template "EphemeralUrlFormatFW" .}}", transport_tpg.BaseUrl(Product, config){{range $id := .Resource.ExtractIdentifiers .Url}}, {{template "EphemeralUrlArgFW" $id}}{{end}})`, "templates/terraform/ephemeral_url_fw.go.tmpl")
-
-	getRes := &api.Resource{
-		Name:     "ProjectIntelligenceConfig",
-		SelfLink: "projects/{{name}}/locations/global/intelligenceConfig",
-	}
-	getUrl := getRes.SelfLinkUri()
-	out, err := renderEphemeral(tmpl, map[string]any{
-		"Resource": getRes,
-		"Url":      getUrl,
-	})
-	if err != nil {
-		t.Fatalf("rendering GET-based URL failed: %v", err)
-	}
-	t.Logf("GET-based URL rendered:\n%s", out)
-	wantGet := `fmt.Sprintf("%sprojects/%s/locations/global/intelligenceConfig", transport_tpg.BaseUrl(Product, config), name)`
-	if strings.TrimSpace(out) != wantGet {
-		t.Errorf("GET-based URL:\ngot:  %s\nwant: %s", strings.TrimSpace(out), wantGet)
 	}
 }
 
