@@ -48,7 +48,7 @@ update_verb: POST
 delete_verb: POST
 id_format: '{{endpoint}}/deployedModels/{{deployed_model_id}}'
 import_format:
-  - projects/{{project}}/locations/{{region}}/endpoints/{{endpoint}}/deployedModels/{{deployed_model_id}}
+  - '{{%endpoint}}/deployedModels/{{deployed_model_id}}'
 timeouts:
   insert_minutes: 60
   update_minutes: 60
@@ -72,7 +72,7 @@ custom_code:
   pre_create: templates/terraform/pre_create/vertex_ai_endpoint_deployed_model.go.tmpl
   pre_update: templates/terraform/pre_update/vertex_ai_endpoint_deployed_model.go.tmpl
   pre_delete: templates/terraform/pre_delete/vertex_ai_endpoint_deployed_model.go.tmpl
-  custom_import: templates/terraform/custom_import/vertex_ai_endpoint_deployed_model.go.tmpl
+  post_import: templates/terraform/post_import/vertex_ai_endpoint_deployed_model.go.tmpl
 samples:
   - name: vertex_ai_endpoint_deployed_model_basic
     primary_resource_id: deployed_model
