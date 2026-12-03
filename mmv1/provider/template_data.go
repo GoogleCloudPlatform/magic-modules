@@ -101,7 +101,6 @@ func (td *TemplateData) GenerateEphemeralResourceFile(filePath string, resource 
 	templates := []string{
 		templatePath,
 		"templates/terraform/schema_property_ephemeral_fw.go.tmpl",
-		"templates/terraform/ephemeral_url_fw.go.tmpl",
 	}
 	td.GenerateFile(filePath, templatePath, resource, true, templates...)
 }
