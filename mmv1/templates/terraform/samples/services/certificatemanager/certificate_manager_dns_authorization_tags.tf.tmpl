@@ -1,0 +1,21 @@
+resource "google_certificate_manager_dns_authorization" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "dns_auth_name"}}"
+  location    = "global"
+  description = "{{index $.Vars "description"}}"
+  domain      = "{{index $.ResourceIdVars "subdomain"}}.hashicorptest.com"
+  tags = {
+    (data.google_tags_tag_key.tag_key.namespaced_name) = data.google_tags_tag_value.tag_value.short_name
+  }
+}
+
+data "google_project" "project" {}
+
+data "google_tags_tag_key" "tag_key" {
+  parent     = data.google_project.project.id
+  short_name = "{{index $.ResourceIdVars "tag_key"}}"
+}
+
+data "google_tags_tag_value" "tag_value" {
+  parent     = data.google_tags_tag_key.tag_key.id
+  short_name = "{{index $.ResourceIdVars "tag_value"}}"
+}
