@@ -111,9 +111,7 @@ func TestVertexAIEndpointDeployedModelDecoderKeepsPinnedModelVersion(t *testing.
 			if err := d.Set("model", tt.configured); err != nil {
 				t.Fatal(err)
 			}
-			res, err := resourceVertexAIEndpointDeployedModelDecoder(d, &transport_tpg.Config{}, map[string]interface{}{
-				"deployedModels": []interface{}{map[string]interface{}{"id": "456", "model": tt.api, "modelVersionId": "1"}},
-			})
+			res, err := resourceVertexAIEndpointDeployedModelDecoder(d, &transport_tpg.Config{}, map[string]interface{}{"model": tt.api})
 			if err != nil {
 				t.Fatalf("decode failed: %v", err)
 			}

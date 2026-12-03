@@ -15,7 +15,7 @@ for _, field := range []struct {
 	}
 }
 if d.HasChange("dedicated_resources.0.autoscaling_metric_specs") {
-	metrics, err := expandVertexAIEndpointDeployedModelDedicatedResourcesAutoscalingMetricSpecs(
+	metrics, err := expandNestedVertexAIEndpointDeployedModelDedicatedResourcesAutoscalingMetricSpecs(
 		d.Get("dedicated_resources.0.autoscaling_metric_specs"), d, meta.(*transport_tpg.Config))
 	if err != nil {
 		return nil, err

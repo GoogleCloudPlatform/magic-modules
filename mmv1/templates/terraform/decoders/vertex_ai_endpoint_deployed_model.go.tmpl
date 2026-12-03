@@ -1,26 +1,9 @@
-rawDeployedModels, ok := res["deployedModels"]
-if !ok || rawDeployedModels == nil {
-	return nil, nil
-}
-deployedModels, ok := rawDeployedModels.([]interface{})
-if !ok {
-	return nil, fmt.Errorf("expected deployedModels to be an array, got %T", rawDeployedModels)
-}
-for _, rawDeployedModel := range deployedModels {
-	deployedModel, ok := rawDeployedModel.(map[string]interface{})
-	if !ok {
-		return nil, fmt.Errorf("expected deployed model to be an object, got %T", rawDeployedModel)
-	}
-	if deployedModel["id"] == d.Get("deployed_model_id") {
-		// The API returns the model without the configured @version or @alias
-		// suffix, so keep the configured value when the base model matches.
-		if configured := d.Get("model").(string); strings.Contains(configured, "@") {
-			base := configured[:strings.LastIndex(configured, "@")]
-			if apiModel, ok := deployedModel["model"].(string); ok && (apiModel == base || tpgresource.ProjectNumberDiffSuppress("", apiModel, base, nil)) {
-				deployedModel["model"] = configured
-			}
-		}
-		return deployedModel, nil
+// The API returns the model without the configured @version or @alias suffix,
+// so keep the configured value when the base model matches.
+if configured := d.Get("model").(string); strings.Contains(configured, "@") {
+	base := configured[:strings.LastIndex(configured, "@")]
+	if apiModel, ok := res["model"].(string); ok && (apiModel == base || tpgresource.ProjectNumberDiffSuppress("", apiModel, base, nil)) {
+		res["model"] = configured
 	}
 }
-return nil, nil
+return res, nil

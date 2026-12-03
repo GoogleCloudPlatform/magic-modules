@@ -49,6 +49,11 @@ delete_verb: POST
 id_format: '{{endpoint}}/deployedModels/{{deployed_model_id}}'
 import_format:
   - '{{%endpoint}}/deployedModels/{{deployed_model_id}}'
+identity:
+  - deployedModelId
+nested_query:
+  keys:
+    - deployedModels
 timeouts:
   insert_minutes: 60
   update_minutes: 60
