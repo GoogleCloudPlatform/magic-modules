@@ -214,11 +214,19 @@ properties:
               BigQuery URI to a project, dataset, or table, up to 2000
               characters long, in the form `bq://projectId`,
               `bq://projectId.bqDatasetId`, or
-              `bq://projectId.bqDatasetId.bqTableId`. When a 3-part table URI is
-              specified, the dataset must already exist. When a 1-part or 2-part
-              URI is specified with `enabled = true`, Vertex AI creates a
-              `request_response_logging` table, and for a 1-part URI also a
-              `publishers_<publisher>_models_<model>_<id>` dataset.
+              `bq://projectId.bqDatasetId.bqTableId`.
+
+              With a 3-part URI, the dataset must already exist (for example,
+              managed with `google_bigquery_dataset`), and Vertex AI creates the
+              table if it doesn't exist. To manage the table as well, declare a
+              `google_bigquery_table` without a `schema` and Vertex AI fills in
+              the schema; a pre-existing table with a different schema is
+              rejected.
+
+              With a 1-part or 2-part URI and `enabled = true`, Vertex AI creates
+              a `request_response_logging` table, and for a 1-part URI also a
+              `publishers_<publisher>_models_<model>_<id>` dataset. These aren't
+              deleted when this resource is destroyed.
             required: true
             diff_suppress_func: 'vertexAIPublisherModelConfigOutputUriDiffSuppress'
   - name: claudeFeatureConfig
