@@ -270,6 +270,7 @@ properties:
     type: Boolean
     description: |
       Whether favorite replies are displayed before other replies.
+      Once `true`, the API currently ignores attempts to set it back to `false`, so a later change to `false` shows as a diff on every plan.
     default_from_api: true
     # The API takes and returns the strings "true" and "false". send_empty_value
     # lets a configured false through; the encoder drops fields the

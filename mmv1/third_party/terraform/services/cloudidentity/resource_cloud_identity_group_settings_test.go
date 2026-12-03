@@ -132,7 +132,8 @@ func testAccCloudIdentityGroupSettings_archiveTest(t *testing.T) {
 }
 
 // Runs from TestAccCloudIdentityGroup. Sets every settable field, then
-// updates every one in place, with each boolean going from true to false.
+// updates every one in place, with each boolean going from true to false
+// except favorite_replies_on_top, which the API won't set back to false.
 // The API doesn't return custom_reply_to, so imports can't verify it.
 func testAccCloudIdentityGroupSettings_fullTest(t *testing.T) {
 	context := testAccCloudIdentityGroupSettingsContext(t)
@@ -338,7 +339,7 @@ resource "google_cloud_identity_group_settings" "group_settings" {
   send_message_deny_notification         = false
   default_message_deny_notification_text = "Rejected."
   include_in_global_address_list = false
-  favorite_replies_on_top      = false
+  favorite_replies_on_top      = true
   enable_collaborative_inbox   = false
   primary_language             = "fr"
 }
