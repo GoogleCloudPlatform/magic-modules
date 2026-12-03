@@ -59,7 +59,7 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 	// deployment (deploys then fail with INTERNAL), so use a random ID per test.
 	deployedModelID := fmt.Sprintf("%d", acctest.RandIntRange(t, 1000000000, 2147483647))
 	trafficSplit := fmt.Sprintf(`{"%s":100}`, deployedModelID)
-	context := func(minReplicas, maxReplicas, requiredReplicas int, target interface{}, containerLogging bool, trafficSplit interface{}) map[string]interface{} {
+	context := func(minReplicas int, maxReplicas, requiredReplicas, target interface{}, containerLogging bool, trafficSplit interface{}) map[string]interface{} {
 		return map[string]interface{}{
 			"project":           project,
 			"source_model":      sourceModel,
@@ -86,15 +86,40 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 		CheckDestroy:             testAccCheckVertexAIEndpointDeployedModelDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				// target is omitted so the API default (60) is read back.
-				Config: testAccVertexAIEndpointDeployedModel_mutation(context(1, 1, 1, nil, false, nil)),
+				// max_replica_count, required_replica_count and target are omitted so
+				// the API defaults are read back.
+				Config: testAccVertexAIEndpointDeployedModel_mutation(context(1, nil, nil, nil, false, nil)),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "display_name", "Terraform deployed model"),
 					resource.TestCheckResourceAttr(resourceName, "enable_access_logging", "true"),
 					resource.TestCheckResourceAttr(resourceName, "enable_container_logging", "false"),
 					resource.TestCheckResourceAttr(resourceName, "region", "us-central1"),
-					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.required_replica_count", "1"),
+					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.max_replica_count", "1"),
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.autoscaling_metric_specs.0.target", "60"),
+				),
+			},
+			{
+				// Raising min_replica_count while max_replica_count is omitted must not
+				// leave the deployment with fewer maximum than minimum replicas.
+				Config:           testAccVertexAIEndpointDeployedModel_mutation(context(2, nil, nil, nil, false, nil)),
+				ConfigPlanChecks: expectUpdate,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.min_replica_count", "2"),
+					resource.TestCheckResourceAttrWith(resourceName, "dedicated_resources.0.max_replica_count", func(v string) error {
+						if n, err := strconv.Atoi(v); err != nil || n < 2 {
+							return fmt.Errorf("max_replica_count = %q, want at least min_replica_count (2)", v)
+						}
+						return nil
+					}),
+				),
+			},
+			{
+				Config:           testAccVertexAIEndpointDeployedModel_mutation(context(1, 1, 1, nil, false, nil)),
+				ConfigPlanChecks: expectUpdate,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.min_replica_count", "1"),
+					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.max_replica_count", "1"),
+					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.required_replica_count", "1"),
 				),
 			},
 			{
