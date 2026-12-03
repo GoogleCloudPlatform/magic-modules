@@ -11,27 +11,14 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
-const (
-	sharedVertexAIModelID    = "tf-bootstrap-vertex-ai-model"
-	sharedVertexAIGPUModelID = "tf-bootstrap-vertex-ai-gpu-model"
-)
+const sharedVertexAIModelID = "tf-bootstrap-vertex-ai-model"
 
 // BootstrapVertexAIModel returns a shared Model in the test project, uploading
 // it if it does not exist. Tests use it as a copy source, so it must not be deleted.
 func BootstrapVertexAIModel(t *testing.T, region string) string {
-	return bootstrapVertexAIModel(t, region, sharedVertexAIModelID, "us-docker.pkg.dev/vertex-ai/prediction/tf2-cpu.2-12:latest")
-}
-
-// BootstrapVertexAIGPUModel is like BootstrapVertexAIModel, but its serving
-// container supports accelerators.
-func BootstrapVertexAIGPUModel(t *testing.T, region string) string {
-	return bootstrapVertexAIModel(t, region, sharedVertexAIGPUModelID, "us-docker.pkg.dev/vertex-ai/prediction/tf2-gpu.2-12:latest")
-}
-
-func bootstrapVertexAIModel(t *testing.T, region, modelID, imageURI string) string {
 	project := envvar.GetTestProjectFromEnv()
 	parent := fmt.Sprintf("projects/%s/locations/%s", project, region)
-	modelName := fmt.Sprintf("%s/models/%s", parent, modelID)
+	modelName := fmt.Sprintf("%s/models/%s", parent, sharedVertexAIModelID)
 	if os.Getenv("VCR_PATH") != "" && os.Getenv("VCR_MODE") == "REPLAYING" {
 		return modelName
 	}
@@ -59,12 +46,12 @@ func bootstrapVertexAIModel(t *testing.T, region, modelID, imageURI string) stri
 		RawURL:    apiURL + parent + "/models:upload",
 		UserAgent: config.UserAgent,
 		Body: map[string]interface{}{
-			"modelId": modelID,
+			"modelId": sharedVertexAIModelID,
 			"model": map[string]interface{}{
-				"displayName": modelID,
+				"displayName": sharedVertexAIModelID,
 				"artifactUri": "gs://cloud-samples-data/vertex-ai/model-deployment/models/resnet",
 				"containerSpec": map[string]interface{}{
-					"imageUri": imageURI,
+					"imageUri": "us-docker.pkg.dev/vertex-ai/prediction/tf2-cpu.2-12:latest",
 				},
 			},
 		},
