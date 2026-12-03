@@ -1,12 +1,5 @@
-if d.Get("region").(string) == "" {
-	endpoint := d.Get("endpoint").(string)
-	region := tpgresource.GetRegionFromRegionalSelfLink(endpoint)
-	if region == "" || region == endpoint {
-		return nil, fmt.Errorf("Cannot determine region from endpoint %q", endpoint)
-	}
-	if err := d.Set("region", region); err != nil {
-		return nil, fmt.Errorf("Error setting region: %s", err)
-	}
+if err := setVertexAIEndpointDeployedModelRegion(d); err != nil {
+	return nil, err
 }
 
 if _, ok := d.GetOk("dedicated_resources.0.machine_spec"); ok {

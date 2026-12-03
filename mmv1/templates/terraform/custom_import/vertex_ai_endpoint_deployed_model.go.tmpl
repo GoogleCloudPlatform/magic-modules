@@ -6,11 +6,8 @@ if err := tpgresource.ParseImportId([]string{
 	return nil, err
 }
 
-endpointRe := regexp.MustCompile(`^projects/[^/]+/locations/(?P<region>[^/]+)/endpoints/[^/]+$`)
-if m := endpointRe.FindStringSubmatch(d.Get("endpoint").(string)); m != nil {
-	if err := d.Set("region", m[1]); err != nil {
-		return nil, fmt.Errorf("Error setting region: %s", err)
-	}
+if err := setVertexAIEndpointDeployedModelRegion(d); err != nil {
+	return nil, err
 }
 
 id, err := tpgresource.ReplaceVars(d, config, "{{"{{"}}endpoint{{"}}"}}/deployedModels/{{"{{"}}deployed_model_id{{"}}"}}")
