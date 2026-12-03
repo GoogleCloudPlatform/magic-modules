@@ -812,7 +812,7 @@ func (t Type) TitlelizeProperty() string {
 
 func (t Type) IsEphemeralInput() bool {
 	r := t.ResourceMetadata
-	if r == nil || !r.ExcludeRead {
+	if r == nil || (!r.ExcludeRead && (r.Ephemeral == nil || !r.Ephemeral.CreateIfMissing)) {
 		return false
 	}
 	return t.IsEphemeralURLInput() || (!t.Output && !t.UrlParamOnly && !t.IgnoreWrite && !t.ClientSide)
@@ -820,7 +820,7 @@ func (t Type) IsEphemeralInput() bool {
 
 func (t Type) IsEphemeralURLInput() bool {
 	r := t.ResourceMetadata
-	if r == nil || !r.ExcludeRead {
+	if r == nil || (!r.ExcludeRead && (r.Ephemeral == nil || !r.Ephemeral.CreateIfMissing)) {
 		return false
 	}
 	for _, id := range r.ExtractIdentifiers(r.CreateUri()) {

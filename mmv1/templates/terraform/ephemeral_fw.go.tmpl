@@ -107,8 +107,8 @@ func (p *googleEphemeral{{$.ResourceName}}) Open(ctx context.Context, req epheme
 
 	config := p.providerConfig
 	userAgent := config.UserAgent
-	{{- $requestURI := $.SelfLinkUri }}
-	{{- if $.ExcludeRead }}{{- $requestURI = $.CreateUri }}{{- end }}
+	{{- $responseURI := $.SelfLinkUri }}
+	{{- if $.ExcludeRead }}{{- $responseURI = $.CreateUri }}{{- end }}
 	{{- if $.HasProject }}
 	project := fwresource.GetProjectFramework(data.Project, types.StringValue(config.Project), &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
@@ -139,12 +139,12 @@ func (p *googleEphemeral{{$.ResourceName}}) Open(ctx context.Context, req epheme
 	schemaDefaultVals.Zone = zone
 	{{- end }}
 
-	requestURL := fwtransport.ReplaceVars(ctx, req, &resp.Diagnostics, schemaDefaultVals, config, transport_tpg.BaseUrl(Product, config)+"{{$requestURI}}")
+	requestURL := fwtransport.ReplaceVars(ctx, req, &resp.Diagnostics, schemaDefaultVals, config, transport_tpg.BaseUrl(Product, config)+"{{$responseURI}}")
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-{{- if $.ExcludeRead }}
+{{- if or $.ExcludeRead $.Ephemeral.CreateIfMissing }}
 	body := make(map[string]interface{})
 {{- range $prop := $.EphemeralBodyProperties }}
 	{{camelize $prop.Name "lower"}}Body, {{camelize $prop.Name "lower"}}Input, {{camelize $prop.Name "lower"}}Diags := fwutils.ExpandEphemeralValue(ctx, data.{{camelize $prop.Name "upper"}}, {{template "RequestMappingEphemeralFW" $prop}})
@@ -164,6 +164,30 @@ func (p *googleEphemeral{{$.ResourceName}}) Open(ctx context.Context, req epheme
 {{- end }}
 {{- end }}
 
+	{{- if $.Ephemeral.CreateIfMissing }}
+	createURL := fwtransport.ReplaceVars(ctx, req, &resp.Diagnostics, schemaDefaultVals, config, transport_tpg.BaseUrl(Product, config)+"{{$.CreateUri}}")
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	res, err := fwtransport.GetOrCreate(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   {{if $.HasProject}}project{{else}}config.Project{{end}},
+		RawURL:    requestURL,
+		UserAgent: userAgent,
+	}, transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "{{$.CreateVerb}}",
+			Project:   {{if $.HasProject}}project{{else}}config.Project{{end}},
+			RawURL:    createURL,
+			UserAgent: userAgent,
+			Body:      body,
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Error retrieving or creating {{ $.Name }}", err.Error())
+		return
+	}
+	{{- else }}
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 		Config:    config,
 		Method:    "{{if $.ExcludeRead}}{{$.CreateVerb}}{{else}}GET{{end}}",
@@ -178,11 +202,17 @@ func (p *googleEphemeral{{$.ResourceName}}) Open(ctx context.Context, req epheme
 		resp.Diagnostics.AddError("Error {{if $.ExcludeRead}}executing{{else}}retrieving{{end}} {{ $.Name }}", err.Error())
 		return
 	}
+	{{- end }}
 
 {{- range $prop := $.EphemeralResponseProperties }}
 	{{- $isUrlVar := false }}
-	{{- range $id := $.ExtractIdentifiers $requestURI }}
+	{{- range $id := $.ExtractIdentifiers $responseURI }}
 		{{- if eq (underscore $prop.Name) $id }}{{- $isUrlVar = true }}{{- end }}
+	{{- end }}
+	{{- if $.Ephemeral.CreateIfMissing }}
+		{{- range $id := $.ExtractIdentifiers $.CreateUri }}
+			{{- if eq (underscore $prop.Name) $id }}{{- $isUrlVar = true }}{{- end }}
+		{{- end }}
 	{{- end }}
 	{{- if not $isUrlVar }}
 	{{ camelize $prop.Name "lower" }}Raw := res["{{$prop.ApiName}}"]
