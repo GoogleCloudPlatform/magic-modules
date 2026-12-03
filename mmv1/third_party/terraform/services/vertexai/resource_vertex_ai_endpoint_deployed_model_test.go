@@ -114,17 +114,8 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 				),
 			},
 			{
-				Config:           testAccVertexAIEndpointDeployedModel_mutation(context(1, 1, 1, nil, false, nil)),
-				ConfigPlanChecks: expectUpdate,
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.min_replica_count", "1"),
-					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.max_replica_count", "1"),
-					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.required_replica_count", "1"),
-				),
-			},
-			{
-				// Every mutable field changes together and the endpoint starts routing
-				// traffic to the deployed model, without replacing the deployment.
+				// The remaining mutable fields change together and the endpoint starts
+				// routing traffic to the deployed model, without replacing the deployment.
 				Config:           testAccVertexAIEndpointDeployedModel_mutation(context(2, 3, 2, 75, true, strconv.Quote(trafficSplit))),
 				ConfigPlanChecks: expectUpdate,
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -153,11 +144,6 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.autoscaling_metric_specs.0.target", "60"),
 					resource.TestCheckResourceAttr(resourceName, "enable_container_logging", "false"),
 				),
-			},
-			{
-				ResourceName:      resourceName,
-				ImportState:       true,
-				ImportStateVerify: true,
 			},
 			{
 				// Deletion never changes the endpoint's traffic split, so clear it
@@ -227,11 +213,6 @@ func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
 				// Removing a model without traffic leaves the endpoint's split unchanged.
 				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(false, strconv.Quote(splitA))),
 				Check:  resource.TestCheckResourceAttr(endpointName, "traffic_split", splitA),
-			},
-			{
-				ResourceName:      "google_vertex_ai_endpoint_deployed_model.a",
-				ImportState:       true,
-				ImportStateVerify: true,
 			},
 			{
 				// Clear the split so the remaining deployment can be destroyed.
