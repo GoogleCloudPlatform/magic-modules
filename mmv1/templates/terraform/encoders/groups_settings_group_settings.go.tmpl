@@ -62,5 +62,10 @@ for apiName, field := range fields {
 		}
 	}
 }
+if obj["replyTo"] == "REPLY_TO_CUSTOM" {
+	if v, ok := obj["customReplyTo"].(string); !ok || v == "" {
+		return nil, fmt.Errorf("custom_reply_to must be set when reply_to is REPLY_TO_CUSTOM")
+	}
+}
 {{- end }}
 return obj, nil

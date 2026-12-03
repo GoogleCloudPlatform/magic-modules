@@ -23,8 +23,14 @@ func groupsSettingsUnsetTextDiffSuppress(k, _, _ string, d *schema.ResourceData)
 }
 
 // The API refuses REPLY_TO_CUSTOM without a custom address, with only
-// "Failed status in update settings response". Catch it at plan time instead.
+// "Failed status in update settings response". Catch it at plan time when
+// reply_to is being set to REPLY_TO_CUSTOM. Otherwise reply_to may come from
+// state (for example through ignore_changes after an import, when the address
+// can't be read back), and the encoder checks what is actually sent.
 func groupsSettingsCustomReplyToCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	if diff.Id() != "" && !diff.HasChange("reply_to") {
+		return nil
+	}
 	raw := diff.GetRawConfig()
 	if raw.IsNull() || !raw.IsKnown() {
 		return nil
