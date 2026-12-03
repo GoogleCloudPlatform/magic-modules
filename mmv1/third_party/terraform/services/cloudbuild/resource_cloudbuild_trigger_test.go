@@ -267,6 +267,10 @@ func TestAccCloudBuildTrigger_manualTriggerNoSource(t *testing.T) {
 
 func testAccCloudBuildTrigger_basic(name string) string {
 	return fmt.Sprintf(`
+resource "google_pubsub_topic" "build_status" {
+  name = "%s-status"
+}
+
 resource "google_cloudbuild_trigger" "build_trigger" {
   name        = "%s"
   description = "acceptance test build trigger"
@@ -312,6 +316,10 @@ resource "google_cloudbuild_trigger" "build_trigger" {
       worker_pool = "pool"
       worker_release = "regular"
       logging = "LEGACY"
+      pubsub_topic = google_pubsub_topic.build_status.id
+      automap_substitutions = true
+      default_logs_bucket_behavior = "REGIONAL_USER_OWNED_BUCKET"
+      enable_structured_logging = true
       env = ["ekey = evalue"]
       secret_env = ["secretenv = svalue"]
       volumes {
@@ -321,7 +329,7 @@ resource "google_cloudbuild_trigger" "build_trigger" {
     }
   }
 }
-`, name)
+`, name, name)
 }
 
 func testAccCloudBuildTrigger_basic_bitbucket(name string) string {
@@ -404,6 +412,12 @@ resource "google_cloudbuild_trigger" "build_trigger" {
 
 func testAccCloudBuildTrigger_updated(name string) string {
 	return fmt.Sprintf(`
+data "google_project" "project" {}
+
+resource "google_pubsub_topic" "build_status_updated" {
+  name = "%s-status-updated"
+}
+
 resource "google_cloudbuild_trigger" "build_trigger" {
   description = "acceptance test build trigger updated"
   name        = "%s"
@@ -442,10 +456,16 @@ resource "google_cloudbuild_trigger" "build_trigger" {
       dynamic_substitutions = true
       worker_release = "stable"
       ranked_machine_series = ["MACHINE_SERIES_E", "MACHINE_SERIES_C"]
+      pubsub_topic = google_pubsub_topic.build_status_updated.id
+      automap_substitutions = false
+      enable_structured_logging = false
+      pool {
+        name = "projects/${data.google_project.project.project_id}/locations/us-central1/workerPools/pool"
+      }
     }
   }
 }
-  `, name)
+  `, name, name)
 }
 
 func testAccCloudBuildTrigger_available_secrets_config(name string) string {
