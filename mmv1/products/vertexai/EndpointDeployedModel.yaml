@@ -147,7 +147,7 @@ parameters:
     imports: name
   - name: region
     type: String
-    description: The region of the Endpoint.
+    description: The region of the Endpoint. If omitted, it is derived from `endpoint`.
     url_param_only: true
     default_from_api: true
     immutable: true
