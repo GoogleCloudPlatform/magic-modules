@@ -191,6 +191,18 @@ samples:
           provisioned_throughput: '200'
         test_vars_overrides:
           org_id: envvar.GetTestOrgFromEnv(t)
+      - name: workstation_config_hyperdisk
+        resource_id_vars:
+          workstation_cluster_name: workstation-cluster
+          workstation_config_name: workstation-config
+          key_short_name: keyname
+          value_short_name: valuename
+          org_id: '0123456789'
+        vars:
+          provisioned_iops: null
+          provisioned_throughput: null
+        test_vars_overrides:
+          org_id: envvar.GetTestOrgFromEnv(t)
   - name: workstation_config_encryption_key
     primary_resource_id: default
     steps:
