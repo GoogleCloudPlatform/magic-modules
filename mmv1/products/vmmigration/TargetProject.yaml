@@ -44,22 +44,22 @@ async:
     resource_inside_response: true
 autogen_async: true
 samples:
-  - name: vm_migration_target_project_basic
+  - name: vmmigration_target_project_basic
     primary_resource_id: default
     resource_id_vars:
       target_project_id: my-target-project
     steps:
-      - name: vm_migration_target_project_basic
+      - name: vmmigration_target_project_basic
         resource_id_vars:
           target_project: my-target
         vars:
           description: Target project for VM migration
-      - name: vm_migration_target_project_basic
+      - name: vmmigration_target_project_basic
         resource_id_vars:
           target_project: my-dest
         vars:
           description: Updated target project description
-      - name: vm_migration_target_project_basic
+      - name: vmmigration_target_project_basic
         resource_id_vars:
           target_project: my-dest
         vars:
