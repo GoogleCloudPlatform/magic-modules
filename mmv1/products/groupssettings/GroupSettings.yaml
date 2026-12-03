@@ -67,8 +67,6 @@ custom_code:
   pre_create: 'templates/terraform/pre_create/groups_settings_group_settings.go.tmpl'
   encoder: 'templates/terraform/encoders/groups_settings_group_settings.go.tmpl'
   constants: 'templates/terraform/constants/groups_settings_group_settings.go.tmpl'
-custom_diff:
-  - 'groupsSettingsClearableTextCustomizeDiff'
 samples:
   - name: 'cloud_identity_group_settings_basic'
     primary_resource_id: 'group_settings'
@@ -301,7 +299,10 @@ properties:
     type: String
     description: |
       The email address that replies go to when `reply_to` is `REPLY_TO_CUSTOM`.
-    default_from_api: true
+      The API doesn't return this value, so Terraform keeps the configured value
+      in state and can't detect changes made outside Terraform.
+    ignore_read: true
+    diff_suppress_func: 'groupsSettingsUnsetTextDiffSuppress'
     # Lets a configured empty string clear the text; the encoder drops the
     # field when the configuration doesn't set it.
     send_empty_value: true
@@ -309,7 +310,7 @@ properties:
     type: String
     description: |
       Text of the custom footer, at most 1,000 characters.
-    default_from_api: true
+    diff_suppress_func: 'groupsSettingsUnsetTextDiffSuppress'
     # Lets a configured empty string clear the text; the encoder drops the
     # field when the configuration doesn't set it.
     send_empty_value: true
@@ -317,7 +318,7 @@ properties:
     type: String
     description: |
       Text of the notification sent to a message's author when the message is rejected, at most 10,000 characters. Requires `send_message_deny_notification` to be `true`.
-    default_from_api: true
+    diff_suppress_func: 'groupsSettingsUnsetTextDiffSuppress'
     # Lets a configured empty string clear the text; the encoder drops the
     # field when the configuration doesn't set it.
     send_empty_value: true

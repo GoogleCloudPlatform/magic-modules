@@ -30,9 +30,23 @@ fields := map[string]string{
 	"{{ $prop.ApiName }}": "{{ underscore $prop.Name }}",
 {{- end }}
 }
-for apiName := range obj {
-	if field, ok := fields[apiName]; ok && raw.GetAttr(field).IsNull() {
+// Free-text settings that a configured empty string clears.
+clearable := map[string]bool{
+{{- range $prop := $.SettableProperties }}
+{{- if and $prop.SendEmptyValue (eq $prop.Type "String") }}
+	"{{ $prop.ApiName }}": true,
+{{- end }}
+{{- end }}
+}
+for apiName, field := range fields {
+	v := raw.GetAttr(field)
+	switch {
+	case v.IsNull():
 		delete(obj, apiName)
+	case clearable[apiName] && v.IsKnown() && v.AsString() == "":
+		// The SDK can read a configured empty string as unset, which
+		// would leave it out of the request; send it so it clears the text.
+		obj[apiName] = ""
 	}
 }
 {{- end }}

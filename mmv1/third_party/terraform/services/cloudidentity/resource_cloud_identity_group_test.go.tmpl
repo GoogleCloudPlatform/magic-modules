@@ -40,6 +40,7 @@ func TestAccCloudIdentityGroup(t *testing.T) {
 		// package, but its tests create groups, so they run here, serially.
 		"group_settings_update":                   testAccCloudIdentityGroupSettings_updateTest,
 		"group_settings_full":                     testAccCloudIdentityGroupSettings_fullTest,
+		"group_settings_archive":                  testAccCloudIdentityGroupSettings_archiveTest,
 	}
 
 	for name, tc := range testCases {

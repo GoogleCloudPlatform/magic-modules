@@ -10,26 +10,14 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-// The free-text settings are Optional and Computed, and for those the SDK
-// treats a configured empty string like an unset field, so changing one from
-// some text to "" would plan no change and the text could never be cleared.
-// Plan the empty string when the configuration sets it explicitly; the
-// encoder then sends it, since the field is set in the configuration.
-func groupsSettingsClearableTextCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
-	raw := diff.GetRawConfig()
+// The free-text settings are Optional but not Computed, so that a configured
+// empty string plans a change and clears the text. Leaving one out of the
+// configuration means "don't manage it": suppress the diff to "" so the value
+// the group already has is kept, and the encoder doesn't send the field.
+func groupsSettingsUnsetTextDiffSuppress(k, _, _ string, d *schema.ResourceData) bool {
+	raw := d.GetRawConfig()
 	if raw.IsNull() || !raw.IsKnown() {
-		return nil
+		return false
 	}
-	for _, field := range []string{"custom_reply_to", "custom_footer_text", "default_message_deny_notification_text"} {
-		v := raw.GetAttr(field)
-		if v.IsNull() || !v.IsKnown() || v.AsString() != "" {
-			continue
-		}
-		if old, _ := diff.GetChange(field); old.(string) != "" {
-			if err := diff.SetNew(field, ""); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	return raw.GetAttr(k).IsNull()
 }

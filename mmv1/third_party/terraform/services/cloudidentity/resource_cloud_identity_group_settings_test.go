@@ -21,11 +21,12 @@ func testAccCloudIdentityGroupSettingsContext(t *testing.T) map[string]interface
 	}
 }
 
-func testAccGroupSettingsImportStep() resource.TestStep {
+func testAccGroupSettingsImportStep(ignore ...string) resource.TestStep {
 	return resource.TestStep{
-		ResourceName:      testAccGroupSettingsResource,
-		ImportState:       true,
-		ImportStateVerify: true,
+		ResourceName:            testAccGroupSettingsResource,
+		ImportState:             true,
+		ImportStateVerify:       true,
+		ImportStateVerifyIgnore: ignore,
 	}
 }
 
@@ -90,6 +91,23 @@ func testAccCloudIdentityGroupSettings_updateTest(t *testing.T) {
 					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "spam_moderation_level", "MODERATE"),
 				),
 			},
+			testAccGroupSettingsImportStep(),
+		},
+	})
+}
+
+// Runs from TestAccCloudIdentityGroup. Turns archive-only mode on and off.
+func testAccCloudIdentityGroupSettings_archiveTest(t *testing.T) {
+	context := testAccCloudIdentityGroupSettingsContext(t)
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudIdentityGroupDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCloudIdentityGroupSettings_basic(context),
+			},
 			{
 				// Archiving makes the API set who_can_post_message to NONE_CAN_POST.
 				Config:           testAccCloudIdentityGroupSettings_archived(context),
@@ -113,8 +131,10 @@ func testAccCloudIdentityGroupSettings_updateTest(t *testing.T) {
 	})
 }
 
-// Runs from TestAccCloudIdentityGroup. Sets every settable field, then
-// updates every one in place, with each boolean going from true to false.
+// Runs from TestAccCloudIdentityGroup. Sets every settable field except
+// archive_only (see the archive test), then updates every one in place, with
+// each boolean going from true to false. The API doesn't return
+// custom_reply_to, so imports can't verify it.
 func testAccCloudIdentityGroupSettings_fullTest(t *testing.T) {
 	context := testAccCloudIdentityGroupSettingsContext(t)
 
@@ -130,7 +150,7 @@ func testAccCloudIdentityGroupSettings_fullTest(t *testing.T) {
 					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "reply_to", "REPLY_TO_CUSTOM"),
 				),
 			},
-			testAccGroupSettingsImportStep(),
+			testAccGroupSettingsImportStep("custom_reply_to"),
 			{
 				Config:           testAccCloudIdentityGroupSettings_fullUpdate(context),
 				ConfigPlanChecks: testAccGroupSettingsExpectUpdate(),
@@ -139,7 +159,7 @@ func testAccCloudIdentityGroupSettings_fullTest(t *testing.T) {
 					resource.TestCheckResourceAttr(testAccGroupSettingsResource, "allow_web_posting", "false"),
 				),
 			},
-			testAccGroupSettingsImportStep(),
+			testAccGroupSettingsImportStep("custom_reply_to"),
 		},
 	})
 }
@@ -277,7 +297,6 @@ resource "google_cloud_identity_group_settings" "group_settings" {
   default_sender               = "GROUP"
   allow_web_posting            = true
   is_archived                  = true
-  archive_only                 = false
   include_custom_footer        = true
   custom_footer_text           = "Sent by Terraform"
   send_message_deny_notification         = true
@@ -314,7 +333,6 @@ resource "google_cloud_identity_group_settings" "group_settings" {
   default_sender               = "DEFAULT_SELF"
   allow_web_posting            = false
   is_archived                  = false
-  archive_only                 = false
   include_custom_footer        = false
   custom_footer_text           = "Footer updated by Terraform"
   send_message_deny_notification         = false
