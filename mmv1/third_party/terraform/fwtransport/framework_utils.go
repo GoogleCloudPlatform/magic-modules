@@ -165,6 +165,17 @@ func SendRequest(opt SendRequestOptions, diags *diag.Diagnostics) (map[string]in
 	return result, nil
 }
 
+func GetOrCreate(readOpt, createOpt transport_tpg.SendRequestOptions) (map[string]interface{}, error) {
+	res, err := transport_tpg.SendRequest(readOpt)
+	if err == nil || !transport_tpg.IsGoogleApiErrorWithCode(err, http.StatusNotFound) {
+		return res, err
+	}
+	if _, err := transport_tpg.SendRequest(createOpt); err != nil {
+		return nil, err
+	}
+	return transport_tpg.SendRequest(readOpt)
+}
+
 type DefaultVars struct {
 	BillingProject types.String
 	Project        types.String

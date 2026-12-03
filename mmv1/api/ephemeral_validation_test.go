@@ -49,6 +49,11 @@ func TestValidateEphemeralGetShape(t *testing.T) {
 		want   string
 	}{
 		{name: "supported"},
+		{name: "create if missing", mutate: func(r *Resource) { r.Ephemeral.CreateIfMissing = true }},
+		{name: "create if missing async", mutate: func(r *Resource) {
+			r.Ephemeral.CreateIfMissing = true
+			r.AutogenAsync = true
+		}, want: "asynchronous"},
 		{name: "read verb", mutate: func(r *Resource) { r.ReadVerb = "POST" }, want: "read_verb GET"},
 		{name: "nested query", mutate: func(r *Resource) { r.NestedQuery = &resource.NestedQuery{} }, want: "nested_query"},
 		{name: "query parameters", mutate: func(r *Resource) { r.ReadQueryParams = "view=FULL" }, want: "read_query_params"},
@@ -86,6 +91,7 @@ func TestValidateEphemeralActionShape(t *testing.T) {
 		want   string
 	}{
 		{name: "supported"},
+		{name: "create if missing", mutate: func(r *Resource) { r.Ephemeral.CreateIfMissing = true }, want: "readable resource"},
 		{name: "missing create URL", mutate: func(r *Resource) { r.CreateUrl = "" }, want: "requires create_url"},
 		{name: "autogen async", mutate: func(r *Resource) { r.AutogenAsync = true }, want: "asynchronous"},
 		{name: "resource async", mutate: func(r *Resource) { r.Async = &Async{Actions: []string{"create"}} }, want: "asynchronous"},

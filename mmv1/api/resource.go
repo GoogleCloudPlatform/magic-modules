@@ -2886,10 +2886,19 @@ func (r Resource) hasEphemeralDocumentationExample() bool {
 
 func (r Resource) ValidateEphemeralShape() (es []error) {
 	requestURI := r.SelfLinkUri()
+	createCapable := r.ExcludeRead || (r.Ephemeral != nil && r.Ephemeral.CreateIfMissing)
 	if r.ExcludeRead {
 		requestURI = r.CreateUri()
 		if r.CreateUrl == "" {
 			es = append(es, fmt.Errorf("ephemeral action %s requires create_url", r.Name))
+		}
+	}
+	if createCapable {
+		if r.Ephemeral != nil && r.Ephemeral.CreateIfMissing && r.ExcludeRead {
+			es = append(es, fmt.Errorf("ephemeral resource %s create_if_missing requires a readable resource", r.Name))
+		}
+		if r.CreateUri() == "" {
+			es = append(es, fmt.Errorf("ephemeral resource %s requires a create URI", r.Name))
 		}
 		if r.AutogenAsync || r.ephemeralCreateIsAsync() {
 			es = append(es, fmt.Errorf("ephemeral action %s does not support asynchronous create operations", r.Name))
@@ -2909,7 +2918,8 @@ func (r Resource) ValidateEphemeralShape() (es []error) {
 				es = append(es, fmt.Errorf("ephemeral action %s input %s has no writable fields", r.Name, property.Name))
 			}
 		}
-	} else {
+	}
+	if !r.ExcludeRead {
 		if r.ReadVerb != "GET" {
 			es = append(es, fmt.Errorf("ephemeral resource %s only supports read_verb GET", r.Name))
 		}
@@ -2989,7 +2999,7 @@ func ephemeralFieldKinds(property *Type) (hasWritable, hasNonWritable bool) {
 
 func (r Resource) EphemeralBodyProperties() []*Type {
 	return google.Select(r.AllUserProperties(), func(p *Type) bool {
-		return r.ExcludeRead && p.IsEphemeralInput() && !p.IsEphemeralURLInput()
+		return p.IsEphemeralInput() && !p.IsEphemeralURLInput()
 	})
 }
 
