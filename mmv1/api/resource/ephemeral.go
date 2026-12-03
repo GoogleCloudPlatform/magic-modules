@@ -14,10 +14,12 @@
 package resource
 
 type Ephemeral struct {
-	// boolean to determine whether the ephemeral resource file should be generated
+	// Generate determines whether the ephemeral resource file should be generated.
 	Generate bool `yaml:"generate"`
-	// boolean to determine whether tests should be generated for an ephemeral resource
+	// ExcludeTest determines whether tests should be generated for an ephemeral resource.
 	ExcludeTest bool `yaml:"exclude_test"`
+	// CreateIfMissing creates a readable resource when its initial GET returns 404.
+	CreateIfMissing bool `yaml:"create_if_missing"`
 	// Samples use the same HCL template and version handling as managed-resource
 	// samples, but generate ephemeral tests and documentation independently.
 	Samples []*Sample `yaml:"samples,omitempty"`

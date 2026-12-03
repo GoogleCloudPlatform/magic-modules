@@ -15,6 +15,8 @@ Enable generation in the product YAML:
 ```yaml
 ephemeral_experimental:
   generate: true
+  # Optional for readable resources: create on 404, then read again.
+  create_if_missing: true
   samples:
     - name: basic
       primary_resource_id: test
@@ -30,6 +32,12 @@ Use an `ephemeral` block. The existing sample mechanisms for template variables,
 test environment variables, steps, and minimum versions apply. For reads that
 need a managed resource created first, use a setup step before the ephemeral
 read, or an explicit Terraform dependency where appropriate.
+
+Readable ephemeral resources use GET by default. Set `create_if_missing: true`
+only when opening the ephemeral resource should create a missing API resource.
+The generated provider performs GET, creates only on a 404 response, and then
+performs another GET so Terraform receives the complete API representation.
+Create-only actions continue to return their POST response directly.
 
 Each test step must include named **boolean HCL expressions** in
 `ephemeral_assertions`. Generated tests evaluate these through the existing echo
