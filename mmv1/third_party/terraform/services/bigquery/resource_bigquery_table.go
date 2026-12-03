@@ -1178,6 +1178,15 @@ func ResourceBigQueryTable() *schema.Resource {
 							ForceNew:    true,
 							Description: "The table format the metadata only snapshots are stored in.",
 						},
+						// MetadataExportMode: [Optional] The type of Metadata Export for BigLake Managed Tables.
+						// Possible values: "ASYNC", "MANUAL"
+						"metadata_export_mode": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Computed:    true,
+							ForceNew:    true,
+							Description: `The type of Metadata Export for BigLake Managed Tables. Possible values: ["ASYNC", "MANUAL"]. See https://cloud.google.com/bigquery/docs/reference/rest/v2/tables#BigLakeConfiguration for more details.`,
+						},
 					},
 				},
 			},
@@ -2185,6 +2194,12 @@ func resourceBigQueryTableCreate(d *schema.ResourceData, meta interface{}) error
 }
 
 func resourceBigQueryTableRead(d *schema.ResourceData, meta interface{}) error {
+	return bigQueryTableRead(d, meta, false)
+}
+
+// bigQueryTableRead reads a table into d. isDataSource is true when reading for
+// the google_bigquery_table data source.
+func bigQueryTableRead(d *schema.ResourceData, meta interface{}, isDataSource bool) error {
 	config := meta.(*transport_tpg.Config)
 	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
 	if err != nil {
@@ -2463,7 +2478,14 @@ func resourceBigQueryTableRead(d *schema.ResourceData, meta interface{}) error {
 		}
 	}
 
-	if ectoRaw, ok := rawRes["externalCatalogTableOptions"].(map[string]interface{}); ok {
+	// For BigLake managed tables, BigQuery reports Iceberg metadata export details
+	// (such as metadata_location) in externalCatalogTableOptions. These can't be
+	// configured alongside biglake_configuration, so keep them out of the resource
+	// unless they're already in state, to avoid a diff. The data source still
+	// reports them.
+	_, isBigLakeTable := rawRes["biglakeConfiguration"].(map[string]interface{})
+	_, ectoInState := d.GetOk("external_catalog_table_options")
+	if ectoRaw, ok := rawRes["externalCatalogTableOptions"].(map[string]interface{}); ok && (isDataSource || !isBigLakeTable || ectoInState) {
 		externalCatalogTableOptions := flattenExternalCatalogTableOptions(ectoRaw)
 
 		if err := d.Set("external_catalog_table_options", externalCatalogTableOptions); err != nil {
@@ -3605,6 +3627,7 @@ func flattenBigLakeConfiguration(blc map[string]interface{}) ([]map[string]inter
 	result["storage_uri"], _ = blc["storageUri"].(string)
 	result["file_format"], _ = blc["fileFormat"].(string)
 	result["table_format"], _ = blc["tableFormat"].(string)
+	result["metadata_export_mode"], _ = blc["metadataExportMode"].(string)
 
 	return []map[string]interface{}{result}, nil
 }
@@ -3628,6 +3651,10 @@ func expandBigLakeConfiguration(cfg interface{}) (map[string]interface{}, error)
 
 	if v, ok := raw["table_format"]; ok {
 		blc["tableFormat"] = v.(string)
+	}
+
+	if v, ok := raw["metadata_export_mode"]; ok && v.(string) != "" {
+		blc["metadataExportMode"] = v.(string)
 	}
 
 	return blc, nil

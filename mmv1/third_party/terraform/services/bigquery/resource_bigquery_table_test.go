@@ -529,6 +529,27 @@ func TestAccBigQueryBigLakeManagedTable(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBigLakeManagedTable(bucketName, connectionID, datasetID, tableID, TEST_SIMPLE_CSV_SCHEMA),
+				Check:  resource.TestCheckResourceAttrSet("google_bigquery_table.test", "biglake_configuration.0.metadata_export_mode"),
+			},
+			{
+				ResourceName:            "google_bigquery_table.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "ignore_auto_generated_schema", "generated_schema_columns"},
+			},
+			{
+				Config: testAccBigLakeManagedTable_metadataExportMode(bucketName, connectionID, datasetID, tableID, TEST_SIMPLE_CSV_SCHEMA, "ASYNC"),
+				Check:  resource.TestCheckResourceAttr("google_bigquery_table.test", "biglake_configuration.0.metadata_export_mode", "ASYNC"),
+			},
+			{
+				ResourceName:            "google_bigquery_table.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "ignore_auto_generated_schema", "generated_schema_columns"},
+			},
+			{
+				Config: testAccBigLakeManagedTable_metadataExportMode(bucketName, connectionID, datasetID, tableID, TEST_SIMPLE_CSV_SCHEMA, "MANUAL"),
+				Check:  resource.TestCheckResourceAttr("google_bigquery_table.test", "biglake_configuration.0.metadata_export_mode", "MANUAL"),
 			},
 			{
 				ResourceName:            "google_bigquery_table.test",
@@ -587,6 +608,56 @@ func testAccBigLakeManagedTable(bucketName, connectionID, datasetID, tableID, sc
 			]
 		}
 		`, bucketName, connectionID, datasetID, tableID, schema)
+}
+
+func testAccBigLakeManagedTable_metadataExportMode(bucketName, connectionID, datasetID, tableID, schema, metadataExportMode string) string {
+	return fmt.Sprintf(`
+		data "google_project" "project" {}
+		resource "google_storage_bucket" "test" {
+		  name          = "%s"
+		  location      = "US"
+		  force_destroy = true
+		  uniform_bucket_level_access = true
+		}
+		resource "google_bigquery_connection" "test" {
+			connection_id = "%s"
+			location = "US"
+			cloud_resource {}
+		}
+		// wait for SA creation
+		resource "time_sleep" "wait_120_seconds" {
+			create_duration = "120s"
+			depends_on = [google_bigquery_connection.test]
+		}
+		resource "google_project_iam_member" "test" {
+			role = "roles/storage.objectAdmin"
+			project = data.google_project.project.id
+			member = "serviceAccount:${google_bigquery_connection.test.cloud_resource[0].service_account_id}"
+			depends_on = [time_sleep.wait_120_seconds]
+		}
+		resource "google_bigquery_dataset" "test" {
+		  dataset_id = "%s"
+		}
+
+		resource "google_bigquery_table" "test" {
+			deletion_protection = false
+			table_id   = "%s"
+			dataset_id = google_bigquery_dataset.test.dataset_id
+			biglake_configuration {
+			  connection_id   = google_bigquery_connection.test.name
+			  storage_uri = "gs://${google_storage_bucket.test.name}/data/"
+			  file_format = "PARQUET"
+			  table_format = "ICEBERG"
+			  metadata_export_mode = "%s"
+			}
+
+			schema = jsonencode(%s)
+
+			depends_on = [
+			  google_project_iam_member.test
+			]
+		}
+		`, bucketName, connectionID, datasetID, tableID, metadataExportMode, schema)
 }
 
 func TestAccBigQueryExternalDataTable_json(t *testing.T) {

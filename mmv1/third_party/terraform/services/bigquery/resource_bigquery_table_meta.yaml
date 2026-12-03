@@ -6,6 +6,7 @@ api_resource_type_kind: 'Table'
 fields:
   - api_field: 'biglakeConfiguration.connectionId'
   - api_field: 'biglakeConfiguration.fileFormat'
+  - api_field: 'biglakeConfiguration.metadataExportMode'
   - api_field: 'biglakeConfiguration.storageUri'
   - api_field: 'biglakeConfiguration.tableFormat'
   - api_field: 'clustering.fields'
