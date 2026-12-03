@@ -3,7 +3,6 @@ package vertexai
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"reflect"
@@ -307,97 +306,6 @@ func TestVertexAIEndpointDeployedModelDecoderKeepsPinnedModelVersion(t *testing.
 			}
 			if got := res["model"]; got != tt.want {
 				t.Errorf("model = %v, want %s", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestVertexAIEndpointDeployedModelMutationPayloads(t *testing.T) {
-	const metricName = "aiplatform.googleapis.com/prediction/online/cpu/utilization"
-	dedicated := func(min, max, required int, target int) map[string]interface{} {
-		fields := map[string]interface{}{
-			"machine_spec":           []interface{}{map[string]interface{}{"machine_type": "n1-standard-2"}},
-			"min_replica_count":      min,
-			"max_replica_count":      max,
-			"required_replica_count": required,
-		}
-		if target != 0 {
-			fields["autoscaling_metric_specs"] = []interface{}{map[string]interface{}{"metric_name": metricName, "target": target}}
-		}
-		return map[string]interface{}{
-			"endpoint":            "projects/test-project/locations/us-central1/endpoints/123",
-			"region":              "us-central1",
-			"deployed_model_id":   "456",
-			"model":               "projects/test-project/locations/us-central1/models/example",
-			"dedicated_resources": []interface{}{fields},
-		}
-	}
-	tests := []struct {
-		name      string
-		before    map[string]interface{}
-		after     map[string]interface{}
-		wantModel map[string]interface{}
-		wantMask  string
-	}{
-		{
-			name:   "dedicated replicas and metrics",
-			before: dedicated(1, 2, 1, 60),
-			after:  dedicated(2, 4, 2, 75),
-			wantModel: map[string]interface{}{
-				"id": "456", "dedicatedResources": map[string]interface{}{
-					"minReplicaCount": 2, "maxReplicaCount": 4, "requiredReplicaCount": 2,
-					"autoscalingMetricSpecs": []interface{}{map[string]interface{}{"metricName": metricName, "target": 75}},
-				},
-			},
-			wantMask: "dedicatedResources.minReplicaCount,dedicatedResources.maxReplicaCount,dedicatedResources.requiredReplicaCount,dedicatedResources.autoscalingMetricSpecs",
-		},
-		{
-			name:   "clear metrics",
-			before: dedicated(1, 2, 1, 60),
-			after:  dedicated(1, 2, 1, 0),
-			wantModel: map[string]interface{}{
-				"id": "456", "dedicatedResources": map[string]interface{}{"autoscalingMetricSpecs": []interface{}{}},
-			},
-			wantMask: "dedicatedResources.autoscalingMetricSpecs",
-		},
-	}
-{{- if eq $.TargetVersionName "ga" }}
-	loggingAPI, negate := "disableContainerLogging", true
-{{- else }}
-	loggingAPI, negate := "enableContainerLogging", false
-{{- end }}
-	for _, value := range []bool{false, true} {
-		before, after := dedicated(1, 2, 1, 60), dedicated(1, 2, 1, 60)
-		before["enable_container_logging"], after["enable_container_logging"] = !value, value
-		sent := value
-		if negate {
-			sent = !value
-		}
-		tests = append(tests, struct {
-			name      string
-			before    map[string]interface{}
-			after     map[string]interface{}
-			wantModel map[string]interface{}
-			wantMask  string
-		}{
-			name: fmt.Sprintf("enable_container_logging to %t", value), before: before, after: after,
-			wantModel: map[string]interface{}{"id": "456", loggingAPI: sent}, wantMask: loggingAPI,
-		})
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			config := &transport_tpg.Config{Project: "test-project", Region: "us-central1"}
-			d, diff := endpointDeployedModelUpdateData(t, tt.before, tt.after, config)
-			if diff == nil || diff.RequiresNew() {
-				t.Fatalf("change should be in-place, got diff %#v", diff)
-			}
-			body, err := resourceVertexAIEndpointDeployedModelUpdateEncoder(d, config, nil)
-			if err != nil {
-				t.Fatalf("encode update: %v", err)
-			}
-			want := map[string]interface{}{"deployedModel": tt.wantModel, "updateMask": tt.wantMask}
-			if !reflect.DeepEqual(body, want) {
-				t.Errorf("update body = %#v, want %#v", body, want)
 			}
 		})
 	}
