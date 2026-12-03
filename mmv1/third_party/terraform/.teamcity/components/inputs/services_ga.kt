@@ -86,6 +86,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Assuredworkloads",
         "path" to "./google/services/assuredworkloads"
     ),
+    "assuredworkloadsv2" to mapOf(
+        "name" to "assuredworkloadsv2",
+        "displayName" to "Assuredworkloadsv2",
+        "path" to "./google/services/assuredworkloadsv2"
+    ),
     "backupdr" to mapOf(
         "name" to "backupdr",
         "displayName" to "Backupdr",
@@ -875,6 +880,11 @@ var ServicesListGa = mapOf(
         "name" to "tagslocation",
         "displayName" to "Tagslocation",
         "path" to "./google/services/tagslocation"
+    ),
+    "tpuv2" to mapOf(
+        "name" to "tpuv2",
+        "displayName" to "Tpuv2",
+        "path" to "./google/services/tpuv2"
     ),
     "transcoder" to mapOf(
         "name" to "transcoder",

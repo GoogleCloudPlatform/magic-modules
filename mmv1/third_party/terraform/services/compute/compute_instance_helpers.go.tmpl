@@ -228,12 +228,6 @@ func expandScheduling(v interface{}) (map[string]interface{}, error) {
 			result["hostErrorTimeoutSeconds"] = int64(v.(int))
 		}
 	}
-{{- if ne $.TargetVersionName "ga" }}
-
-	if v, ok := original["maintenance_interval"]; ok && v.(string) != "" {
-		result["maintenanceInterval"] = v.(string)
-	}
-
 	if v, ok := original["graceful_shutdown"]; ok {
 		transformedGracefulShutdown, err := expandGracefulShutdown(v)
 		if err != nil {
@@ -243,11 +237,16 @@ func expandScheduling(v interface{}) (map[string]interface{}, error) {
 			result["gracefulShutdown"] = transformedGracefulShutdown
 		}
 	}
+{{- if ne $.TargetVersionName "ga" }}
+
+	if v, ok := original["maintenance_interval"]; ok && v.(string) != "" {
+		result["maintenanceInterval"] = v.(string)
+	}
+{{- end }}
 
 	if v, ok := original["skip_guest_os_shutdown"]; ok {
 		result["skipGuestOsShutdown"] = v.(bool)
 	}
-{{- end }}
 	if v, ok := original["preemption_notice_duration"]; ok {
 		transformedPreemptionNoticeDuration, err := expandComputePreemptionNoticeDuration(v)
 		if err != nil {
@@ -355,7 +354,6 @@ func expandComputeLocalSsdRecoveryTimeoutSeconds(v interface{}) (interface{}, er
 	return v, nil
 }
 
-{{- if ne $.TargetVersionName "ga" }}
 func expandGracefulShutdown(v interface{}) (map[string]interface{}, error) {
 	l := v.([]interface{})
 	if len(l) == 0 || l[0] == nil {
@@ -397,7 +395,6 @@ func expandGracefulShutdownMaxDuration(v interface{}) (map[string]interface{}, e
 
 	return result, nil
 }
-{{ end }}
 
 func flattenScheduling(resp map[string]interface{}) []map[string]interface{} {
 	schedulingMap := map[string]interface{}{
@@ -426,15 +423,15 @@ func flattenScheduling(resp map[string]interface{}) []map[string]interface{} {
 		schedulingMap["host_error_timeout_seconds"] = h
 	}
 
-{{ if ne $.TargetVersionName `ga` -}}
-	schedulingMap["skip_guest_os_shutdown"] = resp["skipGuestOsShutdown"]
-
-	if mi, ok := resp["maintenanceInterval"].(string); ok && mi != "" {
-		schedulingMap["maintenance_interval"] = mi
-	}
-
 	if gs, ok := resp["gracefulShutdown"].(map[string]interface{}); ok {
 		schedulingMap["graceful_shutdown"] = flattenGracefulShutdown(gs)
+	}
+
+	schedulingMap["skip_guest_os_shutdown"] = resp["skipGuestOsShutdown"]
+
+{{ if ne $.TargetVersionName `ga` -}}
+	if mi, ok := resp["maintenanceInterval"].(string); ok && mi != "" {
+		schedulingMap["maintenance_interval"] = mi
 	}
 {{- end }}
 
@@ -501,7 +498,6 @@ func flattenComputeLocalSsdRecoveryTimeout(v map[string]interface{}) []interface
 	return []interface{}{transformed}
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func flattenGracefulShutdown(v map[string]interface{}) []interface{} {
 	if v == nil {
 		return nil
@@ -523,7 +519,6 @@ func flattenGracefulShutdownMaxDuration(v map[string]interface{}) []interface{} 
 	transformed["seconds"] = getInt(v["seconds"])
 	return []interface{}{transformed}
 }
-{{- end }}
 
 func expandComputePreemptionNoticeDuration(v interface{}) (map[string]interface{}, error) {
 	l := v.([]interface{})
@@ -590,13 +585,11 @@ func flattenAccessConfigs(accessConfigs []interface{}) ([]map[string]interface{}
 		if natIP == "" {
 			natIP = natIPVal
 		}
-		{{- if ne $.TargetVersionName "ga" }}
 		if sp, ok := ac["securityPolicy"].(string); ok && sp != "" {
 			entry["security_policy"] = sp
 		} else if !ok && ac["securityPolicy"] != nil {
 			log.Printf("[WARN] flattenAccessConfigs: unexpected type for securityPolicy: %T", ac["securityPolicy"])
 		}
-		{{- end }}
 		flattened = append(flattened, entry)
 	}
 	return flattened, natIP
@@ -632,13 +625,11 @@ func flattenIpv6AccessConfigs(ipv6AccessConfigs []interface{}) []map[string]inte
 		entry["external_ipv6"] = externalIpv6
 		entry["external_ipv6_prefix_length"] = strconv.FormatInt(flattenNetworkInterfaceInt64(ac["externalIpv6PrefixLength"]), 10)
 		entry["name"] = name
-		{{- if ne $.TargetVersionName "ga" }}
 		if sp, ok := ac["securityPolicy"].(string); ok && sp != "" {
 			entry["security_policy"] = sp
 		} else if !ok && ac["securityPolicy"] != nil {
 			log.Printf("[WARN] flattenIpv6AccessConfigs: unexpected type for securityPolicy: %T", ac["securityPolicy"])
 		}
-		{{- end }}
 		flattened = append(flattened, entry)
 	}
 	return flattened
@@ -793,14 +784,12 @@ func flattenNetworkInterfaces(d *schema.ResourceData, config *transport_tpg.Conf
 			log.Printf("[WARN] flattenNetworkInterfaces: unexpected type for networkAttachment at index %d: %T", i, iface["networkAttachment"])
 		}
 
-		{{ if ne $.TargetVersionName `ga` -}}
 		// the security_policy for a network_interface is found in one of its accessConfigs.
 		if sp := firstAccessConfigSecurityPolicy(accessConfigs); sp != "" {
 			flattened[i]["security_policy"] = sp
 		} else if sp := firstAccessConfigSecurityPolicy(ipv6AccessConfigs); sp != "" {
 			flattened[i]["security_policy"] = sp
 		}
-		{{- end }}
 	}
 	return flattened, region, internalIP, externalIP, nil
 }
@@ -828,7 +817,6 @@ func getInt(v interface{}) int64 {
 	}
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 // firstAccessConfigSecurityPolicy returns the securityPolicy of the first
 // access config in the list, or "" if absent.
 func firstAccessConfigSecurityPolicy(accessConfigs []interface{}) string {
@@ -845,7 +833,6 @@ func firstAccessConfigSecurityPolicy(accessConfigs []interface{}) string {
 	}
 	return sp
 }
-{{- end }}
 
 func expandAccessConfigs(configs []interface{}) []interface{} {
 	acs := make([]interface{}, len(configs))
@@ -1322,16 +1309,10 @@ func schedulingHasChangeRequiringReboot(d *schema.ResourceData) bool {
 	oScheduling := o.([]interface{})[0].(map[string]interface{})
 	newScheduling := n.([]interface{})[0].(map[string]interface{})
 
-{{ if ne $.TargetVersionName `ga` -}}
 	return hasNodeAffinitiesChanged(oScheduling, newScheduling) ||
 		hasMaxRunDurationChanged(oScheduling, newScheduling) ||
 		hasGracefulShutdownChangedWithReboot(d, oScheduling, newScheduling) ||
 		hasTerminationTimeChanged(oScheduling, newScheduling)
-{{- else }}
-	return (hasNodeAffinitiesChanged(oScheduling, newScheduling) ||
-		hasMaxRunDurationChanged(oScheduling, newScheduling) ||
-		hasTerminationTimeChanged(oScheduling, newScheduling))
-{{- end }}
 }
 
 // Terraform doesn't correctly calculate changes on schema.Set, so we do it manually
@@ -1375,16 +1356,13 @@ func schedulingHasChangeWithoutReboot(d *schema.ResourceData) bool {
 	if oScheduling["host_error_timeout_seconds"] != newScheduling["host_error_timeout_seconds"] {
 		return true
 	}
-{{- if ne $.TargetVersionName "ga" }}
+	if hasGracefulShutdownChanged(oScheduling, newScheduling) {
+		return true
+	}
 
 	if oScheduling["skip_guest_os_shutdown"] != newScheduling["skip_guest_os_shutdown"] {
 		return true
 	}
-
-	if hasGracefulShutdownChanged(oScheduling, newScheduling) {
-		return true
-	}
-{{- end }}
 
 	return false
 }
@@ -1407,7 +1385,6 @@ func hasTerminationTimeChanged(oScheduling, nScheduling map[string]interface{}) 
 	return false
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func hasGracefulShutdownChangedWithReboot(d *schema.ResourceData, oScheduling, nScheduling map[string]interface{}) bool {
 	allow_stopping_for_update := d.Get("allow_stopping_for_update").(bool)
 	if !allow_stopping_for_update {
@@ -1458,7 +1435,6 @@ func hasGracefulShutdownChanged(oScheduling, nScheduling map[string]interface{})
 
 	return false
 }
-{{- end }}
 
 func hasMaxRunDurationChanged(oScheduling, nScheduling map[string]interface{}) bool {
 	oMrd := oScheduling["max_run_duration"].([]interface{})

@@ -1,5 +1,4 @@
 resource "google_compute_future_reservation" "{{$.PrimaryResourceId}}" {
-  provider = google-beta
   name     = "{{index $.ResourceIdVars "future_reservation_name"}}"
   project  = "{{index $.TestEnvVars "project"}}"
   zone     = "us-central1-a"

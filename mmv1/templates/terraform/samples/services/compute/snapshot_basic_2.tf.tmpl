@@ -1,5 +1,4 @@
 resource "google_compute_snapshot" "{{$.PrimaryResourceId}}" {
-  provider    = google-beta
   name        = "{{index $.ResourceIdVars "snapshot_name"}}"
   source_disk = google_compute_disk.persistent.id
   zone        = "us-central1-a"
@@ -11,13 +10,11 @@ resource "google_compute_snapshot" "{{$.PrimaryResourceId}}" {
 }
 
 data "google_compute_image" "debian" {
-  provider = google-beta
   family  = "debian-13"
   project = "debian-cloud"
 }
 
 resource "google_compute_disk" "persistent" {
-  provider = google-beta
   name  = "{{index $.ResourceIdVars "disk_name"}}"
   image = data.google_compute_image.debian.self_link
   size  = 10

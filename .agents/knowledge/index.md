@@ -30,6 +30,7 @@ Read this index at decision points; open only the source the task needs. Format 
 **Testing:**
 
 - Write acceptance tests (create, update, import) — `docs/content/test/test.md`
+- Exhaustive acceptance testing (`SET`, `MODIFY`, `UNSET`, `--exhaustive`) — `docs/content/test/exhaustive-testing.md`
 - Run tests — `docs/content/test/run-tests.md`
 
 **Contributing (PRs, review, release notes):**

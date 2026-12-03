@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   version-guard-check:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -54,7 +54,7 @@ jobs:
             go run main.go version-guard --file-list $tmpls
           fi
   unused-template-check:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -88,7 +88,7 @@ jobs:
             go run main.go unused-tmpl --file-list $newtmplfiles
           fi
   disallow-legacy-apiary:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -117,7 +117,7 @@ jobs:
           base_ref="${GITHUB_BASE_REF:-main}"
           go run main.go disallow-legacy-apiary --base-ref "origin/${base_ref}"
   lint-yaml:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -135,33 +135,36 @@ jobs:
           git merge --no-ff origin/${GITHUB_BASE_REF}
       - name: Find YAML files to lint
         id: yaml_files
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: |
           cd repo
-          if [ "${{ github.event_name }}" == "pull_request" ]; then
-            # For PRs, get only changed files
-            yamlfiles=$(git diff --name-only --diff-filter=d origin/${GITHUB_BASE_REF} -- mmv1/products)
-            if [ ! -z "$yamlfiles" ]; then
-              echo "yamlfiles=${yamlfiles//$'\n'/ }" >> $GITHUB_OUTPUT
-            fi
+          if [ "$EVENT_NAME" == "pull_request" ]; then
+            # For PRs, get only changed YAML files
+            git diff --name-only --diff-filter=d "origin/${GITHUB_BASE_REF}" -- 'mmv1/products/*.yaml' 'mmv1/products/*.yml' > "$RUNNER_TEMP/yamlfiles.txt"
+          elif [ "$EVENT_NAME" == "merge_group" ]; then
+            # For merge groups, get only changed YAML files
+            git diff --name-only --diff-filter=d "$MERGE_GROUP_BASE_SHA" -- 'mmv1/products/*.yaml' 'mmv1/products/*.yml' > "$RUNNER_TEMP/yamlfiles.txt"
           else
             # For other events, get all YAML files
-            yamlfiles=$(find mmv1/products -name "*.yaml" -o -name "*.yml" | tr '\n' ' ')
-            if [ ! -z "$yamlfiles" ]; then
-              echo "yamlfiles=$yamlfiles" >> $GITHUB_OUTPUT
-            fi
-          fi      
+            find mmv1/products \( -name "*.yaml" -o -name "*.yml" \) > "$RUNNER_TEMP/yamlfiles.txt"
+          fi
+          if [ -s "$RUNNER_TEMP/yamlfiles.txt" ]; then
+            echo "has_files=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Install yamllint
-        if: ${{ !failure() && steps.yaml_files.outputs.yamlfiles != '' }}
-        run: pip install yamllint==1.32.0 pyyaml==6.0.1 pathspec==0.12.1 --no-deps
+        if: ${{ !failure() && steps.yaml_files.outputs.has_files == 'true' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/yamllint-venv"
+          "$RUNNER_TEMP/yamllint-venv/bin/pip" install --only-binary=:all: --no-deps yamllint==1.38.0 pyyaml==6.0.4 pathspec==1.1.1
       - name: Lint YAML files
-        if: ${{ !failure() && steps.yaml_files.outputs.yamlfiles != '' }}
+        if: ${{ !failure() && steps.yaml_files.outputs.has_files == 'true' }}
         run: |
           cd repo
-          yamllint -c .yamllint ${STEPS_YAML_FILES_OUTPUTS_YAMLFILES}
-        env:
-          STEPS_YAML_FILES_OUTPUTS_YAMLFILES: ${{ steps.yaml_files.outputs.yamlfiles }}  
+          xargs -d '\n' -r -P "$(nproc)" -n 25 "$RUNNER_TEMP/yamllint-venv/bin/yamllint" -c .yamllint < "$RUNNER_TEMP/yamlfiles.txt"
   unit-tests:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0

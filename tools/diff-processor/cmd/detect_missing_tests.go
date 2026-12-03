@@ -25,6 +25,7 @@ type detectMissingTestsOptions struct {
 	stdout                  io.Writer
 	exhaustive              bool
 	exhaustiveChangedFields bool
+	includeCovered          bool
 	format                  string
 }
 
@@ -49,6 +50,7 @@ func newDetectMissingTestsCmd(rootOptions *rootOptions) *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&o.exhaustive, "exhaustive", false, "Check that new fields are exhaustively tested (SET, MODIFY, UNSET at every nesting level)")
 	cmd.Flags().BoolVar(&o.exhaustiveChangedFields, "exhaustive-changed-fields", false, "When --exhaustive is enabled, also check modified existing fields in addition to newly added fields")
+	cmd.Flags().BoolVar(&o.includeCovered, "include-covered", false, "When --exhaustive is enabled, also include resources whose target fields are all covered or exempt")
 	cmd.Flags().StringVar(&o.format, "format", "json", "Output format when --exhaustive is enabled (json or markdown)")
 	return cmd
 }
@@ -69,7 +71,10 @@ func (o *detectMissingTestsOptions) run(args []string) error {
 		if o.resourceMap != nil {
 			resMap = o.resourceMap()
 		}
-		exhaustiveMissing, err := detector.DetectExhaustiveMissingTests(sd, resMap, allTests, o.exhaustiveChangedFields)
+		exhaustiveMissing, err := detector.DetectExhaustiveTests(sd, resMap, allTests, detector.ExhaustiveOptions{
+			IncludeChangedFields: o.exhaustiveChangedFields,
+			IncludeCovered:       o.includeCovered,
+		})
 		if err != nil {
 			return fmt.Errorf("error detecting exhaustive missing tests: %v", err)
 		}

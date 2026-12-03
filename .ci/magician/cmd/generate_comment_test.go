@@ -106,6 +106,7 @@ func TestExecGenerateComment(t *testing.T) {
 			{"/mock/dir/magic-modules/tools/diff-processor", "make", []string{"build"}, diffProcessorEnv},
 			{"/mock/dir/magic-modules/tools/diff-processor", "bin/diff-processor", []string{"breaking-changes"}, map[string]string(nil)},
 			{"/mock/dir/magic-modules/tools/diff-processor", "bin/diff-processor", []string{"detect-missing-tests", "/mock/dir/tpgb/google-beta/services"}, map[string]string(nil)},
+			{"/mock/dir/magic-modules/tools/diff-processor", "bin/diff-processor", []string{"detect-missing-tests", "--exhaustive", "--include-covered", "/mock/dir/tpgb/google-beta/services"}, map[string]string(nil)},
 			{"/mock/dir/magic-modules/tools/diff-processor", "bin/diff-processor", []string{"detect-unreadable-tests", "/mock/dir/tpgb/google-beta/services"}, map[string]string(nil)},
 			{"/mock/dir/magic-modules/tools/diff-processor", "bin/diff-processor", []string{"detect-missing-docs", "/mock/dir/tpgb"}, map[string]string(nil)},
 			{"/mock/dir/magic-modules/tools/diff-processor", "bin/diff-processor", []string{"detect-missing-identity", "/mock/dir/tpgb/google-beta/services"}, map[string]string(nil)},
@@ -259,6 +260,7 @@ func TestExecGenerateComment_SkipUnchangedRepos(t *testing.T) {
 			{"/mock/dir/magic-modules/tools/diff-processor", "make", []string{"build"}, diffProcessorEnv},
 			{"/mock/dir/magic-modules/tools/diff-processor", "bin/diff-processor", []string{"breaking-changes"}, map[string]string(nil)},
 			{"/mock/dir/magic-modules/tools/diff-processor", "bin/diff-processor", []string{"detect-missing-tests", "/mock/dir/tpgb/google-beta/services"}, map[string]string(nil)},
+			{"/mock/dir/magic-modules/tools/diff-processor", "bin/diff-processor", []string{"detect-missing-tests", "--exhaustive", "--include-covered", "/mock/dir/tpgb/google-beta/services"}, map[string]string(nil)},
 			{"/mock/dir/magic-modules/tools/diff-processor", "bin/diff-processor", []string{"detect-unreadable-tests", "/mock/dir/tpgb/google-beta/services"}, map[string]string(nil)},
 			{"/mock/dir/magic-modules/tools/diff-processor", "bin/diff-processor", []string{"detect-missing-docs", "/mock/dir/tpgb"}, map[string]string(nil)},
 			{"/mock/dir/magic-modules/tools/diff-processor", "bin/diff-processor", []string{"detect-missing-identity", "/mock/dir/tpgb/google-beta/services"}, map[string]string(nil)},
@@ -338,6 +340,7 @@ func TestFormatDiffComment(t *testing.T) {
 				"## Breaking Change(s) Detected",
 				"## Errors",
 				"## Missing test report",
+				"## Exhaustive test report",
 				"## Unreadable test report",
 			},
 		},
@@ -455,7 +458,171 @@ func TestFormatDiffComment(t *testing.T) {
 			notExpectedStrings: []string{
 				"generated some diffs",
 				"## Breaking Change(s) Detected",
+				"## Exhaustive test report",
 				"## Errors",
+			},
+		},
+		"exhaustive missing tests are displayed in collapsible menu": {
+			data: diffCommentData{
+				ExhaustiveMissingTests: map[string]*ExhaustiveMissingTestInfo{
+					"google_example_resource": {
+						Fields: map[string]*ExhaustiveFieldStatus{
+							"description": {
+								FieldPath:     "description",
+								IsNestedBlock: false,
+								Set: ExhaustiveTransitionResult{
+									Status:    "COVERED",
+									CoveredBy: "TestAccExample_full (step 1)",
+								},
+								Modify: ExhaustiveTransitionResult{
+									Status: "MISSING",
+								},
+								Unset: ExhaustiveTransitionResult{
+									Status:    "COVERED",
+									CoveredBy: "TestAccExample_full (step 2)",
+									UnsetMode: "null",
+								},
+							},
+							"nested": {
+								FieldPath:     "nested",
+								IsNestedBlock: true,
+								Set: ExhaustiveTransitionResult{
+									Status:    "COVERED",
+									CoveredBy: "TestAccExample_full (step 1)",
+								},
+								Modify: ExhaustiveTransitionResult{
+									Status:     "EXEMPT",
+									ExemptCode: "force_new",
+								},
+								Unset: ExhaustiveTransitionResult{
+									Status:    "COVERED",
+									CoveredBy: "TestAccExample_basic (step 1)",
+									UnsetMode: "omitted",
+								},
+							},
+						},
+						IncompleteFields: []string{"description"},
+						SkippedUpdateSteps: []string{
+							"TestAccExample_full (step 1 -> 2: missing plancheck.ResourceActionUpdate on google_example_resource.default)",
+						},
+					},
+				},
+			},
+			expectedStrings: []string{
+				"## Exhaustive test report\n\n<details>\n<summary>❌ Click here to see exhaustive test results</summary>\n\n",
+				"Your PR includes newly added resource fields with incomplete exhaustive lifecycle test coverage",
+				"https://googlecloudplatform.github.io/magic-modules/test/exhaustive-testing/",
+				"**Legend:** ✅ Covered (no action needed) · ➖ *Exempt* (no action needed) · ❌ **MISSING** (action needed)",
+				"### `google_example_resource`\n\n| Status | Field Path | Kind | SET | MODIFY | UNSET |\n| :---: | :--- | :--- | :--- | :--- | :--- |\n",
+				"| ❌ | `description` | Leaf | ✅ Covered<br><sub>TestAccExample_full (step 1)</sub> | ❌ **MISSING** | ✅ Covered<br><sub>TestAccExample_full (step 2), null</sub> |",
+				"| ✅ | `nested` | NestedBlock | ✅ Covered<br><sub>TestAccExample_full (step 1)</sub> | ➖ *Exempt*<br><sub><code>force_new</code></sub> | ✅ Covered<br><sub>TestAccExample_basic (step 1), omitted</sub> |",
+				"> **Note:** Skipped step transition(s) without an in-place update plancheck (`plancheck.ResourceActionUpdate` required):\n> - `TestAccExample_full (step 1 -> 2: missing plancheck.ResourceActionUpdate on google_example_resource.default)`\n\n</details>",
+			},
+			notExpectedStrings: []string{
+				"<details open",
+				"<summary>✅",
+				"All newly added resource fields have exhaustive lifecycle test coverage",
+				"## Missing test report",
+				"## Breaking Change(s) Detected",
+				"## Errors",
+			},
+		},
+		"passing exhaustive tests display green check in collapsible menu": {
+			data: diffCommentData{
+				ExhaustiveMissingTests: map[string]*ExhaustiveMissingTestInfo{
+					"google_example_resource": {
+						Fields: map[string]*ExhaustiveFieldStatus{
+							"description": {
+								FieldPath:     "description",
+								IsNestedBlock: false,
+								Set: ExhaustiveTransitionResult{
+									Status:    "COVERED",
+									CoveredBy: "TestAccExample_full (step 1)",
+								},
+								Modify: ExhaustiveTransitionResult{
+									Status:    "COVERED",
+									CoveredBy: "TestAccExample_full (step 1 -> 2)",
+								},
+								Unset: ExhaustiveTransitionResult{
+									Status:    "COVERED",
+									CoveredBy: "TestAccExample_full (step 2 -> 3)",
+									UnsetMode: "null",
+								},
+							},
+							"immutable_flag": {
+								FieldPath:     "immutable_flag",
+								IsNestedBlock: false,
+								Set: ExhaustiveTransitionResult{
+									Status:    "COVERED",
+									CoveredBy: "TestAccExample_full (step 1)",
+								},
+								Modify: ExhaustiveTransitionResult{
+									Status:     "EXEMPT",
+									ExemptCode: "force_new",
+								},
+								Unset: ExhaustiveTransitionResult{
+									Status:    "COVERED",
+									CoveredBy: "TestAccExample_basic (step 1)",
+									UnsetMode: "omitted",
+								},
+							},
+						},
+					},
+				},
+			},
+			expectedStrings: []string{
+				"## Exhaustive test report\n\n<details>\n<summary>✅ Click here to see exhaustive test results</summary>\n\n",
+				"All newly added resource fields have exhaustive lifecycle test coverage",
+				"**Legend:** ✅ Covered (no action needed) · ➖ *Exempt* (no action needed) · ❌ **MISSING** (action needed)",
+				"| ✅ | `description` | Leaf | ✅ Covered<br><sub>TestAccExample_full (step 1)</sub> | ✅ Covered<br><sub>TestAccExample_full (step 1 -> 2)</sub> | ✅ Covered<br><sub>TestAccExample_full (step 2 -> 3), null</sub> |",
+				"| ✅ | `immutable_flag` | Leaf | ✅ Covered<br><sub>TestAccExample_full (step 1)</sub> | ➖ *Exempt*<br><sub><code>force_new</code></sub> | ✅ Covered<br><sub>TestAccExample_basic (step 1), omitted</sub> |",
+			},
+			notExpectedStrings: []string{
+				"<details open",
+				"<summary>❌",
+				"| ❌ |",
+				"incomplete exhaustive lifecycle test coverage",
+			},
+		},
+		"exhaustive missing tests followed by unreadable tests has blank line after details": {
+			data: diffCommentData{
+				ExhaustiveMissingTests: map[string]*ExhaustiveMissingTestInfo{
+					"google_example_resource": {
+						Fields: map[string]*ExhaustiveFieldStatus{
+							"field_one": {
+								FieldPath: "field_one",
+								Set:       ExhaustiveTransitionResult{Status: "COVERED", CoveredBy: "TestAccExample (step 1)"},
+								Modify:    ExhaustiveTransitionResult{Status: "MISSING"},
+								Unset:     ExhaustiveTransitionResult{Status: "MISSING"},
+							},
+						},
+						IncompleteFields: []string{"field_one"},
+					},
+				},
+				UnreadableTests: &UnreadableTestsReport{
+					NewUnreadableTests: map[string]string{
+						"TestAccA": "errors parsing hcl",
+					},
+				},
+			},
+			expectedStrings: []string{
+				"</details>\n\n## Unreadable test report",
+			},
+		},
+		"exhaustive missing tests are not displayed when empty": {
+			data: diffCommentData{
+				ExhaustiveMissingTests: map[string]*ExhaustiveMissingTestInfo{},
+			},
+			notExpectedStrings: []string{
+				"## Exhaustive test report",
+				"<details>",
+			},
+		},
+		"exhaustive missing tests are not displayed when nil": {
+			data: diffCommentData{},
+			notExpectedStrings: []string{
+				"## Exhaustive test report",
+				"<details>",
 			},
 		},
 		"new unreadable tests are displayed": {
@@ -608,6 +775,115 @@ func TestFormatDiffComment(t *testing.T) {
 			for _, s := range tc.notExpectedStrings {
 				assert.NotContains(t, comment, s)
 			}
+		})
+	}
+}
+
+func TestDetectExhaustiveMissingTests(t *testing.T) {
+	t.Run("parses json output and restores working directory", func(t *testing.T) {
+		mr := NewMockRunner().(*mockRunner)
+		mr.cmdResults["/mock/dir/magic-modules/tools/diff-processor bin/diff-processor [detect-missing-tests --exhaustive --include-covered /mock/dir/tpgb/google-beta/services] map[]"] = `{
+			"google_example_resource": {
+				"fields": {
+					"field_one": {
+						"fieldPath": "field_one",
+						"isNestedBlock": false,
+						"set": {"status": "COVERED", "coveredBy": "TestAccExample (step 1)"},
+						"modify": {"status": "MISSING"},
+						"unset": {"status": "EXEMPT", "exemptCode": "required"}
+					}
+				},
+				"incompleteFields": ["field_one"],
+				"skippedUpdateSteps": ["TestAccExample (step 1 -> 2: missing plancheck.ResourceActionUpdate on google_example_resource.default)"],
+				"suggestedTestNote": "Resource \"google_example_resource\" has 1 field(s)"
+			}
+		}`
+		initialCWD := mr.GetCWD()
+
+		got, err := detectExhaustiveMissingTests("/mock/dir/magic-modules/tools/diff-processor", "/mock/dir/tpgb", mr)
+		assert.NoError(t, err)
+		assert.Equal(t, initialCWD, mr.GetCWD())
+		assert.Len(t, got, 1)
+		info := got["google_example_resource"]
+		assert.NotNil(t, info)
+		assert.Equal(t, []string{"field_one"}, info.IncompleteFields)
+		assert.Equal(t, "✅ Covered<br><sub>TestAccExample (step 1)</sub>", info.Fields["field_one"].Set.FormatCell())
+		assert.Equal(t, "❌ **MISSING**", info.Fields["field_one"].Modify.FormatCell())
+		assert.Equal(t, "➖ *Exempt*<br><sub><code>required</code></sub>", info.Fields["field_one"].Unset.FormatCell())
+		assert.Equal(t, []string{"TestAccExample (step 1 -> 2: missing plancheck.ResourceActionUpdate on google_example_resource.default)"}, info.SkippedUpdateSteps)
+	})
+
+	t.Run("restores working directory on command error", func(t *testing.T) {
+		mr := NewMockRunner().(*mockRunner)
+		mr.notifyError = true
+		delete(mr.cmdResults, "/mock/dir/magic-modules/tools/diff-processor bin/diff-processor [detect-missing-tests --exhaustive --include-covered /mock/dir/tpgb/google-beta/services] map[]")
+		initialCWD := mr.GetCWD()
+
+		got, err := detectExhaustiveMissingTests("/mock/dir/magic-modules/tools/diff-processor", "/mock/dir/tpgb", mr)
+		assert.Error(t, err)
+		assert.Nil(t, got)
+		assert.Equal(t, initialCWD, mr.GetCWD())
+	})
+
+	t.Run("restores working directory on invalid json", func(t *testing.T) {
+		mr := NewMockRunner().(*mockRunner)
+		mr.cmdResults["/mock/dir/magic-modules/tools/diff-processor bin/diff-processor [detect-missing-tests --exhaustive --include-covered /mock/dir/tpgb/google-beta/services] map[]"] = "not-json"
+		initialCWD := mr.GetCWD()
+
+		got, err := detectExhaustiveMissingTests("/mock/dir/magic-modules/tools/diff-processor", "/mock/dir/tpgb", mr)
+		assert.Error(t, err)
+		assert.Nil(t, got)
+		assert.Equal(t, initialCWD, mr.GetCWD())
+	})
+}
+
+func TestExhaustiveTransitionResultFormatCell(t *testing.T) {
+	cases := []struct {
+		name string
+		tr   ExhaustiveTransitionResult
+		want string
+	}{
+		{
+			name: "covered with test and unset mode",
+			tr:   ExhaustiveTransitionResult{Status: "COVERED", CoveredBy: "TestAccFoo (step 2)", UnsetMode: "omitted"},
+			want: "✅ Covered<br><sub>TestAccFoo (step 2), omitted</sub>",
+		},
+		{
+			name: "covered with test only",
+			tr:   ExhaustiveTransitionResult{Status: "COVERED", CoveredBy: "TestAccFoo (step 1)"},
+			want: "✅ Covered<br><sub>TestAccFoo (step 1)</sub>",
+		},
+		{
+			name: "covered bare",
+			tr:   ExhaustiveTransitionResult{Status: "COVERED"},
+			want: "✅ Covered",
+		},
+		{
+			name: "exempt with code",
+			tr:   ExhaustiveTransitionResult{Status: "EXEMPT", ExemptCode: "force_new"},
+			want: "➖ *Exempt*<br><sub><code>force_new</code></sub>",
+		},
+		{
+			name: "exempt bare",
+			tr:   ExhaustiveTransitionResult{Status: "EXEMPT"},
+			want: "➖ *Exempt*",
+		},
+		{
+			name: "missing",
+			tr:   ExhaustiveTransitionResult{Status: "MISSING"},
+			want: "❌ **MISSING**",
+		},
+		{
+			name: "empty defaults to missing",
+			tr:   ExhaustiveTransitionResult{},
+			want: "❌ **MISSING**",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tc.want, tc.tr.FormatCell())
 		})
 	}
 }

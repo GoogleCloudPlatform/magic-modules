@@ -67,7 +67,7 @@ samples:
           data_store_id: 'data-store-id'
           kms_key_name: 'kms-key'
         test_vars_overrides:
-          kms_key_name: 'kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us", "tf-bootstrap-discoveryengine-datastore-key").CryptoKey.Name'
+          kms_key_name: 'BootstrapDiscoveryEngineCmekKey(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-discoveryengine-datastore-cmek")'
   - name: 'discoveryengine_datastore_document_processing_config'
     primary_resource_id: 'document_processing_config'
     steps:
@@ -108,6 +108,15 @@ samples:
       - name: 'discoveryengine_datastore_acl_config'
         resource_id_vars:
           data_store_id: 'data-store-id'
+iam_policy:
+  method_name_separator: ':'
+  fetch_iam_policy_verb: 'GET'
+  allowed_iam_role: 'roles/discoveryengine.viewer'
+  parent_resource_attribute: 'data_store_id'
+  sample_config_body: 'templates/terraform/iam/example_config_body/discovery_engine_data_store.tf.tmpl'
+  import_format:
+    - 'projects/{{project}}/locations/{{location}}/collections/default_collection/dataStores/{{data_store_id}}'
+    - '{{data_store_id}}'
 parameters:
   - name: 'location'
     type: String

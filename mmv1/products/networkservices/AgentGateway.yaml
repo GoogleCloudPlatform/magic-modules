@@ -39,9 +39,16 @@ async:
     resource_inside_response: true
 autogen_async: true
 error_retry_predicates: ['transport_tpg.IsAgentGatewayInUseError']
+custom_code:
+  constants: templates/terraform/constants/network_services_agent_gateway.go.tmpl
 samples:
   - name: network_services_agent_gateway_full
     primary_resource_id: default
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@gcp-sa-agentgateway.iam.gserviceaccount.com'
+        role: 'roles/compute.networkViewer'
+      - member: 'serviceAccount:service-{project_number}@gcp-sa-agentgateway.iam.gserviceaccount.com'
+        role: 'roles/dns.reader'
     steps:
       - name: network_services_agent_gateway_full
         resource_id_vars:
@@ -55,6 +62,11 @@ samples:
   - name: network_services_agent_gateway_dns_peering
     exclude_basic_doc: true
     primary_resource_id: default
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@gcp-sa-agentgateway.iam.gserviceaccount.com'
+        role: 'roles/compute.networkViewer'
+      - member: 'serviceAccount:service-{project_number}@gcp-sa-agentgateway.iam.gserviceaccount.com'
+        role: 'roles/dns.reader'
     steps:
       - name: network_services_agent_gateway_dns_peering
         resource_id_vars:
@@ -65,6 +77,45 @@ samples:
           dns_zone_name: my-dns-gateway-zone
         test_env_vars:
           project: PROJECT_NAME
+  - name: network_services_agent_gateway_self_managed_uris
+    primary_resource_id: default
+    resource_id_vars:
+      name: my-self-managed-agent-gateway
+      gateway_name: my-swp-gateway
+      gateway_scope: my-default-scope
+      secondary_gateway_name: my-swp-gateway-secondary
+      secondary_gateway_scope: my-secondary-scope
+    test_env_vars:
+      project: PROJECT_NAME
+    ignore_read_extra:
+      - self_managed.0.resource_uris
+    steps:
+      - name: network_services_agent_gateway_self_managed_uris
+      - name: network_services_agent_gateway_self_managed_uris_update
+        vars:
+          resource_uris: '[google_network_services_gateway.secondary.id, google_network_services_gateway.default.id]'
+      - name: network_services_agent_gateway_self_managed_uris_update
+        vars:
+          resource_uris: '[google_network_services_gateway.secondary.id]'
+  - name: network_services_agent_gateway_self_managed_uris_forwarding_rule
+    exclude_basic_doc: true
+    primary_resource_id: default
+    resource_id_vars:
+      name: my-ag-fr
+      network_name: my-ag-fr-net
+      subnetwork_name: my-ag-fr-subnet
+      proxy_subnetwork_name: my-ag-fr-proxy-subnet
+      health_check_name: my-ag-fr-hc
+      backend_service_name: my-ag-fr-bs
+      url_map_name: my-ag-fr-um
+      target_proxy_name: my-ag-fr-tp
+      forwarding_rule_name: my-ag-fr-rule
+    test_env_vars:
+      project: PROJECT_NAME
+    ignore_read_extra:
+      - self_managed.0.resource_uris
+    steps:
+      - name: network_services_agent_gateway_self_managed_uris_forwarding_rule
   - name: network_services_agent_gateway_client_to_agent
     primary_resource_id: default
     steps:
@@ -152,7 +203,6 @@ properties:
           - CLIENT_TO_AGENT
   - name: selfManaged
     type: NestedObject
-    immutable: true
     exactly_one_of:
       - google_managed
       - self_managed
@@ -163,10 +213,25 @@ properties:
       - name: resourceUri
         type: String
         immutable: true
-        required: true
+        exactly_one_of:
+          - self_managed.0.resource_uri
+          - self_managed.0.resource_uris
         diff_suppress_func: tpgresource.ProjectNumberDiffSuppress
         description: |
           A supported Google Cloud networking proxy in the Project and Location.
+      - name: resourceUris
+        type: Array
+        is_set: true
+        exactly_one_of:
+          - self_managed.0.resource_uri
+          - self_managed.0.resource_uris
+        set_hash_func: agentGatewaySelfManagedResourceUriHash
+        description: |
+          List of supported Google Cloud networking proxies in the Project and Location.
+          resource_uris is mutually exclusive with resource_uri.
+        item_type:
+          type: String
+          diff_suppress_func: agentGatewaySelfManagedResourceUrisDiffSuppress
   - name: registries
     type: Array
     diff_suppress_func: tpgresource.ProjectNumberDiffSuppress

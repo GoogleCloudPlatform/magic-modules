@@ -530,7 +530,10 @@ Fleet configuration for the cluster. Structure is [documented below](#nested_fle
   Configuration for [anonymous authentication restrictions](https://cloud.google.com/kubernetes-engine/docs/how-to/hardening-your-cluster#restrict-anon-access). Structure is [documented below](#anonymous_authentication_config).
 
 * `node_creation_config` - (Optional)
-  Configuration for [node creation config](https://clouddocs.devsite.corp.google.com/kubernetes-engine/security/control-plane-node-creation). Structure is [documented below](#node_creation_config).
+  Configuration for [node creation config](https://cloud.google.com/kubernetes-engine/security/control-plane-node-creation). Structure is [documented below](#node_creation_config).
+
+* `control_plane_egress` - (Optional)
+  Configuration for [restricting egress traffic from the API server](https://cloud.google.com/kubernetes-engine/networking/docs/restrict-egress-control-plane). Structure is [documented below](#nested_control_plane_egress).
 
 * `rbac_binding_config` - (Optional)
   RBACBindingConfig allows user to restrict ClusterRoleBindings an RoleBindings that can be created. Structure is [documented below](#nested_rbac_binding_config).
@@ -605,6 +608,9 @@ Fleet configuration for the cluster. Structure is [documented below](#nested_fle
 
 * `kalm_config` - (Optional, [Beta](../guides/provider_versions.html.markdown)).
     Configuration for the KALM addon, which manages the lifecycle of k8s. It is disabled by default; Set `enabled = true` to enable.
+
+* `wiz_sensor_config` - (Optional, [Beta](../guides/provider_versions.html.markdown)).
+    Configuration for the [Wiz Sensor addon](https://docs.cloud.google.com/kubernetes-engine/security/install-wiz-sensor-addon) (requires GKE `1.36.4-gke.1495000` or later). It is disabled by default; set `enabled = true` to enable and `enabled = false` to disable. Structure is [documented below](#nested_wiz_sensor_config).
 
 *  `config_connector_config` -  (Optional).
     The status of the ConfigConnector addon. It is disabled by default; Set `enabled = true` to enable.
@@ -733,6 +739,18 @@ addons_config {
     cluster. It is disabled by default. Set `disabled = false` to enable.
 
 * `auth` - (Optional) The authentication type between services in Istio. Available options include `AUTH_MUTUAL_TLS`.
+
+<a name="nested_wiz_sensor_config"></a>The `wiz_sensor_config` block supports:
+
+~> **Note:** Setting `registry_secret_uri`, `api_key_secret_uri`, or `proxy_secret_uri` requires both Workload Identity ([`workload_identity_config`](#nested_workload_identity_config)) and Secret Manager Sync ([`secret_sync_config`](#nested_secret_sync_config) with `enabled = true`) to be enabled on the cluster. `registry_secret_uri` and `api_key_secret_uri` must be specified together (both set or both omitted).
+
+* `enabled` - (Required) Whether the Wiz Sensor addon is enabled for this cluster. Set `enabled = true` to enable and `enabled = false` to disable.
+
+* `registry_secret_uri` - (Optional) The GCP Secret Manager URI for the Wiz registry secret. Must be set together with `api_key_secret_uri`. Format: `projects/{project_id}/secrets/{secret_name}/versions/{version}` or `projects/{project_id}/locations/{location_id}/secrets/{secret_name}/versions/{version}`.
+
+* `api_key_secret_uri` - (Optional) The GCP Secret Manager URI for the Wiz API key secret. Must be set together with `registry_secret_uri`. Format: `projects/{project_id}/secrets/{secret_name}/versions/{version}` or `projects/{project_id}/locations/{location_id}/secrets/{secret_name}/versions/{version}`.
+
+* `proxy_secret_uri` - (Optional) The GCP Secret Manager URI for the Wiz proxy configuration. Format: `projects/{project_id}/secrets/{secret_name}/versions/{version}` or `projects/{project_id}/locations/{location_id}/secrets/{secret_name}/versions/{version}`.
 
 <a name="nested_cluster_autoscaling"></a>The `cluster_autoscaling` block supports:
 
@@ -1139,7 +1157,9 @@ This block also contains several computed attributes, documented below.
     Kubernetes cluster master through HTTPS.
 
 * `gcp_public_cidrs_access_enabled` - (Optional) Whether Kubernetes master is
-    accessible via Google Compute Engine Public IPs.
+    accessible via Google Compute Engine Public IPs. If unset, GKE chooses the
+    default on cluster creation and preserves the current setting on existing
+    clusters; set `true` or `false` explicitly to change it.
 
 * `private_endpoint_enforcement_enabled` - (Optional) Whether authorized networks is enforced on the private endpoint or not.
 
@@ -1662,7 +1682,7 @@ The `control_plane_endpoints_config.dns_endpoint_config` block supports:
 
 * `endpoint` - (Output) The cluster's DNS endpoint.
 
-* `allow_external_traffic` - (Optional) Controls whether user traffic is allowed over this endpoint. Note that GCP-managed services may still use the endpoint even if this is false.
+* `allow_external_traffic` - (Optional) Controls whether user traffic is allowed over this endpoint. Note that GCP-managed services may still use the endpoint even if this is false. If unset, GKE chooses the default on cluster creation based on the cluster version and other settings, and preserves the current setting on existing clusters; set `true` or `false` explicitly to change it.
 
 * `enable_k8s_tokens_via_dns` - (Optional) Controls whether the k8s token auth is allowed via Dns.
 
@@ -1670,7 +1690,7 @@ The `control_plane_endpoints_config.dns_endpoint_config` block supports:
 
 The `control_plane_endpoints_config.ip_endpoints_config` block supports:
 
-* `enabled` - (Optional) Controls whether to allow direct IP access. Defaults to `true`.
+* `enabled` - (Optional) Controls whether to allow direct IP access. If unset (or if `ip_endpoints_config` is omitted), GKE chooses the default on cluster creation based on the cluster version and other settings (for example, newer GKE versions disable direct IP access by default unless IP-specific settings such as `master_authorized_networks_config` are configured), and preserves the current setting on existing clusters; set `true` or `false` explicitly to change it.
 
 <a name="nested_private_cluster_config"></a>The `private_cluster_config` block supports:
 
@@ -2173,6 +2193,11 @@ registry_hosts {
 <a name="node_creation_config"></a>The `node_creation_config` block supports:
 
 * `node_creation_mode` - (Required) Sets the node creation mode. Available options include `VIA_KUBELET` and `VIA_CONTROL_PLANE`.
+
+<a name="nested_control_plane_egress"></a>The `control_plane_egress` block supports:
+
+* `mode` - (Required) Sets the level of restriction for egress traffic from the API server. Available options include `VIA_CONTROL_PLANE` and `NONE`. GKE uses `VIA_CONTROL_PLANE` when `control_plane_egress` isn't set at cluster creation. Removing the block doesn't change the current setting; to lift the restriction, set `mode` to `VIA_CONTROL_PLANE`.
+  `NONE` disables the external IP addresses of the control plane VM instances and blocks direct egress traffic from the API server. It requires GKE version `1.35.1-gke.1396000` or later. With `NONE`, GKE rejects admission webhook configurations that use `clientConfig.url`, and the cluster can't use privately used public IP (PUPI) addresses.
 
 <a name="nested_rbac_binding_config"></a>The `rbac_binding_config` block supports:
 

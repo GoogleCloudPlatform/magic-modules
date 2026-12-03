@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
@@ -1434,3 +1435,377 @@ func TestUnitContainerCluster_dnsConfigPlan(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitContainerCluster_expandControlPlaneEndpointsAndManConfig(t *testing.T) {
+	t.Parallel()
+
+	r := &schema.Resource{Schema: map[string]*schema.Schema{
+		"control_plane_endpoints_config":    ResourceContainerCluster().Schema["control_plane_endpoints_config"],
+		"private_cluster_config":            ResourceContainerCluster().Schema["private_cluster_config"],
+		"master_authorized_networks_config": ResourceContainerCluster().Schema["master_authorized_networks_config"],
+	}}
+
+	cpecRawConfig := func(allowExternalTraffic, ipEnabled cty.Value) cty.Value {
+		return cty.ObjectVal(map[string]cty.Value{
+			"control_plane_endpoints_config": cty.ListVal([]cty.Value{
+				cty.ObjectVal(map[string]cty.Value{
+					"dns_endpoint_config": cty.ListVal([]cty.Value{
+						cty.ObjectVal(map[string]cty.Value{
+							"allow_external_traffic": allowExternalTraffic,
+						}),
+					}),
+					"ip_endpoints_config": cty.ListVal([]cty.Value{
+						cty.ObjectVal(map[string]cty.Value{
+							"enabled": ipEnabled,
+						}),
+					}),
+				}),
+			}),
+		})
+	}
+
+	cpecCases := map[string]struct {
+		attrs     map[string]string
+		rawConfig cty.Value
+		isCreate  bool
+		wantJSON  string
+	}{
+		"create omitting endpoint access fields": {
+			attrs: map[string]string{
+				"id": "id",
+				"control_plane_endpoints_config.#":                                                 "1",
+				"control_plane_endpoints_config.0.dns_endpoint_config.#":                           "1",
+				"control_plane_endpoints_config.0.dns_endpoint_config.0.enable_k8s_tokens_via_dns": "true",
+				"control_plane_endpoints_config.0.ip_endpoints_config.#":                            "1",
+			},
+			rawConfig: cpecRawConfig(cty.NullVal(cty.Bool), cty.NullVal(cty.Bool)),
+			isCreate:  true,
+			wantJSON:  `{"dnsEndpointConfig":{"enableK8sCertsViaDns":false,"enableK8sTokensViaDns":true},"ipEndpointsConfig":{"authorizedNetworksConfig":{},"enablePublicEndpoint":true,"globalAccess":false,"privateEndpointSubnetwork":""}}`,
+		},
+		"create with explicit false values": {
+			attrs:     map[string]string{"id": "id"},
+			rawConfig: cpecRawConfig(cty.False, cty.False),
+			isCreate:  true,
+			wantJSON:  `{"dnsEndpointConfig":{"allowExternalTraffic":false,"enableK8sCertsViaDns":false,"enableK8sTokensViaDns":false},"ipEndpointsConfig":{"enabled":false}}`,
+		},
+		"create with explicit true values": {
+			attrs:     map[string]string{"id": "id"},
+			rawConfig: cpecRawConfig(cty.True, cty.True),
+			isCreate:  true,
+			wantJSON:  `{"dnsEndpointConfig":{"allowExternalTraffic":true,"enableK8sCertsViaDns":false,"enableK8sTokensViaDns":false},"ipEndpointsConfig":{"authorizedNetworksConfig":{},"enablePublicEndpoint":true,"enabled":true,"globalAccess":false,"privateEndpointSubnetwork":""}}`,
+		},
+		"update with omitted ip_endpoints_config when disabled in state": {
+			attrs: map[string]string{
+				"id": "id",
+				"control_plane_endpoints_config.#":                                                 "1",
+				"control_plane_endpoints_config.0.dns_endpoint_config.#":                           "1",
+				"control_plane_endpoints_config.0.dns_endpoint_config.0.allow_external_traffic":    "true",
+				"control_plane_endpoints_config.0.dns_endpoint_config.0.enable_k8s_tokens_via_dns": "true",
+				"control_plane_endpoints_config.0.ip_endpoints_config.#":                            "1",
+				"control_plane_endpoints_config.0.ip_endpoints_config.0.enabled":                   "false",
+			},
+			rawConfig: cpecRawConfig(cty.NullVal(cty.Bool), cty.NullVal(cty.Bool)),
+			isCreate:  false,
+			wantJSON:  `{"dnsEndpointConfig":{"enableK8sCertsViaDns":false,"enableK8sTokensViaDns":true},"ipEndpointsConfig":{}}`,
+		},
+	}
+
+	for tn, tc := range cpecCases {
+		tc := tc
+		t.Run(tn, func(t *testing.T) {
+			t.Parallel()
+			d, err := schema.InternalMap(r.SchemaMap()).Data(&terraform.InstanceState{
+				ID:         "id",
+				Attributes: tc.attrs,
+				RawConfig:  tc.rawConfig,
+			}, nil)
+			if err != nil {
+				t.Fatalf("Data: %v", err)
+			}
+			got, err := json.Marshal(expandControlPlaneEndpointsConfig(d, tc.isCreate))
+			if err != nil {
+				t.Fatalf("json.Marshal: %v", err)
+			}
+			if string(got) != tc.wantJSON {
+				t.Errorf("got %s, want %s", got, tc.wantJSON)
+			}
+		})
+	}
+
+	manRawConfig := func(gcpPublicCidrs cty.Value) cty.Value {
+		return cty.ObjectVal(map[string]cty.Value{
+			"master_authorized_networks_config": cty.ListVal([]cty.Value{
+				cty.ObjectVal(map[string]cty.Value{
+					"gcp_public_cidrs_access_enabled": gcpPublicCidrs,
+				}),
+			}),
+		})
+	}
+
+	manCases := map[string]struct {
+		rawConfig cty.Value
+		wantJSON  string
+	}{
+		"gcp_public_cidrs_access_enabled omitted when false in state": {
+			rawConfig: manRawConfig(cty.NullVal(cty.Bool)),
+			wantJSON:  `{"enabled":true}`,
+		},
+		"gcp_public_cidrs_access_enabled explicit false": {
+			rawConfig: manRawConfig(cty.False),
+			wantJSON:  `{"enabled":true,"gcpPublicCidrsAccessEnabled":false}`,
+		},
+		"gcp_public_cidrs_access_enabled explicit true": {
+			rawConfig: manRawConfig(cty.True),
+			wantJSON:  `{"enabled":true,"gcpPublicCidrsAccessEnabled":true}`,
+		},
+	}
+
+	for tn, tc := range manCases {
+		tc := tc
+		t.Run(tn, func(t *testing.T) {
+			t.Parallel()
+			d, err := schema.InternalMap(r.SchemaMap()).Data(&terraform.InstanceState{
+				ID: "id",
+				Attributes: map[string]string{
+					"id": "id",
+					"master_authorized_networks_config.#":                                 "1",
+					"master_authorized_networks_config.0.gcp_public_cidrs_access_enabled": "false",
+				},
+				RawConfig: tc.rawConfig,
+			}, nil)
+			if err != nil {
+				t.Fatalf("Data: %v", err)
+			}
+			got, err := json.Marshal(expandMasterAuthorizedNetworksConfig(d))
+			if err != nil {
+				t.Fatalf("json.Marshal: %v", err)
+			}
+			if string(got) != tc.wantJSON {
+				t.Errorf("got %s, want %s", got, tc.wantJSON)
+			}
+		})
+	}
+}
+{{- if ne $.TargetVersionName "ga" }}
+
+func TestUnitContainerCluster_wizSensorSecretSyncOrdering(t *testing.T) {
+	t.Parallel()
+
+	clusterSchema := ResourceContainerCluster().Schema
+	r := &schema.Resource{Schema: map[string]*schema.Schema{
+		"addons_config":            clusterSchema["addons_config"],
+		"min_master_version":       clusterSchema["min_master_version"],
+		"secret_sync_config":       clusterSchema["secret_sync_config"],
+		"workload_identity_config": clusterSchema["workload_identity_config"],
+	}}
+
+	// simulateUpdateOrder mirrors the ordering of the four relevant steps in
+	// resourceContainerClusterUpdate.
+	simulateUpdateOrder := func(d *schema.ResourceData) []string {
+		var steps []string
+		workloadIdentityUpdated := false
+		secretSyncUpdated := false
+
+		if wizSensorNeedsSecretSync(d) {
+			if isEnablingWorkloadIdentity(d) {
+				steps = append(steps, "workload_identity_config:enable")
+				workloadIdentityUpdated = true
+			}
+			if isTransitioningSecretSyncToEnabled(d) {
+				steps = append(steps, "secret_sync_config:enable")
+				secretSyncUpdated = true
+			}
+		}
+
+		if d.HasChange("addons_config") {
+			if _, ok := d.GetOk("addons_config"); ok {
+				steps = append(steps, "addons_config")
+			}
+		}
+
+		if ver := d.Get("min_master_version").(string); d.HasChange("min_master_version") && ver != "" {
+			steps = append(steps, "min_master_version")
+		}
+
+		if !workloadIdentityUpdated && isEnablingWorkloadIdentity(d) {
+			steps = append(steps, "workload_identity_config:enable")
+			workloadIdentityUpdated = true
+		}
+
+		if d.HasChange("secret_sync_config") && !secretSyncUpdated {
+			steps = append(steps, "secret_sync_config")
+		}
+
+		if d.HasChange("workload_identity_config") && !workloadIdentityUpdated {
+			steps = append(steps, "workload_identity_config")
+		}
+
+		return steps
+	}
+
+	const (
+		pool   = "my-proj.svc.id.goog"
+		regURI = "projects/my-proj/secrets/wiz-reg/versions/1"
+		keyURI = "projects/my-proj/secrets/wiz-key/versions/1"
+	)
+
+	baseState := func(wiPool string, ssEnabled bool, wizEnabled bool, withURIs bool) *terraform.InstanceState {
+		attrs := map[string]string{
+			"id":                                          "projects/my-proj/locations/us-east1-b/clusters/c1",
+			"min_master_version":                          "1.36.4-gke.1495000",
+			"workload_identity_config.#":                  "1",
+			"workload_identity_config.0.workload_pool":    wiPool,
+			"secret_sync_config.#":                        "1",
+			"secret_sync_config.0.enabled":                "false",
+			"secret_sync_config.0.rotation_config.#":      "0",
+			"addons_config.#":                             "1",
+			"addons_config.0.http_load_balancing.#":       "1",
+			"addons_config.0.http_load_balancing.0.disabled": "false",
+			"addons_config.0.wiz_sensor_config.#":         "1",
+			"addons_config.0.wiz_sensor_config.0.enabled": "false",
+			"addons_config.0.wiz_sensor_config.0.registry_secret_uri": "",
+			"addons_config.0.wiz_sensor_config.0.api_key_secret_uri":  "",
+			"addons_config.0.wiz_sensor_config.0.proxy_secret_uri":    "",
+		}
+		if ssEnabled {
+			attrs["secret_sync_config.0.enabled"] = "true"
+		}
+		if wizEnabled {
+			attrs["addons_config.0.wiz_sensor_config.0.enabled"] = "true"
+		}
+		if withURIs {
+			attrs["addons_config.0.wiz_sensor_config.0.registry_secret_uri"] = regURI
+			attrs["addons_config.0.wiz_sensor_config.0.api_key_secret_uri"] = keyURI
+		}
+		return &terraform.InstanceState{ID: attrs["id"], Attributes: attrs}
+	}
+
+	cases := []struct {
+		name      string
+		prior     *terraform.InstanceState
+		config    map[string]interface{}
+		wantOrder []string
+	}{
+		{
+			name:  "enable WI + secret_sync + wiz secret URIs in single step",
+			prior: baseState("", false, true, false),
+			config: map[string]interface{}{
+				"min_master_version":       "1.36.4-gke.1495000",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled":             true,
+						"registry_secret_uri": regURI,
+						"api_key_secret_uri":  keyURI,
+					}},
+				}},
+			},
+			wantOrder: []string{
+				"workload_identity_config:enable",
+				"secret_sync_config:enable",
+				"addons_config",
+			},
+		},
+		{
+			name:  "enable secret_sync + wiz secret URIs when WI already enabled",
+			prior: baseState(pool, false, true, false),
+			config: map[string]interface{}{
+				"min_master_version":       "1.36.4-gke.1495000",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled":             true,
+						"registry_secret_uri": regURI,
+						"api_key_secret_uri":  keyURI,
+					}},
+				}},
+			},
+			wantOrder: []string{
+				"secret_sync_config:enable",
+				"addons_config",
+			},
+		},
+		{
+			name:  "non-Wiz min_master_version upgrade + WI enable + secret_sync enable stays after master upgrade",
+			prior: baseState("", false, false, false),
+			config: map[string]interface{}{
+				"min_master_version":       "1.37.0-gke.100",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
+			},
+			wantOrder: []string{
+				"min_master_version",
+				"workload_identity_config:enable",
+				"secret_sync_config",
+			},
+		},
+		{
+			name:  "wiz already enabled with URIs: rotation_config update stays after min_master_version",
+			prior: baseState(pool, true, true, true),
+			config: map[string]interface{}{
+				"min_master_version":       "1.37.0-gke.100",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config": []interface{}{map[string]interface{}{
+					"enabled":         true,
+					"rotation_config": []interface{}{map[string]interface{}{"enabled": true, "rotation_interval": "120s"}},
+				}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"http_load_balancing": []interface{}{map[string]interface{}{"disabled": true}},
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled":             true,
+						"registry_secret_uri": regURI,
+						"api_key_secret_uri":  keyURI,
+					}},
+				}},
+			},
+			wantOrder: []string{
+				"addons_config",
+				"min_master_version",
+				"secret_sync_config",
+			},
+		},
+		{
+			name:  "teardown disables addons_config then secret_sync_config then workload_identity_config",
+			prior: baseState(pool, true, true, true),
+			config: map[string]interface{}{
+				"min_master_version":       "1.36.4-gke.1495000",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": ""}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": false}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled": false,
+					}},
+				}},
+			},
+			wantOrder: []string{
+				"addons_config",
+				"secret_sync_config",
+				"workload_identity_config",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			diff, err := r.SimpleDiff(context.Background(), tc.prior, terraform.NewResourceConfigRaw(tc.config), nil)
+			if err != nil {
+				t.Fatalf("SimpleDiff: %v", err)
+			}
+			d, err := schema.InternalMap(r.SchemaMap()).Data(tc.prior, diff)
+			if err != nil {
+				t.Fatalf("Data: %v", err)
+			}
+
+			got := simulateUpdateOrder(d)
+			if diff := cmp.Diff(tc.wantOrder, got); diff != "" {
+				t.Errorf("unexpected update order (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+{{- end }}

@@ -36,6 +36,10 @@ fields:
 {{- end }}
 {{- if ne $.TargetVersionName "ga" }}
   - api_field: 'addonsConfig.kalmConfig.enabled'
+  - api_field: 'addonsConfig.wizSensorConfig.apiKeySecretUri'
+  - api_field: 'addonsConfig.wizSensorConfig.enabled'
+  - api_field: 'addonsConfig.wizSensorConfig.proxySecretUri'
+  - api_field: 'addonsConfig.wizSensorConfig.registrySecretUri'
 {{- end }}
   - api_field: 'addonsConfig.lustreCsiDriverConfig.enableLegacyLustrePort'
   - api_field: 'addonsConfig.lustreCsiDriverConfig.disableMultiNic'
@@ -51,6 +55,7 @@ fields:
   - api_field: 'addonsConfig.sliceControllerConfig.enabled'
   - api_field: 'anonymousAuthenticationConfig.mode'
   - api_field: 'nodeCreationConfig.nodeCreationMode'
+  - api_field: 'controlPlaneEgress.mode'
   - field: 'allow_net_admin'
     api_field: 'autopilot.workloadPolicyConfig.allowNetAdmin'
   - field: 'autopilot_privileged_admission'

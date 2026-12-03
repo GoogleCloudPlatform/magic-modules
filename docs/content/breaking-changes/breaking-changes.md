@@ -82,6 +82,9 @@ For more information, see
     if the change will destroy and recreate the resource due to changing an immutable value.
     Default changes in the provider are comparable in impact to default changes in an API,
     and modifying examples and modules may achieve the intended effect with a smaller blast radius.
+  * Removing a default value is allowed when relaxing the field to an API-side default
+    (`default_from_api: true` in MMv1, or `Optional: true` + `Computed: true` in handwritten
+    resources), since existing configurations that omit the field retain their current value in state.
 * <a name="no-new-optional-default"></a> Adding an optional field with a default value and force new to a pre-existing resource at any level of nesting, unless it is being added at the same time as an optional ancestor
   * This can be allowed if there is a confirmed API-level default that matches the schema default
   * Please work with your reviewer and ensure this scenario is debugged carefully to avoid a destructive permadiff
