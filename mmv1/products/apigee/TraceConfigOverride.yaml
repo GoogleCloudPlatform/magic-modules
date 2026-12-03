@@ -73,6 +73,11 @@ samples:
           api_proxy: google_apigee_api.apigee_api_2.name
           sampler: 'OFF'
           sampling_rate: null
+      - name: apigee_trace_config_override_basic_test
+        vars:
+          api_proxy: google_apigee_api.apigee_api_2.name
+          sampler: null
+          sampling_rate: '0.5'
       - name: apigee_trace_config_override_minimal_test
         vars:
           api_proxy: google_apigee_api.apigee_api_2.name
