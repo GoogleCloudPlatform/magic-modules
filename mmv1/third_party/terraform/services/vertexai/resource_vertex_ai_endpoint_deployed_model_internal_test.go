@@ -95,15 +95,15 @@ func TestVertexAIEndpointDeployedModelModelDiffSuppress(t *testing.T) {
 	}
 }
 
-func TestVertexAIEndpointDeployedModelDecoderKeepsPinnedModelVersion(t *testing.T) {
-	const pinned = "projects/test-project/locations/us-central1/models/example@1"
+func TestVertexAIEndpointDeployedModelDecoderKeepsModelAlias(t *testing.T) {
+	const alias = "projects/test-project/locations/us-central1/models/example@default"
 	for _, tt := range []struct {
 		name, configured, api, want string
 	}{
-		{name: "version suffix", configured: pinned, api: "projects/test-project/locations/us-central1/models/example", want: pinned},
-		{name: "project number", configured: pinned, api: "projects/123456789/locations/us-central1/models/example", want: pinned},
-		{name: "suffix echoed", configured: pinned, api: pinned, want: pinned},
-		{name: "different model", configured: pinned, api: "projects/test-project/locations/us-central1/models/other", want: "projects/test-project/locations/us-central1/models/other"},
+		{name: "alias suffix", configured: alias, api: "projects/test-project/locations/us-central1/models/example", want: alias},
+		{name: "project number", configured: alias, api: "projects/123456789/locations/us-central1/models/example", want: alias},
+		{name: "numeric version", configured: "projects/test-project/locations/us-central1/models/example@1", api: "projects/test-project/locations/us-central1/models/example", want: "projects/test-project/locations/us-central1/models/example"},
+		{name: "different model", configured: alias, api: "projects/test-project/locations/us-central1/models/other", want: "projects/test-project/locations/us-central1/models/other"},
 		{name: "unpinned", configured: "projects/test-project/locations/us-central1/models/example", api: "projects/123456789/locations/us-central1/models/example", want: "projects/123456789/locations/us-central1/models/example"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

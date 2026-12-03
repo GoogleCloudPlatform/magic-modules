@@ -1,7 +1,13 @@
 // The API returns the model without the configured @version or @alias suffix,
 // so keep the configured value when the base model matches.
 if configured := d.Get("model").(string); strings.Contains(configured, "@") {
-	base := configured[:strings.LastIndex(configured, "@")]
+	suffixIndex := strings.LastIndex(configured, "@")
+	suffix := configured[suffixIndex+1:]
+	if _, err := strconv.ParseUint(suffix, 10, 64); err == nil {
+		// Numeric suffixes are version IDs; diff suppression handles matching pins.
+		return res, nil
+	}
+	base := configured[:suffixIndex]
 	if apiModel, ok := res["model"].(string); ok && (apiModel == base || tpgresource.ProjectNumberDiffSuppress("", apiModel, base, nil)) {
 		res["model"] = configured
 	}
