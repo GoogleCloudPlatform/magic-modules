@@ -151,7 +151,6 @@ properties:
           Input only. The credentials password. This is write only and cannot be read in a GET operation.
         required: true
         sensitive: true
-        # Input-only credential stored in tenant Secret Manager and omitted from GET responses.
         ignore_read: true
       - name: vcenterIp
         type: String
@@ -192,7 +191,6 @@ properties:
               Input only. AWS secret access key.
             required: true
             sensitive: true
-            # Input-only credential stored in tenant Secret Manager and omitted from GET responses.
             ignore_read: true
           - name: sessionToken
             type: String
@@ -200,7 +198,6 @@ properties:
               Input only. AWS session token. Used only when AWS Security Token Service (STS)
               is responsible for creating the temporary credentials.
             sensitive: true
-            # Input-only credential stored in tenant Secret Manager and omitted from GET responses.
             ignore_read: true
       - name: awsRegion
         type: String
@@ -300,7 +297,6 @@ properties:
               Input only. Azure client secret.
             required: true
             sensitive: true
-            # Input-only credential stored in tenant Secret Manager and omitted from GET responses.
             ignore_read: true
       - name: azureLocation
         type: String
