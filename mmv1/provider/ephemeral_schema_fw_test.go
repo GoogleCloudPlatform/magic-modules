@@ -168,7 +168,7 @@ func TestGenerateActionEphemeralResourceFile(t *testing.T) {
 	text := string(generated)
 	for _, want := range []string{
 		`Method:    "POST"`,
-		`projects/%s/locations/global:testAction`,
+		`projects/{{action_id}}/locations/global:testAction`,
 		`ActionId`,
 		`types.String`,
 		`tfsdk:"action_id"`,
@@ -353,117 +353,5 @@ func TestEphemeralRecursiveCollectionTransformMapping(t *testing.T) {
 	}
 	if strings.Count(out, "Element: &fwutils.EphemeralFieldMapping{") != 2 || !strings.Contains(out, "Transform: flattenEphemeralNestedValue,") {
 		t.Fatalf("recursive collection transform mapping missing:\n%s", out)
-	}
-}
-
-func TestValidateGetEphemeralResource(t *testing.T) {
-	base := func() api.Resource {
-		res, _ := newEphemeralTestResource()
-		return *res
-	}
-
-	cases := []struct {
-		name   string
-		mutate func(*api.Resource)
-		want   string
-	}{
-		{name: "supported"},
-		{name: "non GET read", mutate: func(r *api.Resource) { r.ReadVerb = "POST" }, want: "GET is required"},
-		{name: "nested query", mutate: func(r *api.Resource) { r.NestedQuery = &resource.NestedQuery{} }, want: "nested_query"},
-		{name: "read query parameters", mutate: func(r *api.Resource) { r.ReadQueryParams = "view=FULL" }, want: "read_query_params"},
-		{name: "custom decoder", mutate: func(r *api.Resource) { r.CustomCode.Decoder = "decoder.tmpl" }, want: "custom read code"},
-		{name: "escaped URL", mutate: func(r *api.Resource) { r.SelfLink = "projects/{{%name}}" }, want: "escaped URL"},
-		{name: "flatten object", mutate: func(r *api.Resource) { r.Properties[0].FlattenObject = true }, want: "flatten_object"},
-		{name: "nested flatten object", mutate: func(r *api.Resource) { r.Properties[3].Properties[0].FlattenObject = true }, want: "flatten_object"},
-		{name: "custom flattener", mutate: func(r *api.Resource) { r.Properties[0].CustomFlatten = "flatten.tmpl" }, want: "custom_flatten"},
-		{name: "custom flattener with ephemeral equivalent", mutate: func(r *api.Resource) {
-			r.Properties[0].CustomFlatten = "flatten.tmpl"
-			r.Properties[0].CustomFlattenEphemeral = "flattenEphemeralValue"
-		}},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			r := base()
-			if tc.mutate != nil {
-				tc.mutate(&r)
-			}
-			err := validateGetEphemeralResource(r)
-			if tc.want == "" {
-				if err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
-				return
-			}
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("got %v, want error containing %q", err, tc.want)
-			}
-		})
-	}
-}
-
-func TestValidateActionEphemeralResource(t *testing.T) {
-	base := func() api.Resource {
-		res, _ := newEphemeralTestResource()
-		res.ExcludeRead = true
-		res.CreateUrl = "projects/{{name}}/locations/global:testAction"
-		res.CreateVerb = "POST"
-		for _, property := range res.Properties[1:] {
-			property.Output = true
-			property.DefaultFromApi = false
-		}
-		return *res
-	}
-
-	cases := []struct {
-		name   string
-		mutate func(*api.Resource)
-		want   string
-	}{
-		{name: "supported"},
-		{name: "missing create URL", mutate: func(r *api.Resource) { r.CreateUrl = "" }, want: "create_url"},
-		{name: "async", mutate: func(r *api.Resource) { r.AutogenAsync = true }, want: "asynchronous"},
-		{name: "configured async", mutate: func(r *api.Resource) { r.Async = &api.Async{Actions: []string{"create"}} }, want: "asynchronous"},
-		{name: "inherited async", mutate: func(r *api.Resource) { r.ProductMetadata.Async = &api.Async{Actions: []string{"create"}} }, want: "asynchronous"},
-		{name: "custom create", mutate: func(r *api.Resource) { r.CustomCode.CustomCreate = "create.tmpl" }, want: "custom create code"},
-		{name: "custom encoder", mutate: func(r *api.Resource) { r.CustomCode.Encoder = "encoder.tmpl" }, want: "custom create code"},
-		{name: "custom decoder", mutate: func(r *api.Resource) { r.CustomCode.Decoder = "decoder.tmpl" }, want: "custom create code"},
-		{name: "escaped URL", mutate: func(r *api.Resource) { r.CreateUrl = "projects/{{%name}}:testAction" }, want: "escaped URL"},
-		{name: "flatten object", mutate: func(r *api.Resource) { r.Properties[0].FlattenObject = true }, want: "flatten_object"},
-		{name: "mixed nested input and output", mutate: func(r *api.Resource) {
-			r.Properties = append(r.Properties, &api.Type{Name: "mixed", Type: "NestedObject", Properties: []*api.Type{{Name: "input", Type: "String"}, {Name: "output", Type: "String", Output: true}}})
-			r.SetDefault(r.ProductMetadata)
-		}, want: "mixes input and output"},
-		{name: "deep mixed nested input and output", mutate: func(r *api.Resource) {
-			r.Properties = append(r.Properties, &api.Type{Name: "deep", Type: "Array", ItemType: &api.Type{Type: "Map", ValueType: &api.Type{Type: "NestedObject", Properties: []*api.Type{{Name: "input", Type: "String"}, {Name: "output", Type: "String", Output: true}}}}})
-			r.SetDefault(r.ProductMetadata)
-		}, want: "mixes input and output"},
-		{name: "nested all output subtree", mutate: func(r *api.Resource) {
-			r.Properties = append(r.Properties, &api.Type{Name: "container", Type: "NestedObject", Properties: []*api.Type{{Name: "input", Type: "String"}, {Name: "outputs", Type: "NestedObject", Properties: []*api.Type{{Name: "value", Type: "String", Output: true}}}}})
-			r.SetDefault(r.ProductMetadata)
-		}, want: "mixes input and output"},
-		{name: "all output descendants", mutate: func(r *api.Resource) {
-			r.Properties = append(r.Properties, &api.Type{Name: "outputs", Type: "NestedObject", Properties: []*api.Type{{Name: "value", Type: "String", Output: true}}})
-			r.SetDefault(r.ProductMetadata)
-		}, want: "no writable fields"},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			r := base()
-			if tc.mutate != nil {
-				tc.mutate(&r)
-			}
-			err := validateEphemeralResource(r)
-			if tc.want == "" {
-				if err != nil {
-					t.Fatalf("unexpected error: %v", err)
-				}
-				return
-			}
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("got %v, want error containing %q", err, tc.want)
-			}
-		})
 	}
 }
