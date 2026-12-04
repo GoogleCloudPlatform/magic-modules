@@ -64,8 +64,6 @@ async:
   operation:
     base_url: '{{op_id}}'
   actions: [create, update, delete]
-  result:
-    resource_inside_response: true
   include_project: true
 custom_code:
   constants: templates/terraform/constants/vertex_ai_endpoint_deployed_model.go.tmpl
