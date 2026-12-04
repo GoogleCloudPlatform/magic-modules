@@ -9,7 +9,7 @@ aliases:
 
 # Magic Modules
 
-Magic Modules is a code generator and CI system that's used to develop the Terraform providers
+Magic Modules is a code generator and CI system that is used to develop the Terraform providers
 for Google Cloud, [`google`](https://github.com/hashicorp/terraform-provider-google) (or TPG) and
 [`google-beta`](https://github.com/hashicorp/terraform-provider-google-beta) (or TPGB).
 
