@@ -40,10 +40,21 @@ custom_code:
 samples:
   - name: dialogflowcx_tool_open_api
     primary_resource_id: open_api_tool
+    resource_id_vars:
+      agent_name: dialogflowcx-agent-open-api
+      sa_one: dfcx-sa-1
+      sa_two: dfcx-sa-2
     steps:
       - name: dialogflowcx_tool_open_api
-        resource_id_vars:
-          agent_name: dialogflowcx-agent-open-api
+      - name: dialogflowcx_tool_open_api_service_account_auth
+        vars:
+          service_account: google_service_account.sa1.email
+      - name: dialogflowcx_tool_open_api_service_account_auth_update
+        config_path: templates/terraform/samples/services/dialogflowcx/dialogflowcx_tool_open_api_service_account_auth.tf.tmpl
+        vars:
+          service_account: google_service_account.sa2.email
+      - name: dialogflowcx_tool_open_api_unset
+        config_path: templates/terraform/samples/services/dialogflowcx/dialogflowcx_tool_open_api.tf.tmpl
   - name: dialogflowcx_tool_data_store
     primary_resource_id: data_store_tool
     steps:
@@ -111,7 +122,7 @@ properties:
             type: NestedObject
             description: |
               Config for API key auth.
-              This field is part of a union field `auth_config`: Only one of `apiKeyConfig`, `oauthConfig`, `serviceAgentAuthConfig`, or `bearerTokenConfig` may be set.
+              This field is part of a union field `auth_config`: Only one of `apiKeyConfig`, `oauthConfig`, `serviceAgentAuthConfig`, `bearerTokenConfig`, or `serviceAccountAuthConfig` may be set.
             properties:
               - name: keyName
                 type: String
@@ -141,7 +152,7 @@ properties:
             type: NestedObject
             description: |
               Config for OAuth.
-              This field is part of a union field `auth_config`: Only one of `apiKeyConfig`, `oauthConfig`, `serviceAgentAuthConfig`, or `bearerTokenConfig` may be set.
+              This field is part of a union field `auth_config`: Only one of `apiKeyConfig`, `oauthConfig`, `serviceAgentAuthConfig`, `bearerTokenConfig`, or `serviceAccountAuthConfig` may be set.
             properties:
               - name: oauthGrantType
                 type: String
@@ -181,7 +192,7 @@ properties:
             type: NestedObject
             description: |
               Config for [Diglogflow service agent](https://cloud.google.com/iam/docs/service-agents#dialogflow-service-agent) auth.
-              This field is part of a union field `auth_config`: Only one of `apiKeyConfig`, `oauthConfig`, `serviceAgentAuthConfig`, or `bearerTokenConfig` may be set.
+              This field is part of a union field `auth_config`: Only one of `apiKeyConfig`, `oauthConfig`, `serviceAgentAuthConfig`, `bearerTokenConfig`, or `serviceAccountAuthConfig` may be set.
             properties:
               - name: serviceAgentAuth
                 type: String
@@ -193,7 +204,7 @@ properties:
             type: NestedObject
             description: |
               Config for bearer token auth.
-              This field is part of a union field `auth_config`: Only one of `apiKeyConfig`, `oauthConfig`, `serviceAgentAuthConfig`, or `bearerTokenConfig` may be set.
+              This field is part of a union field `auth_config`: Only one of `apiKeyConfig`, `oauthConfig`, `serviceAgentAuthConfig`, `bearerTokenConfig`, or `serviceAccountAuthConfig` may be set.
             properties:
               - name: token
                 type: String
@@ -207,6 +218,20 @@ properties:
                 description: |
                   Optional. The name of the SecretManager secret version resource storing the Bearer token. If this field is set, the `token` field will be ignored.
                   Format: projects/{project}/secrets/{secret}/versions/{version}
+          - name: serviceAccountAuthConfig
+            type: NestedObject
+            description: |
+              Config for authentication using a service account.
+              This field is part of a union field `auth_config`: Only one of `apiKeyConfig`, `oauthConfig`, `serviceAgentAuthConfig`, `bearerTokenConfig`, or `serviceAccountAuthConfig` may be set.
+            properties:
+              - name: serviceAccount
+                type: String
+                description: |
+                  The email address of the service account used to authenticate the tool call.
+                  Dialogflow uses this service account to exchange an access token and the access token is then sent in the `Authorization` header of the tool request.
+
+                  The service account must have the `roles/iam.serviceAccountTokenCreator` role granted to the [Dialogflow service agent](https://cloud.google.com/iam/docs/service-agents#dialogflow-service-agent).
+                required: true
       - name: tlsConfig
         type: NestedObject
         description: |
