@@ -57,18 +57,79 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 	// deployment (deploys then fail with INTERNAL), so use a random ID per test.
 	deployedModelID := fmt.Sprintf("%d", acctest.RandIntRange(t, 1000000000, 2147483647))
 	trafficSplit := fmt.Sprintf(`{"%s":100}`, deployedModelID)
-	context := func(minReplicas int, maxReplicas, requiredReplicas, target interface{}, containerLogging bool, trafficSplit interface{}) map[string]interface{} {
-		return map[string]interface{}{
-			"source_model":      sourceModel,
-			"suffix":            suffix,
-			"deployed_model_id": deployedModelID,
-			"min_replicas":      minReplicas,
-			"max_replicas":      maxReplicas,
-			"required_replicas": requiredReplicas,
-			"target":            target,
-			"container_logging": containerLogging,
-			"traffic_split":     trafficSplit,
-		}
+	quotedTrafficSplit := strconv.Quote(trafficSplit)
+	// Each step uses a literal context so test-reader can track field changes.
+	defaultsContext := map[string]interface{}{
+		"source_model":      sourceModel,
+		"suffix":            suffix,
+		"deployed_model_id": deployedModelID,
+		"min_replicas":      1,
+		"max_replicas":      nil,
+		"required_replicas": nil,
+		"metric_name":       "aiplatform.googleapis.com/prediction/online/cpu/utilization",
+		"target":            nil,
+		"container_logging": false,
+		"traffic_split":     nil,
+	}
+	raisedMinContext := map[string]interface{}{
+		"source_model":      sourceModel,
+		"suffix":            suffix,
+		"deployed_model_id": deployedModelID,
+		"min_replicas":      2,
+		"max_replicas":      nil,
+		"required_replicas": nil,
+		"metric_name":       "aiplatform.googleapis.com/prediction/online/cpu/utilization",
+		"target":            nil,
+		"container_logging": false,
+		"traffic_split":     nil,
+	}
+	updatedContext := map[string]interface{}{
+		"source_model":      sourceModel,
+		"suffix":            suffix,
+		"deployed_model_id": deployedModelID,
+		"min_replicas":      2,
+		"max_replicas":      3,
+		"required_replicas": 2,
+		"metric_name":       "aiplatform.googleapis.com/prediction/online/request_count",
+		"target":            75,
+		"container_logging": true,
+		"traffic_split":     quotedTrafficSplit,
+	}
+	restoredContext := map[string]interface{}{
+		"source_model":      sourceModel,
+		"suffix":            suffix,
+		"deployed_model_id": deployedModelID,
+		"min_replicas":      1,
+		"max_replicas":      1,
+		"required_replicas": 1,
+		"metric_name":       "aiplatform.googleapis.com/prediction/online/cpu/utilization",
+		"target":            60,
+		"container_logging": false,
+		"traffic_split":     quotedTrafficSplit,
+	}
+	clearedTrafficContext := map[string]interface{}{
+		"source_model":      sourceModel,
+		"suffix":            suffix,
+		"deployed_model_id": deployedModelID,
+		"min_replicas":      1,
+		"max_replicas":      1,
+		"required_replicas": 1,
+		"metric_name":       "aiplatform.googleapis.com/prediction/online/cpu/utilization",
+		"target":            60,
+		"container_logging": false,
+		"traffic_split":     `"{}"`,
+	}
+	omittedTrafficContext := map[string]interface{}{
+		"source_model":      sourceModel,
+		"suffix":            suffix,
+		"deployed_model_id": deployedModelID,
+		"min_replicas":      1,
+		"max_replicas":      1,
+		"required_replicas": 1,
+		"metric_name":       "aiplatform.googleapis.com/prediction/online/cpu/utilization",
+		"target":            60,
+		"container_logging": false,
+		"traffic_split":     nil,
 	}
 	const resourceName = "google_vertex_ai_endpoint_deployed_model.model"
 	expectUpdate := resource.ConfigPlanChecks{
@@ -85,7 +146,7 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 			{
 				// max_replica_count, required_replica_count and target are omitted so
 				// the API defaults are read back.
-				Config: testAccVertexAIEndpointDeployedModel_mutation(context(1, nil, nil, nil, false, nil)),
+				Config: testAccVertexAIEndpointDeployedModel_mutation(defaultsContext),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "display_name", "Terraform deployed model"),
 					resource.TestCheckResourceAttr(resourceName, "enable_access_logging", "true"),
@@ -101,7 +162,7 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 			{
 				// Raising min_replica_count while max_replica_count is omitted must not
 				// leave the deployment with fewer maximum than minimum replicas.
-				Config:           testAccVertexAIEndpointDeployedModel_mutation(context(2, nil, nil, nil, false, nil)),
+				Config:           testAccVertexAIEndpointDeployedModel_mutation(raisedMinContext),
 				ConfigPlanChecks: expectUpdate,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.min_replica_count", "2"),
@@ -116,12 +177,13 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 			{
 				// The remaining mutable fields change together and the endpoint starts
 				// routing traffic to the deployed model, without replacing the deployment.
-				Config:           testAccVertexAIEndpointDeployedModel_mutation(context(2, 3, 2, 75, true, strconv.Quote(trafficSplit))),
+				Config:           testAccVertexAIEndpointDeployedModel_mutation(updatedContext),
 				ConfigPlanChecks: expectUpdate,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.min_replica_count", "2"),
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.max_replica_count", "3"),
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.required_replica_count", "2"),
+					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.autoscaling_metric_specs.0.metric_name", "aiplatform.googleapis.com/prediction/online/request_count"),
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.autoscaling_metric_specs.0.target", "75"),
 					resource.TestCheckResourceAttr(resourceName, "enable_container_logging", "true"),
 					resource.TestCheckResourceAttr("google_vertex_ai_endpoint.endpoint", "traffic_split", trafficSplit),
@@ -138,18 +200,19 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 			{
 				// The target is set explicitly because removing it retains the
 				// existing value rather than resetting to the API default.
-				Config:           testAccVertexAIEndpointDeployedModel_mutation(context(1, 1, 1, 60, false, strconv.Quote(trafficSplit))),
+				Config:           testAccVertexAIEndpointDeployedModel_mutation(restoredContext),
 				ConfigPlanChecks: expectUpdate,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.min_replica_count", "1"),
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.max_replica_count", "1"),
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.required_replica_count", "1"),
+					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.autoscaling_metric_specs.0.metric_name", "aiplatform.googleapis.com/prediction/online/cpu/utilization"),
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.autoscaling_metric_specs.0.target", "60"),
 					resource.TestCheckResourceAttr(resourceName, "enable_container_logging", "false"),
 				),
 			},
 			{
-				Config:           testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(context(1, 1, 1, 60, false, strconv.Quote(trafficSplit))),
+				Config:           testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(restoredContext),
 				ConfigPlanChecks: expectUpdate,
 				Check: resource.TestCheckResourceAttr(
 					resourceName, "dedicated_resources.0.autoscaling_metric_specs.#", "0"),
@@ -157,7 +220,7 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 			{
 				// Deletion never changes the endpoint's traffic split, so clear it
 				// before the deployment is destroyed.
-				Config: testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(context(1, 1, 1, 60, false, strconv.Quote("{}"))),
+				Config: testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(clearedTrafficContext),
 				Check:  resource.TestCheckResourceAttr("google_vertex_ai_endpoint.endpoint", "traffic_split", ""),
 				// The API omits an empty split. Remove "{}" in the next step, as
 				// documented by the endpoint resource, to restore an empty plan.
@@ -170,7 +233,7 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 				},
 			},
 			{
-				Config: testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(context(1, 1, 1, 60, false, nil)),
+				Config: testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(omittedTrafficContext),
 				Check:  resource.TestCheckResourceAttr("google_vertex_ai_endpoint.endpoint", "traffic_split", ""),
 			},
 		},
@@ -435,7 +498,7 @@ resource "google_vertex_ai_endpoint_deployed_model" "model" {
     max_replica_count      = %{max_replicas}
     required_replica_count = %{required_replicas}
     autoscaling_metric_specs {
-      metric_name = "aiplatform.googleapis.com/prediction/online/cpu/utilization"
+      metric_name = "%{metric_name}"
       target      = %{target}
     }
   }
