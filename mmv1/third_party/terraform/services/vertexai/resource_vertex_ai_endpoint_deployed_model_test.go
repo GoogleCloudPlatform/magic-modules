@@ -179,7 +179,11 @@ func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
 			"traffic_split": trafficSplit,
 		}
 	}
-	const endpointName = "google_vertex_ai_endpoint.endpoint"
+	const (
+		modelA       = "google_vertex_ai_endpoint_deployed_model.a"
+		modelB       = "google_vertex_ai_endpoint_deployed_model.b.0"
+		endpointName = "google_vertex_ai_endpoint.endpoint"
+	)
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -193,12 +197,12 @@ func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
 				// either, and runs on spot VMs as a custom service account.
 				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(true, nil)),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.a", "deployed_model_id", idA),
-					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.a", "dedicated_resources.0.machine_spec.0.machine_type", "n1-standard-2"),
-					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.b.0", "deployed_model_id", idB),
-					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.b.0", "model_version_id", "1"),
-					resource.TestCheckResourceAttr("google_vertex_ai_endpoint_deployed_model.b.0", "dedicated_resources.0.spot", "true"),
-					resource.TestCheckResourceAttrPair("google_vertex_ai_endpoint_deployed_model.b.0", "service_account", "google_service_account.deployed_model", "email"),
+					resource.TestCheckResourceAttr(modelA, "deployed_model_id", idA),
+					resource.TestCheckResourceAttr(modelA, "dedicated_resources.0.machine_spec.0.machine_type", "n1-standard-2"),
+					resource.TestCheckResourceAttr(modelB, "deployed_model_id", idB),
+					resource.TestCheckResourceAttr(modelB, "model_version_id", "1"),
+					resource.TestCheckResourceAttr(modelB, "dedicated_resources.0.spot", "true"),
+					resource.TestCheckResourceAttrPair(modelB, "service_account", "google_service_account.deployed_model", "email"),
 				),
 			},
 			{
