@@ -14,6 +14,7 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -533,6 +534,24 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s cannot be output and required at the same time in resource %s.", fullFieldPath, rName))
 	}
 
+	if t.ResourceMetadata != nil && t.ResourceMetadata.ShouldGenerateEphemeralResource() && t.ResourceMetadata.ExcludeRead && !t.Exclude && t.IsEphemeralInput() {
+		if t.CustomExpand != "" || t.FlattenObject || t.IsA("ResourceRef") || t.IsA("JsonValue") {
+			es = append(es, fmt.Errorf("ephemeral action input %s in %s uses unsupported custom expansion, flatten_object, ResourceRef, or JsonValue", fullFieldPath, rName))
+		}
+		if t.Validation.Function != "" || len(t.Conflicts) > 0 || len(t.ExactlyOneOf) > 0 || len(t.AtLeastOneOf) > 0 || len(t.RequiredWith) > 0 {
+			es = append(es, fmt.Errorf("ephemeral action input %s in %s uses unsupported SDK validation or field constraints", fullFieldPath, rName))
+		}
+		if t.ItemValidation.Function != "" {
+			es = append(es, fmt.Errorf("ephemeral action input %s in %s uses unsupported item validation function", fullFieldPath, rName))
+		}
+		if t.DefaultValue != nil && (t.ParentMetadata != nil || t.IsA("Array") || t.IsA("Map") || t.IsA("NestedObject")) {
+			es = append(es, fmt.Errorf("ephemeral action input %s in %s supports defaults only on top-level scalar attributes", fullFieldPath, rName))
+		}
+		if t.DefaultValue != nil && t.IsEphemeralURLInput() {
+			es = append(es, fmt.Errorf("ephemeral action URL input %s in %s does not support defaults", fullFieldPath, rName))
+		}
+	}
+
 	if t.Required && t.hasOutputAncestor() {
 		es = append(es, fmt.Errorf("property %s cannot be required because it has an output ancestor in resource %s", fullFieldPath, rName))
 	}
@@ -784,6 +803,56 @@ func (t Type) EnumValuesToString(quoteSeperator string, addEmpty bool) string {
 
 func (t Type) TitlelizeProperty() string {
 	return google.Camelize(t.Name, "upper")
+}
+
+func (t Type) IsEphemeralInput() bool {
+	r := t.ResourceMetadata
+	if r == nil || (!r.ExcludeRead && (r.Ephemeral == nil || !r.Ephemeral.CreateIfMissing)) {
+		return false
+	}
+	return t.IsEphemeralURLInput() || (!t.Output && !t.UrlParamOnly && !t.IgnoreWrite && !t.ClientSide)
+}
+
+func (t Type) IsEphemeralURLInput() bool {
+	r := t.ResourceMetadata
+	if r == nil || (!r.ExcludeRead && (r.Ephemeral == nil || !r.Ephemeral.CreateIfMissing)) {
+		return false
+	}
+	for _, id := range r.ExtractIdentifiers(r.CreateUri()) {
+		if google.Underscore(id) == google.Underscore(t.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+func (t Type) EphemeralDefaultJSON() string {
+	if t.DefaultValue == nil {
+		return ""
+	}
+	b, err := json.Marshal(t.DefaultValue)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+func (t Type) HasEphemeralDefault() bool {
+	return t.DefaultValue != nil
+}
+
+func (t Type) EphemeralMinSize() int {
+	if t.MinSize == nil {
+		return 0
+	}
+	return *t.MinSize
+}
+
+func (t Type) EphemeralMaxSize() int {
+	if t.MaxSize == nil {
+		return 0
+	}
+	return *t.MaxSize
 }
 
 func (t Type) CamelizeProperty() string {
