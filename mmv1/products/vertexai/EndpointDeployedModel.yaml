@@ -134,7 +134,7 @@ parameters:
     type: ResourceRef
     description: |
       The Endpoint to deploy the Model to, in the format
-      `projects/{{project}}/locations/{{region}}/endpoints/{{endpoint}}`.
+      `projects/{project}/locations/{location}/endpoints/{endpoint}`.
     url_param_only: true
     required: true
     immutable: true
