@@ -403,10 +403,17 @@ func uploadVertexAIGPUModelForTest(t *testing.T, suffix string) string {
 			t.Errorf("Error deleting GPU source model %q: %s", modelName, err)
 			return
 		}
+		if name, ok := op["name"].(string); !ok || name == "" {
+			t.Errorf("Deleting GPU source model %q did not return an operation: %#v", modelName, op)
+			return
+		}
 		if err := vertexai.VertexAIOperationWaitTime(config, op, project, region, "Deleting GPU source model", config.UserAgent, 5*time.Minute); err != nil {
 			t.Errorf("Error waiting for deletion of GPU source model %q: %s", modelName, err)
 		}
 	})
+	if name, ok := op["name"].(string); !ok || name == "" {
+		t.Fatalf("Uploading GPU source model %q did not return an operation: %#v", modelName, op)
+	}
 	if err := vertexai.VertexAIOperationWaitTime(config, op, project, region, "Uploading GPU source model", config.UserAgent, 20*time.Minute); err != nil {
 		t.Fatalf("Error waiting for GPU source model %q: %s", modelName, err)
 	}
