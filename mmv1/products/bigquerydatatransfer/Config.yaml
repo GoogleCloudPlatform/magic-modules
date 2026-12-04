@@ -82,6 +82,21 @@ samples:
           topic_name: 'my-topic'
           subscription_name: 'my-subscription'
           updated_subscription_name: 'my-subscription-updated'
+  - name: 'bigquerydatatransfer_config_managed_table_type'
+    primary_resource_id: 'managed_table_config'
+    steps:
+      - name: 'bigquerydatatransfer_config_managed_table_type'
+        resource_id_vars:
+          display_name: 'my-managed-table-config'
+          dataset_id: 'my_dataset'
+          bucket_name: 'my-bucket'
+  - name: 'bigquerydatatransfer_config_metadata_destination'
+    primary_resource_id: 'metadata_config'
+    steps:
+      - name: 'bigquerydatatransfer_config_metadata_destination'
+        resource_id_vars:
+          display_name: 'my-metadata-config'
+          entry_group_id: 'my-entry-group'
 parameters:
   - name: 'location'
     type: String
@@ -119,6 +134,8 @@ properties:
     type: String
     description: |
       The BigQuery target dataset id.
+    conflicts:
+      - 'metadata_destination'
   - name: 'dataSourceId'
     type: String
     description: |
@@ -332,6 +349,40 @@ properties:
         send_empty_value: true
         item_type:
           type: String
+  - name: 'managedTableType'
+    type: Enum
+    description: |
+      The classification of the destination table.
+    immutable: true
+    conflicts:
+      - 'metadata_destination'
+    enum_values:
+      - 'NATIVE'
+      - 'BIGLAKE'
+  - name: 'metadataDestination'
+    type: NestedObject
+    description: |
+      The metadata destination of the transfer config.
+    immutable: true
+    conflicts:
+      - 'destination_dataset_id'
+      - 'managed_table_type'
+    properties:
+      - name: 'dataplexConfiguration'
+        type: NestedObject
+        description: |
+          The Dataplex Universal Catalog configuration.
+        required: true
+        immutable: true
+        properties:
+          - name: 'entryGroup'
+            type: String
+            description: |
+              The Dataplex Universal Catalog entry group for importing the metadata.
+              entry_group has the format of
+              `projects/{project_id}/locations/{region}/entryGroups/{entry_group_id}`.
+            required: true
+            immutable: true
   - name: 'sensitiveParams'
     type: NestedObject
     description: |
