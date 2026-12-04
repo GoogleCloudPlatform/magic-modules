@@ -279,11 +279,12 @@ func TestAccVertexAIEndpointDeployedModel_aliasReassignment(t *testing.T) {
 				),
 			},
 			{
+				// Refresh the model's aliases before checking the plan. A plan-only
+				// step would check the stale state first and skip PreApply and Check.
 				PreConfig: func() {
 					reassignVertexAIModelVersionAliasForTest(t, modelName, "1")
 				},
-				Config:   testAccVertexAIEndpointDeployedModel_aliasReassignment(context("[]")),
-				PlanOnly: true,
+				Config: testAccVertexAIEndpointDeployedModel_aliasReassignment(context("[]")),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(modelResource, plancheck.ResourceActionNoop),
@@ -292,7 +293,9 @@ func TestAccVertexAIEndpointDeployedModel_aliasReassignment(t *testing.T) {
 				},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(modelResource, "version_id", "1"),
+					resource.TestCheckResourceAttr(modelResource, "version_aliases.#", "0"),
 					resource.TestCheckResourceAttr(deployedModelResource, "model_version_id", "1"),
+					resource.TestMatchResourceAttr(deployedModelResource, "model", regexp.MustCompile(`@candidate$`)),
 				),
 			},
 		},
@@ -595,14 +598,11 @@ func reassignVertexAIModelVersionAliasForTest(t *testing.T, modelName, versionID
 	if err := vertexai.VertexAIOperationWaitTimeWithResponse(config, op, &response, project, region, "Uploading a new Vertex AI model version", config.UserAgent, 20*time.Minute); err != nil {
 		t.Fatalf("Error waiting for a new version of Vertex AI model %q: %s", modelName, err)
 	}
-	versionName, ok := response["model"].(string)
-	if !ok || !strings.HasPrefix(versionName, modelName+"@") {
-		t.Fatalf("Uploading a new version of Vertex AI model %q returned an invalid model name: %#v", modelName, response)
+	newVersionID, ok := response["modelVersionId"].(string)
+	if !ok || newVersionID == "" || newVersionID == versionID {
+		t.Fatalf("Uploading a new version of Vertex AI model %q did not return a new modelVersionId: %#v", modelName, response)
 	}
-	newVersionID := strings.TrimPrefix(versionName, modelName+"@")
-	if newVersionID == "" || newVersionID == versionID {
-		t.Fatalf("Uploading a new version of Vertex AI model %q returned version ID %q, want a new version", modelName, newVersionID)
-	}
+	versionName := modelName + "@" + newVersionID
 
 	_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 		Config:    config,
