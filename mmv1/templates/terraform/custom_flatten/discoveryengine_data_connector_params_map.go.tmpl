@@ -1,0 +1,100 @@
+{{/*
+	Copyright 2026 Google LLC. All Rights Reserved.
+
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at
+
+			http://www.apache.org/licenses/LICENSE-2.0
+
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+{{- $mapKey := join $.Lineage ".0." -}}
+{{- $jsonKey := "json_params" -}}
+{{- $isAction := eq $mapKey "action_config.0.action_params" -}}
+{{- if $isAction -}}
+{{-   $jsonKey = "action_config.0.json_action_params" -}}
+{{- end -}}
+func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	var stateMap map[string]interface{}
+	if raw, ok := d.Get("{{ $mapKey }}").(map[string]interface{}); ok {
+		stateMap = raw
+	}
+	stateJSON, _ := d.Get("{{ $jsonKey }}").(string)
+
+	// Keep the map attribute unset when the JSON-string sibling is configured in state.
+	if stateJSON != "" {
+		return nil
+	}
+
+	var apiMap map[string]interface{}
+	switch val := v.(type) {
+	case map[string]interface{}:
+		apiMap = val
+	case string:
+		if val != "" {
+			_ = json.Unmarshal([]byte(val), &apiMap)
+		}
+	}
+
+	// Read / Refresh when already configured in state: update keys returned by GET
+	// for drift detection while preserving write-only credential keys omitted by GET.
+	if len(stateMap) > 0 {
+		merged := make(map[string]interface{}, len(stateMap))
+		for k, priorVal := range stateMap {
+			if apiVal, ok := apiMap[k]; ok && apiVal != nil {
+				if strVal, ok := apiVal.(string); ok {
+					merged[k] = strVal
+				} else if b, err := json.Marshal(apiVal); err == nil {
+					merged[k] = string(b)
+				} else {
+					merged[k] = priorVal
+				}
+			} else {
+				merged[k] = priorVal
+			}
+		}
+		return merged
+	}
+
+	// Do not populate server-defaulted or server-mirrored keys into an already-managed
+	// resource that intentionally left this attribute unset/empty.
+	if !isDataConnectorImportRead(d) {
+		return nil
+	}
+{{- if $isAction }}
+
+	// If action_config is already present in state with neither action_params nor
+	// json_action_params set (e.g. only create_bap_connection = true on an imported
+	// resource), do not populate server-mirrored keys such as instance_uri into action_params.
+	if actionConfigList, ok := d.Get("action_config").([]interface{}); ok && len(actionConfigList) > 0 && actionConfigList[0] != nil {
+		return nil
+	}
+{{- end }}
+
+	// Import path (neither map nor JSON string is set in prior state):
+	// populate the map when all non-nil API values are strings; otherwise defer to
+	// the JSON-string sibling so non-string JSON types are preserved accurately.
+	if len(apiMap) == 0 {
+		return nil
+	}
+	imported := make(map[string]interface{}, len(apiMap))
+	for k, apiVal := range apiMap {
+		if apiVal == nil {
+			continue
+		}
+		strVal, ok := apiVal.(string)
+		if !ok {
+			return nil
+		}
+		imported[k] = strVal
+	}
+	if len(imported) == 0 {
+		return nil
+	}
+	return imported
+}
