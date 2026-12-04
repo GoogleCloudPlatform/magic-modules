@@ -7,6 +7,7 @@ resource "google_bigquery_dataset" "logs" {
 
 resource "google_vertex_ai_project_publisher_model_config" "{{$.PrimaryResourceId}}" {
   provider = google-beta
+  region   = "us-central1"
 
   inference_event_logging_config {
     state = "ENABLED"
