@@ -574,6 +574,10 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s cannot be write_only and sensitive at the same time in resource %s", fullFieldPath, rName))
 	}
 
+	if t.ApiName == "." && t.ParentMetadata == nil {
+		es = append(es, fmt.Errorf("property %s cannot set api_name to '.' at root level in resource %s", fullFieldPath, rName))
+	}
+
 	// TODO: Property-level internal Google reference validation is temporarily
 	// disabled while an alternative approach is worked out. Re-enable together
 	// with TestTypeValidateInternalRefs.
@@ -763,6 +767,12 @@ func (t Type) ApiLineage() []string {
 	// it will have the same Name as the parent field.
 	if t.ParentMetadata.IsA("Map") {
 		return append(t.ParentMetadata.ApiLineage(), "value")
+	}
+
+	// The special value "." indicates this property maps to its parent's API field
+	// (for example, a synthetic boolean representing an empty API object).
+	if t.ApiName == "." {
+		return t.ParentMetadata.ApiLineage()
 	}
 
 	return append(t.ParentMetadata.ApiLineage(), t.ApiName)

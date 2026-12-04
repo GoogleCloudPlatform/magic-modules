@@ -475,6 +475,11 @@ func TestApiLineage(t *testing.T) {
 				ApiName: "bazbaz",
 				Type:    "String",
 			},
+			{
+				Name:    "enabled",
+				ApiName: ".",
+				Type:    "Boolean",
+			},
 		},
 	}
 	root.SetDefault(&Resource{})
@@ -540,6 +545,11 @@ func TestApiLineage(t *testing.T) {
 			description: "with api name",
 			obj:         *root.Properties[1],
 			expected:    "root.bazbaz",
+		},
+		{
+			description: "same as parent api name",
+			obj:         *root.Properties[2],
+			expected:    "root",
 		},
 		{
 			description: "fine-grained root type",
