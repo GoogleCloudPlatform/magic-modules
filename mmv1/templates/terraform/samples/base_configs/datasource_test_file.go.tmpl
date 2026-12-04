@@ -103,6 +103,9 @@ func testAcc{{ $step.TestStepSlug $.Res.ProductMetadata.Name $.Res.Name }}DataSo
 {{ $step.TestHCLText }}
 
 data "{{ $.Res.TerraformName }}" "default" {
+{{- if $.Res.VersionedProvider $sample.MinVersion }}
+  provider = google-beta
+{{- end }}
 {{- range $fieldName := $.Res.DatasourceRequiredFields }}
   {{ $fieldName }} = {{ $sample.ResourceType $.Res.TerraformName }}.{{ $sample.PrimaryResourceId }}.{{ $fieldName }}
 {{- end }}
