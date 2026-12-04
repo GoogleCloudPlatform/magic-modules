@@ -31,8 +31,10 @@ description: |
   undeployed. Removing a deployment that receives traffic therefore takes two
   applies: first stop routing traffic to the model in the endpoint's
   `traffic_split` and apply, then remove this resource and apply again. The
-  same applies before running `terraform destroy`, because the deployment is
-  destroyed before the endpoint.
+  same applies before running `terraform destroy`. When the endpoint is managed
+  by Terraform and `endpoint` references that resource, Terraform destroys the
+  deployment before the endpoint. If `endpoint` is a literal string, add an
+  explicit dependency when Terraform must also destroy the endpoint.
 references:
   guides:
     Deploy a model to an endpoint: https://docs.cloud.google.com/gemini-enterprise-agent-platform/machine-learning/general/deployment
