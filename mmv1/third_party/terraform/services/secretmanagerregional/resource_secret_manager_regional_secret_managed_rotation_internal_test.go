@@ -24,16 +24,26 @@ func (d *secretManagerRegionalSecretManagedRotationDiffMock) HasChange(key strin
 	return !reflect.DeepEqual(oldVal, newVal)
 }
 
+func copyDiffMap(src map[string]interface{}, overrides map[string]interface{}) map[string]interface{} {
+	dst := make(map[string]interface{}, len(src)+len(overrides))
+	for k, v := range src {
+		dst[k] = v
+	}
+	for k, v := range overrides {
+		dst[k] = v
+	}
+	return dst
+}
+
 func TestSecretManagerRegionalSecretManagedRotationCustomizeDiff(t *testing.T) {
 	t.Parallel()
 
 	resourceId := "projects/my-project/locations/us-central1/secrets/my-secret"
 	baseCreds := []interface{}{
 		map[string]interface{}{
-			"instance_id":         "my-instance",
-			"username":            "my-user",
-			"password":            "initial-password",
-			"password_wo_version": "",
+			"instance_id": "my-instance",
+			"username":    "my-user",
+			"password":    "initial-password",
 		},
 	}
 	baseState := map[string]interface{}{
@@ -41,6 +51,20 @@ func TestSecretManagerRegionalSecretManagedRotationCustomizeDiff(t *testing.T) {
 		"location":                          "us-central1",
 		"secret_id":                         "my-secret",
 		"cloud_sql_single_user_credentials": baseCreds,
+		"cloud_sql_single_user_credentials.0.instance_id":         "my-instance",
+		"cloud_sql_single_user_credentials.0.username":            "my-user",
+		"cloud_sql_single_user_credentials.0.password":            "initial-password",
+		"cloud_sql_single_user_credentials.0.password_wo_version": "",
+	}
+	writeOnlyBefore := map[string]interface{}{
+		"project":                           "my-project",
+		"location":                          "us-central1",
+		"secret_id":                         "my-secret",
+		"cloud_sql_single_user_credentials": []interface{}{map[string]interface{}{"instance_id": "my-instance", "username": "my-user", "password_wo_version": "1"}},
+		"cloud_sql_single_user_credentials.0.instance_id":         "my-instance",
+		"cloud_sql_single_user_credentials.0.username":            "my-user",
+		"cloud_sql_single_user_credentials.0.password":            "",
+		"cloud_sql_single_user_credentials.0.password_wo_version": "1",
 	}
 
 	cases := []struct {
@@ -65,6 +89,16 @@ func TestSecretManagerRegionalSecretManagedRotationCustomizeDiff(t *testing.T) {
 			wantError: false,
 		},
 		{
+			name:   "no changes on existing write-only resource with password_wo in proposed diff",
+			id:     resourceId,
+			before: writeOnlyBefore,
+			after: copyDiffMap(writeOnlyBefore, map[string]interface{}{
+				"cloud_sql_single_user_credentials":               []interface{}{map[string]interface{}{"instance_id": "my-instance", "username": "my-user", "password_wo": "initial-password", "password_wo_version": "1"}},
+				"cloud_sql_single_user_credentials.0.password_wo": "initial-password",
+			}),
+			wantError: false,
+		},
+		{
 			name: "imported resource without credentials in prior state",
 			id:   resourceId,
 			before: map[string]interface{}{
@@ -80,143 +114,72 @@ func TestSecretManagerRegionalSecretManagedRotationCustomizeDiff(t *testing.T) {
 			name:   "modify instance_id on same secret",
 			id:     resourceId,
 			before: baseState,
-			after: map[string]interface{}{
-				"project":   "my-project",
-				"location":  "us-central1",
-				"secret_id": "my-secret",
-				"cloud_sql_single_user_credentials": []interface{}{
-					map[string]interface{}{
-						"instance_id":         "other-instance",
-						"username":            "my-user",
-						"password":            "initial-password",
-						"password_wo_version": "",
-					},
-				},
-			},
+			after: copyDiffMap(baseState, map[string]interface{}{
+				"cloud_sql_single_user_credentials.0.instance_id": "other-instance",
+			}),
 			wantError: true,
 		},
 		{
 			name:   "modify username on same secret",
 			id:     resourceId,
 			before: baseState,
-			after: map[string]interface{}{
-				"project":   "my-project",
-				"location":  "us-central1",
-				"secret_id": "my-secret",
-				"cloud_sql_single_user_credentials": []interface{}{
-					map[string]interface{}{
-						"instance_id":         "my-instance",
-						"username":            "other-user",
-						"password":            "initial-password",
-						"password_wo_version": "",
-					},
-				},
-			},
+			after: copyDiffMap(baseState, map[string]interface{}{
+				"cloud_sql_single_user_credentials.0.username": "other-user",
+			}),
 			wantError: true,
 		},
 		{
 			name:   "modify password on same secret",
 			id:     resourceId,
 			before: baseState,
-			after: map[string]interface{}{
-				"project":   "my-project",
-				"location":  "us-central1",
-				"secret_id": "my-secret",
-				"cloud_sql_single_user_credentials": []interface{}{
-					map[string]interface{}{
-						"instance_id":         "my-instance",
-						"username":            "my-user",
-						"password":            "rotated-password",
-						"password_wo_version": "",
-					},
-				},
-			},
+			after: copyDiffMap(baseState, map[string]interface{}{
+				"cloud_sql_single_user_credentials.0.password": "rotated-password",
+			}),
 			wantError: true,
 		},
 		{
-			name: "modify password_wo_version on same secret",
-			id:   resourceId,
-			before: map[string]interface{}{
-				"project":   "my-project",
-				"location":  "us-central1",
-				"secret_id": "my-secret",
-				"cloud_sql_single_user_credentials": []interface{}{
-					map[string]interface{}{
-						"instance_id":         "my-instance",
-						"username":            "my-user",
-						"password_wo_version": "1",
-					},
-				},
-			},
-			after: map[string]interface{}{
-				"project":   "my-project",
-				"location":  "us-central1",
-				"secret_id": "my-secret",
-				"cloud_sql_single_user_credentials": []interface{}{
-					map[string]interface{}{
-						"instance_id":         "my-instance",
-						"username":            "my-user",
-						"password_wo_version": "2",
-					},
-				},
-			},
+			name:   "modify password_wo_version on same secret",
+			id:     resourceId,
+			before: writeOnlyBefore,
+			after: copyDiffMap(writeOnlyBefore, map[string]interface{}{
+				"cloud_sql_single_user_credentials.0.password_wo_version": "2",
+			}),
 			wantError: true,
 		},
 		{
 			name:   "modify credentials alongside new secret_id",
 			id:     resourceId,
 			before: baseState,
-			after: map[string]interface{}{
-				"project":   "my-project",
-				"location":  "us-central1",
+			after: copyDiffMap(baseState, map[string]interface{}{
 				"secret_id": "my-new-secret",
-				"cloud_sql_single_user_credentials": []interface{}{
-					map[string]interface{}{
-						"instance_id":         "other-instance",
-						"username":            "other-user",
-						"password":            "new-password",
-						"password_wo_version": "",
-					},
-				},
-			},
+				"cloud_sql_single_user_credentials.0.instance_id": "other-instance",
+				"cloud_sql_single_user_credentials.0.username":    "other-user",
+				"cloud_sql_single_user_credentials.0.password":    "new-password",
+			}),
 			wantError: false,
 		},
 		{
 			name:   "modify credentials alongside new location",
 			id:     resourceId,
 			before: baseState,
-			after: map[string]interface{}{
-				"project":   "my-project",
-				"location":  "us-east1",
-				"secret_id": "my-secret",
-				"cloud_sql_single_user_credentials": []interface{}{
-					map[string]interface{}{
-						"instance_id":         "other-instance",
-						"username":            "other-user",
-						"password":            "new-password",
-						"password_wo_version": "",
-					},
-				},
-			},
+			after: copyDiffMap(baseState, map[string]interface{}{
+				"location": "us-east1",
+				"cloud_sql_single_user_credentials.0.instance_id": "other-instance",
+				"cloud_sql_single_user_credentials.0.username":    "other-user",
+				"cloud_sql_single_user_credentials.0.password":    "new-password",
+			}),
 			wantError: false,
 		},
 		{
 			name:   "modify credentials alongside new project",
 			id:     resourceId,
 			before: baseState,
-			after: map[string]interface{}{
-				"project":   "other-project",
-				"location":  "us-central1",
-				"secret_id": "my-secret",
-				"cloud_sql_single_user_credentials": []interface{}{
-					map[string]interface{}{
-						"instance_id":         "other-instance",
-						"username":            "other-user",
-						"password":            "new-password",
-						"password_wo_version": "",
-					},
-				},
-			},
+			after: copyDiffMap(baseState, map[string]interface{}{
+				"project": "other-project",
+				"cloud_sql_single_user_credentials.0.instance_id": "other-instance",
+				"cloud_sql_single_user_credentials.0.username":    "other-user",
+				"cloud_sql_single_user_credentials.0.password":    "new-password",
+			}),
 			wantError: false,
 		},
 	}
@@ -260,6 +223,20 @@ func TestSecretManagerRegionalSecretManagedRotationSchemaDiff(t *testing.T) {
 			"cloud_sql_single_user_credentials.0.instance_id": "my-instance",
 			"cloud_sql_single_user_credentials.0.username":    "my-user",
 			"cloud_sql_single_user_credentials.0.password":    "initial-password",
+		},
+	}
+
+	existingWriteOnlyState := &terraform.InstanceState{
+		ID: "projects/my-project/locations/us-central1/secrets/my-secret",
+		Attributes: map[string]string{
+			"id":                                  "projects/my-project/locations/us-central1/secrets/my-secret",
+			"project":                             "my-project",
+			"location":                            "us-central1",
+			"secret_id":                           "my-secret",
+			"cloud_sql_single_user_credentials.#": "1",
+			"cloud_sql_single_user_credentials.0.instance_id":         "my-instance",
+			"cloud_sql_single_user_credentials.0.username":            "my-user",
+			"cloud_sql_single_user_credentials.0.password_wo_version": "1",
 		},
 	}
 
@@ -316,6 +293,43 @@ func TestSecretManagerRegionalSecretManagedRotationSchemaDiff(t *testing.T) {
 			},
 			wantError:       false,
 			wantRequiresNew: false,
+		},
+		{
+			name:  "no-op plan on existing write-only resource",
+			state: existingWriteOnlyState,
+			config: map[string]interface{}{
+				"project":   "my-project",
+				"location":  "us-central1",
+				"secret_id": "my-secret",
+				"cloud_sql_single_user_credentials": []interface{}{
+					map[string]interface{}{
+						"instance_id":         "my-instance",
+						"username":            "my-user",
+						"password_wo":         "initial-password",
+						"password_wo_version": "1",
+					},
+				},
+			},
+			wantError:       false,
+			wantRequiresNew: false,
+		},
+		{
+			name:  "bumping password_wo_version on same secret errors at plan time",
+			state: existingWriteOnlyState,
+			config: map[string]interface{}{
+				"project":   "my-project",
+				"location":  "us-central1",
+				"secret_id": "my-secret",
+				"cloud_sql_single_user_credentials": []interface{}{
+					map[string]interface{}{
+						"instance_id":         "my-instance",
+						"username":            "my-user",
+						"password_wo":         "rotated-password",
+						"password_wo_version": "2",
+					},
+				},
+			},
+			wantError: true,
 		},
 		{
 			name:  "editing username on same secret errors at plan time",
