@@ -930,6 +930,18 @@ func ResourceComputeInstance() *schema.Resource {
 							Description: `The prefix length of the primary internal IPv6 range.`,
 						},
 
+						"internal_nic_load_balancing_ipv6_address": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `This field specifies the internal IPv6 network address assigned to the CX9 Network Interface Card, which facilitates the routing of traffic between NICs. For any single CX9 Network Interface Card, the identical internalNicLoadBalancingIpv6Address is assigned across all four associated ports.`,
+						},
+
+						"internal_nic_load_balancing_ipv6_prefix_length": {
+							Type:        schema.TypeInt,
+							Computed:    true,
+							Description: `The prefix length of the internal IPv6 NIC load balancing prefix.`,
+						},
+
 						"ipv6_address": {
 							Type:        schema.TypeString,
 							Optional:    true,
