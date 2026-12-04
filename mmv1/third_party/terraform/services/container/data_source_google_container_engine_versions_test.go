@@ -3,7 +3,10 @@ package container_test
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -14,6 +17,21 @@ import (
 
 func TestAccContainerEngineVersions_basic(t *testing.T) {
 	t.Parallel()
+
+	var sawServerConfig atomic.Bool
+	acctest.WatchRequests(t, func(req *http.Request) {
+		if req != nil && req.URL != nil && strings.HasSuffix(req.URL.Path, "/serverConfig") {
+			sawServerConfig.Store(true)
+			if got := req.URL.Query().Get("fields"); got == "" {
+				t.Errorf("expected GetServerConfig request to set fields query param, got URL %s", req.URL)
+			}
+		}
+	})
+	t.Cleanup(func() {
+		if !t.Failed() && !t.Skipped() && !sawServerConfig.Load() {
+			t.Errorf("expected at least 1 GetServerConfig request, observed 0")
+		}
+	})
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
