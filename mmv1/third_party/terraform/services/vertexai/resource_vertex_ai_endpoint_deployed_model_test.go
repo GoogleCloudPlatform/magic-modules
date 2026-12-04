@@ -156,7 +156,20 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 				// Deletion never changes the endpoint's traffic split, so clear it
 				// before the deployment is destroyed.
 				Config: testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(context(1, 1, 1, 60, false, strconv.Quote("{}"))),
-				Check:  resource.TestCheckResourceAttr("google_vertex_ai_endpoint.endpoint", "traffic_split", "{}"),
+				Check:  resource.TestCheckResourceAttr("google_vertex_ai_endpoint.endpoint", "traffic_split", ""),
+				// The API omits an empty split. Remove "{}" in the next step, as
+				// documented by the endpoint resource, to restore an empty plan.
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_vertex_ai_endpoint.endpoint", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionNoop),
+					},
+				},
+			},
+			{
+				Config: testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(context(1, 1, 1, 60, false, nil)),
+				Check:  resource.TestCheckResourceAttr("google_vertex_ai_endpoint.endpoint", "traffic_split", ""),
 			},
 		},
 	})
@@ -236,7 +249,20 @@ func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
 			{
 				// Clear the split so the remaining deployment can be destroyed.
 				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(false, strconv.Quote("{}"))),
-				Check:  resource.TestCheckResourceAttr(endpointName, "traffic_split", "{}"),
+				Check:  resource.TestCheckResourceAttr(endpointName, "traffic_split", ""),
+				// The API omits an empty split. Remove "{}" in the next step, as
+				// documented by the endpoint resource, to restore an empty plan.
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(endpointName, plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction(modelA, plancheck.ResourceActionNoop),
+					},
+				},
+			},
+			{
+				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(false, nil)),
+				Check:  resource.TestCheckResourceAttr(endpointName, "traffic_split", ""),
 			},
 		},
 	})
