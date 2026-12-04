@@ -107,52 +107,52 @@ properties:
         description: Optional. The prefix that should be prepended to all table names.
       - name: builtinAssertionNamePrefix
         type: String
-        description: Optional. The prefix to prepend to built-in assertion names.
+        description: The prefix to prepend to built-in assertion names.
       - name: defaultNotebookRuntimeOptions
         type: NestedObject
-        description: Optional. The default notebook runtime options.
+        description: The default notebook runtime options.
         properties:
           - name: gcsOutputBucket
             type: String
             description: |-
-              Optional. The Google Cloud Storage location to upload the result to.
+              The Google Cloud Storage location to upload the result to.
               Format: `gs://bucket-name`.
           - name: aiPlatformNotebookRuntimeTemplate
             type: String
             description: |-
-              Optional. The resource name of the [Colab runtime template](https://cloud.google.com/colab/docs/runtimes),
+              The resource name of the [Colab runtime template](https://cloud.google.com/colab/docs/runtimes),
               from which a runtime is created for notebook executions. If not specified,
               a runtime is created with Colab's default specifications.
           - name: gcsRepositorySnapshotDestination
             type: NestedObject
             description: |-
-              Optional. The Google Cloud Storage destination to upload the snapshot to.
+              The Google Cloud Storage destination to upload the snapshot to.
               For empty URI it defaults to the provided `gcs_output_bucket`.
               Format: `gs://bucket-name/path/`.
             properties:
               - name: repositorySnapshotUri
                 type: String
                 description: |-
-                  Optional. The Google Cloud Storage destination to upload the repository snapshot to.
+                  The Google Cloud Storage destination to upload the repository snapshot to.
                   Format: `gs://bucket-name/path/`.
       - name: pipelineConfig
         type: NestedObject
         description: |-
-          Optional. The pipeline options which defines the pipeline type and path within the
+          The pipeline options which defines the pipeline type and path within the
           Git repository.
         properties:
           - name: pipelineType
             type: String
             required: true
             description: |-
-              Required. The type of the pipeline.
+              The type of the pipeline.
               Possible values: `DATAFORM`, `SQL`, `NOTEBOOK`.
               See https://cloud.google.com/dataform/reference/rest/v1/projects.locations.repositories.releaseConfigs#PipelineType for allowed values.
           - name: path
             type: String
             required: true
             description: |-
-              Required. The relative path within the Git repository where the pipeline is defined.
+              The relative path within the Git repository where the pipeline is defined.
               For example, for a Dataform pipeline, it is a path to the folder where
               `workflow_settings.yaml` or `dataform.json` is located.
   - name: recentScheduledReleaseRecords
@@ -186,7 +186,7 @@ properties:
   - name: releaseCompilationResult
     type: String
     description: |-
-      Optional. The name of the currently released compilation result for this release
+      The name of the currently released compilation result for this release
       config. This value is updated when a compilation result is automatically
       created from this release config (using cronSchedule), or when this
       resource is updated by API call (perhaps to roll back to an earlier
