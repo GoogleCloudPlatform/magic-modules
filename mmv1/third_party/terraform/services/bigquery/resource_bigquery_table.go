@@ -2194,12 +2194,6 @@ func resourceBigQueryTableCreate(d *schema.ResourceData, meta interface{}) error
 }
 
 func resourceBigQueryTableRead(d *schema.ResourceData, meta interface{}) error {
-	return bigQueryTableRead(d, meta, false)
-}
-
-// bigQueryTableRead reads a table into d. isDataSource is true when reading for
-// the google_bigquery_table data source.
-func bigQueryTableRead(d *schema.ResourceData, meta interface{}, isDataSource bool) error {
 	config := meta.(*transport_tpg.Config)
 	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
 	if err != nil {
@@ -2478,14 +2472,7 @@ func bigQueryTableRead(d *schema.ResourceData, meta interface{}, isDataSource bo
 		}
 	}
 
-	// For BigLake managed tables, BigQuery reports Iceberg metadata export details
-	// (such as metadata_location) in externalCatalogTableOptions. These can't be
-	// configured alongside biglake_configuration, so keep them out of the resource
-	// unless they're already in state, to avoid a diff. The data source still
-	// reports them.
-	_, isBigLakeTable := rawRes["biglakeConfiguration"].(map[string]interface{})
-	_, ectoInState := d.GetOk("external_catalog_table_options")
-	if ectoRaw, ok := rawRes["externalCatalogTableOptions"].(map[string]interface{}); ok && (isDataSource || !isBigLakeTable || ectoInState) {
+	if ectoRaw, ok := rawRes["externalCatalogTableOptions"].(map[string]interface{}); ok {
 		externalCatalogTableOptions := flattenExternalCatalogTableOptions(ectoRaw)
 
 		if err := d.Set("external_catalog_table_options", externalCatalogTableOptions); err != nil {

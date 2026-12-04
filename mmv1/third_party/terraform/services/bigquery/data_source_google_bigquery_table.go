@@ -35,7 +35,7 @@ func dataSourceBigQueryTableRead(d *schema.ResourceData, meta interface{}) error
 	id := fmt.Sprintf("projects/%s/datasets/%s/tables/%s", project, datasetID, tableID)
 	d.SetId(id)
 
-	err = bigQueryTableRead(d, meta, true)
+	err = resourceBigQueryTableRead(d, meta)
 	if err != nil {
 		return fmt.Errorf("Error retrieving table: %s", err)
 	}
