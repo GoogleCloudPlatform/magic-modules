@@ -3,15 +3,17 @@ package cloudrunv2_test
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/cloudrunv2"
+	"github.com/hashicorp/terraform-provider-google/google/services/cloudrunv2"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	"github.com/hashicorp/terraform-provider-google/google/services/tags"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/vpcaccess"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
 func TestAccCloudRunV2Job_cloudrunv2JobFullUpdate(t *testing.T) {
@@ -969,6 +971,71 @@ func TestAccCloudRunV2Job_cloudrunv2JobWithStartExecutionTokenUpdate(t *testing.
 			},
 		},
 	})
+}
+
+func TestAccCloudRunV2Job_cloudrunv2JobStartExecutionTokenAfterOutOfBandRun(t *testing.T) {
+	t.Parallel()
+
+	jobName := fmt.Sprintf("tf-test-cloudrun-job%s", acctest.RandString(t, 10))
+	context := map[string]interface{}{
+		"job_name": jobName,
+		"token":    "token1",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudRunV2JobDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCloudRunV2Job_cloudrunv2JobWithStartExecutionToken(context),
+			},
+			{
+				PreConfig: testAccCloudRunV2JobRunOutOfBand(t, jobName),
+				Config:    testAccCloudRunV2Job_cloudrunv2JobWithStartExecutionToken(context),
+				PlanOnly:  true,
+			},
+		},
+	})
+}
+
+func testAccCloudRunV2JobRunOutOfBand(t *testing.T, jobName string) func() {
+	return func() {
+		config := acctest.GoogleProviderConfig(t)
+		project := envvar.GetTestProjectFromEnv()
+		url := fmt.Sprintf("%sprojects/%s/locations/us-central1/jobs/%s", transport_tpg.BaseUrl(cloudrunv2.Product, config), project, jobName)
+
+		op, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "POST",
+			Project:   project,
+			RawURL:    url + ":run",
+			UserAgent: config.UserAgent,
+		})
+		if err != nil {
+			t.Errorf("Error running job %s out of band: %s", jobName, err)
+			return
+		}
+		if err := cloudrunv2.CloudRunV2OperationWaitTime(config, op, project, "Running Job", config.UserAgent, 10*time.Minute); err != nil {
+			t.Errorf("Error waiting for out of band run of job %s: %s", jobName, err)
+			return
+		}
+
+		job, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "GET",
+			Project:   project,
+			RawURL:    url,
+			UserAgent: config.UserAgent,
+		})
+		if err != nil {
+			t.Errorf("Error reading job %s: %s", jobName, err)
+			return
+		}
+		if token, ok := job["startExecutionToken"]; ok && token != "" {
+			t.Errorf("Expected the API to clear startExecutionToken on job %s after an out of band run, got %q", jobName, token)
+		}
+	}
 }
 
 func testAccCloudRunV2Job_cloudrunv2JobWithStartExecutionToken(context map[string]interface{}) string {
