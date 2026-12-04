@@ -153,6 +153,16 @@ parameters:
     required: true
     immutable: true
 properties:
+  - name: 'createTime'
+    type: Time
+    description: |
+      The timestamp when the resource was created.
+    output: true
+  - name: 'updateTime'
+    type: Time
+    description: |
+      The timestamp when the resource was updated.
+    output: true
   - name: 'description'
     type: String
     description: |
