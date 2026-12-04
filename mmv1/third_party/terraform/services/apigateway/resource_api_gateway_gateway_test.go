@@ -1,8 +1,8 @@
 package apigateway_test
-{{- if ne $.TargetVersionName "ga" }}
 
 import (
 	"testing"
+
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/apigateway"
 
@@ -24,7 +24,7 @@ func TestAccApiGatewayGateway_apigatewayGatewayBasicExampleUpdated(t *testing.T)
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckApiGatewayGatewayDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -45,12 +45,10 @@ func TestAccApiGatewayGateway_apigatewayGatewayBasicExampleUpdated(t *testing.T)
 func testAccApiGatewayGateway_apigatewayGatewayBasicExampleUpdated(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_api_gateway_api" "api_gw" {
-  provider = google-beta
   api_id = "%{api_id}"
 }
 
 resource "google_api_gateway_api_config" "api_gw" {
-  provider = google-beta
   api = google_api_gateway_api.api_gw.api_id
   api_config_id = "%{config_id}"
 
@@ -66,7 +64,6 @@ resource "google_api_gateway_api_config" "api_gw" {
 }
 
 resource "google_api_gateway_gateway" "api_gw" {
-  provider = google-beta
   api_config = google_api_gateway_api_config.api_gw.id
   gateway_id = "%{gateway_id}"
   display_name = "MM Dev API Gateway"
@@ -76,4 +73,3 @@ resource "google_api_gateway_gateway" "api_gw" {
 }
 `, context)
 }
-{{- end }}

@@ -1,8 +1,8 @@
 package apigateway_test
-{{- if ne $.TargetVersionName "ga" }}
 
 import (
 	"testing"
+
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/apigateway"
 
@@ -22,7 +22,7 @@ func TestAccApiGatewayApiConfig_apigatewayApiConfigBasicExampleUpdated(t *testin
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckApiGatewayApiConfigDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -46,7 +46,7 @@ func TestAccApiGatewayApiConfig_generatedPrefix(t *testing.T) {
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckApiGatewayApiConfigDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -59,12 +59,10 @@ func TestAccApiGatewayApiConfig_generatedPrefix(t *testing.T) {
 func testAccApiGatewayApiConfig_apigatewayApiConfigBasicExampleUpdated(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_api_gateway_api" "api_cfg" {
-  provider = google-beta
   api_id = "%{api_id}"
 }
 
 resource "google_api_gateway_api_config" "api_cfg" {
-  provider = google-beta
   api = google_api_gateway_api.api_cfg.api_id
   api_config_id = "%{config_id}"
   display_name = "MM Dev API Config"
@@ -85,12 +83,10 @@ resource "google_api_gateway_api_config" "api_cfg" {
 func testAccApiGatewayApiConfig_generatedPrefix(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_api_gateway_api" "api_cfg" {
-  provider = google-beta
   api_id = "tf-test-api-cfg%{random_suffix}"
 }
 
 resource "google_api_gateway_api_config" "api_cfg" {
-  provider = google-beta
   api = google_api_gateway_api.api_cfg.api_id
   api_config_id_prefix = "tf-test-"
   display_name = "MM Dev API Config"
@@ -107,5 +103,3 @@ resource "google_api_gateway_api_config" "api_cfg" {
 }
 `, context)
 }
-
-{{ end }}
