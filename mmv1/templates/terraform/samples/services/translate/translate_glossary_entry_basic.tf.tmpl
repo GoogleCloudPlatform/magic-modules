@@ -1,0 +1,15 @@
+resource "google_translate_glossary_entry" "{{$.PrimaryResourceId}}" {
+  location = "us-central1"
+  glossary = "{{index $.Vars "glossary"}}"
+
+  terms_pair {
+    source_term {
+      language_code = "en"
+      text          = "good morning{{index $.Vars "suffix"}}"
+    }
+    target_term {
+      language_code = "es"
+      text          = "buenos dias"
+    }
+  }
+}
