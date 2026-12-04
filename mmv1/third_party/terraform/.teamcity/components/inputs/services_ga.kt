@@ -516,6 +516,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Gkeonprem",
         "path" to "./google/services/gkeonprem"
     ),
+    "groupssettings" to mapOf(
+        "name" to "groupssettings",
+        "displayName" to "Groupssettings",
+        "path" to "./google/services/groupssettings"
+    ),
     "healthcare" to mapOf(
         "name" to "healthcare",
         "displayName" to "Healthcare",
