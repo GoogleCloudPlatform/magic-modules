@@ -1,0 +1,12 @@
+resource "google_discovery_engine_acl_config" "basic" {
+  location = "us"
+  idp_config {
+    idp_type = "GSUITE"
+  }
+}
+
+resource "google_discovery_engine_identity_mapping_store" "{{$.PrimaryResourceId}}" {
+  location                  = google_discovery_engine_acl_config.basic.location
+  identity_mapping_store_id = "{{index $.ResourceIdVars "identity_mapping_store_id"}}"
+  kms_key_name              = "{{index $.ResourceIdVars "kms_key_name"}}"
+}

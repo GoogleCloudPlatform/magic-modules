@@ -1,0 +1,19 @@
+if v, ok := d.GetOk("cmek_config_name"); ok {
+	url, err = transport_tpg.AddQueryParams(url, map[string]string{"cmekConfigName": v.(string)})
+	if err != nil {
+		return err
+	}
+}
+if v, ok := d.GetOk("disable_cmek"); ok && v.(bool) {
+	url, err = transport_tpg.AddQueryParams(url, map[string]string{"disableCmek": "true"})
+	if err != nil {
+		return err
+	}
+}
+// The Discovery Engine API rejects an empty JSON body ({}) on CreateIdentityMappingStore
+// because REST-to-proto transcoding omits empty submessages, failing the required
+// identityMappingStore validation check. Populating name ensures the body is non-empty;
+// the server overwrites name with the canonical project-number resource name.
+if len(obj) == 0 {
+	obj["name"] = fmt.Sprintf("projects/%s/locations/%s/identityMappingStores/%s", project, d.Get("location").(string), d.Get("identity_mapping_store_id").(string))
+}

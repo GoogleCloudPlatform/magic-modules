@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	"github.com/hashicorp/terraform-provider-google/google/services/discoveryengine"
 	"github.com/hashicorp/terraform-provider-google/google/services/kms"
@@ -29,28 +30,84 @@ var bootstrapDiscoveryEngineCmekMu sync.Mutex
 // backend and prevents deleting a connected CmekConfig immediately during test teardown.
 func BootstrapDiscoveryEngineCmekKey(t *testing.T, location, keyShortName, cmekConfigID string) string {
 	t.Helper()
+	kmsKeyName, _ := bootstrapDiscoveryEngineCmek(t, location, keyShortName, cmekConfigID)
+	return kmsKeyName
+}
+
+// BootstrapDiscoveryEngineCmekConfig ensures a shared KMS key and ACTIVE non-default
+// Discovery Engine CmekConfig exist in `location`, and returns the CmekConfig resource name
+// normalized to use the test project ID so VCR recording and replay match.
+func BootstrapDiscoveryEngineCmekConfig(t *testing.T, location, keyShortName, cmekConfigID string) string {
+	t.Helper()
+	_, cmekConfigName := bootstrapDiscoveryEngineCmek(t, location, keyShortName, cmekConfigID)
+	return cmekConfigName
+}
+
+func normalizeDiscoveryEngineCmekConfigName(name, projectID, fallback string) string {
+	if name == "" {
+		return fallback
+	}
+	parts := strings.Split(name, "/")
+	if len(parts) >= 2 && parts[0] == "projects" {
+		parts[1] = projectID
+		return strings.Join(parts, "/")
+	}
+	return name
+}
+
+func bootstrapDiscoveryEngineCmek(t *testing.T, location, keyShortName, cmekConfigID string) (string, string) {
+	t.Helper()
 
 	kmsKey := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", location, keyShortName)
 	kmsKeyName := kmsKey.CryptoKey.Name
+	projectID := envvar.GetTestProjectFromEnv()
+	defaultCmekConfigName := fmt.Sprintf("projects/%s/locations/%s/cmekConfigs/%s", projectID, location, cmekConfigID)
 
 	if os.Getenv("VCR_PATH") != "" && os.Getenv("VCR_MODE") == "REPLAYING" {
-		return kmsKeyName
+		return kmsKeyName, defaultCmekConfigName
 	}
 
 	config := transport_tpg.BootstrapConfig(t)
 	if config == nil {
-		return ""
+		return "", ""
 	}
 
 	bootstrapDiscoveryEngineCmekMu.Lock()
 	defer bootstrapDiscoveryEngineCmekMu.Unlock()
 
-	projectID := envvar.GetTestProjectFromEnv()
 	baseURL := strings.ReplaceAll(transport_tpg.BaseUrl(discoveryengine.Product, config), "{{location}}", location)
 	listURL := fmt.Sprintf("%sprojects/%s/locations/%s/cmekConfigs", baseURL, projectID, location)
 	cmekURL := fmt.Sprintf("%s/%s", listURL, cmekConfigID)
 
-	// Check if any existing CmekConfig in this location already protects kmsKeyName.
+	// Check the deterministic target cmekConfigID first so record and replay
+	// consistently use defaultCmekConfigName (project-ID format) instead of a
+	// project-number name or an unrelated CmekConfig ID returned by List.
+	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   projectID,
+		RawURL:    cmekURL,
+		UserAgent: config.UserAgent,
+		Timeout:   5 * time.Minute,
+	})
+	if err == nil {
+		state, _ := res["state"].(string)
+		switch state {
+		case "ACTIVE":
+			return kmsKeyName, defaultCmekConfigName
+		case "CREATING":
+			waitForDiscoveryEngineCmekConfigActive(t, config, projectID, cmekURL)
+			return kmsKeyName, defaultCmekConfigName
+		case "UNUSABLE", "DELETED":
+			log.Printf("[DEBUG] DiscoveryEngine CmekConfig %q is in state %q; re-provisioning", cmekURL, state)
+		default:
+			t.Fatalf("Bootstrapped DiscoveryEngine CmekConfig %q is in unexpected state %q", cmekURL, state)
+		}
+	} else if !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+		t.Fatalf("Error reading DiscoveryEngine CmekConfig %q: %s", cmekURL, err)
+	}
+
+	// Fall back to checking if any existing CmekConfig in this location already protects kmsKeyName.
 	if listRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 		Config:    config,
 		Method:    "GET",
@@ -67,44 +124,18 @@ func BootstrapDiscoveryEngineCmekKey(t *testing.T, location, keyShortName, cmekC
 				}
 				if cfg["kmsKey"] == kmsKeyName {
 					state, _ := cfg["state"].(string)
+					rawName, _ := cfg["name"].(string)
+					normalizedName := normalizeDiscoveryEngineCmekConfigName(rawName, projectID, defaultCmekConfigName)
 					if state == "ACTIVE" {
-						return kmsKeyName
+						return kmsKeyName, normalizedName
 					}
-					if state == "CREATING" {
-						if name, ok := cfg["name"].(string); ok && name != "" {
-							waitForDiscoveryEngineCmekConfigActive(t, config, projectID, fmt.Sprintf("%s%s", baseURL, name))
-							return kmsKeyName
-						}
+					if state == "CREATING" && rawName != "" {
+						waitForDiscoveryEngineCmekConfigActive(t, config, projectID, fmt.Sprintf("%s%s", baseURL, rawName))
+						return kmsKeyName, normalizedName
 					}
 				}
 			}
 		}
-	}
-
-	// Check the target cmekConfigID directly.
-	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   projectID,
-		RawURL:    cmekURL,
-		UserAgent: config.UserAgent,
-		Timeout:   5 * time.Minute,
-	})
-	if err == nil {
-		state, _ := res["state"].(string)
-		switch state {
-		case "ACTIVE":
-			return kmsKeyName
-		case "CREATING":
-			waitForDiscoveryEngineCmekConfigActive(t, config, projectID, cmekURL)
-			return kmsKeyName
-		case "UNUSABLE", "DELETED":
-			log.Printf("[DEBUG] DiscoveryEngine CmekConfig %q is in state %q; re-provisioning", cmekURL, state)
-		default:
-			t.Fatalf("Bootstrapped DiscoveryEngine CmekConfig %q is in unexpected state %q", cmekURL, state)
-		}
-	} else if !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
-		t.Fatalf("Error reading DiscoveryEngine CmekConfig %q: %s", cmekURL, err)
 	}
 
 	rmService := rmClient.NewClient(config, config.UserAgent)
@@ -150,7 +181,7 @@ func BootstrapDiscoveryEngineCmekKey(t *testing.T, location, keyShortName, cmekC
 		}
 		if time.Now().Before(deadline) && (transport_tpg.IsGoogleApiErrorWithCode(err, 400) || transport_tpg.IsGoogleApiErrorWithCode(err, 403)) {
 			log.Printf("[DEBUG] Retrying CmekConfig %q creation while KMS IAM propagates: %v", cmekConfigID, err)
-			time.Sleep(15 * time.Second)
+			acctest.Sleep(15 * time.Second)
 			continue
 		}
 		t.Fatalf("Error creating DiscoveryEngine CmekConfig %q: %s", cmekURL, err)
@@ -164,7 +195,7 @@ func BootstrapDiscoveryEngineCmekKey(t *testing.T, location, keyShortName, cmekC
 	}
 
 	waitForDiscoveryEngineCmekConfigActive(t, config, projectID, cmekURL)
-	return kmsKeyName
+	return kmsKeyName, defaultCmekConfigName
 }
 
 func waitForDiscoveryEngineCmekConfigActive(t *testing.T, config *transport_tpg.Config, projectID, cmekURL string) {
@@ -245,5 +276,56 @@ func ensureCryptoKeyEncrypterDecrypter(t *testing.T, config *transport_tpg.Confi
 			continue
 		}
 		t.Fatalf("Error setting IAM policy on KMS key %q: %s", kmsKeyName, err)
+	}
+}
+
+func TestNormalizeDiscoveryEngineCmekConfigName(t *testing.T) {
+	t.Parallel()
+	const fallback = "projects/test-project/locations/us/cmekConfigs/default-id"
+	for _, tc := range []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{
+			name:  "project number rewritten to project ID",
+			input: "projects/123456789012/locations/us/cmekConfigs/my-cmek",
+			want:  "projects/test-project/locations/us/cmekConfigs/my-cmek",
+		},
+		{
+			name:  "project ID unchanged",
+			input: "projects/test-project/locations/us/cmekConfigs/my-cmek",
+			want:  "projects/test-project/locations/us/cmekConfigs/my-cmek",
+		},
+		{
+			name:  "singleton cmekConfig rewritten",
+			input: "projects/123456789012/locations/us/cmekConfig",
+			want:  "projects/test-project/locations/us/cmekConfig",
+		},
+		{
+			name:  "empty uses fallback",
+			input: "",
+			want:  fallback,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := normalizeDiscoveryEngineCmekConfigName(tc.input, "test-project", fallback); got != tc.want {
+				t.Errorf("normalizeDiscoveryEngineCmekConfigName(%q) = %q, want %q", tc.input, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestBootstrapDiscoveryEngineCmekConfigReplay(t *testing.T) {
+	t.Setenv("VCR_PATH", t.TempDir())
+	t.Setenv("VCR_MODE", "REPLAYING")
+	t.Setenv("GOOGLE_PROJECT", "test-project")
+	t.Setenv("TF_ACC", "1")
+	t.Setenv("GOOGLE_CREDENTIALS", "invalid credentials")
+
+	got := BootstrapDiscoveryEngineCmekConfig(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-discoveryengine-datastore-cmek")
+	want := "projects/test-project/locations/us/cmekConfigs/tf-bootstrap-discoveryengine-datastore-cmek"
+	if got != want {
+		t.Errorf("BootstrapDiscoveryEngineCmekConfig() = %q, want %q", got, want)
 	}
 }
