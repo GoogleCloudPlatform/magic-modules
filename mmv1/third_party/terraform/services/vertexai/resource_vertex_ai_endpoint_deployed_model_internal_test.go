@@ -1,12 +1,15 @@
 package vertexai
 
 import (
+	"context"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
@@ -186,6 +189,108 @@ func TestVertexAIEndpointDeployedModelDecoderKeepsModelAlias(t *testing.T) {
 			}
 			if got := res["model"]; got != tt.want {
 				t.Errorf("model = %v, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestVertexAIEndpointDeployedModelResourceModeDiff(t *testing.T) {
+	r := &schema.Resource{
+		Schema:        ResourceVertexAIEndpointDeployedModel().Schema,
+		CustomizeDiff: resourceVertexAIEndpointDeployedModelResourceModeDiff,
+	}
+	config := func(mode string, replicas int) map[string]interface{} {
+		raw := map[string]interface{}{
+			"endpoint":          "projects/test-project/locations/us-central1/endpoints/123",
+			"deployed_model_id": "456",
+			"model":             "projects/test-project/locations/us-central1/models/example",
+		}
+		if mode == "automatic_resources" {
+			raw[mode] = []interface{}{map[string]interface{}{
+				"min_replica_count": replicas,
+				"max_replica_count": replicas,
+			}}
+		} else {
+			raw[mode] = []interface{}{map[string]interface{}{
+				"machine_spec":      []interface{}{map[string]interface{}{"machine_type": "n1-standard-2"}},
+				"min_replica_count": replicas,
+			}}
+		}
+		return raw
+	}
+	for _, tt := range []struct {
+		name, oldMode, newMode string
+		wantReplacement        bool
+	}{
+		{"replica counts update in place", "automatic_resources", "automatic_resources", false},
+		{"switch to dedicated resources", "automatic_resources", "dedicated_resources", true},
+		{"switch to automatic resources", "dedicated_resources", "automatic_resources", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d := schema.TestResourceDataRaw(t, r.Schema, config(tt.oldMode, 1))
+			d.SetId("projects/test-project/locations/us-central1/endpoints/123/deployedModels/456")
+			state := d.State()
+			diff, err := r.Diff(context.Background(), state, terraform.NewResourceConfigRaw(config(tt.newMode, 2)), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if diff == nil || diff.Empty() {
+				t.Fatal("expected a resource change")
+			}
+			if got := diff.RequiresNew(); got != tt.wantReplacement {
+				t.Errorf("RequiresNew = %v, want %v", got, tt.wantReplacement)
+			}
+		})
+	}
+}
+
+func TestVertexAIEndpointDeployedModelAutomaticResourcesUpdateEncoder(t *testing.T) {
+	r := ResourceVertexAIEndpointDeployedModel()
+	for _, fields := range [][]string{
+		{"min_replica_count"},
+		{"max_replica_count"},
+		{"min_replica_count", "max_replica_count"},
+	} {
+		t.Run(strings.Join(fields, "_and_"), func(t *testing.T) {
+			state := &terraform.InstanceState{
+				ID: "projects/test-project/locations/us-central1/endpoints/123/deployedModels/456",
+				Attributes: map[string]string{
+					"deployed_model_id":                       "456",
+					"automatic_resources.#":                   "1",
+					"automatic_resources.0.min_replica_count": "1",
+					"automatic_resources.0.max_replica_count": "3",
+				},
+			}
+			diff := &terraform.InstanceDiff{Attributes: map[string]*terraform.ResourceAttrDiff{}}
+			wantResources := map[string]interface{}{}
+			var wantMask []string
+			for _, field := range fields {
+				path := "automatic_resources.0." + field
+				diff.Attributes[path] = &terraform.ResourceAttrDiff{Old: state.Attributes[path], New: "2"}
+				apiName := "minReplicaCount"
+				if field == "max_replica_count" {
+					apiName = "maxReplicaCount"
+				}
+				wantResources[apiName] = 2
+				wantMask = append(wantMask, "automaticResources."+apiName)
+			}
+			d, err := schema.InternalMap(r.Schema).Data(state, diff)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := resourceVertexAIEndpointDeployedModelUpdateEncoder(d, &transport_tpg.Config{}, map[string]interface{}{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]interface{}{
+				"deployedModel": map[string]interface{}{
+					"id":                 "456",
+					"automaticResources": wantResources,
+				},
+				"updateMask": strings.Join(wantMask, ","),
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("update request = %#v, want %#v", got, want)
 			}
 		})
 	}

@@ -1,6 +1,13 @@
 var vertexAIEndpointDeployedModelEndpointRegex = regexp.MustCompile(`^projects/[^/]+/locations/([^/]+)/endpoints/[^/]+$`)
 var vertexAIEndpointDeployedModelNumericProject = regexp.MustCompile(`^projects/[0-9]+/`)
 
+func resourceVertexAIEndpointDeployedModelResourceModeDiff(_ context.Context, diff *schema.ResourceDiff, meta interface{}) error {
+	if diff.Id() != "" && diff.NewValueKnown("automatic_resources") && diff.HasChange("automatic_resources.#") {
+		return diff.ForceNew("automatic_resources")
+	}
+	return nil
+}
+
 func vertexAIEndpointDeployedModelProjectDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
 	oldProject := vertexAIEndpointDeployedModelNumericProject.FindString(old)
 	newProject := vertexAIEndpointDeployedModelNumericProject.FindString(new)
