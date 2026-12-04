@@ -13,7 +13,7 @@ func vertexAIEndpointDeployedModelProjectDiffSuppress(k, old, new string, d *sch
 
 // The regional API host is derived from region, so it must be known before any
 // request is made.
-func setVertexAIEndpointDeployedModelRegion(d *schema.ResourceData) error {
+func setVertexAIEndpointDeployedModelRegion(d tpgresource.TerraformResourceData) error {
 	endpoint := d.Get("endpoint").(string)
 	m := vertexAIEndpointDeployedModelEndpointRegex.FindStringSubmatch(endpoint)
 	if m == nil {
