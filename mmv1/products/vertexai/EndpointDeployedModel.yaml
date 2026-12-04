@@ -36,8 +36,6 @@ description: |
 references:
   guides:
     Deploy a model to an endpoint: https://docs.cloud.google.com/gemini-enterprise-agent-platform/machine-learning/general/deployment
-    Update a deployed model: https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest/v1/projects.locations.endpoints/mutateDeployedModel
-    Undeploy a model: https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest/v1/projects.locations.endpoints/undeployModel
   api: https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest/v1/projects.locations.endpoints/deployModel
 base_url: '{{endpoint}}'
 self_link: '{{endpoint}}'
