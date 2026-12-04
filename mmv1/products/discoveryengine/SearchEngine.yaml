@@ -298,7 +298,6 @@ properties:
         description: |
           Session management policy that defines who will manage the session.
         enum_values:
-          - SESSION_MANAGEMENT_POLICY_UNSPECIFIED
           - NOT_MANAGED
           - VERTEX_AI_MANAGED
       - name: sessionTtl
