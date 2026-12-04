@@ -68,6 +68,8 @@ samples:
         role: 'roles/pubsub.subscriber'
     steps:
       - name: 'bigquerydatatransfer_config_schedule_options_v2'
+        ignore_read_extra:
+          - 'state'
         resource_id_vars:
           display_name: 'my-event-driven-config'
           dataset_id: 'my_dataset'
@@ -75,6 +77,8 @@ samples:
           topic_name: 'my-topic'
           subscription_name: 'my-subscription'
       - name: 'bigquerydatatransfer_config_schedule_options_v2_update'
+        ignore_read_extra:
+          - 'state'
         resource_id_vars:
           display_name: 'my-event-driven-config'
           dataset_id: 'my_dataset'
@@ -402,3 +406,62 @@ properties:
         sensitive: true
         required: true
         write_only: true
+  - name: 'updateTime'
+    type: Time
+    description: |
+      Data transfer modification time. Ignored by server on input.
+    output: true
+  - name: 'nextRunTime'
+    type: Time
+    description: |
+      Next time when data transfer will run.
+    output: true
+  - name: 'state'
+    type: String
+    description: |
+      State of the most recently updated transfer run.
+    output: true
+  - name: 'datasetRegion'
+    type: String
+    description: |
+      Region in which BigQuery dataset is located.
+    output: true
+  - name: 'ownerInfo'
+    type: NestedObject
+    description: |
+      Information about the user whose credentials are used to transfer data.
+      Populated only for `transferConfigs.get` requests. In case the user
+      information is not available, this field will not be populated.
+    output: true
+    properties:
+      - name: 'email'
+        type: String
+        description: |
+          E-mail address of the user.
+        output: true
+  - name: 'error'
+    type: NestedObject
+    description: |
+      Error code with detailed information about reason of the latest config failure.
+    output: true
+    properties:
+      - name: 'code'
+        type: Integer
+        description: |
+          The status code, which should be an enum value of google.rpc.Code.
+        output: true
+      - name: 'message'
+        type: String
+        description: |
+          A developer-facing error message, which should be in English. Any
+          user-facing error message should be localized and sent in the
+          google.rpc.Status.details field, or localized by the client.
+        output: true
+      - name: 'details'
+        type: Array
+        description: |
+          A list of messages that carry the error details. There is a common set of
+          message types for APIs to use.
+        output: true
+        item_type:
+          type: KeyValuePairs
