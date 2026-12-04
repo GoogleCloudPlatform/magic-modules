@@ -14,6 +14,16 @@ for _, field := range []struct {
 		updateMask = append(updateMask, "dedicatedResources."+field.apiName)
 	}
 }
+// An omitted max_replica_count defaults to min_replica_count, so raise it with
+// min_replica_count rather than sending a min above the current max.
+if _, ok := dedicatedResources["maxReplicaCount"]; !ok {
+	maxConfig, _ := d.GetRawConfigAt(cty.GetAttrPath("dedicated_resources").IndexInt(0).GetAttr("max_replica_count"))
+	minReplicas := d.Get("dedicated_resources.0.min_replica_count").(int)
+	if maxConfig.IsNull() && minReplicas > d.Get("dedicated_resources.0.max_replica_count").(int) {
+		dedicatedResources["maxReplicaCount"] = minReplicas
+		updateMask = append(updateMask, "dedicatedResources.maxReplicaCount")
+	}
+}
 if d.HasChange("dedicated_resources.0.autoscaling_metric_specs") {
 	metrics, err := expandNestedVertexAIEndpointDeployedModelDedicatedResourcesAutoscalingMetricSpecs(
 		d.Get("dedicated_resources.0.autoscaling_metric_specs"), d, meta.(*transport_tpg.Config))
