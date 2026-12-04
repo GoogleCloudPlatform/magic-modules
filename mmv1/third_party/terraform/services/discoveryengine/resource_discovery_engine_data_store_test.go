@@ -33,6 +33,11 @@ func TestAccDiscoveryEngineDataStore_discoveryengineDatastoreBasicExample_update
 			},
 			{
 				Config: testAccDiscoveryEngineDataStore_discoveryengineDatastoreBasicExample_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_discovery_engine_data_store.basic", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_discovery_engine_data_store.basic",
@@ -42,6 +47,11 @@ func TestAccDiscoveryEngineDataStore_discoveryengineDatastoreBasicExample_update
 			},
 			{
 				Config: testAccDiscoveryEngineDataStore_discoveryengineDatastoreBasicExample_updatePolicy(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_discovery_engine_data_store.basic", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_discovery_engine_data_store.basic",
@@ -51,6 +61,11 @@ func TestAccDiscoveryEngineDataStore_discoveryengineDatastoreBasicExample_update
 			},
 			{
 				Config: testAccDiscoveryEngineDataStore_discoveryengineDatastoreBasicExample_basic(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_discovery_engine_data_store.basic", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_discovery_engine_data_store.basic",
@@ -276,6 +291,50 @@ resource "google_discovery_engine_data_store" "notebooklm" {
     notebooklm_config {
       search_config = "projects/${data.google_project.project.project_id}/locations/global/notebooklmSearchConfigs/test-cfg-%{random_suffix}"
       notebooks     = ["projects/${data.google_project.project.project_id}/locations/global/notebooks/test-nb-1"]
+    }
+  }
+}
+`, context)
+}
+
+func TestAccDiscoveryEngineDataStore_federatedSearchConfigNotebooklmMinimal(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDiscoveryEngineDataStore_federatedSearchConfigNotebooklmMinimal(context),
+			},
+			{
+				ResourceName:            "google_discovery_engine_data_store.notebooklm",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"location", "data_store_id", "create_advanced_site_search", "skip_default_schema_creation"},
+			},
+		},
+	})
+}
+
+func testAccDiscoveryEngineDataStore_federatedSearchConfigNotebooklmMinimal(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_project" "project" {}
+
+resource "google_discovery_engine_data_store" "notebooklm" {
+  location                    = "global"
+  data_store_id               = "tf-test-nb-min-ds%{random_suffix}"
+  display_name                = "tf-test-notebooklm-minimal-datastore"
+  industry_vertical           = "GENERIC"
+  solution_types              = ["SOLUTION_TYPE_SEARCH"]
+
+  federated_search_config {
+    notebooklm_config {
+      search_config = "projects/${data.google_project.project.project_id}/locations/global/notebooklmSearchConfigs/test-min-cfg-%{random_suffix}"
     }
   }
 }

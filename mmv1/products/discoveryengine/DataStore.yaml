@@ -489,6 +489,7 @@ properties:
         type: NestedObject
         description: |
           Configuration for connecting to NotebookLM Enterprise.
+        immutable: true
         properties:
           - name: 'searchConfig'
             type: String
@@ -496,6 +497,7 @@ properties:
               Required. The full resource name of the search config.
               Format: `projects/{project}/locations/global/notebooklmSearchConfigs/{notebooklm_search_config_id}`
             required: true
+            immutable: true
             diff_suppress_func: 'tpgresource.ProjectNumberDiffSuppress'
           - name: 'notebooks'
             type: Array
@@ -504,6 +506,7 @@ properties:
               store covers every notebook the querying user can access, which is the
               existing behaviour. Each entry is a full notebook resource name, such as
               `projects/{project}/locations/{location}/notebooks/{notebook_id}`.
+            immutable: true
             item_type:
               type: String
   - name: 'dataProtectionPolicy'
