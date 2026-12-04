@@ -700,6 +700,23 @@ func TestUnitVertexAIModelDevelopmentCluster_CustomDiff_XmanagerConfig(t *testin
 			meta:    &transport_tpg.Config{Region: "us-central1"},
 			wantErr: "xmanager_config.subnetwork region",
 		},
+		{
+			name: "auth_config requires allowed_domains or allowed_emails",
+			cfg: map[string]interface{}{
+				"model_development_cluster_id": "test-cluster",
+				"region":                       "us-central1",
+				"network":                      []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n1"}},
+				"orchestrator_spec":            []interface{}{map[string]interface{}{"kubernetes_spec": []interface{}{map[string]interface{}{}}}},
+				"xmanager_config": []interface{}{map[string]interface{}{
+					"network":    "projects/p/global/networks/n1",
+					"subnetwork": "projects/p/regions/us-central1/subnetworks/s1",
+					"auth_config": []interface{}{map[string]interface{}{
+						"oauth_client": []interface{}{map[string]interface{}{"id": "12345.apps.googleusercontent.com", "secret_version": "projects/p/secrets/s/versions/1"}},
+					}},
+				}},
+			},
+			wantErr: "xmanager_config.auth_config.allowed_domains",
+		},
 	}
 
 	for _, tc := range cases {
@@ -864,6 +881,42 @@ func TestUnitVertexAIModelDevelopmentCluster_Decoder_XmanagerConfig(t *testing.T
 		for _, bad := range []string{"gs:// ", "gs://my bucket", "gs://my-bucket\nbad"} {
 			if _, errs := validateURI(bad, "gcs_bucket_uri"); len(errs) == 0 {
 				t.Fatalf("expected validation error for %q", bad)
+			}
+		}
+	})
+
+	t.Run("auth_config oauth_client validation", func(t *testing.T) {
+		t.Parallel()
+		oauthSchema := ResourceVertexAIModelDevelopmentCluster().Schema["xmanager_config"].Elem.(*schema.Resource).
+			Schema["auth_config"].Elem.(*schema.Resource).
+			Schema["oauth_client"].Elem.(*schema.Resource).Schema
+
+		validateID := oauthSchema["id"].ValidateFunc
+		for _, good := range []string{"12345.apps.googleusercontent.com", "12345-abcDEF.apps.googleusercontent.com"} {
+			if _, errs := validateID(good, "id"); len(errs) != 0 {
+				t.Fatalf("expected valid oauth_client.id %q, got %v", good, errs)
+			}
+		}
+		for _, bad := range []string{"12345", "12345_bad.apps.googleusercontent.com", "12345.example.com", "12345.apps.googleusercontent.com\n"} {
+			if _, errs := validateID(bad, "id"); len(errs) == 0 {
+				t.Fatalf("expected validation error for oauth_client.id %q", bad)
+			}
+		}
+
+		validateSecret := oauthSchema["secret_version"].ValidateFunc
+		for _, good := range []string{"projects/my-proj/secrets/my-secret/versions/1", "projects/my-proj/secrets/my-secret/versions/latest"} {
+			if _, errs := validateSecret(good, "secret_version"); len(errs) != 0 {
+				t.Fatalf("expected valid secret_version %q, got %v", good, errs)
+			}
+		}
+		for _, bad := range []string{
+			"projects/my-proj/secrets/my-secret",
+			"projects/my-proj/secrets/my-secret/versions/1/extra",
+			"projects/my-proj/secrets/my secret/versions/1",
+			"projects/my-proj/secrets/my-secret/versions/1\nbad",
+		} {
+			if _, errs := validateSecret(bad, "secret_version"); len(errs) == 0 {
+				t.Fatalf("expected validation error for secret_version %q", bad)
 			}
 		}
 	})
