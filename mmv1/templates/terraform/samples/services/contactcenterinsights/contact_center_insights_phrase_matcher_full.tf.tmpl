@@ -1,0 +1,30 @@
+resource "google_contact_center_insights_phrase_matcher" "{{$.PrimaryResourceId}}" {
+  location     = "us-central1"
+  display_name = "phrase-matcher-display-name"
+  version_tag  = "v1"
+  type         = "ANY_OF"
+  active       = true
+  role_match   = "HUMAN_AGENT"
+
+  phrase_match_rule_groups {
+    type = "ALL_OF"
+
+    phrase_match_rules {
+      query   = "hello world"
+      negated = false
+      config {
+        exact_match_config {
+          case_sensitive = true
+        }
+      }
+    }
+
+    phrase_match_rules {
+      query   = "order.*cancel"
+      negated = true
+      config {
+        regex_match_config {}
+      }
+    }
+  }
+}
