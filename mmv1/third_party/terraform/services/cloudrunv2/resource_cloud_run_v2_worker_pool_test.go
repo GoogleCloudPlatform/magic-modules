@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/cloudrunv2"
@@ -458,6 +459,61 @@ resource "google_cloud_run_v2_worker_pool" "default" {
     containers {
       image = "us-docker.pkg.dev/cloudrun/container/worker-pool"
     }
+  }
+}
+`, context)
+}
+
+func TestAccCloudRunV2WorkerPool_updateKeepsOutOfBandInstanceCount(t *testing.T) {
+	t.Parallel()
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+		"description":   "description creating",
+	}
+	updated := map[string]interface{}{
+		"random_suffix": context["random_suffix"],
+		"description":   "description updating",
+	}
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		// Plans skip refresh, so step 2 plans from step 1's state like a plan saved before the
+		// PreConfig write; the apply of that plan must not put the old value back.
+		AdditionalCLIOptions: &resource.AdditionalCLIOptions{Plan: resource.PlanOptions{NoRefresh: true}},
+		CheckDestroy:         testAccCheckCloudRunV2WorkerPoolDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCloudRunV2WorkerPool_ignoredInstanceCount(context),
+			},
+			{
+				PreConfig: testAccCloudRunV2PatchOutOfBand(t, "workerPools", fmt.Sprintf("tf-test-cloudrun-worker-pool%s", context["random_suffix"]), "scaling.manualInstanceCount", map[string]interface{}{"scaling": map[string]interface{}{"manualInstanceCount": 1}}),
+				Config:    testAccCloudRunV2WorkerPool_ignoredInstanceCount(updated),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction("google_cloud_run_v2_worker_pool.default", plancheck.ResourceActionUpdate)},
+				},
+				Check: resource.TestCheckResourceAttr("google_cloud_run_v2_worker_pool.default", "scaling.0.manual_instance_count", "1"),
+			},
+		},
+	})
+}
+
+func testAccCloudRunV2WorkerPool_ignoredInstanceCount(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_cloud_run_v2_worker_pool" "default" {
+  name     = "tf-test-cloudrun-worker-pool%{random_suffix}"
+  description = "%{description}"
+  location = "us-central1"
+  deletion_protection = false
+  scaling {
+    manual_instance_count = 0
+  }
+  template {
+    containers {
+      image = "us-docker.pkg.dev/cloudrun/container/worker-pool"
+    }
+  }
+  lifecycle {
+    ignore_changes = [scaling[0].manual_instance_count]
   }
 }
 `, context)
