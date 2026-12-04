@@ -28,6 +28,8 @@ async:
     - 'delete'
 import_format:
   - 'projects/{{project}}/locations/{{location}}/spaces/{{space}}/applications/{{application_id}}'
+custom_code:
+  pre_update: 'templates/terraform/pre_update/design_center_application.go.tmpl'
 samples:
   - name: 'designcenter_application_basic'
     primary_resource_id: 'example'
@@ -98,6 +100,54 @@ samples:
           source_component: 'BootstrapDesignCenterConnectedSourceComponentURI(t)'
           destination_component: 'BootstrapDesignCenterConnectedDestinationComponentURI(t)'
           connection: 'BootstrapDesignCenterConnectedConnectionURI(t)'
+  - name: 'designcenter_application_shared_template'
+    primary_resource_id: 'example'
+    exclude_basic_doc: true
+    # Switching between shared template revisions triggers an asynchronous
+    # server-side outdated-revision check that updates update_time and
+    # recomputes system-populated roles_apis_config after apply.
+    ignore_read_extra:
+      - 'roles_apis_config'
+      - 'update_time'
+    steps:
+      - name: 'designcenter_application_shared_template'
+        resource_id_vars:
+          application_id: 'example-shared-application'
+          catalog_template_id: 'example-shared-catalog-template'
+          revision_1_id: 'example-rev-1'
+          revision_2_id: 'example-rev-2'
+          share_id: 'example-app-share'
+        vars:
+          project: 'my-project-name'
+          space: 'example-space'
+          catalog: 'example-catalog'
+          app_template_revision_1: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/revisions/r-1'
+          app_template_revision_2: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/revisions/r-2'
+        test_vars_overrides:
+          project: 'BootstrapDesignCenterProject(t)'
+          space: 'BootstrapDesignCenterSpace(t)'
+          catalog: 'BootstrapDesignCenterApplicationCatalog(t)'
+          app_template_revision_1: 'BootstrapDesignCenterSharedSourceAppTemplateRevision1URI(t)'
+          app_template_revision_2: 'BootstrapDesignCenterSharedSourceAppTemplateRevision2URI(t)'
+      - name: 'designcenter_application_shared_template_update'
+        resource_id_vars:
+          application_id: 'example-shared-application'
+          catalog_template_id: 'example-shared-catalog-template'
+          revision_1_id: 'example-rev-1'
+          revision_2_id: 'example-rev-2'
+          share_id: 'example-app-share'
+        vars:
+          project: 'my-project-name'
+          space: 'example-space'
+          catalog: 'example-catalog'
+          app_template_revision_1: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/revisions/r-1'
+          app_template_revision_2: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/revisions/r-2'
+        test_vars_overrides:
+          project: 'BootstrapDesignCenterProject(t)'
+          space: 'BootstrapDesignCenterSpace(t)'
+          catalog: 'BootstrapDesignCenterApplicationCatalog(t)'
+          app_template_revision_1: 'BootstrapDesignCenterSharedSourceAppTemplateRevision1URI(t)'
+          app_template_revision_2: 'BootstrapDesignCenterSharedSourceAppTemplateRevision2URI(t)'
 
 parameters:
   - name: 'location'
@@ -128,7 +178,21 @@ properties:
       - name: 'applicationTemplateRevision'
         type: String
         description: |
-          Application template revision URI.
+          Application template revision URI in the format
+          `projects/{project}/locations/{location}/spaces/{space}/applicationTemplates/{application_template}/revisions/{revision}`.
+          Only one of `application_template_revision` or
+          `shared_template_revision_uri` can be set.
+        conflicts:
+          - 'source.0.shared_template_revision_uri'
+      - name: 'sharedTemplateRevisionUri'
+        type: String
+        description: |
+          Shared template revision URI in the format
+          `projects/{project}/locations/{location}/spaces/{space}/sharedTemplates/{shared_template}/revisions/{revision}`.
+          Only one of `application_template_revision` or
+          `shared_template_revision_uri` can be set.
+        conflicts:
+          - 'source.0.application_template_revision'
   - name: 'scope'
     type: NestedObject
     required: true
@@ -482,6 +546,15 @@ properties:
                 output: true
                 description: |
                   Whether Application Design Center added the API.
+  - name: 'paramsUpdateStrategy'
+    type: String
+    ignore_read: true
+    description: |
+      Specifies how application parameters are updated when `source` changes.
+      If unset, existing parameter values are retained. Set to `REPLACE` to
+      replace existing parameter values with those from the new template
+      revision. This field is not returned by the API, so its value is not
+      imported.
   - name: 'iacEngineConfig'
     type: NestedObject
     description: |
