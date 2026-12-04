@@ -92,6 +92,7 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "enable_container_logging", "false"),
 					resource.TestCheckResourceAttr(resourceName, "region", "us-central1"),
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.max_replica_count", "1"),
+					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.required_replica_count", "1"),
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.autoscaling_metric_specs.0.target", "60"),
 				),
 			},
