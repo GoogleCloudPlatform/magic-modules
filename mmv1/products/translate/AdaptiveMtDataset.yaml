@@ -16,7 +16,8 @@ name: AdaptiveMtDataset
 description: An Adaptive MT dataset.
 references:
   guides:
-    'Official Documentation': 'https://cloud.google.com/translate/docs/advanced/adaptive-mt'
+    'Official Documentation': 'https://cloud.google.com/translate/docs/advanced/adaptive-translation'
+    'Manage Datasets': 'https://cloud.google.com/translate/docs/advanced/adaptive-translation-data'
   api: 'https://cloud.google.com/translate/docs/reference/rest/v3/projects.locations.adaptiveMtDatasets'
 base_url: projects/{{project}}/locations/{{location}}/adaptiveMtDatasets
 self_link: projects/{{project}}/locations/{{location}}/adaptiveMtDatasets/{{name}}
@@ -71,12 +72,14 @@ properties:
       The BCP-47 language code of the source language.
     required: true
     immutable: true
+    diff_suppress_func: tpgresource.CaseDiffSuppress
   - name: targetLanguageCode
     type: String
     description: |-
       The BCP-47 language code of the target language.
     required: true
     immutable: true
+    diff_suppress_func: tpgresource.CaseDiffSuppress
   - name: exampleCount
     type: Integer
     description: |-
