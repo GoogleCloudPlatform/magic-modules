@@ -46,6 +46,8 @@ async:
     base_url: '{{op_id}}'
   result:
     resource_inside_response: false
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: 'compute_network_firewall_policy_packet_mirroring_rule'
     primary_resource_id: 'primary'

@@ -48,6 +48,8 @@ async:
 nested_query:
   keys:
     - resource
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: 'router_named_set_route_policy'
     primary_resource_id: 'my_prefix_set'

@@ -53,6 +53,8 @@ nested_query:
     - nats
   is_list_of_ids: false
   modify_by_patch: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   constants: 'templates/terraform/constants/router_nat.go.tmpl'
   encoder: 'templates/terraform/encoders/router_nat_set_initial_nat_ips.go.tmpl'

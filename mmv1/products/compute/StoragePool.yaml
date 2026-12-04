@@ -313,5 +313,7 @@ virtual_fields:
       or `terraform destroy` that would delete the StoragePool will fail.
       When the field is set to false, deleting the StoragePool is allowed.
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   pre_delete: templates/terraform/pre_delete/compute_storage_pool.go.tmpl
