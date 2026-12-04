@@ -17,7 +17,34 @@ import jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep
 fun BuildSteps.configureGoEnv() {
     step(ScriptBuildStep {
         name = "Configure Go version using .go-version file"
-        scriptContent = "goenv install -s \$(goenv local) && goenv rehash"
+        scriptContent = """
+            #!/bin/bash
+            set -e
+
+            GO_VERSION=$(goenv local)
+            goenv install -s "${'$'}{GO_VERSION}"
+            goenv rehash
+
+            verify_go_install() {
+                GOENV_VERSION="${'$'}{GO_VERSION}" GOTOOLCHAIN=local go version >/dev/null &&
+                GOENV_VERSION="${'$'}{GO_VERSION}" GOTOOLCHAIN=local go tool compile -V >/dev/null &&
+                GOENV_VERSION="${'$'}{GO_VERSION}" GOTOOLCHAIN=local go tool link -V >/dev/null &&
+                GOENV_VERSION="${'$'}{GO_VERSION}" GOTOOLCHAIN=local go list -deps net/http testing unsafe >/dev/null
+            }
+
+            if ! VERIFY_OUTPUT=$(verify_go_install 2>&1); then
+                echo "Detected corrupted Go ${'$'}{GO_VERSION} installation:"
+                echo "${'$'}{VERIFY_OUTPUT}"
+                echo "Reinstalling Go ${'$'}{GO_VERSION}..."
+                goenv uninstall -f "${'$'}{GO_VERSION}"
+                goenv install -f "${'$'}{GO_VERSION}"
+                goenv rehash
+                verify_go_install
+            fi
+        """.trimIndent()
+        // ${'$'} is required to allow creating a script in TeamCity that contains
+        // parts like ${GO_VERSION} without having Kotlin syntax issues. For more info see:
+        // https://youtrack.jetbrains.com/issue/KT-2425/Provide-a-way-for-escaping-the-dollar-sign-symbol-in-multiline-strings-and-string-templates
     })
 }
 
