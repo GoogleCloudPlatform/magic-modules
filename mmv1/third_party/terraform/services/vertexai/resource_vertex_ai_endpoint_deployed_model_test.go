@@ -129,6 +129,9 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 				ResourceName:      resourceName,
 				ImportState:       true,
 				ImportStateVerify: true,
+				// The API omits the model version suffix, so import cannot
+				// reconstruct the numeric pin. Plan diff suppression covers it.
+				ImportStateVerifyIgnore: []string{"model"},
 			},
 			{
 				// The target is set explicitly because removing it retains the
