@@ -83,8 +83,6 @@ samples:
         resource_id_vars:
           endpoint_name: endpoint-name
           model_id: model-id
-        test_env_vars:
-          project_name: PROJECT_NAME
         test_vars_overrides:
           deployed_model_id: 'fmt.Sprintf("%d", acctest.RandIntRange(t, 1000000000, 2147483647))'
           source_model: vertexai.BootstrapVertexAIModel(t, "us-central1")
@@ -101,8 +99,6 @@ samples:
           endpoint_name: endpoint-name
           model_id: model-id
           service_account_id: dm-sa
-        test_env_vars:
-          project_name: PROJECT_NAME
         test_vars_overrides:
           deployed_model_id: 'fmt.Sprintf("%d", acctest.RandIntRange(t, 1000000000, 2147483647))'
           source_model: vertexai.BootstrapVertexAIModel(t, "us-central1")
@@ -117,8 +113,6 @@ samples:
           endpoint_name: endpoint-name
           model_id: model-id
           deployment_resource_pool_id: deployed-model-pool
-        test_env_vars:
-          project_name: PROJECT_NAME
         test_vars_overrides:
           deployed_model_id: 'fmt.Sprintf("%d", acctest.RandIntRange(t, 1000000000, 2147483647))'
           source_model: vertexai.BootstrapVertexAIModel(t, "us-central1")
@@ -132,8 +126,6 @@ samples:
         resource_id_vars:
           endpoint_name: endpoint-name
           model_id: model-id
-        test_env_vars:
-          project_name: PROJECT_NAME
         test_vars_overrides:
           deployed_model_id: 'fmt.Sprintf("%d", acctest.RandIntRange(t, 1000000000, 2147483647))'
           source_model: uploadVertexAIGPUModelForTest(t, randomSuffix)

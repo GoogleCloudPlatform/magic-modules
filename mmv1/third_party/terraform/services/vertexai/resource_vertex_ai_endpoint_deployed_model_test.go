@@ -51,7 +51,6 @@ func TestAccVertexAIEndpointDeployedModel_invalidID(t *testing.T) {
 func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 	t.Parallel()
 
-	project := envvar.GetTestProjectFromEnv()
 	sourceModel := vertexai.BootstrapVertexAIModel(t, "us-central1")
 	suffix := acctest.RandString(t, 10)
 	// A fixed deployed model ID can become unusable in a project after an aborted
@@ -60,7 +59,6 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 	trafficSplit := fmt.Sprintf(`{"%s":100}`, deployedModelID)
 	context := func(minReplicas int, maxReplicas, requiredReplicas, target interface{}, containerLogging bool, trafficSplit interface{}) map[string]interface{} {
 		return map[string]interface{}{
-			"project":           project,
 			"source_model":      sourceModel,
 			"suffix":            suffix,
 			"deployed_model_id": deployedModelID,
@@ -157,7 +155,6 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
 	t.Parallel()
 
-	project := envvar.GetTestProjectFromEnv()
 	sourceModel := vertexai.BootstrapVertexAIModel(t, "us-central1")
 	suffix := acctest.RandString(t, 10)
 	// Consecutive IDs with the same number of digits keep the traffic split's
@@ -168,7 +165,6 @@ func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
 	splitA := fmt.Sprintf(`{"%s":100}`, idA)
 	context := func(includeB bool, trafficSplit interface{}) map[string]interface{} {
 		return map[string]interface{}{
-			"project":       project,
 			"source_model":  sourceModel,
 			"suffix":        suffix,
 			"id_a":          idA,
@@ -298,13 +294,11 @@ resource "google_vertex_ai_endpoint" "endpoint" {
   display_name  = "Terraform deployed models endpoint"
   location      = "us-central1"
   region        = "us-central1"
-  project       = "%{project}"
   traffic_split = %{traffic_split}
 }
 
 resource "google_vertex_ai_model" "model" {
   model_id     = "tf-test-multi-%{suffix}"
-  project      = "%{project}"
   region       = "us-central1"
   source_model = "%{source_model}"
 }
@@ -341,13 +335,11 @@ resource "google_vertex_ai_endpoint" "endpoint" {
   display_name  = "Terraform deployed model endpoint"
   location      = "us-central1"
   region        = "us-central1"
-  project       = "%{project}"
   traffic_split = %{traffic_split}
 }
 
 resource "google_vertex_ai_model" "model" {
   model_id     = "tf-test-deployment-%{suffix}"
-  project      = "%{project}"
   region       = "us-central1"
   source_model = "%{source_model}"
 }
