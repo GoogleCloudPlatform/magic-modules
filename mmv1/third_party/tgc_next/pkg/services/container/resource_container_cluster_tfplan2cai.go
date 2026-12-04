@@ -1209,6 +1209,9 @@ func expandControlPlaneEndpointsConfig(d tpgresource.TerraformResourceData) *con
 		ip.Enabled = d.Get("control_plane_endpoints_config.0.ip_endpoints_config.0.enabled").(bool)
 
 		if !ip.Enabled {
+			if v, ok := d.GetOk("private_cluster_config.0.private_endpoint_subnetwork"); ok {
+				ip.PrivateEndpointSubnetwork = v.(string)
+			}
 			return &container.ControlPlaneEndpointsConfig{
 				DnsEndpointConfig: dns,
 				IpEndpointsConfig: ip,

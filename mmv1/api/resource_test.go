@@ -1440,6 +1440,28 @@ func TestResourceApiVersion(t *testing.T) {
 			},
 			want: "",
 		},
+		{
+			description: "empty beta override disables api_version in beta",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"ga":   "2026-11-01",
+					"beta": "",
+				},
+				TargetVersionName: "beta",
+			},
+			want: "",
+		},
+		{
+			description: "empty beta override cascades to nightly and private",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"ga":   "2026-11-01",
+					"beta": "",
+				},
+				TargetVersionName: "private",
+			},
+			want: "",
+		},
 	}
 
 	for _, tc := range cases {
@@ -1491,6 +1513,190 @@ func TestResourceValidateApiVersions(t *testing.T) {
 			t.Errorf("Validate() = %v, want error containing invalid provider version \"v1\"", errs)
 		}
 	})
+}
+
+func TestResourceValidatePostFailure(t *testing.T) {
+	t.Parallel()
+
+	opAsync := &api.Async{Type: "OpAsync", Actions: []string{"create", "update", "delete"}}
+	cases := []struct {
+		name         string
+		async        *api.Async
+		productAsync *api.Async
+		customCode   resource.CustomCode
+		wantErr      bool
+	}{
+		{name: "post_create_failure with async", async: opAsync, customCode: resource.CustomCode{PostCreateFailure: "x.tmpl"}},
+		{name: "post_update_failure with product-level async", productAsync: opAsync, customCode: resource.CustomCode{PostUpdateFailure: "x.tmpl"}},
+		{name: "post_delete_failure without async", customCode: resource.CustomCode{PostDeleteFailure: "x.tmpl"}, wantErr: true},
+		{name: "post_create_request_failure without async", customCode: resource.CustomCode{PostCreateRequestFailure: "x.tmpl"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := api.Resource{
+				Name:            "TestResource",
+				Description:     "A test resource",
+				Exclude:         true,
+				CreateVerb:      "POST",
+				ReadVerb:        "GET",
+				DeleteVerb:      "DELETE",
+				UpdateVerb:      "PUT",
+				Async:           tc.async,
+				ProductMetadata: &api.Product{Async: tc.productAsync},
+				CustomCode:      tc.customCode,
+			}
+			errs := r.Validate()
+			if gotErr := len(errs) == 1 && strings.Contains(errs[0].Error(), "use post_*_request_failure"); gotErr != tc.wantErr || !tc.wantErr && len(errs) != 0 {
+				t.Errorf("Validate() = %v, want error: %v", errs, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestResourceVersionedUrl(t *testing.T) {
+	t.Parallel()
+
+	prod := func(verName, verUrl, versionedUrl string) *api.Product {
+		return &api.Product{
+			Name:         "Compute",
+			VersionedUrl: versionedUrl,
+			Version: &product.Version{
+				Name:    verName,
+				BaseUrl: verUrl,
+			},
+		}
+	}
+
+	cases := []struct {
+		description string
+		resource    api.Resource
+		wantUseVer  bool
+		wantBaseUrl string
+		wantSelfUrl string
+		wantListUrl string
+		wantDelUrl  string
+	}{
+		{
+			description: "resource without api_version uses version BaseUrl in beta",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "beta",
+				ProductMetadata:   prod("beta", "https://compute.googleapis.com/compute/beta/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  false,
+			wantBaseUrl: "https://compute.googleapis.com/compute/beta/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with ga api_version uses VersionedUrl in ga",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "ga",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("ga", "https://compute.googleapis.com/compute/v1/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/v1/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with ga api_version uses VersionedUrl in beta",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "beta",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("beta", "https://compute.googleapis.com/compute/beta/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/v1/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with ga api_version uses VersionedUrl in nightly",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "nightly",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("nightly", "https://compute.googleapis.com/compute/alpha/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/v1/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with ga api_version uses VersionedUrl in private and internal",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "internal",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("internal", "https://compute.googleapis.com/compute/alpha/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/v1/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with beta empty opt-out uses version BaseUrl in beta",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/urlMaps",
+				TargetVersionName: "beta",
+				ApiVersions:       map[string]string{"ga": "2026-11-01", "beta": ""},
+				ProductMetadata:   prod("beta", "https://compute.googleapis.com/compute/beta/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  false,
+			wantBaseUrl: "https://compute.googleapis.com/compute/beta/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/urlMaps/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/urlMaps",
+			wantDelUrl:  "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/urlMaps/{{name}}",
+		},
+		{
+			description: "resource with api_version falls back to version BaseUrl when product VersionedUrl is unset",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "beta",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("beta", "https://compute.googleapis.com/compute/beta/", ""),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/beta/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses/{{name}}",
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			if got := tc.resource.UseVersionedUrl(); got != tc.wantUseVer {
+				t.Errorf("UseVersionedUrl() = %v, want %v", got, tc.wantUseVer)
+			}
+			if got := tc.resource.ProductBaseUrl(); got != tc.wantBaseUrl {
+				t.Errorf("ProductBaseUrl() = %q, want %q", got, tc.wantBaseUrl)
+			}
+			if got := tc.resource.SelfLinkUrl(); got != tc.wantSelfUrl {
+				t.Errorf("SelfLinkUrl() = %q, want %q", got, tc.wantSelfUrl)
+			}
+			if got := tc.resource.ListUrlTemplate(); got != tc.wantListUrl {
+				t.Errorf("ListUrlTemplate() = %q, want %q", got, tc.wantListUrl)
+			}
+			if got := tc.resource.DeleteUrlTemplate(); got != tc.wantDelUrl {
+				t.Errorf("DeleteUrlTemplate() = %q, want %q", got, tc.wantDelUrl)
+			}
+		})
+	}
 }
 
 func TestMergeApiVersions(t *testing.T) {

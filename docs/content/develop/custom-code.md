@@ -188,28 +188,24 @@ CRUD operations can be modified with pre/post hooks. This code will be injected 
 
 ```yaml
 custom_code:
+  post_create_request_failure: templates/terraform/post_create_request_failure/PRODUCT_RESOURCE.go.tmpl
   post_create_failure: templates/terraform/post_create_failure/PRODUCT_RESOURCE.go.tmpl
+  post_update_request_failure: templates/terraform/post_update_request_failure/PRODUCT_RESOURCE.go.tmpl
   post_update_failure: templates/terraform/post_update_failure/PRODUCT_RESOURCE.go.tmpl
+  post_delete_request_failure: templates/terraform/post_delete_request_failure/PRODUCT_RESOURCE.go.tmpl
   post_delete_failure: templates/terraform/post_delete_failure/PRODUCT_RESOURCE.go.tmpl
 ```
 
-Use `custom_code.post_create_failure`, `custom_code.post_update_failure`, or `custom_code.post_delete_failure` to inject code that runs if a Create, Update, or Delete request to the API returns an error.
+Use these hooks to inject code that runs when a Create, Update, or Delete call fails:
+
+- `post_*_request_failure` runs if the API request returns an error, for both synchronous and async resources. The error is usually a `*googleapi.Error`.
+- `post_*_failure` runs if waiting for the operation of an async resource fails, for example because the operation finished with an error or timed out. It only runs for actions that use async operations, and can't be used on resources without async.
 
 The failure hook code will be wrapped in functions like:
 
 ```go
-func resourceProductResourcePostCreateFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_create_failure hook: %v", err)
-    // Your code will be injected here.
-}
-
-func resourceProductResourcePostUpdateFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_update_failure hook: %v", err)
-    // Your code will be injected here.
-}
-
-func resourceProductResourcePostDeleteFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_delete_failure hook: %v", err)
+func resourceProductResourcePostCreateRequestFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_create_request_failure hook: %v", err)
     // Your code will be injected here.
 }
 ```
@@ -218,7 +214,9 @@ The parameters the functions receive are:
 
 - `d`: Terraform resource data. Use `d.Get("field_name")` to get a field's current value.
 - `meta`: Can be cast to a Config object (which can make API calls) using `meta.(*transport_tpg.Config)`
-- `err`: The error returned by the API call or operation. The hook should return an error (either `err` or a modified error).
+- `err`: The error returned by the API request or operation.
+
+The hook should return an error (either `err` or a new error that wraps it with `%w`) or return `nil` to ignore the error and continue as though the call succeeded.
 
 ### Custom retry handling
 

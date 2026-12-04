@@ -801,6 +801,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Securityposture",
         "path" to "./google/services/securityposture"
     ),
+    "securityscanner" to mapOf(
+        "name" to "securityscanner",
+        "displayName" to "Securityscanner",
+        "path" to "./google/services/securityscanner"
+    ),
     "servicedirectory" to mapOf(
         "name" to "servicedirectory",
         "displayName" to "Servicedirectory",
@@ -880,6 +885,11 @@ var ServicesListGa = mapOf(
         "name" to "tagslocation",
         "displayName" to "Tagslocation",
         "path" to "./google/services/tagslocation"
+    ),
+    "tpuv2" to mapOf(
+        "name" to "tpuv2",
+        "displayName" to "Tpuv2",
+        "path" to "./google/services/tpuv2"
     ),
     "transcoder" to mapOf(
         "name" to "transcoder",

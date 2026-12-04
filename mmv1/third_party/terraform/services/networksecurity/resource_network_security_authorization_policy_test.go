@@ -1,5 +1,4 @@
 package networksecurity_test
-{{- if ne $.TargetVersionName "ga" }}
 
 import (
 	"fmt"
@@ -16,26 +15,26 @@ func TestAccNetworkSecurityAuthorizationPolicy_update(t *testing.T) {
 	authorizationPolicyName := fmt.Sprintf("tf-test-authorization-policy-%s", acctest.RandString(t, 10))
 
 	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:     func() { acctest.AccTestPreCheck(t) },
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy: testAccCheckNetworkSecurityAuthorizationPolicyDestroyProducer(t),
+		CheckDestroy:             testAccCheckNetworkSecurityAuthorizationPolicyDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-        Config: testAccNetworkSecurityAuthorizationPolicy_basic(authorizationPolicyName),
+				Config: testAccNetworkSecurityAuthorizationPolicy_basic(authorizationPolicyName),
 			},
 			{
-				ResourceName:      "google_network_security_authorization_policy.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_network_security_authorization_policy.foobar",
+				ImportState:             true,
+				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 			{
 				Config: testAccNetworkSecurityAuthorizationPolicy_update(authorizationPolicyName),
 			},
 			{
-				ResourceName:      "google_network_security_authorization_policy.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_network_security_authorization_policy.foobar",
+				ImportState:             true,
+				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 		},
@@ -46,6 +45,7 @@ func testAccNetworkSecurityAuthorizationPolicy_basic(authorizationPolicyName str
 	return fmt.Sprintf(`
   resource "google_network_security_authorization_policy" "foobar" {
     name                   = "%s"
+    location               = "global"
     labels                 = {
       foo = "bar"
     }
@@ -65,6 +65,7 @@ func testAccNetworkSecurityAuthorizationPolicy_update(authorizationPolicyName st
 	return fmt.Sprintf(`
   resource "google_network_security_authorization_policy" "foobar" {
     name                   = "%s"
+    location               = "global"
     labels                 = {
       foo = "bar"
     }
@@ -79,6 +80,3 @@ func testAccNetworkSecurityAuthorizationPolicy_update(authorizationPolicyName st
   }
 `, authorizationPolicyName)
 }
-
-{{ end }}
-
