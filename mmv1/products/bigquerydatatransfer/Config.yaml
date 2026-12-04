@@ -94,11 +94,6 @@ samples:
     primary_resource_id: 'metadata_config'
     steps:
       - name: 'bigquerydatatransfer_config_metadata_destination'
-        ignore_read_extra:
-          - 'params'
-          - 'schedule'
-          - 'schedule_options'
-          - 'schedule_options_v2'
         resource_id_vars:
           display_name: 'my-metadata-config'
           entry_group_id: 'my-entry-group'

@@ -7,10 +7,6 @@ resource "google_bigquery_data_transfer_config" "{{$.PrimaryResourceId}}" {
   data_source_id = "mysql"
   disabled       = true
 
-  schedule_options_v2 {
-    manual_schedule {}
-  }
-
   metadata_destination {
     dataplex_configuration {
       entry_group = "projects/${data.google_project.project.project_id}/locations/us/entryGroups/{{index $.ResourceIdVars "entry_group_id"}}"
