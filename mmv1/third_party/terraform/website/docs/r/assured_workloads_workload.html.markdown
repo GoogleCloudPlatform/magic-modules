@@ -164,7 +164,7 @@ The following arguments are supported:
   
 * `kms_settings` -
   (Optional)
-  **DEPRECATED** Input only. Settings used to create a CMEK crypto key. When set, a project with a KMS CMEK key is provisioned. This field is deprecated as of Feb 28, 2022. In order to create a Keyring, callers should specify, ENCRYPTION_KEYS_PROJECT or KEYRING in ResourceSettings.resource_type field.
+  **DEPRECATED** Input only. Settings used to create a CMEK crypto key. When set, a project with a KMS CMEK key is provisioned. This field is deprecated as of Feb 28, 2022. In order to create a Keyring, callers should specify, ENCRYPTION_KEYS_PROJECT or KEYRING in ResourceSettings.resource_type field. Structure is [documented below](#nested_kms_settings).
   
 * `labels` -
   (Optional)
@@ -179,7 +179,7 @@ Please refer to the field `effective_labels` for all of the labels present on th
   
 * `partner_permissions` -
   (Optional)
-  Optional. Permissions granted to the AW Partner SA account for the customer workload
+  Optional. Permissions granted to the AW Partner SA account for the customer workload. Structure is [documented below](#nested_partner_permissions).
   
 * `partner_services_billing_account` -
   (Optional)
@@ -191,7 +191,7 @@ Please refer to the field `effective_labels` for all of the labels present on th
   
 * `resource_settings` -
   (Optional)
-  Input only. Resource properties that are used to customize workload resources. These properties (such as custom project id) will be used to create workload resources if possible. This field is optional.
+  Input only. Resource properties that are used to customize workload resources. These properties (such as custom project id) will be used to create workload resources if possible. This field is optional. Structure is [documented below](#nested_resource_settings).
   
 * `violation_notifications_enabled` -
   (Optional)
@@ -199,7 +199,7 @@ Please refer to the field `effective_labels` for all of the labels present on th
   
 * `workload_options` -
   (Optional)
-  Optional. Used to specify certain options for a workload during workload creation - currently only supporting KAT Optionality for Regional Controls workloads.
+  Optional. Used to specify certain options for a workload during workload creation - currently only supporting KAT Optionality for Regional Controls workloads. Structure is [documented below](#nested_workload_options).
 
 * `deletion_policy` - (Optional) Whether Terraform will be prevented from destroying the resource. Defaults to "DELETE".
   When a 'terraform destroy' or 'terraform apply' would delete the resource,
@@ -210,7 +210,7 @@ Please refer to the field `effective_labels` for all of the labels present on th
   
 
 
-The `kms_settings` block supports:
+<a name="nested_kms_settings"></a>The `kms_settings` block supports:
     
 * `next_rotation_time` -
   (Required)
@@ -220,7 +220,7 @@ The `kms_settings` block supports:
   (Required)
   Required. Input only. Immutable. will be advanced by this period when the Key Management Service automatically rotates a key. Must be at least 24 hours and at most 876,000 hours.
     
-The `partner_permissions` block supports:
+<a name="nested_partner_permissions"></a>The `partner_permissions` block supports:
     
 * `assured_workloads_monitoring` -
   (Optional)
@@ -234,7 +234,7 @@ The `partner_permissions` block supports:
   (Optional)
   Optional. Allow partner to view access approval logs.
     
-The `resource_settings` block supports:
+<a name="nested_resource_settings"></a>The `resource_settings` block supports:
     
 * `display_name` -
   (Optional)
@@ -248,7 +248,7 @@ The `resource_settings` block supports:
   (Optional)
   Indicates the type of resource. This field should be specified to correspond the id to the right project type (CONSUMER_PROJECT or ENCRYPTION_KEYS_PROJECT) Possible values: RESOURCE_TYPE_UNSPECIFIED, CONSUMER_PROJECT, ENCRYPTION_KEYS_PROJECT, KEYRING, CONSUMER_FOLDER
     
-The `workload_options` block supports:
+<a name="nested_workload_options"></a>The `workload_options` block supports:
     
 * `kaj_enrollment_type` -
   (Optional)
