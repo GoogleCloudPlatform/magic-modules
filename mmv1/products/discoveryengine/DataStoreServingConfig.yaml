@@ -1,0 +1,478 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: DataStoreServingConfig
+api_resource_type_kind: ServingConfig
+api_variant_patterns:
+  - projects/{project}/locations/{location}/dataStores/{dataStore}/servingConfigs/{servingConfig}
+description: |
+  Configures metadata that is used to generate serving time results (such as search
+  results or recommendation predictions) for a Discovery Engine data store.
+references:
+  api: https://cloud.google.com/generative-ai-app-builder/docs/reference/rest/v1/projects.locations.dataStores.servingConfigs
+base_url: projects/{{project}}/locations/{{location}}/dataStores/{{data_store_id}}/servingConfigs
+generate_list_resource: true
+self_link: projects/{{project}}/locations/{{location}}/dataStores/{{data_store_id}}/servingConfigs/{{serving_config_id}}
+create_url: projects/{{project}}/locations/{{location}}/dataStores/{{data_store_id}}/servingConfigs?servingConfigId={{serving_config_id}}
+delete_url: projects/{{project}}/locations/{{location}}/dataStores/{{data_store_id}}/servingConfigs/{{serving_config_id}}
+update_mask: true
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/dataStores/{{data_store_id}}/servingConfigs/{{serving_config_id}}
+timeouts:
+  insert_minutes: 5
+  update_minutes: 5
+  delete_minutes: 5
+custom_code:
+  decoder: templates/terraform/decoders/discoveryengine_data_store_serving_config.go.tmpl
+samples:
+  - name: discoveryengine_data_store_serving_config_basic
+    primary_resource_id: basic
+    resource_id_vars:
+      data_store_id: ds-id
+      engine_id: eng-id
+      serving_config_id: sc-id
+    steps:
+      - name: discoveryengine_data_store_serving_config_basic
+  - name: discoveryengine_data_store_serving_config_search_full
+    primary_resource_id: full
+    resource_id_vars:
+      data_store_id: ds-full-id
+      engine_id: eng-full-id
+      serving_config_id: sc-full-id
+      filter_control_1_id: flt1-id
+      filter_control_2_id: flt2-id
+      boost_control_1_id: bst1-id
+      boost_control_2_id: bst2-id
+      redirect_control_1_id: red1-id
+      redirect_control_2_id: red2-id
+      synonyms_control_1_id: syn1-id
+      synonyms_control_2_id: syn2-id
+      promote_control_1_id: prm1-id
+      promote_control_2_id: prm2-id
+    steps:
+      - name: discoveryengine_data_store_serving_config_search_full
+      - name: discoveryengine_data_store_serving_config_search_update
+      - name: discoveryengine_data_store_serving_config_search_unset
+  - name: discoveryengine_data_store_serving_config_search_minimal_extractive
+    primary_resource_id: minimal_extractive
+    exclude_basic_doc: true
+    resource_id_vars:
+      data_store_id: ds-min1-id
+      engine_id: eng-min1-id
+      serving_config_id: sc-min1-id
+    steps:
+      - name: discoveryengine_data_store_serving_config_search_minimal_extractive
+  - name: discoveryengine_data_store_serving_config_search_minimal_summary
+    primary_resource_id: minimal_summary
+    exclude_basic_doc: true
+    resource_id_vars:
+      data_store_id: ds-min2-id
+      engine_id: eng-min2-id
+      serving_config_id: sc-min2-id
+    steps:
+      - name: discoveryengine_data_store_serving_config_search_minimal_summary
+  - name: discoveryengine_data_store_serving_config_search_minimal_alt
+    primary_resource_id: minimal_alt
+    exclude_basic_doc: true
+    resource_id_vars:
+      data_store_id: ds-min3-id
+      engine_id: eng-min3-id
+      serving_config_id: sc-min3-id
+    steps:
+      - name: discoveryengine_data_store_serving_config_search_minimal_alt
+  - name: discoveryengine_data_store_serving_config_recommendation_media
+    primary_resource_id: media
+    resource_id_vars:
+      data_store_id: ds-media-id
+      engine_1_id: eng-media1-id
+      engine_2_id: eng-media2-id
+      serving_config_id: sc-media-id
+    steps:
+      - name: discoveryengine_data_store_serving_config_recommendation_media
+      - name: discoveryengine_data_store_serving_config_recommendation_media_update
+      - name: discoveryengine_data_store_serving_config_recommendation_media_seconds
+      - name: discoveryengine_data_store_serving_config_recommendation_media_seconds_update
+      - name: discoveryengine_data_store_serving_config_recommendation_media_subfields_unset
+      - name: discoveryengine_data_store_serving_config_recommendation_media_unset
+parameters:
+  - name: location
+    type: String
+    description: |
+      The geographic location where the data store should reside. The value can
+      only be one of "global", "us" and "eu".
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: dataStoreId
+    type: String
+    description: |
+      The unique ID of the data store associated with the serving config.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: servingConfigId
+    type: String
+    description: |
+      The unique ID of the serving config, which will become the final component of
+      the serving config's resource name. This value should be 4-63 characters, and
+      valid characters are `/[a-zA-Z0-9][a-zA-Z0-9_-]+/`.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The unique full resource name of the serving config. Values are of the format
+      `projects/{project}/locations/{location}/collections/{collection_id}/engines/{engine_id}/servingConfigs/{serving_config_id}`.
+    output: true
+  - name: displayName
+    type: String
+    description: |
+      The human readable serving config display name. Used in Discovery UI.
+      This field must be a UTF-8 encoded string with a length limit of 128 characters.
+    required: true
+  - name: solutionType
+    type: String
+    description: |
+      Specifies the solution type that a serving config can be associated with.
+      Possible values include `SOLUTION_TYPE_RECOMMENDATION`, `SOLUTION_TYPE_SEARCH`,
+      `SOLUTION_TYPE_CHAT`, `SOLUTION_TYPE_GENERATIVE_CHAT`, and `SOLUTION_TYPE_AI_MODE`.
+      See the [API reference](https://cloud.google.com/generative-ai-app-builder/docs/reference/rest/v1/SolutionType)
+      for all supported values.
+    required: true
+    immutable: true
+  - name: modelId
+    type: String
+    description: |
+      The ID of the model to use at serving time. Currently only RecommendationModels
+      are supported. Can be changed only to a compatible model. Required when
+      `solution_type` is `SOLUTION_TYPE_RECOMMENDATION`.
+  - name: diversityLevel
+    type: String
+    description: |
+      How much diversity to use in recommendation model results. Supported values include
+      `no-diversity`, `low-diversity`, `medium-diversity`, `high-diversity`, and
+      `auto-diversity`. If not specified for recommendations, defaults to `no-diversity`.
+      Can only be set if `solution_type` is `SOLUTION_TYPE_RECOMMENDATION`.
+    default_from_api: true
+  - name: rankingExpression
+    type: String
+    description: |
+      The ranking expression controls the customized ranking on retrieval documents.
+      The ranking expression is a single function or multiple functions joined by `+`,
+      for example `0.5 * relevance_score`.
+  - name: createTime
+    type: Time
+    description: |
+      Timestamp the ServingConfig was created at.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Timestamp the ServingConfig was last updated.
+    output: true
+  - name: filterControlIds
+    type: Array
+    description: |
+      Filter controls to use in serving path. All triggered filter controls will be
+      applied. Filter controls must be in the same data store as the serving config.
+      Maximum of 20 filter controls.
+    item_type:
+      type: String
+  - name: boostControlIds
+    type: Array
+    description: |
+      Boost controls to use in serving path. All triggered boost controls will be
+      applied. Boost controls must be in the same data store as the serving config.
+      Maximum of 20 boost controls.
+    item_type:
+      type: String
+  - name: redirectControlIds
+    type: Array
+    description: |
+      IDs of the redirect controls. Only the first triggered redirect action is
+      applied, even if multiple apply. Maximum number of specifications is 100.
+      Can only be set if `solution_type` is `SOLUTION_TYPE_SEARCH`.
+    item_type:
+      type: String
+  - name: synonymsControlIds
+    type: Array
+    description: |
+      Condition synonyms specifications. If multiple synonyms conditions match, all
+      matching synonyms controls in the list will execute. Maximum number of
+      specifications is 100. Can only be set if `solution_type` is `SOLUTION_TYPE_SEARCH`.
+    item_type:
+      type: String
+  - name: promoteControlIds
+    type: Array
+    description: |
+      Condition promote specifications. Maximum number of specifications is 100.
+    item_type:
+      type: String
+  - name: mediaConfig
+    type: NestedObject
+    description: |
+      The MediaConfig of the serving configuration. Can only be set if `solution_type`
+      is `SOLUTION_TYPE_RECOMMENDATION`.
+    conflicts:
+      - generic_config
+    properties:
+      - name: demotionEventType
+        type: String
+        description: |
+          Specifies the event type used for demoting recommendation results. Supported
+          values include `view-item`, `media-play`, and `media-complete`. If unset,
+          watch history demotion will not be applied.
+      - name: contentWatchedPercentageThreshold
+        type: Double
+        description: |
+          Specifies the content watched percentage threshold for demotion. Threshold
+          value must be between (0, 1.0]. Must be set with `demotion_event_type`.
+        conflicts:
+          - media_config.0.content_watched_seconds_threshold
+      - name: contentWatchedSecondsThreshold
+        type: Double
+        description: |
+          Specifies the content watched seconds threshold for demotion. Must be
+          greater than 0 and set with `demotion_event_type`.
+        conflicts:
+          - media_config.0.content_watched_percentage_threshold
+      - name: demoteContentWatchedPastDays
+        type: Integer
+        description: |
+          Specifies the number of days to look back for demoting watched content.
+          If set to zero or unset, defaults to the maximum of 365 days.
+      - name: contentFreshnessCutoffDays
+        type: Integer
+        description: |
+          Specifies the content freshness used for recommendation results. Contents
+          will be demoted if contents were published for more than content freshness
+          cutoff days.
+  - name: genericConfig
+    type: NestedObject
+    description: |
+      The GenericConfig of the serving configuration.
+    immutable: true
+    conflicts:
+      - media_config
+    properties:
+      - name: contentSearchSpec
+        type: NestedObject
+        description: |
+          Specifies the expected behavior of content search. Only valid for
+          content-search enabled data stores.
+        required: true
+        immutable: true
+        properties:
+          - name: snippetSpec
+            type: NestedObject
+            description: |
+              A specification for configuring snippets in a search response. If not
+              specified, snippets are not included in the search response.
+            immutable: true
+            properties:
+              - name: returnSnippet
+                type: Boolean
+                description: |
+                  If `true`, then return snippet. If no snippet can be generated,
+                  "No snippet is available for this page." is returned.
+                immutable: true
+          - name: summarySpec
+            type: NestedObject
+            description: |
+              A specification for configuring a summary returned in a search response.
+              If not specified, summaries are not included in the search response.
+              Requires `SEARCH_ADD_ON_LLM` to be enabled on the associated engine.
+            immutable: true
+            properties:
+              - name: summaryResultCount
+                type: Integer
+                description: |
+                  The number of top results to generate the summary from. At most 10
+                  results for documents mode, or 50 for chunks mode, can be used.
+                immutable: true
+              - name: includeCitations
+                type: Boolean
+                description: |
+                  Specifies whether to include citations in the summary. The default
+                  value is `false`.
+                immutable: true
+              - name: ignoreAdversarialQuery
+                type: Boolean
+                description: |
+                  Specifies whether to filter out adversarial queries. The default
+                  value is `false`.
+                immutable: true
+              - name: ignoreNonSummarySeekingQuery
+                type: Boolean
+                description: |
+                  Specifies whether to filter out queries that are not summary-seeking.
+                  The default value is `false`.
+                immutable: true
+              - name: ignoreLowRelevantContent
+                type: Boolean
+                description: |
+                  Specifies whether to filter out queries that have low relevance. The
+                  default value is `false`.
+                immutable: true
+              - name: ignoreJailBreakingQuery
+                type: Boolean
+                description: |
+                  Specifies whether to filter out jail-breaking queries. The default
+                  value is `false`.
+                immutable: true
+              - name: modelPromptSpec
+                type: NestedObject
+                description: |
+                  If specified, the spec will be used to modify the prompt provided to
+                  the LLM.
+                immutable: true
+                properties:
+                  - name: preamble
+                    type: String
+                    description: |
+                      Text at the beginning of the prompt that instructs the assistant.
+                    immutable: true
+              - name: languageCode
+                type: String
+                description: |
+                  Language code for Summary. Use language tags defined by BCP47.
+                immutable: true
+              - name: modelSpec
+                type: NestedObject
+                description: |
+                  If specified, the spec will be used to modify the model specification
+                  provided to the LLM.
+                immutable: true
+                properties:
+                  - name: version
+                    type: String
+                    description: |
+                      The model version used to generate the summary, such as `stable`
+                      or `preview`.
+                    immutable: true
+              - name: useSemanticChunks
+                type: Boolean
+                description: |
+                  If `true`, answer will be generated from most relevant chunks from
+                  top search results.
+                immutable: true
+          - name: extractiveContentSpec
+            type: NestedObject
+            description: |
+              A specification for configuring the extractive content in a search
+              response.
+            immutable: true
+            properties:
+              - name: maxExtractiveAnswerCount
+                type: Integer
+                description: |
+                  The maximum number of extractive answers returned in each search
+                  result. At most five answers are returned for each search result.
+                immutable: true
+              - name: maxExtractiveSegmentCount
+                type: Integer
+                description: |
+                  The max number of extractive segments returned in each search result.
+                immutable: true
+              - name: returnExtractiveSegmentScore
+                type: Boolean
+                description: |
+                  Specifies whether to return the confidence score from the extractive
+                  segments in each search result. The default value is `false`.
+                immutable: true
+              - name: numPreviousSegments
+                type: Integer
+                description: |
+                  Return at most `num_previous_segments` segments before each selected
+                  segment.
+                immutable: true
+              - name: numNextSegments
+                type: Integer
+                description: |
+                  Return at most `num_next_segments` segments after each selected
+                  segment.
+                immutable: true
+          - name: searchResultMode
+            type: Enum
+            description: |
+              Specifies the search result mode. If unspecified, the search result mode
+              defaults to `DOCUMENTS`.
+            default_from_api: true
+            immutable: true
+            enum_values:
+              - DOCUMENTS
+              - CHUNKS
+  - name: answerGenerationSpec
+    type: NestedObject
+    description: |
+      The specification for answer generation.
+    immutable: true
+    properties:
+      - name: userDefinedClassifierSpec
+        type: NestedObject
+        description: |
+          The specification for user defined classifier. Only persisted when
+          `enable_user_defined_classifier` is set to `true`.
+        required: true
+        immutable: true
+        properties:
+          - name: enableUserDefinedClassifier
+            type: Boolean
+            description: |
+              Whether or not to enable and include user defined classifier. Must be
+              set to `true` for the user defined classifier spec to be persisted.
+            required: true
+            immutable: true
+          - name: preamble
+            type: String
+            description: |
+              The preamble to be used for the user defined classifier.
+            immutable: true
+          - name: modelId
+            type: String
+            description: |
+              The model ID to be used for the user defined classifier.
+            immutable: true
+          - name: taskMarker
+            type: String
+            description: |
+              The task marker to be used for the user defined classifier.
+            immutable: true
+          - name: topP
+            type: Double
+            description: |
+              The top-p value to be used for the user defined classifier.
+            immutable: true
+          - name: topK
+            type: Integer
+            description: |
+              The top-k value to be used for the user defined classifier. If unset,
+              defaults to 1.
+            default_from_api: true
+            immutable: true
+          - name: temperature
+            type: Double
+            description: |
+              The temperature value to be used for the user defined classifier.
+            immutable: true
+          - name: seed
+            type: Integer
+            description: |
+              The seed value to be used for the user defined classifier. If unset,
+              defaults to -1.
+            default_from_api: true
+            immutable: true
