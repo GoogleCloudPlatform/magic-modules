@@ -350,6 +350,14 @@ understand how the resource maps to the underlying API.
   api_name: otherFieldName
 ```
 
+Setting `api_name: '.'` on a nested property maps it to its parent's API field
+in generated resource metadata (`_generated_meta.yaml`), which is useful for
+synthetic child fields representing an empty API object (for example, an
+`enabled` boolean inside a nested block). Because `api_name` is also used during
+code generation, `api_name: '.'` is restricted to children of a `NestedObject`
+that sets both `custom_expand` and `custom_flatten`, and cannot be used with
+`flatten_object` on the property or its parent.
+
 ### `url_param_only`
 If true, the field is not sent in the resource body, and the provider does
 not read the field value from the API response. If unset or false, the field

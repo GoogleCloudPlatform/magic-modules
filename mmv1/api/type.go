@@ -574,8 +574,20 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s cannot be write_only and sensitive at the same time in resource %s", fullFieldPath, rName))
 	}
 
-	if t.ApiName == "." && t.ParentMetadata == nil {
-		es = append(es, fmt.Errorf("property %s cannot set api_name to '.' at root level in resource %s", fullFieldPath, rName))
+	if t.ApiName == "." {
+		switch {
+		case t.ParentMetadata == nil:
+			es = append(es, fmt.Errorf("property %s cannot set api_name to '.' at root level in resource %s", fullFieldPath, rName))
+		case !t.ParentMetadata.IsA("NestedObject"):
+			es = append(es, fmt.Errorf("property %s with api_name '.' must have a NestedObject parent in resource %s", fullFieldPath, rName))
+		default:
+			if t.ParentMetadata.CustomExpand == "" || t.ParentMetadata.CustomFlatten == "" {
+				es = append(es, fmt.Errorf("property %s with api_name '.' requires its parent to set both custom_expand and custom_flatten in resource %s", fullFieldPath, rName))
+			}
+			if t.FlattenObject || t.ParentMetadata.FlattenObject {
+				es = append(es, fmt.Errorf("property %s with api_name '.' cannot be used with flatten_object on the property or its parent in resource %s", fullFieldPath, rName))
+			}
+		}
 	}
 
 	// TODO: Property-level internal Google reference validation is temporarily
