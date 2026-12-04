@@ -3,18 +3,24 @@ package vertexaiaad_test
 
 import (
 	"fmt"
+	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
+	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	"github.com/hashicorp/terraform-provider-google/google/services/kms"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/logging"
+	"github.com/hashicorp/terraform-provider-google/google/services/observability"
 	"github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
+	"github.com/hashicorp/terraform-provider-google/google/services/serviceusage"
 	"github.com/hashicorp/terraform-provider-google/google/services/vertexaiaad"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
@@ -22,7 +28,8 @@ import (
 
 // AAD allows one AgentAnomalyDetectionScope per project and region, and a
 // detector needs an ACTIVE scope in its region. Both tests create a scope in
-// us, so they run one after the other within a single test suite.
+// us in the project from testAccVertexAiAadBootstrapProject, so they run one
+// after the other within a single test suite.
 func TestAccVertexAiAad(t *testing.T) {
 	testCases := map[string]func(t *testing.T){
 		"scope":    testAccVertexAiAadAgentAnomalyDetectionScope_basicTest,
@@ -42,21 +49,92 @@ func TestAccVertexAiAad(t *testing.T) {
 	}
 }
 
-func testAccVertexAiAadBootstrapIam(t *testing.T, roles ...string) {
-	members := []resourcemanager.IamMember{}
-	for _, role := range roles {
-		members = append(members, resourcemanager.IamMember{
-			Member: "serviceAccount:service-{project_number}@gcp-sa-aiplatform.iam.gserviceaccount.com",
-			Role:   role,
-		})
+// testAccVertexAiAadBootstrapProject returns the project for the AAD tests,
+// creating and setting it up on first use. A scope links its log and trace
+// buckets through Cloud Logging and Cloud Observability, and Cloud Logging
+// fails every link create in the shared test projects with an internal
+// error, so the tests use a project of their own.
+func testAccVertexAiAadBootstrapProject(t *testing.T) string {
+	t.Helper()
+
+	project := resourcemanager.BootstrapProject(t, "tf-boot-aad-", envvar.GetTestBillingAccountFromEnv(t), []string{
+		"aiplatform.googleapis.com",
+		"logging.googleapis.com",
+		"observability.googleapis.com",
+	})
+	if os.Getenv("VCR_PATH") != "" && os.Getenv("VCR_MODE") == "REPLAYING" {
+		return project.ProjectId
 	}
-	resourcemanager.BootstrapIamMembers(t, members)
+	config := transport_tpg.BootstrapConfig(t)
+
+	// The Vertex AI service agent is created on first use. Create it now so
+	// that it can be granted roles.
+	op, err := testAccVertexAiAadBootstrapRequest(config, project.ProjectId, "POST", fmt.Sprintf("https://serviceusage.googleapis.com/v1beta1/projects/%d/services/aiplatform.googleapis.com:generateServiceIdentity", project.ProjectNumber))
+	if err != nil {
+		t.Fatalf("Error creating the Vertex AI service agent in %s: %s", project.ProjectId, err)
+	}
+	if err := serviceusage.ServiceUsageOperationWaitTime(config, op, project.ProjectId, "Creating the Vertex AI service agent", config.UserAgent, 5*time.Minute); err != nil {
+		t.Fatalf("Error waiting for the Vertex AI service agent in %s: %s", project.ProjectId, err)
+	}
+
+	serviceAgent := "serviceAccount:service-{project_number}@gcp-sa-aiplatform.iam.gserviceaccount.com"
+	resourcemanager.BootstrapProjectIamMembers(t, project.ProjectId, []resourcemanager.IamMember{
+		{Member: serviceAgent, Role: "roles/logging.configWriter"},
+	})
+	// The scope test's CMEK key is in the default test project.
+	resourcemanager.BootstrapIamMembers(t, []resourcemanager.IamMember{
+		{
+			Member: strings.ReplaceAll(serviceAgent, "{project_number}", strconv.FormatInt(project.ProjectNumber, 10)),
+			Role:   "roles/cloudkms.cryptoKeyEncrypterDecrypter",
+		},
+	})
+
+	// A scope's observability_buckets points at the project's Cloud Trace
+	// bucket, which a new project doesn't have until it writes a trace.
+	buckets := fmt.Sprintf("%sprojects/%s/locations/us/buckets", transport_tpg.BaseUrl(observability.Product, config), project.ProjectId)
+	_, err = testAccVertexAiAadBootstrapRequest(config, project.ProjectId, "GET", buckets+"/_Trace")
+	if transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+		op, err = testAccVertexAiAadBootstrapRequest(config, project.ProjectId, "POST", buckets+"?bucketId=_Trace")
+		if err == nil {
+			err = observability.ObservabilityOperationWaitTime(config, op, project.ProjectId, "Creating the Cloud Trace bucket", config.UserAgent, 10*time.Minute)
+		}
+	}
+	if err != nil {
+		t.Fatalf("Error setting up the Cloud Trace bucket in %s: %s", project.ProjectId, err)
+	}
+
+	return project.ProjectId
+}
+
+func testAccVertexAiAadBootstrapRequest(config *transport_tpg.Config, project, method, url string) (map[string]interface{}, error) {
+	var body map[string]interface{}
+	if method == "POST" {
+		body = map[string]interface{}{}
+	}
+	return transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:               config,
+		Method:               method,
+		Project:              project,
+		RawURL:               url,
+		UserAgent:            config.UserAgent,
+		Body:                 body,
+		Timeout:              5 * time.Minute,
+		ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{testAccVertexAiAadBootstrapRetryable},
+	})
+}
+
+// APIs that were just enabled in a new project can return 403 for a few
+// minutes.
+func testAccVertexAiAadBootstrapRetryable(err error) (bool, string) {
+	if transport_tpg.IsGoogleApiErrorWithCode(err, 403) {
+		return true, "Waiting for the APIs enabled in the AAD test project"
+	}
+	return false, ""
 }
 
 func testAccVertexAiAadAgentAnomalyDetectionScope_basicTest(t *testing.T) {
-	testAccVertexAiAadBootstrapIam(t, "roles/logging.configWriter", "roles/cloudkms.cryptoKeyEncrypterDecrypter")
-
 	context := map[string]interface{}{
+		"project":       testAccVertexAiAadBootstrapProject(t),
 		"kms_key_name":  kms.BootstrapKMSKeyInLocation(t, "us").CryptoKey.Name,
 		"random_suffix": acctest.RandString(t, 10),
 	}
@@ -98,6 +176,7 @@ resource "google_logging_project_bucket_config" "log_bucket" {
 
 resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
   provider                         = google-beta
+  project                          = data.google_project.project.project_id
   region                           = "us"
   agent_anomaly_detection_scope_id = "tf-test-agent-anomaly-detection-scope%{random_suffix}"
   display_name                     = "Basic AAD scope"
@@ -114,7 +193,8 @@ resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
 }
 
 data "google_project" "project" {
-  provider = google-beta
+  provider   = google-beta
+  project_id = "%{project}"
 }
 `, context)
 }
@@ -123,11 +203,11 @@ data "google_project" "project" {
 // that change only `enabled` (no PATCH, only :enable or :disable), a create
 // with `enabled` omitted, and a detector whose ID the server generates.
 func testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest(t *testing.T) {
-	testAccVertexAiAadBootstrapIam(t, "roles/logging.configWriter")
-
+	project := testAccVertexAiAadBootstrapProject(t)
 	randomSuffix := acctest.RandString(t, 10)
 
 	contextFull := map[string]interface{}{
+		"project":              project,
 		"random_suffix":        randomSuffix,
 		"display_name":         "Large refund detector",
 		"description":          "Detects unauthorized refund tool calls.",
@@ -144,6 +224,7 @@ func testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest(t *testing.T) {
 		"generated_id_enabled": nil,
 	}
 	contextModify := map[string]interface{}{
+		"project":              project,
 		"random_suffix":        randomSuffix,
 		"display_name":         "Updated refund detector",
 		"description":          "Updated description for custom detector.",
@@ -160,6 +241,7 @@ func testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest(t *testing.T) {
 		"generated_id_enabled": true,
 	}
 	contextDisable := map[string]interface{}{
+		"project":              project,
 		"random_suffix":        randomSuffix,
 		"display_name":         "Updated refund detector",
 		"description":          "Updated description for custom detector.",
@@ -176,6 +258,7 @@ func testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest(t *testing.T) {
 		"generated_id_enabled": true,
 	}
 	contextEnable := map[string]interface{}{
+		"project":              project,
 		"random_suffix":        randomSuffix,
 		"display_name":         "Updated refund detector",
 		"description":          "Updated description for custom detector.",
@@ -192,6 +275,7 @@ func testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest(t *testing.T) {
 		"generated_id_enabled": true,
 	}
 	contextUnsetToolParameterName := map[string]interface{}{
+		"project":             project,
 		"random_suffix":       randomSuffix,
 		"tool_name":           "transfer_funds",
 		"tool_parameter_name": nil,
@@ -200,6 +284,7 @@ func testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest(t *testing.T) {
 		"data_type":           "BOOL",
 	}
 	contextUnsetToolName := map[string]interface{}{
+		"project":             project,
 		"random_suffix":       randomSuffix,
 		"tool_name":           nil,
 		"tool_parameter_name": "amount",
@@ -208,6 +293,7 @@ func testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest(t *testing.T) {
 		"data_type":           "NUMBER",
 	}
 	contextOther := map[string]interface{}{
+		"project":       project,
 		"random_suffix": randomSuffix,
 	}
 
@@ -383,6 +469,7 @@ resource "google_logging_project_bucket_config" "log_bucket" {
 
 resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
   provider                         = google-beta
+  project                          = data.google_project.project.project_id
   region                           = "us"
   agent_anomaly_detection_scope_id = "tf-test-aad-detector-scope%{random_suffix}"
   display_name                     = "AAD detector test scope"
@@ -396,6 +483,7 @@ resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
 
 resource "google_vertex_ai_agent_anomaly_detection_detector" "detector" {
   provider     = google-beta
+  project      = data.google_project.project.project_id
   region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
   detector_id  = "tf-test-aad-custom-detector%{random_suffix}"
   display_name = "%{display_name}"
@@ -442,6 +530,7 @@ resource "google_vertex_ai_agent_anomaly_detection_detector" "detector" {
 
 resource "google_vertex_ai_agent_anomaly_detection_detector" "generated_id" {
   provider     = google-beta
+  project      = data.google_project.project.project_id
   region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
   display_name = "tf-test-generated-id-%{random_suffix}"
   enabled      = %{generated_id_enabled}
@@ -456,7 +545,8 @@ resource "google_vertex_ai_agent_anomaly_detection_detector" "generated_id" {
 }
 
 data "google_project" "project" {
-  provider = google-beta
+  provider   = google-beta
+  project_id = "%{project}"
 }
 `, context)
 }
@@ -474,6 +564,7 @@ resource "google_logging_project_bucket_config" "log_bucket" {
 
 resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
   provider                         = google-beta
+  project                          = data.google_project.project.project_id
   region                           = "us"
   agent_anomaly_detection_scope_id = "tf-test-aad-detector-scope%{random_suffix}"
   display_name                     = "AAD detector test scope"
@@ -487,6 +578,7 @@ resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
 
 resource "google_vertex_ai_agent_anomaly_detection_detector" "detector" {
   provider     = google-beta
+  project      = data.google_project.project.project_id
   region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
   detector_id  = "tf-test-aad-custom-detector%{random_suffix}"
   display_name = "Updated refund detector"
@@ -515,6 +607,7 @@ resource "google_vertex_ai_agent_anomaly_detection_detector" "detector" {
 
 resource "google_vertex_ai_agent_anomaly_detection_detector" "generated_id" {
   provider     = google-beta
+  project      = data.google_project.project.project_id
   region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
   display_name = "tf-test-generated-id-%{random_suffix}"
   enabled      = true
@@ -529,7 +622,8 @@ resource "google_vertex_ai_agent_anomaly_detection_detector" "generated_id" {
 }
 
 data "google_project" "project" {
-  provider = google-beta
+  provider   = google-beta
+  project_id = "%{project}"
 }
 `, context)
 }
@@ -547,6 +641,7 @@ resource "google_logging_project_bucket_config" "log_bucket" {
 
 resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
   provider                         = google-beta
+  project                          = data.google_project.project.project_id
   region                           = "us"
   agent_anomaly_detection_scope_id = "tf-test-aad-detector-scope%{random_suffix}"
   display_name                     = "AAD detector test scope"
@@ -560,6 +655,7 @@ resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
 
 resource "google_vertex_ai_agent_anomaly_detection_detector" "detector" {
   provider     = google-beta
+  project      = data.google_project.project.project_id
   region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
   detector_id  = "tf-test-aad-custom-detector%{random_suffix}"
   display_name = "Updated refund detector"
@@ -587,6 +683,7 @@ resource "google_vertex_ai_agent_anomaly_detection_detector" "detector" {
 
 resource "google_vertex_ai_agent_anomaly_detection_detector" "generated_id" {
   provider     = google-beta
+  project      = data.google_project.project.project_id
   region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
   display_name = "tf-test-generated-id-%{random_suffix}"
   enabled      = true
@@ -601,7 +698,8 @@ resource "google_vertex_ai_agent_anomaly_detection_detector" "generated_id" {
 }
 
 data "google_project" "project" {
-  provider = google-beta
+  provider   = google-beta
+  project_id = "%{project}"
 }
 `, context)
 }
@@ -619,6 +717,7 @@ resource "google_logging_project_bucket_config" "log_bucket" {
 
 resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
   provider                         = google-beta
+  project                          = data.google_project.project.project_id
   region                           = "us"
   agent_anomaly_detection_scope_id = "tf-test-aad-detector-scope%{random_suffix}"
   display_name                     = "AAD detector test scope"
@@ -632,6 +731,7 @@ resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
 
 resource "google_vertex_ai_agent_anomaly_detection_detector" "detector" {
   provider    = google-beta
+  project     = data.google_project.project.project_id
   region      = google_vertex_ai_agent_anomaly_detection_scope.scope.region
   detector_id = "tf-test-aad-custom-detector%{random_suffix}"
 
@@ -644,6 +744,7 @@ resource "google_vertex_ai_agent_anomaly_detection_detector" "detector" {
 
 resource "google_vertex_ai_agent_anomaly_detection_detector" "generated_id" {
   provider     = google-beta
+  project      = data.google_project.project.project_id
   region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
   display_name = "tf-test-generated-id-%{random_suffix}"
   enabled      = true
@@ -658,7 +759,8 @@ resource "google_vertex_ai_agent_anomaly_detection_detector" "generated_id" {
 }
 
 data "google_project" "project" {
-  provider = google-beta
+  provider   = google-beta
+  project_id = "%{project}"
 }
 `, context)
 }
