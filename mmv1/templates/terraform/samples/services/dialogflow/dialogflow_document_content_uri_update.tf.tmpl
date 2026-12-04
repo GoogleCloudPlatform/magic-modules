@@ -1,0 +1,12 @@
+resource "google_dialogflow_document" "{{$.PrimaryResourceId}}" {
+  location           = "global"
+  knowledge_base     = "{{index $.Vars "knowledge_base"}}"
+  display_name       = "{{index $.ResourceIdVars "display_name"}}-updated"
+  mime_type          = "text/html"
+  knowledge_types    = ["FAQ"]
+  content_uri        = "https://cloud.google.com/storage/docs/faq"
+  enable_auto_reload = {{index $.Vars "enable_auto_reload"}}
+  metadata = {
+    category = "{{index $.Vars "metadata_category"}}"
+  }
+}
