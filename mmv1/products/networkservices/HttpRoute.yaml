@@ -83,6 +83,16 @@ samples:
           resource_name: my-http-route
           backend_service_name: my-backend-service
           health_check_name: my-health-check
+      - name: network_services_http_route_destinations_header_modifiers_unset_rest
+        resource_id_vars:
+          resource_name: my-http-route
+          backend_service_name: my-backend-service
+          health_check_name: my-health-check
+      - name: network_services_http_route_destinations_header_modifiers_unset_first
+        resource_id_vars:
+          resource_name: my-http-route
+          backend_service_name: my-backend-service
+          health_check_name: my-health-check
       - name: network_services_http_route_destinations_header_modifiers_unset
         resource_id_vars:
           resource_name: my-http-route
