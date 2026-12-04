@@ -39,6 +39,15 @@ type resourceYaml struct {
 			ConfigPath string `yaml:"config_path,omitempty"`
 		} `yaml:"steps"`
 	} `yaml:"samples,omitempty"`
+	Ephemeral struct {
+		Samples []struct {
+			Name  string `yaml:"name"`
+			Steps []struct {
+				Name       string `yaml:"name"`
+				ConfigPath string `yaml:"config_path,omitempty"`
+			} `yaml:"steps"`
+		} `yaml:"samples,omitempty"`
+	} `yaml:"ephemeral_experimental,omitempty"`
 }
 
 func newUnusedTmplCmd(rootOptions *rootOptions) *cobra.Command {
@@ -324,7 +333,8 @@ func findSamples(yamlFiles []string) (map[string]bool, error) {
 			return nil, fmt.Errorf("failed to unmarshal yaml file for samples %s: %s", yamlFile, err)
 		}
 		packageName := filepath.Base(filepath.Dir(yamlFile))
-		for _, sample := range r.Samples {
+		samples := append(r.Samples, r.Ephemeral.Samples...)
+		for _, sample := range samples {
 			for _, step := range sample.Steps {
 				var tmplPath string
 				if step.ConfigPath != "" {

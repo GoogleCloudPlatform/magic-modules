@@ -65,3 +65,11 @@ samples:
       - name: "step1"
       - name: "step2"
         config_path: "custom/path/to/step2.tf.tmpl"
+
+ephemeral_experimental:
+  generate: true
+  samples:
+    - name: "ephemeral_sample"
+      steps:
+        - name: "ephemeral_step"
+          config_path: "custom/path/to/ephemeral_step.tf.tmpl"
