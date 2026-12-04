@@ -67,6 +67,29 @@ func TestVertexAIEndpointDeployedModelCreateUsesEndpointRegion(t *testing.T) {
 	}
 }
 
+func TestVertexAIEndpointDeployedModelRejectsRegionMismatch(t *testing.T) {
+	d := endpointDeployedModelTestData(t)
+	if err := d.Set("region", "europe-west1"); err != nil {
+		t.Fatal(err)
+	}
+
+	err := setVertexAIEndpointDeployedModelRegion(d)
+	if err == nil || !strings.Contains(err.Error(), `Region "europe-west1" does not match endpoint region "us-central1"`) {
+		t.Fatalf("region validation error = %v, want explicit endpoint-region mismatch", err)
+	}
+}
+
+func TestVertexAIEndpointDeployedModelAcceptsMatchingRegion(t *testing.T) {
+	d := endpointDeployedModelTestData(t)
+	if err := d.Set("region", "us-central1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := setVertexAIEndpointDeployedModelRegion(d); err != nil {
+		t.Fatalf("region validation failed: %v", err)
+	}
+}
+
 func TestVertexAIEndpointDeployedModelModelDiffSuppress(t *testing.T) {
 	const model = "projects/test-project/locations/us-central1/models/example"
 	tests := []struct {

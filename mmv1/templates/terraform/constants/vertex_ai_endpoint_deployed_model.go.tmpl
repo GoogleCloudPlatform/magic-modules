@@ -3,13 +3,16 @@ var vertexAIEndpointDeployedModelEndpointRegex = regexp.MustCompile(`^projects/[
 // The regional API host is derived from region, so it must be known before any
 // request is made.
 func setVertexAIEndpointDeployedModelRegion(d *schema.ResourceData) error {
-	if d.Get("region").(string) != "" {
-		return nil
-	}
 	endpoint := d.Get("endpoint").(string)
 	m := vertexAIEndpointDeployedModelEndpointRegex.FindStringSubmatch(endpoint)
 	if m == nil {
 		return fmt.Errorf("Cannot determine region from endpoint %q", endpoint)
+	}
+	if region := d.Get("region").(string); region != "" {
+		if region != m[1] {
+			return fmt.Errorf("Region %q does not match endpoint region %q", region, m[1])
+		}
+		return nil
 	}
 	if err := d.Set("region", m[1]); err != nil {
 		return fmt.Errorf("Error setting region: %s", err)
