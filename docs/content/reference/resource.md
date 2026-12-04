@@ -373,8 +373,6 @@ the data source's state matches the resource's. For data sources that it doesn't
 - **It requires a sample that generates tests.** Without one, the generated test file has no
   tests.
 - **It doesn't support `skip_test` or `skip_vcr`.** The test runs even if the sample sets them.
-- **It doesn't support beta-only samples.** The generated `data` block doesn't set
-  `provider = google-beta`, which samples with `min_version: beta` need.
 - **It only supports helpers from the `acctest`, `envvar` and `tpgresource` packages.** If the
   sample's `test_vars_overrides` call a helper from another package, such as
   `servicenetworking.BootstrapSharedServiceNetworkingConnection`, the test doesn't compile.
