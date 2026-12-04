@@ -72,6 +72,7 @@ samples:
           callouts_backend_name: 'elb-callout-ext-backend'
           lb_edge_extension_name: 'elb-callout-edge-ext'
         vars:
+          authority: 'ext11.com'
           timeout: '0.1s'
           metadata: '{ key1 = "value1" }'
       - name: 'network_services_lb_edge_extension_callout'
@@ -84,6 +85,7 @@ samples:
           callouts_backend_name: 'elb-callout-ext-backend'
           lb_edge_extension_name: 'elb-callout-edge-ext'
         vars:
+          authority: 'ext11-updated.com'
           timeout: '0.2s'
           metadata: '{ key1 = "value1-updated", key2 = "value2" }'
       - name: 'network_services_lb_edge_extension_callout'
@@ -96,6 +98,7 @@ samples:
           callouts_backend_name: 'elb-callout-ext-backend'
           lb_edge_extension_name: 'elb-callout-edge-ext'
         vars:
+          authority: 'ext11-updated.com'
           timeout: '0.2s'
           metadata: null
 parameters:
@@ -178,6 +181,12 @@ properties:
                   and can have a maximum length of 63 characters. Additionally, the first character must be a letter
                   and the last a letter or a number.
                 required: true
+              - name: 'authority'
+                type: String
+                min_version: 'beta'
+                description: |
+                  The `:authority` header in the gRPC request sent from Envoy to the extension service.
+                  Required for callout extensions. This field is not supported for plugin extensions. Setting it results in a validation error.
               - name: 'service'
                 type: String
                 description: |
