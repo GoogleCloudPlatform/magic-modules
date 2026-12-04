@@ -70,6 +70,27 @@ func TestFlattenVmwareenginePrivateCloudEncryptionConfig(t *testing.T) {
 				},
 			},
 		},
+		{
+			name:  "unexpected non-map value falls back to GMEK",
+			input: "unexpected",
+			expected: []interface{}{
+				map[string]interface{}{
+					"type": "GMEK",
+				},
+			},
+		},
+		{
+			name: "unexpected non-string field values are ignored safely",
+			input: map[string]interface{}{
+				"type":          "CMEK",
+				"cryptoKeyName": 123,
+			},
+			expected: []interface{}{
+				map[string]interface{}{
+					"type": "CMEK",
+				},
+			},
+		},
 	}
 
 	for _, tc := range cases {
