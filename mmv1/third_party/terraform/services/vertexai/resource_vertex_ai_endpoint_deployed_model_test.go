@@ -143,9 +143,15 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 				),
 			},
 			{
+				Config:           testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(context(1, 1, 1, 60, false, strconv.Quote(trafficSplit))),
+				ConfigPlanChecks: expectUpdate,
+				Check: resource.TestCheckResourceAttr(
+					resourceName, "dedicated_resources.0.autoscaling_metric_specs.#", "0"),
+			},
+			{
 				// Deletion never changes the endpoint's traffic split, so clear it
 				// before the deployment is destroyed.
-				Config: testAccVertexAIEndpointDeployedModel_mutation(context(1, 1, 1, 60, false, strconv.Quote("{}"))),
+				Config: testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(context(1, 1, 1, 60, false, strconv.Quote("{}"))),
 				Check:  resource.TestCheckResourceAttr("google_vertex_ai_endpoint.endpoint", "traffic_split", "{}"),
 			},
 		},
@@ -327,6 +333,43 @@ resource "google_vertex_ai_endpoint_deployed_model" "model" {
       metric_name = "aiplatform.googleapis.com/prediction/online/cpu/utilization"
       target      = %{target}
     }
+  }
+}
+
+resource "google_vertex_ai_endpoint" "endpoint" {
+  name          = "tf-test-deployment-%{suffix}"
+  display_name  = "Terraform deployed model endpoint"
+  location      = "us-central1"
+  region        = "us-central1"
+  traffic_split = %{traffic_split}
+}
+
+resource "google_vertex_ai_model" "model" {
+  model_id     = "tf-test-deployment-%{suffix}"
+  region       = "us-central1"
+  source_model = "%{source_model}"
+}
+`, context)
+}
+
+func testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_vertex_ai_endpoint_deployed_model" "model" {
+  endpoint                 = google_vertex_ai_endpoint.endpoint.id
+  deployed_model_id        = "%{deployed_model_id}"
+  model                    = google_vertex_ai_model.model.id
+  display_name             = "Terraform deployed model"
+  enable_access_logging    = true
+  enable_container_logging = %{container_logging}
+
+  dedicated_resources {
+    machine_spec {
+      machine_type = "n1-standard-2"
+    }
+
+    min_replica_count      = %{min_replicas}
+    max_replica_count      = %{max_replicas}
+    required_replica_count = %{required_replicas}
   }
 }
 
