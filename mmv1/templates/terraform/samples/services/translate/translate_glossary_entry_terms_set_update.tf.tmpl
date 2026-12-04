@@ -6,11 +6,11 @@ resource "google_translate_glossary_entry" "{{$.PrimaryResourceId}}" {
   terms_set {
     terms {
       language_code = "en"
-      text          = "{{index $.Vars "en_text"}}"
+      text          = "good afternoon{{index $.Vars "suffix"}}"
     }
     terms {
-      language_code = "es"
-      text          = "buenas tardes"
+      language_code = "fr"
+      text          = "bon apres-midi"
     }
   }
 }

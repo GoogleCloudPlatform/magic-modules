@@ -25,43 +25,31 @@ update_verb: PATCH
 id_format: projects/{{project}}/locations/{{location}}/glossaries/{{glossary}}/glossaryEntries/{{glossary_entry}}
 import_format:
   - projects/{{project}}/locations/{{location}}/glossaries/{{glossary}}/glossaryEntries/{{glossary_entry}}
-custom_code:
-  test_constants: 'templates/terraform/test_constants/translate_glossary_entry.go.tmpl'
 samples:
   - name: translate_glossary_entry_basic
     primary_resource_id: default
+    vars:
+      glossary: my-glossary
+      suffix: ''
+    test_vars_overrides:
+      glossary: 'translate.BootstrapTranslateGlossary(t, "pair")'
+      suffix: '" " + randomSuffix'
     steps:
       - name: translate_glossary_entry_basic
-        vars:
-          glossary: my-glossary
-          source_text: good morning
-        test_vars_overrides:
-          glossary: 'bootstrapTranslateGlossary(t, "pair")'
-          source_text: '"good morning " + randomSuffix'
       - name: translate_glossary_entry_basic_update
-        vars:
-          glossary: my-glossary
-          source_text: good afternoon
-        test_vars_overrides:
-          glossary: 'bootstrapTranslateGlossary(t, "pair")'
-          source_text: '"good afternoon " + randomSuffix'
+      - name: translate_glossary_entry_basic_clear
+        config_path: 'templates/terraform/samples/services/translate/translate_glossary_entry_basic.tf.tmpl'
   - name: translate_glossary_entry_terms_set
     primary_resource_id: default
+    vars:
+      glossary: my-terms-set-glossary
+      suffix: ''
+    test_vars_overrides:
+      glossary: 'translate.BootstrapTranslateGlossary(t, "set")'
+      suffix: '" " + randomSuffix'
     steps:
       - name: translate_glossary_entry_terms_set
-        vars:
-          glossary: my-terms-set-glossary
-          en_text: good morning
-        test_vars_overrides:
-          glossary: 'bootstrapTranslateGlossary(t, "set")'
-          en_text: '"good morning " + randomSuffix'
       - name: translate_glossary_entry_terms_set_update
-        vars:
-          glossary: my-terms-set-glossary
-          en_text: good afternoon
-        test_vars_overrides:
-          glossary: 'bootstrapTranslateGlossary(t, "set")'
-          en_text: '"good afternoon " + randomSuffix'
 parameters:
   - name: location
     type: String
@@ -78,7 +66,6 @@ parameters:
   - name: glossaryEntry
     type: String
     description: The server-generated ID of the glossary entry.
-    immutable: true
     output: true
     custom_flatten: 'templates/terraform/custom_flatten/id_from_name.tmpl'
 properties:
@@ -93,31 +80,37 @@ properties:
     description: Describes the glossary entry.
   - name: termsPair
     type: NestedObject
-    description: Used for an unidirectional glossary.
+    description: Used for a unidirectional glossary.
     exactly_one_of:
       - terms_pair
       - terms_set
     properties:
       - name: sourceTerm
         type: NestedObject
-        description: The source term is the term that will get match in the text.
+        description: The source term is the term that will get matched in the text.
+        required: true
         properties:
           - name: languageCode
             type: String
             description: The language for this glossary term.
+            required: true
           - name: text
             type: String
             description: The text for the glossary term.
+            required: true
       - name: targetTerm
         type: NestedObject
-        description: The term that will replace the match source term.
+        description: The term that will replace the matched source term.
+        required: true
         properties:
           - name: languageCode
             type: String
             description: The language for this glossary term.
+            required: true
           - name: text
             type: String
             description: The text for the glossary term.
+            required: true
   - name: termsSet
     type: NestedObject
     description: |-
@@ -130,12 +123,15 @@ properties:
       - name: terms
         type: Array
         description: Each term in the set represents a term that can be replaced by the other terms.
+        required: true
         item_type:
           type: NestedObject
           properties:
             - name: languageCode
               type: String
               description: The language for this glossary term.
+              required: true
             - name: text
               type: String
               description: The text for the glossary term.
+              required: true

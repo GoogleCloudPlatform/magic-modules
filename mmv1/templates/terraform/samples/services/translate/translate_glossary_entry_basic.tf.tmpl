@@ -5,7 +5,7 @@ resource "google_translate_glossary_entry" "{{$.PrimaryResourceId}}" {
   terms_pair {
     source_term {
       language_code = "en"
-      text          = "{{index $.Vars "source_text"}}"
+      text          = "good morning{{index $.Vars "suffix"}}"
     }
     target_term {
       language_code = "es"
