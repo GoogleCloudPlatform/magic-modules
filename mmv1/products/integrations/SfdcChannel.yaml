@@ -38,38 +38,24 @@ timeouts:
 samples:
   - name: integrations_sfdc_channel_basic
     primary_resource_id: example
+    resource_id_vars:
+      display_name: test-sfdc-channel
+    vars:
+      sfdc_instance: my-sfdc-instance
+      channel_topic: /data/ChangeEvents
+    test_vars_overrides:
+      sfdc_instance: BootstrapIntegrationsSfdcInstance(t, "us-east4")
+      channel_topic: '"/data/ChangeEvents" + randomSuffix'
     steps:
       - name: integrations_sfdc_channel_basic
-        resource_id_vars:
-          display_name: test-sfdc-channel
-        vars:
-          sfdc_instance: my-sfdc-instance
-        test_vars_overrides:
-          sfdc_instance: BootstrapIntegrationsSfdcInstance(t, "us-east4")
       - name: integrations_sfdc_channel_full
         include_step_doc: true
-        resource_id_vars:
-          display_name: test-sfdc-channel
         vars:
-          sfdc_instance: my-sfdc-instance
           description: SFDC channel description
-        test_vars_overrides:
-          sfdc_instance: BootstrapIntegrationsSfdcInstance(t, "us-east4")
       - name: integrations_sfdc_channel_full
-        resource_id_vars:
-          display_name: test-sfdc-channel
         vars:
-          sfdc_instance: my-sfdc-instance
           description: Updated SFDC channel description
-        test_vars_overrides:
-          sfdc_instance: BootstrapIntegrationsSfdcInstance(t, "us-east4")
       - name: integrations_sfdc_channel_basic
-        resource_id_vars:
-          display_name: test-sfdc-channel
-        vars:
-          sfdc_instance: my-sfdc-instance
-        test_vars_overrides:
-          sfdc_instance: BootstrapIntegrationsSfdcInstance(t, "us-east4")
 parameters:
   - name: location
     type: String
