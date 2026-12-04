@@ -17,12 +17,8 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 	if !ok {
 		return nil, nil
 	}
-	conf := rd.GetRawConfig()
-	if conf.IsNull() || !conf.IsKnown() || !conf.Type().IsObjectType() || !conf.Type().HasAttribute("enable_container_logging") {
-		return nil, nil
-	}
-	attr := conf.GetAttr("enable_container_logging")
-	if !attr.IsKnown() || attr.IsNull() {
+	attr, _ := rd.GetRawConfigAt(cty.GetAttrPath("enable_container_logging"))
+	if attr.IsNull() || !attr.IsKnown() {
 		return nil, nil
 	}
 	return !attr.True(), nil
