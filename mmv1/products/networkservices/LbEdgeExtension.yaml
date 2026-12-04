@@ -57,6 +57,47 @@ samples:
           lb_edge_extension_name: 'elb-edge-ext'
           wasm_plugin_name: 'elb-wasm-plugin-data'
           repository_name: 'repository-standard'
+  - name: 'network_services_lb_edge_extension_callout'
+    min_version: 'beta'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    steps:
+      - name: 'network_services_lb_edge_extension_callout'
+        min_version: 'beta'
+        resource_id_vars:
+          forwarding_rule_name: 'elb-callout-fr'
+          target_http_proxy_name: 'elb-callout-proxy'
+          url_map_name: 'elb-callout-url-map'
+          backend_service_name: 'elb-callout-backend'
+          callouts_backend_name: 'elb-callout-ext-backend'
+          lb_edge_extension_name: 'elb-callout-edge-ext'
+        vars:
+          timeout: '0.1s'
+          metadata: '{ key1 = "value1" }'
+      - name: 'network_services_lb_edge_extension_callout'
+        min_version: 'beta'
+        resource_id_vars:
+          forwarding_rule_name: 'elb-callout-fr'
+          target_http_proxy_name: 'elb-callout-proxy'
+          url_map_name: 'elb-callout-url-map'
+          backend_service_name: 'elb-callout-backend'
+          callouts_backend_name: 'elb-callout-ext-backend'
+          lb_edge_extension_name: 'elb-callout-edge-ext'
+        vars:
+          timeout: '0.2s'
+          metadata: '{ key1 = "value1-updated", key2 = "value2" }'
+      - name: 'network_services_lb_edge_extension_callout'
+        min_version: 'beta'
+        resource_id_vars:
+          forwarding_rule_name: 'elb-callout-fr'
+          target_http_proxy_name: 'elb-callout-proxy'
+          url_map_name: 'elb-callout-url-map'
+          backend_service_name: 'elb-callout-backend'
+          callouts_backend_name: 'elb-callout-ext-backend'
+          lb_edge_extension_name: 'elb-callout-edge-ext'
+        vars:
+          timeout: '0.2s'
+          metadata: null
 parameters:
   - name: 'location'
     type: String
@@ -146,6 +187,14 @@ properties:
                   * To configure a plugin extension, service must be a reference to a WasmPlugin resource.
                 required: true
                 diff_suppress_func: 'tpgresource.ProjectNumberDiffSuppress'
+              - name: 'timeout'
+                type: String
+                min_version: 'beta'
+                description: |
+                  Specifies the timeout for each individual message on the stream. The timeout must be between 10-10000 milliseconds.
+                  A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.5s".
+                  This field is not supported for plugin extensions. Setting it results in a validation error.
+                diff_suppress_func: 'tpgresource.DurationDiffSuppress'
               - name: 'failOpen'
                 type: Boolean
                 description: |
@@ -182,6 +231,15 @@ properties:
                 item_type:
                   type: String
                 max_size: 16
+              - name: 'metadata'
+                type: KeyValuePairs
+                min_version: 'beta'
+                description: |
+                  The metadata provided here is included as part of the `metadata_context` (of type `google.protobuf.Struct`)
+                  in the `ProcessingRequest` message sent to the extension server.
+                  The metadata is available under the namespace `com.google.lb_edge_extension.<resource_name>.<extension_chain_name>.<extension_name>`.
+                  The following variables are supported in the metadata: `{forwarding_rule_id}` - substituted with the forwarding rule's fully qualified resource name.
+                  This field must not be set for plugin extensions. Setting it results in a validation error.
   - name: 'loadBalancingScheme'
     type: Enum
     description: |

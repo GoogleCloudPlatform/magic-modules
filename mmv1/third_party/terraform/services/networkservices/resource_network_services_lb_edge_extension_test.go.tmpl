@@ -1,20 +1,28 @@
 package networkservices_test
 
 import (
+{{- if eq $.TargetVersionName "ga" }}
 	"fmt"
 	"strings"
+{{- end }}
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+{{- if eq $.TargetVersionName "ga" }}
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+{{- end }}
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
+{{- if eq $.TargetVersionName "ga" }}
 	"github.com/hashicorp/terraform-provider-google/google/services/networkservices"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
+{{- else }}
+	_ "github.com/hashicorp/terraform-provider-google/google/services/networkservices"
+{{- end }}
 )
 
 func TestAccNetworkServicesLbEdgeExtension_networkServicesLbEdgeExtensionBasicUpdate(t *testing.T) {
@@ -356,6 +364,8 @@ resource "google_network_services_wasm_plugin" "wasm-plugin-2" {
 `, context)
 }
 
+{{- if eq $.TargetVersionName "ga" }}
+
 func testAccCheckNetworkServicesLbEdgeExtensionDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
 		for name, rs := range s.RootModule().Resources {
@@ -368,7 +378,7 @@ func testAccCheckNetworkServicesLbEdgeExtensionDestroyProducer(t *testing.T) fun
 
 			config := acctest.GoogleProviderConfig(t)
 
-			url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(networkservices.Product, config)+"projects/{{project}}/locations/{{location}}/lbEdgeExtensions/{{name}}")
+			url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(networkservices.Product, config)+"projects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}location{{"}}"}}/lbEdgeExtensions/{{"{{"}}name{{"}}"}}")
 			if err != nil {
 				return err
 			}
@@ -394,3 +404,4 @@ func testAccCheckNetworkServicesLbEdgeExtensionDestroyProducer(t *testing.T) fun
 		return nil
 	}
 }
+{{- end }}
