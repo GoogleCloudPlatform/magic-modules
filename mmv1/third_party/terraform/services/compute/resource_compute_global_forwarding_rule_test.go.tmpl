@@ -1175,3 +1175,96 @@ resource "google_compute_global_address" "my_global_ip1" {
 }
 `, fr, backendServiceRef, backendservice, address0, address1)
 }
+
+{{ if ne $.TargetVersionName `ga` -}}
+// allow_psc_global_access is tombstoned on global forwarding rules: it is
+// neither sent to nor read from the API, and diffs on it are always
+// suppressed. Compute Engine rejects the field on PSC Google APIs forwarding
+// rules, so the first step only succeeds because the value is no longer sent,
+// and removing the field from the config must not plan a replacement.
+func TestAccComputeGlobalForwardingRule_allowPscGlobalAccessTombstone(t *testing.T) {
+	t.Parallel()
+
+	// NOTE: no tf-test prefix. PSC Google APIs forwarding rule names must match
+	// ^[a-z][a-z0-9]{0,19}$ (no hyphens or underscores), so neither "tf-test" nor
+	// "tf_test" is a legal prefix for this resource.
+	fr := fmt.Sprintf("frtest%s", acctest.RandString(t, 10))
+	address := fmt.Sprintf("tf-test-forwardrule-%s", acctest.RandString(t, 10))
+	network := fmt.Sprintf("tf-test-forwardrule-%s", acctest.RandString(t, 10))
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeGlobalForwardingRuleDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeGlobalForwardingRule_allowPscGlobalAccessTombstone(fr, address, network),
+			},
+			{
+				ResourceName:      "google_compute_global_forwarding_rule.forwarding_rule",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccComputeGlobalForwardingRule_allowPscGlobalAccessTombstoneRemoved(fr, address, network),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectEmptyPlan(),
+					},
+				},
+			},
+		},
+	})
+}
+
+func testAccComputeGlobalForwardingRule_allowPscGlobalAccessTombstone(fr, address, network string) string {
+	return fmt.Sprintf(`
+resource "google_compute_network" "network" {
+  name                    = "%s"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_global_address" "default" {
+  name          = "%s"
+  address_type  = "INTERNAL"
+  purpose       = "PRIVATE_SERVICE_CONNECT"
+  network       = google_compute_network.network.id
+  address       = "100.100.100.107"
+}
+
+resource "google_compute_global_forwarding_rule" "forwarding_rule" {
+  name                    = "%s"
+  network                 = google_compute_network.network.id
+  target                  = "all-apis"
+  ip_address              = google_compute_global_address.default.id
+  load_balancing_scheme   = ""
+  allow_psc_global_access = true
+}
+`, network, address, fr)
+}
+
+func testAccComputeGlobalForwardingRule_allowPscGlobalAccessTombstoneRemoved(fr, address, network string) string {
+	return fmt.Sprintf(`
+resource "google_compute_network" "network" {
+  name                    = "%s"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_global_address" "default" {
+  name          = "%s"
+  address_type  = "INTERNAL"
+  purpose       = "PRIVATE_SERVICE_CONNECT"
+  network       = google_compute_network.network.id
+  address       = "100.100.100.107"
+}
+
+resource "google_compute_global_forwarding_rule" "forwarding_rule" {
+  name                  = "%s"
+  network               = google_compute_network.network.id
+  target                = "all-apis"
+  ip_address            = google_compute_global_address.default.id
+  load_balancing_scheme = ""
+}
+`, network, address, fr)
+}
+{{- end }}
