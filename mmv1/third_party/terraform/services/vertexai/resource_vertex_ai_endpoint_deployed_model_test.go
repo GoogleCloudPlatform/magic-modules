@@ -212,10 +212,18 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 				),
 			},
 			{
-				Config:           testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(restoredContext),
-				ConfigPlanChecks: expectUpdate,
-				Check: resource.TestCheckResourceAttr(
-					resourceName, "dedicated_resources.0.autoscaling_metric_specs.#", "0"),
+				// The API rejects empty autoscaling metrics, so removing the block
+				// keeps the current metrics without an update.
+				Config: testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(restoredContext),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionNoop),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.autoscaling_metric_specs.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.autoscaling_metric_specs.0.metric_name", "aiplatform.googleapis.com/prediction/online/cpu/utilization"),
+				),
 			},
 			{
 				// Deletion never changes the endpoint's traffic split, so clear it

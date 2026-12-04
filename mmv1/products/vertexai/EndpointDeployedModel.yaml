@@ -275,7 +275,11 @@ properties:
         immutable: true
       - name: autoscalingMetricSpecs
         type: Array
-        description: Autoscaling metrics for the deployment.
+        description: |
+          Autoscaling metrics for the deployment. The API does not allow
+          clearing these once set, so removing this field from the
+          configuration keeps the current metrics.
+        default_from_api: true
         item_type:
           type: NestedObject
           properties:
