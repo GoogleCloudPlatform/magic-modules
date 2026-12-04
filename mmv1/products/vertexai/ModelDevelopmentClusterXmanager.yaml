@@ -35,10 +35,10 @@ references:
   api: https://cloud.google.com/vertex-ai/docs/reference/rest/v1beta1/projects.locations.modelDevelopmentClusters
 docs:
   note: |-
-    The API doesn't return `network`, `subnetwork`, or `xprof_config`, so
-    Terraform can't detect changes made outside Terraform. After you import an
-    instance, add those arguments to `lifecycle.ignore_changes`, or the next
-    apply replaces it.
+    The API doesn't return `network`, `subnetwork`, `xprof_config`, or
+    `auth_config`, so Terraform can't detect changes made outside Terraform. After
+    you import an instance, add those arguments to `lifecycle.ignore_changes`, or
+    the next apply replaces it.
 base_url: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters
 min_version: beta
 immutable: true
@@ -103,6 +103,31 @@ samples:
       subnetwork_name: mdc-xmf-subnet
       firewall_name: mdc-xmf-fw
       bucket_name: mdc-xmf-xprof
+      secret_id: mdc-xmf-oauth
+    test_vars_overrides:
+      model_development_cluster_id: '"tfgen" + randomSuffix[:5]'
+  # Test-only: covers allowed_emails. The full example already shows auth_config.
+  - name: vertex_ai_model_development_cluster_xmanager_auth
+    primary_resource_id: default
+    min_version: beta
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/resourcemanager.projectIamAdmin
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/container.admin
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/compute.admin
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/compute.networkAdmin
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/hypercomputecluster.editor
+    resource_id_vars:
+      model_development_cluster_id: tftest-xma
+      network_name: mdc-xma-net
+      subnetwork_name: mdc-xma-subnet
+      firewall_name: mdc-xma-fw
+      secret_id: mdc-xma-oauth
     test_vars_overrides:
       model_development_cluster_id: '"tfgen" + randomSuffix[:5]'
 parameters:
@@ -150,6 +175,60 @@ properties:
           `service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com`
           needs `roles/storage.objectAdmin` on the bucket.
         required: true
+  - name: authConfig
+    type: NestedObject
+    description: |-
+      Controls who can use the XManager instance. If set, every caller must sign in
+      as an individual user, and only the listed domains and emails can use the
+      instance. If unset, anyone who can reach the instance's endpoints can use it.
+      At least one of `allowed_domains` or `allowed_emails` must be set.
+    # Not returned by the API.
+    ignore_read: true
+    properties:
+      - name: allowedDomains
+        type: Array
+        description: |-
+          Email domains whose verified accounts can use the instance, for example
+          `example.com`. At most 100.
+        is_set: true
+        at_least_one_of:
+          - auth_config.0.allowed_domains
+          - auth_config.0.allowed_emails
+        item_type:
+          type: String
+      - name: allowedEmails
+        type: Array
+        description: |-
+          Individual verified email addresses that can use the instance. At most
+          1000.
+        is_set: true
+        at_least_one_of:
+          - auth_config.0.allowed_domains
+          - auth_config.0.allowed_emails
+        item_type:
+          type: String
+      - name: oauthClient
+        type: NestedObject
+        description: |-
+          The OAuth 2.0 client of type "Web application" that users sign in with. It
+          must be in the cluster's project.
+        required: true
+        properties:
+          - name: id
+            type: String
+            description: The OAuth client ID, ending in `.apps.googleusercontent.com`.
+            required: true
+          - name: secretVersion
+            type: String
+            description: |-
+              The Secret Manager secret version that holds the OAuth client secret, in
+              the format `projects/{project}/secrets/{secret}/versions/{version}`. The
+              secret must be in the cluster's project, and the Vertex AI service agent
+              `service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com`
+              needs `roles/secretmanager.secretAccessor` on it. XManager copies the
+              secret when it's enabled. Adding a secret version doesn't update the
+              instance, and changing this field replaces it.
+            required: true
   - name: instanceId
     type: String
     description: The XManager instance ID, for example `xmc-<cluster>`.
