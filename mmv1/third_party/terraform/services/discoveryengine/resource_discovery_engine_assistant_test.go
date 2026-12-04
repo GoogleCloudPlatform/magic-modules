@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/discoveryengine"
 )
@@ -30,6 +31,11 @@ func TestAccDiscoveryEngineAssistant_discoveryengineAssistantBasicExample_update
 			},
 			{
 				Config: testAccDiscoveryEngineAssistant_discoveryengineAssistantBasicExample_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_discovery_engine_assistant.basic", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_discovery_engine_assistant.basic",
@@ -39,6 +45,11 @@ func TestAccDiscoveryEngineAssistant_discoveryengineAssistantBasicExample_update
 			},
 			{
 				Config: testAccDiscoveryEngineAssistant_discoveryengineAssistantBasicExample_update2(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_discovery_engine_assistant.basic", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_discovery_engine_assistant.basic",
@@ -48,6 +59,11 @@ func TestAccDiscoveryEngineAssistant_discoveryengineAssistantBasicExample_update
 			},
 			{
 				Config: testAccDiscoveryEngineAssistant_discoveryengineAssistantBasicExample_basic(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_discovery_engine_assistant.basic", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_discovery_engine_assistant.basic",
