@@ -126,6 +126,12 @@ The following arguments are supported:
   (Required)
   Path to the config zip bundle.
 
+* `space` -
+  (Optional)
+  The ID of the space associated with this shared flow. Any IAM policies applied to the space will control access to this shared flow. If not set, the parent resource will be the Organization. Changing only the space moves the shared flow without creating a new revision.
+
+  ~> **Note:** If an existing shared flow was previously moved into a space outside of Terraform, omitting `space` from your Terraform configuration will move it back to the organization level on update.
+
 * `deletion_policy` - 
   (Optional) Whether Terraform will be prevented from destroying the resource. Defaults to "DELETE".
   When a 'terraform destroy' or 'terraform apply' would delete the resource,
@@ -181,6 +187,7 @@ This resource provides the following
 [Timeouts](/docs/configuration/resources.html#timeouts) configuration options:
 
 - `create` - Default is 20 minutes.
+- `update` - Default is 20 minutes.
 - `delete` - Default is 20 minutes.
 
 ## Import
