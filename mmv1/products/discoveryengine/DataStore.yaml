@@ -15,7 +15,6 @@
 name: 'DataStore'
 api_variant_patterns:
   - 'projects/{project}/locations/{location}/collections/{collection}/dataStores/{dataStore}'
-  - 'projects/{project}/locations/{location}/dataStores/{dataStore}'
 description: |
   Data store is a collection of websites and documents used to find answers for
   end-user's questions in Discovery Engine (a.k.a. Vertex AI Search and
@@ -494,7 +493,7 @@ properties:
           - name: 'searchConfig'
             type: String
             description: |
-              Required. The full resource name of the search config.
+              The full resource name of the search config.
               Format: `projects/{project}/locations/global/notebooklmSearchConfigs/{notebooklm_search_config_id}`
             required: true
             immutable: true
@@ -502,7 +501,7 @@ properties:
           - name: 'notebooks'
             type: Array
             description: |
-              Optional. Restricts this data store to the given notebooks. When empty, the data
+              Restricts this data store to the given notebooks. When empty, the data
               store covers every notebook the querying user can access, which is the
               existing behaviour. Each entry is a full notebook resource name, such as
               `projects/{project}/locations/{location}/notebooks/{notebook_id}`.
