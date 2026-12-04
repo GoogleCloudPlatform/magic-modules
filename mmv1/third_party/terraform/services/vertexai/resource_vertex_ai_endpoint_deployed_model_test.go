@@ -193,12 +193,15 @@ func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				// Both models are deployed to the same endpoint concurrently. The
-				// first uses the API's default machine type, which must not cause a
-				// diff. The second pins a model version, which must not cause a diff
-				// either, and runs on spot VMs as a custom service account.
+				// first uses the API's default machine type and the model's
+				// `default` version alias, neither of which may cause a diff. The
+				// second pins a model version, which must not cause a diff either,
+				// and runs on spot VMs as a custom service account.
 				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(true, nil)),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(modelA, "deployed_model_id", idA),
+					resource.TestMatchResourceAttr(modelA, "model", regexp.MustCompile(`@default$`)),
+					resource.TestCheckResourceAttr(modelA, "model_version_id", "1"),
 					resource.TestCheckResourceAttr(modelA, "dedicated_resources.0.machine_spec.0.machine_type", "n1-standard-2"),
 					resource.TestCheckResourceAttr(modelB, "deployed_model_id", idB),
 					resource.TestCheckResourceAttr(modelB, "model_version_id", "1"),
@@ -267,7 +270,7 @@ func testAccVertexAIEndpointDeployedModel_multipleModels(context map[string]inte
 resource "google_vertex_ai_endpoint_deployed_model" "a" {
   endpoint          = google_vertex_ai_endpoint.endpoint.id
   deployed_model_id = "%{id_a}"
-  model             = google_vertex_ai_model.model.id
+  model             = "${google_vertex_ai_model.model.id}@default"
 
   dedicated_resources {
     machine_spec {}
