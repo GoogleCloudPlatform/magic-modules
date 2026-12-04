@@ -148,7 +148,7 @@ properties:
     type: Array
     description: |
       The blacklist URL patterns as described in
-      https://cloud.google.com/security-scanner/docs/excluded-urls
+      https://cloud.google.com/security-command-center/docs/how-to-use-web-security-scanner#excluding_urls
     item_type:
       type: String
   - name: schedule
