@@ -320,7 +320,6 @@ resource "google_vertex_ai_endpoint_deployed_model" "model" {
   display_name             = "Terraform deployed model"
   enable_access_logging    = true
   enable_container_logging = %{container_logging}
-  region                   = "us-central1"
 
   dedicated_resources {
     machine_spec {
