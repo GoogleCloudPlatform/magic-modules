@@ -342,6 +342,23 @@ properties:
     type: String
     description: The version ID of the deployed Model.
     output: true
+  - name: status
+    type: NestedObject
+    description: Runtime status of the deployed Model.
+    output: true
+    properties:
+      - name: availableReplicaCount
+        type: Integer
+        description: The number of available replicas of the deployed Model.
+        output: true
+      - name: lastUpdateTime
+        type: String
+        description: The time at which the status was last updated.
+        output: true
+      - name: message
+        type: String
+        description: The latest status message, if any.
+        output: true
   - name: createTime
     type: String
     description: The timestamp when the DeployedModel was created.

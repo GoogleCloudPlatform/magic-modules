@@ -154,6 +154,16 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "region", "us-central1"),
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.max_replica_count", "1"),
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.machine_spec.0.reservation_affinity.0.reservation_affinity_type", "NO_RESERVATION"),
+					resource.TestCheckResourceAttrWith(resourceName, "status.0.available_replica_count", func(v string) error {
+						count, err := strconv.Atoi(v)
+						if err != nil {
+							return err
+						}
+						if count < 1 {
+							return fmt.Errorf("available_replica_count = %d, want at least 1", count)
+						}
+						return nil
+					}),
 					// The omitted field stays unset (0 in state); the API still
 					// waits for min_replica_count replicas before reporting success.
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.required_replica_count", "0"),
