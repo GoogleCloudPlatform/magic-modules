@@ -25,6 +25,17 @@ fun BuildSteps.configureGoEnv() {
             goenv install -s "${'$'}{GO_VERSION}"
             goenv rehash
 
+            # Verify the goenv-installed Go toolchain itself (pinned via GOENV_VERSION and
+            # GOTOOLCHAIN=local) because `goenv install -s` skips reinstalling whenever the
+            # version's `bin/` directory exists, even after a truncated extraction:
+            #   1. `go version`: `go` binary is present and runnable
+            #   2. `go tool compile -V`: compiler binary under `pkg/tool` is intact
+            #   3. `go tool link -V`: linker binary under `pkg/tool` is intact
+            #   4. `go list -deps net/http testing unsafe`: stdlib `src/` packages are present
+            #      (explicit packages are required because `go list std` exits 0 with a warning
+            #      when `src/` is truncated)
+            # A non-zero exit code from any of these (e.g. `package ... is not in std`) signals
+            # a corrupted installation and triggers a clean reinstall.
             verify_go_install() {
                 GOENV_VERSION="${'$'}{GO_VERSION}" GOTOOLCHAIN=local go version >/dev/null &&
                 GOENV_VERSION="${'$'}{GO_VERSION}" GOTOOLCHAIN=local go tool compile -V >/dev/null &&
