@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
@@ -394,6 +395,175 @@ resource "google_apigee_api" "test_apigee_api" {
   detect_md5hash  = filemd5("./test-fixtures/%{bundle}")
   labels          = %{labels}
   depends_on      = [google_apigee_organization.apigee_org]
+}
+`, context)
+}
+
+func TestAccApigeeApi_apigeeApiSpaceUpdate(t *testing.T) {
+	t.Parallel()
+
+	randomSuffix := acctest.RandString(t, 10)
+	projectID := envvar.GetTestProjectFromEnv()
+	space1ID := "tf-test-space-1-" + randomSuffix
+	space2ID := "tf-test-space-2-" + randomSuffix
+	importIgnore := []string{"config_bundle", "detect_md5hash", "md5hash", "labels", "terraform_labels"}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckApigeeApiDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccApigeeApi_apigeeApiSpace(map[string]interface{}{
+					"project_id":    projectID,
+					"space1_id":     space1ID,
+					"space2_id":     space2ID,
+					"random_suffix": randomSuffix,
+					"bundle":        "apigee_api_bundle.zip",
+					"space":         "google_apigee_space.space1.space_id",
+					"labels": `{
+    team = "apim"
+    app  = "catalog"
+  }`,
+				}),
+				Check: resource.TestCheckResourceAttr("google_apigee_api.test_apigee_api", "latest_revision_id", "1"),
+			},
+			{
+				ResourceName:            "google_apigee_api.test_apigee_api",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				// Moving to another space and updating labels together must not import the bundle again.
+				Config: testAccApigeeApi_apigeeApiSpace(map[string]interface{}{
+					"project_id":    projectID,
+					"space1_id":     space1ID,
+					"space2_id":     space2ID,
+					"random_suffix": randomSuffix,
+					"bundle":        "apigee_api_bundle.zip",
+					"space":         "google_apigee_space.space2.space_id",
+					"labels": `{
+    team  = "apim2"
+    owner = "platform"
+  }`,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_apigee_api.test_apigee_api", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("google_apigee_api.test_apigee_api", "latest_revision_id", "1"),
+			},
+			{
+				ResourceName:            "google_apigee_api.test_apigee_api",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				// Moving spaces while simultaneously updating the bundle and labels creates a new revision in the target space.
+				Config: testAccApigeeApi_apigeeApiSpace(map[string]interface{}{
+					"project_id":    projectID,
+					"space1_id":     space1ID,
+					"space2_id":     space2ID,
+					"random_suffix": randomSuffix,
+					"bundle":        "apigee_api_bundle2.zip",
+					"space":         "google_apigee_space.space1.space_id",
+					"labels": `{
+    team = "apim3"
+  }`,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_apigee_api.test_apigee_api", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("google_apigee_api.test_apigee_api", "latest_revision_id", "2"),
+			},
+			{
+				ResourceName:            "google_apigee_api.test_apigee_api",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				// Clearing space moves the proxy back to the organization level without re-importing the bundle.
+				Config: testAccApigeeApi_apigeeApiSpace(map[string]interface{}{
+					"project_id":    projectID,
+					"space1_id":     space1ID,
+					"space2_id":     space2ID,
+					"random_suffix": randomSuffix,
+					"bundle":        "apigee_api_bundle2.zip",
+					"space":         nil,
+					"labels": `{
+    team = "apim3"
+  }`,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_apigee_api.test_apigee_api", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("google_apigee_api.test_apigee_api", "latest_revision_id", "2"),
+			},
+			{
+				ResourceName:            "google_apigee_api.test_apigee_api",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				// Moving an organization-level proxy into a space must not import the bundle again.
+				Config: testAccApigeeApi_apigeeApiSpace(map[string]interface{}{
+					"project_id":    projectID,
+					"space1_id":     space1ID,
+					"space2_id":     space2ID,
+					"random_suffix": randomSuffix,
+					"bundle":        "apigee_api_bundle2.zip",
+					"space":         "google_apigee_space.space2.space_id",
+					"labels": `{
+    team = "apim3"
+  }`,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_apigee_api.test_apigee_api", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("google_apigee_api.test_apigee_api", "latest_revision_id", "2"),
+			},
+			{
+				ResourceName:            "google_apigee_api.test_apigee_api",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+		},
+	})
+}
+
+func testAccApigeeApi_apigeeApiSpace(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_apigee_space" "space1" {
+  org_id       = "organizations/%{project_id}"
+  space_id     = "%{space1_id}"
+  display_name = "Test Space 1"
+}
+
+resource "google_apigee_space" "space2" {
+  org_id       = "organizations/%{project_id}"
+  space_id     = "%{space2_id}"
+  display_name = "Test Space 2"
+}
+
+resource "google_apigee_api" "test_apigee_api" {
+  name           = "tf-test-apigee-api-%{random_suffix}"
+  org_id         = "%{project_id}"
+  config_bundle  = "./test-fixtures/%{bundle}"
+  detect_md5hash = filemd5("./test-fixtures/%{bundle}")
+  labels         = %{labels}
+  space          = %{space}
 }
 `, context)
 }
