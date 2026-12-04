@@ -263,8 +263,10 @@ properties:
         type: Integer
         description: |
           The number of available replicas required for the deployment operation
-          to succeed. If omitted, this defaults to `min_replica_count`. Removing
-          this field from the configuration keeps the current value.
+          to succeed. If omitted, the deployment waits for `min_replica_count`
+          replicas, but the API may leave this field unset (reported as 0 in
+          Terraform state). Removing this field from the configuration keeps
+          the current value.
         default_from_api: true
       - name: spot
         type: Boolean
