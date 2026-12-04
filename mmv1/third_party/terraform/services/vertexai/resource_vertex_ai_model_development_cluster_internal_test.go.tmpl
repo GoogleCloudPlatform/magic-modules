@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
 func testModelDevelopmentClusterToCtyValue(v interface{}) cty.Value {
@@ -630,6 +631,240 @@ func TestUnitVertexAIModelDevelopmentCluster_CustomDiff_NodePoolVersions(t *test
 		sExplicitMissing.RawConfig = testModelDevelopmentClusterToCtyValue(explicitMissingConfig)
 		if _, err := sm.Diff(ctx, sExplicitMissing, terraform.NewResourceConfigRaw(explicitMissingConfig), resourceVertexAIModelDevelopmentClusterCustomDiff, nil, true); err == nil || !strings.Contains(err.Error(), "missing: pool-2") {
 			t.Fatalf("expected CustomDiff missing pool-2 error when node_pool_versions is configured in HCL, got: %v", err)
+		}
+	})
+}
+
+func TestUnitVertexAIModelDevelopmentCluster_CustomDiff_XmanagerConfig(t *testing.T) {
+	t.Parallel()
+
+	res := ResourceVertexAIModelDevelopmentCluster()
+	ctx := context.Background()
+
+	cases := []struct {
+		name    string
+		cfg     map[string]interface{}
+		meta    interface{}
+		wantErr string
+	}{
+		{
+			name: "rejected without kubernetes_spec",
+			cfg: map[string]interface{}{
+				"model_development_cluster_id": "test-cluster",
+				"region":                       "us-central1",
+				"orchestrator_spec":            []interface{}{map[string]interface{}{"slurm_spec": []interface{}{map[string]interface{}{}}}},
+				"xmanager_config":              []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n1", "subnetwork": "projects/p/regions/us-central1/subnetworks/s1"}},
+			},
+			wantErr: "xmanager_config is only supported on clusters using the GKE orchestrator",
+		},
+		{
+			name: "rejected if network mismatches",
+			cfg: map[string]interface{}{
+				"model_development_cluster_id": "test-cluster",
+				"region":                       "us-central1",
+				"network":                      []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n1"}},
+				"orchestrator_spec":            []interface{}{map[string]interface{}{"kubernetes_spec": []interface{}{map[string]interface{}{}}}},
+				"xmanager_config":              []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n2", "subnetwork": "projects/p/regions/us-central1/subnetworks/s1"}},
+			},
+			wantErr: "xmanager_config.network must match the cluster network.network",
+		},
+		{
+			name: "accepts GCE self_link matching cluster network id and empty kubernetes_spec",
+			cfg: map[string]interface{}{
+				"model_development_cluster_id": "test-cluster",
+				"region":                       "us-central1",
+				"network":                      []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n1"}},
+				"orchestrator_spec":            []interface{}{map[string]interface{}{"kubernetes_spec": []interface{}{nil}}},
+				"xmanager_config":              []interface{}{map[string]interface{}{"network": "https://compute.googleapis.com/compute/v1/projects/p/global/networks/n1", "subnetwork": "https://www.googleapis.com/compute/v1/projects/p/regions/us-central1/subnetworks/s1"}},
+			},
+		},
+		{
+			name: "rejected if subnetwork region mismatches cluster region",
+			cfg: map[string]interface{}{
+				"model_development_cluster_id": "test-cluster",
+				"region":                       "us-central1",
+				"network":                      []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n1"}},
+				"orchestrator_spec":            []interface{}{map[string]interface{}{"kubernetes_spec": []interface{}{map[string]interface{}{}}}},
+				"xmanager_config":              []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n1", "subnetwork": "projects/p/regions/us-east1/subnetworks/s1"}},
+			},
+			wantErr: "xmanager_config.subnetwork region",
+		},
+		{
+			name: "rejected if subnetwork region mismatches provider region",
+			cfg: map[string]interface{}{
+				"model_development_cluster_id": "test-cluster",
+				"network":                      []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n1"}},
+				"orchestrator_spec":            []interface{}{map[string]interface{}{"kubernetes_spec": []interface{}{map[string]interface{}{}}}},
+				"xmanager_config":              []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n1", "subnetwork": "projects/p/regions/us-east1/subnetworks/s1"}},
+			},
+			meta:    &transport_tpg.Config{Region: "us-central1"},
+			wantErr: "xmanager_config.subnetwork region",
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := schema.InternalMap(res.Schema).Diff(ctx, nil, terraform.NewResourceConfigRaw(tc.cfg), resourceVertexAIModelDevelopmentClusterCustomDiff, tc.meta, true)
+			if tc.wantErr == "" && err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+				t.Fatalf("expected error containing %q, got: %v", tc.wantErr, err)
+			}
+		})
+	}
+
+	t.Run("decoded ERROR state triggers 1->1 update diff on next plan", func(t *testing.T) {
+		t.Parallel()
+		stateData := res.Data(nil)
+		stateData.SetId("projects/p/locations/us-central1/modelDevelopmentClusters/test-cluster")
+		_ = stateData.Set("model_development_cluster_id", "test-cluster")
+		_ = stateData.Set("region", "us-central1")
+		_ = stateData.Set("network", []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n1"}})
+		_ = stateData.Set("orchestrator_spec", []interface{}{map[string]interface{}{"kubernetes_spec": []interface{}{map[string]interface{}{}}}})
+		_ = stateData.Set("xmanager_config", []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n1", "subnetwork": "projects/p/regions/us-central1/subnetworks/s1"}})
+
+		if _, err := resourceVertexAIModelDevelopmentClusterDecoder(stateData, nil, map[string]interface{}{
+			"name": "projects/12345/locations/us-central1/modelDevelopmentClusters/test-cluster",
+			"runtime": map[string]interface{}{"xmanager": map[string]interface{}{
+				"instanceId": "xmc-test-cluster",
+				"state":      "ERROR",
+			}},
+		}); err != nil {
+			t.Fatalf("decoder failed: %v", err)
+		}
+		if gotState := stateData.Get("xmanager_config.0.state"); gotState != "ERROR" {
+			t.Fatalf("expected decoded state ERROR, got: %#v", gotState)
+		}
+		cfg := map[string]interface{}{
+			"model_development_cluster_id": "test-cluster",
+			"region":                       "us-central1",
+			"network":                      []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n1"}},
+			"orchestrator_spec":            []interface{}{map[string]interface{}{"kubernetes_spec": []interface{}{map[string]interface{}{}}}},
+			"xmanager_config":              []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n1", "subnetwork": "projects/p/regions/us-central1/subnetworks/s1"}},
+		}
+		diff, err := schema.InternalMap(res.Schema).Diff(ctx, stateData.State(), terraform.NewResourceConfigRaw(cfg), resourceVertexAIModelDevelopmentClusterCustomDiff, nil, true)
+		if err != nil {
+			t.Fatalf("CustomDiff failed: %v", err)
+		}
+		dWithDiff, err := schema.InternalMap(res.Schema).Data(stateData.State(), diff)
+		if err != nil || !dWithDiff.HasChange("xmanager_config") {
+			t.Fatalf("expected xmanager_config diff after ERROR state decode, err=%v", err)
+		}
+	})
+}
+
+func TestUnitVertexAIModelDevelopmentCluster_Decoder_XmanagerConfig(t *testing.T) {
+	t.Parallel()
+
+	t.Run("derives full resource name, preserves inputs, and clears omitted endpoints", func(t *testing.T) {
+		t.Parallel()
+		d := ResourceVertexAIModelDevelopmentCluster().Data(nil)
+		_ = d.Set("xmanager_config", []interface{}{map[string]interface{}{
+			"network": "projects/p/global/networks/n", "subnetwork": "projects/p/regions/us-central1/subnetworks/s",
+			"api_endpoint": "stale-api:443", "ui_endpoint": "https://stale-ui", "state": "RUNNING",
+		}})
+		if _, err := resourceVertexAIModelDevelopmentClusterDecoder(d, nil, map[string]interface{}{
+			"name":    "projects/12345/locations/us-central1/modelDevelopmentClusters/c1",
+			"runtime": map[string]interface{}{"xmanager": map[string]interface{}{"instanceId": "xmc-c1", "state": "PROVISIONING"}},
+		}); err != nil {
+			t.Fatalf("decoder failed: %v", err)
+		}
+		got := d.Get("xmanager_config").([]interface{})[0].(map[string]interface{})
+		wantName := "projects/12345/locations/us-central1/xmanagerInstances/xmc-c1"
+		if got["name"] != wantName || got["state"] != "PROVISIONING" || got["api_endpoint"] != "" || got["ui_endpoint"] != "" || got["network"] != "projects/p/global/networks/n" {
+			t.Fatalf("unexpected decoded xmanager_config: %#v", got)
+		}
+	})
+
+	for _, tc := range []struct {
+		name   string
+		apiRes map[string]interface{}
+	}{
+		{name: "clears when runtime absent", apiRes: map[string]interface{}{}},
+		{name: "clears when xmanager map empty", apiRes: map[string]interface{}{"runtime": map[string]interface{}{"xmanager": map[string]interface{}{}}}},
+		{name: "clears when state is DELETED", apiRes: map[string]interface{}{"runtime": map[string]interface{}{"xmanager": map[string]interface{}{"instanceId": "xm-123", "state": "DELETED"}}}},
+	} {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			d := ResourceVertexAIModelDevelopmentCluster().Data(nil)
+			_ = d.Set("xmanager_config", []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n"}})
+			if _, err := resourceVertexAIModelDevelopmentClusterDecoder(d, nil, tc.apiRes); err != nil {
+				t.Fatalf("decoder failed: %v", err)
+			}
+			if _, ok := d.GetOk("xmanager_config"); ok {
+				t.Fatalf("expected xmanager_config to be nil")
+			}
+		})
+	}
+
+	t.Run("restoring oldV before decoder preserves prior inputs on failed update", func(t *testing.T) {
+		t.Parallel()
+		res := ResourceVertexAIModelDevelopmentCluster()
+		prior := res.Data(nil)
+		prior.SetId("projects/p/locations/us-central1/modelDevelopmentClusters/c1")
+		_ = prior.Set("model_development_cluster_id", "c1")
+		_ = prior.Set("region", "us-central1")
+		_ = prior.Set("network", []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n"}})
+		_ = prior.Set("orchestrator_spec", []interface{}{map[string]interface{}{"kubernetes_spec": []interface{}{map[string]interface{}{}}}})
+		_ = prior.Set("xmanager_config", []interface{}{map[string]interface{}{
+			"network":    "projects/p/global/networks/n",
+			"subnetwork": "projects/p/regions/us-central1/subnetworks/s1",
+			"state":      "RUNNING",
+		}})
+
+		cfg := map[string]interface{}{
+			"model_development_cluster_id": "c1",
+			"region":                       "us-central1",
+			"network":                      []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n"}},
+			"orchestrator_spec":            []interface{}{map[string]interface{}{"kubernetes_spec": []interface{}{map[string]interface{}{}}}},
+			"xmanager_config":              []interface{}{map[string]interface{}{"network": "projects/p/global/networks/n", "subnetwork": "projects/p/regions/us-central1/subnetworks/s2"}},
+		}
+		diff, err := schema.InternalMap(res.Schema).Diff(context.Background(), prior.State(), terraform.NewResourceConfigRaw(cfg), resourceVertexAIModelDevelopmentClusterCustomDiff, nil, true)
+		if err != nil {
+			t.Fatalf("Diff failed: %v", err)
+		}
+		d, err := schema.InternalMap(res.Schema).Data(prior.State(), diff)
+		if err != nil {
+			t.Fatalf("Data failed: %v", err)
+		}
+		oldV, _ := d.GetChange("xmanager_config")
+		if err := d.Set("xmanager_config", oldV); err != nil {
+			t.Fatalf("Set failed: %v", err)
+		}
+		if _, err := resourceVertexAIModelDevelopmentClusterDecoder(d, nil, map[string]interface{}{
+			"name":    "projects/12345/locations/us-central1/modelDevelopmentClusters/c1",
+			"runtime": map[string]interface{}{"xmanager": map[string]interface{}{"instanceId": "xmc-c1", "state": "RUNNING"}},
+		}); err != nil {
+			t.Fatalf("decoder failed: %v", err)
+		}
+		if got := d.State().Attributes["xmanager_config.0.subnetwork"]; got != "projects/p/regions/us-central1/subnetworks/s1" {
+			t.Fatalf("expected prior subnetwork s1 to be preserved, got %q", got)
+		}
+	})
+
+	t.Run("schema diff suppress and gcs_bucket_uri validation", func(t *testing.T) {
+		t.Parallel()
+		xmSchema := ResourceVertexAIModelDevelopmentCluster().Schema["xmanager_config"].Elem.(*schema.Resource).Schema
+		subSuppress := xmSchema["subnetwork"].DiffSuppressFunc
+		oldSub := "projects/p/regions/us-central1/subnetworks/s1"
+		if !subSuppress("xmanager_config.0.subnetwork", oldSub, "https://www.googleapis.com/compute/v1/"+oldSub, nil) {
+			t.Fatalf("expected relative path and self_link to match")
+		}
+		if subSuppress("xmanager_config.0.subnetwork", oldSub, "s1", nil) {
+			t.Fatalf("expected bare short subnetwork name not to be suppressed")
+		}
+		validateURI := xmSchema["xprof_config"].Elem.(*schema.Resource).Schema["gcs_bucket_uri"].ValidateFunc
+		if _, errs := validateURI("gs://my-bucket/prefix", "gcs_bucket_uri"); len(errs) != 0 {
+			t.Fatalf("expected valid gs:// URI, got %v", errs)
+		}
+		for _, bad := range []string{"gs:// ", "gs://my bucket", "gs://my-bucket\nbad"} {
+			if _, errs := validateURI(bad, "gcs_bucket_uri"); len(errs) == 0 {
+				t.Fatalf("expected validation error for %q", bad)
+			}
 		}
 	})
 }
