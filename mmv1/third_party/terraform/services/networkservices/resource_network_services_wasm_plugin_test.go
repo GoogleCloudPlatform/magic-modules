@@ -271,8 +271,11 @@ func TestAccNetworkServicesWasmPlugin_wasmPluginKmsKeyNameUpdate(t *testing.T) {
 		},
 	})
 
-	kmsKey1 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-wasm-plugin-key1").CryptoKey.Name
-	kmsKey2 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-wasm-plugin-key2").CryptoKey.Name
+	bootstrappedKey1 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-wasm-plugin-key1")
+	bootstrappedKey2 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-wasm-plugin-key2")
+	kmsKeyRing := bootstrappedKey1.KeyRing.Name
+	kmsKey1 := bootstrappedKey1.CryptoKey.Name
+	kmsKey2 := bootstrappedKey2.CryptoKey.Name
 	randomSuffix := acctest.RandString(t, 10)
 	projectID := envvar.GetTestProjectFromEnv()
 
@@ -299,9 +302,10 @@ func TestAccNetworkServicesWasmPlugin_wasmPluginKmsKeyNameUpdate(t *testing.T) {
 			},
 			{
 				Config: testAccNetworkServicesWasmPlugin_wasmPluginKmsKeyName(map[string]interface{}{
-					"random_suffix":   randomSuffix,
-					"test_project_id": projectID,
-					"kms_key_name":    kmsKey1,
+					"random_suffix":      randomSuffix,
+					"test_project_id":    projectID,
+					"kms_key_ring":       kmsKeyRing,
+					"kms_key_short_name": "tf-bootstrap-wasm-plugin-key1",
 				}),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_network_services_wasm_plugin.wasm_plugin", "kms_key_name", kmsKey1),
@@ -316,9 +320,10 @@ func TestAccNetworkServicesWasmPlugin_wasmPluginKmsKeyNameUpdate(t *testing.T) {
 			},
 			{
 				Config: testAccNetworkServicesWasmPlugin_wasmPluginKmsKeyName(map[string]interface{}{
-					"random_suffix":   randomSuffix,
-					"test_project_id": projectID,
-					"kms_key_name":    kmsKey2,
+					"random_suffix":      randomSuffix,
+					"test_project_id":    projectID,
+					"kms_key_ring":       kmsKeyRing,
+					"kms_key_short_name": "tf-bootstrap-wasm-plugin-key2",
 				}),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
@@ -359,9 +364,10 @@ func TestAccNetworkServicesWasmPlugin_wasmPluginKmsKeyNameUpdate(t *testing.T) {
 			},
 			{
 				Config: testAccNetworkServicesWasmPlugin_wasmPluginKmsKeyName(map[string]interface{}{
-					"random_suffix":   randomSuffix,
-					"test_project_id": projectID,
-					"kms_key_name":    kmsKey1,
+					"random_suffix":      randomSuffix,
+					"test_project_id":    projectID,
+					"kms_key_ring":       kmsKeyRing,
+					"kms_key_short_name": "tf-bootstrap-wasm-plugin-key1",
 				}),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
@@ -624,7 +630,7 @@ resource "google_network_services_wasm_plugin" "wasm_plugin" {
   name         = "tf-test-my-wasm-plugin%{random_suffix}"
   description  = "my wasm plugin with cmek"
   location     = "us-central1"
-  kms_key_name = "%{kms_key_name}"
+  kms_key_name = "%{kms_key_ring}/cryptoKeys/%{kms_key_short_name}"
 
   main_version_id = "v1"
 
