@@ -123,6 +123,46 @@ func TestVertexAIEndpointDeployedModelModelDiffSuppress(t *testing.T) {
 	}
 }
 
+func TestVertexAIEndpointDeployedModelProjectDiffSuppress(t *testing.T) {
+	tests := []struct {
+		name, old, new string
+		want           bool
+	}{
+		{
+			name: "same model project number and ID",
+			old:  "projects/123456789/locations/us-central1/models/example",
+			new:  "projects/test-project/locations/us-central1/models/example",
+			want: true,
+		},
+		{
+			name: "different model project numbers",
+			old:  "projects/111/locations/us-central1/models/example",
+			new:  "projects/222/locations/us-central1/models/example",
+			want: false,
+		},
+		{
+			name: "different shared resource pool project numbers",
+			old:  "projects/111/locations/us-central1/deploymentResourcePools/pool",
+			new:  "projects/222/locations/us-central1/deploymentResourcePools/pool",
+			want: false,
+		},
+		{
+			name: "different model project IDs",
+			old:  "projects/first-project/locations/us-central1/models/example",
+			new:  "projects/second-project/locations/us-central1/models/example",
+			want: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := endpointDeployedModelTestData(t)
+			if got := vertexAIEndpointDeployedModelProjectDiffSuppress("project", tt.old, tt.new, d); got != tt.want {
+				t.Errorf("suppress(%q, %q) = %v, want %v", tt.old, tt.new, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestVertexAIEndpointDeployedModelDecoderKeepsModelAlias(t *testing.T) {
 	const alias = "projects/test-project/locations/us-central1/models/example@default"
 	for _, tt := range []struct {
