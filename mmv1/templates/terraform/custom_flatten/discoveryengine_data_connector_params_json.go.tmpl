@@ -71,7 +71,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
 
 	// Do not populate server-defaulted or server-mirrored keys into an already-managed
 	// resource that intentionally left this attribute unset/empty.
-	if displayName, _ := d.Get("collection_display_name").(string); displayName != "" {
+	if !isDataConnectorImportRead(d) {
 		return nil
 	}
 {{- if $isAction }}

@@ -626,20 +626,86 @@ func runMockDataConnectorRead(t *testing.T, d *schema.ResourceData, apiResponse 
 	}
 }
 
+func newDataConnectorResourceData(t *testing.T, rawState, rawConfig cty.Value) *schema.ResourceData {
+	t.Helper()
+	state := &terraform.InstanceState{
+		ID: "projects/test-project/locations/global/collections/tf-test-coll/dataConnector",
+		Attributes: map[string]string{
+			"id":            "projects/test-project/locations/global/collections/tf-test-coll/dataConnector",
+			"project":       "test-project",
+			"location":      "global",
+			"collection_id": "tf-test-coll",
+		},
+		RawState:  rawState,
+		RawConfig: rawConfig,
+	}
+	return ResourceDiscoveryEngineDataConnector().Data(state)
+}
+
 func newImportedDataConnectorResourceData(t *testing.T) *schema.ResourceData {
 	t.Helper()
-	d := ResourceDiscoveryEngineDataConnector().Data(nil)
-	d.SetId("projects/test-project/locations/global/collections/tf-test-coll/dataConnector")
-	if err := d.Set("project", "test-project"); err != nil {
-		t.Fatalf("failed to set project: %v", err)
-	}
-	if err := d.Set("location", "global"); err != nil {
-		t.Fatalf("failed to set location: %v", err)
-	}
-	if err := d.Set("collection_id", "tf-test-coll"); err != nil {
-		t.Fatalf("failed to set collection_id: %v", err)
-	}
-	return d
+	rawState := cty.ObjectVal(map[string]cty.Value{
+		"project":       cty.StringVal("test-project"),
+		"location":      cty.StringVal("global"),
+		"collection_id": cty.StringVal("tf-test-coll"),
+		"data_source":   cty.NullVal(cty.String),
+	})
+	return newDataConnectorResourceData(t, rawState, cty.NullVal(cty.DynamicPseudoType))
+}
+
+func TestIsDataConnectorImportRead(t *testing.T) {
+	t.Run("create or update with RawConfig returns false", func(t *testing.T) {
+		rawCfg := cty.ObjectVal(map[string]cty.Value{
+			"data_source": cty.StringVal("google_drive"),
+		})
+		d := newDataConnectorResourceData(t, cty.NullVal(cty.DynamicPseudoType), rawCfg)
+		if isDataConnectorImportRead(d) {
+			t.Errorf("expected false when RawConfig is non-null")
+		}
+	})
+
+	t.Run("refresh with populated data_source in RawState returns false even if collection_display_name is empty", func(t *testing.T) {
+		rawState := cty.ObjectVal(map[string]cty.Value{
+			"data_source":             cty.StringVal("sharepoint"),
+			"collection_display_name": cty.NullVal(cty.String),
+		})
+		d := newDataConnectorResourceData(t, rawState, cty.NullVal(cty.DynamicPseudoType))
+		if isDataConnectorImportRead(d) {
+			t.Errorf("expected false on Refresh when data_source is set in RawState")
+		}
+	})
+
+	t.Run("import with null data_source in RawState returns true even if collection_display_name is populated", func(t *testing.T) {
+		rawState := cty.ObjectVal(map[string]cty.Value{
+			"project":                 cty.StringVal("test-project"),
+			"location":                cty.StringVal("global"),
+			"collection_id":           cty.StringVal("tf-test-coll"),
+			"collection_display_name": cty.StringVal("My Connector"),
+			"data_source":             cty.NullVal(cty.String),
+		})
+		d := newDataConnectorResourceData(t, rawState, cty.NullVal(cty.DynamicPseudoType))
+		if !isDataConnectorImportRead(d) {
+			t.Errorf("expected true on Import when data_source is null in RawState")
+		}
+	})
+
+	t.Run("import with sensitive mark in RawState does not panic and returns true", func(t *testing.T) {
+		rawState := cty.ObjectVal(map[string]cty.Value{
+			"data_source": cty.NullVal(cty.String),
+			"project":     cty.StringVal("test-project").Mark("sensitive"),
+		})
+		d := newDataConnectorResourceData(t, rawState, cty.NullVal(cty.DynamicPseudoType))
+		if !isDataConnectorImportRead(d) {
+			t.Errorf("expected true on Import with marked RawState")
+		}
+	})
+
+	t.Run("nil state fallback returns true", func(t *testing.T) {
+		d := ResourceDiscoveryEngineDataConnector().Data(nil)
+		if !isDataConnectorImportRead(d) {
+			t.Errorf("expected true when neither RawConfig nor RawState is populated")
+		}
+	})
 }
 
 func TestResourceDiscoveryEngineDataConnector_readImportAndDrift(t *testing.T) {
@@ -758,10 +824,11 @@ func TestResourceDiscoveryEngineDataConnector_readImportAndDrift(t *testing.T) {
 	})
 
 	t.Run("read detects drift on map params and create_bap_connection while preserving secrets and ignoring server defaults", func(t *testing.T) {
-		d := newImportedDataConnectorResourceData(t)
-		if err := d.Set("collection_display_name", "tf-test-coll"); err != nil {
-			t.Fatalf("failed to seed collection_display_name: %v", err)
-		}
+		d := newDataConnectorResourceData(
+			t,
+			cty.ObjectVal(map[string]cty.Value{"data_source": cty.StringVal("sharepoint")}),
+			cty.NullVal(cty.DynamicPseudoType),
+		)
 		if err := d.Set("params", map[string]interface{}{
 			"instance_uri":          "https://old.sharepoint.com/sites/intranet",
 			"tenant_id":             "old-tenant",
@@ -863,10 +930,11 @@ func TestResourceDiscoveryEngineDataConnector_readImportAndDrift(t *testing.T) {
 	})
 
 	t.Run("read preserves formatting when json_params and json_action_params match API and detects drift when changed", func(t *testing.T) {
-		d := newImportedDataConnectorResourceData(t)
-		if err := d.Set("collection_display_name", "tf-test-coll"); err != nil {
-			t.Fatalf("failed to seed collection_display_name: %v", err)
-		}
+		d := newDataConnectorResourceData(
+			t,
+			cty.ObjectVal(map[string]cty.Value{"data_source": cty.StringVal("custom_connector")}),
+			cty.NullVal(cty.DynamicPseudoType),
+		)
 		prettyParams := "{\n  \"tenant_id\": \"tenant-1\",\n  \"auth_type\": \"OAUTH\",\n  \"client_id\": \"cid\",\n  \"client_secret\": \"csec\"\n}"
 		prettyActionParams := "{\n  \"instance_uri\": \"https://mcp.example.com\",\n  \"pkce_support_enabled\": true,\n  \"client_secret\": \"act-sec\"\n}"
 
@@ -961,26 +1029,32 @@ func TestResourceDiscoveryEngineDataConnector_readImportAndDrift(t *testing.T) {
 	})
 
 	t.Run("read does not inject mirrored instance_uri into action_params when action_config omits params", func(t *testing.T) {
-		for _, displayName := range []string{"", "tf-test-coll"} {
-			d := newImportedDataConnectorResourceData(t)
-			if displayName != "" {
-				if err := d.Set("collection_display_name", displayName); err != nil {
-					t.Fatalf("failed to seed collection_display_name: %v", err)
-				}
-			}
+		cases := map[string]*schema.ResourceData{
+			"create read": newDataConnectorResourceData(
+				t,
+				cty.NullVal(cty.DynamicPseudoType),
+				cty.ObjectVal(map[string]cty.Value{"data_source": cty.StringVal("jira")}),
+			),
+			"refresh read": newDataConnectorResourceData(
+				t,
+				cty.ObjectVal(map[string]cty.Value{"data_source": cty.StringVal("jira")}),
+				cty.NullVal(cty.DynamicPseudoType),
+			),
+		}
+		for name, d := range cases {
 			if err := d.Set("params", map[string]interface{}{
 				"instance_uri":  "https://example.atlassian.net",
 				"client_id":     "cid",
 				"client_secret": "csec",
 			}); err != nil {
-				t.Fatalf("failed to seed params: %v", err)
+				t.Fatalf("%s: failed to seed params: %v", name, err)
 			}
 			if err := d.Set("action_config", []interface{}{
 				map[string]interface{}{
 					"create_bap_connection": true,
 				},
 			}); err != nil {
-				t.Fatalf("failed to seed action_config: %v", err)
+				t.Fatalf("%s: failed to seed action_config: %v", name, err)
 			}
 
 			runMockDataConnectorRead(t, d, map[string]interface{}{
@@ -1001,51 +1075,69 @@ func TestResourceDiscoveryEngineDataConnector_readImportAndDrift(t *testing.T) {
 			})
 
 			if got := d.Get("action_config.0.action_params").(map[string]interface{}); len(got) != 0 {
-				t.Errorf("displayName=%q: expected action_params to stay empty, got %#v", displayName, got)
+				t.Errorf("%s: expected action_params to stay empty, got %#v", name, got)
 			}
 			if got := d.Get("action_config.0.json_action_params").(string); got != "" {
-				t.Errorf("displayName=%q: expected json_action_params to stay empty, got %q", displayName, got)
+				t.Errorf("%s: expected json_action_params to stay empty, got %q", name, got)
 			}
 			if got := d.Get("action_config.0.create_bap_connection"); got != true {
-				t.Errorf("displayName=%q: action_config.0.create_bap_connection = %v, want true", displayName, got)
+				t.Errorf("%s: action_config.0.create_bap_connection = %v, want true", name, got)
 			}
 		}
 	})
 
 	t.Run("read does not inject server defaults into empty params on managed resource", func(t *testing.T) {
-		d := newImportedDataConnectorResourceData(t)
-		if err := d.Set("collection_display_name", "tf-test-coll"); err != nil {
-			t.Fatalf("failed to seed collection_display_name: %v", err)
-		}
-		if err := d.Set("params", map[string]interface{}{}); err != nil {
-			t.Fatalf("failed to seed empty params: %v", err)
+		cases := map[string]*schema.ResourceData{
+			"create read": newDataConnectorResourceData(
+				t,
+				cty.NullVal(cty.DynamicPseudoType),
+				cty.ObjectVal(map[string]cty.Value{"data_source": cty.StringVal("google_drive")}),
+			),
+			"refresh read": newDataConnectorResourceData(
+				t,
+				cty.ObjectVal(map[string]cty.Value{
+					"data_source":             cty.StringVal("google_drive"),
+					"collection_display_name": cty.NullVal(cty.String),
+				}),
+				cty.NullVal(cty.DynamicPseudoType),
+			),
 		}
 
-		runMockDataConnectorRead(t, d, map[string]interface{}{
-			"name":            "projects/test-project/locations/global/collections/tf-test-coll/dataConnector",
-			"dataSource":      "google_drive",
-			"refreshInterval": "86400s",
-			"params": map[string]interface{}{
-				"auth_type":    "NO_AUTH",
-				"eeeu_enabled": true,
-			},
-		})
+		for name, d := range cases {
+			if err := d.Set("params", map[string]interface{}{}); err != nil {
+				t.Fatalf("%s: failed to seed empty params: %v", name, err)
+			}
 
-		if got := d.Get("params").(map[string]interface{}); len(got) != 0 {
-			t.Errorf("expected empty params map on managed resource, got %#v", got)
-		}
-		if got := d.Get("json_params").(string); got != "" {
-			t.Errorf("expected empty json_params on managed resource, got %q", got)
+			runMockDataConnectorRead(t, d, map[string]interface{}{
+				"name":            "projects/test-project/locations/global/collections/tf-test-coll/dataConnector",
+				"dataSource":      "google_drive",
+				"refreshInterval": "86400s",
+				"params": map[string]interface{}{
+					"auth_type":    "NO_AUTH",
+					"eeeu_enabled": true,
+				},
+			})
+
+			if got := d.Get("params").(map[string]interface{}); len(got) != 0 {
+				t.Errorf("%s: expected empty params map on managed resource, got %#v", name, got)
+			}
+			if got := d.Get("json_params").(string); got != "" {
+				t.Errorf("%s: expected empty json_params on managed resource, got %q", name, got)
+			}
 		}
 	})
 
-	t.Run("refresh heals previously imported state with empty params", func(t *testing.T) {
-		d := newImportedDataConnectorResourceData(t)
-		if err := d.Set("refresh_interval", "86400s"); err != nil {
-			t.Fatalf("failed to seed refresh_interval: %v", err)
-		}
-		if err := d.Set("data_source", "onedrive_federated_search"); err != nil {
-			t.Fatalf("failed to seed data_source: %v", err)
+	t.Run("import hydrates params and action_params even when collection_display_name is already populated", func(t *testing.T) {
+		rawState := cty.ObjectVal(map[string]cty.Value{
+			"project":                 cty.StringVal("test-project"),
+			"location":                cty.StringVal("global"),
+			"collection_id":           cty.StringVal("tf-test-coll"),
+			"collection_display_name": cty.StringVal("My Connector"),
+			"data_source":             cty.NullVal(cty.String),
+		})
+		d := newDataConnectorResourceData(t, rawState, cty.NullVal(cty.DynamicPseudoType))
+		if err := d.Set("collection_display_name", "My Connector"); err != nil {
+			t.Fatalf("failed to seed collection_display_name: %v", err)
 		}
 
 		runMockDataConnectorRead(t, d, map[string]interface{}{
@@ -1055,6 +1147,13 @@ func TestResourceDiscoveryEngineDataConnector_readImportAndDrift(t *testing.T) {
 			"params": map[string]interface{}{
 				"tenant_id": "tenant-123",
 			},
+			"actionConfig": map[string]interface{}{
+				"isActionConfigured":  true,
+				"createBapConnection": true,
+				"actionParams": map[string]interface{}{
+					"auth_type": "OAUTH",
+				},
+			},
 		})
 
 		wantParams := map[string]interface{}{
@@ -1063,8 +1162,17 @@ func TestResourceDiscoveryEngineDataConnector_readImportAndDrift(t *testing.T) {
 		if got := d.Get("params"); !reflect.DeepEqual(got, wantParams) {
 			t.Errorf("params = %#v, want %#v", got, wantParams)
 		}
+		wantActionParams := map[string]interface{}{
+			"auth_type": "OAUTH",
+		}
+		if got := d.Get("action_config.0.action_params"); !reflect.DeepEqual(got, wantActionParams) {
+			t.Errorf("action_config.0.action_params = %#v, want %#v", got, wantActionParams)
+		}
 		if got := d.Get("json_params").(string); got != "" {
 			t.Errorf("expected empty json_params, got %q", got)
+		}
+		if got := d.Get("action_config.0.json_action_params").(string); got != "" {
+			t.Errorf("expected empty json_action_params, got %q", got)
 		}
 	})
 }
