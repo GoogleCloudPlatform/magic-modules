@@ -1,0 +1,119 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: AuthorizedView
+description: |-
+  An AuthorizedView represents a view of accessible Insights resources (for
+  example, Conversation and Scorecard). Users who have read access to the
+  AuthorizedView resource will have access to these Insights resources as well.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/contact-center/insights/docs
+  api: https://cloud.google.com/contact-center/insights/docs/reference/rest/v1/projects.locations.authorizedViewSets.authorizedViews
+base_url: projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set}}/authorizedViews
+self_link: projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set}}/authorizedViews/{{authorized_view_id}}
+create_url: projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set}}/authorizedViews
+update_mask: true
+update_verb: PATCH
+id_format: projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set}}/authorizedViews/{{authorized_view_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set}}/authorizedViews/{{authorized_view_id}}
+autogen_status: QXV0aG9yaXplZFZpZXdBdXRvZ2VuVjJBZ2VudA==
+custom_code:
+  pre_create: templates/terraform/pre_create/contact_center_insights_authorized_view.go.tmpl
+samples:
+  - name: contact_center_insights_authorized_view_basic
+    primary_resource_id: default
+    steps:
+      - name: contact_center_insights_authorized_view_basic
+      - name: contact_center_insights_authorized_view_basic_update
+      - name: contact_center_insights_authorized_view_basic_clear
+        config_path: templates/terraform/samples/services/contactcenterinsights/contact_center_insights_authorized_view_basic.tf.tmpl
+  - name: contact_center_insights_authorized_view_full
+    primary_resource_id: default
+    resource_id_vars:
+      authorized_view_set_id: example-authorized-view-set
+      authorized_view_id: example-authorized-view
+    steps:
+      - name: contact_center_insights_authorized_view_full
+      - name: contact_center_insights_authorized_view_full_update
+parameters:
+  - name: location
+    type: String
+    required: true
+    description: |-
+      Location of the resource.
+    immutable: true
+    url_param_only: true
+  - name: authorizedViewSet
+    type: String
+    required: true
+    description: |-
+      The ID of the parent AuthorizedViewSet.
+    immutable: true
+    url_param_only: true
+  - name: authorizedViewId
+    type: String
+    description: |-
+      A unique ID for the new AuthorizedView. This ID will become the final
+      component of the AuthorizedView's resource name. If no ID is specified,
+      a server-generated ID will be used.
+
+      This value should be 4-64 characters and must match the regular
+      expression `^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`.
+    immutable: true
+    default_from_api: true
+    custom_flatten: templates/terraform/custom_flatten/id_from_name.tmpl
+properties:
+  - name: name
+    type: String
+    description: |-
+      Identifier. The resource name of the AuthorizedView.
+      Format:
+      projects/{project}/locations/{location}/authorizedViewSets/{authorized_view_set}/authorizedViews/{authorized_view}
+    output: true
+  - name: displayName
+    type: String
+    required: true
+    description: Display Name. Limit 64 characters.
+  - name: conversationFilter
+    type: String
+    description: |-
+      A filter to reduce conversation results to a specific subset.
+      The AuthorizedView's assigned permission (read/write) could be applied to
+      the subset of conversations.
+
+      If conversation_filter is empty, there is no restriction on the
+      conversations that the AuthorizedView can access.
+
+      Having *authorizedViews.get* access to the AuthorizedView means having the
+      same read/write access to the Conversations (as well as
+      metadata/annotations linked to the conversation) that this AuthorizedView
+      has.
+  - name: createTime
+    type: String
+    description: The time at which the authorized view was created.
+    output: true
+  - name: updateTime
+    type: String
+    description: The most recent time at which the authorized view was updated.
+    output: true
+  - name: satisfiesPzi
+    type: Boolean
+    description: Output only. Whether this resource is zone isolated.
+    output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: Output only. Whether this resource is zone separated.
+    output: true
