@@ -1,0 +1,230 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: PublisherModelConfig
+description: |-
+  Manages the per-model configuration for a Vertex AI Model Garden publisher
+  model in a given location (regional or `global`).
+
+  Each publisher model has a single configuration per project and location;
+  creating or updating this resource authoritatively replaces that
+  configuration, and destroying this resource clears all configuration settings
+  on the publisher model.
+references:
+  guides:
+    Inference metadata logging: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/capabilities/inference-metadata-logging
+    Use models in Model Garden: https://cloud.google.com/vertex-ai/generative-ai/docs/model-garden/use-models
+  api: https://cloud.google.com/vertex-ai/docs/reference/rest/v1beta1/projects.locations.publishers.models/setPublisherModelConfig
+base_url: projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/models/{{model}}
+min_version: beta
+self_link: projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/models/{{model}}:fetchPublisherModelConfig
+create_url: projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/models/{{model}}:setPublisherModelConfig
+delete_url: projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/models/{{model}}:setPublisherModelConfig
+update_url: projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/models/{{model}}:setPublisherModelConfig
+update_verb: POST
+delete_verb: POST
+id_format: projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/models/{{model}}
+import_format:
+  - projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/models/{{model}}
+async:
+  type: OpAsync
+  operation:
+    base_url: '{{op_id}}'
+  actions: [create, update, delete]
+# setPublisherModelConfig returns a synchronous 409 ALREADY_EXISTS (no operation)
+# when the config already matches; post_*_request_failure ignores it.
+custom_code:
+  encoder: templates/terraform/encoders/wrap_object.go.tmpl
+  constants: templates/terraform/constants/vertex_ai_publisher_model_config.go.tmpl
+  pre_create: templates/terraform/pre_create/vertex_ai_publisher_model_config.go.tmpl
+  post_create_request_failure: templates/terraform/post_create_request_failure/vertex_ai_publisher_model_config.go.tmpl
+  pre_read: templates/terraform/pre_create/vertex_ai_publisher_model_config.go.tmpl
+  pre_update: templates/terraform/pre_create/vertex_ai_publisher_model_config.go.tmpl
+  post_update_request_failure: templates/terraform/post_create_request_failure/vertex_ai_publisher_model_config.go.tmpl
+  pre_delete: templates/terraform/pre_delete/vertex_ai_publisher_model_config.go.tmpl
+  post_delete_request_failure: templates/terraform/post_create_request_failure/vertex_ai_publisher_model_config.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/vertex_ai_publisher_model_config.go.tmpl
+samples:
+  - name: vertex_ai_publisher_model_config_basic
+    primary_resource_id: config
+    steps:
+      - name: vertex_ai_publisher_model_config_basic
+        vars:
+          state: ENABLED
+      - name: vertex_ai_publisher_model_config_basic
+        vars:
+          state: DISABLED
+  - name: vertex_ai_publisher_model_config_global
+    primary_resource_id: config
+    steps:
+      - name: vertex_ai_publisher_model_config_global
+        vars:
+          state: ENABLED
+      - name: vertex_ai_publisher_model_config_global
+        vars:
+          state: DISABLED
+  - name: vertex_ai_publisher_model_config_full
+    primary_resource_id: config
+    steps:
+      - name: vertex_ai_publisher_model_config_full
+        resource_id_vars:
+          dataset_id: publisher_model_logs
+      - name: vertex_ai_publisher_model_config_full_update
+        resource_id_vars:
+          dataset_id: publisher_model_logs
+      - name: vertex_ai_publisher_model_config_full_logging_destination_only
+        resource_id_vars:
+          dataset_id: publisher_model_logs
+      - name: vertex_ai_publisher_model_config_full_logging_no_destination
+        resource_id_vars:
+          dataset_id: publisher_model_logs
+      - name: vertex_ai_publisher_model_config_full_logging_disabled
+        resource_id_vars:
+          dataset_id: publisher_model_logs
+      - name: vertex_ai_publisher_model_config_full_clear_logging
+        resource_id_vars:
+          dataset_id: publisher_model_logs
+  - name: vertex_ai_publisher_model_config_data_sharing
+    primary_resource_id: config
+    # Test organizations block data sharing with third-party model providers.
+    exclude_test: true
+    steps:
+      - name: vertex_ai_publisher_model_config_data_sharing
+  # Two resources share one model so create, update and delete hit the 409.
+  - name: vertex_ai_publisher_model_config_already_exists_409
+    primary_resource_id: first
+    exclude_basic_doc: true
+    steps:
+      - name: vertex_ai_publisher_model_config_already_exists_409
+        vars:
+          state: ENABLED
+      - name: vertex_ai_publisher_model_config_already_exists_409
+        vars:
+          state: DISABLED
+parameters:
+  - name: region
+    type: String
+    description: |-
+      The location of the publisher model, for example `global` or `us-central1`.
+      If not specified, the provider region is used.
+    immutable: true
+    url_param_only: true
+    ignore_read: true
+    default_from_api: true
+  - name: publisher
+    type: String
+    description: The Model Garden publisher identifier, for example `google` or `anthropic`.
+    required: true
+    immutable: true
+    url_param_only: true
+  - name: model
+    type: String
+    description: The publisher model identifier, for example `gemini-2.5-flash` or `claude-sonnet-4-5`.
+    required: true
+    immutable: true
+    url_param_only: true
+properties:
+  - name: inferenceEventLoggingConfig
+    type: NestedObject
+    description: |-
+      Configures emission of the per-request
+      `aiplatform.googleapis.com/inference_request` Cloud Logging log, which
+      records structured per-request metadata (such as principal, traffic type,
+      and token usage) for publisher-model traffic on the model. This is
+      distinct from `logging_config`, which logs raw request and response
+      payloads to a BigQuery table.
+    properties:
+      - name: state
+        type: Enum
+        description: |-
+          Whether emission of the `aiplatform.googleapis.com/inference_request`
+          log is enabled.
+        required: true
+        enum_values:
+          - ENABLED
+          - DISABLED
+  - name: loggingConfig
+    type: NestedObject
+    description: |-
+      Configuration for logging prediction requests and responses to a BigQuery
+      table.
+    diff_suppress_func: 'tpgresource.EmptyOrUnsetBlockDiffSuppress'
+    properties:
+      - name: enabled
+        type: Boolean
+        description: Whether request-response logging is enabled.
+        send_empty_value: true
+      - name: samplingRate
+        type: Double
+        description: |-
+          Percentage of requests to be logged, expressed as a fraction in the
+          range `(0, 1]`.
+      - name: errorSamplingRate
+        type: Double
+        description: |-
+          Percentage of failed requests to be logged, expressed as a fraction in
+          the range `[0, 1]`. Only non-transient errors (such as `500/Internal`
+          errors) are logged.
+      - name: enableOtelLogging
+        type: Boolean
+        description: |-
+          Used for large models. If true, in addition to the original large
+          model logs, logs are converted into OpenTelemetry schema format and
+          saved in the `otel_log` column. Defaults to `false`.
+        send_empty_value: true
+      - name: bigqueryDestination
+        type: NestedObject
+        description: BigQuery destination for request-response logging.
+        properties:
+          - name: outputUri
+            type: String
+            description: |-
+              BigQuery URI to a project, dataset, or table, up to 2000
+              characters long, in the form `bq://projectId`,
+              `bq://projectId.bqDatasetId`, or
+              `bq://projectId.bqDatasetId.bqTableId`.
+
+              With a 3-part URI, the dataset must already exist (for example,
+              managed with `google_bigquery_dataset`), and Vertex AI creates the
+              table if it doesn't exist. To manage the table as well, declare a
+              `google_bigquery_table` without a `schema` and Vertex AI fills in
+              the schema; a pre-existing table with a different schema is
+              rejected.
+
+              With a 1-part or 2-part URI and `enabled = true`, Vertex AI creates
+              a `request_response_logging` table, and for a 1-part URI also a
+              `publishers_<publisher>_models_<model>_<id>` dataset. These aren't
+              deleted when this resource is destroyed. In the `global` location,
+              the dataset must already exist, so a 1-part URI is rejected.
+            required: true
+            diff_suppress_func: 'vertexAIPublisherModelConfigOutputUriDiffSuppress'
+  - name: claudeFeatureConfig
+    type: NestedObject
+    description: Configuration for Claude-specific features on Anthropic publisher models.
+    diff_suppress_func: 'tpgresource.EmptyOrUnsetBlockDiffSuppress'
+    properties:
+      - name: advancedAiEnabled
+        type: Boolean
+        description: |-
+          Indicates whether advanced AI features (data retention opt-in) are
+          enabled for this publisher model.
+  - name: dataSharingEnabledProvider
+    type: Enum
+    description: |-
+      The model provider (publisher) for which the customer has enabled data
+      sharing. For publisher models that are configured to require data
+      sharing, a prediction request is only allowed when the model's publisher
+      matches this provider; otherwise, the request is rejected.
+    enum_values:
+      - ANTHROPIC
