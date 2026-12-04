@@ -20,15 +20,25 @@ func setVertexAIEndpointDeployedModelRegion(d *schema.ResourceData) error {
 	return nil
 }
 
-// An imported deployment's model has no version suffix, so treat a config pinned
-// to the deployed version as unchanged.
+// The API omits version suffixes from deployed model names. Treat a numeric pin
+// to the deployed version as unchanged after import or an alias-based deploy.
 func vertexAIEndpointDeployedModelModelDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
 	if tpgresource.ProjectNumberDiffSuppress(k, old, new, d) {
 		return true
 	}
 	i := strings.LastIndex(new, "@")
-	if strings.Contains(old, "@") || i < 0 || new[i+1:] != d.Get("model_version_id").(string) {
+	if i < 0 || new[i+1:] != d.Get("model_version_id").(string) {
 		return false
 	}
-	return old == new[:i] || tpgresource.ProjectNumberDiffSuppress(k, old, new[:i], d)
+	if _, err := strconv.ParseUint(new[i+1:], 10, 64); err != nil {
+		return false
+	}
+	oldModel := old
+	if oldSuffix := strings.LastIndex(oldModel, "@"); oldSuffix >= 0 {
+		if _, err := strconv.ParseUint(oldModel[oldSuffix+1:], 10, 64); err == nil {
+			return false
+		}
+		oldModel = oldModel[:oldSuffix]
+	}
+	return oldModel == new[:i] || tpgresource.ProjectNumberDiffSuppress(k, oldModel, new[:i], d)
 }
