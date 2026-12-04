@@ -165,10 +165,12 @@ properties:
       The resource name of the Model to deploy. The resource name may include a
       version ID or version alias, for example
       `projects/{project}/locations/{location}/models/{model}@2`. The deployed
-      version is reported in `model_version_id`. After import, a version
-      alias such as `@default` shows a diff and forces replacement; pin the
-      deployed version ID instead. The Model may be in a different location
-      than the Endpoint.
+      version alias is resolved when the deployment is created. Moving the
+      alias later does not change the deployed Model. Prefer pinning a numeric
+      version ID in configuration. The deployed version is reported in
+      `model_version_id`; after import, use that numeric version ID because
+      the API does not retain which alias was used. The Model may be in a
+      different location than the Endpoint.
     required: true
     immutable: true
     diff_suppress_func: 'vertexAIEndpointDeployedModelModelDiffSuppress'
