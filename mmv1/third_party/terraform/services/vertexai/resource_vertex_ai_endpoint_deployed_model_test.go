@@ -196,7 +196,8 @@ func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
 				// first uses the API's default machine type and the model's
 				// `default` version alias, neither of which may cause a diff. The
 				// second pins a model version, which must not cause a diff either,
-				// and runs on spot VMs as a custom service account.
+				// sets a region matching the endpoint's, and runs on spot VMs as a
+				// custom service account.
 				Config: testAccVertexAIEndpointDeployedModel_multipleModels(context(true, nil)),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(modelA, "deployed_model_id", idA),
@@ -205,6 +206,7 @@ func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
 					resource.TestCheckResourceAttr(modelA, "dedicated_resources.0.machine_spec.0.machine_type", "n1-standard-2"),
 					resource.TestCheckResourceAttr(modelB, "deployed_model_id", idB),
 					resource.TestCheckResourceAttr(modelB, "model_version_id", "1"),
+					resource.TestCheckResourceAttr(modelB, "region", "us-central1"),
 					resource.TestCheckResourceAttr(modelB, "dedicated_resources.0.spot", "true"),
 					resource.TestCheckResourceAttrPair(modelB, "service_account", "google_service_account.deployed_model", "email"),
 				),
@@ -283,6 +285,7 @@ resource "google_vertex_ai_endpoint_deployed_model" "a" {
 resource "google_vertex_ai_endpoint_deployed_model" "b" {
   count             = %{include_b} ? 1 : 0
   endpoint          = google_vertex_ai_endpoint.endpoint.id
+  region            = "us-central1"
   deployed_model_id = "%{id_b}"
   model             = "${google_vertex_ai_model.model.id}@1"
   service_account   = google_service_account.deployed_model.email
