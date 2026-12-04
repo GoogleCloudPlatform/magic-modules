@@ -647,6 +647,69 @@ func TestAccSecretManagerRegionalRegionalSecret_rotationWithoutTopicsError(t *te
 	})
 }
 
+func TestAccSecretManagerRegionalRegionalSecret_cloudSqlRotationUpdate(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"timestamp_1":   "2114-11-30T00:00:00Z",
+		"timestamp_2":   "2116-11-30T00:00:00Z",
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckSecretManagerRegionalRegionalSecretDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccSecretManagerRegionalSecret_cloudSqlNoRotation(context),
+			},
+			{
+				ResourceName:            "google_secret_manager_regional_secret.regional-secret-cloud-sql-rotation",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"annotations", "labels", "location", "secret_id", "terraform_labels"},
+			},
+			{
+				Config: testAccSecretManagerRegionalSecret_cloudSqlWithRotation(context),
+			},
+			{
+				ResourceName:            "google_secret_manager_regional_secret.regional-secret-cloud-sql-rotation",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"annotations", "labels", "location", "secret_id", "terraform_labels"},
+			},
+			{
+				Config: testAccSecretManagerRegionalSecret_cloudSqlRotationPeriodUpdate(context),
+			},
+			{
+				ResourceName:            "google_secret_manager_regional_secret.regional-secret-cloud-sql-rotation",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"annotations", "labels", "location", "secret_id", "terraform_labels"},
+			},
+			{
+				Config: testAccSecretManagerRegionalSecret_cloudSqlRotationTimeUpdate(context),
+			},
+			{
+				ResourceName:            "google_secret_manager_regional_secret.regional-secret-cloud-sql-rotation",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"annotations", "labels", "location", "secret_id", "terraform_labels"},
+			},
+			{
+				Config: testAccSecretManagerRegionalSecret_cloudSqlNoRotation(context),
+			},
+			{
+				ResourceName:            "google_secret_manager_regional_secret.regional-secret-cloud-sql-rotation",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"annotations", "labels", "location", "secret_id", "terraform_labels"},
+			},
+		},
+	})
+}
+
 func testAccSecretManagerRegionalSecret_basic(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_secret_manager_regional_secret" "regional-secret-basic" {
@@ -1483,6 +1546,77 @@ resource "google_secret_manager_regional_secret" "regional-secret-rotation-no-to
   rotation {
     rotation_period    = "7200s"
     next_rotation_time = "%{timestamp}"
+  }
+}
+`, context)
+}
+
+func testAccSecretManagerRegionalSecret_cloudSqlNoRotation(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_secret_manager_regional_secret" "regional-secret-cloud-sql-rotation" {
+  secret_id   = "tf-test-reg-secret-%{random_suffix}"
+  location    = "us-central1"
+  secret_type = "CLOUD_SQL_DB_CREDENTIALS"
+
+  labels = {
+    env = "initial"
+  }
+}
+`, context)
+}
+
+func testAccSecretManagerRegionalSecret_cloudSqlWithRotation(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_secret_manager_regional_secret" "regional-secret-cloud-sql-rotation" {
+  secret_id   = "tf-test-reg-secret-%{random_suffix}"
+  location    = "us-central1"
+  secret_type = "CLOUD_SQL_DB_CREDENTIALS"
+
+  labels = {
+    env = "updated"
+  }
+
+  rotation {
+    rotation_period    = "7200s"
+    next_rotation_time = "%{timestamp_1}"
+  }
+}
+`, context)
+}
+
+func testAccSecretManagerRegionalSecret_cloudSqlRotationPeriodUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_secret_manager_regional_secret" "regional-secret-cloud-sql-rotation" {
+  secret_id   = "tf-test-reg-secret-%{random_suffix}"
+  location    = "us-central1"
+  secret_type = "CLOUD_SQL_DB_CREDENTIALS"
+
+  labels = {
+    env = "updated"
+  }
+
+  rotation {
+    rotation_period    = "10800s"
+    next_rotation_time = "%{timestamp_1}"
+  }
+}
+`, context)
+}
+
+func testAccSecretManagerRegionalSecret_cloudSqlRotationTimeUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_secret_manager_regional_secret" "regional-secret-cloud-sql-rotation" {
+  secret_id   = "tf-test-reg-secret-%{random_suffix}"
+  location    = "us-central1"
+  secret_type = "CLOUD_SQL_DB_CREDENTIALS"
+
+  labels = {
+    env = "updated"
+  }
+
+  rotation {
+    rotation_period    = "10800s"
+    next_rotation_time = "%{timestamp_2}"
   }
 }
 `, context)
