@@ -1,0 +1,241 @@
+resource "google_dialogflow_cx_agent" "agent" {
+  display_name             = "{{index $.ResourceIdVars "agent_name"}}"
+  location                 = "global"
+  default_language_code    = "en"
+  supported_language_codes = ["es"]
+  time_zone                = "America/New_York"
+  description              = "Example description."
+}
+
+resource "google_dialogflow_cx_tool" "tool_1" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Time Tool"
+  description  = "Gets the current time"
+  open_api_spec {
+    text_schema = <<EOF
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Time API",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://example.com"
+    }
+  ],
+  "paths": {
+    "/time": {
+      "get": {
+        "operationId": "getTime",
+        "summary": "Gets the current time.",
+        "parameters": [
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "time": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+EOF
+  }
+}
+
+resource "google_dialogflow_cx_tool" "tool_2" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Weather Tool"
+  description  = "Gets the current weather"
+  open_api_spec {
+    text_schema = <<EOF
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Weather API",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://example.com"
+    }
+  ],
+  "paths": {
+    "/weather": {
+      "get": {
+        "operationId": "getWeather",
+        "summary": "Gets the current weather.",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "weather": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+EOF
+  }
+}
+
+resource "google_dialogflow_cx_playbook" "child_playbook_1" {
+  parent        = google_dialogflow_cx_agent.agent.id
+  display_name  = "Child Playbook One"
+  goal          = "First child task playbook"
+  playbook_type = "TASK"
+}
+
+resource "google_dialogflow_cx_playbook" "child_playbook_2" {
+  parent        = google_dialogflow_cx_agent.agent.id
+  display_name  = "Child Playbook Two"
+  goal          = "Second child task playbook"
+  playbook_type = "TASK"
+}
+
+resource "google_dialogflow_cx_flow" "flow_1" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Flow One"
+  nlu_settings {
+    classification_threshold = 0.3
+    model_type               = "MODEL_TYPE_ADVANCED"
+  }
+}
+
+resource "google_dialogflow_cx_flow" "flow_2" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Flow Two"
+  nlu_settings {
+    classification_threshold = 0.3
+    model_type               = "MODEL_TYPE_ADVANCED"
+  }
+}
+
+resource "google_dialogflow_cx_playbook" "parent_playbook" {
+  parent        = google_dialogflow_cx_agent.agent.id
+  display_name  = "Parent Task Playbook"
+  goal          = "Help users check time and weather"
+  playbook_type = "TASK"
+  instruction {
+    steps {
+      text = "Use $${TOOL:Time Tool} or $${TOOL:Weather Tool}, invoke $${PLAYBOOK:Child Playbook One} or $${PLAYBOOK:Child Playbook Two}, or invoke $${FLOW:Flow One} or $${FLOW:Flow Two}."
+    }
+  }
+  referenced_tools = [
+    google_dialogflow_cx_tool.tool_1.id,
+    google_dialogflow_cx_tool.tool_2.id,
+  ]
+  depends_on = [
+    google_dialogflow_cx_tool.tool_1,
+    google_dialogflow_cx_tool.tool_2,
+    google_dialogflow_cx_playbook.child_playbook_1,
+    google_dialogflow_cx_playbook.child_playbook_2,
+    google_dialogflow_cx_flow.flow_1,
+    google_dialogflow_cx_flow.flow_2,
+  ]
+}
+
+resource "google_dialogflow_cx_example" "{{$.PrimaryResourceId}}" {
+  parent             = google_dialogflow_cx_playbook.parent_playbook.id
+  display_name       = "Full Example Updated"
+  description        = "Updated example description"
+  language_code      = "es"
+  conversation_state = "OUTPUT_STATE_ESCALATED"
+
+  playbook_input {
+    preceding_conversation_summary = "Updated preceding summary."
+  }
+
+  playbook_output {
+    execution_summary = "Updated execution summary."
+  }
+
+  actions {
+    agent_utterance {
+      text = "Hola, how can I help today?"
+    }
+  }
+
+  actions {
+    user_utterance {
+      text = "What is the weather in NYC?"
+    }
+  }
+
+  actions {
+    tool_use {
+      tool                     = google_dialogflow_cx_tool.tool_2.id
+      action                   = "getWeather"
+      input_action_parameters  = jsonencode({ city = "NYC" })
+      output_action_parameters = jsonencode({ weather = "sunny" })
+    }
+  }
+
+  actions {
+    playbook_invocation {
+      playbook       = google_dialogflow_cx_playbook.child_playbook_2.id
+      playbook_state = "OUTPUT_STATE_FAILED"
+      playbook_input {
+        preceding_conversation_summary = "Child input 2"
+      }
+      playbook_output {
+        execution_summary = "Child output 2"
+      }
+    }
+  }
+
+  actions {
+    flow_invocation {
+      flow       = google_dialogflow_cx_flow.flow_2.id
+      flow_state = "OUTPUT_STATE_CANCELLED"
+    }
+  }
+
+  actions {
+    agent_utterance {
+      text = "It is sunny in NYC."
+    }
+  }
+}

@@ -1,0 +1,319 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Example
+description: |
+  Example represents a sample execution of the playbook in the conversation.
+  An example consists of a list of ordered actions performed by end user or Dialogflow agent according to the playbook instructions to fulfill the task.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/dialogflow/cx/docs
+  api: https://cloud.google.com/dialogflow/cx/docs/reference/rest/v3/projects.locations.agents.playbooks.examples
+base_url: '{{parent}}/examples'
+self_link: '{{parent}}/examples/{{name}}'
+create_url: '{{parent}}/examples'
+# Omit update_mask because the Dialogflow CX UpdateExample API appends rather
+# than replaces repeated actions when updateMask is non-empty; omitting
+# updateMask performs a full replacement.
+update_verb: PATCH
+id_format: '{{parent}}/examples/{{name}}'
+import_format:
+  - '{{%parent}}/examples/{{name}}'
+timeouts:
+  insert_minutes: 40
+  update_minutes: 40
+  delete_minutes: 20
+exclude_sweeper: true
+custom_code:
+  pre_create: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  pre_read: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  pre_update: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  pre_delete: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/dialogflow_cx_set_location.go.tmpl
+samples:
+  - name: dialogflowcx_example_basic
+    primary_resource_id: basic_example
+    resource_id_vars:
+      agent_name: dialogflowcx-agent-example-basic
+    steps:
+      - name: dialogflowcx_example_basic
+  - name: dialogflowcx_example_full
+    primary_resource_id: full_example
+    resource_id_vars:
+      agent_name: dialogflowcx-agent-example-full
+    steps:
+      - name: dialogflowcx_example_full
+      - name: dialogflowcx_example_full_update
+      - name: dialogflowcx_example_full_unset_nested
+      - name: dialogflowcx_example_full_unset_actions
+  - name: dialogflowcx_example_routine_transitions
+    primary_resource_id: transition_example
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent-example-transitions
+    steps:
+      - name: dialogflowcx_example_routine_transitions
+      - name: dialogflowcx_example_routine_transitions_update_playbook
+      - name: dialogflowcx_example_routine_transitions_flow
+      - name: dialogflowcx_example_routine_transitions_update_flow
+      - name: dialogflowcx_example_routine_transitions_unset_flow
+parameters:
+  - name: parent
+    type: String
+    description: |
+      The playbook to create an example for.
+      Format: `projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/playbooks/<Playbook ID>`.
+    url_param_only: true
+    immutable: true
+    required: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The unique identifier of the playbook example.
+      Format: `projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/playbooks/<Playbook ID>/examples/<Example ID>`.
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+  - name: displayName
+    type: String
+    description: |
+      The display name of the example.
+    required: true
+  - name: description
+    type: String
+    description: |
+      The high level concise description of the example. The max number of characters is 200.
+  - name: playbookInput
+    type: NestedObject
+    description: |
+      The input to the playbook in the example.
+    properties:
+      - name: precedingConversationSummary
+        type: String
+        description: |
+          Summary string of the preceding conversation for the child playbook invocation.
+  - name: playbookOutput
+    type: NestedObject
+    description: |
+      The output of the playbook in the example.
+    properties:
+      - name: executionSummary
+        type: String
+        description: |
+          Summary string of the execution result of the child playbook.
+  - name: actions
+    type: Array
+    description: |
+      The ordered list of actions performed by the end user and the Dialogflow agent.
+    required: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: userUtterance
+          type: NestedObject
+          description: |
+            Agent obtained a message from the customer.
+            This field is part of a union field `action`: Only one of `userUtterance`, `agentUtterance`, `toolUse`, `playbookInvocation`, `flowInvocation`, `playbookTransition`, or `flowTransition` may be set.
+          properties:
+            - name: text
+              type: String
+              description: |
+                Message content in text.
+              required: true
+        - name: agentUtterance
+          type: NestedObject
+          description: |
+            Action performed by the agent as a message.
+            This field is part of a union field `action`: Only one of `userUtterance`, `agentUtterance`, `toolUse`, `playbookInvocation`, `flowInvocation`, `playbookTransition`, or `flowTransition` may be set.
+          properties:
+            - name: text
+              type: String
+              description: |
+                Message content in text.
+              required: true
+        - name: toolUse
+          type: NestedObject
+          description: |
+            Action performed on behalf of the agent by calling a plugin tool.
+            This field is part of a union field `action`: Only one of `userUtterance`, `agentUtterance`, `toolUse`, `playbookInvocation`, `flowInvocation`, `playbookTransition`, or `flowTransition` may be set.
+          properties:
+            - name: tool
+              type: String
+              description: |
+                The tool that should be used.
+                Format: `projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/tools/<Tool ID>`.
+              required: true
+            - name: displayName
+              type: String
+              description: |
+                The display name of the tool.
+              output: true
+            - name: action
+              type: String
+              description: |
+                Name of the action to be called during the tool use.
+              required: true
+            - name: inputActionParameters
+              type: JsonValue
+              description: |
+                A list of input parameters for the action, as a JSON object string.
+            - name: outputActionParameters
+              type: JsonValue
+              description: |
+                A list of output parameters generated by the action, as a JSON object string.
+        - name: playbookInvocation
+          type: NestedObject
+          description: |
+            Action performed on behalf of the agent by invoking a child playbook.
+            This field is part of a union field `action`: Only one of `userUtterance`, `agentUtterance`, `toolUse`, `playbookInvocation`, `flowInvocation`, `playbookTransition`, or `flowTransition` may be set.
+          properties:
+            - name: playbook
+              type: String
+              description: |
+                The unique identifier of the playbook.
+                Format: `projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/playbooks/<Playbook ID>`.
+              required: true
+            - name: displayName
+              type: String
+              description: |
+                The display name of the playbook.
+              output: true
+            - name: playbookInput
+              type: NestedObject
+              description: |
+                Input of the child playbook invocation.
+              properties:
+                - name: precedingConversationSummary
+                  type: String
+                  description: |
+                    Summary string of the preceding conversation for the child playbook invocation.
+            - name: playbookOutput
+              type: NestedObject
+              description: |
+                Output of the child playbook invocation.
+              properties:
+                - name: executionSummary
+                  type: String
+                  description: |
+                    Summary string of the execution result of the child playbook.
+            - name: playbookState
+              type: Enum
+              description: |
+                Playbook invocation's output state.
+              required: true
+              enum_values:
+                - OUTPUT_STATE_OK
+                - OUTPUT_STATE_CANCELLED
+                - OUTPUT_STATE_FAILED
+                - OUTPUT_STATE_ESCALATED
+                - OUTPUT_STATE_PENDING
+        - name: flowInvocation
+          type: NestedObject
+          description: |
+            Action performed on behalf of the agent by invoking a CX flow.
+            This field is part of a union field `action`: Only one of `userUtterance`, `agentUtterance`, `toolUse`, `playbookInvocation`, `flowInvocation`, `playbookTransition`, or `flowTransition` may be set.
+          properties:
+            - name: flow
+              type: String
+              description: |
+                The unique identifier of the flow.
+                Format: `projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/flows/<Flow ID>`.
+              required: true
+            - name: displayName
+              type: String
+              description: |
+                The display name of the flow.
+              output: true
+            - name: flowState
+              type: Enum
+              description: |
+                Flow invocation's output state.
+              required: true
+              enum_values:
+                - OUTPUT_STATE_OK
+                - OUTPUT_STATE_CANCELLED
+                - OUTPUT_STATE_FAILED
+                - OUTPUT_STATE_ESCALATED
+                - OUTPUT_STATE_PENDING
+        - name: playbookTransition
+          type: NestedObject
+          description: |
+            Action performed on behalf of the agent by transitioning to a target playbook.
+            This field is part of a union field `action`: Only one of `userUtterance`, `agentUtterance`, `toolUse`, `playbookInvocation`, `flowInvocation`, `playbookTransition`, or `flowTransition` may be set.
+          properties:
+            - name: playbook
+              type: String
+              description: |
+                The unique identifier of the playbook.
+                Format: `projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/playbooks/<Playbook ID>`.
+              required: true
+            - name: displayName
+              type: String
+              description: |
+                The display name of the playbook.
+              output: true
+        - name: flowTransition
+          type: NestedObject
+          description: |
+            Action performed on behalf of the agent by transitioning to a target CX flow.
+            This field is part of a union field `action`: Only one of `userUtterance`, `agentUtterance`, `toolUse`, `playbookInvocation`, `flowInvocation`, `playbookTransition`, or `flowTransition` may be set.
+          properties:
+            - name: flow
+              type: String
+              description: |
+                The unique identifier of the flow.
+                Format: `projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/flows/<Flow ID>`.
+              required: true
+            - name: displayName
+              type: String
+              description: |
+                The display name of the flow.
+              output: true
+  - name: tokenCount
+    type: String
+    description: |
+      Estimated number of tokens current example takes when sent to the LLM.
+    output: true
+  - name: createTime
+    type: Time
+    description: |
+      The timestamp of initial example creation.
+
+      Uses RFC 3339, where generated output will always be Z-normalized and uses 0, 3, 6 or 9 fractional digits. Offsets other than "Z" are also accepted. Examples: "2014-10-02T15:01:23Z", "2014-10-02T15:01:23.045123456Z" or "2014-10-02T15:01:23+05:30".
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Last time the example was updated.
+
+      Uses RFC 3339, where generated output will always be Z-normalized and uses 0, 3, 6 or 9 fractional digits. Offsets other than "Z" are also accepted. Examples: "2014-10-02T15:01:23Z", "2014-10-02T15:01:23.045123456Z" or "2014-10-02T15:01:23+05:30".
+    output: true
+  - name: conversationState
+    type: Enum
+    description: |
+      Example's output state.
+    required: true
+    enum_values:
+      - OUTPUT_STATE_OK
+      - OUTPUT_STATE_CANCELLED
+      - OUTPUT_STATE_FAILED
+      - OUTPUT_STATE_ESCALATED
+      - OUTPUT_STATE_PENDING
+  - name: languageCode
+    type: String
+    description: |
+      The language code of the example.
+      If not specified, the agent's default language is used.
+      Note: languages must be enabled in the agent before they can be used.
+    default_from_api: true
