@@ -38,6 +38,8 @@ id_format: '{{project}}/{{zone}}/{{instance}}/{{name}}'
 async:
   operation:
     base_url: '{{op_id}}'
+api_version:
+  ga: '2026-11-01'
 custom_code:
   encoder: templates/terraform/encoders/compute_resource_policy_attachment.go.tmpl
   decoder: templates/terraform/decoders/compute_resource_policy_attachment.go.tmpl

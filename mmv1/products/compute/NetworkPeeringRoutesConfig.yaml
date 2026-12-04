@@ -53,6 +53,8 @@ nested_query:
     - peerings
   is_list_of_ids: false
   modify_by_patch: false
+api_version:
+  ga: '2026-11-01'
 custom_code:
   encoder: 'templates/terraform/encoders/network_peering_routes_config.go.tmpl'
 samples:
