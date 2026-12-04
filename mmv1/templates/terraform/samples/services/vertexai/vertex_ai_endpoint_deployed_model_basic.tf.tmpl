@@ -8,6 +8,10 @@ resource "google_vertex_ai_endpoint_deployed_model" "{{$.PrimaryResourceId}}" {
   dedicated_resources {
     machine_spec {
       machine_type = "n1-standard-2"
+
+      reservation_affinity {
+        reservation_affinity_type = "NO_RESERVATION"
+      }
     }
 
     min_replica_count = 1
