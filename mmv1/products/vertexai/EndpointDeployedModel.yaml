@@ -59,8 +59,6 @@ timeouts:
   update_minutes: 60
   delete_minutes: 60
 supports_indirect_user_project_override: true
-custom_diff:
-  - resourceVertexAIEndpointDeployedModelResourceModeDiff
 async:
   type: OpAsync
   operation:
@@ -118,42 +116,6 @@ samples:
         test_vars_overrides:
           deployed_model_id: 'fmt.Sprintf("%d", acctest.RandIntRange(t, 1000000000, 2147483647))'
           source_model: vertexai.BootstrapVertexAIModel(t, "us-central1")
-  - name: vertex_ai_endpoint_deployed_model_automatic_resources
-    primary_resource_id: deployed_model
-    steps:
-      - name: vertex_ai_endpoint_deployed_model_automatic_resources
-        vars:
-          source_model: projects/my-project-name/locations/us-central1/models/my-source-model
-          deployed_model_id: '1234567890'
-          min_replicas: 1
-          max_replicas: 1
-        resource_id_vars:
-          endpoint_name: endpoint-name
-          model_id: model-id
-        test_vars_overrides:
-          deployed_model_id: 'fmt.Sprintf("%d", acctest.RandIntRange(t, 1000000000, 2147483647))'
-          # Custom-trained models cannot use automatic resources. Requires an
-          # AutoML source model supplied through VERTEX_AI_AUTOML_MODEL.
-          source_model: vertexAIAutoMLSourceModelForTest(t)
-        # The API omits the version suffix; model_version_id remains verified.
-        ignore_read_extra:
-          - model
-      - name: vertex_ai_endpoint_deployed_model_automatic_resources_update
-        config_path: templates/terraform/samples/services/vertexai/vertex_ai_endpoint_deployed_model_automatic_resources.tf.tmpl
-        vars:
-          source_model: projects/my-project-name/locations/us-central1/models/my-source-model
-          deployed_model_id: '1234567890'
-          min_replicas: 2
-          max_replicas: 2
-        resource_id_vars:
-          endpoint_name: endpoint-name
-          model_id: model-id
-        test_vars_overrides:
-          deployed_model_id: context["deployed_model_id"]
-          source_model: vertexAIAutoMLSourceModelForTest(t)
-        # The API omits the version suffix; model_version_id remains verified.
-        ignore_read_extra:
-          - model
   - name: vertex_ai_endpoint_deployed_model_gpu
     primary_resource_id: deployed_model
     steps:
@@ -260,7 +222,6 @@ properties:
     description: Dedicated resources used by the DeployedModel.
     exactly_one_of:
       - dedicated_resources
-      - automatic_resources
       - shared_resources
     properties:
       - name: machineSpec
@@ -332,32 +293,6 @@ properties:
                 target to 60, set it explicitly; removing it from the configuration
                 retains the existing value.
               default_from_api: true
-  - name: automaticResources
-    type: NestedObject
-    description: |
-      Automatically selected prediction resources. Changing the resource mode
-      requires replacement, but replica counts can be updated in place. Check the Model's
-      [supported deployment resource types](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest/v1/projects.locations.models#Model.FIELDS.supported_deployment_resources_types)
-      to confirm that it supports automatic resources.
-    exactly_one_of:
-      - dedicated_resources
-      - automatic_resources
-      - shared_resources
-    properties:
-      - name: minReplicaCount
-        type: Integer
-        description: |
-          The minimum number of replicas that will always be deployed. If
-          omitted, the API default is used. Removing this field from the
-          configuration keeps the current value.
-        default_from_api: true
-      - name: maxReplicaCount
-        type: Integer
-        description: |
-          The maximum number of replicas that may be deployed. If omitted, the
-          API default is used. Removing this field from the configuration keeps
-          the current value.
-        default_from_api: true
   - name: sharedResources
     type: String
     description: |
@@ -367,7 +302,6 @@ properties:
     diff_suppress_func: 'vertexAIEndpointDeployedModelProjectDiffSuppress'
     exactly_one_of:
       - dedicated_resources
-      - automatic_resources
       - shared_resources
   - name: modelVersionId
     type: String

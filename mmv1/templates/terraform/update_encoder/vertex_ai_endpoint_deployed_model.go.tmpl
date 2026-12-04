@@ -26,22 +26,6 @@ if d.HasChange("dedicated_resources.0.autoscaling_metric_specs") {
 if len(dedicatedResources) != 0 {
 	deployedModel["dedicatedResources"] = dedicatedResources
 }
-automaticResources := map[string]interface{}{}
-for _, field := range []struct {
-	terraformName, apiName string
-}{
-	{"min_replica_count", "minReplicaCount"},
-	{"max_replica_count", "maxReplicaCount"},
-} {
-	path := "automatic_resources.0." + field.terraformName
-	if d.HasChange(path) {
-		automaticResources[field.apiName] = d.Get(path)
-		updateMask = append(updateMask, "automaticResources."+field.apiName)
-	}
-}
-if len(automaticResources) != 0 {
-	deployedModel["automaticResources"] = automaticResources
-}
 if d.HasChange("enable_container_logging") {
 {{- if eq $.TargetVersionName "ga" }}
 	// v1 mutateDeployedModel only accepts disableContainerLogging.
