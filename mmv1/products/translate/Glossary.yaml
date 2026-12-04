@@ -1,0 +1,158 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Glossary
+description: |
+  Represents a glossary built from user-provided data for Cloud Translation.
+references:
+  guides:
+    Creating and using glossaries: https://cloud.google.com/translate/docs/advanced/glossary
+  api: https://cloud.google.com/translate/docs/reference/rest/v3/projects.locations.glossaries
+base_url: projects/{{project}}/locations/{{location}}/glossaries
+self_link: projects/{{project}}/locations/{{location}}/glossaries/{{glossary_id}}
+create_url: projects/{{project}}/locations/{{location}}/glossaries
+update_verb: PATCH
+update_mask: true
+import_format:
+  - projects/{{project}}/locations/{{location}}/glossaries/{{glossary_id}}
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+autogen_async: false
+async:
+  type: OpAsync
+  actions:
+    - create
+    - update
+    - delete
+  operation:
+    base_url: '{{op_id}}'
+custom_code:
+  encoder: templates/terraform/encoders/translate_glossary.go.tmpl
+  post_create: templates/terraform/post_create/translate_glossary.go.tmpl
+samples:
+  - name: translate_glossary_basic
+    primary_resource_id: default
+    resource_id_vars:
+      glossary_id: my-glossary
+      bucket_name: my-glossary-bucket
+    steps:
+      - name: translate_glossary_basic
+      - name: translate_glossary_update
+  - name: translate_glossary_language_codes_set
+    primary_resource_id: default
+    resource_id_vars:
+      glossary_id: my-glossary-set
+      bucket_name: my-glossary-set-bucket
+    steps:
+      - name: translate_glossary_language_codes_set
+parameters:
+  - name: location
+    type: String
+    description: |
+      The location for the glossary (for example, `us-central1`).
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: glossaryId
+    type: String
+    description: |
+      The user-assigned ID of the glossary.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The resource name of the glossary. Glossary names have the form
+      `projects/{project-number-or-id}/locations/{location-id}/glossaries/{glossary-id}`.
+    output: true
+  - name: displayName
+    type: String
+    description: |
+      The display name of the glossary.
+    default_from_api: true
+  - name: inputConfig
+    type: NestedObject
+    description: |
+      Provides examples to build the glossary from. Total glossary must not
+      exceed 10M Unicode codepoints.
+    required: true
+    properties:
+      - name: gcsSource
+        type: NestedObject
+        description: |
+          Google Cloud Storage location of glossary data. File format is
+          determined based on the filename extension.
+        required: true
+        properties:
+          - name: inputUri
+            type: String
+            description: |
+              Source data URI. For example, `gs://my_bucket/my_object`.
+            required: true
+  - name: languagePair
+    type: NestedObject
+    description: |
+      Used with unidirectional glossaries.
+    immutable: true
+    exactly_one_of: &languages
+      - language_pair
+      - language_codes_set
+    properties:
+      - name: sourceLanguageCode
+        type: String
+        description: |
+          The ISO-639 language code of the input text, for example, `en-US`.
+        required: true
+        immutable: true
+      - name: targetLanguageCode
+        type: String
+        description: |
+          The ISO-639 language code for translation output, for example, `zh-CN`.
+        required: true
+        immutable: true
+  - name: languageCodesSet
+    type: NestedObject
+    description: |
+      Used with equivalent term set glossaries.
+    immutable: true
+    exactly_one_of: *languages
+    properties:
+      - name: languageCodes
+        type: Array
+        item_type:
+          type: String
+        description: |
+          The ISO-639 language code(s) for terms defined in the glossary.
+          All entries are unique. The list contains at least two entries.
+        required: true
+        immutable: true
+  - name: entryCount
+    type: Integer
+    description: |
+      The number of entries defined in the glossary.
+    output: true
+  - name: submitTime
+    type: String
+    description: |
+      When CreateGlossary was called.
+    output: true
+  - name: endTime
+    type: String
+    description: |
+      When the glossary creation was finished.
+    output: true

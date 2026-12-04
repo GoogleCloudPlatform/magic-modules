@@ -1,0 +1,35 @@
+resource "google_storage_bucket" "default" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+  force_destroy               = true
+}
+
+resource "google_storage_bucket_object" "default" {
+  name    = "glossary.tsv"
+  bucket  = google_storage_bucket.default.name
+  content = "hello\thola\n"
+}
+
+resource "google_storage_bucket_object" "updated" {
+  name    = "glossary_updated.tsv"
+  bucket  = google_storage_bucket.default.name
+  content = "hello\thola\nworld\tmundo\n"
+}
+
+resource "google_translate_glossary" "{{$.PrimaryResourceId}}" {
+  glossary_id  = "{{index $.ResourceIdVars "glossary_id"}}"
+  location     = "us-central1"
+  display_name = "Updated Glossary"
+
+  language_pair {
+    source_language_code = "en"
+    target_language_code = "es"
+  }
+
+  input_config {
+    gcs_source {
+      input_uri = "gs://${google_storage_bucket.default.name}/${google_storage_bucket_object.updated.name}"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+if v, ok := d.GetOk("display_name"); ok && v.(string) != "" && v.(string) != d.Get("glossary_id").(string) {
+	updateUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}location{{"}}"}}/glossaries/{{"{{"}}glossary_id{{"}}"}}?updateMask=displayName")
+	if err != nil {
+		return err
+	}
+	updateObj := map[string]interface{}{
+		"displayName": v.(string),
+	}
+	opRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "PATCH",
+		Project:   billingProject,
+		RawURL:    updateUrl,
+		UserAgent: userAgent,
+		Body:      updateObj,
+		Timeout:   d.Timeout(schema.TimeoutCreate),
+		Headers:   headers,
+	})
+	if err != nil {
+		return fmt.Errorf("Error updating Glossary display_name after creation: %s", err)
+	}
+	err = TranslateOperationWaitTime(
+		config, opRes, project, "Updating Glossary", userAgent,
+		d.Timeout(schema.TimeoutCreate))
+	if err != nil {
+		return fmt.Errorf("Error waiting to update Glossary display_name after creation: %s", err)
+	}
+}
