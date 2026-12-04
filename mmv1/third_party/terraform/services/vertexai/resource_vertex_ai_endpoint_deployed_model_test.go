@@ -239,6 +239,66 @@ func TestAccVertexAIEndpointDeployedModel_multipleModels(t *testing.T) {
 	})
 }
 
+func TestAccVertexAIEndpointDeployedModel_aliasReassignment(t *testing.T) {
+	t.Parallel()
+
+	sourceModel := vertexai.BootstrapVertexAIModel(t, "us-central1")
+	suffix := acctest.RandString(t, 10)
+	modelID := "tf-test-alias-" + suffix
+	modelName := fmt.Sprintf("projects/%s/locations/us-central1/models/%s", envvar.GetTestProjectFromEnv(), modelID)
+	deployedModelID := fmt.Sprintf("%d", acctest.RandIntRange(t, 1000000000, 2147483647))
+	context := func(versionAliases string) map[string]interface{} {
+		return map[string]interface{}{
+			"source_model":      sourceModel,
+			"suffix":            suffix,
+			"model_id":          modelID,
+			"deployed_model_id": deployedModelID,
+			"version_aliases":   versionAliases,
+		}
+	}
+	const (
+		modelResource         = "google_vertex_ai_model.model"
+		deployedModelResource = "google_vertex_ai_endpoint_deployed_model.model"
+	)
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
+			testAccCheckVertexAIEndpointDeployedModelDestroyProducer(t),
+			testAccCheckVertexAIModelDestroyProducer(t),
+		),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccVertexAIEndpointDeployedModel_aliasReassignment(context(`["candidate"]`)),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(modelResource, "version_id", "1"),
+					resource.TestCheckTypeSetElemAttr(modelResource, "version_aliases.*", "candidate"),
+					resource.TestCheckResourceAttr(deployedModelResource, "model_version_id", "1"),
+					resource.TestMatchResourceAttr(deployedModelResource, "model", regexp.MustCompile(`@candidate$`)),
+				),
+			},
+			{
+				PreConfig: func() {
+					reassignVertexAIModelVersionAliasForTest(t, modelName, "1")
+				},
+				Config:   testAccVertexAIEndpointDeployedModel_aliasReassignment(context("[]")),
+				PlanOnly: true,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(modelResource, plancheck.ResourceActionNoop),
+						plancheck.ExpectResourceAction(deployedModelResource, plancheck.ResourceActionNoop),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(modelResource, "version_id", "1"),
+					resource.TestCheckResourceAttr(deployedModelResource, "model_version_id", "1"),
+				),
+			},
+		},
+	})
+}
+
 func testAccVertexAIEndpointDeployedModel_invalidID(id string) string {
 	// Prevent a regressed validation from creating an untracked deployment.
 	return fmt.Sprintf(`
@@ -327,7 +387,7 @@ func testAccVertexAIEndpointDeployedModel_mutation(context map[string]interface{
 resource "google_vertex_ai_endpoint_deployed_model" "model" {
   endpoint                 = google_vertex_ai_endpoint.endpoint.id
   deployed_model_id        = "%{deployed_model_id}"
-  model                    = google_vertex_ai_model.model.id
+  model                    = "${google_vertex_ai_model.model.id}@${google_vertex_ai_model.model.version_id}"
   display_name             = "Terraform deployed model"
   enable_access_logging    = true
   enable_container_logging = %{container_logging}
@@ -368,7 +428,7 @@ func testAccVertexAIEndpointDeployedModel_mutationWithoutAutoscalingMetricSpecs(
 resource "google_vertex_ai_endpoint_deployed_model" "model" {
   endpoint                 = google_vertex_ai_endpoint.endpoint.id
   deployed_model_id        = "%{deployed_model_id}"
-  model                    = google_vertex_ai_model.model.id
+  model                    = "${google_vertex_ai_model.model.id}@${google_vertex_ai_model.model.version_id}"
   display_name             = "Terraform deployed model"
   enable_access_logging    = true
   enable_container_logging = %{container_logging}
@@ -396,6 +456,39 @@ resource "google_vertex_ai_model" "model" {
   model_id     = "tf-test-deployment-%{suffix}"
   region       = "us-central1"
   source_model = "%{source_model}"
+}
+`, context)
+}
+
+func testAccVertexAIEndpointDeployedModel_aliasReassignment(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_vertex_ai_endpoint_deployed_model" "model" {
+  endpoint          = google_vertex_ai_endpoint.endpoint.id
+  deployed_model_id = "%{deployed_model_id}"
+  model             = "${google_vertex_ai_model.model.id}@candidate"
+
+  dedicated_resources {
+    machine_spec {
+      machine_type = "n1-standard-2"
+    }
+
+    min_replica_count = 1
+    max_replica_count = 1
+  }
+}
+
+resource "google_vertex_ai_endpoint" "endpoint" {
+  name         = "tf-test-alias-%{suffix}"
+  display_name = "Terraform alias reassignment endpoint"
+  location     = "us-central1"
+  region       = "us-central1"
+}
+
+resource "google_vertex_ai_model" "model" {
+  model_id        = "%{model_id}"
+  region          = "us-central1"
+  source_model    = "%{source_model}"
+  version_aliases = %{version_aliases}
 }
 `, context)
 }
@@ -464,4 +557,88 @@ func uploadVertexAIGPUModelForTest(t *testing.T, suffix string) string {
 		t.Fatalf("Error waiting for GPU source model %q: %s", modelName, err)
 	}
 	return modelName
+}
+
+func reassignVertexAIModelVersionAliasForTest(t *testing.T, modelName, versionID string) {
+	t.Helper()
+
+	const region = "us-central1"
+	project := envvar.GetTestProjectFromEnv()
+	config := acctest.GoogleProviderConfig(t)
+	if config == nil {
+		t.Fatal("Vertex AI provider config is unavailable")
+	}
+	apiURL := strings.ReplaceAll(transport_tpg.BaseUrl(vertexai.Product, config), "{{region}}", region)
+
+	op, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "POST",
+		Project:   project,
+		RawURL:    apiURL + fmt.Sprintf("projects/%s/locations/%s/models:upload", project, region),
+		UserAgent: config.UserAgent,
+		Body: map[string]interface{}{
+			"parentModel": modelName,
+			"model": map[string]interface{}{
+				"displayName": "alias reassignment test version",
+				"artifactUri": "gs://cloud-samples-data/vertex-ai/model-deployment/models/resnet",
+				"containerSpec": map[string]interface{}{
+					"imageUri": "us-docker.pkg.dev/vertex-ai/prediction/tf2-cpu.2-12:latest",
+				},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Error uploading a new version of Vertex AI model %q: %s", modelName, err)
+	}
+
+	var response map[string]interface{}
+	if err := vertexai.VertexAIOperationWaitTimeWithResponse(config, op, &response, project, region, "Uploading a new Vertex AI model version", config.UserAgent, 20*time.Minute); err != nil {
+		t.Fatalf("Error waiting for a new version of Vertex AI model %q: %s", modelName, err)
+	}
+	versionName, ok := response["model"].(string)
+	if !ok || !strings.HasPrefix(versionName, modelName+"@") {
+		t.Fatalf("Uploading a new version of Vertex AI model %q returned an invalid model name: %#v", modelName, response)
+	}
+	newVersionID := strings.TrimPrefix(versionName, modelName+"@")
+	if newVersionID == "" || newVersionID == versionID {
+		t.Fatalf("Uploading a new version of Vertex AI model %q returned version ID %q, want a new version", modelName, newVersionID)
+	}
+
+	_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "POST",
+		Project:   project,
+		RawURL:    apiURL + modelName + "@" + versionID + ":mergeVersionAliases",
+		UserAgent: config.UserAgent,
+		Body:      map[string]interface{}{"versionAliases": []string{"-candidate"}},
+	})
+	if err != nil {
+		t.Fatalf("Error removing alias candidate from Vertex AI model %q version %q: %s", modelName, versionID, err)
+	}
+
+	_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "POST",
+		Project:   project,
+		RawURL:    apiURL + versionName + ":mergeVersionAliases",
+		UserAgent: config.UserAgent,
+		Body:      map[string]interface{}{"versionAliases": []string{"candidate"}},
+	})
+	if err != nil {
+		t.Fatalf("Error assigning alias candidate to Vertex AI model version %q: %s", versionName, err)
+	}
+
+	aliasTarget, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   project,
+		RawURL:    apiURL + modelName + "@candidate",
+		UserAgent: config.UserAgent,
+	})
+	if err != nil {
+		t.Fatalf("Error reading Vertex AI model %q through alias candidate: %s", modelName, err)
+	}
+	if got, ok := aliasTarget["versionId"].(string); !ok || got != newVersionID {
+		t.Fatalf("Vertex AI model alias candidate resolved to version ID %q, want %q", got, newVersionID)
+	}
 }
