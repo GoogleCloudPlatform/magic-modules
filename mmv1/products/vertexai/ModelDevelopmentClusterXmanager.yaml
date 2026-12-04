@@ -1,0 +1,176 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: ModelDevelopmentClusterXmanager
+api_resource_type_kind: ModelDevelopmentCluster
+description: |-
+  A managed XManager instance enabled on a Vertex AI ModelDevelopmentCluster.
+  XManager is only supported on clusters that use the GKE orchestrator
+  (`orchestrator_spec.kubernetes_spec`), and the cluster must be `RUNNING` to
+  enable or disable it.
+
+  XManager instances can't be updated in place. Changing any argument other than
+  `deletion_policy` disables XManager, which deletes the instance and its
+  experiment data, and then enables a new instance with new endpoints. Set
+  `deletion_policy` to `PREVENT` to block that.
+
+  Deleting the cluster doesn't disable XManager, and replacing the cluster
+  doesn't change any argument on this resource. So the examples use
+  `replace_triggered_by` on the cluster's `id`, which disables XManager before
+  the old cluster is deleted and enables it again on the new one.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/vertex-ai/docs
+  api: https://cloud.google.com/vertex-ai/docs/reference/rest/v1beta1/projects.locations.modelDevelopmentClusters
+docs:
+  note: |-
+    The API doesn't return `network`, `subnetwork`, or `xprof_config`, so
+    Terraform can't detect changes made outside Terraform. After you import an
+    instance, add those arguments to `lifecycle.ignore_changes`, or the next
+    apply replaces it.
+base_url: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters
+min_version: beta
+immutable: true
+self_link: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}
+create_url: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}:enableXmanager
+delete_url: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}:disableXmanager
+delete_verb: POST
+import_format:
+  - projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}
+timeouts:
+  insert_minutes: 120
+  delete_minutes: 120
+async:
+  operation:
+    base_url: '{{op_id}}'
+# A failed enable leaves the instance in ERROR, and the API rejects another enable
+# until it's disabled. Keeping the tainted resource in state makes the next apply,
+# or destroy, disable it first.
+taint_resource_on_failed_create: true
+custom_code:
+  encoder: templates/terraform/encoders/vertex_ai_model_development_cluster_xmanager.go.tmpl
+  decoder: templates/terraform/decoders/vertex_ai_model_development_cluster_xmanager.go.tmpl
+samples:
+  - name: vertex_ai_model_development_cluster_xmanager_basic
+    primary_resource_id: default
+    min_version: beta
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/resourcemanager.projectIamAdmin
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/container.admin
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/compute.admin
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/compute.networkAdmin
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/hypercomputecluster.editor
+    resource_id_vars:
+      model_development_cluster_id: tftest-xm
+      network_name: mdc-xm-net
+      subnetwork_name: mdc-xm-subnet
+      firewall_name: mdc-xm-fw
+    test_vars_overrides:
+      model_development_cluster_id: '"tfgen" + randomSuffix[:5]'
+  - name: vertex_ai_model_development_cluster_xmanager_full
+    primary_resource_id: default
+    min_version: beta
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/resourcemanager.projectIamAdmin
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/container.admin
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/compute.admin
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/compute.networkAdmin
+      - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
+        role: roles/hypercomputecluster.editor
+    resource_id_vars:
+      model_development_cluster_id: tftest-xmf
+      network_name: mdc-xmf-net
+      subnetwork_name: mdc-xmf-subnet
+      firewall_name: mdc-xmf-fw
+      bucket_name: mdc-xmf-xprof
+    test_vars_overrides:
+      model_development_cluster_id: '"tfgen" + randomSuffix[:5]'
+parameters:
+  - name: region
+    type: String
+    description: The region of the ModelDevelopmentCluster, for example `us-central1`.
+    required: true
+    url_param_only: true
+  - name: modelDevelopmentCluster
+    type: String
+    description: |-
+      The ID of the ModelDevelopmentCluster to enable XManager on (its
+      `model_development_cluster_id`, not the full resource name).
+    required: true
+    url_param_only: true
+properties:
+  - name: network
+    type: String
+    description: |-
+      The VPC network of the ModelDevelopmentCluster, in the format
+      `projects/{project}/global/networks/{network}`. It must be identical to the
+      cluster's `network[0].network`, so reference that attribute.
+    required: true
+    # Not returned by the API.
+    ignore_read: true
+  - name: subnetwork
+    type: String
+    description: |-
+      A subnetwork of `network` in the cluster's region, in the format
+      `projects/{project}/regions/{region}/subnetworks/{subnetwork}`.
+    required: true
+    # Not returned by the API.
+    ignore_read: true
+  - name: xprofConfig
+    type: NestedObject
+    description: Configuration for managed XProf.
+    # Not returned by the API.
+    ignore_read: true
+    properties:
+      - name: gcsBucketUri
+        type: String
+        description: |-
+          The Cloud Storage bucket URI (`gs://<bucket>`) in the cluster's project
+          where XProf writes trace data. The Vertex AI service agent
+          `service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com`
+          needs `roles/storage.objectAdmin` on the bucket.
+        required: true
+  - name: instanceId
+    type: String
+    description: The XManager instance ID, for example `xmc-<cluster>`.
+    output: true
+  - name: apiEndpoint
+    type: String
+    description: |-
+      The gRPC API endpoint (Experiment State Server) of the XManager instance, as
+      a Private Service Connect `IP:port` address in `network`. Empty unless the
+      instance is running. It changes when the instance is replaced.
+    output: true
+  - name: uiEndpoint
+    type: String
+    description: |-
+      The UI endpoint of the XManager instance, as a Private Service Connect
+      `IP:port` address in `network`. Empty unless the instance is running. It
+      changes when the instance is replaced.
+    output: true
+  - name: state
+    type: String
+    description: |-
+      The current state of the XManager instance. Possible values are
+      `PROVISIONING`, `RUNNING`, `DELETING`, and `ERROR`.
+    output: true
