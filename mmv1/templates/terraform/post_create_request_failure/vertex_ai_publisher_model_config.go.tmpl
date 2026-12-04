@@ -10,7 +10,7 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-if isVertexAIPublisherModelConfigAlreadyExistsError(err) {
+if transport_tpg.IsGoogleApiErrorWithCode(err, 409) && strings.Contains(err.Error(), "already exists") {
 	log.Printf("[DEBUG] PublisherModelConfig already matches the request; ignoring 409 ALREADY_EXISTS")
 	return nil
 }

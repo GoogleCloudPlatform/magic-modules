@@ -37,17 +37,15 @@ delete_verb: POST
 id_format: projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/models/{{model}}
 import_format:
   - projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/models/{{model}}
-mutex: projects/{{project}}/locations/{{region}}/publishers/{{publisher}}/models/{{model}}
 async:
   type: OpAsync
   operation:
     base_url: '{{op_id}}'
   actions: [create, update, delete]
-# SetPublisherModelConfig returns a synchronous 409 ALREADY_EXISTS error, with
-# no operation, when the configuration already matches the request. The
-# post_*_request_failure hooks ignore that error.
+# setPublisherModelConfig returns a synchronous 409 ALREADY_EXISTS (no operation)
+# when the config already matches; post_*_request_failure ignores it.
 custom_code:
-  encoder: templates/terraform/encoders/vertex_ai_publisher_model_config.go.tmpl
+  encoder: templates/terraform/encoders/wrap_object.go.tmpl
   constants: templates/terraform/constants/vertex_ai_publisher_model_config.go.tmpl
   pre_create: templates/terraform/pre_create/vertex_ai_publisher_model_config.go.tmpl
   post_create_request_failure: templates/terraform/post_create_request_failure/vertex_ai_publisher_model_config.go.tmpl
@@ -94,10 +92,6 @@ samples:
       - name: vertex_ai_publisher_model_config_full_logging_disabled
         resource_id_vars:
           dataset_id: publisher_model_logs
-        # The API returns nothing for an all-zero logging_config, so import
-        # can't recover the block.
-        ignore_read_extra:
-          - logging_config
       - name: vertex_ai_publisher_model_config_full_clear_logging
         resource_id_vars:
           dataset_id: publisher_model_logs
@@ -107,11 +101,9 @@ samples:
     exclude_test: true
     steps:
       - name: vertex_ai_publisher_model_config_data_sharing
-  # Two resources apply the same config to the same model on purpose, so that
-  # create, update, and delete each hit the synchronous 409 ALREADY_EXISTS
-  # that post_*_request_failure ignores.
+  # Two resources share one model so create, update and delete hit the 409.
   - name: vertex_ai_publisher_model_config_already_exists_409
-    primary_resource_id: tf_test_first
+    primary_resource_id: first
     exclude_basic_doc: true
     steps:
       - name: vertex_ai_publisher_model_config_already_exists_409
@@ -152,11 +144,6 @@ properties:
       and token usage) for publisher-model traffic on the model. This is
       distinct from `logging_config`, which logs raw request and response
       payloads to a BigQuery table.
-    at_least_one_of:
-      - inference_event_logging_config
-      - logging_config
-      - claude_feature_config
-      - data_sharing_enabled_provider
     properties:
       - name: state
         type: Enum
@@ -172,15 +159,7 @@ properties:
     description: |-
       Configuration for logging prediction requests and responses to a BigQuery
       table.
-    # The API returns an empty loggingConfig when every field is a zero value,
-    # the same as when logging_config is unset. Without the custom flatten, a
-    # block like `logging_config { enabled = false }` would always show a diff.
-    custom_flatten: templates/terraform/custom_flatten/vertex_ai_publisher_model_config_logging_config.go.tmpl
-    at_least_one_of:
-      - inference_event_logging_config
-      - logging_config
-      - claude_feature_config
-      - data_sharing_enabled_provider
+    diff_suppress_func: 'tpgresource.EmptyOrUnsetBlockDiffSuppress'
     properties:
       - name: enabled
         type: Boolean
@@ -233,20 +212,13 @@ properties:
   - name: claudeFeatureConfig
     type: NestedObject
     description: Configuration for Claude-specific features on Anthropic publisher models.
-    allow_empty_object: true
-    send_empty_value: true
-    at_least_one_of:
-      - inference_event_logging_config
-      - logging_config
-      - claude_feature_config
-      - data_sharing_enabled_provider
+    diff_suppress_func: 'tpgresource.EmptyOrUnsetBlockDiffSuppress'
     properties:
       - name: advancedAiEnabled
         type: Boolean
         description: |-
           Indicates whether advanced AI features (data retention opt-in) are
           enabled for this publisher model.
-        send_empty_value: true
   - name: dataSharingEnabledProvider
     type: Enum
     description: |-
@@ -254,10 +226,5 @@ properties:
       sharing. For publisher models that are configured to require data
       sharing, a prediction request is only allowed when the model's publisher
       matches this provider; otherwise, the request is rejected.
-    at_least_one_of:
-      - inference_event_logging_config
-      - logging_config
-      - claude_feature_config
-      - data_sharing_enabled_provider
     enum_values:
       - ANTHROPIC

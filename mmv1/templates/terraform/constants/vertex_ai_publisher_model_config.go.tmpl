@@ -11,31 +11,13 @@
 	limitations under the License.
 */ -}}
 {{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
-import "errors"
-
-// vertexAIPublisherModelConfigGlobalURL rewrites "global" location URLs to the
-// non-regional aiplatform.<domain> endpoint while leaving regional and custom URLs unchanged.
+// The global location is served by aiplatform.<domain>, not global-aiplatform.<domain>.
 func vertexAIPublisherModelConfigGlobalURL(url string) string {
 	return strings.Replace(url, "://global-aiplatform.", "://aiplatform.", 1)
 }
 
-// isVertexAIPublisherModelConfigAlreadyExistsError reports whether err is a 409
-// ALREADY_EXISTS response (returned when config already matches, distinct from 409 ABORTED).
-func isVertexAIPublisherModelConfigAlreadyExistsError(err error) bool {
-	var gerr *googleapi.Error
-	if !errors.As(err, &gerr) || gerr == nil || gerr.Code != http.StatusConflict {
-		return false
-	}
-	return strings.Contains(gerr.Body, "ALREADY_EXISTS") || strings.Contains(strings.ToLower(gerr.Message), "already exists")
-}
-
-var vertexAIPublisherModelConfigAutoDatasetRe = regexp.MustCompile(`^publishers_[a-z0-9_]+_models_[a-z0-9_]+$`)
-
-// vertexAIPublisherModelConfigOutputUriDiffSuppress suppresses the diff between
-// a configured bq://project or bq://project.dataset URI and the canonical
-// bq://project.dataset.table URI the API returns. For bq://project the API
-// creates a publishers_<publisher>_models_<model>... dataset, and for both it
-// creates a request_response_logging table.
+// Suppresses the diff between a 1- or 2-part URI and the canonical
+// bq://project.dataset.request_response_logging the API returns.
 func vertexAIPublisherModelConfigOutputUriDiffSuppress(_, old, new string, _ *schema.ResourceData) bool {
 	o, n := strings.Split(old, "."), strings.Split(new, ".")
 	if len(o) != 3 || o[2] != "request_response_logging" || o[0] != n[0] {
@@ -43,7 +25,7 @@ func vertexAIPublisherModelConfigOutputUriDiffSuppress(_, old, new string, _ *sc
 	}
 	switch len(n) {
 	case 1:
-		return vertexAIPublisherModelConfigAutoDatasetRe.MatchString(o[1])
+		return strings.HasPrefix(o[1], "publishers_")
 	case 2:
 		return o[1] == n[1]
 	}

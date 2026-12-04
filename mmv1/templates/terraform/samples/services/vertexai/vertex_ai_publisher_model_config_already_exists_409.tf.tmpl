@@ -9,7 +9,7 @@ resource "google_vertex_ai_publisher_model_config" "{{$.PrimaryResourceId}}" {
   }
 }
 
-resource "google_vertex_ai_publisher_model_config" "tf_test_second" {
+resource "google_vertex_ai_publisher_model_config" "second" {
   provider  = google-beta
   region    = "us-central1"
   publisher = "google"

@@ -14,12 +14,7 @@
 package vertexai
 {{- if ne $.TargetVersionName "ga" }}
 
-import (
-	"testing"
-
-	"github.com/google/go-cmp/cmp"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-)
+import "testing"
 
 func TestVertexAIPublisherModelConfigOutputUriDiffSuppress(t *testing.T) {
 	t.Parallel()
@@ -41,53 +36,6 @@ func TestVertexAIPublisherModelConfigOutputUriDiffSuppress(t *testing.T) {
 	for name, tc := range cases {
 		if got := vertexAIPublisherModelConfigOutputUriDiffSuppress("", tc.old, tc.new, nil); got != tc.want {
 			t.Errorf("%s: vertexAIPublisherModelConfigOutputUriDiffSuppress(%q, %q) = %t, want %t", name, tc.old, tc.new, got, tc.want)
-		}
-	}
-}
-
-func TestFlattenVertexAIPublisherModelConfigLoggingConfig(t *testing.T) {
-	t.Parallel()
-
-	disabled := []interface{}{map[string]interface{}{"enabled": false}}
-	cases := map[string]struct {
-		config map[string]interface{}
-		api    interface{}
-		want   interface{}
-	}{
-		"unset, API returns empty": {
-			api:  map[string]interface{}{},
-			want: nil,
-		},
-		"all-zero block, API returns empty": {
-			config: map[string]interface{}{"logging_config": disabled},
-			api:    map[string]interface{}{},
-			want: []interface{}{map[string]interface{}{
-				"enabled": false, "sampling_rate": 0.0, "error_sampling_rate": 0.0, "enable_otel_logging": false, "bigquery_destination": []interface{}{},
-			}},
-		},
-		"non-zero block, API returns empty": {
-			config: map[string]interface{}{"logging_config": []interface{}{map[string]interface{}{"sampling_rate": 0.5}}},
-			api:    map[string]interface{}{},
-			want:   nil,
-		},
-		"API returns values": {
-			config: map[string]interface{}{"logging_config": disabled},
-			api: map[string]interface{}{
-				"enabled":             true,
-				"samplingRate":        0.5,
-				"bigqueryDestination": map[string]interface{}{"outputUri": "bq://p.d.t"},
-			},
-			want: []interface{}{map[string]interface{}{
-				"enabled": true, "sampling_rate": 0.5, "error_sampling_rate": nil, "enable_otel_logging": nil,
-				"bigquery_destination": []interface{}{map[string]interface{}{"output_uri": "bq://p.d.t"}},
-			}},
-		},
-	}
-	for name, tc := range cases {
-		d := schema.TestResourceDataRaw(t, ResourceVertexAIPublisherModelConfig().Schema, tc.config)
-		got := flattenVertexAIPublisherModelConfigLoggingConfig(tc.api, d, nil)
-		if diff := cmp.Diff(tc.want, got); diff != "" {
-			t.Errorf("%s: flattenVertexAIPublisherModelConfigLoggingConfig() mismatch (-want +got):\n%s", name, diff)
 		}
 	}
 }
