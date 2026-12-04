@@ -664,7 +664,7 @@ func TestBackupDRAutoProtectionSchemaInvariants(t *testing.T) {
 	if bindingSchema["scope"].ForceNew {
 		t.Error("expected AutoProtectionPolicyBinding.scope ForceNew to be managed via CustomizeDiff")
 	}
-	for _, field := range []string{"project", "location", "auto_protection_policy_id", "auto_protection_policy_binding_id"} {
+	for _, field := range []string{"project", "location", "auto_protection_policy_id", "auto_protection_policy_binding_id", "description"} {
 		if !bindingSchema[field].ForceNew {
 			t.Errorf("expected AutoProtectionPolicyBinding.%s to remain ForceNew: true", field)
 		}
