@@ -7,7 +7,7 @@ if i := strings.LastIndex(configured, "@"); i >= 0 {
 		return res, nil
 	}
 	base := configured[:i]
-	if apiModel, ok := res["model"].(string); ok && (apiModel == base || tpgresource.ProjectNumberDiffSuppress("", apiModel, base, nil)) {
+	if apiModel, ok := res["model"].(string); ok && vertexAIEndpointDeployedModelProjectDiffSuppress("", apiModel, base, d) {
 		res["model"] = configured
 	}
 }

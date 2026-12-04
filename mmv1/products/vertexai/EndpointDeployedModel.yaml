@@ -299,7 +299,7 @@ properties:
       The shared DeploymentResourcePool to deploy on, in the format
       `projects/{project}/locations/{location}/deploymentResourcePools/{deployment_resource_pool}`.
     immutable: true
-    diff_suppress_func: 'tpgresource.ProjectNumberDiffSuppress'
+    diff_suppress_func: 'vertexAIEndpointDeployedModelProjectDiffSuppress'
     exactly_one_of:
       - dedicated_resources
       - shared_resources

@@ -98,6 +98,8 @@ func TestVertexAIEndpointDeployedModelModelDiffSuppress(t *testing.T) {
 		want     bool
 	}{
 		{name: "project number", old: "projects/123456789/locations/us-central1/models/example", new: model, want: true},
+		{name: "different project numbers", old: "projects/111/locations/us-central1/models/example", new: "projects/222/locations/us-central1/models/example", want: false},
+		{name: "different project numbers with matching version", old: "projects/111/locations/us-central1/models/example@default", new: "projects/222/locations/us-central1/models/example@1", want: false},
 		{name: "imported, pinned to deployed version", old: model, new: model + "@1", want: true},
 		{name: "imported with project number, pinned to deployed version", old: "projects/123456789/locations/us-central1/models/example", new: model + "@1", want: true},
 		{name: "alias changed to deployed version", old: model + "@default", new: model + "@1", want: true},
@@ -128,6 +130,7 @@ func TestVertexAIEndpointDeployedModelDecoderKeepsModelAlias(t *testing.T) {
 	}{
 		{name: "alias suffix", configured: alias, api: "projects/test-project/locations/us-central1/models/example", want: alias},
 		{name: "project number", configured: alias, api: "projects/123456789/locations/us-central1/models/example", want: alias},
+		{name: "different project number", configured: "projects/222/locations/us-central1/models/example@default", api: "projects/111/locations/us-central1/models/example", want: "projects/111/locations/us-central1/models/example"},
 		{name: "numeric version", configured: "projects/test-project/locations/us-central1/models/example@1", api: "projects/test-project/locations/us-central1/models/example", want: "projects/test-project/locations/us-central1/models/example"},
 		{name: "different model", configured: alias, api: "projects/test-project/locations/us-central1/models/other", want: "projects/test-project/locations/us-central1/models/other"},
 		{name: "unpinned", configured: "projects/test-project/locations/us-central1/models/example", api: "projects/123456789/locations/us-central1/models/example", want: "projects/123456789/locations/us-central1/models/example"},

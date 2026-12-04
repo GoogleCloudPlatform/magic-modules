@@ -1,4 +1,15 @@
 var vertexAIEndpointDeployedModelEndpointRegex = regexp.MustCompile(`^projects/[^/]+/locations/([^/]+)/endpoints/[^/]+$`)
+var vertexAIEndpointDeployedModelNumericProject = regexp.MustCompile(`^projects/[0-9]+/`)
+
+func vertexAIEndpointDeployedModelProjectDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
+	oldProject := vertexAIEndpointDeployedModelNumericProject.FindString(old)
+	newProject := vertexAIEndpointDeployedModelNumericProject.FindString(new)
+	// The shared helper normalizes both numeric projects to the same value.
+	if oldProject != "" && newProject != "" && oldProject != newProject {
+		return false
+	}
+	return old == new || tpgresource.ProjectNumberDiffSuppress(k, old, new, d)
+}
 
 // The regional API host is derived from region, so it must be known before any
 // request is made.
@@ -23,7 +34,7 @@ func setVertexAIEndpointDeployedModelRegion(d *schema.ResourceData) error {
 // The API omits version suffixes from deployed model names. Treat a numeric pin
 // to the deployed version as unchanged after import or an alias-based deploy.
 func vertexAIEndpointDeployedModelModelDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
-	if tpgresource.ProjectNumberDiffSuppress(k, old, new, d) {
+	if vertexAIEndpointDeployedModelProjectDiffSuppress(k, old, new, d) {
 		return true
 	}
 	i := strings.LastIndex(new, "@")
@@ -40,5 +51,5 @@ func vertexAIEndpointDeployedModelModelDiffSuppress(k, old, new string, d *schem
 		}
 		oldModel = oldModel[:oldSuffix]
 	}
-	return oldModel == new[:i] || tpgresource.ProjectNumberDiffSuppress(k, oldModel, new[:i], d)
+	return vertexAIEndpointDeployedModelProjectDiffSuppress(k, oldModel, new[:i], d)
 }
