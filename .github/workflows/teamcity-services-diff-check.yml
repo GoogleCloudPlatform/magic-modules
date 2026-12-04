@@ -8,7 +8,12 @@ on:
       - '.github/workflows/teamcity-services-diff-check.yml'
       - 'mmv1/third_party/terraform/.teamcity/components/inputs/services_ga.kt'
       - 'mmv1/third_party/terraform/.teamcity/components/inputs/services_beta.kt'
-      - 'mmv1/products/**'
+      - 'mmv1/products/**/product.yaml'
+
+concurrency:
+  group: teamcity-services-diff-check-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   teamcity-services-diff-check:
     env:
