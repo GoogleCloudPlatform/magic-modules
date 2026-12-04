@@ -1,13 +1,14 @@
 # After deploying the model, configure the endpoint's traffic_split in a
 # separate apply to route prediction traffic to this deployed model.
+# The source Model must support automatic resources, such as an AutoML image model.
 resource "google_vertex_ai_endpoint_deployed_model" "{{$.PrimaryResourceId}}" {
   endpoint          = google_vertex_ai_endpoint.endpoint.id
   deployed_model_id = "{{index $.Vars "deployed_model_id"}}"
   model             = "${google_vertex_ai_model.model.id}@${google_vertex_ai_model.model.version_id}"
 
   automatic_resources {
-    min_replica_count = 1
-    max_replica_count = 1
+    min_replica_count = {{index $.Vars "min_replicas"}}
+    max_replica_count = {{index $.Vars "max_replicas"}}
   }
 }
 

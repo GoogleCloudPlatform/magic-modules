@@ -125,12 +125,35 @@ samples:
         vars:
           source_model: projects/my-project-name/locations/us-central1/models/my-source-model
           deployed_model_id: '1234567890'
+          min_replicas: 1
+          max_replicas: 1
         resource_id_vars:
           endpoint_name: endpoint-name
           model_id: model-id
         test_vars_overrides:
           deployed_model_id: 'fmt.Sprintf("%d", acctest.RandIntRange(t, 1000000000, 2147483647))'
-          source_model: vertexai.BootstrapVertexAIModel(t, "us-central1")
+          # Custom-trained models cannot use automatic resources. Requires an
+          # AutoML source model supplied through VERTEX_AI_AUTOML_MODEL.
+          source_model: vertexAIAutoMLSourceModelForTest(t)
+        # The API omits the version suffix; model_version_id remains verified.
+        ignore_read_extra:
+          - model
+      - name: vertex_ai_endpoint_deployed_model_automatic_resources_update
+        config_path: templates/terraform/samples/services/vertexai/vertex_ai_endpoint_deployed_model_automatic_resources.tf.tmpl
+        vars:
+          source_model: projects/my-project-name/locations/us-central1/models/my-source-model
+          deployed_model_id: '1234567890'
+          min_replicas: 2
+          max_replicas: 2
+        resource_id_vars:
+          endpoint_name: endpoint-name
+          model_id: model-id
+        test_vars_overrides:
+          deployed_model_id: context["deployed_model_id"]
+          source_model: vertexAIAutoMLSourceModelForTest(t)
+        # The API omits the version suffix; model_version_id remains verified.
+        ignore_read_extra:
+          - model
   - name: vertex_ai_endpoint_deployed_model_gpu
     primary_resource_id: deployed_model
     steps:

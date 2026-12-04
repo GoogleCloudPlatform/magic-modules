@@ -2,6 +2,7 @@ package vertexai_test
 
 import (
 	"fmt"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -497,6 +498,15 @@ resource "google_vertex_ai_model" "model" {
   version_aliases = %{version_aliases}
 }
 `, context)
+}
+
+func vertexAIAutoMLSourceModelForTest(t *testing.T) string {
+	t.Helper()
+	model := os.Getenv("VERTEX_AI_AUTOML_MODEL")
+	if model == "" {
+		t.Fatal("VERTEX_AI_AUTOML_MODEL must name a shared AutoML source model supporting AUTOMATIC_RESOURCES")
+	}
+	return model
 }
 
 // The GPU example needs a GPU-serving copy source instead of the shared CPU model.
