@@ -1,0 +1,192 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Connection
+description: |
+  A data connection to allow the DLP API to profile data in locations that require additional configuration.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/sensitive-data-protection/docs
+  api: https://cloud.google.com/sensitive-data-protection/docs/reference/rest/v2/projects.locations.connections
+base_url: '{{parent}}/connections'
+self_link: '{{parent}}/connections/{{name}}'
+create_url: '{{parent}}/connections'
+delete_url: '{{parent}}/connections/{{name}}'
+update_mask: true
+update_verb: PATCH
+id_format: '{{parent}}/connections/{{name}}'
+import_format:
+  - '{{%parent}}/connections/{{name}}'
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+exclude_sweeper: true
+custom_code:
+  encoder: templates/terraform/encoders/wrap_object.go.tmpl
+  update_encoder: templates/terraform/encoders/wrap_object.go.tmpl
+  decoder: templates/terraform/decoders/unwrap_resource.go.tmpl
+  custom_import: templates/terraform/custom_import/dlp_import.go.tmpl
+samples:
+  - name: dlp_connection_basic
+    primary_resource_id: basic
+    resource_id_vars:
+      sql_instance_name: my-sql-instance
+    test_env_vars:
+      project: PROJECT_NAME
+      location: REGION
+    steps:
+      - name: dlp_connection_basic
+  - name: dlp_connection_username_password
+    primary_resource_id: default
+    resource_id_vars:
+      sql_instance_name: my-sql-instance
+      secret_id: dlp-sql-password
+    test_env_vars:
+      project: PROJECT_NAME
+      location: REGION
+    steps:
+      - name: dlp_connection_username_password
+      - name: dlp_connection_username_password_update
+      - name: dlp_connection_switch_to_iam
+      - name: dlp_connection_switch_to_username_password
+parameters:
+  - name: parent
+    type: String
+    description: |
+      The parent of the connection in any of the following formats:
+
+      * `projects/{{project}}/locations/{{location}}`
+      * `organizations/{{organization_id}}/locations/{{location}}`
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The resource name of the connection. Set by the server.
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+  - name: state
+    type: Enum
+    description: |
+      The connection's state in its lifecycle. Only `AVAILABLE` can be set by users; other states are set by the service.
+    default_value: AVAILABLE
+    enum_values:
+      - AVAILABLE
+  - name: errors
+    type: Array
+    description: |
+      Set if status == ERROR, to provide additional details. Will store the last
+      10 errors sorted with the most recent first.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: details
+          type: NestedObject
+          description: Detailed error codes and messages.
+          output: true
+          properties:
+            - name: code
+              type: Integer
+              description: The status code, which should be an enum value of google.rpc.Code.
+              output: true
+            - name: message
+              type: String
+              description: A developer-facing error message, which should be in English.
+              output: true
+            - name: details
+              type: Array
+              description: A list of messages that carry the error details.
+              output: true
+              custom_flatten: templates/terraform/custom_flatten/dlp_discovery_config_error_details.tmpl
+              item_type:
+                type: KeyValuePairs
+        - name: timestamps
+          type: Array
+          description: The times the error occurred. List includes the oldest timestamp and the last 9 timestamps.
+          output: true
+          item_type:
+            type: String
+        - name: extraInfo
+          type: String
+          description: Additional information about the error.
+          output: true
+  - name: cloudSql
+    type: NestedObject
+    description: |
+      Connect to a Cloud SQL instance.
+    required: true
+    properties:
+      - name: connectionName
+        type: String
+        description: |
+          The Cloud SQL instance for which the connection is defined. Only one
+          connection per instance is allowed. This can only be set at creation time,
+          and cannot be updated.
+
+          It is an error to use a `connection_name` from a different project or region
+          than the one that holds the connection. For example, a Connection resource
+          for Cloud SQL `connection_name` `project-id:us-central1:sql-instance` must
+          be created under the parent `projects/project-id/locations/us-central1`.
+        required: true
+        immutable: true
+      - name: usernamePassword
+        type: NestedObject
+        description: |
+          A username and password stored in Secret Manager.
+        exactly_one_of:
+          - cloud_sql.0.username_password
+          - cloud_sql.0.cloud_sql_iam
+        properties:
+          - name: username
+            type: String
+            description: |
+              The username.
+            required: true
+          - name: passwordSecretVersionName
+            type: String
+            description: |
+              The name of the Secret Manager resource that stores the password, in the
+              form `projects/project-id/secrets/secret-name/versions/version`.
+            required: true
+      - name: cloudSqlIam
+        type: NestedObject
+        description: |
+          Built-in IAM authentication (must be configured in Cloud SQL).
+        send_empty_value: true
+        allow_empty_object: true
+        exactly_one_of:
+          - cloud_sql.0.username_password
+          - cloud_sql.0.cloud_sql_iam
+        properties: []
+      - name: maxConnections
+        type: Integer
+        description: |
+          The DLP API will limit its connections to `max_connections`.
+          Must be 2 or greater.
+        required: true
+        validation:
+          function: validation.IntAtLeast(2)
+      - name: databaseEngine
+        type: Enum
+        description: |
+          The database engine used by the Cloud SQL instance that this connection
+          configures.
+        required: true
+        enum_values:
+          - DATABASE_ENGINE_MYSQL
+          - DATABASE_ENGINE_POSTGRES
