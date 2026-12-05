@@ -45,6 +45,8 @@ nested_query:
     - resourcePolicies
   is_list_of_ids: true
   modify_by_patch: false
+api_version:
+  ga: '2026-11-01'
 custom_code:
   encoder: 'templates/terraform/encoders/compute_disk_resource_policies_attachment.go.tmpl'
   decoder: 'templates/terraform/decoders/compute_disk_resource_policies_attachment.go.tmpl'

@@ -54,6 +54,8 @@ sweeper:
     - region: "us-central1"
 include_in_tgc_next: true
 cai_resource_kind: InstantSnapshot
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: 'region_instant_snapshot_basic'
     primary_resource_id: 'default'

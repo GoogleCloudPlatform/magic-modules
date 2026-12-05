@@ -30,6 +30,8 @@ timeouts:
   delete_minutes: 30
 create_verb: 'PATCH'
 update_verb: 'PATCH'
+api_version:
+  ga: '2026-11-01'
 custom_code:
   encoder: 'templates/terraform/encoders/compute_snapshot_settings.go.tmpl'
 autogen_async: true

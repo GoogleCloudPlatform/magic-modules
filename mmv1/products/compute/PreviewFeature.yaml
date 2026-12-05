@@ -43,6 +43,8 @@ async:
     base_url: '{{op_id}}'
   result:
     resource_inside_response: false
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: 'preview_feature_basic'
     primary_resource_id: 'gce_preview_feature'

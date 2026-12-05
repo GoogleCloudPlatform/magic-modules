@@ -147,6 +147,8 @@ properties:
       the latest fingerprint, make a `get()` request to retrieve the
       RegionHealthAggregationPolicy.
     output: true
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: "compute_region_health_aggregation_policy_basic"
     primary_resource_id: "example_test_health_aggregation_policy"

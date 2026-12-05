@@ -36,6 +36,8 @@ id_format: projects/{{project}}/global/machineImages/{{name}}
 async:
   operation:
     base_url: '{{op_id}}'
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: machine_image_basic
     primary_resource_id: image

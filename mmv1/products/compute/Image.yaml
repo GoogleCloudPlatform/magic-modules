@@ -57,6 +57,8 @@ iam_policy:
   parent_resource_attribute: 'image'
   iam_conditions_request_type: 'QUERY_PARAM'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
 samples:
   - name: 'image_basic'

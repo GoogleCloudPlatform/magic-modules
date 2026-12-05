@@ -62,6 +62,8 @@ nested_query:
     - items
   is_list_of_ids: false
   modify_by_patch: false
+api_version:
+  ga: '2026-11-01'
 custom_code:
   encoder: 'templates/terraform/encoders/compute_instance_group_membership.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/compute_instance_group_membership.go.tmpl'
