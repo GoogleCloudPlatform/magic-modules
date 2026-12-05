@@ -21,6 +21,17 @@ is not declared using the corresponding property.
 ### `type`
 Sets the expected data type of the field. All valid types are declared [here](https://github.com/GoogleCloudPlatform/magic-modules/blob/d7777055cb7618648725abd16d3b05e5c138fc56/mmv1/api/type.go#L673).
 
+### `description`
+Sets the human-readable description for the field in the provider schema and
+generated Registry documentation.
+
+Strip redundant API/proto field-behavior prefixes—such as `Optional.`,
+`Required.`, and `Output only.`—from the start of descriptions. MMv1
+automatically prepends `(Optional)`, `(Required)`, or `(Output)` based on the
+field's schema attributes, so keeping those prefixes produces duplicated text
+(for example, `(Optional) Optional. ...`). Apply this to newly added or
+modified fields; do not edit unrelated existing fields solely to strip prefixes.
+
 ### `min_version: beta`
 Marks the field (and any subfields) as beta-only. Ensure a beta version block
 is present in provider.yaml. Do not use if an ancestor field (or the overall

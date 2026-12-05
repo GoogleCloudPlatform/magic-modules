@@ -28,6 +28,8 @@ For more information about types of resources and the generation process overall
 
 {{% tabs "docs" %}}
 {{< tab "MMv1" >}}
+When writing or copying field [`description`]({{< ref "/reference/field#description" >}}) text from API or proto documentation, strip redundant leading prefixes such as `Optional.`, `Required.`, and `Output only.`—MMv1 automatically prepends `(Optional)`, `(Required)`, or `(Output)` in generated docs.
+
 To preview the documentation:
 
 1. [Generate the providers]({{< ref "/develop/generate-providers" >}})

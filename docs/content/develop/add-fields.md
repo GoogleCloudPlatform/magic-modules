@@ -187,6 +187,7 @@ For `key_name`, provide a domain-appropriate field name. For example, a map that
 {{< /tabs >}}
 
 2. Modify the field configuration according to the API documentation and behavior.
+   - Strip redundant leading `Optional.`, `Required.`, and `Output only.` prefixes when copying descriptions from API or proto docs (see [`description`]({{< ref "/reference/field#description" >}})).
 
 > **Note:** The templates in this section only include the most commonly-used fields. For a comprehensive reference, see [MMv1 field reference]({{<ref "/reference/field" >}}). For information about modifying the values sent and received for a field, see [Modify the API request or response]({{<ref "/develop/custom-code#modify-the-api-request-or-response" >}}).
 {{< /tab >}}
