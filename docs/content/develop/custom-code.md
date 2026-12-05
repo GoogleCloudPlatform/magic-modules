@@ -184,6 +184,8 @@ CRUD operations can be modified with pre/post hooks. This code will be injected 
 - Use `pre_delete` to detach a disk before deleting it.
 - Use `post_import` to parse attributes from the import ID and call `d.Set("field")` so that the resource can be read from the API.
 
+> **Note:** Before writing a `pre_update` hook solely to replace a top-level `updateMask` entry with leaf paths, check whether [`update_mask_fields`]({{< ref "/reference/field#update_mask_fields" >}}) on the top-level field solves the problem declaratively.
+
 ### Custom error handling
 
 ```yaml
