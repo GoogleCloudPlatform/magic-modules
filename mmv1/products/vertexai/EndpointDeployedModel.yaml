@@ -247,35 +247,6 @@ properties:
             type: Integer
             description: The number of accelerators attached to the machine.
             immutable: true
-          - name: reservationAffinity
-            type: NestedObject
-            description: |
-              Controls whether the deployment uses on-demand capacity or
-              Compute Engine reservations. This configuration is immutable.
-            immutable: true
-            properties:
-              - name: reservationAffinityType
-                type: String
-                description: |
-                  The reservation affinity type. Supported values include
-                  `NO_RESERVATION`, `ANY_RESERVATION`, and
-                  `SPECIFIC_RESERVATION`.
-                required: true
-                immutable: true
-              - name: key
-                type: String
-                description: |
-                  The reservation label key. To target a specific reservation
-                  by name, use `compute.googleapis.com/reservation-name`.
-                immutable: true
-              - name: values
-                type: Array
-                description: |
-                  Reservation resource names, reservation block names, or
-                  reservation sub-block names used with the reservation key.
-                immutable: true
-                item_type:
-                  type: String
       - name: minReplicaCount
         type: Integer
         description: The minimum number of machine replicas that will always be deployed.

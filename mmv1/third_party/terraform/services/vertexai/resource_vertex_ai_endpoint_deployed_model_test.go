@@ -153,7 +153,6 @@ func TestAccVertexAIEndpointDeployedModel_mutation(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "enable_container_logging", "false"),
 					resource.TestCheckResourceAttr(resourceName, "region", "us-central1"),
 					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.max_replica_count", "1"),
-					resource.TestCheckResourceAttr(resourceName, "dedicated_resources.0.machine_spec.0.reservation_affinity.0.reservation_affinity_type", "NO_RESERVATION"),
 					resource.TestCheckResourceAttrWith(resourceName, "status.0.available_replica_count", func(v string) error {
 						count, err := strconv.Atoi(v)
 						if err != nil {
@@ -511,10 +510,6 @@ resource "google_vertex_ai_endpoint_deployed_model" "model" {
   dedicated_resources {
     machine_spec {
       machine_type = "n1-standard-2"
-
-      reservation_affinity {
-        reservation_affinity_type = "NO_RESERVATION"
-      }
     }
 
     min_replica_count      = %{min_replicas}
@@ -556,10 +551,6 @@ resource "google_vertex_ai_endpoint_deployed_model" "model" {
   dedicated_resources {
     machine_spec {
       machine_type = "n1-standard-2"
-
-      reservation_affinity {
-        reservation_affinity_type = "NO_RESERVATION"
-      }
     }
 
     min_replica_count      = %{min_replicas}
