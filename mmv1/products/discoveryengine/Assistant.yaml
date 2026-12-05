@@ -167,6 +167,23 @@ properties:
             description: |
               Defines the failure mode for Model Armor sanitization.
               The supported values: 'FAIL_OPEN', 'FAIL_CLOSED'.
+      - name: dataProtectionPolicy
+        type: NestedObject
+        description: |
+          Data protection policy to be used for sanitizing file uploads.
+        properties:
+          - name: sensitiveDataProtectionPolicy
+            type: NestedObject
+            description: |
+              Specifies a Sensitive Data Protection
+              (https://cloud.google.com/sensitive-data-protection/docs/sensitive-data-protection-overview)
+              policy.
+            properties:
+              - name: policy
+                type: String
+                description: |
+                  Specifies the resource name of the Sensitive Data Protection content
+                  policy.
   - name: webGroundingType
     type: String
     description: |
