@@ -55,6 +55,8 @@ nested_query:
   is_list_of_ids: false
   modify_by_patch: true
 # ToDo: We use a custom code for CREATE since the generated code is erroneously not replacing the generated encoder with the custom one provided
+api_version:
+  ga: '2026-11-01'
 custom_code:
   constants: 'templates/terraform/constants/router_nat_address.go.tmpl'
   encoder: 'templates/terraform/encoders/router_nat_address_patch_on_create.go.tmpl'

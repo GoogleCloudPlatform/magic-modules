@@ -49,6 +49,8 @@ sweeper:
     - "google_compute_ha_vpn_gateway"
     - "google_compute_network_attachment"
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   encoder: 'templates/terraform/encoders/compute_network.go.tmpl'
   update_encoder: 'templates/terraform/update_encoder/compute_network.go.tmpl'

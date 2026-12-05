@@ -1,5 +1,5 @@
 
-fingerprintUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/zones/{{"{{"}}zone{{"}}"}}/instanceSettings/{{"{{"}}name{{"}}"}}")
+fingerprintUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{"{{"}}project{{"}}"}}/zones/{{"{{"}}zone{{"}}"}}/instanceSettings/{{"{{"}}name{{"}}"}}")
 if err != nil {
         return err
 }
@@ -10,6 +10,9 @@ fingerPrintRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOption
         Project:   project,
         RawURL:    fingerprintUrl,
         UserAgent: userAgent,
+{{- if $.ApiVersion }}
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 })
 if err != nil {
         return err

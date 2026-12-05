@@ -47,6 +47,8 @@ iam_policy:
     - 'projects/{{project}}/global/backendBuckets/{{name}}'
     - '{{name}}'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   encoder: 'templates/terraform/encoders/compute_backend_bucket.go.tmpl'
   post_create: 'templates/terraform/post_create/compute_backend_bucket_security_policy.go.tmpl'

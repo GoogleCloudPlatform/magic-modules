@@ -109,6 +109,9 @@ func networkEndpointsPaginatedRead(d *schema.ResourceData, config *transport_tpg
 			Project:   billingProject,
 			RawURL:    fmt.Sprintf("%s?pageToken=%s", url, pt),
 			UserAgent: userAgent,
+{{- if $.ApiVersion }}
+			ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 		})
 		if err != nil {
 			return nil, transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("ComputeNetworkEndpoints %q", d.Id()))
@@ -148,6 +151,9 @@ func networkEndpointsPaginatedMutate(d *schema.ResourceData, endpoints []interfa
 			UserAgent: userAgent,
 			Body:	   body,
 			Timeout:   d.Timeout(timeoutType),
+{{- if $.ApiVersion }}
+			ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 		})
 		if err != nil {
 			return nil, fmt.Errorf("Error during %s: %s", verb, err)

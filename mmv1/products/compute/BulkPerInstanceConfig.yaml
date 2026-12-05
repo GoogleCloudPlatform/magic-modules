@@ -43,6 +43,8 @@ async:
     base_url: '{{op_id}}'
   result:
     resource_inside_response: false
+api_version:
+  ga: '2026-11-01'
 custom_code:
   decoder: 'templates/terraform/decoders/compute_bulk_per_instance_config.go.tmpl'
   custom_delete: 'templates/terraform/custom_delete/compute_bulk_per_instance_config.go.tmpl'

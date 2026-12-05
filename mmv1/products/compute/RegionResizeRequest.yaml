@@ -41,6 +41,8 @@ async:
   type: 'OpAsync'
   operation:
     base_url: '{{op_id}}'
+api_version:
+  ga: '2026-11-01'
 custom_code:
   custom_delete: 'templates/terraform/custom_delete/compute_rmig_resize_request_delete.go.tmpl'
 samples:

@@ -1,5 +1,5 @@
 config := acctest.GoogleProviderConfig(t)
-url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(compute.Product, config)+"projects/{{"{{"}}project{{"}}"}}/global/vmExtensionPolicies/{{"{{"}}name{{"}}"}}")
+url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(compute.Product, config)+"projects/{{"{{"}}project{{"}}"}}/global/vmExtensionPolicies/{{"{{"}}name{{"}}"}}")
 if err != nil {
 	return err
 }
@@ -16,6 +16,9 @@ err = resource.Retry(10*time.Minute, func() *resource.RetryError {
 		Project:   billingProject,
 		RawURL:    url,
 		UserAgent: config.UserAgent,
+{{- if $.ApiVersion }}
+		ApiVersion: compute.{{ $.ResourceName }}ApiVersion,
+{{- end }}
 	})
 	if err == nil {
 		return resource.RetryableError(fmt.Errorf("GlobalVmExtensionPolicy still exists at %s", url))

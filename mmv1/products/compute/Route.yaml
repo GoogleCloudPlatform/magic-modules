@@ -64,6 +64,8 @@ async:
     resource_inside_response: false
 collection_url_key: 'items'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   extra_schema_entry: 'templates/terraform/extra_schema_entry/route.tmpl'
   constants: 'templates/terraform/constants/compute_route.go.tmpl'
