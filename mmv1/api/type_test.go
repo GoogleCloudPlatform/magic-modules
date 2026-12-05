@@ -2536,3 +2536,98 @@ func TestTypeValidateApiNameDot(t *testing.T) {
 		})
 	}
 }
+
+func TestTypeValidateValueKeyApiName(t *testing.T) {
+	t.Parallel()
+
+	p := &Product{
+		Name:     "TestProduct",
+		Versions: []*product.Version{{Name: "ga", BaseUrl: "ga_url"}},
+	}
+
+	cases := []struct {
+		description string
+		prop        *Type
+		wantError   string
+	}{
+		{
+			description: "valid value_key_api_name on Map",
+			prop: &Type{
+				Name:            "policies",
+				Type:            "Map",
+				KeyName:         "rapid_cache_id",
+				ValueKeyApiName: "rapidCacheId",
+				ValueType: &Type{
+					Type: "NestedObject",
+					Properties: []*Type{
+						{Name: "ingestOnWrite", Type: "String"},
+					},
+				},
+			},
+		},
+		{
+			description: "value_key_api_name on non-Map returns error",
+			prop: &Type{
+				Name:            "name",
+				Type:            "String",
+				ValueKeyApiName: "rapidCacheId",
+			},
+			wantError: "property name value_key_api_name can only be set on Map fields in resource TestResource",
+		},
+		{
+			description: "value_key_api_name with underscore returns error",
+			prop: &Type{
+				Name:            "policies",
+				Type:            "Map",
+				KeyName:         "rapid_cache_id",
+				ValueKeyApiName: "rapid_cache_id",
+				ValueType: &Type{
+					Type: "NestedObject",
+					Properties: []*Type{
+						{Name: "ingestOnWrite", Type: "String"},
+					},
+				},
+			},
+			wantError: `property policies value_key_api_name "rapid_cache_id" cannot contain '_' in resource TestResource`,
+		},
+		{
+			description: "value_key_api_name duplicating value_type property returns error",
+			prop: &Type{
+				Name:            "policies",
+				Type:            "Map",
+				KeyName:         "rapid_cache_id",
+				ValueKeyApiName: "ingestOnWrite",
+				ValueType: &Type{
+					Type: "NestedObject",
+					Properties: []*Type{
+						{Name: "ingestOnWrite", Type: "String"},
+					},
+				},
+			},
+			wantError: `property policies value_key_api_name "ingestOnWrite" duplicates an existing value_type property in resource TestResource`,
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			res := &Resource{
+				Name:       "TestResource",
+				Properties: []*Type{tc.prop},
+			}
+			res.SetDefault(p)
+
+			errs := tc.prop.Validate(res.Name)
+			if tc.wantError == "" {
+				if len(errs) > 0 {
+					t.Fatalf("expected no errors, got: %v", errs)
+				}
+				return
+			}
+			if len(errs) != 1 || errs[0].Error() != tc.wantError {
+				t.Fatalf("expected error %q, got: %v", tc.wantError, errs)
+			}
+		})
+	}
+}
