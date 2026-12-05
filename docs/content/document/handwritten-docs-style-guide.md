@@ -75,7 +75,7 @@ Every resource or datasource documentation page must include the following secti
    {{< /tab >}}
    {{% /tabs %}}
 2. **Example Usage.** Include a minimal set of examples showing how to use the resource or data source.
-3. **Argument Reference.** List settable fields on the datasource. Omit redundant API prefixes such as `Optional.`, `Required.`, and `Output only.` from the description text, since the `(Required)` / `(Optional)` / `(Output)` tag already conveys field behavior. For example:
+3. **Argument Reference.** List settable fields on the datasource. For example:
    ```markdown
    ## Argument Reference
 
