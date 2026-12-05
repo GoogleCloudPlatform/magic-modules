@@ -1,0 +1,357 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Source
+description: |
+  Source describes a specific VM migration source environment (VMware, AWS, or Azure)
+  in Migrate to Virtual Machines.
+references:
+  guides:
+    'Creating a migration source': 'https://cloud.google.com/migrate/virtual-machines/docs/5.0/migrate/create-a-vmware-source'
+  api: 'https://cloud.google.com/migrate/virtual-machines/docs/5.0/reference/rest/v1/projects.locations.sources'
+base_url: projects/{{project}}/locations/{{location}}/sources
+self_link: projects/{{project}}/locations/{{location}}/sources/{{source_id}}
+create_url: projects/{{project}}/locations/{{location}}/sources?sourceId={{source_id}}
+update_verb: PATCH
+update_mask: true
+import_format:
+  - projects/{{project}}/locations/{{location}}/sources/{{source_id}}
+generate_list_resource: true
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+async:
+  type: OpAsync
+  operation:
+    base_url: '{{op_id}}'
+  actions:
+    - create
+    - delete
+    - update
+  result:
+    resource_inside_response: true
+autogen_async: true
+custom_diff:
+  - vmmigrationSourceTypeCustomizeDiff
+custom_code:
+  constants: templates/terraform/constants/vmmigration_source.go.tmpl
+samples:
+  - name: vmmigration_source_vmware
+    primary_resource_id: default
+    resource_id_vars:
+      source_id: my-vmware-source
+    steps:
+      - name: vmmigration_source_vmware_basic
+      - name: vmmigration_source_vmware_update
+      - name: vmmigration_source_vmware_unset
+  - name: vmmigration_source_vmware_cmek
+    primary_resource_id: default
+    resource_id_vars:
+      source_id: my-vmware-cmek-source
+      kms_key_name: my-kms-key
+    test_vars_overrides:
+      kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
+    steps:
+      - name: vmmigration_source_vmware_cmek
+  - name: vmmigration_source_aws
+    primary_resource_id: default
+    resource_id_vars:
+      source_id: my-aws-source
+    steps:
+      - name: vmmigration_source_aws_basic
+      - name: vmmigration_source_aws_update
+      - name: vmmigration_source_aws_unset
+  - name: vmmigration_source_azure
+    primary_resource_id: default
+    resource_id_vars:
+      source_id: my-azure-source
+    steps:
+      - name: vmmigration_source_azure_basic
+      - name: vmmigration_source_azure_update
+      - name: vmmigration_source_azure_unset
+parameters:
+  - name: location
+    type: String
+    description: |
+      The location of the source.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: sourceId
+    type: String
+    description: |
+      The ID of the source.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The full resource name of the source.
+    output: true
+  - name: createTime
+    type: Time
+    description: |
+      The create time timestamp.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      The update time timestamp.
+    output: true
+  - name: labels
+    type: KeyValueLabels
+    description: |
+      The labels of the source.
+  - name: description
+    type: String
+    description: |
+      User-provided description of the source.
+  - name: encryption
+    type: NestedObject
+    description: |
+      The encryption details of the source data stored by the service.
+    immutable: true
+    properties:
+      - name: kmsKey
+        type: String
+        description: |
+          The name of the encryption key that is stored in Google Cloud KMS.
+        required: true
+        immutable: true
+  - name: vmware
+    type: NestedObject
+    description: |
+      VMware type source details. Switching between source types forces a new resource.
+      Updating any subfield re-writes the stored password.
+    allow_empty_object: true
+    update_mask_fields:
+      - vmware.username
+      - vmware.password
+      - vmware.vcenterIp
+      - vmware.thumbprint
+      - vmware.resolvedVcenterHost
+    exactly_one_of:
+      - vmware
+      - aws
+      - azure
+    properties:
+      - name: username
+        type: String
+        description: |
+          The credentials username.
+      - name: password
+        type: String
+        description: |
+          Input only. The credentials password. This is write only and cannot be read in a GET operation.
+        required: true
+        sensitive: true
+        ignore_read: true
+      - name: vcenterIp
+        type: String
+        description: |
+          The IP address of the vCenter this Source represents.
+      - name: thumbprint
+        type: String
+        description: |
+          The thumbprint representing the certificate for the vCenter.
+      - name: resolvedVcenterHost
+        type: String
+        description: |
+          The hostname of the vCenter.
+  - name: aws
+    type: NestedObject
+    description: |
+      AWS type source details. Switching between source types forces a new resource.
+      Updating any subfield re-writes the stored credentials and triggers an inventory refresh.
+    update_mask_fields:
+      - aws.accessKeyCreds.accessKeyId
+      - aws.accessKeyCreds.secretAccessKey
+      - aws.accessKeyCreds.sessionToken
+      - aws.inventoryTagList
+      - aws.inventorySecurityGroupNames
+      - aws.migrationResourcesUserTags
+    exactly_one_of:
+      - vmware
+      - aws
+      - azure
+    properties:
+      - name: accessKeyCreds
+        type: NestedObject
+        description: |
+          AWS credentials using access key ID and secret.
+        required: true
+        properties:
+          - name: accessKeyId
+            type: String
+            description: |
+              AWS access key ID.
+            required: true
+          - name: secretAccessKey
+            type: String
+            description: |
+              Input only. AWS secret access key.
+            required: true
+            sensitive: true
+            ignore_read: true
+          - name: sessionToken
+            type: String
+            description: |
+              Input only. AWS session token. Used only when AWS Security Token Service (STS)
+              is responsible for creating the temporary credentials.
+            sensitive: true
+            ignore_read: true
+      - name: awsRegion
+        type: String
+        description: |
+          The AWS region that the source VMs will be migrated from.
+        required: true
+        immutable: true
+      - name: state
+        type: String
+        description: |
+          State of the source as determined by the health check.
+        output: true
+      - name: error
+        type: NestedObject
+        description: |
+          Provides details on the state of the Source in case of an error.
+        output: true
+        properties:
+          - name: code
+            type: Integer
+            description: |
+              The status code, which should be an enum value of google.rpc.Code.
+            output: true
+          - name: message
+            type: String
+            description: |
+              A developer-facing error message in English.
+            output: true
+      - name: inventoryTagList
+        type: Array
+        description: |
+          AWS resource tags to limit the scope of the source inventory.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: key
+              type: String
+              description: |
+                Key of tag.
+              required: true
+            - name: value
+              type: String
+              description: |
+                Value of tag.
+              required: true
+      - name: inventorySecurityGroupNames
+        type: Array
+        description: |
+          AWS security group names to limit the scope of the source inventory.
+        item_type:
+          type: String
+      - name: migrationResourcesUserTags
+        type: KeyValuePairs
+        description: |
+          User specified tags to add to every M2VM generated resource in AWS.
+          The tags must not begin with the reserved prefix `m2vm`.
+      - name: publicIp
+        type: String
+        description: |
+          The source's public IP. All communication initiated by this source will originate from this IP.
+        output: true
+  - name: azure
+    type: NestedObject
+    description: |
+      Azure type source details. Switching between source types forces a new resource.
+      Updating any subfield re-writes the stored credentials and triggers an inventory refresh.
+    update_mask_fields:
+      - azure.clientSecretCreds.tenantId
+      - azure.clientSecretCreds.clientId
+      - azure.clientSecretCreds.clientSecret
+      - azure.migrationResourcesUserTags
+    exactly_one_of:
+      - vmware
+      - aws
+      - azure
+    properties:
+      - name: subscriptionId
+        type: String
+        description: |
+          Azure subscription ID.
+        required: true
+        immutable: true
+      - name: clientSecretCreds
+        type: NestedObject
+        description: |
+          Azure credentials using tenant ID, client ID, and secret.
+        required: true
+        properties:
+          - name: tenantId
+            type: String
+            description: |
+              Azure tenant ID.
+            required: true
+          - name: clientId
+            type: String
+            description: |
+              Azure client ID.
+            required: true
+          - name: clientSecret
+            type: String
+            description: |
+              Input only. Azure client secret.
+            required: true
+            sensitive: true
+            ignore_read: true
+      - name: azureLocation
+        type: String
+        description: |
+          The Azure location (region) that the source VMs will be migrated from.
+        required: true
+        immutable: true
+      - name: state
+        type: String
+        description: |
+          State of the source as determined by the health check.
+        output: true
+      - name: error
+        type: NestedObject
+        description: |
+          Provides details on the state of the Source in case of an error.
+        output: true
+        properties:
+          - name: code
+            type: Integer
+            description: |
+              The status code, which should be an enum value of google.rpc.Code.
+            output: true
+          - name: message
+            type: String
+            description: |
+              A developer-facing error message in English.
+            output: true
+      - name: migrationResourcesUserTags
+        type: KeyValuePairs
+        description: |
+          User specified tags to add to every M2VM generated resource in Azure.
+          The tags must not begin with the reserved prefix `m4ce` or `m2vm`.
+      - name: resourceGroupId
+        type: String
+        description: |
+          The ID of the Azure resource group that contains all resources related to the migration process of this source.
+        output: true
