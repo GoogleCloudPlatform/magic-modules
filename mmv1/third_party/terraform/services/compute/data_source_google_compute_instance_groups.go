@@ -66,7 +66,7 @@ func dataSourceGoogleComputeInstanceGroupsRead(d *schema.ResourceData, meta inte
 
 	instanceGroups := make([]map[string]interface{}, 0)
 
-	baseURL, err := tpgresource.ReplaceVars(d, config, "{{ComputeBasePath}}projects/{{project}}/zones/{{zone}}/instanceGroups")
+	baseURL, err := tpgresource.ReplaceVars(d, config, transport_tpg.VersionedUrl(Product, config)+"projects/{{project}}/zones/{{zone}}/instanceGroups")
 	if err != nil {
 		return err
 	}
@@ -87,11 +87,12 @@ func dataSourceGoogleComputeInstanceGroupsRead(d *schema.ResourceData, meta inte
 		}
 
 		resp, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			Project:   project,
-			RawURL:    url,
-			UserAgent: userAgent,
+			Config:     config,
+			Method:     "GET",
+			Project:    project,
+			RawURL:     url,
+			UserAgent:  userAgent,
+			ApiVersion: computeDataSourceApiVersion,
 		})
 		if err != nil {
 			return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("InstanceGroups : %s %s", project, zone))

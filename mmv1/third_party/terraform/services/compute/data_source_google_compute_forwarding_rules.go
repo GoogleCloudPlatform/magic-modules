@@ -57,17 +57,18 @@ func dataSourceGoogleComputeForwardingRulesRead(d *schema.ResourceData, meta int
 	id := fmt.Sprintf("projects/%s/regions/%s/forwardingRules", project, region)
 	d.SetId(id)
 
-	url, err := tpgresource.ReplaceVars(d, config, "{{ComputeBasePath}}projects/{{project}}/regions/{{region}}/forwardingRules")
+	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.VersionedUrl(Product, config)+"projects/{{project}}/regions/{{region}}/forwardingRules")
 	if err != nil {
 		return err
 	}
 
 	forwardingRulesAggregatedList, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: computeDataSourceApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Forwarding Rules Not Found : %s", project))

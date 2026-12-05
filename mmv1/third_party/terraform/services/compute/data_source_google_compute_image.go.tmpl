@@ -133,34 +133,36 @@ func dataSourceGoogleComputeImageRead(d *schema.ResourceData, meta interface{}) 
 	var image map[string]interface{}
 	if v, ok := d.GetOk("name"); ok {
 		log.Printf("[DEBUG] Fetching image %s", v.(string))
-		url, urlErr := tpgresource.ReplaceVars(d, config, "{{"{{"}}ComputeBasePath{{"}}"}}projects/{{"{{"}}project{{"}}"}}/global/images/{{"{{"}}name{{"}}"}}")
+		url, urlErr := tpgresource.ReplaceVars(d, config, transport_tpg.VersionedUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/global/images/{{"{{"}}name{{"}}"}}")
 		if urlErr != nil {
 			return urlErr
 		}
 		image, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			Project:   project,
-			RawURL:    url,
-			UserAgent: userAgent,
+			Config:     config,
+			Method:     "GET",
+			Project:    project,
+			RawURL:     url,
+			UserAgent:  userAgent,
+			ApiVersion: computeDataSourceApiVersion,
 		})
 		log.Printf("[DEBUG] Fetched image %s", v.(string))
 	} else if v, ok := d.GetOk("family"); ok {
 		log.Printf("[DEBUG] Fetching latest non-deprecated image from family %s", v.(string))
-		url, urlErr := tpgresource.ReplaceVars(d, config, "{{"{{"}}ComputeBasePath{{"}}"}}projects/{{"{{"}}project{{"}}"}}/global/images/family/{{"{{"}}family{{"}}"}}")
+		url, urlErr := tpgresource.ReplaceVars(d, config, transport_tpg.VersionedUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/global/images/family/{{"{{"}}family{{"}}"}}")
 		if urlErr != nil {
 			return urlErr
 		}
 		image, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			Project:   project,
-			RawURL:    url,
-			UserAgent: userAgent,
+			Config:     config,
+			Method:     "GET",
+			Project:    project,
+			RawURL:     url,
+			UserAgent:  userAgent,
+			ApiVersion: computeDataSourceApiVersion,
 		})
 		log.Printf("[DEBUG] Fetched latest non-deprecated image from family %s", v.(string))
 	} else if v, ok := d.GetOk("filter"); ok {
-		url, err := tpgresource.ReplaceVars(d, config, "{{"{{"}}ComputeBasePath{{"}}"}}projects/{{"{{"}}project{{"}}"}}/global/images")
+		url, err := tpgresource.ReplaceVars(d, config, transport_tpg.VersionedUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/global/images")
 		if err != nil {
 			return fmt.Errorf("error constructing images list URL: %s", err)
 		}
@@ -169,11 +171,12 @@ func dataSourceGoogleComputeImageRead(d *schema.ResourceData, meta interface{}) 
 			return fmt.Errorf("error adding filter query param: %s", err)
 		}
 		imagesResp, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			Project:   project,
-			RawURL:    url,
-			UserAgent: userAgent,
+			Config:     config,
+			Method:     "GET",
+			Project:    project,
+			RawURL:     url,
+			UserAgent:  userAgent,
+			ApiVersion: computeDataSourceApiVersion,
 		})
 		if err != nil {
 			return fmt.Errorf("error retrieving list of images: %s", err)

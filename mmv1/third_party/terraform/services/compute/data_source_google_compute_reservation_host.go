@@ -183,7 +183,7 @@ func dataSourceGoogleComputeReservationHostRead(d *schema.ResourceData, meta int
 		billingProject = bp
 	}
 
-	baseURL := strings.TrimRight(transport_tpg.BaseUrl(Product, config), "/") + "/"
+	baseURL := strings.TrimRight(transport_tpg.VersionedUrl(Product, config), "/") + "/"
 	var rawURL string
 	if association == "" {
 		rawURL = fmt.Sprintf("%sprojects/%s/zones/%s/hosts/%s", baseURL, neturl.PathEscape(project), neturl.PathEscape(zone), neturl.PathEscape(hostName))
@@ -192,11 +192,12 @@ func dataSourceGoogleComputeReservationHostRead(d *schema.ResourceData, meta int
 	}
 
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   billingProject,
-		RawURL:    rawURL,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    billingProject,
+		RawURL:     rawURL,
+		UserAgent:  userAgent,
+		ApiVersion: computeDataSourceApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error reading Host %s: %w", hostName, err)

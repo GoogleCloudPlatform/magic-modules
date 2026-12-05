@@ -193,7 +193,7 @@ func (a *computeInstanceResetAction) Invoke(ctx context.Context, req action.Invo
 		billingProject = a.config.BillingProject
 	}
 
-	instanceURL := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s", transport_tpg.BaseUrl(Product, a.config), ref.Project, ref.Zone, ref.Name)
+	instanceURL := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s", transport_tpg.VersionedUrl(Product, a.config), ref.Project, ref.Zone, ref.Name)
 	instanceID := ref.RelativeLink()
 
 	// SendRequest and ComputeOperationWaitTime take per-call timeouts rather than a request context, so the
@@ -204,11 +204,12 @@ func (a *computeInstanceResetAction) Invoke(ctx context.Context, req action.Invo
 
 	getStatus := func() (string, error) {
 		res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    a.config,
-			Method:    "GET",
-			Project:   billingProject,
-			RawURL:    instanceURL,
-			UserAgent: userAgent,
+			Config:     a.config,
+			Method:     "GET",
+			Project:    billingProject,
+			RawURL:     instanceURL,
+			UserAgent:  userAgent,
+			ApiVersion: computeDataSourceApiVersion,
 		})
 
 		if err != nil {
@@ -265,12 +266,13 @@ func (a *computeInstanceResetAction) Invoke(ctx context.Context, req action.Invo
 	})
 
 	op, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    a.config,
-		Method:    "POST",
-		Project:   billingProject,
-		RawURL:    instanceURL + "/reset",
-		UserAgent: userAgent,
-		Timeout:   time.Until(deadline),
+		Config:     a.config,
+		Method:     "POST",
+		Project:    billingProject,
+		RawURL:     instanceURL + "/reset",
+		UserAgent:  userAgent,
+		Timeout:    time.Until(deadline),
+		ApiVersion: computeDataSourceApiVersion,
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Error resetting instance", fmt.Sprintf("Failed to reset instance %s: %s", instanceID, err))

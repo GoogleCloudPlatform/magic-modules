@@ -64,17 +64,18 @@ func computeInstanceSerialPortRead(d *schema.ResourceData, meta interface{}) err
 
 	port := d.Get("port").(int)
 	url := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s/serialPort",
-		transport_tpg.BaseUrl(Product, config), project, zone, d.Get("instance").(string))
+		transport_tpg.VersionedUrl(Product, config), project, zone, d.Get("instance").(string))
 	url, err = transport_tpg.AddQueryParams(url, map[string]string{"port": strconv.Itoa(port)})
 	if err != nil {
 		return err
 	}
 	output, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: computeDataSourceApiVersion,
 	})
 	if err != nil {
 		return err

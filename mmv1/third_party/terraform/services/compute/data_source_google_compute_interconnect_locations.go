@@ -102,7 +102,7 @@ func dataSourceGoogleComputeInterconnectLocationsRead(d *schema.ResourceData, me
 		return err
 	}
 	d.SetId(fmt.Sprintf("projects/%s", project))
-	baseURL := fmt.Sprintf("%sprojects/%s/global/interconnectLocations", transport_tpg.BaseUrl(Product, config), project)
+	baseURL := fmt.Sprintf("%sprojects/%s/global/interconnectLocations", transport_tpg.VersionedUrl(Product, config), project)
 
 	var locations []map[string]interface{}
 	pageToken := ""
@@ -119,11 +119,12 @@ func dataSourceGoogleComputeInterconnectLocationsRead(d *schema.ResourceData, me
 		}
 
 		res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			Project:   project,
-			RawURL:    url,
-			UserAgent: userAgent,
+			Config:     config,
+			Method:     "GET",
+			Project:    project,
+			RawURL:     url,
+			UserAgent:  userAgent,
+			ApiVersion: computeDataSourceApiVersion,
 		})
 		if err != nil {
 			return fmt.Errorf("Error retrieving list of interconnect locations: %s", err)

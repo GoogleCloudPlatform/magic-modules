@@ -127,7 +127,7 @@ func dataSourceGoogleComputeReservationSubBlockVersionRead(d *schema.ResourceDat
 	}
 	selection := selections[0]
 
-	baseURL := strings.TrimRight(transport_tpg.BaseUrl(Product, config), "/") + "/"
+	baseURL := strings.TrimRight(transport_tpg.VersionedUrl(Product, config), "/") + "/"
 	parentName := fmt.Sprintf("reservations/%s/reservationBlocks/%s", reservation, reservationBlock)
 	rawURL := fmt.Sprintf(
 		"%sprojects/%s/zones/%s/%s/reservationSubBlocks/%s/getVersion",
@@ -147,7 +147,8 @@ func dataSourceGoogleComputeReservationSubBlockVersionRead(d *schema.ResourceDat
 		Body: map[string]interface{}{
 			"sbomSelections": selections,
 		},
-		Timeout: d.Timeout(schema.TimeoutRead),
+		Timeout:    d.Timeout(schema.TimeoutRead),
+		ApiVersion: computeDataSourceApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error getting version for ReservationSubBlock %s: %w", subBlockName, err)
