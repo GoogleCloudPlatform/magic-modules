@@ -3122,12 +3122,20 @@ func resourceSqlDatabaseInstanceUpdate(d *schema.ResourceData, meta interface{})
 		}
 	}
 
+	// Capture the planned settings before the reads below: resourceSqlDatabaseInstanceRead sets "settings"
+	// in d to the values returned by the API, which would drop the rest of the planned settings change.
+	plannedSettings := d.Get("settings")
+
 	// Check if the edition is being updated, because patching edition is an atomic operation and can not be
 	// performed with other fields, we first patch edition, tier and data cache config before updating the rest of the fields.
 	if d.HasChange("settings.0.edition") {
 		edition := d.Get("settings.0.edition").(string)
 		tier := d.Get("settings.0.tier").(string)
 		dataCacheConfig := expandDataCacheConfig(d.Get("settings.0.data_cache_config").([]interface{}))
+		// Send a configured data_cache_enabled = false explicitly, otherwise the API applies the edition default.
+		if dataCacheConfig != nil && isSqlDatabaseInstanceSettingConfigured(d, "data_cache_config") {
+			dataCacheConfig.ForceSendFields = []string{"DataCacheEnabled"}
+		}
 		instance = &sqladmin.DatabaseInstance{Settings: &sqladmin.Settings{Edition: edition, Tier: tier, DataCacheConfig: dataCacheConfig}}
 		err = transport_tpg.Retry(transport_tpg.RetryOptions{
 			RetryFunc: func() (rerr error) {
@@ -3183,7 +3191,7 @@ func resourceSqlDatabaseInstanceUpdate(d *schema.ResourceData, meta interface{})
     	}
 	}
 
-	desiredSetting := d.Get("settings")
+	desiredSetting := mergeConfiguredSqlDatabaseInstanceSettings(d, plannedSettings)
 	instance = &sqladmin.DatabaseInstance{
 		Settings:                  expandSqlDatabaseInstanceSettings(desiredSetting.([]interface{}), databaseVersion),
 		DatabaseCenterIntegration: d.Get("database_center_integration").(string),
@@ -3203,7 +3211,7 @@ func resourceSqlDatabaseInstanceUpdate(d *schema.ResourceData, meta interface{})
 		}
 	}
 
-	s := d.Get("settings")
+	s := desiredSetting
 	_settings := s.([]interface{})[0].(map[string]interface{})
 	// Instance.Patch operation on completion updates the settings proto version by +8. As terraform does not know this it tries
 	// to make an update call with the proto version before patch and fails. To resolve this issue we update the setting version
@@ -3415,6 +3423,72 @@ func entraidDiffSuppressFunc(k, old, new string, d *schema.ResourceData) bool {
         }
     }
     return false // "Show the diff for everything else!"
+}
+
+// isSqlDatabaseInstanceSettingConfigured reports whether settings.0.<key> is set in the configuration.
+func isSqlDatabaseInstanceSettingConfigured(d *schema.ResourceData, key string) bool {
+	rawConfig := d.GetRawConfig()
+	if !rawConfig.IsKnown() || rawConfig.IsNull() {
+		return false
+	}
+	rawSettings := rawConfig.GetAttr("settings")
+	if !rawSettings.IsKnown() || rawSettings.IsNull() || !rawSettings.Type().IsListType() || rawSettings.LengthInt() != 1 {
+		return false
+	}
+	rawSetting := rawSettings.AsValueSlice()[0]
+	if !rawSetting.Type().IsObjectType() || !rawSetting.Type().HasAttribute(key) {
+		return false
+	}
+	return !rawSetting.GetAttr(key).IsNull()
+}
+
+// mergeConfiguredSqlDatabaseInstanceSettings returns the settings to send in the instance update once
+// the atomic updates (such as an edition change) have re-read the instance into d. Values set in the
+// configuration keep their planned value, so they are not dropped. Optional+Computed values left unset
+// take the value returned by the API, as the server may change them (for example data_cache_config,
+// transaction_log_retention_days or disk_type on an edition change).
+func mergeConfiguredSqlDatabaseInstanceSettings(d *schema.ResourceData, plannedSettings interface{}) interface{} {
+	currentSettings := d.Get("settings")
+	rawConfig := d.GetRawConfig()
+	if !rawConfig.IsKnown() || rawConfig.IsNull() {
+		return currentSettings
+	}
+	settingsSchema := ResourceSqlDatabaseInstance().Schema["settings"].Elem.(*schema.Resource).Schema
+	return mergeConfiguredSqlDatabaseInstanceBlock(settingsSchema, currentSettings, plannedSettings, rawConfig.GetAttr("settings"))
+}
+
+func mergeConfiguredSqlDatabaseInstanceBlock(blockSchema map[string]*schema.Schema, current, planned interface{}, rawConfig cty.Value) interface{} {
+	if !rawConfig.IsKnown() || rawConfig.IsNull() || !rawConfig.Type().IsListType() || rawConfig.LengthInt() != 1 {
+		return current
+	}
+	currentList, currentOk := current.([]interface{})
+	plannedList, plannedOk := planned.([]interface{})
+	if !currentOk || !plannedOk || len(currentList) != 1 || len(plannedList) != 1 || currentList[0] == nil || plannedList[0] == nil {
+		return planned
+	}
+	currentBlock := currentList[0].(map[string]interface{})
+	plannedBlock := plannedList[0].(map[string]interface{})
+	rawBlock := rawConfig.AsValueSlice()[0]
+
+	merged := make(map[string]interface{}, len(plannedBlock))
+	for k, plannedValue := range plannedBlock {
+		merged[k] = plannedValue
+		attrSchema, ok := blockSchema[k]
+		if !ok || !rawBlock.Type().IsObjectType() || !rawBlock.Type().HasAttribute(k) {
+			continue
+		}
+		rawValue := rawBlock.GetAttr(k)
+		if rawValue.IsNull() {
+			if currentValue, ok := currentBlock[k]; ok && attrSchema.Computed {
+				merged[k] = currentValue
+			}
+			continue
+		}
+		if elem, ok := attrSchema.Elem.(*schema.Resource); ok && attrSchema.Type == schema.TypeList && attrSchema.MaxItems == 1 {
+			merged[k] = mergeConfiguredSqlDatabaseInstanceBlock(elem.Schema, currentBlock[k], plannedValue, rawValue)
+		}
+	}
+	return []interface{}{merged}
 }
 
 // enhancedBackupManagerDiffSuppressFunc suppresses diff changes to settings.backup_configuration
