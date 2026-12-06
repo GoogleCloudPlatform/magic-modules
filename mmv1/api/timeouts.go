@@ -13,6 +13,8 @@
 
 package api
 
+import "fmt"
+
 // Default timeout for all operation types is 20, the Terraform default
 // (https://www.terraform.io/plugin/sdkv2/resources/retries-and-customizable-timeouts)
 // minutes. This can be overridden for each resource.
@@ -33,6 +35,32 @@ func NewTimeouts() *Timeouts {
 		UpdateMinutes: DEFAULT_UPDATE_TIMEOUT_MINUTES,
 		DeleteMinutes: DEFAULT_DELETE_TIMEOUT_MINUTES,
 	}
+}
+
+// UnmarshalYAML initializes default timeout values before unmarshaling so that
+// omitting any key in a partial `timeouts:` block inherits the 20-minute default
+// instead of silently unmarshaling as 0 minutes.
+func (t *Timeouts) UnmarshalYAML(unmarshal func(interface{}) error) error {
+	*t = *NewTimeouts()
+	type Alias Timeouts
+	return unmarshal((*Alias)(t))
+}
+
+// Validate checks that timeouts for active CRUD operations are positive.
+func (t *Timeouts) Validate(rName, fieldPath string, hasUpdate, excludeDelete bool) (es []error) {
+	if t == nil {
+		return nil
+	}
+	if t.InsertMinutes <= 0 {
+		es = append(es, fmt.Errorf("%s.insert_minutes must be > 0 (got %d) in resource %s", fieldPath, t.InsertMinutes, rName))
+	}
+	if hasUpdate && t.UpdateMinutes <= 0 {
+		es = append(es, fmt.Errorf("%s.update_minutes must be > 0 (got %d) in resource %s", fieldPath, t.UpdateMinutes, rName))
+	}
+	if !excludeDelete && t.DeleteMinutes <= 0 {
+		es = append(es, fmt.Errorf("%s.delete_minutes must be > 0 (got %d) in resource %s", fieldPath, t.DeleteMinutes, rName))
+	}
+	return es
 }
 
 // IsZero enables the omitempty tag on the parent Resource struct.

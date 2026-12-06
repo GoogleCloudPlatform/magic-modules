@@ -2058,3 +2058,26 @@ func TestResource_TestSampleSetUp_ZeroStepShorthandAndBetaValidateUnderGA(t *tes
 		t.Errorf("Validate() under GA returned unexpected errors: %v", errs)
 	}
 }
+
+func TestResourceValidateTimeouts(t *testing.T) {
+	r := &api.Resource{
+		Name:        "Widget",
+		Description: "A widget.",
+		CreateVerb:  "POST",
+		ReadVerb:    "GET",
+		UpdateVerb:  "PATCH",
+		DeleteVerb:  "DELETE",
+		Properties: []*api.Type{
+			{Name: "displayName", Type: "String"},
+		},
+		Timeouts: &api.Timeouts{InsertMinutes: 20, UpdateMinutes: 0, DeleteMinutes: 20},
+	}
+	p := &api.Product{Name: "Test", Versions: []*product.Version{{Name: "ga"}}}
+	p.Version = p.Versions[0]
+	r.SetDefault(p)
+
+	errs := r.Validate()
+	if len(errs) == 0 || !strings.Contains(errs[0].Error(), "timeouts.update_minutes") {
+		t.Errorf("got %v, want timeouts.update_minutes error", errs)
+	}
+}
