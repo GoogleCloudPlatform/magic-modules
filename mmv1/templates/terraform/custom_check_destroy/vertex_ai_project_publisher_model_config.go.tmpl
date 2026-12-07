@@ -18,6 +18,7 @@ if err != nil {
 }
 // ReplaceVarsForTest leaves the region empty when it isn't set on the resource.
 url = strings.Replace(url, "://-aiplatform.", "://aiplatform.", 1)
+url = strings.Replace(url, "://global-aiplatform.", "://aiplatform.", 1)
 
 res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 	Config:    config,
