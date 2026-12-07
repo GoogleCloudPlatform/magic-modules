@@ -26,8 +26,7 @@ data "google_parameter_manager_template_version_render" "basic" {
 
 The following arguments are supported:
 
-* `template` - (Required) The Template for obtaining the Template Version.
-    This can be either the reference of the template as in `projects/{{project}}/locations/global/templates/{{template_id}}` or only the name of the template as in `{{template_id}}`.
+* `template` - (Required) ID of the Template resource.
 
 * `template_version_id` - (Required) The version of the template to render.
 

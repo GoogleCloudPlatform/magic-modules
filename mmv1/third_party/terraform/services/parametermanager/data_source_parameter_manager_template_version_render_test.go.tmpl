@@ -36,33 +36,33 @@ func TestAccDataSourceParameterManagerTemplateVersionRender_basic(t *testing.T) 
 			{
 				Config: testAccParameterManagerTemplateVersionRender_basic(context),
 				Check: resource.ComposeTestCheckFunc(
-					// YAML render using full .id on template and parameter_version #1
+					// YAML render using short template_id and parameter_version #1
 					resource.TestCheckResourceAttrPair(
-						"data.google_parameter_manager_template_version_render.rendered_by_id", "name",
+						"data.google_parameter_manager_template_version_render.rendered_param_1", "name",
 						"google_parameter_manager_template_version.tmpl_ver", "name",
 					),
 					resource.TestCheckResourceAttrPair(
-						"data.google_parameter_manager_template_version_render.rendered_by_id", "template",
-						"google_parameter_manager_template.tmpl", "id",
-					),
-					resource.TestCheckResourceAttr("data.google_parameter_manager_template_version_render.rendered_by_id", "template_format", "TEMPLATE_FORMAT_YAML"),
-					resource.TestCheckResourceAttr("data.google_parameter_manager_template_version_render.rendered_by_id", "template_data", "database:\n  host: {{"{{"}}.host{{"}}"}}\n  port: {{"{{"}}.port{{"}}"}}\n"),
-					resource.TestCheckResourceAttr("data.google_parameter_manager_template_version_render.rendered_by_id", "rendered_template_data", "database:\n  host: 10.0.0.1\n  port: 5432\n"),
-					// YAML render of the SAME template_version against parameter_version #2 using short .template_id
-					resource.TestCheckResourceAttrPair(
-						"data.google_parameter_manager_template_version_render.rendered_by_short_name", "name",
-						"google_parameter_manager_template_version.tmpl_ver", "name",
-					),
-					resource.TestCheckResourceAttrPair(
-						"data.google_parameter_manager_template_version_render.rendered_by_short_name", "template",
+						"data.google_parameter_manager_template_version_render.rendered_param_1", "template",
 						"google_parameter_manager_template.tmpl", "template_id",
 					),
-					resource.TestCheckResourceAttr("data.google_parameter_manager_template_version_render.rendered_by_short_name", "template_format", "TEMPLATE_FORMAT_YAML"),
-					resource.TestCheckResourceAttr("data.google_parameter_manager_template_version_render.rendered_by_short_name", "template_data", "database:\n  host: {{"{{"}}.host{{"}}"}}\n  port: {{"{{"}}.port{{"}}"}}\n"),
-					resource.TestCheckResourceAttr("data.google_parameter_manager_template_version_render.rendered_by_short_name", "rendered_template_data", "database:\n  host: 10.0.0.2\n  port: 6432\n"),
+					resource.TestCheckResourceAttr("data.google_parameter_manager_template_version_render.rendered_param_1", "template_format", "TEMPLATE_FORMAT_YAML"),
+					resource.TestCheckResourceAttr("data.google_parameter_manager_template_version_render.rendered_param_1", "template_data", "database:\n  host: {{"{{"}}.host{{"}}"}}\n  port: {{"{{"}}.port{{"}}"}}\n"),
+					resource.TestCheckResourceAttr("data.google_parameter_manager_template_version_render.rendered_param_1", "rendered_template_data", "database:\n  host: 10.0.0.1\n  port: 5432\n"),
+					// YAML render of the SAME template_version against parameter_version #2 using short template_id
+					resource.TestCheckResourceAttrPair(
+						"data.google_parameter_manager_template_version_render.rendered_param_2", "name",
+						"google_parameter_manager_template_version.tmpl_ver", "name",
+					),
+					resource.TestCheckResourceAttrPair(
+						"data.google_parameter_manager_template_version_render.rendered_param_2", "template",
+						"google_parameter_manager_template.tmpl", "template_id",
+					),
+					resource.TestCheckResourceAttr("data.google_parameter_manager_template_version_render.rendered_param_2", "template_format", "TEMPLATE_FORMAT_YAML"),
+					resource.TestCheckResourceAttr("data.google_parameter_manager_template_version_render.rendered_param_2", "template_data", "database:\n  host: {{"{{"}}.host{{"}}"}}\n  port: {{"{{"}}.port{{"}}"}}\n"),
+					resource.TestCheckResourceAttr("data.google_parameter_manager_template_version_render.rendered_param_2", "rendered_template_data", "database:\n  host: 10.0.0.2\n  port: 6432\n"),
 					testAccCheckDataSourceParameterManagerTemplateVersionRenderDistinctIDs(
-						"data.google_parameter_manager_template_version_render.rendered_by_id",
-						"data.google_parameter_manager_template_version_render.rendered_by_short_name",
+						"data.google_parameter_manager_template_version_render.rendered_param_1",
+						"data.google_parameter_manager_template_version_render.rendered_param_2",
 					),
 					// JSON format render
 					resource.TestCheckResourceAttrPair(
@@ -163,14 +163,14 @@ resource "google_parameter_manager_template_version" "tmpl_json_ver" {
   template_data       = "{\"host\":\"{{"{{"}}.host{{"}}"}}\",\"port\":{{"{{"}}.port{{"}}"}}}"
 }
 
-data "google_parameter_manager_template_version_render" "rendered_by_id" {
+data "google_parameter_manager_template_version_render" "rendered_param_1" {
   provider            = google-beta
-  template            = google_parameter_manager_template.tmpl.id
+  template            = google_parameter_manager_template.tmpl.template_id
   template_version_id = google_parameter_manager_template_version.tmpl_ver.template_version_id
   parameter_version   = google_parameter_manager_parameter_version.param_ver_1.name
 }
 
-data "google_parameter_manager_template_version_render" "rendered_by_short_name" {
+data "google_parameter_manager_template_version_render" "rendered_param_2" {
   provider            = google-beta
   template            = google_parameter_manager_template.tmpl.template_id
   template_version_id = google_parameter_manager_template_version.tmpl_ver.template_version_id
@@ -250,7 +250,7 @@ resource "google_parameter_manager_template_version" "tmpl_json_ver" {
 
 data "google_parameter_manager_template_version_render" "rendered_disabled" {
   provider            = google-beta
-  template            = google_parameter_manager_template.tmpl.id
+  template            = google_parameter_manager_template.tmpl.template_id
   template_version_id = google_parameter_manager_template_version.tmpl_ver.template_version_id
   parameter_version   = google_parameter_manager_parameter_version.param_ver_1.name
   depends_on          = [google_parameter_manager_template_version.tmpl_ver]
