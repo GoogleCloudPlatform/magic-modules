@@ -182,6 +182,7 @@ func resourceApigeeSharedFlowCreate(d *schema.ResourceData, meta interface{}) er
 	if err != nil {
 		return err
 	}
+	// Apigee requires the matching space query parameter on both initial creation and revision imports for space-assigned shared flows.
 	if v, ok := d.GetOk("space"); ok {
 		url, err = transport_tpg.AddQueryParams(url, map[string]string{"space": v.(string)})
 		if err != nil {
@@ -279,16 +280,10 @@ func resourceApigeeSharedFlowMoveSpace(d *schema.ResourceData, config *transport
 		return fmt.Errorf("Error moving SharedFlow %q to space %q: %s", d.Id(), space, err)
 	}
 
-	if err := d.Set("space", flattenApigeeSharedFlowSpace(res["space"], d, config)); err != nil {
-		return fmt.Errorf("Error setting space after moving SharedFlow %q: %s", d.Id(), err)
-	}
-
 	// Moving spaces bumps lastModifiedAt. Storing it now keeps Read from mistaking our own change for an
 	// out-of-band bundle change, which would force a needless bundle import on the next plan.
-	if v, ok := res["metaData"]; ok && v != nil {
-		if err := d.Set("meta_data", flattenApigeeSharedFlowMetaData(v, d, config)); err != nil {
-			return fmt.Errorf("Error setting meta_data after moving SharedFlow %q: %s", d.Id(), err)
-		}
+	if err := d.Set("meta_data", flattenApigeeSharedFlowMetaData(res["metaData"], d, config)); err != nil {
+		return fmt.Errorf("Error setting meta_data after moving SharedFlow %q: %s", d.Id(), err)
 	}
 
 	return nil
