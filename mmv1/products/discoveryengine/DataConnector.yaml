@@ -92,6 +92,17 @@ samples:
           - errors
           - state
           - update_time
+  - name: 'discoveryengine_dataconnector_msft_google_managed'
+    primary_resource_id: 'msft_google_managed'
+    steps:
+      - name: 'discoveryengine_dataconnector_msft_google_managed'
+        resource_id_vars:
+          collection_id: 'msft-goog-managed'
+        ignore_read_extra:
+          - action_state
+          - errors
+          - state
+          - update_time
 parameters:
   - name: 'location'
     type: String
@@ -162,6 +173,7 @@ properties:
       *   `outlook`
       *   `confluence`
       *   `jira`
+      *   `msft`
       *   `servicenow`
       *   `sharepoint`
 
