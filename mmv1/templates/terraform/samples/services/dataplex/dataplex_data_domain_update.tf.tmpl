@@ -1,0 +1,23 @@
+resource "google_dataplex_data_domain" "{{$.PrimaryResourceId}}" {
+  location       = "us-central1"
+  data_domain_id = "{{index $.ResourceIdVars "data_domain_id"}}"
+  display_name   = "{{index $.Vars "display_name"}}"
+  description    = "{{index $.Vars "description"}}"
+
+  labels = {
+    env = "{{index $.Vars "label_env"}}"
+  }
+
+  contacts {
+    identities {
+      contact_name = "{{index $.Vars "owner_name"}}"
+      contact_role = "owner"
+      contact_id   = "{{index $.Vars "owner_id"}}"
+    }
+    identities {
+      contact_name = "{{index $.Vars "steward_name"}}"
+      contact_role = "{{index $.Vars "steward_role"}}"
+      contact_id   = "{{index $.Vars "steward_id"}}"
+    }
+  }
+}
