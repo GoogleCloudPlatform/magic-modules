@@ -42,6 +42,11 @@ async:
   operation:
     base_url: '{{op_id}}'
   actions: [create, update, delete]
+datasource_experimental:
+  generate: true
+  # The generated test reuses the basic sample's model, which the resource's Basic test also mutates.
+  # See the handwritten data_source_vertex_ai_publisher_model_config_test.go.tmpl.
+  exclude_test: true
 # setPublisherModelConfig returns a synchronous 409 ALREADY_EXISTS (no operation)
 # when the config already matches; post_*_request_failure ignores it.
 custom_code:
