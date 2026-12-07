@@ -15,22 +15,18 @@
 delete(obj, "sloId")
 Sli := obj["serviceLevelIndicator"].(map[string]interface{})
 if basicSli, ok := Sli["basicSli"].(map[string]interface{}); ok {
-	//Removing the dummy `enabled` attribute
-	if availability, ok := basicSli["availability"]; ok {
-		transAvailability := availability.(map[string]interface{})
-		delete(transAvailability, "enabled")
-		basicSli["availability"] = transAvailability
+	// Omit nil availability (from send_empty_value on NestedObject) so it isn't sent alongside latency.
+	if availability, ok := basicSli["availability"]; ok && availability == nil {
+		delete(basicSli, "availability")
 	}
 }
 
 if windowBasedSli, ok := Sli["windowsBased"].(map[string]interface{}); ok {
 	if goodTotalRatioThreshold, ok := windowBasedSli["goodTotalRatioThreshold"].(map[string]interface{}); ok {
 		if basicSli, ok := goodTotalRatioThreshold["basicSliPerformance"].(map[string]interface{}); ok {
-			//Removing the dummy `enabled` attribute
-			if availability, ok := basicSli["availability"]; ok {
-				transAvailability := availability.(map[string]interface{})
-				delete(transAvailability, "enabled")
-				basicSli["availability"] = transAvailability
+			// Omit nil availability (from send_empty_value on NestedObject) so it isn't sent alongside latency.
+			if availability, ok := basicSli["availability"]; ok && availability == nil {
+				delete(basicSli, "availability")
 			}
 		}
 	}

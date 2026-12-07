@@ -11,16 +11,8 @@ if obj["recurringSchedule"] != nil {
 
 if obj["patchConfig"] != nil {
 	patchConfig := obj["patchConfig"].(map[string]interface{})
-	if patchConfig["goo"] != nil {
-		goo := patchConfig["goo"].(map[string]interface{})
-
-		if goo["enabled"] == true {
-			delete(goo, "enabled")
-			patchConfig["goo"] = goo
-		} else {
-			delete(patchConfig, "goo")
-		}
-
+	if goo, ok := patchConfig["goo"]; ok && goo == nil {
+		delete(patchConfig, "goo")
 		obj["patchConfig"] = patchConfig
 	}
 }
