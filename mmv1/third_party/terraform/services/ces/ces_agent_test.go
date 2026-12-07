@@ -783,6 +783,10 @@ func TestAccCESAgent_cesAgentRemoteA2aAgentServiceAccountAuthExample(t *testing.
 
 func testAccCESAgent_cesAgentRemoteA2aAgentServiceAccountAuth(context map[string]interface{}) string {
 	return acctest.Nprintf(`
+resource "google_service_account" "ces_test_service_account" {
+  account_id = "tf-test-sa-ces-%{random_suffix}"
+}
+
 resource "google_ces_app" "ces_app_for_agent" {
   app_id = "tf-test-app-id%{random_suffix}"
   location = "us"
@@ -830,7 +834,7 @@ resource "google_ces_agent" "ces_agent_remote_a2a_agent_sa" {
       }
       api_authentication {
         service_account_auth_config {
-          service_account = "test-sa@example.com"
+          service_account = "${google_service_account.ces_test_service_account.email}"
           scopes = ["https://www.googleapis.com/auth/cloud-platform"]
         }
       }
@@ -842,6 +846,14 @@ resource "google_ces_agent" "ces_agent_remote_a2a_agent_sa" {
 
 func testAccCESAgent_cesAgentRemoteA2aAgentServiceAccountAuth_update(context map[string]interface{}) string {
 	return acctest.Nprintf(`
+resource "google_service_account" "ces_test_service_account" {
+  account_id = "tf-test-sa-ces-%{random_suffix}"
+}
+
+resource "google_service_account" "ces_test_service_account_updated" {
+  account_id = "tf-test-sa-ces-up-%{random_suffix}"
+}
+
 resource "google_ces_app" "ces_app_for_agent" {
   app_id = "tf-test-app-id%{random_suffix}"
   location = "us"
@@ -889,7 +901,7 @@ resource "google_ces_agent" "ces_agent_remote_a2a_agent_sa" {
       }
       api_authentication {
         service_account_auth_config {
-          service_account = "test-sa-updated@example.com"
+          service_account = "${google_service_account.ces_test_service_account_updated.email}"
           scopes = ["https://www.googleapis.com/auth/cloud-platform", "https://www.googleapis.com/auth/userinfo.email"]
         }
       }
