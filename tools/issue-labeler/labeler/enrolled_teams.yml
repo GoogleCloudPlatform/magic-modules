@@ -753,6 +753,7 @@ service/pubsub:
   team: api-pubsub
   resources:
   - google_pubsub_schema
+  - google_pubsub_snapshot.*
   - google_pubsub_subscription.*
   - google_pubsub_topic.*
 service/pubsublite:
