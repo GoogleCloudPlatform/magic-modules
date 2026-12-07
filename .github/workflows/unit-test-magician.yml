@@ -25,6 +25,4 @@ jobs:
         run: |
           cd .ci/magician
           go test ./...
-        env:
-          GITHUB_TOKEN_CLASSIC: ${{ secrets.GITHUB_TOKEN }}
 
