@@ -80,9 +80,6 @@ func TestAccDataSource{{ $.Res.ResourceName }}_basic(t *testing.T) {
 				Config: testAcc{{ $step.TestStepSlug $.Res.ProductMetadata.Name $.Res.Name }}DataSource(context),
 				Check: resource.ComposeTestCheckFunc(
 					{{- if gt (len ($.Res.DatasourceIgnoreReadProperties $step)) 0 }}
-						{{- if $.Res.DatasourceHasClientVirtualFields }}
-						// Ignore client-side virtual fields because they are not returned by the API.
-						{{- end }}
 						acctest.CheckDataSourceStateMatchesResourceStateWithIgnores(
 							"data.{{ $sample.ResourceType $.Res.TerraformName }}.default",
 							"{{ $sample.ResourceType $.Res.TerraformName }}.{{ $sample.PrimaryResourceId }}",

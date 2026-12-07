@@ -2082,21 +2082,12 @@ func TestDatasourceCodegenHelpers(t *testing.T) {
 		},
 		Properties: []*api.Type{
 			{Name: "authString", Type: "String", Output: true, Sensitive: true},
-			{Name: "passwordWo", Type: "String", WriteOnly: true},
 			{Name: "reservedIpRange", Type: "String", IgnoreRead: true},
 			{Name: "effectiveReservedIpRange", Type: "String", Output: true},
-			{
-				Name: "clusterConfig",
-				Type: "NestedObject",
-				Properties: []*api.Type{
-					{Name: "adminPassword", Type: "String", Sensitive: true},
-					{Name: "secretWo", Type: "String", WriteOnly: true},
-				},
-			},
 		},
 		VirtualFields: []*api.Type{
 			{Name: "deletion_protection", Type: "Boolean", DefaultValue: true},
-			{Name: "deletion_policy", Type: "String", DefaultValue: "DELETE"},
+			{Name: "deletion_policy", Type: "String", DefaultValue: "DELETE", Exclude: true},
 			{Name: "block_names", Type: "Array", Output: true, ItemType: &api.Type{Type: "String"}},
 		},
 	}
@@ -2107,41 +2098,166 @@ func TestDatasourceCodegenHelpers(t *testing.T) {
 	if got, want := r.DatasourceOptionalFields(), []string{"project"}; !slices.Equal(got, want) {
 		t.Errorf("DatasourceOptionalFields() = %v, want %v", got, want)
 	}
-	if got, want := r.DatasourceRemovedFields(), []string{"password_wo"}; !slices.Equal(got, want) {
-		t.Errorf("DatasourceRemovedFields() = %v, want %v", got, want)
-	}
-	wantNestedDeletes := []string{`delete(dsSchema["cluster_config"].Elem.(*schema.Resource).Schema, "secret_wo")`}
-	if got := r.DatasourceNestedRemovedFieldStmts(); !slices.Equal(got, wantNestedDeletes) {
-		t.Errorf("DatasourceNestedRemovedFieldStmts() = %v, want %v", got, wantNestedDeletes)
-	}
-	wantSensitive := []string{
-		`dsSchema["auth_string"]`,
-		`dsSchema["cluster_config"].Elem.(*schema.Resource).Schema["admin_password"]`,
-	}
-	if got := r.DatasourceSensitiveFieldPaths(); !slices.Equal(got, wantSensitive) {
-		t.Errorf("DatasourceSensitiveFieldPaths() = %v, want %v", got, wantSensitive)
-	}
-	wantVirtual := []string{"deletion_protection", "deletion_policy"}
+	// Only non-excluded, non-output virtual fields are cleared; universal deletion_policy is not added automatically.
+	wantVirtual := []string{"deletion_protection"}
 	if got := r.DatasourceClientVirtualFields(); !slices.Equal(got, wantVirtual) {
 		t.Errorf("DatasourceClientVirtualFields() = %v, want %v", got, wantVirtual)
 	}
-	wantBackfills := []api.EffectiveBackfill{{Target: "reserved_ip_range", Source: "effective_reserved_ip_range"}}
-	if got := r.DatasourceEffectiveBackfills(); !reflect.DeepEqual(got, wantBackfills) {
-		t.Errorf("DatasourceEffectiveBackfills() = %+v, want %+v", got, wantBackfills)
-	}
 
 	step := &resource.Step{}
-
-	// reserved_ip_range is backfilled from effective_reserved_ip_range so it should NOT be ignored,
-	// whereas client-side deletion_protection MUST be ignored (and block_names output virtual field kept).
 	gotIgnores := r.DatasourceIgnoreReadProperties(step)
 	if !slices.Contains(gotIgnores, "deletion_protection") {
 		t.Errorf("expected DatasourceIgnoreReadProperties to contain deletion_protection, got %v", gotIgnores)
 	}
+	if !slices.Contains(gotIgnores, "reserved_ip_range") {
+		t.Errorf("expected DatasourceIgnoreReadProperties to retain ignore_read field reserved_ip_range, got %v", gotIgnores)
+	}
 	if slices.Contains(gotIgnores, "block_names") {
 		t.Errorf("expected DatasourceIgnoreReadProperties not to contain output virtual field block_names, got %v", gotIgnores)
 	}
-	if slices.Contains(gotIgnores, "reserved_ip_range") {
-		t.Errorf("expected DatasourceIgnoreReadProperties not to contain backfilled reserved_ip_range, got %v", gotIgnores)
+	if slices.Contains(gotIgnores, "deletion_policy") {
+		t.Errorf("expected DatasourceIgnoreReadProperties not to contain excluded virtual field deletion_policy, got %v", gotIgnores)
+	}
+}
+
+func TestDatasourceSensitiveFieldPaths(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		properties []*api.Type
+		parameters []*api.Type
+		want       []string
+	}{
+		{
+			name: "top-level and nested object",
+			properties: []*api.Type{
+				{Name: "authString", Type: "String", Output: true, Sensitive: true},
+				{Name: "publicName", Type: "String"},
+				{
+					Name: "clusterConfig",
+					Type: "NestedObject",
+					Properties: []*api.Type{
+						{Name: "adminPassword", Type: "String", Sensitive: true},
+						{Name: "endpoint", Type: "String"},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["auth_string"]`,
+				`dsSchema["cluster_config"].Elem.(*schema.Resource).Schema["admin_password"]`,
+			},
+		},
+		{
+			name: "flattened object unwraps into parent schema",
+			properties: []*api.Type{
+				{
+					Name:          "payload",
+					Type:          "NestedObject",
+					FlattenObject: true,
+					Properties: []*api.Type{
+						{Name: "secretData", Type: "String", Sensitive: true},
+						{
+							Name: "nestedFlat",
+							Type: "NestedObject",
+							Properties: []*api.Type{
+								{Name: "token", Type: "String", Sensitive: true},
+							},
+						},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["secret_data"]`,
+				`dsSchema["nested_flat"].Elem.(*schema.Resource).Schema["token"]`,
+			},
+		},
+		{
+			name: "array of nested objects",
+			properties: []*api.Type{
+				{
+					Name: "credentials",
+					Type: "Array",
+					ItemType: &api.Type{
+						Type: "NestedObject",
+						Properties: []*api.Type{
+							{Name: "apiKey", Type: "String", Sensitive: true},
+							{Name: "label", Type: "String"},
+						},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["credentials"].Elem.(*schema.Resource).Schema["api_key"]`,
+			},
+		},
+		{
+			name: "map of nested objects",
+			properties: []*api.Type{
+				{
+					Name: "secretEntries",
+					Type: "Map",
+					ValueType: &api.Type{
+						Type: "NestedObject",
+						Properties: []*api.Type{
+							{Name: "privateKey", Type: "String", Sensitive: true},
+							{Name: "algorithm", Type: "String"},
+						},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["secret_entries"].Elem.(*schema.Resource).Schema["private_key"]`,
+			},
+		},
+		{
+			name: "excluded parents and children are skipped",
+			properties: []*api.Type{
+				{Name: "excludedTop", Type: "String", Sensitive: true, Exclude: true},
+				{
+					Name: "config",
+					Type: "NestedObject",
+					Properties: []*api.Type{
+						{Name: "excludedChild", Type: "String", Sensitive: true, Exclude: true},
+						{Name: "keptChild", Type: "String", Sensitive: true},
+					},
+				},
+				{
+					Name:    "excludedBlock",
+					Type:    "NestedObject",
+					Exclude: true,
+					Properties: []*api.Type{
+						{Name: "hiddenSecret", Type: "String", Sensitive: true},
+					},
+				},
+				{
+					Name:          "excludedFlattened",
+					Type:          "NestedObject",
+					FlattenObject: true,
+					Exclude:       true,
+					Properties: []*api.Type{
+						{Name: "hiddenFlatSecret", Type: "String", Sensitive: true},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["config"].Elem.(*schema.Resource).Schema["kept_child"]`,
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := api.Resource{
+				Name:       "Example",
+				Properties: tc.properties,
+				Parameters: tc.parameters,
+			}
+			if got := r.DatasourceSensitiveFieldPaths(); !slices.Equal(got, tc.want) {
+				t.Errorf("DatasourceSensitiveFieldPaths() = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
