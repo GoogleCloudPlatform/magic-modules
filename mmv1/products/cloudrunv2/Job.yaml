@@ -201,6 +201,22 @@ samples:
           identity_certificate_enabled: false
         ignore_read_extra:
           - deletion_protection
+  - name: cloudrunv2_job_base_image_uri
+    primary_resource_id: default
+    resource_id_vars:
+      cloud_run_job_name: cloudrun-job
+    ignore_read_extra:
+      - deletion_protection
+    steps:
+      - name: cloudrunv2_job_base_image_uri
+        vars:
+          base_image_uri: us-central1-docker.pkg.dev/serverless-runtimes/google-22-full/runtimes/nodejs22
+      - name: cloudrunv2_job_base_image_uri
+        vars:
+          base_image_uri: us-central1-docker.pkg.dev/serverless-runtimes/google-22/runtimes/nodejs22
+      - name: cloudrunv2_job_base_image_uri
+        vars:
+          base_image_uri: null
 virtual_fields:
   - name: deletion_protection
     description: |
@@ -603,6 +619,26 @@ properties:
                             The name of the service to place in the gRPC HealthCheckRequest
                             (see https://github.com/grpc/grpc/blob/master/doc/health-checking.md).
                             If this is not specified, the default behavior is defined by gRPC.
+                - name: baseImageUri
+                  type: String
+                  description: |-
+                    Base image for this container. If set, it indicates that the job is enrolled into automatic base image update.
+                - name: buildInfo
+                  type: NestedObject
+                  description: |-
+                    The build info of the container image.
+                  output: true
+                  properties:
+                    - name: functionTarget
+                      type: String
+                      description: |-
+                        Entry point of the function when the image is a Cloud Run function.
+                      output: true
+                    - name: sourceLocation
+                      type: String
+                      description: |-
+                        Source code location of the image.
+                      output: true
           - name: volumes
             type: Array
             description: A list of Volumes to make available to containers.
