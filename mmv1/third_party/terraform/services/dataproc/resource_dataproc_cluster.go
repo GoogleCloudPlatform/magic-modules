@@ -516,7 +516,7 @@ func ResourceDataprocCluster() *schema.Resource {
 																			Type:        schema.TypeSet,
 																			Elem:        &schema.Schema{Type: schema.TypeString},
 																			ForceNew:    true,
-																			Required:    true,
+																			Optional:    true,
 																			Description: `The list of Compute Engine zones where node pool nodes associated with a Dataproc on GKE virtual cluster will be located.`,
 																		},
 

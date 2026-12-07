@@ -152,6 +152,49 @@ func TestAccDataprocVirtualCluster_basic(t *testing.T) {
 	})
 }
 
+func TestAccDataprocVirtualCluster_optionalLocations(t *testing.T) {
+	t.Parallel()
+
+	var cluster dataproc.Cluster
+	rnd := acctest.RandString(t, 10)
+	pid := envvar.GetTestProjectFromEnv()
+	version := "3.5-dataproc-17"
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := BootstrapSubnetForDataprocBatches(t, "gke-cluster", networkName)
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocVirtualCluster_optionalLocationsOmitted(pid, rnd, networkName, subnetworkName),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.virtual_cluster", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.kubernetes_software_config.0.component_version.SPARK", version),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.node_pool_config.0.locations.#", "0"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.node_pool_config.0.config.0.machine_type", "n1-standard-4"),
+					testAccCheckDataprocGkeClusterNodePoolsHaveRoles(&cluster, "DEFAULT"),
+				),
+			},
+			{
+				Config: testAccDataprocVirtualCluster_optionalLocationsSet(pid, rnd, networkName, subnetworkName),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_cluster.virtual_cluster", plancheck.ResourceActionReplace),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.virtual_cluster", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.node_pool_config.0.locations.#", "1"),
+					resource.TestCheckTypeSetElemAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.node_pool_config.0.locations.*", "us-east1-b"),
+					testAccCheckDataprocGkeClusterNodePoolsHaveRoles(&cluster, "DEFAULT"),
+				),
+			},
+		},
+	})
+}
+
 func TestAccDataprocCluster_withAccelerators(t *testing.T) {
 	t.Parallel()
 
@@ -2069,6 +2112,168 @@ resource "google_dataproc_cluster" "virtual_cluster" {
 	}
   }
 `, projectID, rnd, networkName, subnetworkName, projectID, rnd, rnd, rnd, rnd, rnd, rnd)
+}
+
+func testAccDataprocVirtualCluster_optionalLocationsOmitted(projectID, rnd, networkName, subnetworkName string) string {
+	return fmt.Sprintf(`
+data "google_project" "project" {
+  project_id = "%s"
+}
+
+resource "google_container_cluster" "primary" {
+  name       = "tf-test-gke-%s"
+  location   = "us-east1-b"
+  network    = "%s"
+  subnetwork = "%s"
+
+  initial_node_count = 1
+
+  workload_identity_config {
+    workload_pool = "${data.google_project.project.project_id}.svc.id.goog"
+  }
+  deletion_protection = false
+}
+
+resource "google_project_iam_member" "workloadidentity_agent" {
+  project = "%s"
+  role    = "roles/iam.workloadIdentityUser"
+  member  = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-dproc-%s/agent]"
+}
+
+resource "google_project_iam_member" "workloadidentity_driver" {
+  depends_on = [google_project_iam_member.workloadidentity_agent]
+  project    = "%s"
+  role       = "roles/iam.workloadIdentityUser"
+  member     = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-dproc-%s/spark-driver]"
+}
+
+resource "google_project_iam_member" "workloadidentity_executor" {
+  depends_on = [google_project_iam_member.workloadidentity_driver]
+  project    = "%s"
+  role       = "roles/iam.workloadIdentityUser"
+  member     = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-dproc-%s/spark-executor]"
+}
+
+resource "google_dataproc_cluster" "virtual_cluster" {
+  depends_on = [
+    google_project_iam_member.workloadidentity_agent,
+    google_project_iam_member.workloadidentity_driver,
+    google_project_iam_member.workloadidentity_executor,
+  ]
+
+  name   = "tf-test-dproc-%s"
+  region = "us-east1"
+
+  virtual_cluster_config {
+    kubernetes_cluster_config {
+      kubernetes_namespace = "tf-test-dproc-%s"
+      kubernetes_software_config {
+        component_version = {
+          "SPARK" = "3.5-dataproc-17",
+        }
+      }
+      gke_cluster_config {
+        gke_cluster_target = google_container_cluster.primary.id
+        node_pool_target {
+          node_pool = "tf-test-gke-np-%s"
+          roles     = ["DEFAULT"]
+          node_pool_config {
+            autoscaling {
+              min_node_count = 1
+              max_node_count = 2
+            }
+            config {
+              machine_type = "n1-standard-4"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, projectID, rnd, networkName, subnetworkName, projectID, rnd, projectID, rnd, projectID, rnd, rnd, rnd, rnd)
+}
+
+func testAccDataprocVirtualCluster_optionalLocationsSet(projectID, rnd, networkName, subnetworkName string) string {
+	return fmt.Sprintf(`
+data "google_project" "project" {
+  project_id = "%s"
+}
+
+resource "google_container_cluster" "primary" {
+  name       = "tf-test-gke-%s"
+  location   = "us-east1-b"
+  network    = "%s"
+  subnetwork = "%s"
+
+  initial_node_count = 1
+
+  workload_identity_config {
+    workload_pool = "${data.google_project.project.project_id}.svc.id.goog"
+  }
+  deletion_protection = false
+}
+
+resource "google_project_iam_member" "workloadidentity_agent" {
+  project = "%s"
+  role    = "roles/iam.workloadIdentityUser"
+  member  = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-dproc-%s/agent]"
+}
+
+resource "google_project_iam_member" "workloadidentity_driver" {
+  depends_on = [google_project_iam_member.workloadidentity_agent]
+  project    = "%s"
+  role       = "roles/iam.workloadIdentityUser"
+  member     = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-dproc-%s/spark-driver]"
+}
+
+resource "google_project_iam_member" "workloadidentity_executor" {
+  depends_on = [google_project_iam_member.workloadidentity_driver]
+  project    = "%s"
+  role       = "roles/iam.workloadIdentityUser"
+  member     = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-dproc-%s/spark-executor]"
+}
+
+resource "google_dataproc_cluster" "virtual_cluster" {
+  depends_on = [
+    google_project_iam_member.workloadidentity_agent,
+    google_project_iam_member.workloadidentity_driver,
+    google_project_iam_member.workloadidentity_executor,
+  ]
+
+  name   = "tf-test-dproc-%s"
+  region = "us-east1"
+
+  virtual_cluster_config {
+    kubernetes_cluster_config {
+      kubernetes_namespace = "tf-test-dproc-%s"
+      kubernetes_software_config {
+        component_version = {
+          "SPARK" = "3.5-dataproc-17",
+        }
+      }
+      gke_cluster_config {
+        gke_cluster_target = google_container_cluster.primary.id
+        node_pool_target {
+          # Use a fresh node pool name because Dataproc does not delete the Step 1 GKE node pool when the virtual cluster is replaced.
+          node_pool = "tf-test-gke-np-loc-%s"
+          roles     = ["DEFAULT"]
+          node_pool_config {
+            locations = ["us-east1-b"]
+            autoscaling {
+              min_node_count = 1
+              max_node_count = 2
+            }
+            config {
+              machine_type = "n1-standard-4"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, projectID, rnd, networkName, subnetworkName, projectID, rnd, projectID, rnd, projectID, rnd, rnd, rnd, rnd)
 }
 
 func testAccCheckDataprocGkeClusterNodePoolsHaveRoles(cluster *dataproc.Cluster, roles ...string) func(s *terraform.State) error {
