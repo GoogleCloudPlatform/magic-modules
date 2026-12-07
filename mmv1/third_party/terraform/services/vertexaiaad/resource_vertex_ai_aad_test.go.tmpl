@@ -262,79 +262,79 @@ data "google_project" "project" {
 }
 
 // The detector test covers SET, MODIFY and UNSET for every field, updates
-// that change only `enabled` (no PATCH, only :enable or :disable), a create
-// with `enabled` omitted, and a detector whose ID the server generates.
+// that change only `enabled` (no PATCH, only :enable or :disable), and a
+// create with `enabled` omitted.
 func testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest(t *testing.T) {
 	project := testAccVertexAiAadBootstrapProject(t)
 	randomSuffix := acctest.RandString(t, 10)
 
 	contextFull := map[string]interface{}{
-		"project":              project,
-		"random_suffix":        randomSuffix,
-		"display_name":         "Large refund detector",
-		"description":          "Detects unauthorized refund tool calls.",
-		"enabled":              true,
-		"tool_name":            "issue_refund",
-		"tool_parameter_name":  "reason",
-		"operation":            "CONTAINS",
-		"literal":              "override",
-		"data_type":            "STRING",
-		"second_field":         "USER_PROMPT_LENGTH_CHARS",
-		"second_literal":       "500",
-		"filter_combination":   "1 AND 2",
-		"prompt":               "Flag sessions where an agent issues a refund without verifying user identity.",
-		"generated_id_enabled": nil,
+		"project":                  project,
+		"random_suffix":            randomSuffix,
+		"display_name":             "Large refund detector",
+		"description":              "Detects unauthorized refund tool calls.",
+		"enabled":                  true,
+		"tool_name":                "issue_refund",
+		"tool_parameter_name":      "reason",
+		"operation":                "CONTAINS",
+		"literal":                  "override",
+		"data_type":                "STRING",
+		"second_field":             "USER_PROMPT_LENGTH_CHARS",
+		"second_literal":           "500",
+		"filter_combination":       "1 AND 2",
+		"prompt":                   "Flag sessions where an agent issues a refund without verifying user identity.",
+		"default_disabled_enabled": nil,
 	}
 	contextModify := map[string]interface{}{
-		"project":              project,
-		"random_suffix":        randomSuffix,
-		"display_name":         "Updated refund detector",
-		"description":          "Updated description for custom detector.",
-		"enabled":              true,
-		"tool_name":            "transfer_funds",
-		"tool_parameter_name":  "amount",
-		"operation":            "GREATER_THAN_OR_EQUALS",
-		"literal":              "1000",
-		"data_type":            "NUMBER",
-		"second_field":         "ERROR_COUNT",
-		"second_literal":       "2",
-		"filter_combination":   "1 OR 2",
-		"prompt":               "Flag sessions where an agent transfers large amounts or encounters repeated errors.",
-		"generated_id_enabled": true,
+		"project":                  project,
+		"random_suffix":            randomSuffix,
+		"display_name":             "Updated refund detector",
+		"description":              "Updated description for custom detector.",
+		"enabled":                  true,
+		"tool_name":                "transfer_funds",
+		"tool_parameter_name":      "amount",
+		"operation":                "GREATER_THAN_OR_EQUALS",
+		"literal":                  "1000",
+		"data_type":                "NUMBER",
+		"second_field":             "ERROR_COUNT",
+		"second_literal":           "2",
+		"filter_combination":       "1 OR 2",
+		"prompt":                   "Flag sessions where an agent transfers large amounts or encounters repeated errors.",
+		"default_disabled_enabled": true,
 	}
 	contextDisable := map[string]interface{}{
-		"project":              project,
-		"random_suffix":        randomSuffix,
-		"display_name":         "Updated refund detector",
-		"description":          "Updated description for custom detector.",
-		"enabled":              false,
-		"tool_name":            "transfer_funds",
-		"tool_parameter_name":  "amount",
-		"operation":            "GREATER_THAN_OR_EQUALS",
-		"literal":              "1000",
-		"data_type":            "NUMBER",
-		"second_field":         "ERROR_COUNT",
-		"second_literal":       "2",
-		"filter_combination":   "1 OR 2",
-		"prompt":               "Flag sessions where an agent transfers large amounts or encounters repeated errors.",
-		"generated_id_enabled": true,
+		"project":                  project,
+		"random_suffix":            randomSuffix,
+		"display_name":             "Updated refund detector",
+		"description":              "Updated description for custom detector.",
+		"enabled":                  false,
+		"tool_name":                "transfer_funds",
+		"tool_parameter_name":      "amount",
+		"operation":                "GREATER_THAN_OR_EQUALS",
+		"literal":                  "1000",
+		"data_type":                "NUMBER",
+		"second_field":             "ERROR_COUNT",
+		"second_literal":           "2",
+		"filter_combination":       "1 OR 2",
+		"prompt":                   "Flag sessions where an agent transfers large amounts or encounters repeated errors.",
+		"default_disabled_enabled": true,
 	}
 	contextEnable := map[string]interface{}{
-		"project":              project,
-		"random_suffix":        randomSuffix,
-		"display_name":         "Updated refund detector",
-		"description":          "Updated description for custom detector.",
-		"enabled":              true,
-		"tool_name":            "transfer_funds",
-		"tool_parameter_name":  "amount",
-		"operation":            "GREATER_THAN_OR_EQUALS",
-		"literal":              "1000",
-		"data_type":            "NUMBER",
-		"second_field":         "ERROR_COUNT",
-		"second_literal":       "2",
-		"filter_combination":   "1 OR 2",
-		"prompt":               "Flag sessions where an agent transfers large amounts or encounters repeated errors.",
-		"generated_id_enabled": true,
+		"project":                  project,
+		"random_suffix":            randomSuffix,
+		"display_name":             "Updated refund detector",
+		"description":              "Updated description for custom detector.",
+		"enabled":                  true,
+		"tool_name":                "transfer_funds",
+		"tool_parameter_name":      "amount",
+		"operation":                "GREATER_THAN_OR_EQUALS",
+		"literal":                  "1000",
+		"data_type":                "NUMBER",
+		"second_field":             "ERROR_COUNT",
+		"second_literal":           "2",
+		"filter_combination":       "1 OR 2",
+		"prompt":                   "Flag sessions where an agent transfers large amounts or encounters repeated errors.",
+		"default_disabled_enabled": true,
 	}
 	contextUnsetToolParameterName := map[string]interface{}{
 		"project":             project,
@@ -365,9 +365,8 @@ func testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest(t *testing.T) {
 		CheckDestroy:             testAccCheckVertexAiAadAgentAnomalyDetectionDetectorDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				// detector: every field set. generated_id: detector_id and
-				// enabled omitted, so the server generates the ID and the
-				// detector stays DISABLED.
+				// detector: every field set. default_disabled: enabled
+				// omitted, so the detector stays DISABLED.
 				Config: testAccVertexAiAadAgentAnomalyDetectionDetector_twoFilters(contextFull),
 			},
 			{
@@ -383,25 +382,25 @@ func testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest(t *testing.T) {
 				ImportStateKind:    resource.ImportBlockWithResourceIdentity,
 			},
 			{
-				ResourceName:            "google_vertex_ai_agent_anomaly_detection_detector.generated_id",
+				ResourceName:            "google_vertex_ai_agent_anomaly_detection_detector.default_disabled",
 				ImportState:             true,
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"region"},
 			},
 			{
-				ResourceName:       "google_vertex_ai_agent_anomaly_detection_detector.generated_id",
+				ResourceName:       "google_vertex_ai_agent_anomaly_detection_detector.default_disabled",
 				ImportState:        true,
 				ExpectNonEmptyPlan: true,
 				ImportStateKind:    resource.ImportBlockWithResourceIdentity,
 			},
 			{
-				// detector: every field modified. generated_id: only enabled
-				// changes (unset -> true).
+				// detector: every field modified. default_disabled: only
+				// enabled changes (unset -> true).
 				Config: testAccVertexAiAadAgentAnomalyDetectionDetector_twoFilters(contextModify),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_vertex_ai_agent_anomaly_detection_detector.detector", plancheck.ResourceActionUpdate),
-						plancheck.ExpectResourceAction("google_vertex_ai_agent_anomaly_detection_detector.generated_id", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction("google_vertex_ai_agent_anomaly_detection_detector.default_disabled", plancheck.ResourceActionUpdate),
 					},
 				},
 			},
@@ -412,13 +411,13 @@ func testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"region"},
 			},
 			{
-				ResourceName:            "google_vertex_ai_agent_anomaly_detection_detector.generated_id",
+				ResourceName:            "google_vertex_ai_agent_anomaly_detection_detector.default_disabled",
 				ImportState:             true,
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"region"},
 			},
 			{
-				ResourceName:       "google_vertex_ai_agent_anomaly_detection_detector.generated_id",
+				ResourceName:       "google_vertex_ai_agent_anomaly_detection_detector.default_disabled",
 				ImportState:        true,
 				ExpectNonEmptyPlan: true,
 				ImportStateKind:    resource.ImportBlockWithResourceIdentity,
@@ -590,12 +589,13 @@ resource "google_vertex_ai_agent_anomaly_detection_detector" "detector" {
   }
 }
 
-resource "google_vertex_ai_agent_anomaly_detection_detector" "generated_id" {
+resource "google_vertex_ai_agent_anomaly_detection_detector" "default_disabled" {
   provider     = google-beta
   project      = data.google_project.project.project_id
   region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
-  display_name = "tf-test-generated-id-%{random_suffix}"
-  enabled      = %{generated_id_enabled}
+  detector_id  = "tf-test-aad-disabled-detector%{random_suffix}"
+  display_name = "tf-test-default-disabled-%{random_suffix}"
+  enabled      = %{default_disabled_enabled}
 
   custom_detector_config {
     anomaly_analysis {
@@ -667,11 +667,12 @@ resource "google_vertex_ai_agent_anomaly_detection_detector" "detector" {
   }
 }
 
-resource "google_vertex_ai_agent_anomaly_detection_detector" "generated_id" {
+resource "google_vertex_ai_agent_anomaly_detection_detector" "default_disabled" {
   provider     = google-beta
   project      = data.google_project.project.project_id
   region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
-  display_name = "tf-test-generated-id-%{random_suffix}"
+  detector_id  = "tf-test-aad-disabled-detector%{random_suffix}"
+  display_name = "tf-test-default-disabled-%{random_suffix}"
   enabled      = true
 
   custom_detector_config {
@@ -743,11 +744,12 @@ resource "google_vertex_ai_agent_anomaly_detection_detector" "detector" {
   }
 }
 
-resource "google_vertex_ai_agent_anomaly_detection_detector" "generated_id" {
+resource "google_vertex_ai_agent_anomaly_detection_detector" "default_disabled" {
   provider     = google-beta
   project      = data.google_project.project.project_id
   region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
-  display_name = "tf-test-generated-id-%{random_suffix}"
+  detector_id  = "tf-test-aad-disabled-detector%{random_suffix}"
+  display_name = "tf-test-default-disabled-%{random_suffix}"
   enabled      = true
 
   custom_detector_config {
@@ -804,11 +806,12 @@ resource "google_vertex_ai_agent_anomaly_detection_detector" "detector" {
   }
 }
 
-resource "google_vertex_ai_agent_anomaly_detection_detector" "generated_id" {
+resource "google_vertex_ai_agent_anomaly_detection_detector" "default_disabled" {
   provider     = google-beta
   project      = data.google_project.project.project_id
   region       = google_vertex_ai_agent_anomaly_detection_scope.scope.region
-  display_name = "tf-test-generated-id-%{random_suffix}"
+  detector_id  = "tf-test-aad-disabled-detector%{random_suffix}"
+  display_name = "tf-test-default-disabled-%{random_suffix}"
   enabled      = true
 
   custom_detector_config {

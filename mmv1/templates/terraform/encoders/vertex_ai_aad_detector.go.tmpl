@@ -1,5 +1,3 @@
 // The API has no enabled field; it is applied through :enable and :disable.
 delete(obj, "enabled")
-// detector_id goes in the create URL's detectorId query parameter, not the body.
-delete(obj, "detectorId")
 return obj, nil
