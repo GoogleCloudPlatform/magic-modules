@@ -4,9 +4,6 @@ inputs:
   repo:
     description: "provider repo"
     required: true
-  token:
-    description: "github token"
-    required: true
 
 runs:
     using: "composite"
@@ -15,6 +12,7 @@ runs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
@@ -35,7 +33,6 @@ runs:
         shell: bash
         env:
           BASE_BRANCH: ${{ github.event.pull_request.base.ref || github.ref_name }}
-          GITHUB_TOKEN: ${{ inputs.token }}
           INPUTS_REPO: ${{ inputs.repo  }}
         run: |
           set -e
@@ -46,7 +43,7 @@ runs:
           function clone_repo() {
             export OUTPUT_PATH=$GOPATH/src/github.com/$UPSTREAM_OWNER/$GH_REPO
             echo "OUTPUT_PATH=$OUTPUT_PATH" >> $GITHUB_ENV
-            GITHUB_PATH=https://x-access-token:$GITHUB_TOKEN@github.com/$UPSTREAM_OWNER/$GH_REPO
+            GITHUB_PATH="https://github.com/$UPSTREAM_OWNER/$GH_REPO"
             mkdir -p "$(dirname $OUTPUT_PATH)"
             git clone $GITHUB_PATH $OUTPUT_PATH --branch $BASE_BRANCH
           }
@@ -55,8 +52,6 @@ runs:
           if [ "$GH_REPO" == "docs-examples" ] && [ "$BASE_BRANCH" == "main" ]; then
               BASE_BRANCH="master"
           fi
-
-          GITHUB_PATH=https://x-access-token:$GITHUB_TOKEN@github.com/$UPSTREAM_OWNER/$GH_REPO
 
           if [[ "$GH_REPO" == terraform-provider-google* ]]; then
             UPSTREAM_OWNER=hashicorp
@@ -81,4 +76,4 @@ runs:
             exit 1
           fi
 
-          (current_dir=$(pwd) && cd $OUTPUT_PATH && zip -r "$current_dir/output.zip" .)
+          (current_dir=$(pwd) && cd "$OUTPUT_PATH" && zip -r -q "$current_dir/output.zip" . -x "*.git/*")
