@@ -1,6 +1,6 @@
 name: magician-commands
 
-permissions: read-all
+permissions: {}
 
 on:
   issue_comment:

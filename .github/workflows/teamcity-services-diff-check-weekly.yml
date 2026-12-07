@@ -1,6 +1,7 @@
 name: TeamCity Services Weekly Diff Check
 
-permissions: read-all
+permissions:
+  contents: read
 
 on:
   # Enable ad hoc checks
