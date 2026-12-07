@@ -1,0 +1,34 @@
+resource "google_storage_bucket" "sourcebucket_update" {
+  name                        = "{{index $.ResourceIdVars "source_bucket_update_name"}}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+  force_destroy               = true
+}
+
+resource "google_storage_bucket_object" "source_tar_update" {
+  name   = "python-source.tar.gz"
+  bucket = google_storage_bucket.sourcebucket_update.name
+  source = "./test-fixtures/cr-zip-py-hello.tar.gz"
+}
+
+resource "google_cloud_run_v2_worker_pool" "{{$.PrimaryResourceId}}" {
+  name                = "{{index $.ResourceIdVars "cloud_run_worker_pool_name"}}"
+  location            = "us-central1"
+  deletion_protection = false
+
+  template {
+    containers {
+      image          = "scratch"
+      base_image_uri = "us-central1-docker.pkg.dev/serverless-runtimes/google-22-full/runtimes/python313"
+      command        = ["python"]
+      args           = ["main.py"]
+      source_code {
+        cloud_storage_source {
+          bucket     = google_storage_bucket.sourcebucket_update.name
+          object     = google_storage_bucket_object.source_tar_update.name
+          generation = {{index $.Vars "generation"}}
+        }
+      }
+    }
+  }
+}
