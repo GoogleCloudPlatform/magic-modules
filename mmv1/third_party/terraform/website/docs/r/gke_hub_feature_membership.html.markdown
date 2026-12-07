@@ -568,7 +568,7 @@ The following arguments are supported:
 
 * `monitoring` -
   (Optional)
-  Specifies the backends Policy Controller should export metrics to. For example, to specify metrics should be exported to Cloud Monitoring and Prometheus, specify backends: ["cloudmonitoring", "prometheus"]. Default: ["cloudmonitoring", "prometheus"]    
+  Specifies the backends Policy Controller should export metrics to. For example, to specify metrics should be exported to Cloud Monitoring and Prometheus, specify backends: ["cloudmonitoring", "prometheus"]. Default: ["cloudmonitoring", "prometheus"]. Structure is [documented below](#nested_monitoring).
 
 <a name="nested_mesh"></a>The `mesh` block supports:
 
@@ -641,7 +641,7 @@ The following arguments are supported:
     
 * `container_resources` -
   (Optional)
-  Container resource requirements.
+  Container resource requirements. Structure is [documented below](#nested_container_resources).
     
 * `pod_affinity` -
   (Optional)
@@ -649,7 +649,7 @@ The following arguments are supported:
     
 * `pod_tolerations` -
   (Optional)
-  Pod tolerations of node taints.
+  Pod tolerations of node taints. Structure is [documented below](#nested_pod_tolerations).
     
 * `replica_count` -
   (Optional)
@@ -659,11 +659,11 @@ The following arguments are supported:
     
 * `limits` -
   (Optional)
-  Limits describes the maximum amount of compute resources allowed for use by the running container.
+  Limits describes the maximum amount of compute resources allowed for use by the running container. Structure is [documented below](#nested_limits).
     
 * `requests` -
   (Optional)
-  Requests describes the amount of compute resources reserved for the container by the kube-scheduler.
+  Requests describes the amount of compute resources reserved for the container by the kube-scheduler. Structure is [documented below](#nested_requests).
     
 <a name="nested_limits"></a>The `limits` block supports:
     
@@ -707,7 +707,7 @@ The following arguments are supported:
 
 * `bundles` -
   (Optional)
-  map of bundle name to BundleInstallSpec. The bundle name maps to the `bundleName` key in the `policycontroller.gke.io/constraintData` annotation on a constraint.
+  map of bundle name to BundleInstallSpec. The bundle name maps to the `bundleName` key in the `policycontroller.gke.io/constraintData` annotation on a constraint. Structure is [documented below](#nested_bundles).
 
 * `template_library`
   (Optional)
