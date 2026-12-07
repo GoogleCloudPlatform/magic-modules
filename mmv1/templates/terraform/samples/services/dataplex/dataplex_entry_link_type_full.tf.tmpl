@@ -1,0 +1,35 @@
+resource "google_dataplex_entry_type" "source_entry_type" {
+  entry_type_id = "tf-test-source-et%{random_suffix}"
+  project       = "{{index $.TestEnvVars "project_name"}}"
+  location      = "us-central1"
+}
+
+resource "google_dataplex_entry_type" "target_entry_type" {
+  entry_type_id = "tf-test-target-et%{random_suffix}"
+  project       = "{{index $.TestEnvVars "project_name"}}"
+  location      = "us-central1"
+}
+
+resource "google_dataplex_entry_link_type" "{{$.PrimaryResourceId}}" {
+  entry_link_type_id = "{{index $.ResourceIdVars "entry_link_type_name"}}"
+  project            = "{{index $.TestEnvVars "project_name"}}"
+  location           = "us-central1"
+
+  display_name = "terraform entry link type"
+  description  = "entry link type created by Terraform"
+  labels       = { "tag" = "test-tf" }
+
+  directed {
+    source {
+      allowed_types {
+        names = [google_dataplex_entry_type.source_entry_type.name]
+      }
+    }
+    target {
+      allowed_types {
+        names = [google_dataplex_entry_type.target_entry_type.name]
+      }
+      disable_permission_check = true
+    }
+  }
+}

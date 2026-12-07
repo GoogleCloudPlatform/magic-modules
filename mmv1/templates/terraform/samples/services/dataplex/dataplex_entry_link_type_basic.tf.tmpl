@@ -1,0 +1,14 @@
+resource "google_dataplex_entry_link_type" "{{$.PrimaryResourceId}}" {
+  entry_link_type_id = "{{index $.ResourceIdVars "entry_link_type_name"}}"
+  project            = "{{index $.TestEnvVars "project_name"}}"
+  location           = "us-central1"
+
+  directed {
+    source {
+      allow_all_types = true
+    }
+    target {
+      allow_all_types = true
+    }
+  }
+}

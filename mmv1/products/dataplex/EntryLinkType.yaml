@@ -1,0 +1,303 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: EntryLinkType
+description: |
+  An EntryLinkType is a template for creating EntryLinks that define semantic relationships between Catalog Entries.
+docs:
+base_url: projects/{{project}}/locations/{{location}}/entryLinkTypes/{{entry_link_type_id}}
+self_link: projects/{{project}}/locations/{{location}}/entryLinkTypes/{{entry_link_type_id}}
+create_url: projects/{{project}}/locations/{{location}}/entryLinkTypes?entryLinkTypeId={{entry_link_type_id}}
+update_mask: true
+update_verb: PATCH
+iam_policy:
+  exclude_import_test: true
+  method_name_separator: ':'
+  parent_resource_attribute: entry_link_type_id
+  max_backoff_timeout_seconds: 1200
+  import_format:
+    - projects/{{project}}/locations/{{location}}/entryLinkTypes/{{entry_link_type_id}}
+    - '{{entry_link_type_id}}'
+import_format:
+  - projects/{{project}}/locations/{{location}}/entryLinkTypes/{{entry_link_type_id}}
+timeouts:
+  insert_minutes: 5
+  update_minutes: 5
+  delete_minutes: 5
+async:
+  type: OpAsync
+  operation:
+    timeouts:
+      insert_minutes: 5
+      update_minutes: 5
+      delete_minutes: 5
+    base_url: '{{op_id}}'
+  actions:
+    - create
+    - update
+    - delete
+  result:
+    resource_inside_response: false
+autogen_status: RW50cnlMaW5rVHlwZUF1dG9nZW5WMkFnZW50
+autogen_async: true
+samples:
+  - name: dataplex_entry_link_type_basic
+    primary_resource_id: test_entry_link_type_basic
+    steps:
+      - name: dataplex_entry_link_type_basic
+        resource_id_vars:
+          entry_link_type_name: entry-link-type-basic
+        test_env_vars:
+          project_name: PROJECT_NAME
+  - name: dataplex_entry_link_type_full
+    primary_resource_id: test_entry_link_type_full
+    steps:
+      - name: dataplex_entry_link_type_full
+        resource_id_vars:
+          entry_link_type_name: entry-link-type-full
+        test_env_vars:
+          project_name: PROJECT_NAME
+parameters:
+  - name: location
+    type: String
+    required: true
+    description: The location where the EntryLinkType will be created.
+    immutable: true
+    url_param_only: true
+  - name: entryLinkTypeId
+    type: String
+    required: true
+    description: |
+      EntryLinkType identifier.
+      * Must contain only lowercase letters, numbers and hyphens.
+      * Must start with a letter.
+      * Must be between 1-63 characters.
+      * Must end with a number or a letter.
+      * Must be unique within the Project.
+    immutable: true
+    url_param_only: true
+properties:
+  - name: name
+    type: String
+    description: |
+      Identifier. The relative resource name of EntryLinkType, of the form:
+      `projects/{project_number}/locations/{location_id}/entryLinkTypes/{entry_link_type}`.
+    output: true
+    immutable: true
+  - name: uid
+    type: String
+    description: |
+      System generated globally unique ID for the EntryLinkType. This ID will be
+      different if the EntryLinkType is deleted and re-created with the same name.
+    output: true
+  - name: createTime
+    type: Time
+    description: The time when the EntryLinkType was created.
+    output: true
+  - name: updateTime
+    type: Time
+    description: The time when the EntryLinkType was last updated.
+    output: true
+  - name: description
+    type: String
+    description: Description of the EntryLinkType.
+  - name: displayName
+    type: String
+    description: The display name of the EntryLinkType.
+  - name: labels
+    type: KeyValueLabels
+    description: User-defined labels for the EntryLinkType.
+  - name: etag
+    type: String
+    description: |
+      This checksum is computed by the service, and might be sent on update and
+      delete requests to ensure the client has an up-to-date value before proceeding.
+    output: true
+  - name: directed
+    type: NestedObject
+    description: |
+      Defines the configuration of a directional EntryLinkType.
+      The choice between `directed` and `undirected` is immutable after creation.
+    exactly_one_of:
+      - directed
+      - undirected
+    properties:
+      - name: source
+        type: NestedObject
+        required: true
+        description: Entry configuration for the source entry.
+        properties:
+          - name: allowAllTypes
+            type: Boolean
+            description: |
+              If true, all Entry Types are allowed. Explicitly setting this to false
+              is not supported. Once set to true, it cannot be narrowed back to `allowed_types`.
+            exactly_one_of:
+              - directed.0.source.0.allow_all_types
+              - directed.0.source.0.allowed_types
+          - name: allowedTypes
+            type: NestedObject
+            description: List of allowed Entry Types.
+            exactly_one_of:
+              - directed.0.source.0.allow_all_types
+              - directed.0.source.0.allowed_types
+            properties:
+              - name: names
+                type: Array
+                required: true
+                description: |
+                  The list of Entry Types. Must be non-empty on create, with a maximum
+                  of 100 elements. Each referenced EntryType must be in `global` or in
+                  the same location as the EntryLinkType. Updates are additive-only
+                  (existing EntryTypes cannot be removed).
+                  Format: `projects/{project_id_or_number}/locations/{location_id}/entryTypes/{entry_type_id}`.
+                item_type:
+                  type: String
+          - name: disableAuthorizedRetrieval
+            type: Boolean
+            description: |
+              If set to true, source system read permission check is skipped on the
+              underlying source system resource represented by the Entry when looking
+              up EntryLinks.
+            immutable: true
+          - name: disablePermissionCheck
+            type: Boolean
+            description: |
+              If set to true, IAM permission validation on the authorizing target is
+              bypassed when creating an EntryLink.
+            immutable: true
+      - name: target
+        type: NestedObject
+        required: true
+        description: Entry configuration for the target entry.
+        properties:
+          - name: allowAllTypes
+            type: Boolean
+            description: |
+              If true, all Entry Types are allowed. Explicitly setting this to false
+              is not supported. Once set to true, it cannot be narrowed back to `allowed_types`.
+            exactly_one_of:
+              - directed.0.target.0.allow_all_types
+              - directed.0.target.0.allowed_types
+          - name: allowedTypes
+            type: NestedObject
+            description: List of allowed Entry Types.
+            exactly_one_of:
+              - directed.0.target.0.allow_all_types
+              - directed.0.target.0.allowed_types
+            properties:
+              - name: names
+                type: Array
+                required: true
+                description: |
+                  The list of Entry Types. Must be non-empty on create, with a maximum
+                  of 100 elements. Each referenced EntryType must be in `global` or in
+                  the same location as the EntryLinkType. Updates are additive-only
+                  (existing EntryTypes cannot be removed).
+                  Format: `projects/{project_id_or_number}/locations/{location_id}/entryTypes/{entry_type_id}`.
+                item_type:
+                  type: String
+          - name: disableAuthorizedRetrieval
+            type: Boolean
+            description: |
+              If set to true, source system read permission check is skipped on the
+              underlying source system resource represented by the Entry when looking
+              up EntryLinks.
+            immutable: true
+          - name: disablePermissionCheck
+            type: Boolean
+            description: |
+              If set to true, IAM permission validation on the authorizing target is
+              bypassed when creating an EntryLink.
+            immutable: true
+  - name: undirected
+    type: NestedObject
+    description: |
+      Defines the configuration of a non-directional EntryLinkType.
+      The choice between `directed` and `undirected` is immutable after creation.
+    exactly_one_of:
+      - directed
+      - undirected
+    properties:
+      - name: entries
+        type: NestedObject
+        required: true
+        description: Entry configuration for the referenced entries.
+        properties:
+          - name: allowAllTypes
+            type: Boolean
+            description: |
+              If true, all Entry Types are allowed. Explicitly setting this to false
+              is not supported. Once set to true, it cannot be narrowed back to `allowed_types`.
+            exactly_one_of:
+              - undirected.0.entries.0.allow_all_types
+              - undirected.0.entries.0.allowed_types
+          - name: allowedTypes
+            type: NestedObject
+            description: List of allowed Entry Types.
+            exactly_one_of:
+              - undirected.0.entries.0.allow_all_types
+              - undirected.0.entries.0.allowed_types
+            properties:
+              - name: names
+                type: Array
+                required: true
+                description: |
+                  The list of Entry Types. Must be non-empty on create, with a maximum
+                  of 100 elements. Each referenced EntryType must be in `global` or in
+                  the same location as the EntryLinkType. Updates are additive-only
+                  (existing EntryTypes cannot be removed).
+                  Format: `projects/{project_id_or_number}/locations/{location_id}/entryTypes/{entry_type_id}`.
+                item_type:
+                  type: String
+          - name: disableAuthorizedRetrieval
+            type: Boolean
+            description: |
+              If set to true, source system read permission check is skipped on the
+              underlying source system resource represented by the Entry when looking
+              up EntryLinks.
+            immutable: true
+          - name: disablePermissionCheck
+            type: Boolean
+            description: |
+              If set to true, IAM permission validation on the authorizing target is
+              bypassed when creating an EntryLink.
+            immutable: true
+  - name: requiredAspects
+    type: Array
+    description: |
+      List of AspectInfo containing the resource names of Aspect Types that are
+      considered required for entry links of this type. Currently, only a single
+      Dataplex-owned Aspect Type is allowed.
+    immutable: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: type
+          type: String
+          required: true
+          immutable: true
+          description: Resource name of the aspect type that is required for the entry link type.
+  - name: authorization
+    type: NestedObject
+    description: Authorization for an EntryLinkType.
+    immutable: true
+    properties:
+      - name: alternateUsePermission
+        type: String
+        description: |
+          The IAM permission grantable on the EntryGroup to allow access to
+          instantiate EntryLinks of Knowledge Catalog owned EntryLinkTypes, only
+          settable for Knowledge Catalog owned Types.
+        immutable: true
