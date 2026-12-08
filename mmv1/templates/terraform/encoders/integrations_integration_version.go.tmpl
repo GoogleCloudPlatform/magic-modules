@@ -97,5 +97,61 @@ if cfgParams, ok := obj["integrationConfigParameters"].([]interface{}); ok {
 		}
 	}
 }
+
+// 3. Disambiguate explicit zero values in taskConfigs[].parameters[].value and convert
+// parameters slice to API JSON map<string, EventParameter>.
+if taskConfigs, ok := obj["taskConfigs"].([]interface{}); ok {
+	rawTaskConfigs := integrationsIntegrationVersionRawListElems(rawCfg, "task_configs")
+	for i, tcRaw := range taskConfigs {
+		tc, ok := tcRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		var rawParams []cty.Value
+		if i < len(rawTaskConfigs) {
+			rawParams = integrationsIntegrationVersionRawListElems(rawTaskConfigs[i], "parameters")
+		}
+		if paramList, ok := tc["parameters"].([]interface{}); ok {
+			paramMap := make(map[string]interface{}, len(paramList))
+			for j, pRaw := range paramList {
+				if pMap, ok := pRaw.(map[string]interface{}); ok {
+					if pMap["value"] == nil && j < len(rawParams) {
+						rawP := integrationsIntegrationVersionUnmarkCty(rawParams[j])
+						if !rawP.IsNull() && rawP.IsKnown() && rawP.Type().IsObjectType() && rawP.Type().HasAttribute("value") {
+							if zv := integrationsIntegrationVersionExtractZeroValueType(rawP.GetAttr("value")); zv != nil {
+								pMap["value"] = zv
+							}
+						}
+					}
+					if k, _ := pMap["key"].(string); k != "" {
+						paramMap[k] = pMap
+					}
+				}
+			}
+			tc["parameters"] = paramMap
+		}
+	}
+}
+{{- else }}
+// Convert taskConfigs[].parameters slice to API JSON map<string, EventParameter>.
+if taskConfigs, ok := obj["taskConfigs"].([]interface{}); ok {
+	for _, tcRaw := range taskConfigs {
+		tc, ok := tcRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if paramList, ok := tc["parameters"].([]interface{}); ok {
+			paramMap := make(map[string]interface{}, len(paramList))
+			for _, pRaw := range paramList {
+				if pMap, ok := pRaw.(map[string]interface{}); ok {
+					if k, _ := pMap["key"].(string); k != "" {
+						paramMap[k] = pMap
+					}
+				}
+			}
+			tc["parameters"] = paramMap
+		}
+	}
+}
 {{- end }}
 return obj, nil

@@ -1,0 +1,19 @@
+resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.Vars "location"}}"
+  integration = "{{index $.ResourceIdVars "integration_name"}}"
+  description = "Masked task parameter test"
+
+  task_configs {
+    task         = "FieldMappingTask"
+    task_id      = "1"
+    display_name = "masked_task"
+
+    parameters {
+      key    = "secret_param"
+      masked = true
+      value {
+        string_value = "my-secret-value"
+      }
+    }
+  }
+}

@@ -56,4 +56,125 @@ if rawParams, ok := res["integrationParameters"].([]interface{}); ok {
 	}
 }
 
+// Convert taskConfigs[].parameters from API JSON map<string, EventParameter> into a stable
+// slice preserving prior state order (and sorted alphabetically for new/imported keys).
+// Also preserve configured values from state when masked = true (the API replaces masked
+// values with placeholder strings on read).
+if rawTasks, ok := res["taskConfigs"].([]interface{}); ok {
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+	config := meta.(*transport_tpg.Config)
+	stateOrder := make(map[string][]string)
+	stateMasked := make(map[string]map[string]map[string]interface{})
+	if stateTasks, ok := d.Get("task_configs").([]interface{}); ok {
+		for _, stRaw := range stateTasks {
+			st, ok := stRaw.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			taskID, _ := st["task_id"].(string)
+			if pList, ok := st["parameters"].([]interface{}); ok {
+				for _, spRaw := range pList {
+					sp, ok := spRaw.(map[string]interface{})
+					if !ok {
+						continue
+					}
+					k, _ := sp["key"].(string)
+					if k != "" {
+						stateOrder[taskID] = append(stateOrder[taskID], k)
+						if masked, _ := sp["masked"].(bool); masked {
+							if stateMasked[taskID] == nil {
+								stateMasked[taskID] = make(map[string]map[string]interface{})
+							}
+							stateMasked[taskID][k] = sp
+						}
+					}
+				}
+			}
+		}
+	}
+{{- end }}
+
+	for _, rtRaw := range rawTasks {
+		rt, ok := rtRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+		taskID, _ := rt["taskId"].(string)
+{{- end }}
+		params, ok := rt["parameters"].(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if len(params) == 0 {
+			delete(rt, "parameters")
+			continue
+		}
+
+		orderedKeys := make([]string, 0, len(params))
+		seen := make(map[string]bool, len(params))
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+		for _, k := range stateOrder[taskID] {
+			if _, exists := params[k]; exists && !seen[k] {
+				orderedKeys = append(orderedKeys, k)
+				seen[k] = true
+			}
+		}
+{{- end }}
+		remaining := make([]string, 0, len(params)-len(orderedKeys))
+		for k := range params {
+			if !seen[k] {
+				remaining = append(remaining, k)
+			}
+		}
+		sort.Strings(remaining)
+		orderedKeys = append(orderedKeys, remaining...)
+
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+		byKey := stateMasked[taskID]
+{{- end }}
+		paramList := make([]interface{}, 0, len(orderedKeys))
+		for _, k := range orderedKeys {
+			pMap, ok := params[k].(map[string]interface{})
+			if !ok {
+				continue
+			}
+			if _, hasKey := pMap["key"]; !hasKey {
+				pMap["key"] = k
+			}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+			if masked, _ := pMap["masked"].(bool); masked && len(byKey) > 0 {
+				if sp, exists := byKey[k]; exists {
+					expandedVal, err := expandIntegrationsIntegrationVersionTaskConfigsParametersValue(sp["value"], d, config)
+					if err != nil {
+						return nil, err
+					}
+					if expandedVal == nil {
+						delete(pMap, "value")
+					} else if evMap, ok := expandedVal.(map[string]interface{}); ok && len(evMap) == 0 {
+						// Masked value in state was an explicit zero value (false, 0, or "");
+						// disambiguate using the API's masked placeholder type.
+						if apiVal, ok := pMap["value"].(map[string]interface{}); ok {
+							maskedStr, _ := apiVal["stringValue"].(string)
+							switch {
+							case maskedStr == "Masked Boolean.":
+								pMap["value"] = map[string]interface{}{"booleanValue": false}
+							case maskedStr == "Masked Double.":
+								pMap["value"] = map[string]interface{}{"doubleValue": float64(0)}
+							case strings.HasPrefix(maskedStr, "Masked String"):
+								pMap["value"] = map[string]interface{}{"stringValue": ""}
+							}
+						}
+					} else {
+						pMap["value"] = expandedVal
+					}
+				}
+			}
+{{- end }}
+			paramList = append(paramList, pMap)
+		}
+		rt["parameters"] = paramList
+	}
+}
+
 return res, nil

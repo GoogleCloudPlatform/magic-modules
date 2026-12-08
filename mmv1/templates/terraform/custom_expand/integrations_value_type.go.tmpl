@@ -72,6 +72,7 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 	}
 
 	// Explicit zero values (boolean_value = false, double_value = 0, string_value = "")
-	// are disambiguated via d.GetRawConfig() in the resource encoder.
+	// are disambiguated via d.GetRawConfig() in the resource encoder (and via API masked
+	// placeholder types in the decoder for masked task parameters).
 	return transformed, nil
 }

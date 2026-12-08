@@ -1,0 +1,19 @@
+resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.Vars "location"}}"
+  integration = "{{index $.ResourceIdVars "integration_name"}}"
+  description = "Unmasked task parameter update"
+
+  task_configs {
+    task         = "FieldMappingTask"
+    task_id      = "1"
+    display_name = "masked_task"
+
+    parameters {
+      key    = "secret_param"
+      masked = false
+      value {
+        string_value = "my-plain-value"
+      }
+    }
+  }
+}

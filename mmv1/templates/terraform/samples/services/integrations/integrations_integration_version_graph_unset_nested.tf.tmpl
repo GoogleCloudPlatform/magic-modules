@@ -1,0 +1,83 @@
+resource "google_service_account" "sa1" {
+  account_id   = "{{index $.ResourceIdVars "sa1_id"}}"
+  display_name = "Integration Version Graph SA 1"
+}
+
+resource "google_service_account" "sa2" {
+  account_id   = "{{index $.ResourceIdVars "sa2_id"}}"
+  display_name = "Integration Version Graph SA 2"
+}
+
+resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.Vars "location"}}"
+  integration = "{{index $.ResourceIdVars "integration_name"}}"
+
+  trigger_configs {
+    trigger_type   = "API"
+    trigger_number = "1"
+    properties = {
+      "Trigger name" = "tf_api_minimal"
+    }
+
+    position {
+      x = 10
+    }
+
+    start_tasks {
+      task_id = "1"
+    }
+
+    alert_config {
+      threshold_value {
+        percentage = 15
+      }
+    }
+  }
+
+  task_configs {
+    task    = "FieldMappingTask"
+    task_id = "1"
+
+    position {
+      x = 100
+    }
+
+    parameters {
+      key = "p_str_only"
+      value {
+        string_value = "only_str"
+      }
+    }
+
+    next_tasks {
+      task_id = "2"
+    }
+
+    conditional_failure_policies {
+      failure_policies {
+        condition = "true"
+      }
+      default_failure_policy {
+        condition = "false"
+      }
+    }
+  }
+
+  task_configs {
+    task    = "FieldMappingTask"
+    task_id = "2"
+  }
+
+  error_catcher_configs {
+    error_catcher_id     = "ec_min"
+    error_catcher_number = "1"
+
+    position {
+      x = 5
+    }
+
+    start_error_tasks {
+      task_id = "2"
+    }
+  }
+}
