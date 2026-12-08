@@ -308,51 +308,84 @@ resource "google_dataproc_cluster" "accelerated_cluster" {
   * `properties` (Optional) The properties to set on daemon config files. Property keys are specified in prefix:property format, 
      for example spark:spark.kubernetes.container.image.
 
-* `gke_cluster_config` (Required) The configuration for running the Dataproc cluster on GKE.
+* `gke_cluster_config` (Required) The configuration for running the Dataproc cluster on GKE. Structure is [documented below](#nested_gke_cluster_config).
 
-  * `gke_cluster_target` (Optional) A target GKE cluster to deploy to. It must be in the same project and region as the Dataproc cluster 
-     (the GKE cluster can be zonal or regional)
+- - -
 
-  * `node_pool_target` (Optional) GKE node pools where workloads will be scheduled. At least one node pool must be assigned the `DEFAULT` 
-     GkeNodePoolTarget.Role. If a GkeNodePoolTarget is not specified, Dataproc constructs a `DEFAULT` GkeNodePoolTarget. 
-     Each role can be given to only one GkeNodePoolTarget. All node pools must have the same location settings.
+<a name="nested_gke_cluster_config"></a>The `gke_cluster_config` block supports:
 
-    * `node_pool` (Required) The target GKE node pool.
+* `gke_cluster_target` (Optional) A target GKE cluster to deploy to. It must be in the same project and region as the Dataproc cluster
+   (the GKE cluster can be zonal or regional)
 
-    * `roles` (Required) The roles associated with the GKE node pool. 
-       One of `"DEFAULT"`, `"CONTROLLER"`, `"SPARK_DRIVER"` or `"SPARK_EXECUTOR"`.
+* `node_pool_target` (Optional) GKE node pools where workloads will be scheduled. At least one node pool must be assigned the `DEFAULT`
+   GkeNodePoolTarget.Role. If a GkeNodePoolTarget is not specified, Dataproc constructs a `DEFAULT` GkeNodePoolTarget.
+   Each role can be given to only one GkeNodePoolTarget. All node pools must have the same location settings. Structure is [documented below](#nested_node_pool_target).
 
-    * `node_pool_config` (Input only) The configuration for the GKE node pool. 
-       If specified, Dataproc attempts to create a node pool with the specified shape. 
-       If one with the same name already exists, it is verified against all specified fields. 
-       If a field differs, the virtual cluster creation will fail.
+- - -
 
-      * `autoscaling` (Optional) The autoscaler configuration for this node pool. 
-         The autoscaler is enabled only when a valid configuration is present.
+<a name="nested_node_pool_target"></a>The `node_pool_target` block supports:
 
-        * `min_node_count` (Optional) The minimum number of nodes in the node pool. Must be >= 0 and <= maxNodeCount.
+* `node_pool` (Required) The target GKE node pool.
 
-        * `max_node_count` (Optional) The maximum number of nodes in the node pool. Must be >= minNodeCount, and must be > 0.
+* `roles` (Required) The roles associated with the GKE node pool.
+   One of `"DEFAULT"`, `"CONTROLLER"`, `"SPARK_DRIVER"` or `"SPARK_EXECUTOR"`.
 
-      * `config` (Optional) The node pool configuration.
+* `node_pool_config` (Input only) The configuration for the GKE node pool.
+   If specified, Dataproc attempts to create a node pool with the specified shape.
+   If one with the same name already exists, it is verified against all specified fields.
+   If a field differs, the virtual cluster creation will fail. Structure is [documented below](#nested_node_pool_config).
 
-        * `machine_type` (Optional) The name of a Compute Engine machine type.
+- - -
 
-        * `local_ssd_count` (Optional) The number of local SSD disks to attach to the node, 
-           which is limited by the maximum number of disks allowable per zone.
+<a name="nested_node_pool_config"></a>The `node_pool_config` block supports:
 
-        * `preemptible` (Optional) Whether the nodes are created as preemptible VM instances. 
-           Preemptible nodes cannot be used in a node pool with the CONTROLLER role or in the DEFAULT node pool if the 
-           CONTROLLER role is not assigned (the DEFAULT node pool will assume the CONTROLLER role).
+* `autoscaling` (Optional) The autoscaler configuration for this node pool.
+   The autoscaler is enabled only when a valid configuration is present.
 
-        * `min_cpu_platform` (Optional) Minimum CPU platform to be used by this instance. 
-           The instance may be scheduled on the specified or a newer CPU platform. 
-           Specify the friendly names of CPU platforms, such as "Intel Haswell" or "Intel Sandy Bridge".
+  * `min_node_count` (Optional) The minimum number of nodes in the node pool. Must be >= 0 and <= maxNodeCount.
 
-        * `spot` (Optional) Spot flag for enabling Spot VM, which is a rebrand of the existing preemptible flag.
+  * `max_node_count` (Optional) The maximum number of nodes in the node pool. Must be >= minNodeCount, and must be > 0.
 
-      * `locations` (Optional) The list of Compute Engine zones where node pool nodes associated 
-         with a Dataproc on GKE virtual cluster will be located.
+* `config` (Optional) The node pool configuration. Structure is [documented below](#nested_gke_node_pool_config).
+
+* `locations` (Optional) The list of Compute Engine zones where node pool nodes associated
+   with a Dataproc on GKE virtual cluster will be located.
+
+- - -
+
+<a name="nested_gke_node_pool_config"></a>The `config` block supports:
+
+* `accelerators` (Optional) A list of hardware accelerators to attach to each node. Structure is [documented below](#nested_gke_node_pool_accelerators).
+
+* `boot_disk_kms_key` (Optional) The Customer Managed Encryption Key (CMEK) used to encrypt the boot disk attached to each node in the node pool. Specify the key using the following format: `projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}`.
+
+* `machine_type` (Optional) The name of a Compute Engine machine type.
+
+* `local_ssd_count` (Optional) The number of local SSD disks to attach to the node,
+   which is limited by the maximum number of disks allowable per zone.
+
+* `preemptible` (Optional) Whether the nodes are created as preemptible VM instances.
+   Preemptible nodes cannot be used in a node pool with the CONTROLLER role or in the DEFAULT node pool if the
+   CONTROLLER role is not assigned (the DEFAULT node pool will assume the CONTROLLER role).
+
+* `min_cpu_platform` (Optional) Minimum CPU platform to be used by this instance.
+   The instance may be scheduled on the specified or a newer CPU platform.
+   Specify the friendly names of CPU platforms, such as "Intel Haswell" or "Intel Sandy Bridge".
+
+* `service_account` (Optional) Specifies the service account to be used by the node pools. Specify the email address of the service account or its full resource name. Format: `projects/{project}/serviceAccounts/{service_account_email}` or `{service_account_email}`.
+
+* `spot` (Optional) Spot flag for enabling Spot VM, which is a rebrand of the existing preemptible flag.
+
+- - -
+
+<a name="nested_gke_node_pool_accelerators"></a>The `accelerators` block supports:
+
+* `accelerator_count` (Required) The number of accelerator cards exposed to an instance.
+
+* `accelerator_type` (Required) The accelerator type resource name (see GPUs on Compute Engine).
+
+* `gpu_partition_size` (Optional) Size of partitions to create on the GPU. Valid values are described in the [NVIDIA MIG user guide](https://docs.nvidia.com/datacenter/tesla/mig-user-guide/#partitioning).
+
 - - -
 
 <a name="nested_cluster_config"></a>The `cluster_config` block supports:
