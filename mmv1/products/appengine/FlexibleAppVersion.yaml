@@ -72,6 +72,25 @@ samples:
         ignore_read_extra:
           - noop_on_destroy
           - deployment.0.zip
+  - name: app_engine_flexible_app_version_error_handlers
+    primary_resource_id: gae_flex_app_ver_err
+    resource_id_vars:
+      service_id: flex-err-service
+      bucket_name: gae-bkt-flex-err
+    ignore_read_extra:
+      - delete_service_on_destroy
+    steps:
+      - name: app_engine_flexible_app_version_error_handlers
+        # mime_type is not returned by the API
+        ignore_read_extra:
+          - error_handlers.0.mime_type
+          - error_handlers.1.mime_type
+      - name: app_engine_flexible_app_version_error_handlers_update
+        ignore_read_extra:
+          - error_handlers.0.mime_type
+          - error_handlers.1.mime_type
+      - name: app_engine_flexible_app_version_error_handlers_defaults
+      - name: app_engine_flexible_app_version_error_handlers_unset
 virtual_fields:
   - name: noop_on_destroy
     description: |
@@ -376,6 +395,35 @@ properties:
                 Whether files should also be uploaded as code data. By default, files declared in static file handlers are
                 uploaded as static data and are only served to end users; they cannot be read by the application. If enabled,
                 uploads are charged against both your code and static data storage resource quotas.
+  - name: errorHandlers
+    type: Array
+    description: |
+      Custom static error pages. Limited to 10KB per page.
+    custom_flatten: templates/terraform/custom_flatten/appengine_appversion_error_handlers.go.tmpl
+    item_type:
+      type: NestedObject
+      properties:
+        - name: errorCode
+          type: Enum
+          description: |
+            Error condition this handler applies to.
+          default_value: ERROR_CODE_DEFAULT
+          enum_values:
+            - ERROR_CODE_DEFAULT
+            - ERROR_CODE_OVER_QUOTA
+            - ERROR_CODE_DOS_API_DENIAL
+            - ERROR_CODE_TIMEOUT
+        - name: mimeType
+          type: String
+          description: |
+            MIME type of file. Defaults to `text/html`.
+            As this field is not returned by the API, Terraform will not detect changes made outside of Terraform.
+        - name: staticFile
+          type: String
+          description: |
+            Static file content to be served for this error, specified as the path of a file
+            included in `deployment` (for example, the `name` of one of its `files`).
+          required: true
   - name: runtimeMainExecutablePath
     type: String
     description: |
