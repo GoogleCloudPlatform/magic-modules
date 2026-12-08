@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
@@ -166,6 +167,253 @@ resource "google_clouddeploy_delivery_pipeline" "primary" {
               }
             }
           }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func TestAccClouddeployDeliveryPipeline_standardTaskHooks(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"project_name":  envvar.GetTestProjectFromEnv(),
+		"region":        envvar.GetTestRegionFromEnv(),
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckClouddeployDeliveryPipelineDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccClouddeployDeliveryPipeline_standardTaskHooks_full(context),
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_standardTaskHooks_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_standardTaskHooks_unsetOptionals(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_standardTaskHooks_unsetHooks(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+		},
+	})
+}
+
+func testAccClouddeployDeliveryPipeline_standardTaskHooks_full(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-std-tasks%{random_suffix}"
+  description = "standard task hooks"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        standard {
+          predeploy {
+            tasks {
+              container {
+                image   = "gcr.io/my-project/predeploy-v1"
+                command = ["echo"]
+                args    = ["predeploy-v1"]
+                env = {
+                  STAGE = "pre"
+                }
+              }
+            }
+          }
+          postdeploy {
+            tasks {
+              container {
+                image   = "gcr.io/my-project/postdeploy-v1"
+                command = ["echo"]
+                args    = ["postdeploy-v1"]
+                env = {
+                  STAGE = "post"
+                }
+              }
+            }
+          }
+          verify_config {
+            tasks {
+              container {
+                image   = "gcr.io/my-project/verify-v1"
+                command = ["echo"]
+                args    = ["verify-v1"]
+                env = {
+                  STAGE = "verify"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_standardTaskHooks_update(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-std-tasks%{random_suffix}"
+  description = "standard task hooks"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        standard {
+          predeploy {
+            tasks {
+              container {
+                image   = "gcr.io/my-project/predeploy-v2"
+                command = ["sh"]
+                args    = ["-c", "echo predeploy-v2"]
+                env = {
+                  STAGE = "pre-v2"
+                }
+              }
+            }
+          }
+          postdeploy {
+            tasks {
+              container {
+                image   = "gcr.io/my-project/postdeploy-v2"
+                command = ["sh"]
+                args    = ["-c", "echo postdeploy-v2"]
+                env = {
+                  STAGE = "post-v2"
+                }
+              }
+            }
+          }
+          verify_config {
+            tasks {
+              container {
+                image   = "gcr.io/my-project/verify-v2"
+                command = ["sh"]
+                args    = ["-c", "echo verify-v2"]
+                env = {
+                  STAGE = "verify-v2"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_standardTaskHooks_unsetOptionals(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-std-tasks%{random_suffix}"
+  description = "standard task hooks"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        standard {
+          predeploy {
+            tasks {
+              container {
+                image = "gcr.io/my-project/predeploy-v2"
+              }
+            }
+          }
+          postdeploy {
+            tasks {
+              container {
+                image = "gcr.io/my-project/postdeploy-v2"
+              }
+            }
+          }
+          verify_config {
+            tasks {
+              container {
+                image = "gcr.io/my-project/verify-v2"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_standardTaskHooks_unsetHooks(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-std-tasks%{random_suffix}"
+  description = "standard task hooks"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        standard {
+          verify = true
         }
       }
     }

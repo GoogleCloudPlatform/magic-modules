@@ -1205,6 +1205,7 @@ func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandard(des, initi
 	}
 	cDes.Predeploy = canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardPredeploy(des.Predeploy, initial.Predeploy, opts...)
 	cDes.Postdeploy = canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardPostdeploy(des.Postdeploy, initial.Postdeploy, opts...)
+	cDes.VerifyConfig = canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig(des.VerifyConfig, initial.VerifyConfig, opts...)
 
 	return cDes
 }
@@ -1256,6 +1257,7 @@ func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandard(c *Clie
 	}
 	nw.Predeploy = canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardPredeploy(c, des.Predeploy, nw.Predeploy)
 	nw.Postdeploy = canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardPostdeploy(c, des.Postdeploy, nw.Postdeploy)
+	nw.VerifyConfig = canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig(c, des.VerifyConfig, nw.VerifyConfig)
 
 	return nw
 }
@@ -1325,6 +1327,7 @@ func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardPredeploy(d
 	} else {
 		cDes.Actions = des.Actions
 	}
+	cDes.Tasks = canonicalizeDeliveryPipelineTaskSlice(des.Tasks, initial.Tasks, opts...)
 
 	return cDes
 }
@@ -1374,6 +1377,7 @@ func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardPredeplo
 	if dcl.StringArrayCanonicalize(des.Actions, nw.Actions) {
 		nw.Actions = des.Actions
 	}
+	nw.Tasks = canonicalizeNewDeliveryPipelineTaskSlice(c, des.Tasks, nw.Tasks)
 
 	return nw
 }
@@ -1443,6 +1447,7 @@ func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardPostdeploy(
 	} else {
 		cDes.Actions = des.Actions
 	}
+	cDes.Tasks = canonicalizeDeliveryPipelineTaskSlice(des.Tasks, initial.Tasks, opts...)
 
 	return cDes
 }
@@ -1492,6 +1497,7 @@ func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardPostdepl
 	if dcl.StringArrayCanonicalize(des.Actions, nw.Actions) {
 		nw.Actions = des.Actions
 	}
+	nw.Tasks = canonicalizeNewDeliveryPipelineTaskSlice(c, des.Tasks, nw.Tasks)
 
 	return nw
 }
@@ -1540,6 +1546,165 @@ func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardPostdepl
 	}
 
 	return items
+}
+
+func canonicalizeDeliveryPipelineTask(des, initial *DeliveryPipelineTask, opts ...dcl.ApplyOption) *DeliveryPipelineTask {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+	if initial == nil {
+		return des
+	}
+	cDes := &DeliveryPipelineTask{}
+	cDes.Container = canonicalizeDeliveryPipelineContainer(des.Container, initial.Container, opts...)
+	return cDes
+}
+
+func canonicalizeDeliveryPipelineTaskSlice(des, initial []DeliveryPipelineTask, opts ...dcl.ApplyOption) []DeliveryPipelineTask {
+	if des == nil {
+		return initial
+	}
+	if len(des) != len(initial) {
+		items := make([]DeliveryPipelineTask, 0, len(des))
+		for _, d := range des {
+			cd := canonicalizeDeliveryPipelineTask(&d, nil, opts...)
+			if cd != nil {
+				items = append(items, *cd)
+			}
+		}
+		return items
+	}
+	items := make([]DeliveryPipelineTask, 0, len(des))
+	for i, d := range des {
+		cd := canonicalizeDeliveryPipelineTask(&d, &initial[i], opts...)
+		if cd != nil {
+			items = append(items, *cd)
+		}
+	}
+	return items
+}
+
+func canonicalizeNewDeliveryPipelineTask(c *Client, des, nw *DeliveryPipelineTask) *DeliveryPipelineTask {
+	if des == nil {
+		return nw
+	}
+	if nw == nil {
+		if dcl.IsEmptyValueIndirect(des) {
+			c.Config.Logger.Info("Found explicitly empty value for DeliveryPipelineTask while comparing non-nil desired to nil actual.  Returning desired object.")
+			return des
+		}
+		return nil
+	}
+	nw.Container = canonicalizeNewDeliveryPipelineContainer(c, des.Container, nw.Container)
+	return nw
+}
+
+func canonicalizeNewDeliveryPipelineTaskSlice(c *Client, des, nw []DeliveryPipelineTask) []DeliveryPipelineTask {
+	if des == nil {
+		return nw
+	}
+	if len(des) != len(nw) {
+		return nw
+	}
+	var items []DeliveryPipelineTask
+	for i, d := range des {
+		n := nw[i]
+		items = append(items, *canonicalizeNewDeliveryPipelineTask(c, &d, &n))
+	}
+	return items
+}
+
+func canonicalizeDeliveryPipelineContainer(des, initial *DeliveryPipelineContainer, opts ...dcl.ApplyOption) *DeliveryPipelineContainer {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+	if initial == nil {
+		return des
+	}
+	cDes := &DeliveryPipelineContainer{}
+	if dcl.StringCanonicalize(des.Image, initial.Image) || dcl.IsZeroValue(des.Image) {
+		cDes.Image = initial.Image
+	} else {
+		cDes.Image = des.Image
+	}
+	if dcl.StringArrayCanonicalize(des.Command, initial.Command) {
+		cDes.Command = initial.Command
+	} else {
+		cDes.Command = des.Command
+	}
+	if dcl.StringArrayCanonicalize(des.Args, initial.Args) {
+		cDes.Args = initial.Args
+	} else {
+		cDes.Args = des.Args
+	}
+	if dcl.IsZeroValue(des.Env) || (dcl.IsEmptyValueIndirect(des.Env) && dcl.IsEmptyValueIndirect(initial.Env)) {
+		cDes.Env = initial.Env
+	} else {
+		cDes.Env = des.Env
+	}
+	return cDes
+}
+
+func canonicalizeNewDeliveryPipelineContainer(c *Client, des, nw *DeliveryPipelineContainer) *DeliveryPipelineContainer {
+	if des == nil {
+		return nw
+	}
+	if nw == nil {
+		if dcl.IsEmptyValueIndirect(des) {
+			c.Config.Logger.Info("Found explicitly empty value for DeliveryPipelineContainer while comparing non-nil desired to nil actual.  Returning desired object.")
+			return des
+		}
+		return nil
+	}
+	if dcl.StringCanonicalize(des.Image, nw.Image) {
+		nw.Image = des.Image
+	}
+	if dcl.StringArrayCanonicalize(des.Command, nw.Command) {
+		nw.Command = des.Command
+	}
+	if dcl.StringArrayCanonicalize(des.Args, nw.Args) {
+		nw.Args = des.Args
+	}
+	if dcl.IsEmptyValueIndirect(nw.Env) && dcl.IsEmptyValueIndirect(des.Env) {
+		nw.Env = des.Env
+	}
+	return nw
+}
+
+func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig(des, initial *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig, opts ...dcl.ApplyOption) *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+	if initial == nil {
+		return des
+	}
+	cDes := &DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig{}
+	cDes.Tasks = canonicalizeDeliveryPipelineTaskSlice(des.Tasks, initial.Tasks, opts...)
+	return cDes
+}
+
+func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig(c *Client, des, nw *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig) *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig {
+	if des == nil {
+		return nw
+	}
+	if nw == nil {
+		if dcl.IsEmptyValueIndirect(des) {
+			c.Config.Logger.Info("Found explicitly empty value for DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig while comparing non-nil desired to nil actual.  Returning desired object.")
+			return des
+		}
+		return nil
+	}
+	nw.Tasks = canonicalizeNewDeliveryPipelineTaskSlice(c, des.Tasks, nw.Tasks)
+	return nw
 }
 
 func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyCanary(des, initial *DeliveryPipelineSerialPipelineStagesStrategyCanary, opts ...dcl.ApplyOption) *DeliveryPipelineSerialPipelineStagesStrategyCanary {
@@ -4260,6 +4425,13 @@ func compareDeliveryPipelineSerialPipelineStagesStrategyStandardNewStyle(d, a in
 		}
 		diffs = append(diffs, ds...)
 	}
+
+	if ds, err := dcl.Diff(desired.VerifyConfig, actual.VerifyConfig, dcl.DiffInfo{ObjectFunction: compareDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfigNewStyle, EmptyObject: EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig, OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("VerifyConfig")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
 	return diffs, nil
 }
 
@@ -4289,6 +4461,13 @@ func compareDeliveryPipelineSerialPipelineStagesStrategyStandardPredeployNewStyl
 		}
 		diffs = append(diffs, ds...)
 	}
+
+	if ds, err := dcl.Diff(desired.Tasks, actual.Tasks, dcl.DiffInfo{ObjectFunction: compareDeliveryPipelineTaskNewStyle, EmptyObject: EmptyDeliveryPipelineTask, OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Tasks")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
 	return diffs, nil
 }
 
@@ -4313,6 +4492,121 @@ func compareDeliveryPipelineSerialPipelineStagesStrategyStandardPostdeployNewSty
 	}
 
 	if ds, err := dcl.Diff(desired.Actions, actual.Actions, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Actions")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.Tasks, actual.Tasks, dcl.DiffInfo{ObjectFunction: compareDeliveryPipelineTaskNewStyle, EmptyObject: EmptyDeliveryPipelineTask, OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Tasks")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+	return diffs, nil
+}
+
+func compareDeliveryPipelineTaskNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*DeliveryPipelineTask)
+	if !ok {
+		desiredNotPointer, ok := d.(DeliveryPipelineTask)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineTask or *DeliveryPipelineTask", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*DeliveryPipelineTask)
+	if !ok {
+		actualNotPointer, ok := a.(DeliveryPipelineTask)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineTask", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.Container, actual.Container, dcl.DiffInfo{ObjectFunction: compareDeliveryPipelineContainerNewStyle, EmptyObject: EmptyDeliveryPipelineContainer, OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Container")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+	return diffs, nil
+}
+
+func compareDeliveryPipelineContainerNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*DeliveryPipelineContainer)
+	if !ok {
+		desiredNotPointer, ok := d.(DeliveryPipelineContainer)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineContainer or *DeliveryPipelineContainer", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*DeliveryPipelineContainer)
+	if !ok {
+		actualNotPointer, ok := a.(DeliveryPipelineContainer)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineContainer", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.Image, actual.Image, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Image")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.Command, actual.Command, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Command")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.Args, actual.Args, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Args")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.Env, actual.Env, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Env")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+	return diffs, nil
+}
+
+func compareDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfigNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig)
+	if !ok {
+		desiredNotPointer, ok := d.(DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig or *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig)
+	if !ok {
+		actualNotPointer, ok := a.(DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.Tasks, actual.Tasks, dcl.DiffInfo{ObjectFunction: compareDeliveryPipelineTaskNewStyle, EmptyObject: EmptyDeliveryPipelineTask, OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Tasks")); len(ds) != 0 || err != nil {
 		if err != nil {
 			return nil, err
 		}
@@ -5675,7 +5969,7 @@ func flattenDeliveryPipelineSerialPipelineStagesStrategyStandardSlice(c *Client,
 }
 
 func expandDeliveryPipelineSerialPipelineStagesStrategyStandard(c *Client, f *DeliveryPipelineSerialPipelineStagesStrategyStandard, res *DeliveryPipeline) (map[string]interface{}, error) {
-	if f == nil {
+	if dcl.IsEmptyValueIndirect(f) {
 		return nil, nil
 	}
 
@@ -5803,17 +6097,17 @@ func flattenDeliveryPipelineSerialPipelineStagesStrategyStandardPredeploySlice(c
 }
 
 func expandDeliveryPipelineSerialPipelineStagesStrategyStandardPredeploy(c *Client, f *DeliveryPipelineSerialPipelineStagesStrategyStandardPredeploy, res *DeliveryPipeline) (map[string]interface{}, error) {
-	if f == nil {
+	if dcl.IsEmptyValueIndirect(f) {
 		return nil, nil
 	}
 
 	m := make(map[string]interface{})
-	if v := f.Actions; v != nil {
+	if v := f.Actions; !dcl.IsEmptyValueIndirect(v) {
 		m["actions"] = v
 	}
 	if v, err := expandDeliveryPipelineTaskSlice(c, f.Tasks, res); err != nil {
 		return nil, fmt.Errorf("error expanding Tasks into tasks: %w", err)
-	} else if v != nil {
+	} else if !dcl.IsEmptyValueIndirect(v) {
 		m["tasks"] = v
 	}
 
@@ -5919,17 +6213,17 @@ func flattenDeliveryPipelineSerialPipelineStagesStrategyStandardPostdeploySlice(
 }
 
 func expandDeliveryPipelineSerialPipelineStagesStrategyStandardPostdeploy(c *Client, f *DeliveryPipelineSerialPipelineStagesStrategyStandardPostdeploy, res *DeliveryPipeline) (map[string]interface{}, error) {
-	if f == nil {
+	if dcl.IsEmptyValueIndirect(f) {
 		return nil, nil
 	}
 
 	m := make(map[string]interface{})
-	if v := f.Actions; v != nil {
+	if v := f.Actions; !dcl.IsEmptyValueIndirect(v) {
 		m["actions"] = v
 	}
 	if v, err := expandDeliveryPipelineTaskSlice(c, f.Tasks, res); err != nil {
 		return nil, fmt.Errorf("error expanding Tasks into tasks: %w", err)
-	} else if v != nil {
+	} else if !dcl.IsEmptyValueIndirect(v) {
 		m["tasks"] = v
 	}
 
@@ -7254,7 +7548,7 @@ func expandDeliveryPipelineTaskSlice(c *Client, f []DeliveryPipelineTask, res *D
 }
 
 func expandDeliveryPipelineTask(c *Client, f *DeliveryPipelineTask, res *DeliveryPipeline) (map[string]interface{}, error) {
-	if f == nil {
+	if dcl.IsEmptyValueIndirect(f) {
 		return nil, nil
 	}
 	m := make(map[string]interface{})
@@ -7267,20 +7561,20 @@ func expandDeliveryPipelineTask(c *Client, f *DeliveryPipelineTask, res *Deliver
 }
 
 func expandDeliveryPipelineTaskContainer(c *Client, f *DeliveryPipelineContainer, res *DeliveryPipeline) (map[string]interface{}, error) {
-	if f == nil {
+	if dcl.IsEmptyValueIndirect(f) {
 		return nil, nil
 	}
 	m := make(map[string]interface{})
 	if v := f.Image; !dcl.IsEmptyValueIndirect(v) {
 		m["image"] = v
 	}
-	if v := f.Command; v != nil {
+	if v := f.Command; !dcl.IsEmptyValueIndirect(v) {
 		m["command"] = v
 	}
-	if v := f.Args; v != nil {
+	if v := f.Args; !dcl.IsEmptyValueIndirect(v) {
 		m["args"] = v
 	}
-	if v := f.Env; v != nil {
+	if v := f.Env; !dcl.IsEmptyValueIndirect(v) {
 		m["env"] = v
 	}
 	return m, nil
@@ -7308,7 +7602,7 @@ func flattenDeliveryPipelineTask(c *Client, i interface{}, res *DeliveryPipeline
 	}
 	r := &DeliveryPipelineTask{}
 	if dcl.IsEmptyValueIndirect(i) {
-		return nil
+		return EmptyDeliveryPipelineTask
 	}
 	r.Container = flattenDeliveryPipelineTaskContainer(c, m["container"], res)
 	return r
@@ -7321,7 +7615,7 @@ func flattenDeliveryPipelineTaskContainer(c *Client, i interface{}, res *Deliver
 	}
 	r := &DeliveryPipelineContainer{}
 	if dcl.IsEmptyValueIndirect(i) {
-		return nil
+		return EmptyDeliveryPipelineContainer
 	}
 	r.Image = dcl.FlattenString(m["image"])
 	r.Command = dcl.FlattenStringSlice(m["command"])
@@ -7679,13 +7973,13 @@ func flattenDeliveryPipelineSerialPipelineStagesStrategyCanaryCustomCanaryDeploy
 }
 
 func expandDeliveryPipelineVerifyConfig(c *Client, f *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig, res *DeliveryPipeline) (map[string]interface{}, error) {
-	if f == nil {
+	if dcl.IsEmptyValueIndirect(f) {
 		return nil, nil
 	}
 	m := make(map[string]interface{})
 	if v, err := expandDeliveryPipelineTaskSlice(c, f.Tasks, res); err != nil {
 		return nil, fmt.Errorf("error expanding Tasks into tasks: %w", err)
-	} else if v != nil {
+	} else if !dcl.IsEmptyValueIndirect(v) {
 		m["tasks"] = v
 	}
 	return m, nil
@@ -7698,7 +7992,7 @@ func flattenDeliveryPipelineVerifyConfig(c *Client, i interface{}, res *Delivery
 	}
 	r := &DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig{}
 	if dcl.IsEmptyValueIndirect(i) {
-		return nil
+		return EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig
 	}
 	r.Tasks = flattenDeliveryPipelineTaskSlice(c, m["tasks"], res)
 	return r
