@@ -60,6 +60,17 @@ samples:
           config_id: bbs-config
           global_address_name: private-ip-alloc
           network_name: vpc-network
+  - name: cloudbuild_bitbucket_server_config_peered_network_ip_range
+    primary_resource_id: bbs-config-with-peered-network-ip-range
+    # Test-only sample covering peered_network_ip_range; peered network usage is documented in cloudbuild_bitbucket_server_config_peered_network.
+    exclude_basic_doc: true
+    steps:
+      - name: cloudbuild_bitbucket_server_config_peered_network_ip_range
+        resource_id_vars:
+          config_id: bbs-config
+          network_name: vpc-network
+        test_vars_overrides:
+          network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "default-vpc")
 parameters:
   - name: config_id
     type: String
@@ -110,6 +121,11 @@ properties:
           Immutable. The resource name for the webhook secret's secret version. Once this field has been set, it cannot be changed.
           Changing this field will result in deleting/ recreating the resource.
         immutable: true
+  - name: createTime
+    type: Time
+    description: |
+      Time when the config was created.
+    output: true
   - name: username
     type: String
     required: true
@@ -145,6 +161,12 @@ properties:
           required: true
           description: |
             Identifier for the repository.
+        - name: webhookId
+          type: Integer
+          description: |
+            The ID of the webhook that was created for receiving events from this repo.
+            We only create and manage a single webhook for each repo.
+          output: true
   - name: peeredNetwork
     type: String
     description: |
@@ -152,6 +174,16 @@ properties:
       This should be set if the Bitbucket Server instance is hosted on-premises and not reachable by public internet. If this field is left empty,
       no network peering will occur and calls to the Bitbucket Server instance will be made over the public internet. Must be in the format
       projects/{project}/global/networks/{network}, where {project} is a project number or id and {network} is the name of a VPC network in the project.
+  - name: peeredNetworkIpRange
+    type: String
+    description: |
+      IP range within the peered network. This is specified in CIDR notation with a slash and the
+      subnet prefix size. You can optionally specify an IP address before the subnet prefix value.
+      e.g. `192.168.0.0/29` would specify an IP range starting at 192.168.0.0 with a 29 bit prefix
+      size. `/16` would specify a prefix size of 16 bits, with an automatically determined IP within
+      the peered VPC. If unspecified, a value of `/24` will be used. The field only has an effect if
+      `peered_network` is set.
+    immutable: true
   - name: sslCa
     type: String
     description: |

@@ -1,0 +1,23 @@
+data "google_project" "project" {}
+
+data "google_compute_network" "vpc_network" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}
+
+resource "google_cloudbuild_bitbucket_server_config" "{{$.PrimaryResourceId}}" {
+  config_id = "{{index $.ResourceIdVars "config_id"}}"
+  location  = "us-central1"
+  host_uri  = "https://bbs.com"
+
+  secrets {
+    admin_access_token_version_name = "projects/myProject/secrets/mybbspat/versions/1"
+    read_access_token_version_name  = "projects/myProject/secrets/mybbspat/versions/1"
+    webhook_secret_version_name     = "projects/myProject/secrets/mybbspat/versions/1"
+  }
+
+  username                = "test"
+  api_key                 = "<api-key>"
+  peered_network          = "projects/${data.google_project.project.number}/global/networks/${data.google_compute_network.vpc_network.name}"
+  peered_network_ip_range = "/29"
+  ssl_ca                  = "-----BEGIN CERTIFICATE-----\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\n-----END CERTIFICATE-----\n"
+}
