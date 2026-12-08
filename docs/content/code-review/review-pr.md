@@ -31,9 +31,10 @@ to review by repository maintainers. For community members, this is not required
 1. Check the tests added/modified to ensure that:
    1. all fields added/updated in the PR appear in at least one test.
       * It is advisable to test updating from a non-zero value to a zero value if feasible.
-   1. all mutable fields are tested in at least one update test.
+   1. all mutable fields are tested in at least one update test, and handwritten update steps include `ConfigPlanChecks` verifying `plancheck.ResourceActionUpdate` (so updates are confirmed in-place rather than silently recreating or no-oping).
    1. all resources in the acceptance tests have a `tf-test` or `tf_test` prefix in their primary id field.
    1. all handwritten test Config steps include import steps following them
+   1. handwritten Go tests use `acctest.Sleep` (or `acctest.SleepTestCheckFunc`) rather than `time.Sleep` so sleeps remain VCR-safe.
    1. all related tests pass in GA for features promoted from beta to GA.
       > [!NOTE]
       > Note:
