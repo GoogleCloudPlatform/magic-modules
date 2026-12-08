@@ -401,10 +401,13 @@ properties:
     type: NestedObject
     description: Docker repository config contains repository level configuration for the repositories of docker type.
     allow_empty_object: true
+    # The API omits dockerConfig when immutableTags is false, so an all-default block matches no block.
+    diff_suppress_func: 'tpgresource.EmptyOrUnsetBlockDiffSuppress'
     properties:
       - name: immutableTags
         type: Boolean
         description: The repository which enabled this flag prevents all tags from being modified, moved or deleted. This does not prevent tags from being created.
+        diff_suppress_func: 'tpgresource.EmptyOrFalseSuppressBoolean'
   - name: mavenConfig
     type: NestedObject
     description: |-
