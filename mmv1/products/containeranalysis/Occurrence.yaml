@@ -13,6 +13,9 @@
 
 ---
 name: Occurrence
+api_variant_patterns:
+  - projects/{project}/occurrences/{occurrence}
+  - projects/{project}/locations/{location}/occurrences/{occurrence}
 description: |
   An occurrence is an instance of a Note, or type of analysis that
   can be done for a resource.
@@ -21,22 +24,33 @@ references:
     Official Documentation: https://cloud.google.com/container-analysis/
   api: https://cloud.google.com/container-analysis/api/reference/rest/
 docs:
-base_url: projects/{{project}}/occurrences
-self_link: projects/{{project}}/occurrences/{{name}}
+base_url: projects/{{project}}/locations/{{location}}/occurrences
+self_link: projects/{{project}}/locations/{{location}}/occurrences/{{name}}
 update_mask: true
 update_verb: PATCH
-id_format: projects/{{project}}/occurrences/{{name}}
+id_format: projects/{{project}}/locations/{{location}}/occurrences/{{name}}
 import_format:
   - projects/{{project}}/occurrences/{{name}}
+  - projects/{{project}}/locations/{{location}}/occurrences/{{name}}
 timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
 mutex: '{{note_name}}'
+sweeper:
+  url_substitutions:
+    - location: us-central1
+    - location: global
 custom_code:
   encoder: templates/terraform/encoders/containeranalysis_occurrence.go.tmpl
   update_encoder: templates/terraform/update_encoder/containeranalysis_occurrence.go.tmpl
   decoder: templates/terraform/decoders/containeranalysis_occurrence.go.tmpl
+  pre_create: templates/terraform/pre_create/containeranalysis_occurrence.go.tmpl
+  post_create: templates/terraform/post_create/containeranalysis_occurrence.go.tmpl
+  pre_read: templates/terraform/pre_create/containeranalysis_occurrence.go.tmpl
+  pre_update: templates/terraform/pre_create/containeranalysis_occurrence.go.tmpl
+  pre_delete: templates/terraform/pre_create/containeranalysis_occurrence.go.tmpl
+  post_import: templates/terraform/post_create/containeranalysis_occurrence.go.tmpl
 samples:
   - name: container_analysis_occurrence_kms
     primary_resource_id: occurrence
@@ -51,6 +65,14 @@ samples:
           # for backward compatible
           attestor: '"attestor" + randomSuffix'
 parameters:
+  - name: location
+    type: String
+    description: |
+      The location of the occurrence, for example `us-central1` or `global`.
+      If not specified, the global `projects/[PROJECT]/occurrences` endpoint is
+      used (and the resource `id` uses `projects/[PROJECT]/occurrences/[OCCURRENCE]`).
+    url_param_only: true
+    immutable: true
 properties:
   - name: name
     type: String
@@ -70,8 +92,9 @@ properties:
     type: String
     description: |
       The analysis note associated with this occurrence, in the form of
-      projects/[PROJECT]/notes/[NOTE_ID]. This field can be used as a
-      filter in list requests.
+      projects/[PROJECT]/notes/[NOTE_ID] or
+      projects/[PROJECT]/locations/[LOCATION]/notes/[NOTE_ID]. This field can be
+      used as a filter in list requests.
     required: true
     immutable: true
   - name: kind
