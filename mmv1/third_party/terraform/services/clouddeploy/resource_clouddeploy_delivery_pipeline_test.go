@@ -421,3 +421,320 @@ resource "google_clouddeploy_delivery_pipeline" "primary" {
 }
 `, context)
 }
+
+func TestAccClouddeployDeliveryPipeline_standardAnalysis(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"project_name":  envvar.GetTestProjectFromEnv(),
+		"region":        envvar.GetTestRegionFromEnv(),
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckClouddeployDeliveryPipelineDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccClouddeployDeliveryPipeline_standardAnalysis_full(context),
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_standardAnalysis_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_standardAnalysis_unsetOptionals(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_standardAnalysis_unsetGoogleCloud(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_standardAnalysis_unsetCustomChecks(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_standardAnalysis_unsetAnalysis(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+		},
+	})
+}
+
+func testAccClouddeployDeliveryPipeline_standardAnalysis_full(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-std-analysis%{random_suffix}"
+  description = "standard analysis"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        standard {
+          analysis {
+            duration = "3600s"
+            google_cloud {
+              alert_policy_checks {
+                id             = "alert-check-1"
+                alert_policies = ["projects/%{project_name}/alertPolicies/my-policy-1"]
+                labels = {
+                  env = "prod"
+                }
+              }
+            }
+            custom_checks {
+              id        = "custom-check-1"
+              frequency = "300s"
+              task {
+                container {
+                  image   = "gcr.io/my-project/analysis-v1"
+                  command = ["echo"]
+                  args    = ["analysis-v1"]
+                  env = {
+                    CHECK = "v1"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_standardAnalysis_update(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-std-analysis%{random_suffix}"
+  description = "standard analysis"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        standard {
+          analysis {
+            duration = "1800s"
+            google_cloud {
+              alert_policy_checks {
+                id             = "alert-check-2"
+                alert_policies = ["projects/%{project_name}/alertPolicies/my-policy-2"]
+                labels = {
+                  env = "staging"
+                }
+              }
+            }
+            custom_checks {
+              id        = "custom-check-2"
+              frequency = "600s"
+              task {
+                container {
+                  image   = "gcr.io/my-project/analysis-v2"
+                  command = ["sh"]
+                  args    = ["-c", "echo analysis-v2"]
+                  env = {
+                    CHECK = "v2"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_standardAnalysis_unsetOptionals(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-std-analysis%{random_suffix}"
+  description = "standard analysis"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        standard {
+          analysis {
+            duration = "1800s"
+            google_cloud {
+              alert_policy_checks {
+                id             = "alert-check-2"
+                alert_policies = ["projects/%{project_name}/alertPolicies/my-policy-2"]
+              }
+            }
+            custom_checks {
+              id = "custom-check-2"
+              # Cloud Deploy rejects omitted frequency with "custom check frequency of 0 seconds is less than the minimum of 300 seconds".
+              frequency = "600s"
+              task {
+                container {
+                  image = "gcr.io/my-project/analysis-v2"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_standardAnalysis_unsetGoogleCloud(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-std-analysis%{random_suffix}"
+  description = "standard analysis"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        standard {
+          analysis {
+            duration = "1800s"
+            custom_checks {
+              id = "custom-check-2"
+              # Cloud Deploy rejects omitted frequency with "custom check frequency of 0 seconds is less than the minimum of 300 seconds".
+              frequency = "600s"
+              task {
+                container {
+                  image = "gcr.io/my-project/analysis-v2"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_standardAnalysis_unsetCustomChecks(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-std-analysis%{random_suffix}"
+  description = "standard analysis"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        standard {
+          analysis {
+            duration = "1800s"
+            google_cloud {
+              alert_policy_checks {
+                id             = "alert-check-2"
+                alert_policies = ["projects/%{project_name}/alertPolicies/my-policy-2"]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_standardAnalysis_unsetAnalysis(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-std-analysis%{random_suffix}"
+  description = "standard analysis"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        standard {
+          verify = true
+        }
+      }
+    }
+  }
+}
+`, context)
+}

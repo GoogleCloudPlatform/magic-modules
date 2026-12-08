@@ -477,9 +477,85 @@ type DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis struct {
 	CustomChecks []DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks   `json:"customChecks"`
 }
 
+type jsonDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis) UnmarshalJSON(data []byte) error {
+	var res jsonDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis
+	if err := json.Unmarshal(data, &res); err != nil {
+		return err
+	}
+
+	var m map[string]interface{}
+	json.Unmarshal(data, &m)
+
+	if len(m) == 0 {
+		*r = *EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis
+	} else {
+		r.Duration = res.Duration
+		r.GoogleCloud = res.GoogleCloud
+		r.CustomChecks = res.CustomChecks
+	}
+	return nil
+}
+
+// This object is used to assert a desired state where this DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis is
+// empty. Go lacks global const objects, but this object should be treated
+// as one. Modifying this object will have undesirable results.
+var EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis = &DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis{empty: true}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis) Empty() bool {
+	return r.empty
+}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis) String() string {
+	return dcl.SprintResource(r)
+}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis) HashCode() string {
+	hash := sha256.Sum256([]byte(r.String()))
+	return fmt.Sprintf("%x", hash)
+}
+
 type DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud struct {
 	empty             bool                                                                               `json:"-"`
 	AlertPolicyChecks []DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck `json:"alertPolicyChecks"`
+}
+
+type jsonDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud) UnmarshalJSON(data []byte) error {
+	var res jsonDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud
+	if err := json.Unmarshal(data, &res); err != nil {
+		return err
+	}
+
+	var m map[string]interface{}
+	json.Unmarshal(data, &m)
+
+	if len(m) == 0 {
+		*r = *EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud
+	} else {
+		r.AlertPolicyChecks = res.AlertPolicyChecks
+	}
+	return nil
+}
+
+// This object is used to assert a desired state where this DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud is
+// empty. Go lacks global const objects, but this object should be treated
+// as one. Modifying this object will have undesirable results.
+var EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud = &DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud{empty: true}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud) Empty() bool {
+	return r.empty
+}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud) String() string {
+	return dcl.SprintResource(r)
+}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud) HashCode() string {
+	hash := sha256.Sum256([]byte(r.String()))
+	return fmt.Sprintf("%x", hash)
 }
 
 type DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck struct {
@@ -489,11 +565,89 @@ type DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyChec
 	Labels        map[string]string `json:"labels"`
 }
 
+type jsonDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck) UnmarshalJSON(data []byte) error {
+	var res jsonDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck
+	if err := json.Unmarshal(data, &res); err != nil {
+		return err
+	}
+
+	var m map[string]interface{}
+	json.Unmarshal(data, &m)
+
+	if len(m) == 0 {
+		*r = *EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck
+	} else {
+		r.Id = res.Id
+		r.AlertPolicies = res.AlertPolicies
+		r.Labels = res.Labels
+	}
+	return nil
+}
+
+// This object is used to assert a desired state where this DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck is
+// empty. Go lacks global const objects, but this object should be treated
+// as one. Modifying this object will have undesirable results.
+var EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck = &DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck{empty: true}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck) Empty() bool {
+	return r.empty
+}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck) String() string {
+	return dcl.SprintResource(r)
+}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck) HashCode() string {
+	hash := sha256.Sum256([]byte(r.String()))
+	return fmt.Sprintf("%x", hash)
+}
+
 type DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks struct {
 	empty     bool                  `json:"-"`
 	Id        *string               `json:"id"`
 	Frequency *string               `json:"frequency"`
 	Task      *DeliveryPipelineTask `json:"task"`
+}
+
+type jsonDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks) UnmarshalJSON(data []byte) error {
+	var res jsonDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks
+	if err := json.Unmarshal(data, &res); err != nil {
+		return err
+	}
+
+	var m map[string]interface{}
+	json.Unmarshal(data, &m)
+
+	if len(m) == 0 {
+		*r = *EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks
+	} else {
+		r.Id = res.Id
+		r.Frequency = res.Frequency
+		r.Task = res.Task
+	}
+	return nil
+}
+
+// This object is used to assert a desired state where this DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks is
+// empty. Go lacks global const objects, but this object should be treated
+// as one. Modifying this object will have undesirable results.
+var EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks = &DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks{empty: true}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks) Empty() bool {
+	return r.empty
+}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks) String() string {
+	return dcl.SprintResource(r)
+}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks) HashCode() string {
+	hash := sha256.Sum256([]byte(r.String()))
+	return fmt.Sprintf("%x", hash)
 }
 
 type DeliveryPipelineSerialPipelineStagesStrategyCanary struct {
