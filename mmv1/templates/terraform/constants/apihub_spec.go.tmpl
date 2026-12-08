@@ -1,0 +1,37 @@
+// isApihubSpecSourceSwitch reports whether an update switches between inline
+// contents (empty source_uri) and an external source_uri (non-empty). The API
+// rejects switching a spec's source type in place, so a switch must recreate
+// the spec while updating the same source type stays in place.
+// When newKnown is false (for example, source_uri references an unknown
+// computed value), switching from inline contents (oldURI == "") still forces
+// replacement because ExactlyOneOf ensures contents is being removed in favor
+// of source_uri; updating an existing source_uri (oldURI != "") stays in place.
+func isApihubSpecSourceSwitch(oldURI, newURI string, newKnown bool) bool {
+	if !newKnown {
+		return oldURI == ""
+	}
+	return (oldURI == "") != (newURI == "")
+}
+
+// apihubSpecCustomizeDiff forces replacement when switching between contents
+// and source_uri on an existing spec.
+func apihubSpecCustomizeDiff(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	if d.Id() == "" {
+		return nil
+	}
+	if !d.HasChange("source_uri") {
+		return nil
+	}
+	oldVal, newVal := d.GetChange("source_uri")
+	oldURI, _ := oldVal.(string)
+	newURI, _ := newVal.(string)
+	if isApihubSpecSourceSwitch(oldURI, newURI, d.NewValueKnown("source_uri")) {
+		if err := d.ForceNew("source_uri"); err != nil {
+			return err
+		}
+		if err := d.ForceNew("contents"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
