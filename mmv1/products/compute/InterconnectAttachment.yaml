@@ -130,10 +130,10 @@ properties:
       traffic will traverse through. Required if type is DEDICATED, must not
       be set if type is PARTNER.
 
-      For DEDICATED attachments, this field can be updated in place to switch
-      between the name-based URL (`selfLink`) and the ID-based URL
-      (`selfLinkWithId`) of the same Interconnect. Any other change, such as
-      pointing the attachment at a different Interconnect, forces replacement.
+      For DEDICATED attachments, switching between the name-based URL
+      (`selfLink`) and the ID-based URL (`selfLinkWithId`) of the Interconnect
+      updates the attachment in place; the API rejects the update if the two
+      URLs reference different Interconnects. Other changes force replacement.
     # Updated separately so that `interconnect` is only sent when it changes;
     # the API only allows changing it for DEDICATED attachments.
     update_url: 'projects/{{project}}/regions/{{region}}/interconnectAttachments/{{name}}'
