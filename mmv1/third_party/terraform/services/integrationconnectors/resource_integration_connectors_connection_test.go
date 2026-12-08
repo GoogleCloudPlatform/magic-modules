@@ -31,6 +31,7 @@ func TestAccIntegrationConnectorsConnection(t *testing.T) {
 		"update":                     testAccIntegrationConnectorsConnection_updateResource,
 		"traffic_shaping":            testAccIntegrationConnectorsConnection_trafficShapingResource,
 		"listener_auth_config_basic": testAccIntegrationConnectorsConnection_listenerAuthConfigBasicResource,
+		"listener_auth_config_oauth": testAccIntegrationConnectorsConnection_listenerAuthConfigOauthResource,
 	}
 
 	for name, tc := range testCases {
@@ -1787,6 +1788,215 @@ func testAccIntegrationConnectorsConnection_listenerAuthConfigBasicResource(t *t
 	})
 }
 
+func testAccIntegrationConnectorsConnection_listenerAuthConfigOauthResource(t *testing.T) {
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	importIgnore := []string{"location", "name", "labels", "terraform_labels", "status.0.description"}
+	importIgnoreAuthCode := []string{
+		"location",
+		"name",
+		"labels",
+		"terraform_labels",
+		"status.0.description",
+		"eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow.0.auth_code",
+		"eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow.0.pkce_verifier",
+		"eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow.0.redirect_uri",
+	}
+	importIgnoreAuthCodeGM := []string{
+		"location",
+		"name",
+		"labels",
+		"terraform_labels",
+		"status.0.description",
+		"eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow_google_managed.0.auth_code",
+		"eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow_google_managed.0.redirect_uri",
+	}
+	updatePlanCheck := resource.ConfigPlanChecks{
+		PreApply: []plancheck.PlanCheck{
+			plancheck.ExpectResourceAction("google_integration_connectors_connection.pubsubconnection", plancheck.ResourceActionUpdate),
+		},
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckIntegrationConnectorsConnectionDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccIntegrationConnectorsConnection_listenerAuthConfig_jwtBearerCreate(context),
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_jwtBearerUpdate(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_jwtBearerUnsetRest(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_jwtBearerUnsetIssuer(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_jwtBearerUnsetClaims(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_clientCredsCreate(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_clientCredsUpdate(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_clientCredsUnsetSecret(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_clientCredsUnsetId(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeCreate(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnoreAuthCode,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeUpdate(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnoreAuthCode,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeUnsetRest(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeUnsetClientId(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeGmCreate(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnoreAuthCodeGM,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeGmUpdate(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnoreAuthCodeGM,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeGmUnsetOptional(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_keyOnly(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnore,
+			},
+		},
+	})
+}
+
 func testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 data "google_project" "test_project" {
@@ -2249,6 +2459,616 @@ resource "google_integration_connectors_connection" "pubsubconnection" {
       key = "registration_destination_config"
       destination {
         host = "https://test.zendesk.com"
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_jwtBearerCreate(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_JWT_BEARER"
+      oauth2_jwt_bearer {
+        client_key {
+          secret_version = google_secret_manager_secret_version.secret-version-1.name
+        }
+        jwt_claims {
+          issuer   = "issuer1"
+          subject  = "subject1@example.org"
+          audience = "audience1"
+        }
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_jwtBearerUpdate(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_JWT_BEARER"
+      oauth2_jwt_bearer {
+        client_key {
+          secret_version = google_secret_manager_secret_version.secret-version-2.name
+        }
+        jwt_claims {
+          issuer   = "issuer2"
+          subject  = "subject2@example.org"
+          audience = "audience2"
+        }
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_jwtBearerUnsetRest(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_JWT_BEARER"
+      oauth2_jwt_bearer {
+        jwt_claims {
+          issuer = "issuer2"
+        }
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_jwtBearerUnsetIssuer(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_JWT_BEARER"
+      oauth2_jwt_bearer {
+        jwt_claims {
+          subject = "subject2@example.org"
+        }
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_jwtBearerUnsetClaims(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_JWT_BEARER"
+      oauth2_jwt_bearer {
+        client_key {
+          secret_version = google_secret_manager_secret_version.secret-version-2.name
+        }
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_clientCredsCreate(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_CLIENT_CREDENTIALS"
+      oauth2_client_credentials {
+        client_id = "testclientid1"
+        client_secret {
+          secret_version = google_secret_manager_secret_version.secret-version-1.name
+        }
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_clientCredsUpdate(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_CLIENT_CREDENTIALS"
+      oauth2_client_credentials {
+        client_id = "testclientid2"
+        client_secret {
+          secret_version = google_secret_manager_secret_version.secret-version-2.name
+        }
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_clientCredsUnsetSecret(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_CLIENT_CREDENTIALS"
+      oauth2_client_credentials {
+        client_id = "testclientid2"
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_clientCredsUnsetId(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_CLIENT_CREDENTIALS"
+      oauth2_client_credentials {
+        client_secret {
+          secret_version = google_secret_manager_secret_version.secret-version-2.name
+        }
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeCreate(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_AUTH_CODE_FLOW"
+      oauth2_auth_code_flow {
+        auth_code     = "sampleauthcode1"
+        pkce_verifier = "samplepkceverifier1"
+        redirect_uri  = "https://example.com/callback1"
+        client_id     = "sampleclientid1"
+        client_secret {
+          secret_version = google_secret_manager_secret_version.secret-version-1.name
+        }
+        scopes      = ["sample_scope_1", "sample_scope_2"]
+        enable_pkce = true
+        auth_uri    = "https://example.com/auth1"
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeUpdate(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_AUTH_CODE_FLOW"
+      oauth2_auth_code_flow {
+        auth_code     = "sampleauthcode2"
+        pkce_verifier = "samplepkceverifier2"
+        redirect_uri  = "https://example.com/callback2"
+        client_id     = "sampleclientid2"
+        client_secret {
+          secret_version = google_secret_manager_secret_version.secret-version-2.name
+        }
+        scopes      = ["sample_scope_1", "sample_scope_3"]
+        enable_pkce = false
+        auth_uri    = "https://example.com/auth2"
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeUnsetRest(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_AUTH_CODE_FLOW"
+      oauth2_auth_code_flow {
+        client_id = "sampleclientid2"
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeUnsetClientId(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_AUTH_CODE_FLOW"
+      oauth2_auth_code_flow {
+        auth_uri = "https://example.com/auth2"
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeGmCreate(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_AUTH_CODE_FLOW_GOOGLE_MANAGED"
+      oauth2_auth_code_flow_google_managed {
+        auth_code    = "samplegmauthcode1"
+        redirect_uri = "https://example.com/gmcallback1"
+        scopes       = ["gm_scope_1", "gm_scope_2"]
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeGmUpdate(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_AUTH_CODE_FLOW_GOOGLE_MANAGED"
+      oauth2_auth_code_flow_google_managed {
+        auth_code    = "samplegmauthcode2"
+        redirect_uri = "https://example.com/gmcallback2"
+        scopes       = ["gm_scope_1", "gm_scope_3"]
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeGmUnsetOptional(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_AUTH_CODE_FLOW_GOOGLE_MANAGED"
+      oauth2_auth_code_flow_google_managed {
+        scopes = ["gm_scope_1", "gm_scope_3"]
       }
     }
   }
