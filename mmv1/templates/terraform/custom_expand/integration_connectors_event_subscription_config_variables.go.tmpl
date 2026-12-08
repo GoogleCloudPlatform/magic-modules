@@ -1,0 +1,149 @@
+{{/* The license inside this block applies to this file
+  Copyright 2026 Google LLC. All Rights Reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License. */ -}}
+func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
+	if v == nil {
+		return nil, nil
+	}
+	l := v.([]interface{})
+	req := make([]interface{}, 0, len(l))
+
+{{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }}
+	var rawList cty.Value
+	hasRawList := false
+	if d != nil {
+		if rd, ok := d.(interface{ GetRawConfig() cty.Value }); ok {
+			rawConfig, _ := rd.GetRawConfig().Unmark()
+			if rawConfig.IsKnown() && !rawConfig.IsNull() && rawConfig.Type().IsObjectType() {
+{{- if eq $.Name "triggerConfigVariables" }}
+				if rawConfig.Type().HasAttribute("trigger_config_variables") {
+					listVal, _ := rawConfig.GetAttr("trigger_config_variables").Unmark()
+					if listVal.IsKnown() && !listVal.IsNull() && (listVal.Type().IsListType() || listVal.Type().IsTupleType()) {
+						rawList = listVal
+						hasRawList = true
+					}
+				}
+{{- else }}
+				if rawConfig.Type().HasAttribute("destinations") {
+					destList, _ := rawConfig.GetAttr("destinations").Unmark()
+					if destList.IsKnown() && !destList.IsNull() && (destList.Type().IsListType() || destList.Type().IsTupleType()) && destList.LengthInt() > 0 {
+						destElem, _ := destList.Index(cty.NumberIntVal(0)).Unmark()
+						if destElem.IsKnown() && !destElem.IsNull() && destElem.Type().IsObjectType() && destElem.Type().HasAttribute("pubsub") {
+							pubsubList, _ := destElem.GetAttr("pubsub").Unmark()
+							if pubsubList.IsKnown() && !pubsubList.IsNull() && (pubsubList.Type().IsListType() || pubsubList.Type().IsTupleType()) && pubsubList.LengthInt() > 0 {
+								pubsubElem, _ := pubsubList.Index(cty.NumberIntVal(0)).Unmark()
+								if pubsubElem.IsKnown() && !pubsubElem.IsNull() && pubsubElem.Type().IsObjectType() && pubsubElem.Type().HasAttribute("config_variables") {
+									listVal, _ := pubsubElem.GetAttr("config_variables").Unmark()
+									if listVal.IsKnown() && !listVal.IsNull() && (listVal.Type().IsListType() || listVal.Type().IsTupleType()) {
+										rawList = listVal
+										hasRawList = true
+									}
+								}
+							}
+						}
+					}
+				}
+{{- end }}
+			}
+		}
+	}
+{{- end }}
+
+{{- if contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion" }}
+	for _, raw := range l {
+{{- else }}
+	for i, raw := range l {
+{{- end }}
+		if raw == nil {
+			continue
+		}
+		original := raw.(map[string]interface{})
+		transformed := make(map[string]interface{})
+
+		if val := reflect.ValueOf(original["key"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+			transformed["key"] = original["key"]
+		}
+
+		// ConfigVariable.value is a proto3 oneof. Inspect raw config when available
+		// so explicit zero values (bool_value = false, int_value = 0) are sent
+		// without setting conflicting oneof fields on other entries.
+		valueSetFromRaw := false
+{{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }}
+		if hasRawList && i < rawList.LengthInt() {
+			rawElem, _ := rawList.Index(cty.NumberIntVal(int64(i))).Unmark()
+			if rawElem.IsKnown() && !rawElem.IsNull() && rawElem.Type().IsObjectType() {
+				if rawElem.Type().HasAttribute("bool_value") {
+					attr, _ := rawElem.GetAttr("bool_value").Unmark()
+					if attr.IsKnown() && !attr.IsNull() && attr.Type() == cty.Bool {
+						transformed["boolValue"] = attr.True()
+						valueSetFromRaw = true
+					}
+				}
+				if !valueSetFromRaw && rawElem.Type().HasAttribute("int_value") {
+					attr, _ := rawElem.GetAttr("int_value").Unmark()
+					if attr.IsKnown() && !attr.IsNull() {
+						if intVal, ok := original["int_value"]; ok {
+							transformed["intValue"] = intVal
+							valueSetFromRaw = true
+						}
+					}
+				}
+			}
+		}
+{{- end }}
+
+		if !valueSetFromRaw {
+			if val := reflect.ValueOf(original["int_value"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+				transformed["intValue"] = original["int_value"]
+			}
+			if val := reflect.ValueOf(original["bool_value"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+				transformed["boolValue"] = original["bool_value"]
+			}
+		}
+
+		if val := reflect.ValueOf(original["string_value"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+			transformed["stringValue"] = original["string_value"]
+		}
+
+		if svList, ok := original["secret_value"].([]interface{}); ok && len(svList) > 0 {
+			if svOrig, ok := svList[0].(map[string]interface{}); ok && svOrig != nil {
+				svTransformed := make(map[string]interface{})
+				if val := reflect.ValueOf(svOrig["secret_version"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+					svTransformed["secretVersion"] = svOrig["secret_version"]
+				}
+				if len(svTransformed) > 0 {
+					transformed["secretValue"] = svTransformed
+				}
+			}
+		}
+
+		if ekList, ok := original["encryption_key_value"].([]interface{}); ok && len(ekList) > 0 {
+			if ekOrig, ok := ekList[0].(map[string]interface{}); ok && ekOrig != nil {
+				ekTransformed := make(map[string]interface{})
+				if val := reflect.ValueOf(ekOrig["type"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+					ekTransformed["type"] = ekOrig["type"]
+				}
+				if val := reflect.ValueOf(ekOrig["kms_key_name"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+					ekTransformed["kmsKeyName"] = ekOrig["kms_key_name"]
+				}
+				if len(ekTransformed) > 0 {
+					transformed["encryptionKeyValue"] = ekTransformed
+				}
+			}
+		}
+
+		req = append(req, transformed)
+	}
+	return req, nil
+}
