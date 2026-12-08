@@ -12,8 +12,6 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       pull-requests: write
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -30,5 +28,7 @@ jobs:
         run: |
           cd .ci/magician
           go build .
-      - name: Request reviewer
-        run: .ci/magician/magician scheduled-pr-reminders ${{ github.event.pull_request.number }}
+      - name: Send PR reminders
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .ci/magician/magician scheduled-pr-reminders
