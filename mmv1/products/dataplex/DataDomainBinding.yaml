@@ -1,0 +1,100 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: DataDomainBinding
+description: |
+  A data domain binding includes a Google Cloud resource, together with its
+  contents, in a Dataplex data domain.
+references:
+  guides:
+    Official Documentation: https://docs.cloud.google.com/dataplex/docs/data-domains-resources
+  api: https://cloud.google.com/dataplex/docs/reference/rest/v1/projects.locations.dataDomains.bindings
+base_url: projects/{{project}}/locations/{{location}}/dataDomains/{{data_domain_id}}/bindings
+self_link: projects/{{project}}/locations/{{location}}/dataDomains/{{data_domain_id}}/bindings/{{data_domain_binding_id}}
+create_url: projects/{{project}}/locations/{{location}}/dataDomains/{{data_domain_id}}/bindings?dataDomainBindingId={{data_domain_binding_id}}
+immutable: true
+id_format: projects/{{project}}/locations/{{location}}/dataDomains/{{data_domain_id}}/bindings/{{data_domain_binding_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/dataDomains/{{data_domain_id}}/bindings/{{data_domain_binding_id}}
+timeouts:
+  insert_minutes: 5
+  delete_minutes: 5
+error_retry_predicates:
+  - transport_tpg.IsDataplexDataDomainNotAuthorizedError
+async:
+  operation:
+    base_url: '{{op_id}}'
+  actions: [create, delete]
+autogen_async: true
+samples:
+  - name: dataplex_data_domain_binding_basic
+    primary_resource_id: example
+    steps:
+      - name: dataplex_data_domain_binding_basic
+        resource_id_vars:
+          data_domain_id: my-data-domain
+          data_domain_binding_id: data-domain-binding
+          repository_name: data-domain-binding-repo
+        test_vars_overrides:
+          data_domain_id: 'createTestDataplexDataDomain(t, "us-central1", "tf-test-data-domain"+randomSuffix)'
+parameters:
+  - name: location
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: The location of the parent data domain.
+  - name: data_domain_id
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: The ID of the parent data domain.
+  - name: data_domain_binding_id
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |
+      The ID of the data domain binding. It must contain only lowercase letters,
+      numbers, and hyphens, start with a letter, end with a letter or number, be
+      at most 63 characters long, and be unique within the parent data domain.
+properties:
+  - name: name
+    type: String
+    output: true
+    description: |
+      The relative resource name of the data domain binding, in the format
+      `projects/{project_id_or_number}/locations/{location}/dataDomains/{data_domain_id}/bindings/{binding_id}`.
+  - name: uid
+    type: String
+    output: true
+    description: System-generated unique ID.
+  - name: resource
+    type: String
+    required: true
+    immutable: true
+    description: |
+      The full resource name of the Google Cloud resource to bind to the data
+      domain, in [IAM full resource name](https://docs.cloud.google.com/iam/docs/full-resource-names)
+      format. For example, `//bigquery.googleapis.com/projects/{project-id}/datasets/{dataset-id}`.
+
+      Before you create the binding, the resource must grant the data domain an
+      IAM role that includes the resource's `setIamPolicy` permission. The data
+      domain's IAM principal is
+      `principal://dataplex.googleapis.com/projects/{project-number}/name/locations/{location}/dataDomains/{data-domain-id}`.
+  - name: createTime
+    type: Time
+    output: true
+    description: The time at which the data domain binding was created.

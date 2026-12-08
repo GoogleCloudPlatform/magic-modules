@@ -465,3 +465,41 @@ func TestIsResourceManagerBoundaryRetryableError(t *testing.T) {
 		})
 	}
 }
+
+func TestIsDataplexDataDomainNotAuthorizedError(t *testing.T) {
+	cases := map[string]struct {
+		err      error
+		expected bool
+	}{
+		"binding 403 while the data domain authorization propagates": {
+			err: &googleapi.Error{
+				Code: 403,
+				Body: `{"error":{"code":403,"message":"Data domain is not authorized to bind the resource, or the resource doesn't exist. If the domain was authorized recently, wait a few minutes and try again.","status":"PERMISSION_DENIED"}}`,
+			},
+			expected: true,
+		},
+		"unrelated 403 error": {
+			err: &googleapi.Error{
+				Code: 403,
+				Body: `{"error":{"code":403,"message":"Permission 'dataplex.dataDomainBindings.create' denied on resource","status":"PERMISSION_DENIED"}}`,
+			},
+			expected: false,
+		},
+		"non-403 error": {
+			err: &googleapi.Error{
+				Code: 400,
+				Body: `{"error":{"code":400,"message":"Data domain is not authorized to bind the resource","status":"INVALID_ARGUMENT"}}`,
+			},
+			expected: false,
+		},
+	}
+
+	for tn, tc := range cases {
+		t.Run(tn, func(t *testing.T) {
+			isRetryable, _ := IsDataplexDataDomainNotAuthorizedError(tc.err)
+			if isRetryable != tc.expected {
+				t.Errorf("IsDataplexDataDomainNotAuthorizedError(%v) = %v, want %v", tc.err, isRetryable, tc.expected)
+			}
+		})
+	}
+}

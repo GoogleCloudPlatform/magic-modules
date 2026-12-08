@@ -658,6 +658,16 @@ func IsDataplex1PEntryIngestedError(err error) (bool, string) {
 	return false, ""
 }
 
+// Retry when waiting for IAM propagation after authorizing a Dataplex DataDomain on a resource.
+func IsDataplexDataDomainNotAuthorizedError(err error) (bool, string) {
+	if gerr, ok := err.(*googleapi.Error); ok {
+		if gerr.Code == 403 && strings.Contains(gerr.Body, "Data domain is not authorized to bind the resource") {
+			return true, "Retry 403s while waiting for Data Domain IAM authorization propagation"
+		}
+	}
+	return false, ""
+}
+
 // Retry when waiting for a Dataplex target entry to be ingested.
 func IsDataplex1PEntryNotFoundError(err error) (bool, string) {
 	if gerr, ok := err.(*googleapi.Error); ok {

@@ -1,0 +1,24 @@
+data "google_project" "project" {
+}
+
+resource "google_dataform_repository" "repository" {
+  name   = "{{index $.ResourceIdVars "repository_name"}}"
+  region = "us-central1"
+}
+
+resource "google_dataform_repository_iam_member" "data_domain" {
+  project    = google_dataform_repository.repository.project
+  region     = google_dataform_repository.repository.region
+  repository = google_dataform_repository.repository.name
+  role       = "roles/dataform.admin"
+  member     = "principal://dataplex.googleapis.com/projects/${data.google_project.project.number}/name/locations/us-central1/dataDomains/{{index $.ResourceIdVars "data_domain_id"}}"
+}
+
+resource "google_dataplex_data_domain_binding" "{{$.PrimaryResourceId}}" {
+  location               = "us-central1"
+  data_domain_id         = "{{index $.ResourceIdVars "data_domain_id"}}"
+  data_domain_binding_id = "{{index $.ResourceIdVars "data_domain_binding_id"}}"
+  resource               = "//dataform.googleapis.com/projects/${google_dataform_repository.repository.project}/locations/${google_dataform_repository.repository.region}/repositories/${google_dataform_repository.repository.name}"
+
+  depends_on = [google_dataform_repository_iam_member.data_domain]
+}
