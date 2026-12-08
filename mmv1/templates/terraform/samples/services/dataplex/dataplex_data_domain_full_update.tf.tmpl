@@ -29,5 +29,10 @@ resource "google_dataplex_data_domain" "{{$.PrimaryResourceId}}" {
       contact_role = "owner"
       contact_id   = "child-owner-updated@example.com"
     }
+    identities {
+      contact_name = "Child Producer"
+      contact_role = "producer"
+      contact_id   = "child-producer@example.com"
+    }
   }
 }

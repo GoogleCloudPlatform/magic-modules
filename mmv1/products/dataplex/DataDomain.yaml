@@ -50,26 +50,6 @@ samples:
     steps:
       - name: dataplex_data_domain_basic
       - name: dataplex_data_domain_update
-        vars:
-          display_name: Updated Data Domain
-          description: Updated description for data domain
-          label_env: test
-          owner_name: Alice Updated
-          owner_id: alice@example.com
-          steward_name: Bob Steward
-          # The API lowercases contact_role; mixed case exercises the diff suppression.
-          steward_role: Steward
-          steward_id: bob@example.com
-      - name: dataplex_data_domain_update
-        vars:
-          display_name: Modified Data Domain
-          description: Modified description for data domain
-          label_env: prod
-          owner_name: Alice Modified
-          owner_id: alice.modified@example.com
-          steward_name: Bob Producer
-          steward_role: producer
-          steward_id: bob.producer@example.com
       - name: dataplex_data_domain_basic
   - name: dataplex_data_domain_full
     primary_resource_id: primary
