@@ -420,6 +420,11 @@ func (r *WorkflowTemplateJobs) validate() error {
 			return err
 		}
 	}
+	if !dcl.IsEmptyValueIndirect(r.FlinkJob) {
+		if err := r.FlinkJob.validate(); err != nil {
+			return err
+		}
+	}
 	if !dcl.IsEmptyValueIndirect(r.Scheduling) {
 		if err := r.Scheduling.validate(); err != nil {
 			return err
@@ -555,6 +560,17 @@ func (r *WorkflowTemplateJobsPrestoJobQueryList) validate() error {
 	return nil
 }
 func (r *WorkflowTemplateJobsPrestoJobLoggingConfig) validate() error {
+	return nil
+}
+func (r *WorkflowTemplateJobsFlinkJob) validate() error {
+	if !dcl.IsEmptyValueIndirect(r.LoggingConfig) {
+		if err := r.LoggingConfig.validate(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+func (r *WorkflowTemplateJobsFlinkJobLoggingConfig) validate() error {
 	return nil
 }
 func (r *WorkflowTemplateJobsScheduling) validate() error {
@@ -6384,6 +6400,7 @@ func canonicalizeWorkflowTemplateJobs(des, initial *WorkflowTemplateJobs, opts .
 	cDes.SparkRJob = canonicalizeWorkflowTemplateJobsSparkRJob(des.SparkRJob, initial.SparkRJob, opts...)
 	cDes.SparkSqlJob = canonicalizeWorkflowTemplateJobsSparkSqlJob(des.SparkSqlJob, initial.SparkSqlJob, opts...)
 	cDes.PrestoJob = canonicalizeWorkflowTemplateJobsPrestoJob(des.PrestoJob, initial.PrestoJob, opts...)
+	cDes.FlinkJob = canonicalizeWorkflowTemplateJobsFlinkJob(des.FlinkJob, initial.FlinkJob, opts...)
 	if dcl.IsZeroValue(des.Labels) || (dcl.IsEmptyValueIndirect(des.Labels) && dcl.IsEmptyValueIndirect(initial.Labels)) {
 		// Desired and initial values are equivalent, so set canonical desired value to initial value.
 		cDes.Labels = initial.Labels
@@ -6453,6 +6470,7 @@ func canonicalizeNewWorkflowTemplateJobs(c *DclClient, des, nw *WorkflowTemplate
 	nw.SparkRJob = canonicalizeNewWorkflowTemplateJobsSparkRJob(c, des.SparkRJob, nw.SparkRJob)
 	nw.SparkSqlJob = canonicalizeNewWorkflowTemplateJobsSparkSqlJob(c, des.SparkSqlJob, nw.SparkSqlJob)
 	nw.PrestoJob = canonicalizeNewWorkflowTemplateJobsPrestoJob(c, des.PrestoJob, nw.PrestoJob)
+	nw.FlinkJob = canonicalizeNewWorkflowTemplateJobsFlinkJob(c, des.FlinkJob, nw.FlinkJob)
 	nw.Scheduling = canonicalizeNewWorkflowTemplateJobsScheduling(c, des.Scheduling, nw.Scheduling)
 	if dcl.StringArrayCanonicalize(des.PrerequisiteStepIds, nw.PrerequisiteStepIds) {
 		nw.PrerequisiteStepIds = des.PrerequisiteStepIds
@@ -9022,6 +9040,129 @@ func canonicalizeNewWorkflowTemplateJobsPrestoJobLoggingConfigSlice(c *DclClient
 	}
 
 	return items
+}
+
+func canonicalizeWorkflowTemplateJobsFlinkJob(des, initial *WorkflowTemplateJobsFlinkJob, opts ...dcl.ApplyOption) *WorkflowTemplateJobsFlinkJob {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+
+	if initial == nil {
+		return des
+	}
+
+	cDes := &WorkflowTemplateJobsFlinkJob{}
+
+	if dcl.StringCanonicalize(des.MainJarFileUri, initial.MainJarFileUri) || dcl.IsZeroValue(des.MainJarFileUri) {
+		cDes.MainJarFileUri = initial.MainJarFileUri
+	} else {
+		cDes.MainJarFileUri = des.MainJarFileUri
+	}
+	if dcl.StringCanonicalize(des.MainClass, initial.MainClass) || dcl.IsZeroValue(des.MainClass) {
+		cDes.MainClass = initial.MainClass
+	} else {
+		cDes.MainClass = des.MainClass
+	}
+	if dcl.StringArrayCanonicalize(des.Args, initial.Args) {
+		cDes.Args = initial.Args
+	} else {
+		cDes.Args = des.Args
+	}
+	if dcl.StringArrayCanonicalize(des.JarFileUris, initial.JarFileUris) {
+		cDes.JarFileUris = initial.JarFileUris
+	} else {
+		cDes.JarFileUris = des.JarFileUris
+	}
+	if dcl.StringCanonicalize(des.SavepointUri, initial.SavepointUri) || dcl.IsZeroValue(des.SavepointUri) {
+		cDes.SavepointUri = initial.SavepointUri
+	} else {
+		cDes.SavepointUri = des.SavepointUri
+	}
+	if dcl.IsZeroValue(des.Properties) || (dcl.IsEmptyValueIndirect(des.Properties) && dcl.IsEmptyValueIndirect(initial.Properties)) {
+		// Desired and initial values are equivalent, so set canonical desired value to initial value.
+		cDes.Properties = initial.Properties
+	} else {
+		cDes.Properties = des.Properties
+	}
+	cDes.LoggingConfig = canonicalizeWorkflowTemplateJobsFlinkJobLoggingConfig(des.LoggingConfig, initial.LoggingConfig, opts...)
+
+	return cDes
+}
+
+func canonicalizeNewWorkflowTemplateJobsFlinkJob(c *DclClient, des, nw *WorkflowTemplateJobsFlinkJob) *WorkflowTemplateJobsFlinkJob {
+	if des == nil {
+		return nw
+	}
+
+	if nw == nil {
+		if dcl.IsEmptyValueIndirect(des) {
+			c.Config.Logger.Info("Found explicitly empty value for WorkflowTemplateJobsFlinkJob while comparing non-nil desired to nil actual.  Returning desired object.")
+			return des
+		}
+		return nil
+	}
+
+	if dcl.StringCanonicalize(des.MainJarFileUri, nw.MainJarFileUri) {
+		nw.MainJarFileUri = des.MainJarFileUri
+	}
+	if dcl.StringCanonicalize(des.MainClass, nw.MainClass) {
+		nw.MainClass = des.MainClass
+	}
+	if dcl.StringArrayCanonicalize(des.Args, nw.Args) {
+		nw.Args = des.Args
+	}
+	if dcl.StringArrayCanonicalize(des.JarFileUris, nw.JarFileUris) {
+		nw.JarFileUris = des.JarFileUris
+	}
+	if dcl.StringCanonicalize(des.SavepointUri, nw.SavepointUri) {
+		nw.SavepointUri = des.SavepointUri
+	}
+	nw.LoggingConfig = canonicalizeNewWorkflowTemplateJobsFlinkJobLoggingConfig(c, des.LoggingConfig, nw.LoggingConfig)
+
+	return nw
+}
+
+func canonicalizeWorkflowTemplateJobsFlinkJobLoggingConfig(des, initial *WorkflowTemplateJobsFlinkJobLoggingConfig, opts ...dcl.ApplyOption) *WorkflowTemplateJobsFlinkJobLoggingConfig {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+
+	if initial == nil {
+		return des
+	}
+
+	cDes := &WorkflowTemplateJobsFlinkJobLoggingConfig{}
+
+	if dcl.IsZeroValue(des.DriverLogLevels) || (dcl.IsEmptyValueIndirect(des.DriverLogLevels) && dcl.IsEmptyValueIndirect(initial.DriverLogLevels)) {
+		// Desired and initial values are equivalent, so set canonical desired value to initial value.
+		cDes.DriverLogLevels = initial.DriverLogLevels
+	} else {
+		cDes.DriverLogLevels = des.DriverLogLevels
+	}
+
+	return cDes
+}
+
+func canonicalizeNewWorkflowTemplateJobsFlinkJobLoggingConfig(c *DclClient, des, nw *WorkflowTemplateJobsFlinkJobLoggingConfig) *WorkflowTemplateJobsFlinkJobLoggingConfig {
+	if des == nil {
+		return nw
+	}
+
+	if nw == nil {
+		if dcl.IsEmptyValueIndirect(des) {
+			c.Config.Logger.Info("Found explicitly empty value for WorkflowTemplateJobsFlinkJobLoggingConfig while comparing non-nil desired to nil actual.  Returning desired object.")
+			return des
+		}
+		return nil
+	}
+
+	return nw
 }
 
 func canonicalizeWorkflowTemplateJobsScheduling(des, initial *WorkflowTemplateJobsScheduling, opts ...dcl.ApplyOption) *WorkflowTemplateJobsScheduling {
@@ -12311,6 +12452,13 @@ func compareWorkflowTemplateJobsNewStyle(d, a interface{}, fn dcl.FieldName) ([]
 		diffs = append(diffs, ds...)
 	}
 
+	if ds, err := dcl.Diff(desired.FlinkJob, actual.FlinkJob, dcl.DiffInfo{ObjectFunction: compareWorkflowTemplateJobsFlinkJobNewStyle, EmptyObject: EmptyWorkflowTemplateJobsFlinkJob, OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("FlinkJob")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
 	if ds, err := dcl.Diff(desired.Labels, actual.Labels, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("Labels")); len(ds) != 0 || err != nil {
 		if err != nil {
 			return nil, err
@@ -13208,6 +13356,106 @@ func compareWorkflowTemplateJobsPrestoJobLoggingConfigNewStyle(d, a interface{},
 		actualNotPointer, ok := a.(WorkflowTemplateJobsPrestoJobLoggingConfig)
 		if !ok {
 			return nil, fmt.Errorf("obj %v is not a WorkflowTemplateJobsPrestoJobLoggingConfig", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.DriverLogLevels, actual.DriverLogLevels, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("DriverLogLevels")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+	return diffs, nil
+}
+
+func compareWorkflowTemplateJobsFlinkJobNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*WorkflowTemplateJobsFlinkJob)
+	if !ok {
+		desiredNotPointer, ok := d.(WorkflowTemplateJobsFlinkJob)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a WorkflowTemplateJobsFlinkJob or *WorkflowTemplateJobsFlinkJob", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*WorkflowTemplateJobsFlinkJob)
+	if !ok {
+		actualNotPointer, ok := a.(WorkflowTemplateJobsFlinkJob)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a WorkflowTemplateJobsFlinkJob", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.MainJarFileUri, actual.MainJarFileUri, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("MainJarFileUri")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.MainClass, actual.MainClass, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("MainClass")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.Args, actual.Args, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("Args")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.JarFileUris, actual.JarFileUris, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("JarFileUris")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.SavepointUri, actual.SavepointUri, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("SavepointUri")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.Properties, actual.Properties, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("Properties")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.LoggingConfig, actual.LoggingConfig, dcl.DiffInfo{ObjectFunction: compareWorkflowTemplateJobsFlinkJobLoggingConfigNewStyle, EmptyObject: EmptyWorkflowTemplateJobsFlinkJobLoggingConfig, OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("LoggingConfig")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+	return diffs, nil
+}
+
+func compareWorkflowTemplateJobsFlinkJobLoggingConfigNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*WorkflowTemplateJobsFlinkJobLoggingConfig)
+	if !ok {
+		desiredNotPointer, ok := d.(WorkflowTemplateJobsFlinkJobLoggingConfig)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a WorkflowTemplateJobsFlinkJobLoggingConfig or *WorkflowTemplateJobsFlinkJobLoggingConfig", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*WorkflowTemplateJobsFlinkJobLoggingConfig)
+	if !ok {
+		actualNotPointer, ok := a.(WorkflowTemplateJobsFlinkJobLoggingConfig)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a WorkflowTemplateJobsFlinkJobLoggingConfig", a)
 		}
 		actual = &actualNotPointer
 	}
@@ -18982,6 +19230,11 @@ func expandWorkflowTemplateJobs(c *DclClient, f *WorkflowTemplateJobs, res *Work
 	} else if !dcl.IsEmptyValueIndirect(v) {
 		m["prestoJob"] = v
 	}
+	if v, err := expandWorkflowTemplateJobsFlinkJob(c, f.FlinkJob, res); err != nil {
+		return nil, fmt.Errorf("error expanding FlinkJob into flinkJob: %w", err)
+	} else if !dcl.IsEmptyValueIndirect(v) {
+		m["flinkJob"] = v
+	}
 	if v := f.Labels; !dcl.IsEmptyValueIndirect(v) {
 		m["labels"] = v
 	}
@@ -19019,6 +19272,7 @@ func flattenWorkflowTemplateJobs(c *DclClient, i interface{}, res *WorkflowTempl
 	r.SparkRJob = flattenWorkflowTemplateJobsSparkRJob(c, m["sparkRJob"], res)
 	r.SparkSqlJob = flattenWorkflowTemplateJobsSparkSqlJob(c, m["sparkSqlJob"], res)
 	r.PrestoJob = flattenWorkflowTemplateJobsPrestoJob(c, m["prestoJob"], res)
+	r.FlinkJob = flattenWorkflowTemplateJobsFlinkJob(c, m["flinkJob"], res)
 	r.Labels = dcl.FlattenKeyValuePairs(m["labels"])
 	r.Scheduling = flattenWorkflowTemplateJobsScheduling(c, m["scheduling"], res)
 	r.PrerequisiteStepIds = dcl.FlattenStringSlice(m["prerequisiteStepIds"])
@@ -21406,6 +21660,98 @@ func flattenWorkflowTemplateJobsPrestoJobLoggingConfig(c *DclClient, i interface
 	return r
 }
 
+// expandWorkflowTemplateJobsFlinkJob expands an instance of WorkflowTemplateJobsFlinkJob into a JSON
+// request object.
+func expandWorkflowTemplateJobsFlinkJob(c *DclClient, f *WorkflowTemplateJobsFlinkJob, res *WorkflowTemplate) (map[string]interface{}, error) {
+	if dcl.IsEmptyValueIndirect(f) {
+		return nil, nil
+	}
+
+	m := make(map[string]interface{})
+	if v := f.MainJarFileUri; !dcl.IsEmptyValueIndirect(v) {
+		m["mainJarFileUri"] = v
+	}
+	if v := f.MainClass; !dcl.IsEmptyValueIndirect(v) {
+		m["mainClass"] = v
+	}
+	if v := f.Args; v != nil {
+		m["args"] = v
+	}
+	if v := f.JarFileUris; v != nil {
+		m["jarFileUris"] = v
+	}
+	if v := f.SavepointUri; !dcl.IsEmptyValueIndirect(v) {
+		m["savepointUri"] = v
+	}
+	if v := f.Properties; !dcl.IsEmptyValueIndirect(v) {
+		m["properties"] = v
+	}
+	if v, err := expandWorkflowTemplateJobsFlinkJobLoggingConfig(c, f.LoggingConfig, res); err != nil {
+		return nil, fmt.Errorf("error expanding LoggingConfig into loggingConfig: %w", err)
+	} else if !dcl.IsEmptyValueIndirect(v) {
+		m["loggingConfig"] = v
+	}
+
+	return m, nil
+}
+
+// flattenWorkflowTemplateJobsFlinkJob flattens an instance of WorkflowTemplateJobsFlinkJob from a JSON
+// response object.
+func flattenWorkflowTemplateJobsFlinkJob(c *DclClient, i interface{}, res *WorkflowTemplate) *WorkflowTemplateJobsFlinkJob {
+	m, ok := i.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+
+	r := &WorkflowTemplateJobsFlinkJob{}
+
+	if dcl.IsEmptyValueIndirect(i) {
+		return EmptyWorkflowTemplateJobsFlinkJob
+	}
+	r.MainJarFileUri = dcl.FlattenString(m["mainJarFileUri"])
+	r.MainClass = dcl.FlattenString(m["mainClass"])
+	r.Args = dcl.FlattenStringSlice(m["args"])
+	r.JarFileUris = dcl.FlattenStringSlice(m["jarFileUris"])
+	r.SavepointUri = dcl.FlattenString(m["savepointUri"])
+	r.Properties = dcl.FlattenKeyValuePairs(m["properties"])
+	r.LoggingConfig = flattenWorkflowTemplateJobsFlinkJobLoggingConfig(c, m["loggingConfig"], res)
+
+	return r
+}
+
+// expandWorkflowTemplateJobsFlinkJobLoggingConfig expands an instance of WorkflowTemplateJobsFlinkJobLoggingConfig into a JSON
+// request object.
+func expandWorkflowTemplateJobsFlinkJobLoggingConfig(c *DclClient, f *WorkflowTemplateJobsFlinkJobLoggingConfig, res *WorkflowTemplate) (map[string]interface{}, error) {
+	if dcl.IsEmptyValueIndirect(f) {
+		return nil, nil
+	}
+
+	m := make(map[string]interface{})
+	if v := f.DriverLogLevels; !dcl.IsEmptyValueIndirect(v) {
+		m["driverLogLevels"] = v
+	}
+
+	return m, nil
+}
+
+// flattenWorkflowTemplateJobsFlinkJobLoggingConfig flattens an instance of WorkflowTemplateJobsFlinkJobLoggingConfig from a JSON
+// response object.
+func flattenWorkflowTemplateJobsFlinkJobLoggingConfig(c *DclClient, i interface{}, res *WorkflowTemplate) *WorkflowTemplateJobsFlinkJobLoggingConfig {
+	m, ok := i.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+
+	r := &WorkflowTemplateJobsFlinkJobLoggingConfig{}
+
+	if dcl.IsEmptyValueIndirect(i) {
+		return EmptyWorkflowTemplateJobsFlinkJobLoggingConfig
+	}
+	r.DriverLogLevels = dcl.FlattenKeyValuePairs(m["driverLogLevels"])
+
+	return r
+}
+
 // expandWorkflowTemplateJobsSchedulingMap expands the contents of WorkflowTemplateJobsScheduling into a JSON
 // request object.
 func expandWorkflowTemplateJobsSchedulingMap(c *DclClient, f map[string]WorkflowTemplateJobsScheduling, res *WorkflowTemplate) (map[string]interface{}, error) {
@@ -22954,6 +23300,17 @@ func extractWorkflowTemplateJobsFields(r *WorkflowTemplate, o *WorkflowTemplateJ
 	if !dcl.IsEmptyValueIndirect(vPrestoJob) {
 		o.PrestoJob = vPrestoJob
 	}
+	vFlinkJob := o.FlinkJob
+	if vFlinkJob == nil {
+		// note: explicitly not the empty object.
+		vFlinkJob = &WorkflowTemplateJobsFlinkJob{}
+	}
+	if err := extractWorkflowTemplateJobsFlinkJobFields(r, vFlinkJob); err != nil {
+		return err
+	}
+	if !dcl.IsEmptyValueIndirect(vFlinkJob) {
+		o.FlinkJob = vFlinkJob
+	}
 	vScheduling := o.Scheduling
 	if vScheduling == nil {
 		// note: explicitly not the empty object.
@@ -23143,6 +23500,23 @@ func extractWorkflowTemplateJobsPrestoJobQueryListFields(r *WorkflowTemplate, o 
 	return nil
 }
 func extractWorkflowTemplateJobsPrestoJobLoggingConfigFields(r *WorkflowTemplate, o *WorkflowTemplateJobsPrestoJobLoggingConfig) error {
+	return nil
+}
+func extractWorkflowTemplateJobsFlinkJobFields(r *WorkflowTemplate, o *WorkflowTemplateJobsFlinkJob) error {
+	vLoggingConfig := o.LoggingConfig
+	if vLoggingConfig == nil {
+		// note: explicitly not the empty object.
+		vLoggingConfig = &WorkflowTemplateJobsFlinkJobLoggingConfig{}
+	}
+	if err := extractWorkflowTemplateJobsFlinkJobLoggingConfigFields(r, vLoggingConfig); err != nil {
+		return err
+	}
+	if !dcl.IsEmptyValueIndirect(vLoggingConfig) {
+		o.LoggingConfig = vLoggingConfig
+	}
+	return nil
+}
+func extractWorkflowTemplateJobsFlinkJobLoggingConfigFields(r *WorkflowTemplate, o *WorkflowTemplateJobsFlinkJobLoggingConfig) error {
 	return nil
 }
 func extractWorkflowTemplateJobsSchedulingFields(r *WorkflowTemplate, o *WorkflowTemplateJobsScheduling) error {
@@ -23749,6 +24123,17 @@ func postReadExtractWorkflowTemplateJobsFields(r *WorkflowTemplate, o *WorkflowT
 	}
 	if !dcl.IsEmptyValueIndirect(vPrestoJob) {
 		o.PrestoJob = vPrestoJob
+	}
+	vFlinkJob := o.FlinkJob
+	if vFlinkJob == nil {
+		// note: explicitly not the empty object.
+		vFlinkJob = &WorkflowTemplateJobsFlinkJob{}
+	}
+	if err := extractWorkflowTemplateJobsFlinkJobFields(r, vFlinkJob); err != nil {
+		return err
+	}
+	if !dcl.IsEmptyValueIndirect(vFlinkJob) {
+		o.FlinkJob = vFlinkJob
 	}
 	vScheduling := o.Scheduling
 	if vScheduling == nil {
