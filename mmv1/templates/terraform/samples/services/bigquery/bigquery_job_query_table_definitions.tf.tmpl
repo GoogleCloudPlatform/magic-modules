@@ -1,0 +1,79 @@
+resource "google_storage_bucket" "bucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_object" "object" {
+  name    = "data.jsonl"
+  bucket  = google_storage_bucket.bucket.name
+  content = <<EOF
+{"id":"row-1","amount":"12.34","details":{"label":"alpha"}}
+{"id":"row-2","amount":"56.78","details":{"label":"beta"}}
+EOF
+}
+
+resource "google_bigquery_dataset" "dataset" {
+  dataset_id = "{{index $.ResourceIdVars "job_id"}}_dataset"
+  location   = "US"
+}
+
+resource "google_bigquery_table" "table" {
+  deletion_protection = {{index $.ResourceIdVars "deletion_protection"}}
+  dataset_id          = google_bigquery_dataset.dataset.dataset_id
+  table_id            = "{{index $.ResourceIdVars "job_id"}}_table"
+}
+
+resource "google_bigquery_job" "{{$.PrimaryResourceId}}" {
+  job_id = "{{index $.ResourceIdVars "job_id"}}"
+
+  query {
+    query          = "SELECT id, amount, details.label FROM ext_json"
+    use_legacy_sql = false
+
+    destination_table {
+      project_id = google_bigquery_table.table.project
+      dataset_id = google_bigquery_table.table.dataset_id
+      table_id   = google_bigquery_table.table.table_id
+    }
+
+    table_definitions {
+      table_id      = "ext_json"
+      source_format = "NEWLINE_DELIMITED_JSON"
+      source_uris = [
+        "gs://${google_storage_bucket_object.object.bucket}/${google_storage_bucket_object.object.name}"
+      ]
+      schema = jsonencode({
+        fields = [
+          {
+            name        = "id"
+            type        = "STRING"
+            mode        = "NULLABLE"
+            description = "Row identifier"
+            maxLength   = "64"
+          },
+          {
+            name         = "amount"
+            type         = "NUMERIC"
+            mode         = "NULLABLE"
+            precision    = "10"
+            scale        = "2"
+            roundingMode = "ROUND_HALF_EVEN"
+          },
+          {
+            name = "details"
+            type = "RECORD"
+            mode = "NULLABLE"
+            fields = [
+              {
+                name = "label"
+                type = "STRING"
+                mode = "NULLABLE"
+              }
+            ]
+          }
+        ]
+      })
+    }
+  }
+}
