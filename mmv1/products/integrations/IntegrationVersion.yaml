@@ -1,0 +1,172 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: IntegrationVersion
+api_variant_patterns:
+  - projects/{project}/locations/{location}/integrations/{integration}/versions/{version}
+description: |
+  An IntegrationVersion represents a draft version of an Application Integration in a Google Cloud project and location.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/application-integration/docs/overview
+    Integration versions: https://cloud.google.com/application-integration/docs/integration-versions
+  api: https://cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.integrations.versions
+base_url: projects/{{project}}/locations/{{location}}/integrations/{{integration}}/versions
+self_link: projects/{{project}}/locations/{{location}}/integrations/{{integration}}/versions/{{version_id}}
+update_verb: PATCH
+update_mask: true
+import_format:
+  - projects/{{project}}/locations/{{location}}/integrations/{{integration}}/versions/{{version_id}}
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+# Parent {{integration}} URL parameter prevents automatic sweeper generation.
+exclude_sweeper: true
+custom_code:
+  decoder: templates/terraform/decoders/integrations_integration_version.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/integrations_integration_version.go.tmpl
+samples:
+  - name: integrations_integration_version_basic
+    primary_resource_id: example
+    resource_id_vars:
+      integration_name: example-integration
+      sa1_id: int-ver-sa1
+      sa2_id: int-ver-sa2
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
+    steps:
+      - name: integrations_integration_version_basic
+      - name: integrations_integration_version_full
+        include_step_doc: true
+      - name: integrations_integration_version_update
+      - name: integrations_integration_version_unset_nested
+      - name: integrations_integration_version_unset
+parameters:
+  - name: location
+    type: String
+    description: |
+      Location in which the integration version is created.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: integration
+    type: String
+    description: |
+      The name of the integration to which this version belongs.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      Auto-generated primary key of the integration version, in the format
+      `projects/{project}/locations/{location}/integrations/{integration}/versions/{version}`.
+    output: true
+  - name: versionId
+    api_name: name
+    type: String
+    description: |
+      The server-assigned ID of the integration version (the last segment of `name`).
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+  - name: description
+    type: String
+    description: |
+      The integration description.
+  - name: state
+    type: String
+    description: |
+      The state of the integration version (for example, `DRAFT`, `ACTIVE`, `ARCHIVED`, `SNAPSHOT`).
+    output: true
+  - name: snapshotNumber
+    type: String
+    description: |
+      An increasing sequence number that is set when a new snapshot is created.
+    output: true
+  - name: createTime
+    type: Time
+    description: |
+      Auto-generated timestamp when the integration version was created.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Auto-generated timestamp when the integration version was last updated.
+    output: true
+  - name: lockHolder
+    type: String
+    description: |
+      The edit lock holder's email address, generated based on the credentials of the caller.
+    output: true
+  - name: lastModifierEmail
+    type: String
+    description: |
+      The last modifier's email address, generated based on the credentials of the caller.
+    output: true
+  - name: eucHardeningDisposition
+    type: String
+    description: |
+      Whether the integration was first created before or after the end-user credential (EUC)
+      hardening cutover (for example, `LEGACY` or `HARDENED`).
+    output: true
+  - name: userLabel
+    type: String
+    description: |
+      A user-defined label that annotates an integration version.
+  - name: databasePersistencePolicy
+    type: Enum
+    description: |
+      Flag to disable database persistence for execution data, including event execution info,
+      execution export info, execution metadata index, and execution param index.
+    enum_values:
+      - DATABASE_PERSISTENCE_DISABLED
+      - DATABASE_PERSISTENCE_ASYNC
+  - name: enableVariableMasking
+    type: Boolean
+    description: |
+      True if variable masking feature should be turned on for this version.
+  - name: runAsServiceAccount
+    type: String
+    description: |
+      The run-as service account email, if set and auth config is not configured,
+      that will be used to generate auth token to be used in Connector task,
+      Rest caller task, and Cloud function task.
+  - name: createdFromTemplate
+    type: String
+    description: |
+      The resource name of the template from which the integration is created.
+  - name: cloudLoggingDetails
+    type: NestedObject
+    description: |
+      Cloud Logging details for the integration version.
+    properties:
+      - name: cloudLoggingSeverity
+        type: Enum
+        description: |
+          Severity selected by the customer for the logs to be sent to Cloud Logging,
+          for the integration version getting executed.
+        enum_values:
+          - INFO
+          - ERROR
+          - WARNING
+      - name: enableCloudLogging
+        type: Boolean
+        required: true
+        send_empty_value: true
+        description: |
+          Status of whether Cloud Logging is enabled or not for the integration version.
