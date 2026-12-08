@@ -1,0 +1,8 @@
+resource "google_container_analysis_regional_note" "{{$.PrimaryResourceId}}" {
+  location = "us-central1"
+  note_id  = "{{index $.ResourceIdVars "note_id"}}"
+
+  build {
+    builder_version = "1.0.0"
+  }
+}

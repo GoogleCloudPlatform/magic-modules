@@ -1,0 +1,9 @@
+resource "google_container_analysis_regional_note" "{{$.PrimaryResourceId}}" {
+  location = "us-central1"
+  note_id  = "{{index $.ResourceIdVars "note_id"}}"
+
+  sbom_reference {
+    format  = "{{index $.Vars "format"}}"
+    version = "{{index $.Vars "version"}}"
+  }
+}
