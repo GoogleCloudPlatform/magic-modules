@@ -1,6 +1,6 @@
 name: scheduled-pr-reminders
 
-permissions: read-all
+permissions: {}
 
 on:
   schedule:
