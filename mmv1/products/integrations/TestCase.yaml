@@ -32,6 +32,9 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+custom_code:
+  constants: templates/terraform/constants/integrations_test_case.go.tmpl
+  encoder: templates/terraform/encoders/integrations_test_case.go.tmpl
 samples:
   - name: integrations_test_case_basic
     primary_resource_id: example
@@ -80,6 +83,35 @@ samples:
           description: null
           trigger_id: api_trigger/trigger2
           database_persistence_policy: null
+  - name: integrations_test_case_input_parameters
+    primary_resource_id: example
+    # Covered by integrations_test_case_basic; exercises test_input_parameters updates, zero values, and unsets.
+    exclude_basic_doc: true
+    resource_id_vars:
+      test_case_name: example-case-params
+    vars:
+      location: us-east4
+      integration: my-integration
+      version: my-version
+    test_vars_overrides:
+      location: BootstrapIntegrationsVersion(t, "us-east4").Region
+      integration: BootstrapIntegrationsVersion(t, "us-east4").Integration
+      version: BootstrapIntegrationsVersion(t, "us-east4").Version
+    steps:
+      - name: integrations_test_case_input_parameters
+      - name: integrations_test_case_input_parameters_update
+      - name: integrations_test_case_input_parameters_minimal
+        vars:
+          param_key: keep_str_param
+          string_value: only-str
+          int_value: null
+      - name: integrations_test_case_input_parameters_minimal
+        vars:
+          param_key: null
+          string_value: null
+          int_value: '99'
+      - name: integrations_test_case_input_parameters_unset
+      - name: integrations_test_case_basic
 parameters:
   - name: location
     type: String
@@ -381,3 +413,145 @@ properties:
             output: true
             item_type:
               type: String
+  - name: testInputParameters
+    type: Array
+    description: |
+      Parameters that are expected to be passed to the test case when the test case is triggered.
+      This gives the user the ability to provide default values. This should include all the output variables of the trigger as input variables.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: key
+          type: String
+          description: |
+            Key is used to retrieve the corresponding parameter value. This should be unique for a given fired event.
+            These parameters must be predefined in the integration definition.
+        - name: dataType
+          type: String
+          description: |
+            Type of the parameter.
+            Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`, `PROTO_VALUE`, `PROTO_ARRAY`, `NON_SERIALIZABLE_OBJECT`, `PROTO_ENUM`, `SERIALIZED_OBJECT_VALUE`, `PROTO_ENUM_ARRAY`, `BYTES`, `BYTES_ARRAY`.
+        - name: defaultValue
+          type: NestedObject
+          description: |
+            Default values for the defined keys. Each value can either be string, int, double, boolean, JSON, or an array of primitives.
+            Only one field may be set within `default_value`.
+          properties:
+            - name: stringValue
+              type: String
+              description: |
+                String value.
+            - name: intValue
+              type: String
+              description: |
+                Integer value, represented as a 64-bit integer string.
+            - name: doubleValue
+              type: Double
+              description: |
+                Double number value.
+            - name: booleanValue
+              type: Boolean
+              description: |
+                Boolean value.
+            - name: jsonValue
+              type: String
+              description: |
+                JSON value represented as a JSON-encoded string.
+              state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+              custom_flatten: templates/terraform/custom_flatten/integrations_test_case_json_string.go.tmpl
+              validation:
+                function: validation.StringIsJSON
+            - name: stringArray
+              type: NestedObject
+              description: |
+                String array value.
+              properties:
+                - name: stringValues
+                  type: Array
+                  description: |
+                    String array elements.
+                  required: true
+                  item_type:
+                    type: String
+            - name: intArray
+              type: NestedObject
+              description: |
+                Integer array value.
+              properties:
+                - name: intValues
+                  type: Array
+                  description: |
+                    Integer array elements, represented as 64-bit integer strings.
+                  required: true
+                  item_type:
+                    type: String
+            - name: doubleArray
+              type: NestedObject
+              description: |
+                Double number array value.
+              properties:
+                - name: doubleValues
+                  type: Array
+                  description: |
+                    Double number array elements.
+                  required: true
+                  item_type:
+                    type: Double
+            - name: booleanArray
+              type: NestedObject
+              description: |
+                Boolean array value.
+              properties:
+                - name: booleanValues
+                  type: Array
+                  description: |
+                    Boolean array elements.
+                  required: true
+                  item_type:
+                    type: Boolean
+        - name: searchable
+          type: Boolean
+          description: |
+            Searchable in the execution log or not.
+        - name: displayName
+          type: String
+          description: |
+            The name (without prefix) to be displayed in the UI for this parameter. E.g. if the key is "foo.bar.myName", then the name would be "myName".
+          output: true
+        - name: inputOutputType
+          type: Enum
+          description: |
+            Specifies the input/output type for the parameter.
+          enum_values:
+            - IN
+            - OUT
+            - IN_OUT
+        - name: isTransient
+          type: Boolean
+          description: |
+            Whether this parameter is a transient parameter.
+        - name: producer
+          type: String
+          description: |
+            The identifier of the node (TaskConfig/TriggerConfig) this parameter was produced by, if it is a transient param or a copy of an input param.
+            Formatted as `<type>_<id>` where `<type>` is `1` (Task) or `2` (Trigger) and `<id>` is the numeric node ID (e.g. `1_1`).
+        - name: jsonSchema
+          type: String
+          description: |
+            This schema will be used to validate runtime JSON-typed values of this parameter.
+          state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+          custom_flatten: templates/terraform/custom_flatten/integrations_test_case_json_string.go.tmpl
+          validation:
+            function: validation.StringIsJSON
+        - name: containsLargeData
+          type: Boolean
+          description: |
+            Indicates whether this variable contains large data and needs to be uploaded to Cloud Storage.
+        - name: masked
+          type: Boolean
+          description: |
+            True if this parameter should be masked in the logs.
+        - name: description
+          type: String
+          description: |
+            Description of the parameter.

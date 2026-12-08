@@ -1,0 +1,15 @@
+resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
+  location     = "{{index $.Vars "location"}}"
+  integration  = "{{index $.Vars "integration"}}"
+  version      = "{{index $.Vars "version"}}"
+  display_name = "{{index $.ResourceIdVars "test_case_name"}}"
+  trigger_id   = "api_trigger/trigger1"
+
+  test_input_parameters {
+    key = "{{index $.Vars "param_key"}}"
+    default_value {
+      string_value = "{{index $.Vars "string_value"}}"
+      int_value    = "{{index $.Vars "int_value"}}"
+    }
+  }
+}

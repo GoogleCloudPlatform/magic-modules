@@ -1,0 +1,95 @@
+resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
+  location     = "{{index $.Vars "location"}}"
+  integration  = "{{index $.Vars "integration"}}"
+  version      = "{{index $.Vars "version"}}"
+  display_name = "{{index $.ResourceIdVars "test_case_name"}}"
+  trigger_id   = "api_trigger/trigger1"
+
+  test_input_parameters {
+    key                 = "str_param"
+    data_type           = "STRING_VALUE"
+    searchable          = true
+    input_output_type   = "IN"
+    is_transient        = true
+    producer            = "1_1"
+    contains_large_data = true
+    masked              = true
+    description         = "Initial string parameter"
+    default_value {
+      string_value = "initial"
+    }
+  }
+
+  test_input_parameters {
+    key       = "int_param"
+    data_type = "INT_VALUE"
+    default_value {
+      int_value = "42"
+    }
+  }
+
+  test_input_parameters {
+    key       = "double_param"
+    data_type = "DOUBLE_VALUE"
+    default_value {
+      double_value = 3.14
+    }
+  }
+
+  test_input_parameters {
+    key       = "bool_param"
+    data_type = "BOOLEAN_VALUE"
+    default_value {
+      boolean_value = true
+    }
+  }
+
+  test_input_parameters {
+    key         = "json_param"
+    data_type   = "JSON_VALUE"
+    json_schema = jsonencode({ type = "object" })
+    default_value {
+      json_value = jsonencode({ key = "value1" })
+    }
+  }
+
+  test_input_parameters {
+    key       = "string_array_param"
+    data_type = "STRING_ARRAY"
+    default_value {
+      string_array {
+        string_values = ["a", "b"]
+      }
+    }
+  }
+
+  test_input_parameters {
+    key       = "int_array_param"
+    data_type = "INT_ARRAY"
+    default_value {
+      int_array {
+        int_values = ["1", "2"]
+      }
+    }
+  }
+
+  test_input_parameters {
+    key       = "double_array_param"
+    data_type = "DOUBLE_ARRAY"
+    default_value {
+      double_array {
+        double_values = [1.5, 2.5]
+      }
+    }
+  }
+
+  test_input_parameters {
+    key       = "boolean_array_param"
+    data_type = "BOOLEAN_ARRAY"
+    default_value {
+      boolean_array {
+        boolean_values = [true, false]
+      }
+    }
+  }
+}
