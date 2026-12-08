@@ -1,0 +1,208 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Template
+api_variant_patterns:
+  - projects/{project}/locations/{location}/templates/{template}
+description: |
+  An Application Integration template represents a reusable integration workflow package that can be shared across projects.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/application-integration/docs/overview
+    Manage templates: https://cloud.google.com/application-integration/docs/templates
+  api: https://cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.templates
+base_url: projects/{{project}}/locations/{{location}}/templates
+self_link: projects/{{project}}/locations/{{location}}/templates/{{template_id}}
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/templates/{{template_id}}
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+sweeper:
+  identifier_field: displayName
+  url_substitutions:
+    - region: us-east4
+    - region: southamerica-west1
+    - region: asia-east2
+custom_code:
+  constants: templates/terraform/constants/integrations_template.go.tmpl
+  update_encoder: templates/terraform/update_encoder/integrations_template.go.tmpl
+samples:
+  - name: integrations_template_basic
+    primary_resource_id: example
+    resource_id_vars:
+      template_name: template
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
+    steps:
+      - name: integrations_template_basic
+      - name: integrations_template_full
+        include_step_doc: true
+      - name: integrations_template_update
+      - name: integrations_template_unset
+parameters:
+  - name: location
+    type: String
+    description: |
+      Location in which the template is provisioned.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      Auto-generated primary key in the format `projects/{project}/locations/{location}/templates/{template_id}`.
+    output: true
+  - name: templateId
+    api_name: name
+    type: String
+    description: |
+      The server-assigned ID of the template (the last segment of `name`).
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+  - name: displayName
+    type: String
+    description: |
+      The name of the template. Must be at most 64 characters and contain only letters, digits, hyphens, and underscores.
+    required: true
+  - name: description
+    type: String
+    description: |
+      Description of the template. The length should not be more than 255 characters.
+  - name: usageInfo
+    type: String
+    description: |
+      Detailed information on how to use the template.
+  - name: docLink
+    type: String
+    description: |
+      Link to template documentation.
+  - name: tags
+    type: Array
+    description: |
+      Tags used to identify the template, such as business use case or connectors.
+    item_type:
+      type: String
+  - name: categories
+    type: Array
+    description: |
+      Categories associated with the template.
+      Possible values include `AI_MACHINE_LEARNING`, `BUSINESS_INTELLIGENCE`, `COLLABORATION`, `CUSTOMER_SERVICE`, `DATABASES`, `DEVOPS_IT`, `CONTENT_AND_FILES`, `FINANCE_AND_ACCOUNTING`, `HUMAN_RESOURCES`, `OPERATIONS`, `PRODUCT_PROJECT_MANAGEMENT`, `PRODUCTIVITY`, `SALES_AND_MARKETING`, `UNIVERSAL_CONNECTORS`, `UTILITY`, and `OTHERS`.
+    required: true
+    item_type:
+      type: String
+  - name: visibility
+    type: Enum
+    description: |
+      Visibility of the template.
+    required: true
+    enum_values:
+      - PRIVATE
+      - SHARED
+      - PUBLIC
+  - name: sharedWith
+    type: Array
+    description: |
+      Resource identifiers of projects or organizations with which the template is shared (for example, `projects/{project_number}`).
+    item_type:
+      type: String
+  - name: templateBundle
+    type: NestedObject
+    description: |
+      Contains all integrations required to add this template.
+    required: true
+    properties:
+      - name: integrationVersionTemplate
+        type: NestedObject
+        description: |
+          The integration version that is imported.
+        required: true
+        properties:
+          - name: key
+            type: String
+            description: |
+              Key of the integration version template, populated by the server from the integration version.
+            output: true
+          - name: integrationVersion
+            type: JsonValue
+            description: |
+              JSON-encoded `IntegrationVersion` object representing the integration version for this template.
+            required: true
+            diff_suppress_func: integrationsTemplateIntegrationVersionDiffSuppress
+      - name: subIntegrationVersionTemplates
+        type: Array
+        description: |
+          Sub-integrations required to add this template.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: key
+              type: String
+              description: |
+                Key of the sub-integration version template.
+              required: true
+            - name: integrationVersion
+              type: JsonValue
+              description: |
+                JSON-encoded `IntegrationVersion` object representing the sub-integration version for this template.
+              required: true
+              diff_suppress_func: integrationsTemplateIntegrationVersionDiffSuppress
+  - name: components
+    type: Array
+    description: |
+      Components being used in the template, computed by the server from `template_bundle`.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: type
+          type: String
+          description: |
+            Type of the component (for example, `TASK`, `TRIGGER`, or `CONNECTOR`).
+          output: true
+        - name: name
+          type: String
+          description: |
+            Name of the component.
+          output: true
+  - name: createTime
+    type: Time
+    description: |
+      Time the template was created.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Time the template was last updated.
+    output: true
+  - name: author
+    type: String
+    description: |
+      Creator of the template.
+    output: true
+  - name: usageCount
+    type: Integer
+    description: |
+      Number of template usages.
+    output: true
+  - name: lastUsedTime
+    type: Time
+    description: |
+      Time the template was last used.
+    output: true
