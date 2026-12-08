@@ -5,11 +5,13 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	"github.com/hashicorp/terraform-provider-google/google/services/kms"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/pubsub"
 	"github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/storage"
 	"github.com/hashicorp/terraform-provider-google/google/services/tags"
 )
 
@@ -419,6 +421,49 @@ func TestAccPubsubTopic_tags(t *testing.T) {
 	})
 }
 
+func TestAccPubsubTopic_cloudStorageIngestionState(t *testing.T) {
+	t.Parallel()
+
+	randomSuffix := acctest.RandString(t, 10)
+	context := map[string]interface{}{
+		"random_suffix": randomSuffix,
+		"match_glob":    "foo/**",
+	}
+	contextUpdate := map[string]interface{}{
+		"random_suffix": randomSuffix,
+		"match_glob":    "bar/**",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckPubsubTopicDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccPubsubTopic_cloudStorageIngestionState(context),
+			},
+			{
+				ResourceName:      "google_pubsub_topic.foo",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccPubsubTopic_cloudStorageIngestionState(contextUpdate),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_pubsub_topic.foo", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_pubsub_topic.foo",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 func testAccPubsubTopic_update(topic, key, value string) string {
 	return fmt.Sprintf(`
 resource "google_pubsub_topic" "foo" {
@@ -735,6 +780,54 @@ resource "google_pubsub_topic" "foo" {
   tags = {
     "%{org}/%{tagKey}" = "%{tagValue}"
   }
+}
+`, context)
+}
+
+func testAccPubsubTopic_cloudStorageIngestionState(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-pubsub-ingest-%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+  force_destroy               = true
+}
+
+data "google_project" "project" {}
+
+resource "google_storage_bucket_iam_member" "object_viewer" {
+  bucket = google_storage_bucket.bucket.name
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:service-${data.google_project.project.number}@gcp-sa-pubsub.iam.gserviceaccount.com"
+}
+
+resource "google_storage_bucket_iam_member" "bucket_reader" {
+  bucket = google_storage_bucket.bucket.name
+  role   = "roles/storage.legacyBucketReader"
+  member = "serviceAccount:service-${data.google_project.project.number}@gcp-sa-pubsub.iam.gserviceaccount.com"
+
+  depends_on = [
+    google_storage_bucket_iam_member.object_viewer,
+  ]
+}
+
+resource "google_pubsub_topic" "foo" {
+  name = "tf-test-topic-%{random_suffix}"
+
+  ingestion_data_source_settings {
+    cloud_storage {
+      bucket = google_storage_bucket.bucket.name
+      text_format {
+        delimiter = " "
+      }
+      match_glob = "%{match_glob}"
+    }
+  }
+
+  depends_on = [
+    google_storage_bucket_iam_member.object_viewer,
+    google_storage_bucket_iam_member.bucket_reader,
+  ]
 }
 `, context)
 }
