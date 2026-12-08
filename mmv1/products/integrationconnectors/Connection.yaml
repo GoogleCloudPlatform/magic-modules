@@ -832,6 +832,135 @@ properties:
                     description: |
                       The resource name of the secret version in the format,
                       format as: projects/*/secrets/*/versions/*.
+      - name: listenerAuthConfig
+        type: NestedObject
+        description: |
+          Auth details for the event listener.
+        properties:
+          - name: authType
+            type: String
+            description: |
+              The type of authentication configured.
+              Possible values include: `USER_PASSWORD`, `OAUTH2_JWT_BEARER`, `OAUTH2_CLIENT_CREDENTIALS`, `SSH_PUBLIC_KEY`, `OAUTH2_AUTH_CODE_FLOW`, `GOOGLE_AUTHENTICATION`, `OAUTH2_AUTH_CODE_FLOW_GOOGLE_MANAGED`.
+          - name: additionalVariable
+            api_name: additionalVariables
+            type: Array
+            description: |
+              List containing additional auth configs.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: key
+                  type: String
+                  required: true
+                  description: |
+                    Key for the config variable.
+                - name: integerValue
+                  api_name: intValue
+                  type: Integer
+                  description: |
+                    Integer value of the config variable.
+                - name: stringValue
+                  type: String
+                  description: |
+                    String value of the config variable.
+                - name: booleanValue
+                  api_name: boolValue
+                  type: Boolean
+                  description: |
+                    Boolean value of the config variable.
+                - name: secretValue
+                  type: NestedObject
+                  description: |
+                    Secret value of the config variable.
+                  properties:
+                    - name: secretVersion
+                      type: String
+                      required: true
+                      description: |
+                        The resource name of the secret version in the format
+                        `projects/*/secrets/*/versions/*`.
+                - name: encryptionKeyValue
+                  type: NestedObject
+                  description: |
+                    Encryption key value of the config variable.
+                  properties:
+                    - name: type
+                      type: Enum
+                      description: |
+                        Type of encryption key.
+                      enum_values:
+                        - GOOGLE_MANAGED
+                        - CUSTOMER_MANAGED
+                    - name: kmsKeyName
+                      type: String
+                      description: |
+                        The KMS key name with which the content of the operation is encrypted.
+                        The expected format is `projects/*/locations/*/keyRings/*/cryptoKeys/*`.
+                        Will be empty string if Google-managed.
+          - name: authKey
+            type: String
+            description: |
+              Identifier key for auth config.
+          - name: userPassword
+            type: NestedObject
+            description: |
+              User password for authentication.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.ssh_public_key
+            properties:
+              - name: username
+                type: String
+                description: |
+                  Username for authentication.
+              - name: password
+                type: NestedObject
+                description: |
+                  Secret version reference containing the password.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+          - name: sshPublicKey
+            type: NestedObject
+            description: |
+              SSH Public Key for authentication.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.user_password
+            properties:
+              - name: username
+                type: String
+                description: |
+                  The user account used to authenticate.
+              - name: sshClientCert
+                type: NestedObject
+                description: |
+                  SSH client cert. It should contain both public and private key.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+              - name: certType
+                type: String
+                description: |
+                  Format of SSH client cert.
+              - name: sshClientCertPass
+                type: NestedObject
+                description: |
+                  Password (passphrase) for SSH client certificate if it has one.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
       - name: additionalVariable
         api_name: additionalVariables
         type: Array
