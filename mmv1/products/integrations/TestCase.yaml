@@ -35,6 +35,8 @@ timeouts:
 custom_code:
   constants: templates/terraform/constants/integrations_test_case.go.tmpl
   encoder: templates/terraform/encoders/integrations_test_case.go.tmpl
+  decoder: templates/terraform/decoders/integrations_test_case.go.tmpl
+  tgc_ignore_terraform_decoder: true
 samples:
   - name: integrations_test_case_basic
     primary_resource_id: example
@@ -112,6 +114,44 @@ samples:
           int_value: '99'
       - name: integrations_test_case_input_parameters_unset
       - name: integrations_test_case_basic
+  - name: integrations_test_case_task_configs
+    primary_resource_id: example
+    # Covered by integrations_test_case_basic; exercises test_task_configs mocks, assertions, masked values, and unsets.
+    exclude_basic_doc: true
+    resource_id_vars:
+      test_case_name: example-case-tasks
+    vars:
+      location: us-east4
+      integration: my-integration
+      version: my-version
+    test_vars_overrides:
+      location: BootstrapIntegrationsVersion(t, "us-east4").Region
+      integration: BootstrapIntegrationsVersion(t, "us-east4").Integration
+      version: BootstrapIntegrationsVersion(t, "us-east4").Version
+    steps:
+      - name: integrations_test_case_task_configs
+      - name: integrations_test_case_task_configs_update
+        # API returns redacted placeholders for masked parameter values on import.
+        ignore_read_extra:
+          - test_task_configs.0.mock_config.0.parameters.0.value.0.string_value
+          - test_task_configs.0.assertions.0.parameter.0.value.0.string_value
+      - name: integrations_test_case_task_configs_minimal
+        vars:
+          mock_key: keep_mock_str
+          assert_key: keep_assert_str
+          masked: 'false'
+          string_value: only-str
+          int_value: null
+      - name: integrations_test_case_task_configs_minimal
+        vars:
+          mock_key: null
+          assert_key: null
+          masked: null
+          string_value: null
+          int_value: '99'
+      - name: integrations_test_case_task_configs_unset_blocks
+      - name: integrations_test_case_task_configs_unset_nested
+      - name: integrations_test_case_task_configs_unset_final
 parameters:
   - name: location
     type: String
@@ -555,3 +595,587 @@ properties:
           type: String
           description: |
             Description of the parameter.
+  - name: testTaskConfigs
+    type: Array
+    description: |
+      Task mock and assertion configurations for the test case.
+      If omitted on creation, the API automatically populates default `NO_MOCK_STRATEGY` entries for tasks reachable from `trigger_id`.
+    default_from_api: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: taskNumber
+          type: String
+          description: |
+            This defines in the test case, the task in integration which will be mocked by this test task config.
+          required: true
+        - name: task
+          type: String
+          description: |
+            This defines in the test case, the task name in integration which will be mocked by this test task config.
+          required: true
+        - name: taskConfig
+          type: NestedObject
+          description: |
+            Auto-generated task configuration copied from the workflow for `task_number`.
+          output: true
+          properties:
+            - name: task
+              type: String
+              description: |
+                The name for the task.
+              output: true
+            - name: taskId
+              type: String
+              description: |
+                The identifier of this task within its parent event config.
+              output: true
+            - name: parameters
+              type: Array
+              description: |
+                The customized parameters passed to this task.
+              output: true
+              custom_flatten: templates/terraform/custom_flatten/integrations_test_case_task_config_parameters.go.tmpl
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: name
+                    type: String
+                    description: |
+                      Map key identifying the parameter in the task config.
+                    output: true
+                  - name: key
+                    type: String
+                    description: |
+                      Key used to retrieve the corresponding parameter value.
+                    output: true
+                  - name: masked
+                    type: Boolean
+                    description: |
+                      True if this parameter should be masked in the logs.
+                    output: true
+                  - name: value
+                    type: NestedObject
+                    description: |
+                      Value for the defined key.
+                    output: true
+                    properties:
+                      - name: stringValue
+                        type: String
+                        description: |
+                          String value.
+                        output: true
+                      - name: intValue
+                        type: String
+                        description: |
+                          Integer value.
+                        output: true
+                      - name: doubleValue
+                        type: Double
+                        description: |
+                          Double number value.
+                        output: true
+                      - name: booleanValue
+                        type: Boolean
+                        description: |
+                          Boolean value.
+                        output: true
+                      - name: jsonValue
+                        type: String
+                        description: |
+                          JSON value.
+                        output: true
+                      - name: stringArray
+                        type: NestedObject
+                        description: |
+                          String array value.
+                        output: true
+                        properties:
+                          - name: stringValues
+                            type: Array
+                            description: |
+                              String array elements.
+                            output: true
+                            item_type:
+                              type: String
+                      - name: intArray
+                        type: NestedObject
+                        description: |
+                          Integer array value.
+                        output: true
+                        properties:
+                          - name: intValues
+                            type: Array
+                            description: |
+                              Integer array elements.
+                            output: true
+                            item_type:
+                              type: String
+                      - name: doubleArray
+                        type: NestedObject
+                        description: |
+                          Double number array value.
+                        output: true
+                        properties:
+                          - name: doubleValues
+                            type: Array
+                            description: |
+                              Double number array elements.
+                            output: true
+                            item_type:
+                              type: Double
+                      - name: booleanArray
+                        type: NestedObject
+                        description: |
+                          Boolean array value.
+                        output: true
+                        properties:
+                          - name: booleanValues
+                            type: Array
+                            description: |
+                              Boolean array elements.
+                            output: true
+                            item_type:
+                              type: Boolean
+            - name: failurePolicy
+              type: NestedObject
+              description: |
+                Determines the number of times the task will be retried on failure and with what retry strategy for asynchronous calls.
+              output: true
+              properties:
+                - name: retryStrategy
+                  type: String
+                  description: |
+                    Defines what happens to the task upon failure.
+                  output: true
+                - name: maxRetries
+                  type: Integer
+                  description: |
+                    Defines the number of times the task will be retried if failed.
+                  output: true
+                - name: intervalTime
+                  type: Time
+                  description: |
+                    Defines the initial interval in seconds for backoff.
+                  output: true
+                - name: condition
+                  type: String
+                  description: |
+                    The string condition that will be evaluated to determine if the task should be retried with this failure policy.
+                  output: true
+            - name: synchronousCallFailurePolicy
+              type: NestedObject
+              description: |
+                Determines the number of times the task will be retried on failure and with what retry strategy for synchronous calls.
+              output: true
+              properties:
+                - name: retryStrategy
+                  type: String
+                  description: |
+                    Defines what happens to the task upon failure.
+                  output: true
+                - name: maxRetries
+                  type: Integer
+                  description: |
+                    Defines the number of times the task will be retried if failed.
+                  output: true
+                - name: intervalTime
+                  type: Time
+                  description: |
+                    Defines the initial interval in seconds for backoff.
+                  output: true
+                - name: condition
+                  type: String
+                  description: |
+                    The string condition that will be evaluated to determine if the task should be retried with this failure policy.
+                  output: true
+            - name: nextTasks
+              type: Array
+              description: |
+                The set of tasks that are next in line to be executed as per the execution graph defined for the parent event.
+              output: true
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: taskConfigId
+                    type: String
+                    description: |
+                      ID of the next task.
+                    output: true
+                  - name: taskId
+                    type: String
+                    description: |
+                      Task number of the next task.
+                    output: true
+                  - name: condition
+                    type: String
+                    description: |
+                      Standard filter expression for this task to become an eligible next task.
+                    output: true
+                  - name: displayName
+                    type: String
+                    description: |
+                      User-provided label that is attached to this edge in the UI.
+                    output: true
+                  - name: description
+                    type: String
+                    description: |
+                      User-provided description intended to give additional business context about the task.
+                    output: true
+            - name: nextTasksExecutionPolicy
+              type: String
+              description: |
+                The policy dictating the execution of the next set of tasks for the current task.
+              output: true
+            - name: taskExecutionStrategy
+              type: String
+              description: |
+                The policy dictating the execution strategy of this task.
+              output: true
+            - name: displayName
+              type: String
+              description: |
+                User-provided label that is attached to this TaskConfig in the UI.
+              output: true
+            - name: successPolicy
+              type: NestedObject
+              description: |
+                Determines what action to take upon successful task completion.
+              output: true
+              properties:
+                - name: finalState
+                  type: String
+                  description: |
+                    State to which the execution snapshot status will be set if the task succeeds.
+                  output: true
+            - name: jsonValidationOption
+              type: String
+              description: |
+                Overrides the JSON validation option configured in the Task implementation class.
+              output: true
+            - name: description
+              type: String
+              description: |
+                User-provided description intended to give additional business context about the task.
+              output: true
+            - name: taskTemplate
+              type: String
+              description: |
+                Used to define task-template name if task is of type task-template.
+              output: true
+            - name: errorCatcherId
+              type: String
+              description: |
+                Error catcher ID of the error catch flow which will be executed when execution error happens in the task.
+              output: true
+            - name: externalTaskType
+              type: String
+              description: |
+                External task type of the task.
+              output: true
+            - name: position
+              type: NestedObject
+              description: |
+                Informs the front-end application where to draw this task config on the UI.
+              output: true
+              properties:
+                - name: x
+                  type: Integer
+                  description: |
+                    X axis of the coordinate.
+                  output: true
+                - name: 'y'
+                  type: Integer
+                  description: |
+                    Y axis of the coordinate.
+                  output: true
+            - name: conditionalFailurePolicies
+              type: NestedObject
+              description: |
+                The list of conditional failure policies that will be applied to the task in order.
+              output: true
+              properties:
+                - name: failurePolicies
+                  type: Array
+                  description: |
+                    The list of failure policies that will be applied to the task in order.
+                  output: true
+                  item_type:
+                    type: NestedObject
+                    properties:
+                      - name: retryStrategy
+                        type: String
+                        description: |
+                          Defines what happens to the task upon failure.
+                        output: true
+                      - name: maxRetries
+                        type: Integer
+                        description: |
+                          Defines the number of times the task will be retried if failed.
+                        output: true
+                      - name: intervalTime
+                        type: Time
+                        description: |
+                          Defines the initial interval in seconds for backoff.
+                        output: true
+                      - name: condition
+                        type: String
+                        description: |
+                          The string condition that will be evaluated to determine if the task should be retried with this failure policy.
+                        output: true
+                - name: defaultFailurePolicy
+                  type: NestedObject
+                  description: |
+                    The default failure policy to be applied if no conditional failure policy matches.
+                  output: true
+                  properties:
+                    - name: retryStrategy
+                      type: String
+                      description: |
+                        Defines what happens to the task upon failure.
+                      output: true
+                    - name: maxRetries
+                      type: Integer
+                      description: |
+                        Defines the number of times the task will be retried if failed.
+                      output: true
+                    - name: intervalTime
+                      type: Time
+                      description: |
+                        Defines the initial interval in seconds for backoff.
+                      output: true
+                    - name: condition
+                      type: String
+                      description: |
+                        The string condition that will be evaluated to determine if the task should be retried with this failure policy.
+                      output: true
+        - name: mockConfig
+          type: NestedObject
+          description: |
+            Defines how to mock the given task during test execution.
+          properties:
+            - name: mockStrategy
+              type: Enum
+              description: |
+                Mock strategy defines how the particular task should be mocked during test execution.
+              enum_values:
+                - NO_MOCK_STRATEGY
+                - SPECIFIC_MOCK_STRATEGY
+                - FAILURE_MOCK_STRATEGY
+                - SKIP_MOCK_STRATEGY
+            - name: parameters
+              type: Array
+              description: |
+                List of key-value pairs for `SPECIFIC_MOCK_STRATEGY`.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: key
+                    type: String
+                    description: |
+                      Key is used to retrieve the corresponding parameter value. This should be unique for a given fired event.
+                  - name: value
+                    type: NestedObject
+                    description: |
+                      Value for the defined key. Only one field may be set within `value`.
+                    properties:
+                      - name: stringValue
+                        type: String
+                        description: |
+                          String value.
+                      - name: intValue
+                        type: String
+                        description: |
+                          Integer value, represented as a 64-bit integer string.
+                      - name: doubleValue
+                        type: Double
+                        description: |
+                          Double number value.
+                      - name: booleanValue
+                        type: Boolean
+                        description: |
+                          Boolean value.
+                      - name: jsonValue
+                        type: String
+                        description: |
+                          JSON value represented as a JSON-encoded string.
+                        state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+                        custom_flatten: templates/terraform/custom_flatten/integrations_test_case_json_string.go.tmpl
+                        validation:
+                          function: validation.StringIsJSON
+                      - name: stringArray
+                        type: NestedObject
+                        description: |
+                          String array value.
+                        properties:
+                          - name: stringValues
+                            type: Array
+                            description: |
+                              String array elements.
+                            required: true
+                            item_type:
+                              type: String
+                      - name: intArray
+                        type: NestedObject
+                        description: |
+                          Integer array value.
+                        properties:
+                          - name: intValues
+                            type: Array
+                            description: |
+                              Integer array elements, represented as 64-bit integer strings.
+                            required: true
+                            item_type:
+                              type: String
+                      - name: doubleArray
+                        type: NestedObject
+                        description: |
+                          Double number array value.
+                        properties:
+                          - name: doubleValues
+                            type: Array
+                            description: |
+                              Double number array elements.
+                            required: true
+                            item_type:
+                              type: Double
+                      - name: booleanArray
+                        type: NestedObject
+                        description: |
+                          Boolean array value.
+                        properties:
+                          - name: booleanValues
+                            type: Array
+                            description: |
+                              Boolean array elements.
+                            required: true
+                            item_type:
+                              type: Boolean
+                  - name: masked
+                    type: Boolean
+                    description: |
+                      True if this parameter should be masked in the logs.
+                      Note: When `masked` is `true`, the API redacts `value` on read; Terraform preserves the configured value in state, while imported resources reflect the redacted placeholder.
+            - name: failedExecutions
+              type: String
+              description: |
+                Number of times the given task should fail for `FAILURE_MOCK_STRATEGY`, represented as a 64-bit integer string.
+        - name: assertions
+          type: Array
+          description: |
+            List of conditions or expressions which should be evaluated to true unless there is a bug/problem in the integration.
+            These are evaluated once the task execution is completed as per the list.
+          item_type:
+            type: NestedObject
+            properties:
+              - name: assertionStrategy
+                type: Enum
+                description: |
+                  The type of assertion to perform.
+                enum_values:
+                  - ASSERT_SUCCESSFUL_EXECUTION
+                  - ASSERT_FAILED_EXECUTION
+                  - ASSERT_NO_EXECUTION
+                  - ASSERT_EQUALS
+                  - ASSERT_NOT_EQUALS
+                  - ASSERT_CONTAINS
+                  - ASSERT_CONDITION
+              - name: parameter
+                type: NestedObject
+                description: |
+                  Key-value pair for `ASSERT_EQUALS`, `ASSERT_NOT_EQUALS`, or `ASSERT_CONTAINS` to succeed.
+                properties:
+                  - name: key
+                    type: String
+                    description: |
+                      Key is used to retrieve the corresponding parameter value. This should be unique for a given fired event.
+                  - name: value
+                    type: NestedObject
+                    description: |
+                      Value for the defined key. Only one field may be set within `value`.
+                    properties:
+                      - name: stringValue
+                        type: String
+                        description: |
+                          String value.
+                      - name: intValue
+                        type: String
+                        description: |
+                          Integer value, represented as a 64-bit integer string.
+                      - name: doubleValue
+                        type: Double
+                        description: |
+                          Double number value.
+                      - name: booleanValue
+                        type: Boolean
+                        description: |
+                          Boolean value.
+                      - name: jsonValue
+                        type: String
+                        description: |
+                          JSON value represented as a JSON-encoded string.
+                        state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+                        custom_flatten: templates/terraform/custom_flatten/integrations_test_case_json_string.go.tmpl
+                        validation:
+                          function: validation.StringIsJSON
+                      - name: stringArray
+                        type: NestedObject
+                        description: |
+                          String array value.
+                        properties:
+                          - name: stringValues
+                            type: Array
+                            description: |
+                              String array elements.
+                            required: true
+                            item_type:
+                              type: String
+                      - name: intArray
+                        type: NestedObject
+                        description: |
+                          Integer array value.
+                        properties:
+                          - name: intValues
+                            type: Array
+                            description: |
+                              Integer array elements, represented as 64-bit integer strings.
+                            required: true
+                            item_type:
+                              type: String
+                      - name: doubleArray
+                        type: NestedObject
+                        description: |
+                          Double number array value.
+                        properties:
+                          - name: doubleValues
+                            type: Array
+                            description: |
+                              Double number array elements.
+                            required: true
+                            item_type:
+                              type: Double
+                      - name: booleanArray
+                        type: NestedObject
+                        description: |
+                          Boolean array value.
+                        properties:
+                          - name: booleanValues
+                            type: Array
+                            description: |
+                              Boolean array elements.
+                            required: true
+                            item_type:
+                              type: Boolean
+                  - name: masked
+                    type: Boolean
+                    description: |
+                      True if this parameter should be masked in the logs.
+                      Note: When `masked` is `true`, the API redacts `value` on read; Terraform preserves the configured value in state, while imported resources reflect the redacted placeholder.
+              - name: condition
+                type: String
+                description: |
+                  Standard filter expression for `ASSERT_CONDITION` to succeed.
+              - name: retryCount
+                type: Integer
+                description: |
+                  Number of times the given task should be retried in case of `ASSERT_FAILED_EXECUTION`.

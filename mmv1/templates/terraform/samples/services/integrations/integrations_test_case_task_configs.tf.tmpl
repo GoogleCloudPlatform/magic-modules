@@ -1,0 +1,189 @@
+resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
+  location     = "{{index $.Vars "location"}}"
+  integration  = "{{index $.Vars "integration"}}"
+  version      = "{{index $.Vars "version"}}"
+  display_name = "{{index $.ResourceIdVars "test_case_name"}}"
+  trigger_id   = "api_trigger/trigger1"
+
+  test_task_configs {
+    task_number = "1"
+    task        = "FieldMappingTask"
+
+    mock_config {
+      mock_strategy = "SPECIFIC_MOCK_STRATEGY"
+
+      parameters {
+        key    = "mock_str"
+        masked = false
+        value {
+          string_value = "mock-initial"
+        }
+      }
+      parameters {
+        key = "mock_int"
+        value {
+          int_value = "10"
+        }
+      }
+      parameters {
+        key = "mock_double"
+        value {
+          double_value = 1.25
+        }
+      }
+      parameters {
+        key = "mock_bool"
+        value {
+          boolean_value = true
+        }
+      }
+      parameters {
+        key = "mock_json"
+        value {
+          json_value = jsonencode({ m = 1 })
+        }
+      }
+      parameters {
+        key = "mock_str_arr"
+        value {
+          string_array {
+            string_values = ["x", "y"]
+          }
+        }
+      }
+      parameters {
+        key = "mock_int_arr"
+        value {
+          int_array {
+            int_values = ["10", "20"]
+          }
+        }
+      }
+      parameters {
+        key = "mock_double_arr"
+        value {
+          double_array {
+            double_values = [0.5, 1.5]
+          }
+        }
+      }
+      parameters {
+        key = "mock_bool_arr"
+        value {
+          boolean_array {
+            boolean_values = [true]
+          }
+        }
+      }
+    }
+
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key    = "assert_str"
+        masked = false
+        value {
+          string_value = "expected"
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_int"
+        value {
+          int_value = "100"
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_CONTAINS"
+      parameter {
+        key = "assert_double"
+        value {
+          double_value = 2.5
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key = "assert_bool"
+        value {
+          boolean_value = true
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key = "assert_json"
+        value {
+          json_value = jsonencode({ a = "b" })
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key = "assert_str_arr"
+        value {
+          string_array {
+            string_values = ["s1"]
+          }
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key = "assert_int_arr"
+        value {
+          int_array {
+            int_values = ["5"]
+          }
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key = "assert_double_arr"
+        value {
+          double_array {
+            double_values = [3.5]
+          }
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key = "assert_bool_arr"
+        value {
+          boolean_array {
+            boolean_values = [false]
+          }
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_CONDITION"
+      condition          = "$str_param$ = \"initial\""
+    }
+    assertions {
+      assertion_strategy = "ASSERT_FAILED_EXECUTION"
+      retry_count        = 2
+    }
+  }
+
+  test_task_configs {
+    task_number = "2"
+    task        = "SuspensionTask"
+
+    mock_config {
+      mock_strategy     = "FAILURE_MOCK_STRATEGY"
+      failed_executions = "2"
+    }
+  }
+}

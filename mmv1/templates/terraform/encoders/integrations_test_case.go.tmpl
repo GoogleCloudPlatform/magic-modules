@@ -14,7 +14,7 @@
 rawCfg := unmarkIntegrationsTestCaseCtyValue(d.GetRawConfig())
 hasRawCfg := !rawCfg.IsNull() && rawCfg.IsKnown() && rawCfg.Type().IsObjectType()
 
-// Disambiguate explicit zero-value oneof fields (boolean_value = false,
+// 1. Disambiguate explicit zero-value oneof fields (boolean_value = false,
 // double_value = 0, string_value = "") in testInputParameters[].defaultValue.
 if inputParams, ok := obj["testInputParameters"].([]interface{}); ok {
 	rawInputParams := integrationsTestCaseRawListElems(rawCfg, "test_input_parameters")
@@ -37,6 +37,68 @@ if inputParams, ok := obj["testInputParameters"].([]interface{}); ok {
 		}
 		if zv != nil {
 			ip["defaultValue"] = zv
+		}
+	}
+}
+
+// 2. Disambiguate explicit zero-value oneof fields in
+// testTaskConfigs[].mockConfig.parameters[].value and
+// testTaskConfigs[].assertions[].parameter.value.
+if taskConfigs, ok := obj["testTaskConfigs"].([]interface{}); ok {
+	rawTaskConfigs := integrationsTestCaseRawListElems(rawCfg, "test_task_configs")
+	for i, tcRaw := range taskConfigs {
+		tc, ok := tcRaw.(map[string]interface{})
+		if !ok || i >= len(rawTaskConfigs) {
+			continue
+		}
+		rawTC := rawTaskConfigs[i]
+
+		if mc, ok := tc["mockConfig"].(map[string]interface{}); ok {
+			if params, ok := mc["parameters"].([]interface{}); ok {
+				rawMCs := integrationsTestCaseRawListElems(rawTC, "mock_config")
+				if len(rawMCs) > 0 {
+					rawParams := integrationsTestCaseRawListElems(rawMCs[0], "parameters")
+					for j, pRaw := range params {
+						pm, ok := pRaw.(map[string]interface{})
+						if !ok || pm["value"] != nil || j >= len(rawParams) {
+							continue
+						}
+						rp := unmarkIntegrationsTestCaseCtyValue(rawParams[j])
+						if !rp.IsNull() && rp.IsKnown() && rp.Type().IsObjectType() && rp.Type().HasAttribute("value") {
+							if zv := extractIntegrationsTestCaseZeroValueType(rp.GetAttr("value")); zv != nil {
+								pm["value"] = zv
+							}
+						}
+					}
+				}
+			}
+		}
+
+		if assertions, ok := tc["assertions"].([]interface{}); ok {
+			rawAssertions := integrationsTestCaseRawListElems(rawTC, "assertions")
+			for j, aRaw := range assertions {
+				am, ok := aRaw.(map[string]interface{})
+				if !ok || j >= len(rawAssertions) {
+					continue
+				}
+				pm, hasPM := am["parameter"].(map[string]interface{})
+				if hasPM && pm["value"] != nil {
+					continue
+				}
+				rawParams := integrationsTestCaseRawListElems(rawAssertions[j], "parameter")
+				if len(rawParams) > 0 {
+					rp := unmarkIntegrationsTestCaseCtyValue(rawParams[0])
+					if !rp.IsNull() && rp.IsKnown() && rp.Type().IsObjectType() && rp.Type().HasAttribute("value") {
+						if zv := extractIntegrationsTestCaseZeroValueType(rp.GetAttr("value")); zv != nil {
+							if !hasPM {
+								pm = make(map[string]interface{})
+								am["parameter"] = pm
+							}
+							pm["value"] = zv
+						}
+					}
+				}
+			}
 		}
 	}
 }
