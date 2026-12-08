@@ -1,0 +1,100 @@
+resource "google_apihub_attribute" "enum_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "enum_attr_id"}}"
+  display_name = "Spec Enum Attribute"
+  scope        = "SPEC"
+  data_type    = "ENUM"
+
+  allowed_values {
+    id           = "val-1"
+    display_name = "Value 1"
+  }
+
+  allowed_values {
+    id           = "val-2"
+    display_name = "Value 2"
+  }
+}
+
+resource "google_apihub_attribute" "string_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "string_attr_id"}}"
+  display_name = "Spec String Attribute"
+  scope        = "SPEC"
+  data_type    = "STRING"
+
+  depends_on = [google_apihub_attribute.enum_attr]
+}
+
+resource "google_apihub_attribute" "json_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "json_attr_id"}}"
+  display_name = "Spec JSON Attribute"
+  scope        = "SPEC"
+  data_type    = "JSON"
+
+  depends_on = [google_apihub_attribute.string_attr]
+}
+
+resource "google_apihub_attribute" "uri_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "uri_attr_id"}}"
+  display_name = "Spec URI Attribute"
+  scope        = "SPEC"
+  data_type    = "URI"
+
+  depends_on = [google_apihub_attribute.json_attr]
+}
+
+resource "google_apihub_spec" "{{$.PrimaryResourceId}}" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  api          = "{{index $.Vars "api"}}"
+  version      = "{{index $.Vars "version"}}"
+  spec_id      = "{{index $.ResourceIdVars "spec_id"}}"
+  display_name = "Example Full OpenAPI Spec"
+  parsing_mode = "STRICT"
+
+  spec_type {
+    enum_values {
+      values {
+        id = "openapi"
+      }
+    }
+  }
+
+  contents {
+    mime_type = "application/json"
+    contents = base64encode(jsonencode({
+      openapi = "3.0.0"
+      info = {
+        title   = "Example Full API"
+        version = "1.0.0"
+      }
+      paths = {}
+    }))
+  }
+
+  lint_response {
+    source      = "spectral-v2"
+    linter      = "SPECTRAL"
+    state       = "LINT_STATE_ERROR"
+    create_time = "2026-02-01T00:00:00Z"
+  }
+
+  attributes {
+    attribute = google_apihub_attribute.string_attr.name
+    string_values {
+      values = ["updated-string"]
+    }
+  }
+
+  deployments = [
+    "{{index $.Vars "deployment_1"}}",
+    "{{index $.Vars "deployment_2"}}",
+  ]
+}
