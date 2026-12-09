@@ -115,7 +115,7 @@ The following arguments are supported in the `config` block:
     * A partial URI: `global/urlMaps/{name}` or `projects/{project}/global/urlMaps/{name}`.
     * A self link, such as the value of `google_compute_url_map.static.self_link`.
   
-  Only the project and name are used: the host adn API version od a self link are ignored, and the request goes
+  Only the project and name are used: the host and API version of a self link are ignored, and the request goes
   to the provider's Compute Endpoint. Regional URL maps are not supported.
   
 * `path` - (Required) The path to invalidate. The path must start with `/` and must not contain `?` or `#`,
@@ -141,7 +141,7 @@ The following arguments are supported in the `config` block:
 ## Endpoints
 
 The action sends its request to the Compute endpoint the provider is configured with, including `compute_custom_endpoint`.
-URL maps are global resources, so that endpoint must serve global resources. Regional endpoints such as `https://compute.africa-south1.rep.googleapis.com/compute/v1/` reject the request with `Request in scope GLOBAL sent to api endpoint in REGION`.
+URL maps are global resources, so that endpoint must serve global resources. Regional endpoints such as `https://compute.africa-south1.rep.googleapis.com/compute/v1/` reject the request with an error that the request scope GLOBAL does not match the endpoint scope (REGION).
 
 If your provider uses a regional endpoint, invoke this action through a provider alias that uses the default Compute endpoint:
 
