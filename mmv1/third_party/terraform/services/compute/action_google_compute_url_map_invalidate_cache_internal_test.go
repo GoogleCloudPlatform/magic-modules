@@ -2,6 +2,8 @@ package compute
 
 import (
 	"testing"
+
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
 func TestParseComputeUrlMapRef(t *testing.T) {
@@ -54,6 +56,16 @@ func TestParseComputeUrlMapRef(t *testing.T) {
 		"trailing path segments": {
 			urlMap:  "projects/p/global/urlMaps/my-map/extra",
 			wantErr: true,
+		},
+		"self link with a non-default host": {
+			urlMap:      "https://compute-myendpoint.p.googleapis.com/compute/v1/projects/p/regions/us-central1/urlMaps/my-map",
+			wantProject: "p",
+			wantName:    "my-map",
+		},
+		"self link with compute.googleapis.com host and beta version": {
+			urlMap:      "https://compute.googleapis.com/compute/beta/projects/p/global/urlMaps/my-map",
+			wantProject: "p",
+			wantName:    "my-map",
 		},
 	}
 
@@ -110,6 +122,41 @@ func TestValidateComputeUrlMapInvalidationPath(t *testing.T) {
 			}
 			if !tc.wantErr && err != nil {
 				t.Fatalf("unexpected error for %q: %s", tc.path, err)
+			}
+		})
+	}
+}
+
+func TestComputeUrlMapInvalidateCacheURL(t *testing.T) {
+	t.Parallel()
+
+	ref := &computeUrlMapRef{Project: "p", Name: "my-map"}
+	const suffix = "projects/p/global/urlMaps/my-map/invalidateCache"
+
+	cases := map[string]struct {
+		customEndpoint string
+		want           string
+	}{
+		"default endpoint": {
+			want: Product.BaseUrl + suffix,
+		},
+		"custom endpoint": {
+			customEndpoint: "https://compute-myendpoint.p.googleapis.com/compute/v1/",
+			want:           "https://compute-myendpoint.p.googleapis.com/compute/v1/" + suffix,
+		},
+	}
+
+	for name, tc := range cases {
+		tc := tc
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			config := &transport_tpg.Config{CustomEndpoints: map[string]string{}}
+			if tc.customEndpoint != "" {
+				config.CustomEndpoints[Product.CustomEndpointField] = tc.customEndpoint
+			}
+			if got := computeUrlMapInvalidateCacheURL(config, ref); got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
 			}
 		})
 	}

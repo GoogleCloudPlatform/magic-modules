@@ -36,13 +36,13 @@ func TestAccGoogleComputeUrlMapInvalidateCacheAction_basic(t *testing.T) {
 		CheckDestroy: testAccCheckComputeUrlMapDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccGoogleComputeUrlMapInvalidateCacheAction_basic(context, "first"),
+				Config: testAccGoogleComputeUrlMapInvalidateCacheAction_basic(context, "first", "google_compute_url_map.test.id"),
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckComputeUrlMapInvalidateCacheCount(t, "google_compute_url_map.test", 1),
 				),
 			},
 			{
-				Config: testAccGoogleComputeUrlMapInvalidateCacheAction_basic(context, "second"),
+				Config: testAccGoogleComputeUrlMapInvalidateCacheAction_basic(context, "second", "google_compute_url_map.test.self_link"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_compute_url_map.test", plancheck.ResourceActionNoop),
@@ -140,8 +140,10 @@ func testAccCheckComputeUrlMapInvalidateCacheCount(t *testing.T, n string, want 
 	}
 }
 
-func testAccGoogleComputeUrlMapInvalidateCacheAction_basic(context map[string]interface{}, trigger string) string {
+func testAccGoogleComputeUrlMapInvalidateCacheAction_basic(context map[string]interface{}, trigger, urlMapRef string) string {
 	context["trigger"] = trigger
+	context["url_map_ref"] = urlMapRef
+
 	return acctest.Nprintf(`
 resource "google_storage_bucket" "test" {
   name     = "tf-test-cdn-%{random_suffix}"
@@ -163,7 +165,7 @@ resource "google_compute_url_map" "test" {
 
 action "google_compute_url_map_invalidate_cache" "test" {
 	config {
-		url_map = google_compute_url_map.test.id
+		url_map = %{url_map_ref}
 		path = "/*"
 		timeout = "10m"
 	}

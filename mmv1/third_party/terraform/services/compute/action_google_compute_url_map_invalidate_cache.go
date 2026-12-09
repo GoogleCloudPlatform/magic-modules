@@ -243,7 +243,7 @@ func (a *computeUrlMapInvalidateCacheAction) Invoke(ctx context.Context, req act
 	}
 
 	urlMapID := fmt.Sprintf("projects/%s/global/urlMaps/%s", ref.Project, ref.Name)
-	invalidateURL := fmt.Sprintf("%sprojects/%s/global/urlMaps/%s/invalidateCache", transport_tpg.BaseUrl(Product, a.config), ref.Project, ref.Name)
+	invalidateURL := computeUrlMapInvalidateCacheURL(a.config, ref)
 
 	// SendRequest and ComputeOperationWaitTime take per-call timeouts rather than a request context, so the
 	// overall budget is carried as a deadline on ctx and each call receives the time remaining until it.
@@ -306,7 +306,7 @@ type computeUrlMapRef struct {
 //   - projects/{project}/global/urlMaps/{name}
 //   - https://{endpoint}/compute/{version}/projects/{project}/global/urlMaps/{name}
 //
-// Regional URL maps (projects/{project}/regions/{region}/urlMaps/{name}) are rejected.
+// Regional URL maps (projects/{project}/regions/{region}/urlMaps/{name}) are rejected
 func parseComputeUrlMapRef(urlMap, project string) (*computeUrlMapRef, error) {
 	ref := &computeUrlMapRef{}
 
@@ -347,4 +347,11 @@ func validateComputeUrlMapInvalidationPath(p string) error {
 		return fmt.Errorf("path %q may contain \"*\" only as a final character", p)
 	}
 	return nil
+}
+
+// computeUrlMapInvalidateCacheURL builds the invalidateCache request URL. BaseUrl honours compute_custom_endpoint
+// and universe_domain, so the request goes to whichever Compute endpoint the provider is configured with. Only the
+// project and name are taken from url_map; the host and API version in a self link are not used.
+func computeUrlMapInvalidateCacheURL(config *transport_tpg.Config, ref *computeUrlMapRef) string {
+	return fmt.Sprintf("%sprojects/%s/global/urlMaps/%s/invalidateCache", transport_tpg.BaseUrl(Product, config), ref.Project, ref.Name)
 }
