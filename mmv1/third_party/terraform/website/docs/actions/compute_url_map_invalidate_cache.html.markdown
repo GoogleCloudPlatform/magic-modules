@@ -14,6 +14,8 @@ to complete.
 Invalidation does not change the URL map or its backends, so this action does not cause drift. Invalidating
 the same content more than once is harmless, so a failed invocation can be retried.
 
+~> **Warning:** Cloud CDN rate-limits cache invalidations, and every invalidated object is refetched from the origin on its next request.Broad paths such as `/*` can cause a spike in origin traffic, so scope `path`, `host` or `cache_tags` as narrowly as you can.
+
 Actions require Terraform 1.14 or later. For an overview of how actions work in the Terraform 
 Provider for Google Cloud, see
 [Use actions with Terraform Provider for Google Cloud](https://registry.terraform.io/providers/hashicorp/google/latest/docs/guides/using_actions).
@@ -113,7 +115,8 @@ The following arguments are supported in the `config` block:
     * A partial URI: `global/urlMaps/{name}` or `projects/{project}/global/urlMaps/{name}`.
     * A self link, such as the value of `google_compute_url_map.static.self_link`.
   
-  Regional URL maps are not supported.
+  Only the project and name are used: the host adn API version od a self link are ignored, and the request goes
+  to the provider's Compute Endpoint. Regional URL maps are not supported.
   
 * `path` - (Required) The path to invalidate. The path must start with `/` and must not contain `?` or `#`,
  because query strings and fragments are not matched. A `*` is allowed only as the final character and
@@ -134,6 +137,28 @@ The following arguments are supported in the `config` block:
 
 * `timeout` - (Optional) The maximum time to wait for the invalidation operation to complete, as a duration
  string such as `"5m"`. The value must be between `"1s"` and `"1h"`. Defaults to `"20m"`.
+
+## Endpoints
+
+The action sends its request to the Compute endpoint the provider is configured with, including `compute_custom_endpoint`.
+URL maps are global resources, so that endpoint must serve global resources. Regional endpoints such as `https://compute.africa-south1.rep.googleapis.com/compute/v1/` reject the request with `Request in scope GLOBAL sent to api endpoint in REGION`.
+
+If your provider uses a regional endpoint, invoke this action through a provider alias that uses the default Compute endpoint:
+
+```hcl
+provider "google" {
+  alias = "global"
+}
+
+action "google_compute_url_map_invalidate_cache" "purge" {
+  provider = google.global
+
+  config {
+    url_map = google_compute_url_map.default.id
+    path    =  "/*"
+  }
+}
+```
 
 ## Behavior
 
