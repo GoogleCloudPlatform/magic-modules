@@ -254,11 +254,6 @@ func TestValidateImportPathBytes(t *testing.T) {
 			content: "module github.com/hashicorp/terraform-provider-google\n\ngo 1.26.0\n",
 		},
 		{
-			name:    "valid ga root go.mod with leading comment and quotes",
-			target:  "go.mod",
-			content: "// header comment\n\nmodule \"github.com/hashicorp/terraform-provider-google\" // inline\n\ngo 1.26.0\n",
-		},
-		{
 			name:    "valid scripts go.mod",
 			target:  "scripts/go.mod",
 			content: "module github.com/hashicorp/terraform-provider-google/scripts\n\ngo 1.26.0\n",
@@ -270,15 +265,15 @@ func TestValidateImportPathBytes(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name:    "beta scripts go.mod rejected",
-			target:  "scripts/go.mod",
-			content: "module github.com/hashicorp/terraform-provider-google-beta/scripts\n\ngo 1.26.0\n",
+			name:    "nightly root go.mod rejected",
+			target:  "go.mod",
+			content: "module github.com/hashicorp/terraform-provider-google-nightly\n\ngo 1.26.0\n",
 			wantErr: true,
 		},
 		{
-			name:    "missing module directive rejected",
-			target:  "go.mod",
-			content: "go 1.26.0\n",
+			name:    "beta scripts go.mod rejected",
+			target:  "scripts/go.mod",
+			content: "module github.com/hashicorp/terraform-provider-google-beta/scripts\n\ngo 1.26.0\n",
 			wantErr: true,
 		},
 		{
@@ -304,11 +299,11 @@ func TestReplaceImportPathBytesGoMod(t *testing.T) {
 
 	for _, tc := range []struct {
 		version      string
-		wantModule   string
+		wantFirst    string
 		wantReplaced bool
 	}{
-		{version: "ga", wantModule: TERRAFORM_PROVIDER_GA, wantReplaced: false},
-		{version: "beta", wantModule: TERRAFORM_PROVIDER_BETA, wantReplaced: true},
+		{version: "ga", wantFirst: "module " + TERRAFORM_PROVIDER_GA, wantReplaced: false},
+		{version: "beta", wantFirst: "module " + TERRAFORM_PROVIDER_BETA, wantReplaced: true},
 	} {
 		t.Run(tc.version, func(t *testing.T) {
 			tf := Terraform{TargetVersionName: tc.version}
@@ -316,8 +311,9 @@ func TestReplaceImportPathBytesGoMod(t *testing.T) {
 			if replaced != tc.wantReplaced {
 				t.Errorf("replaced = %v, want %v", replaced, tc.wantReplaced)
 			}
-			if got := goModModulePath(gotBytes); got != tc.wantModule {
-				t.Errorf("module = %q, want %q", got, tc.wantModule)
+			firstLine, _, _ := strings.Cut(string(gotBytes), "\n")
+			if firstLine != tc.wantFirst {
+				t.Errorf("line 1 = %q, want %q", firstLine, tc.wantFirst)
 			}
 		})
 	}

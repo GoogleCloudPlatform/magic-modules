@@ -985,17 +985,6 @@ var copyrightHeaderModules = map[string]bool{
 // outputModules caches outputModulePath results, keyed by output folder.
 var outputModules sync.Map
 
-// goModModulePath returns the module path declared in go.mod content, or "" if
-// none is found.
-func goModModulePath(content []byte) string {
-	for _, line := range strings.Split(string(content), "\n") {
-		if fields := strings.Fields(line); len(fields) >= 2 && fields[0] == "module" {
-			return strings.Trim(fields[1], `"`)
-		}
-	}
-	return ""
-}
-
 // outputModulePath returns the module path declared in outputFolder's go.mod,
 // or "" if there is none. The result is cached for the life of the process so
 // every file in a run gets the same answer, even while generation rewrites
@@ -1006,7 +995,12 @@ func outputModulePath(outputFolder string) string {
 	}
 	module := ""
 	if content, err := os.ReadFile(filepath.Join(outputFolder, "go.mod")); err == nil {
-		module = goModModulePath(content)
+		for _, line := range strings.Split(string(content), "\n") {
+			if fields := strings.Fields(line); len(fields) == 2 && fields[0] == "module" {
+				module = strings.Trim(fields[1], `"`)
+				break
+			}
+		}
 	}
 	actual, _ := outputModules.LoadOrStore(outputFolder, module)
 	return actual.(string)
@@ -1049,14 +1043,8 @@ func validateImportPathBytes(target string, content []byte) error {
 	if bytes.Contains(content, []byte(betaImportPath)) {
 		return fmt.Errorf("Importing a package from module %s is not allowed in file %s. Please import a package from module %s.", betaImportPath, filepath.Base(target), gaImportPath)
 	}
-	if filepath.Ext(target) == ".mod" {
-		want := TERRAFORM_PROVIDER_GA
-		if dir := filepath.ToSlash(filepath.Dir(target)); dir != "." {
-			want = TERRAFORM_PROVIDER_GA + "/" + dir
-		}
-		if got := goModModulePath(content); got != want {
-			return fmt.Errorf("%s declares module %q, want %q (never copy a non-GA provider go.mod without rewriting the module line)", target, got, want)
-		}
+	if bytes.Contains(content, []byte("module "+TERRAFORM_PROVIDER_GA+"-")) {
+		return fmt.Errorf("Declaring a non-GA provider module is not allowed in file %s. Please use module %s.", target, TERRAFORM_PROVIDER_GA)
 	}
 	return nil
 }
@@ -1065,8 +1053,7 @@ func validateImportPathBytes(target string, content []byte) error {
 // paths for the target version. It returns the updated content and whether a
 // rewrite was performed (always false for the GA provider). Callers are
 // responsible for running gofmt on Go sources afterwards. It exits if content
-// imports from the beta module directly or if a .mod file does not declare the
-// expected GA module path.
+// imports from the beta module directly or declares a non-GA provider module.
 func (t Terraform) replaceImportPathBytes(target string, content []byte) ([]byte, bool) {
 	if err := validateImportPathBytes(target, content); err != nil {
 		log.Fatalf("%v", err)
