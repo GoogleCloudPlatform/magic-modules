@@ -668,6 +668,12 @@ func (t Terraform) copyFile(outputFolder, target, source string, generateCode bo
 	ext := filepath.Ext(target)
 	needsFormat := false
 
+	if filepath.Base(target) == "go.mod" {
+		if err := validateGoModModulePath(target, source, sourceByte); err != nil {
+			log.Fatalf("%v", err)
+		}
+	}
+
 	// Replace import path based on version (beta/alpha)
 	if ext == ".go" || (ext == ".mod" && generateCode) {
 		var replaced bool
@@ -985,6 +991,30 @@ var copyrightHeaderModules = map[string]bool{
 // outputModules caches outputModulePath results, keyed by output folder.
 var outputModules sync.Map
 
+// goModModulePath returns the module path declared in go.mod content, or "" if
+// none is found.
+func goModModulePath(content []byte) string {
+	for _, line := range strings.Split(string(content), "\n") {
+		if fields := strings.Fields(line); len(fields) >= 2 && fields[0] == "module" {
+			return strings.Trim(fields[1], `"`)
+		}
+	}
+	return ""
+}
+
+// validateGoModModulePath checks that a source provider go.mod declares the
+// expected GA module path before version-specific path rewriting runs.
+func validateGoModModulePath(target, source string, content []byte) error {
+	want := TERRAFORM_PROVIDER_GA
+	if dir := filepath.ToSlash(filepath.Dir(target)); dir != "." {
+		want = TERRAFORM_PROVIDER_GA + "/" + dir
+	}
+	if got := goModModulePath(content); got != want {
+		return fmt.Errorf("%s declares module %q, want %q (never copy a non-GA provider go.mod without rewriting the module line)", source, got, want)
+	}
+	return nil
+}
+
 // outputModulePath returns the module path declared in outputFolder's go.mod,
 // or "" if there is none. The result is cached for the life of the process so
 // every file in a run gets the same answer, even while generation rewrites
@@ -995,12 +1025,7 @@ func outputModulePath(outputFolder string) string {
 	}
 	module := ""
 	if content, err := os.ReadFile(filepath.Join(outputFolder, "go.mod")); err == nil {
-		for _, line := range strings.Split(string(content), "\n") {
-			if fields := strings.Fields(line); len(fields) == 2 && fields[0] == "module" {
-				module = strings.Trim(fields[1], `"`)
-				break
-			}
-		}
+		module = goModModulePath(content)
 	}
 	actual, _ := outputModules.LoadOrStore(outputFolder, module)
 	return actual.(string)

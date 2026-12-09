@@ -240,3 +240,107 @@ func TestTerraformOiCS_GatesOnShouldGenerateDoc(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateGoModModulePath(t *testing.T) {
+	cases := []struct {
+		name    string
+		target  string
+		content string
+		wantErr bool
+	}{
+		{
+			name:    "valid ga root go.mod",
+			target:  "go.mod",
+			content: "module github.com/hashicorp/terraform-provider-google\n\ngo 1.26.0\n",
+		},
+		{
+			name:    "valid ga root go.mod with leading comment and quotes",
+			target:  "go.mod",
+			content: "// header comment\n\nmodule \"github.com/hashicorp/terraform-provider-google\" // inline\n\ngo 1.26.0\n",
+		},
+		{
+			name:    "valid scripts go.mod",
+			target:  "scripts/go.mod",
+			content: "module github.com/hashicorp/terraform-provider-google/scripts\n\ngo 1.26.0\n",
+		},
+		{
+			name:    "beta root go.mod rejected",
+			target:  "go.mod",
+			content: "module github.com/hashicorp/terraform-provider-google-beta\n\ngo 1.26.0\n",
+			wantErr: true,
+		},
+		{
+			name:    "beta scripts go.mod rejected",
+			target:  "scripts/go.mod",
+			content: "module github.com/hashicorp/terraform-provider-google-beta/scripts\n\ngo 1.26.0\n",
+			wantErr: true,
+		},
+		{
+			name:    "missing module directive rejected",
+			target:  "go.mod",
+			content: "go 1.26.0\n",
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateGoModModulePath(tc.target, "third_party/terraform/"+tc.target, []byte(tc.content))
+			if (err != nil) != tc.wantErr {
+				t.Errorf("validateGoModModulePath(%q) err = %v, wantErr %v", tc.target, err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestThirdPartyGoModModulePath(t *testing.T) {
+	for _, target := range []string{"go.mod", "scripts/go.mod"} {
+		t.Run(target, func(t *testing.T) {
+			goModPath := filepath.Join("..", "third_party", "terraform", target)
+			raw, err := os.ReadFile(goModPath)
+			if errors.Is(err, os.ErrNotExist) {
+				t.Skipf("%s not present", goModPath)
+			}
+			if err != nil {
+				t.Fatalf("reading %s: %v", goModPath, err)
+			}
+			if err := validateGoModModulePath(target, goModPath, raw); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestCopyFileGoModRewrite(t *testing.T) {
+	fsys := fstest.MapFS{
+		"third_party/terraform/go.mod": &fstest.MapFile{
+			Data: []byte("module github.com/hashicorp/terraform-provider-google\n\ngo 1.26.0\n"),
+		},
+	}
+
+	for _, tc := range []struct {
+		version    string
+		wantModule string
+	}{
+		{version: "ga", wantModule: TERRAFORM_PROVIDER_GA},
+		{version: "beta", wantModule: TERRAFORM_PROVIDER_BETA},
+	} {
+		t.Run(tc.version, func(t *testing.T) {
+			outDir := t.TempDir()
+			tf := Terraform{
+				TargetVersionName: tc.version,
+				StartTime:         time.Now(),
+				templateFS:        fsys,
+			}
+			tf.copyFile(outDir, "go.mod", "third_party/terraform/go.mod", true)
+
+			gotBytes, err := os.ReadFile(filepath.Join(outDir, "go.mod"))
+			if err != nil {
+				t.Fatalf("reading copied go.mod: %v", err)
+			}
+			if got := goModModulePath(gotBytes); got != tc.wantModule {
+				t.Errorf("copied go.mod module = %q, want %q", got, tc.wantModule)
+			}
+		})
+	}
+}
