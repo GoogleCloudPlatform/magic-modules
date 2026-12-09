@@ -6,25 +6,28 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
 )
 
 type diffFlags struct {
-	baseRef  string
-	repoDir  string
-	diffFile string
+	baseRef          string
+	repoDir          string
+	diffFile         string
+	includeUntracked bool
 }
 
 func (f *diffFlags) bind(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&f.baseRef, "base-ref", "", "base git ref to diff against (e.g. origin/main)")
 	cmd.Flags().StringVar(&f.repoDir, "repo-dir", "", "path to repository root (defaults to git repository root)")
 	cmd.Flags().StringVar(&f.diffFile, "diff-file", "", "optional path to a unified diff file to inspect instead of running git diff")
+	cmd.Flags().BoolVar(&f.includeUntracked, "include-untracked", false, "also inspect untracked files matching checked pathspecs")
 }
 
-// open returns a diff reader, a cleanup closer, the resolved repoDir (may be
-// empty when reading from --diff-file without --repo-dir), and any error.
+// open returns a unified diff reader, a cleanup closer, the resolved repoDir
+// (may be empty when reading from --diff-file without --repo-dir), and any error.
 func (f *diffFlags) open(contextLines int, pathspecs []string) (io.Reader, func(), string, error) {
 	noop := func() {}
 	if f.diffFile != "" {
@@ -61,7 +64,40 @@ func (f *diffFlags) open(contextLines int, pathspecs []string) (io.Reader, func(
 		return nil, noop, "", err
 	}
 
-	return bytes.NewReader(diffOutput), noop, repoDir, nil
+	if !f.includeUntracked {
+		return bytes.NewReader(diffOutput), noop, repoDir, nil
+	}
+
+	var buf bytes.Buffer
+	buf.Write(diffOutput)
+	untracked, err := listUntrackedFiles(repoDir, pathspecs)
+	if err != nil {
+		return nil, noop, "", err
+	}
+	for _, rel := range untracked {
+		raw, err := os.ReadFile(filepath.Join(repoDir, rel))
+		if err != nil {
+			continue
+		}
+		appendUntrackedFileDiff(&buf, rel, raw)
+	}
+	return &buf, noop, repoDir, nil
+}
+
+func appendUntrackedFileDiff(buf *bytes.Buffer, relPath string, content []byte) {
+	if len(content) == 0 {
+		return
+	}
+	if buf.Len() > 0 && buf.Bytes()[buf.Len()-1] != '\n' {
+		buf.WriteByte('\n')
+	}
+	lines := strings.Split(strings.TrimSuffix(string(content), "\n"), "\n")
+	fmt.Fprintf(buf, "diff --git a/%s b/%s\n--- /dev/null\n+++ b/%s\n@@ -0,0 +1,%d @@\n", relPath, relPath, relPath, len(lines))
+	for _, line := range lines {
+		buf.WriteByte('+')
+		buf.WriteString(line)
+		buf.WriteByte('\n')
+	}
 }
 
 func findRepoRoot(startDir string) (string, error) {
@@ -102,4 +138,28 @@ func runGitDiff(repoDir, baseRef string, contextLines int, pathspecs []string) (
 	}
 
 	return out, nil
+}
+
+func listUntrackedFiles(repoDir string, pathspecs []string) ([]string, error) {
+	args := []string{"ls-files", "--others", "--exclude-standard", "--"}
+	args = append(args, pathspecs...)
+
+	cmd := exec.Command("git", args...)
+	cmd.Dir = repoDir
+
+	out, err := cmd.Output()
+	if err != nil {
+		if exitErr, ok := err.(*exec.ExitError); ok {
+			return nil, fmt.Errorf("git ls-files failed: %s (stderr: %s)", exitErr, string(exitErr.Stderr))
+		}
+		return nil, fmt.Errorf("git ls-files failed: %w", err)
+	}
+
+	var files []string
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if line != "" {
+			files = append(files, line)
+		}
+	}
+	return files, nil
 }
