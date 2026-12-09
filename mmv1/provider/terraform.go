@@ -668,12 +668,6 @@ func (t Terraform) copyFile(outputFolder, target, source string, generateCode bo
 	ext := filepath.Ext(target)
 	needsFormat := false
 
-	if filepath.Base(target) == "go.mod" {
-		if err := validateGoModModulePath(target, source, sourceByte); err != nil {
-			log.Fatalf("%v", err)
-		}
-	}
-
 	// Replace import path based on version (beta/alpha)
 	if ext == ".go" || (ext == ".mod" && generateCode) {
 		var replaced bool
@@ -1002,19 +996,6 @@ func goModModulePath(content []byte) string {
 	return ""
 }
 
-// validateGoModModulePath checks that a source provider go.mod declares the
-// expected GA module path before version-specific path rewriting runs.
-func validateGoModModulePath(target, source string, content []byte) error {
-	want := TERRAFORM_PROVIDER_GA
-	if dir := filepath.ToSlash(filepath.Dir(target)); dir != "." {
-		want = TERRAFORM_PROVIDER_GA + "/" + dir
-	}
-	if got := goModModulePath(content); got != want {
-		return fmt.Errorf("%s declares module %q, want %q (never copy a non-GA provider go.mod without rewriting the module line)", source, got, want)
-	}
-	return nil
-}
-
 // outputModulePath returns the module path declared in outputFolder's go.mod,
 // or "" if there is none. The result is cached for the life of the process so
 // every file in a run gets the same answer, even while generation rewrites
@@ -1059,22 +1040,43 @@ func expectedOutputFolder(outputFolder string) bool {
 	return isExpected
 }
 
-// replaceImportPathBytes rewrites GA provider import paths in content to the
-// paths for the target version. It returns the updated content and whether a
-// rewrite was performed (always false for the GA provider). Callers are
-// responsible for running gofmt on Go sources afterwards. It exits if content
-// imports from the beta module directly, which is never allowed.
-func (t Terraform) replaceImportPathBytes(target string, content []byte) ([]byte, bool) {
+// validateImportPathBytes verifies that content uses GA provider import and
+// module paths before version-specific rewriting runs.
+func validateImportPathBytes(target string, content []byte) error {
 	gaImportPath := ImportPathFromVersion("ga")
 	betaImportPath := ImportPathFromVersion("beta")
 
 	if bytes.Contains(content, []byte(betaImportPath)) {
-		log.Fatalf("Importing a package from module %s is not allowed in file %s. Please import a package from module %s.", betaImportPath, filepath.Base(target), gaImportPath)
+		return fmt.Errorf("Importing a package from module %s is not allowed in file %s. Please import a package from module %s.", betaImportPath, filepath.Base(target), gaImportPath)
+	}
+	if filepath.Ext(target) == ".mod" {
+		want := TERRAFORM_PROVIDER_GA
+		if dir := filepath.ToSlash(filepath.Dir(target)); dir != "." {
+			want = TERRAFORM_PROVIDER_GA + "/" + dir
+		}
+		if got := goModModulePath(content); got != want {
+			return fmt.Errorf("%s declares module %q, want %q (never copy a non-GA provider go.mod without rewriting the module line)", target, got, want)
+		}
+	}
+	return nil
+}
+
+// replaceImportPathBytes rewrites GA provider import paths in content to the
+// paths for the target version. It returns the updated content and whether a
+// rewrite was performed (always false for the GA provider). Callers are
+// responsible for running gofmt on Go sources afterwards. It exits if content
+// imports from the beta module directly or if a .mod file does not declare the
+// expected GA module path.
+func (t Terraform) replaceImportPathBytes(target string, content []byte) ([]byte, bool) {
+	if err := validateImportPathBytes(target, content); err != nil {
+		log.Fatalf("%v", err)
 	}
 
 	if t.TargetVersionName == "ga" {
 		return content, false
 	}
+
+	gaImportPath := ImportPathFromVersion("ga")
 
 	// Replace the import pathes in utility files
 	var tpg, dir string

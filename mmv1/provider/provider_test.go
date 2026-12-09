@@ -241,7 +241,7 @@ func TestTerraformOiCS_GatesOnShouldGenerateDoc(t *testing.T) {
 	}
 }
 
-func TestValidateGoModModulePath(t *testing.T) {
+func TestValidateImportPathBytes(t *testing.T) {
 	cases := []struct {
 		name    string
 		target  string
@@ -281,13 +281,19 @@ func TestValidateGoModModulePath(t *testing.T) {
 			content: "go 1.26.0\n",
 			wantErr: true,
 		},
+		{
+			name:    "beta go import rejected",
+			target:  "google/services/compute/resource.go",
+			content: "package compute\nimport _ \"github.com/hashicorp/terraform-provider-google-beta/google-beta/tpgresource\"\n",
+			wantErr: true,
+		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateGoModModulePath(tc.target, "third_party/terraform/"+tc.target, []byte(tc.content))
+			err := validateImportPathBytes(tc.target, []byte(tc.content))
 			if (err != nil) != tc.wantErr {
-				t.Errorf("validateGoModModulePath(%q) err = %v, wantErr %v", tc.target, err, tc.wantErr)
+				t.Errorf("validateImportPathBytes(%q) err = %v, wantErr %v", tc.target, err, tc.wantErr)
 			}
 		})
 	}
@@ -304,42 +310,32 @@ func TestThirdPartyGoModModulePath(t *testing.T) {
 			if err != nil {
 				t.Fatalf("reading %s: %v", goModPath, err)
 			}
-			if err := validateGoModModulePath(target, goModPath, raw); err != nil {
+			if err := validateImportPathBytes(target, raw); err != nil {
 				t.Error(err)
 			}
 		})
 	}
 }
 
-func TestCopyFileGoModRewrite(t *testing.T) {
-	fsys := fstest.MapFS{
-		"third_party/terraform/go.mod": &fstest.MapFile{
-			Data: []byte("module github.com/hashicorp/terraform-provider-google\n\ngo 1.26.0\n"),
-		},
-	}
+func TestReplaceImportPathBytesGoMod(t *testing.T) {
+	src := []byte("module github.com/hashicorp/terraform-provider-google\n\ngo 1.26.0\n")
 
 	for _, tc := range []struct {
-		version    string
-		wantModule string
+		version      string
+		wantModule   string
+		wantReplaced bool
 	}{
-		{version: "ga", wantModule: TERRAFORM_PROVIDER_GA},
-		{version: "beta", wantModule: TERRAFORM_PROVIDER_BETA},
+		{version: "ga", wantModule: TERRAFORM_PROVIDER_GA, wantReplaced: false},
+		{version: "beta", wantModule: TERRAFORM_PROVIDER_BETA, wantReplaced: true},
 	} {
 		t.Run(tc.version, func(t *testing.T) {
-			outDir := t.TempDir()
-			tf := Terraform{
-				TargetVersionName: tc.version,
-				StartTime:         time.Now(),
-				templateFS:        fsys,
-			}
-			tf.copyFile(outDir, "go.mod", "third_party/terraform/go.mod", true)
-
-			gotBytes, err := os.ReadFile(filepath.Join(outDir, "go.mod"))
-			if err != nil {
-				t.Fatalf("reading copied go.mod: %v", err)
+			tf := Terraform{TargetVersionName: tc.version}
+			gotBytes, replaced := tf.replaceImportPathBytes("go.mod", src)
+			if replaced != tc.wantReplaced {
+				t.Errorf("replaced = %v, want %v", replaced, tc.wantReplaced)
 			}
 			if got := goModModulePath(gotBytes); got != tc.wantModule {
-				t.Errorf("copied go.mod module = %q, want %q", got, tc.wantModule)
+				t.Errorf("module = %q, want %q", got, tc.wantModule)
 			}
 		})
 	}
