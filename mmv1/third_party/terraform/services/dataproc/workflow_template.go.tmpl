@@ -2992,6 +2992,7 @@ type WorkflowTemplateJobs struct {
 	SparkRJob           *WorkflowTemplateJobsSparkRJob   `json:"sparkRJob"`
 	SparkSqlJob         *WorkflowTemplateJobsSparkSqlJob `json:"sparkSqlJob"`
 	PrestoJob           *WorkflowTemplateJobsPrestoJob   `json:"prestoJob"`
+	TrinoJob            *WorkflowTemplateJobsTrinoJob    `json:"trinoJob"`
 	Labels              map[string]string                `json:"labels"`
 	Scheduling          *WorkflowTemplateJobsScheduling  `json:"scheduling"`
 	PrerequisiteStepIds []string                         `json:"prerequisiteStepIds"`
@@ -3029,6 +3030,8 @@ func (r *WorkflowTemplateJobs) UnmarshalJSON(data []byte) error {
 		r.SparkSqlJob = res.SparkSqlJob
 
 		r.PrestoJob = res.PrestoJob
+
+		r.TrinoJob = res.TrinoJob
 
 		r.Labels = res.Labels
 
@@ -4072,6 +4075,162 @@ func (r *WorkflowTemplateJobsPrestoJobLoggingConfig) String() string {
 }
 
 func (r *WorkflowTemplateJobsPrestoJobLoggingConfig) HashCode() string {
+	// Placeholder for a more complex hash method that handles ordering, etc
+	// Hash resource body for easy comparison later
+	hash := sha256.Sum256([]byte(r.String()))
+	return fmt.Sprintf("%x", hash)
+}
+
+type WorkflowTemplateJobsTrinoJob struct {
+	empty             bool                                       `json:"-"`
+	QueryFileUri      *string                                    `json:"queryFileUri"`
+	QueryList         *WorkflowTemplateJobsTrinoJobQueryList     `json:"queryList"`
+	ContinueOnFailure *bool                                      `json:"continueOnFailure"`
+	OutputFormat      *string                                    `json:"outputFormat"`
+	ClientTags        []string                                   `json:"clientTags"`
+	Properties        map[string]string                          `json:"properties"`
+	LoggingConfig     *WorkflowTemplateJobsTrinoJobLoggingConfig `json:"loggingConfig"`
+}
+
+type jsonWorkflowTemplateJobsTrinoJob WorkflowTemplateJobsTrinoJob
+
+func (r *WorkflowTemplateJobsTrinoJob) UnmarshalJSON(data []byte) error {
+	var res jsonWorkflowTemplateJobsTrinoJob
+	if err := json.Unmarshal(data, &res); err != nil {
+		return err
+	}
+
+	var m map[string]interface{}
+	json.Unmarshal(data, &m)
+
+	if len(m) == 0 {
+		*r = *EmptyWorkflowTemplateJobsTrinoJob
+	} else {
+
+		r.QueryFileUri = res.QueryFileUri
+
+		r.QueryList = res.QueryList
+
+		r.ContinueOnFailure = res.ContinueOnFailure
+
+		r.OutputFormat = res.OutputFormat
+
+		r.ClientTags = res.ClientTags
+
+		r.Properties = res.Properties
+
+		r.LoggingConfig = res.LoggingConfig
+
+	}
+	return nil
+}
+
+// This object is used to assert a desired state where this WorkflowTemplateJobsTrinoJob is
+// empty. Go lacks global const objects, but this object should be treated
+// as one. Modifying this object will have undesirable results.
+var EmptyWorkflowTemplateJobsTrinoJob *WorkflowTemplateJobsTrinoJob = &WorkflowTemplateJobsTrinoJob{empty: true}
+
+func (r *WorkflowTemplateJobsTrinoJob) Empty() bool {
+	return r.empty
+}
+
+func (r *WorkflowTemplateJobsTrinoJob) String() string {
+	return dcl.SprintResource(r)
+}
+
+func (r *WorkflowTemplateJobsTrinoJob) HashCode() string {
+	// Placeholder for a more complex hash method that handles ordering, etc
+	// Hash resource body for easy comparison later
+	hash := sha256.Sum256([]byte(r.String()))
+	return fmt.Sprintf("%x", hash)
+}
+
+type WorkflowTemplateJobsTrinoJobQueryList struct {
+	empty   bool     `json:"-"`
+	Queries []string `json:"queries"`
+}
+
+type jsonWorkflowTemplateJobsTrinoJobQueryList WorkflowTemplateJobsTrinoJobQueryList
+
+func (r *WorkflowTemplateJobsTrinoJobQueryList) UnmarshalJSON(data []byte) error {
+	var res jsonWorkflowTemplateJobsTrinoJobQueryList
+	if err := json.Unmarshal(data, &res); err != nil {
+		return err
+	}
+
+	var m map[string]interface{}
+	json.Unmarshal(data, &m)
+
+	if len(m) == 0 {
+		*r = *EmptyWorkflowTemplateJobsTrinoJobQueryList
+	} else {
+
+		r.Queries = res.Queries
+
+	}
+	return nil
+}
+
+// This object is used to assert a desired state where this WorkflowTemplateJobsTrinoJobQueryList is
+// empty. Go lacks global const objects, but this object should be treated
+// as one. Modifying this object will have undesirable results.
+var EmptyWorkflowTemplateJobsTrinoJobQueryList *WorkflowTemplateJobsTrinoJobQueryList = &WorkflowTemplateJobsTrinoJobQueryList{empty: true}
+
+func (r *WorkflowTemplateJobsTrinoJobQueryList) Empty() bool {
+	return r.empty
+}
+
+func (r *WorkflowTemplateJobsTrinoJobQueryList) String() string {
+	return dcl.SprintResource(r)
+}
+
+func (r *WorkflowTemplateJobsTrinoJobQueryList) HashCode() string {
+	// Placeholder for a more complex hash method that handles ordering, etc
+	// Hash resource body for easy comparison later
+	hash := sha256.Sum256([]byte(r.String()))
+	return fmt.Sprintf("%x", hash)
+}
+
+type WorkflowTemplateJobsTrinoJobLoggingConfig struct {
+	empty           bool              `json:"-"`
+	DriverLogLevels map[string]string `json:"driverLogLevels"`
+}
+
+type jsonWorkflowTemplateJobsTrinoJobLoggingConfig WorkflowTemplateJobsTrinoJobLoggingConfig
+
+func (r *WorkflowTemplateJobsTrinoJobLoggingConfig) UnmarshalJSON(data []byte) error {
+	var res jsonWorkflowTemplateJobsTrinoJobLoggingConfig
+	if err := json.Unmarshal(data, &res); err != nil {
+		return err
+	}
+
+	var m map[string]interface{}
+	json.Unmarshal(data, &m)
+
+	if len(m) == 0 {
+		*r = *EmptyWorkflowTemplateJobsTrinoJobLoggingConfig
+	} else {
+
+		r.DriverLogLevels = res.DriverLogLevels
+
+	}
+	return nil
+}
+
+// This object is used to assert a desired state where this WorkflowTemplateJobsTrinoJobLoggingConfig is
+// empty. Go lacks global const objects, but this object should be treated
+// as one. Modifying this object will have undesirable results.
+var EmptyWorkflowTemplateJobsTrinoJobLoggingConfig *WorkflowTemplateJobsTrinoJobLoggingConfig = &WorkflowTemplateJobsTrinoJobLoggingConfig{empty: true}
+
+func (r *WorkflowTemplateJobsTrinoJobLoggingConfig) Empty() bool {
+	return r.empty
+}
+
+func (r *WorkflowTemplateJobsTrinoJobLoggingConfig) String() string {
+	return dcl.SprintResource(r)
+}
+
+func (r *WorkflowTemplateJobsTrinoJobLoggingConfig) HashCode() string {
 	// Placeholder for a more complex hash method that handles ordering, etc
 	// Hash resource body for easy comparison later
 	hash := sha256.Sum256([]byte(r.String()))
