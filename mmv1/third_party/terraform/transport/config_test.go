@@ -23,7 +23,6 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 	"golang.org/x/oauth2"
-	googleoauth "golang.org/x/oauth2/google"
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 )
@@ -540,6 +539,45 @@ func TestConfigLoadAndValidate_externalCredentialsUniverseDomain(t *testing.T) {
 	}
 }
 
+func getTestAccessToken(t *testing.T, scopes []string, initialCredentialsOnly bool) string {
+	t.Helper()
+
+	cfg := &transport_tpg.Config{
+		Context:                   context.Background(),
+		Credentials:               envvar.GetTestCredsFromEnv(),
+		AccessToken:               envvar.GetTestAccessTokenFromEnv(),
+		ImpersonateServiceAccount: envvar.GetTestImpersonateServiceAccountFromEnv(),
+	}
+	creds, err := cfg.GetCredentials(scopes, initialCredentialsOnly)
+	if err != nil {
+		t.Fatalf("error loading test credentials: %s", err)
+	}
+	token, err := creds.TokenSource.Token()
+	if err != nil {
+		t.Fatalf("Unable to generate test access token: %s", err)
+	}
+	return token.AccessToken
+}
+
+func resolveTestImpersonateServiceAccount(t *testing.T) (target string, delegates []string, initialOnly bool) {
+	t.Helper()
+
+	explicitTarget := envvar.MultiEnvSearch([]string{"IMPERSONATE_SERVICE_ACCOUNT_ACCTEST"})
+	envTarget := envvar.GetTestImpersonateServiceAccountFromEnv()
+
+	if explicitTarget != "" {
+		if envTarget != "" && envTarget != explicitTarget {
+			delegates = []string{envTarget}
+		}
+		return explicitTarget, delegates, false
+	}
+	if envTarget != "" {
+		return envTarget, nil, true
+	}
+	t.Skip("One of IMPERSONATE_SERVICE_ACCOUNT_ACCTEST, GOOGLE_IMPERSONATE_SERVICE_ACCOUNT must be set")
+	return "", nil, false
+}
+
 func TestAccConfigLoadValidate_credentials(t *testing.T) {
 	if os.Getenv(envvar.TestEnvVar) == "" {
 		t.Skipf("Network access not allowed; use %s=1 to enable", envvar.TestEnvVar)
@@ -550,9 +588,11 @@ func TestAccConfigLoadValidate_credentials(t *testing.T) {
 	proj := envvar.GetTestProjectFromEnv()
 
 	config := &transport_tpg.Config{
-		Credentials: creds,
-		Project:     proj,
-		Region:      "us-central1",
+		Credentials:               creds,
+		AccessToken:               envvar.GetTestAccessTokenFromEnv(),
+		ImpersonateServiceAccount: envvar.GetTestImpersonateServiceAccountFromEnv(),
+		Project:                   proj,
+		Region:                    "us-central1",
 	}
 
 	err := config.LoadAndValidate(context.Background())
@@ -578,15 +618,16 @@ func TestAccConfigLoadValidate_impersonated(t *testing.T) {
 	}
 	envvar.AccTestPreCheck(t)
 
-	serviceaccount := envvar.MultiEnvSearch([]string{"IMPERSONATE_SERVICE_ACCOUNT_ACCTEST"})
+	serviceaccount, delegates, _ := resolveTestImpersonateServiceAccount(t)
 	creds := envvar.GetTestCredsFromEnv()
 	proj := envvar.GetTestProjectFromEnv()
 
 	config := &transport_tpg.Config{
-		Credentials:               creds,
-		ImpersonateServiceAccount: serviceaccount,
-		Project:                   proj,
-		Region:                    "us-central1",
+		Credentials:                        creds,
+		ImpersonateServiceAccount:          serviceaccount,
+		ImpersonateServiceAccountDelegates: delegates,
+		Project:                            proj,
+		Region:                             "us-central1",
 	}
 
 	err := config.LoadAndValidate(context.Background())
@@ -612,28 +653,18 @@ func TestAccConfigLoadValidate_accessTokenImpersonated(t *testing.T) {
 	}
 	envvar.AccTestPreCheck(t)
 
-	creds := envvar.GetTestCredsFromEnv()
 	proj := envvar.GetTestProjectFromEnv()
-	serviceaccount := envvar.MultiEnvSearch([]string{"IMPERSONATE_SERVICE_ACCOUNT_ACCTEST"})
-
-	c, err := googleoauth.CredentialsFromJSON(context.Background(), []byte(creds), transport_tpg.DefaultClientScopes...)
-	if err != nil {
-		t.Fatalf("invalid test credentials: %s", err)
-	}
-
-	token, err := c.TokenSource.Token()
-	if err != nil {
-		t.Fatalf("Unable to generate test access token: %s", err)
-	}
+	serviceaccount, _, initialOnly := resolveTestImpersonateServiceAccount(t)
+	token := getTestAccessToken(t, transport_tpg.DefaultClientScopes, initialOnly)
 
 	config := &transport_tpg.Config{
-		AccessToken:               token.AccessToken,
+		AccessToken:               token,
 		ImpersonateServiceAccount: serviceaccount,
 		Project:                   proj,
 		Region:                    "us-central1",
 	}
 
-	err = config.LoadAndValidate(context.Background())
+	err := config.LoadAndValidate(context.Background())
 	if err != nil {
 		t.Fatalf("error: %v", err)
 	}
@@ -656,26 +687,22 @@ func TestAccConfigLoadValidate_accessToken(t *testing.T) {
 	}
 	envvar.AccTestPreCheck(t)
 
-	creds := envvar.GetTestCredsFromEnv()
 	proj := envvar.GetTestProjectFromEnv()
-
-	c, err := googleoauth.CredentialsFromJSON(context.Background(), []byte(creds), testOauthScope)
-	if err != nil {
-		t.Fatalf("invalid test credentials: %s", err)
+	scopes := []string{testOauthScope}
+	if envvar.GetTestImpersonateServiceAccountFromEnv() != "" {
+		// Config.GetCredentials applies scopes to source credentials too, and
+		// IAM Credentials API requires cloud-platform on the source token.
+		scopes = transport_tpg.DefaultClientScopes
 	}
-
-	token, err := c.TokenSource.Token()
-	if err != nil {
-		t.Fatalf("Unable to generate test access token: %s", err)
-	}
+	token := getTestAccessToken(t, scopes, false)
 
 	config := &transport_tpg.Config{
-		AccessToken: token.AccessToken,
+		AccessToken: token,
 		Project:     proj,
 		Region:      "us-central1",
 	}
 
-	err = config.LoadAndValidate(context.Background())
+	err := config.LoadAndValidate(context.Background())
 	if err != nil {
 		t.Fatalf("error: %v", err)
 	}

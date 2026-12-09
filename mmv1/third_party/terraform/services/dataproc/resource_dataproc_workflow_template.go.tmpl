@@ -262,6 +262,15 @@ func DataprocWorkflowTemplateJobsSchema() *schema.Resource {
 				MaxItems:    1,
 				Elem:        DataprocWorkflowTemplateJobsSparkSqlJobSchema(),
 			},
+
+			"trino_job": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "Job is a Trino job.",
+				MaxItems:    1,
+				Elem:        DataprocWorkflowTemplateJobsTrinoJobSchema(),
+			},
 		},
 	}
 }
@@ -927,6 +936,95 @@ func DataprocWorkflowTemplateJobsSparkSqlJobQueryListSchema() *schema.Resource {
 				Required:    true,
 				ForceNew:    true,
 				Description: "Required. The queries to execute. You do not need to end a query expression with a semicolon. Multiple queries can be specified in one string by separating each with a semicolon. Here is an example of a Dataproc API snippet that uses a QueryList to specify a HiveJob: \"hiveJob\": { \"queryList\": { \"queries\": [ \"query1\", \"query2\", \"query3;query4\", ] } }",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+		},
+	}
+}
+
+func DataprocWorkflowTemplateJobsTrinoJobSchema() *schema.Resource {
+	return &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"client_tags": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "Trino client tags to attach to this query.",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+
+			"continue_on_failure": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "Whether to continue executing queries if a query fails. The default value is `false`. Setting to `true` can be useful when executing independent parallel queries.",
+			},
+
+			"logging_config": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "The runtime log config for job execution.",
+				MaxItems:    1,
+				Elem:        DataprocWorkflowTemplateJobsTrinoJobLoggingConfigSchema(),
+			},
+
+			"output_format": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "The format in which query output will be displayed. See the Trino documentation for supported output formats.",
+			},
+
+			"properties": {
+				Type:        schema.TypeMap,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "A mapping of property names to values, used to set Trino session properties. Equivalent to using the `--session` flag in the Trino CLI.",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+
+			"query_file_uri": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "The HCFS URI of the script that contains SQL queries.",
+			},
+
+			"query_list": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "A list of queries.",
+				MaxItems:    1,
+				Elem:        DataprocWorkflowTemplateJobsTrinoJobQueryListSchema(),
+			},
+		},
+	}
+}
+
+func DataprocWorkflowTemplateJobsTrinoJobLoggingConfigSchema() *schema.Resource {
+	return &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"driver_log_levels": {
+				Type:        schema.TypeMap,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "The per-package log levels for the driver. This may include \"root\" package name to configure rootLogger. Examples: 'com.google = FATAL', 'root = INFO', 'org.apache = DEBUG'.",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+		},
+	}
+}
+
+func DataprocWorkflowTemplateJobsTrinoJobQueryListSchema() *schema.Resource {
+	return &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"queries": {
+				Type:        schema.TypeList,
+				Required:    true,
+				ForceNew:    true,
+				Description: "The queries to execute. You do not need to end a query expression with a semicolon. Multiple queries can be specified in one string by separating each with a semicolon.",
 				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
 		},
@@ -3162,6 +3260,7 @@ func expandDataprocWorkflowTemplateJobs(o interface{}) *WorkflowTemplateJobs {
 		SparkJob:            expandDataprocWorkflowTemplateJobsSparkJob(obj["spark_job"]),
 		SparkRJob:           expandDataprocWorkflowTemplateJobsSparkRJob(obj["spark_r_job"]),
 		SparkSqlJob:         expandDataprocWorkflowTemplateJobsSparkSqlJob(obj["spark_sql_job"]),
+		TrinoJob:            expandDataprocWorkflowTemplateJobsTrinoJob(obj["trino_job"]),
 	}
 }
 
@@ -3196,6 +3295,7 @@ func flattenDataprocWorkflowTemplateJobs(obj *WorkflowTemplateJobs) interface{} 
 		"spark_job":             flattenDataprocWorkflowTemplateJobsSparkJob(obj.SparkJob),
 		"spark_r_job":           flattenDataprocWorkflowTemplateJobsSparkRJob(obj.SparkRJob),
 		"spark_sql_job":         flattenDataprocWorkflowTemplateJobsSparkSqlJob(obj.SparkSqlJob),
+		"trino_job":             flattenDataprocWorkflowTemplateJobsTrinoJob(obj.TrinoJob),
 	}
 
 	return transformed
@@ -3818,6 +3918,93 @@ func flattenDataprocWorkflowTemplateJobsSparkSqlJobQueryList(obj *WorkflowTempla
 
 	return []interface{}{transformed}
 
+}
+
+func expandDataprocWorkflowTemplateJobsTrinoJob(o interface{}) *WorkflowTemplateJobsTrinoJob {
+	if o == nil {
+		return EmptyWorkflowTemplateJobsTrinoJob
+	}
+	objArr := o.([]interface{})
+	if len(objArr) == 0 || objArr[0] == nil {
+		return EmptyWorkflowTemplateJobsTrinoJob
+	}
+	obj := objArr[0].(map[string]interface{})
+	return &WorkflowTemplateJobsTrinoJob{
+		ClientTags:        dcl.ExpandStringArray(obj["client_tags"]),
+		ContinueOnFailure: dcl.Bool(obj["continue_on_failure"].(bool)),
+		LoggingConfig:     expandDataprocWorkflowTemplateJobsTrinoJobLoggingConfig(obj["logging_config"]),
+		OutputFormat:      dcl.String(obj["output_format"].(string)),
+		Properties:        tpgresource.CheckStringMap(obj["properties"]),
+		QueryFileUri:      dcl.String(obj["query_file_uri"].(string)),
+		QueryList:         expandDataprocWorkflowTemplateJobsTrinoJobQueryList(obj["query_list"]),
+	}
+}
+
+func flattenDataprocWorkflowTemplateJobsTrinoJob(obj *WorkflowTemplateJobsTrinoJob) interface{} {
+	if obj == nil || obj.Empty() {
+		return nil
+	}
+	transformed := map[string]interface{}{
+		"client_tags":         obj.ClientTags,
+		"continue_on_failure": obj.ContinueOnFailure,
+		"logging_config":      flattenDataprocWorkflowTemplateJobsTrinoJobLoggingConfig(obj.LoggingConfig),
+		"output_format":       obj.OutputFormat,
+		"properties":          obj.Properties,
+		"query_file_uri":      obj.QueryFileUri,
+		"query_list":          flattenDataprocWorkflowTemplateJobsTrinoJobQueryList(obj.QueryList),
+	}
+
+	return []interface{}{transformed}
+}
+
+func expandDataprocWorkflowTemplateJobsTrinoJobLoggingConfig(o interface{}) *WorkflowTemplateJobsTrinoJobLoggingConfig {
+	if o == nil {
+		return EmptyWorkflowTemplateJobsTrinoJobLoggingConfig
+	}
+	objArr := o.([]interface{})
+	if len(objArr) == 0 || objArr[0] == nil {
+		return EmptyWorkflowTemplateJobsTrinoJobLoggingConfig
+	}
+	obj := objArr[0].(map[string]interface{})
+	return &WorkflowTemplateJobsTrinoJobLoggingConfig{
+		DriverLogLevels: tpgresource.CheckStringMap(obj["driver_log_levels"]),
+	}
+}
+
+func flattenDataprocWorkflowTemplateJobsTrinoJobLoggingConfig(obj *WorkflowTemplateJobsTrinoJobLoggingConfig) interface{} {
+	if obj == nil || obj.Empty() {
+		return nil
+	}
+	transformed := map[string]interface{}{
+		"driver_log_levels": obj.DriverLogLevels,
+	}
+
+	return []interface{}{transformed}
+}
+
+func expandDataprocWorkflowTemplateJobsTrinoJobQueryList(o interface{}) *WorkflowTemplateJobsTrinoJobQueryList {
+	if o == nil {
+		return EmptyWorkflowTemplateJobsTrinoJobQueryList
+	}
+	objArr := o.([]interface{})
+	if len(objArr) == 0 || objArr[0] == nil {
+		return EmptyWorkflowTemplateJobsTrinoJobQueryList
+	}
+	obj := objArr[0].(map[string]interface{})
+	return &WorkflowTemplateJobsTrinoJobQueryList{
+		Queries: dcl.ExpandStringArray(obj["queries"]),
+	}
+}
+
+func flattenDataprocWorkflowTemplateJobsTrinoJobQueryList(obj *WorkflowTemplateJobsTrinoJobQueryList) interface{} {
+	if obj == nil || obj.Empty() {
+		return nil
+	}
+	transformed := map[string]interface{}{
+		"queries": obj.Queries,
+	}
+
+	return []interface{}{transformed}
 }
 
 func expandDataprocWorkflowTemplatePlacement(o interface{}) *WorkflowTemplatePlacement {
