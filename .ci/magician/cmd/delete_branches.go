@@ -18,10 +18,7 @@ package cmd
 import (
 	"fmt"
 	"magician/exec"
-	"magician/github"
 	"magician/source"
-	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -38,16 +35,16 @@ var deleteBranchesCmd = &cobra.Command{
 	2. BASE_BRANCH
 
 	It also expects the following environment variables:
-	1. GITHUB_TOKEN_CLASSIC
+	1. GITHUB_TOKEN_DOWNSTREAMS (or GITHUB_TOKEN)
 	2. GOPATH`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		sha := args[0]
-		baseBranch := args[1]
 
-		githubToken, ok := os.LookupEnv("GITHUB_TOKEN_CLASSIC")
-		if !ok {
-			return fmt.Errorf("did not provide GITHUB_TOKEN_CLASSIC environment variable")
+		githubToken, ok := lookupGithubTokenOrFallback("GITHUB_TOKEN_DOWNSTREAMS")
+		githubToken = strings.TrimSpace(githubToken)
+		if !ok || githubToken == "" {
+			return fmt.Errorf("did not provide GITHUB_TOKEN_DOWNSTREAMS or GITHUB_TOKEN environment variables")
 		}
 
 		rnr, err := exec.NewRunner()
@@ -55,42 +52,28 @@ var deleteBranchesCmd = &cobra.Command{
 			return fmt.Errorf("error creating Runner: %s", err)
 		}
 
-		gh := github.NewClient(githubToken)
-		if err != nil {
-			return fmt.Errorf("error creating GitHub client: %s", err)
-		}
-
-		return execDeleteBranchesCmd(baseBranch, sha, githubToken, rnr, gh)
+		return execDeleteBranchesCmd(sha, githubToken, rnr)
 	},
 }
 
-func execDeleteBranchesCmd(baseBranch, sha, githubToken string, runner ExecRunner, gh GithubClient) error {
-	prNumber, err := fetchPRNumber(sha, baseBranch, runner, gh)
-
+func execDeleteBranchesCmd(sha, githubToken string, runner ExecRunner) error {
+	prNumber, err := fetchPRNumber(sha, runner)
 	if err != nil {
 		return err
 	}
 
-	err = deleteBranches(prNumber, githubToken, runner)
-
-	return err
+	return deleteBranches(prNumber, githubToken, runner)
 }
 
-func fetchPRNumber(sha, baseBranch string, runner ExecRunner, gh GithubClient) (string, error) {
-	message, err := gh.GetCommitMessage("GoogleCloudPlatform", "magic-modules", sha)
+func fetchPRNumber(sha string, runner ExecRunner) (string, error) {
+	message, err := runner.Run("git", []string{"show", "-s", "--format=%B", sha}, nil)
 	if err != nil {
 		return "", fmt.Errorf("error getting commit message: %s", err)
 	}
 
-	messageLines := strings.Split(message, "\n")
-
-	messageParts := strings.Split(messageLines[0], " ")
-
-	prNumber := strings.Trim(messageParts[len(messageParts)-1], "()#\n")
-
-	_, err = strconv.ParseInt(prNumber, 10, 64)
-	if err != nil {
-		return "", fmt.Errorf("error parsing PR number: %s", err)
+	prNumber := parsePRNumberFromCommitMessage(message)
+	if prNumber == "" {
+		return "", fmt.Errorf("error parsing PR number: no PR number found in commit message for %s", sha)
 	}
 
 	return prNumber, nil
