@@ -52,23 +52,34 @@ custom_code:
 samples:
   - name: pubsub_snapshot_basic
     primary_resource_id: example
-    config_path: templates/terraform/samples/services/pubsub/pubsub_snapshot_basic.tf.tmpl
-    resource_id_vars:
-      topic_name: example-topic
-      subscription_name: example-subscription
-      snapshot_name: example-snapshot
     steps:
       - name: pubsub_snapshot_basic
-        vars:
-          labels: null
+        resource_id_vars:
+          topic_name: example-topic
+          subscription_name: example-subscription
+          snapshot_name: example-snapshot
+  - name: pubsub_snapshot_full
+    primary_resource_id: example
+    steps:
       - name: pubsub_snapshot_full
-        include_step_doc: true
+        resource_id_vars:
+          topic_name: example-topic
+          subscription_name: example-subscription
+          snapshot_name: example-snapshot
         vars:
           labels: '{"env" = "test"}'
-      - name: pubsub_snapshot_update
+      - name: pubsub_snapshot_full
+        resource_id_vars:
+          topic_name: example-topic
+          subscription_name: example-subscription
+          snapshot_name: example-snapshot
         vars:
           labels: '{"env" = "prod", "team" = "pubsub"}'
-      - name: pubsub_snapshot_unset
+      - name: pubsub_snapshot_full
+        resource_id_vars:
+          topic_name: example-topic
+          subscription_name: example-subscription
+          snapshot_name: example-snapshot
         vars:
           labels: null
   - name: pubsub_snapshot_tags
