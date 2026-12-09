@@ -57,6 +57,11 @@ properties:
     description: |
       Creation timestamp in RFC3339 text format.
     output: true
+  - name: selfLinkWithId
+    type: String
+    description: |
+      Server-defined URL for this resource with the resource id.
+    output: true
   - name: name
     type: String
     required: true

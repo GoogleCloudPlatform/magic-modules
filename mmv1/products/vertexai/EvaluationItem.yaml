@@ -30,6 +30,7 @@ import_format:
   - projects/{{project}}/locations/{{region}}/evaluationItems/{{name}}
 timeouts:
   insert_minutes: 20
+  update_minutes: 20
   delete_minutes: 20
 sweeper:
   identifier_field: displayName

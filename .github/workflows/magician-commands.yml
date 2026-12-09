@@ -1,6 +1,6 @@
 name: magician-commands
 
-permissions: read-all
+permissions: {}
 
 on:
   issue_comment:
@@ -13,8 +13,6 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       pull-requests: write
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -37,6 +35,7 @@ jobs:
 
       - name: Run Magician Command Parser
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMENT_BODY: ${{ github.event.comment.body }}
           GITHUB_EVENT_COMMENT_USER_LOGIN: ${{ github.event.comment.user.login }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
