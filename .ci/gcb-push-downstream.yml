@@ -89,6 +89,7 @@ steps:
           - $COMMIT_SHA
 
     - name: 'gcr.io/graphite-docker-images/go-plus'
+      id: tpg-sync-branch
       waitFor: ["tpg-push"]
       secretEnv: ["GITHUB_TOKEN_CLASSIC"]
       entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
@@ -114,6 +115,7 @@ steps:
           - $COMMIT_SHA
 
     - name: 'gcr.io/graphite-docker-images/go-plus'
+      id: tpgb-sync-branch
       waitFor: ["tpgb-push"]
       secretEnv: ["GITHUB_TOKEN_CLASSIC"]
       entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
@@ -140,6 +142,7 @@ steps:
           - $COMMIT_SHA
 
     - name: 'gcr.io/graphite-docker-images/go-plus'
+      id: tgc-sync-branch
       waitFor: ["tgc-push"]
       secretEnv: ["GITHUB_TOKEN_CLASSIC"]
       entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
@@ -165,6 +168,7 @@ steps:
           - $COMMIT_SHA
 
     - name: 'gcr.io/graphite-docker-images/go-plus'
+      id: tf-oics-sync-branch
       waitFor: ["tf-oics-push"]
       secretEnv: ["GITHUB_TOKEN_CLASSIC"]
       entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
@@ -202,8 +206,7 @@ steps:
 
     - name: 'gcr.io/graphite-docker-images/go-plus'
       id: magician-delete-branches
-      waitFor: ["vcr-merge", "label-merged-pr"]
-      allowFailure: true
+      waitFor: ["tpg-sync-branch", "tpgb-sync-branch", "tgc-sync-branch", "tf-oics-sync-branch", "vcr-merge", "label-merged-pr"]
       entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
       secretEnv:
         - "GITHUB_TOKEN_DOWNSTREAMS"
