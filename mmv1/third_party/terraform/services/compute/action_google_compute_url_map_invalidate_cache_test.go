@@ -36,13 +36,13 @@ func TestAccGoogleComputeUrlMapInvalidateCacheAction_basic(t *testing.T) {
 		CheckDestroy: testAccCheckComputeUrlMapDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccGoogleComputeUrlMapInvalidateCacheAction_basic(context, "first", "google_compute_url_map.test.id"),
+				Config: testAccGoogleComputeUrlMapInvalidateCacheAction_basic(context, "google_compute_url_map.test.id"),
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckComputeUrlMapInvalidateCacheCount(t, "google_compute_url_map.test", 1),
 				),
 			},
 			{
-				Config: testAccGoogleComputeUrlMapInvalidateCacheAction_basic(context, "second", "google_compute_url_map.test.self_link"),
+				Config: testAccGoogleComputeUrlMapInvalidateCacheAction_basic(context, "google_compute_url_map.test.self_link"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_compute_url_map.test", plancheck.ResourceActionNoop),
@@ -140,8 +140,7 @@ func testAccCheckComputeUrlMapInvalidateCacheCount(t *testing.T, n string, want 
 	}
 }
 
-func testAccGoogleComputeUrlMapInvalidateCacheAction_basic(context map[string]interface{}, trigger, urlMapRef string) string {
-	context["trigger"] = trigger
+func testAccGoogleComputeUrlMapInvalidateCacheAction_basic(context map[string]interface{}, urlMapRef string) string {
 	context["url_map_ref"] = urlMapRef
 
 	return acctest.Nprintf(`
@@ -172,7 +171,7 @@ action "google_compute_url_map_invalidate_cache" "test" {
 }
 
 resource "terraform_data" "trigger" {
-  input = "${google_compute_url_map.test.map_id}-%{trigger}"
+  input = %{url_map_ref}
 
   lifecycle {
     action_trigger {
