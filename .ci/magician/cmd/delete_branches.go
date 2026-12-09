@@ -43,7 +43,6 @@ var deleteBranchesCmd = &cobra.Command{
 		sha := args[0]
 
 		githubToken, ok := os.LookupEnv("GITHUB_TOKEN_DOWNSTREAMS")
-		githubToken = strings.TrimSpace(githubToken)
 		if !ok || githubToken == "" {
 			return fmt.Errorf("did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable")
 		}

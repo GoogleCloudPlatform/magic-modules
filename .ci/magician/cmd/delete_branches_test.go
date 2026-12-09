@@ -114,16 +114,9 @@ func TestDeleteBranchesRunE(t *testing.T) {
 			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable",
 		},
 		{
-			name: "whitespace-only GITHUB_TOKEN_DOWNSTREAMS fails fast",
-			envVars: map[string]string{
-				"GITHUB_TOKEN_DOWNSTREAMS": "  \t\n ",
-			},
-			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable",
-		},
-		{
 			name: "GITHUB_TOKEN_DOWNSTREAMS passes token validation",
 			envVars: map[string]string{
-				"GITHUB_TOKEN_DOWNSTREAMS": "test-token\n",
+				"GITHUB_TOKEN_DOWNSTREAMS": "test-token",
 			},
 			wantErrText: "error getting commit message:",
 		},
