@@ -29,13 +29,14 @@ import_format:
   - projects/{{project}}/locations/{{location}}/privateConnections/{{private_connection_id}}
 timeouts:
   insert_minutes: 60
-  update_minutes: 20
+  update_minutes: 60
   delete_minutes: 60
 async:
   type: OpAsync
   operation:
     timeouts:
       insert_minutes: 60
+      update_minutes: 60
       delete_minutes: 60
     base_url: '{{op_id}}'
   actions: [create, delete]
