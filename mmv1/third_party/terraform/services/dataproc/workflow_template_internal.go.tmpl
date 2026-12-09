@@ -420,6 +420,11 @@ func (r *WorkflowTemplateJobs) validate() error {
 			return err
 		}
 	}
+	if !dcl.IsEmptyValueIndirect(r.TrinoJob) {
+		if err := r.TrinoJob.validate(); err != nil {
+			return err
+		}
+	}
 	if !dcl.IsEmptyValueIndirect(r.FlinkJob) {
 		if err := r.FlinkJob.validate(); err != nil {
 			return err
@@ -560,6 +565,28 @@ func (r *WorkflowTemplateJobsPrestoJobQueryList) validate() error {
 	return nil
 }
 func (r *WorkflowTemplateJobsPrestoJobLoggingConfig) validate() error {
+	return nil
+}
+func (r *WorkflowTemplateJobsTrinoJob) validate() error {
+	if !dcl.IsEmptyValueIndirect(r.QueryList) {
+		if err := r.QueryList.validate(); err != nil {
+			return err
+		}
+	}
+	if !dcl.IsEmptyValueIndirect(r.LoggingConfig) {
+		if err := r.LoggingConfig.validate(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+func (r *WorkflowTemplateJobsTrinoJobQueryList) validate() error {
+	if err := dcl.Required(r, "queries"); err != nil {
+		return err
+	}
+	return nil
+}
+func (r *WorkflowTemplateJobsTrinoJobLoggingConfig) validate() error {
 	return nil
 }
 func (r *WorkflowTemplateJobsFlinkJob) validate() error {
@@ -6400,6 +6427,7 @@ func canonicalizeWorkflowTemplateJobs(des, initial *WorkflowTemplateJobs, opts .
 	cDes.SparkRJob = canonicalizeWorkflowTemplateJobsSparkRJob(des.SparkRJob, initial.SparkRJob, opts...)
 	cDes.SparkSqlJob = canonicalizeWorkflowTemplateJobsSparkSqlJob(des.SparkSqlJob, initial.SparkSqlJob, opts...)
 	cDes.PrestoJob = canonicalizeWorkflowTemplateJobsPrestoJob(des.PrestoJob, initial.PrestoJob, opts...)
+	cDes.TrinoJob = canonicalizeWorkflowTemplateJobsTrinoJob(des.TrinoJob, initial.TrinoJob, opts...)
 	cDes.FlinkJob = canonicalizeWorkflowTemplateJobsFlinkJob(des.FlinkJob, initial.FlinkJob, opts...)
 	if dcl.IsZeroValue(des.Labels) || (dcl.IsEmptyValueIndirect(des.Labels) && dcl.IsEmptyValueIndirect(initial.Labels)) {
 		// Desired and initial values are equivalent, so set canonical desired value to initial value.
@@ -6470,6 +6498,7 @@ func canonicalizeNewWorkflowTemplateJobs(c *DclClient, des, nw *WorkflowTemplate
 	nw.SparkRJob = canonicalizeNewWorkflowTemplateJobsSparkRJob(c, des.SparkRJob, nw.SparkRJob)
 	nw.SparkSqlJob = canonicalizeNewWorkflowTemplateJobsSparkSqlJob(c, des.SparkSqlJob, nw.SparkSqlJob)
 	nw.PrestoJob = canonicalizeNewWorkflowTemplateJobsPrestoJob(c, des.PrestoJob, nw.PrestoJob)
+	nw.TrinoJob = canonicalizeNewWorkflowTemplateJobsTrinoJob(c, des.TrinoJob, nw.TrinoJob)
 	nw.FlinkJob = canonicalizeNewWorkflowTemplateJobsFlinkJob(c, des.FlinkJob, nw.FlinkJob)
 	nw.Scheduling = canonicalizeNewWorkflowTemplateJobsScheduling(c, des.Scheduling, nw.Scheduling)
 	if dcl.StringArrayCanonicalize(des.PrerequisiteStepIds, nw.PrerequisiteStepIds) {
@@ -9040,6 +9069,166 @@ func canonicalizeNewWorkflowTemplateJobsPrestoJobLoggingConfigSlice(c *DclClient
 	}
 
 	return items
+}
+
+func canonicalizeWorkflowTemplateJobsTrinoJob(des, initial *WorkflowTemplateJobsTrinoJob, opts ...dcl.ApplyOption) *WorkflowTemplateJobsTrinoJob {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+
+	if initial == nil {
+		return des
+	}
+
+	cDes := &WorkflowTemplateJobsTrinoJob{}
+
+	if dcl.StringCanonicalize(des.QueryFileUri, initial.QueryFileUri) || dcl.IsZeroValue(des.QueryFileUri) {
+		cDes.QueryFileUri = initial.QueryFileUri
+	} else {
+		cDes.QueryFileUri = des.QueryFileUri
+	}
+	cDes.QueryList = canonicalizeWorkflowTemplateJobsTrinoJobQueryList(des.QueryList, initial.QueryList, opts...)
+	if dcl.BoolCanonicalize(des.ContinueOnFailure, initial.ContinueOnFailure) || dcl.IsZeroValue(des.ContinueOnFailure) {
+		cDes.ContinueOnFailure = initial.ContinueOnFailure
+	} else {
+		cDes.ContinueOnFailure = des.ContinueOnFailure
+	}
+	if dcl.StringCanonicalize(des.OutputFormat, initial.OutputFormat) || dcl.IsZeroValue(des.OutputFormat) {
+		cDes.OutputFormat = initial.OutputFormat
+	} else {
+		cDes.OutputFormat = des.OutputFormat
+	}
+	if dcl.StringArrayCanonicalize(des.ClientTags, initial.ClientTags) {
+		cDes.ClientTags = initial.ClientTags
+	} else {
+		cDes.ClientTags = des.ClientTags
+	}
+	if dcl.IsZeroValue(des.Properties) || (dcl.IsEmptyValueIndirect(des.Properties) && dcl.IsEmptyValueIndirect(initial.Properties)) {
+		// Desired and initial values are equivalent, so set canonical desired value to initial value.
+		cDes.Properties = initial.Properties
+	} else {
+		cDes.Properties = des.Properties
+	}
+	cDes.LoggingConfig = canonicalizeWorkflowTemplateJobsTrinoJobLoggingConfig(des.LoggingConfig, initial.LoggingConfig, opts...)
+
+	return cDes
+}
+
+func canonicalizeNewWorkflowTemplateJobsTrinoJob(c *DclClient, des, nw *WorkflowTemplateJobsTrinoJob) *WorkflowTemplateJobsTrinoJob {
+	if des == nil {
+		return nw
+	}
+
+	if nw == nil {
+		if dcl.IsEmptyValueIndirect(des) {
+			c.Config.Logger.Info("Found explicitly empty value for WorkflowTemplateJobsTrinoJob while comparing non-nil desired to nil actual.  Returning desired object.")
+			return des
+		}
+		return nil
+	}
+
+	if dcl.StringCanonicalize(des.QueryFileUri, nw.QueryFileUri) {
+		nw.QueryFileUri = des.QueryFileUri
+	}
+	nw.QueryList = canonicalizeNewWorkflowTemplateJobsTrinoJobQueryList(c, des.QueryList, nw.QueryList)
+	if dcl.BoolCanonicalize(des.ContinueOnFailure, nw.ContinueOnFailure) {
+		nw.ContinueOnFailure = des.ContinueOnFailure
+	}
+	if dcl.StringCanonicalize(des.OutputFormat, nw.OutputFormat) {
+		nw.OutputFormat = des.OutputFormat
+	}
+	if dcl.StringArrayCanonicalize(des.ClientTags, nw.ClientTags) {
+		nw.ClientTags = des.ClientTags
+	}
+	nw.LoggingConfig = canonicalizeNewWorkflowTemplateJobsTrinoJobLoggingConfig(c, des.LoggingConfig, nw.LoggingConfig)
+
+	return nw
+}
+
+func canonicalizeWorkflowTemplateJobsTrinoJobQueryList(des, initial *WorkflowTemplateJobsTrinoJobQueryList, opts ...dcl.ApplyOption) *WorkflowTemplateJobsTrinoJobQueryList {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+
+	if initial == nil {
+		return des
+	}
+
+	cDes := &WorkflowTemplateJobsTrinoJobQueryList{}
+
+	if dcl.StringArrayCanonicalize(des.Queries, initial.Queries) {
+		cDes.Queries = initial.Queries
+	} else {
+		cDes.Queries = des.Queries
+	}
+
+	return cDes
+}
+
+func canonicalizeNewWorkflowTemplateJobsTrinoJobQueryList(c *DclClient, des, nw *WorkflowTemplateJobsTrinoJobQueryList) *WorkflowTemplateJobsTrinoJobQueryList {
+	if des == nil {
+		return nw
+	}
+
+	if nw == nil {
+		if dcl.IsEmptyValueIndirect(des) {
+			c.Config.Logger.Info("Found explicitly empty value for WorkflowTemplateJobsTrinoJobQueryList while comparing non-nil desired to nil actual.  Returning desired object.")
+			return des
+		}
+		return nil
+	}
+
+	if dcl.StringArrayCanonicalize(des.Queries, nw.Queries) {
+		nw.Queries = des.Queries
+	}
+
+	return nw
+}
+
+func canonicalizeWorkflowTemplateJobsTrinoJobLoggingConfig(des, initial *WorkflowTemplateJobsTrinoJobLoggingConfig, opts ...dcl.ApplyOption) *WorkflowTemplateJobsTrinoJobLoggingConfig {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+
+	if initial == nil {
+		return des
+	}
+
+	cDes := &WorkflowTemplateJobsTrinoJobLoggingConfig{}
+
+	if dcl.IsZeroValue(des.DriverLogLevels) || (dcl.IsEmptyValueIndirect(des.DriverLogLevels) && dcl.IsEmptyValueIndirect(initial.DriverLogLevels)) {
+		// Desired and initial values are equivalent, so set canonical desired value to initial value.
+		cDes.DriverLogLevels = initial.DriverLogLevels
+	} else {
+		cDes.DriverLogLevels = des.DriverLogLevels
+	}
+
+	return cDes
+}
+
+func canonicalizeNewWorkflowTemplateJobsTrinoJobLoggingConfig(c *DclClient, des, nw *WorkflowTemplateJobsTrinoJobLoggingConfig) *WorkflowTemplateJobsTrinoJobLoggingConfig {
+	if des == nil {
+		return nw
+	}
+
+	if nw == nil {
+		if dcl.IsEmptyValueIndirect(des) {
+			c.Config.Logger.Info("Found explicitly empty value for WorkflowTemplateJobsTrinoJobLoggingConfig while comparing non-nil desired to nil actual.  Returning desired object.")
+			return des
+		}
+		return nil
+	}
+
+	return nw
 }
 
 func canonicalizeWorkflowTemplateJobsFlinkJob(des, initial *WorkflowTemplateJobsFlinkJob, opts ...dcl.ApplyOption) *WorkflowTemplateJobsFlinkJob {
@@ -12452,6 +12641,13 @@ func compareWorkflowTemplateJobsNewStyle(d, a interface{}, fn dcl.FieldName) ([]
 		diffs = append(diffs, ds...)
 	}
 
+	if ds, err := dcl.Diff(desired.TrinoJob, actual.TrinoJob, dcl.DiffInfo{ObjectFunction: compareWorkflowTemplateJobsTrinoJobNewStyle, EmptyObject: EmptyWorkflowTemplateJobsTrinoJob, OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("TrinoJob")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
 	if ds, err := dcl.Diff(desired.FlinkJob, actual.FlinkJob, dcl.DiffInfo{ObjectFunction: compareWorkflowTemplateJobsFlinkJobNewStyle, EmptyObject: EmptyWorkflowTemplateJobsFlinkJob, OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("FlinkJob")); len(ds) != 0 || err != nil {
 		if err != nil {
 			return nil, err
@@ -13356,6 +13552,135 @@ func compareWorkflowTemplateJobsPrestoJobLoggingConfigNewStyle(d, a interface{},
 		actualNotPointer, ok := a.(WorkflowTemplateJobsPrestoJobLoggingConfig)
 		if !ok {
 			return nil, fmt.Errorf("obj %v is not a WorkflowTemplateJobsPrestoJobLoggingConfig", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.DriverLogLevels, actual.DriverLogLevels, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("DriverLogLevels")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+	return diffs, nil
+}
+
+func compareWorkflowTemplateJobsTrinoJobNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*WorkflowTemplateJobsTrinoJob)
+	if !ok {
+		desiredNotPointer, ok := d.(WorkflowTemplateJobsTrinoJob)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a WorkflowTemplateJobsTrinoJob or *WorkflowTemplateJobsTrinoJob", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*WorkflowTemplateJobsTrinoJob)
+	if !ok {
+		actualNotPointer, ok := a.(WorkflowTemplateJobsTrinoJob)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a WorkflowTemplateJobsTrinoJob", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.QueryFileUri, actual.QueryFileUri, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("QueryFileUri")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.QueryList, actual.QueryList, dcl.DiffInfo{ObjectFunction: compareWorkflowTemplateJobsTrinoJobQueryListNewStyle, EmptyObject: EmptyWorkflowTemplateJobsTrinoJobQueryList, OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("QueryList")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.ContinueOnFailure, actual.ContinueOnFailure, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("ContinueOnFailure")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.OutputFormat, actual.OutputFormat, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("OutputFormat")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.ClientTags, actual.ClientTags, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("ClientTags")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.Properties, actual.Properties, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("Properties")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.LoggingConfig, actual.LoggingConfig, dcl.DiffInfo{ObjectFunction: compareWorkflowTemplateJobsTrinoJobLoggingConfigNewStyle, EmptyObject: EmptyWorkflowTemplateJobsTrinoJobLoggingConfig, OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("LoggingConfig")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+	return diffs, nil
+}
+
+func compareWorkflowTemplateJobsTrinoJobQueryListNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*WorkflowTemplateJobsTrinoJobQueryList)
+	if !ok {
+		desiredNotPointer, ok := d.(WorkflowTemplateJobsTrinoJobQueryList)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a WorkflowTemplateJobsTrinoJobQueryList or *WorkflowTemplateJobsTrinoJobQueryList", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*WorkflowTemplateJobsTrinoJobQueryList)
+	if !ok {
+		actualNotPointer, ok := a.(WorkflowTemplateJobsTrinoJobQueryList)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a WorkflowTemplateJobsTrinoJobQueryList", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.Queries, actual.Queries, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("Queries")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+	return diffs, nil
+}
+
+func compareWorkflowTemplateJobsTrinoJobLoggingConfigNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*WorkflowTemplateJobsTrinoJobLoggingConfig)
+	if !ok {
+		desiredNotPointer, ok := d.(WorkflowTemplateJobsTrinoJobLoggingConfig)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a WorkflowTemplateJobsTrinoJobLoggingConfig or *WorkflowTemplateJobsTrinoJobLoggingConfig", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*WorkflowTemplateJobsTrinoJobLoggingConfig)
+	if !ok {
+		actualNotPointer, ok := a.(WorkflowTemplateJobsTrinoJobLoggingConfig)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a WorkflowTemplateJobsTrinoJobLoggingConfig", a)
 		}
 		actual = &actualNotPointer
 	}
@@ -19230,6 +19555,11 @@ func expandWorkflowTemplateJobs(c *DclClient, f *WorkflowTemplateJobs, res *Work
 	} else if !dcl.IsEmptyValueIndirect(v) {
 		m["prestoJob"] = v
 	}
+	if v, err := expandWorkflowTemplateJobsTrinoJob(c, f.TrinoJob, res); err != nil {
+		return nil, fmt.Errorf("error expanding TrinoJob into trinoJob: %w", err)
+	} else if !dcl.IsEmptyValueIndirect(v) {
+		m["trinoJob"] = v
+	}
 	if v, err := expandWorkflowTemplateJobsFlinkJob(c, f.FlinkJob, res); err != nil {
 		return nil, fmt.Errorf("error expanding FlinkJob into flinkJob: %w", err)
 	} else if !dcl.IsEmptyValueIndirect(v) {
@@ -19272,6 +19602,7 @@ func flattenWorkflowTemplateJobs(c *DclClient, i interface{}, res *WorkflowTempl
 	r.SparkRJob = flattenWorkflowTemplateJobsSparkRJob(c, m["sparkRJob"], res)
 	r.SparkSqlJob = flattenWorkflowTemplateJobsSparkSqlJob(c, m["sparkSqlJob"], res)
 	r.PrestoJob = flattenWorkflowTemplateJobsPrestoJob(c, m["prestoJob"], res)
+	r.TrinoJob = flattenWorkflowTemplateJobsTrinoJob(c, m["trinoJob"], res)
 	r.FlinkJob = flattenWorkflowTemplateJobsFlinkJob(c, m["flinkJob"], res)
 	r.Labels = dcl.FlattenKeyValuePairs(m["labels"])
 	r.Scheduling = flattenWorkflowTemplateJobsScheduling(c, m["scheduling"], res)
@@ -21660,6 +21991,133 @@ func flattenWorkflowTemplateJobsPrestoJobLoggingConfig(c *DclClient, i interface
 	return r
 }
 
+// expandWorkflowTemplateJobsTrinoJob expands an instance of WorkflowTemplateJobsTrinoJob into a JSON
+// request object.
+func expandWorkflowTemplateJobsTrinoJob(c *DclClient, f *WorkflowTemplateJobsTrinoJob, res *WorkflowTemplate) (map[string]interface{}, error) {
+	if dcl.IsEmptyValueIndirect(f) {
+		return nil, nil
+	}
+
+	m := make(map[string]interface{})
+	if v := f.QueryFileUri; !dcl.IsEmptyValueIndirect(v) {
+		m["queryFileUri"] = v
+	}
+	if v, err := expandWorkflowTemplateJobsTrinoJobQueryList(c, f.QueryList, res); err != nil {
+		return nil, fmt.Errorf("error expanding QueryList into queryList: %w", err)
+	} else if !dcl.IsEmptyValueIndirect(v) {
+		m["queryList"] = v
+	}
+	if v := f.ContinueOnFailure; !dcl.IsEmptyValueIndirect(v) {
+		m["continueOnFailure"] = v
+	}
+	if v := f.OutputFormat; !dcl.IsEmptyValueIndirect(v) {
+		m["outputFormat"] = v
+	}
+	if v := f.ClientTags; v != nil {
+		m["clientTags"] = v
+	}
+	if v := f.Properties; !dcl.IsEmptyValueIndirect(v) {
+		m["properties"] = v
+	}
+	if v, err := expandWorkflowTemplateJobsTrinoJobLoggingConfig(c, f.LoggingConfig, res); err != nil {
+		return nil, fmt.Errorf("error expanding LoggingConfig into loggingConfig: %w", err)
+	} else if !dcl.IsEmptyValueIndirect(v) {
+		m["loggingConfig"] = v
+	}
+
+	return m, nil
+}
+
+// flattenWorkflowTemplateJobsTrinoJob flattens an instance of WorkflowTemplateJobsTrinoJob from a JSON
+// response object.
+func flattenWorkflowTemplateJobsTrinoJob(c *DclClient, i interface{}, res *WorkflowTemplate) *WorkflowTemplateJobsTrinoJob {
+	m, ok := i.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+
+	r := &WorkflowTemplateJobsTrinoJob{}
+
+	if dcl.IsEmptyValueIndirect(i) {
+		return EmptyWorkflowTemplateJobsTrinoJob
+	}
+	r.QueryFileUri = dcl.FlattenString(m["queryFileUri"])
+	r.QueryList = flattenWorkflowTemplateJobsTrinoJobQueryList(c, m["queryList"], res)
+	r.ContinueOnFailure = dcl.FlattenBool(m["continueOnFailure"])
+	r.OutputFormat = dcl.FlattenString(m["outputFormat"])
+	r.ClientTags = dcl.FlattenStringSlice(m["clientTags"])
+	r.Properties = dcl.FlattenKeyValuePairs(m["properties"])
+	r.LoggingConfig = flattenWorkflowTemplateJobsTrinoJobLoggingConfig(c, m["loggingConfig"], res)
+
+	return r
+}
+
+// expandWorkflowTemplateJobsTrinoJobQueryList expands an instance of WorkflowTemplateJobsTrinoJobQueryList into a JSON
+// request object.
+func expandWorkflowTemplateJobsTrinoJobQueryList(c *DclClient, f *WorkflowTemplateJobsTrinoJobQueryList, res *WorkflowTemplate) (map[string]interface{}, error) {
+	if dcl.IsEmptyValueIndirect(f) {
+		return nil, nil
+	}
+
+	m := make(map[string]interface{})
+	if v := f.Queries; v != nil {
+		m["queries"] = v
+	}
+
+	return m, nil
+}
+
+// flattenWorkflowTemplateJobsTrinoJobQueryList flattens an instance of WorkflowTemplateJobsTrinoJobQueryList from a JSON
+// response object.
+func flattenWorkflowTemplateJobsTrinoJobQueryList(c *DclClient, i interface{}, res *WorkflowTemplate) *WorkflowTemplateJobsTrinoJobQueryList {
+	m, ok := i.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+
+	r := &WorkflowTemplateJobsTrinoJobQueryList{}
+
+	if dcl.IsEmptyValueIndirect(i) {
+		return EmptyWorkflowTemplateJobsTrinoJobQueryList
+	}
+	r.Queries = dcl.FlattenStringSlice(m["queries"])
+
+	return r
+}
+
+// expandWorkflowTemplateJobsTrinoJobLoggingConfig expands an instance of WorkflowTemplateJobsTrinoJobLoggingConfig into a JSON
+// request object.
+func expandWorkflowTemplateJobsTrinoJobLoggingConfig(c *DclClient, f *WorkflowTemplateJobsTrinoJobLoggingConfig, res *WorkflowTemplate) (map[string]interface{}, error) {
+	if dcl.IsEmptyValueIndirect(f) {
+		return nil, nil
+	}
+
+	m := make(map[string]interface{})
+	if v := f.DriverLogLevels; !dcl.IsEmptyValueIndirect(v) {
+		m["driverLogLevels"] = v
+	}
+
+	return m, nil
+}
+
+// flattenWorkflowTemplateJobsTrinoJobLoggingConfig flattens an instance of WorkflowTemplateJobsTrinoJobLoggingConfig from a JSON
+// response object.
+func flattenWorkflowTemplateJobsTrinoJobLoggingConfig(c *DclClient, i interface{}, res *WorkflowTemplate) *WorkflowTemplateJobsTrinoJobLoggingConfig {
+	m, ok := i.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+
+	r := &WorkflowTemplateJobsTrinoJobLoggingConfig{}
+
+	if dcl.IsEmptyValueIndirect(i) {
+		return EmptyWorkflowTemplateJobsTrinoJobLoggingConfig
+	}
+	r.DriverLogLevels = dcl.FlattenKeyValuePairs(m["driverLogLevels"])
+
+	return r
+}
+
 // expandWorkflowTemplateJobsFlinkJob expands an instance of WorkflowTemplateJobsFlinkJob into a JSON
 // request object.
 func expandWorkflowTemplateJobsFlinkJob(c *DclClient, f *WorkflowTemplateJobsFlinkJob, res *WorkflowTemplate) (map[string]interface{}, error) {
@@ -23300,6 +23758,17 @@ func extractWorkflowTemplateJobsFields(r *WorkflowTemplate, o *WorkflowTemplateJ
 	if !dcl.IsEmptyValueIndirect(vPrestoJob) {
 		o.PrestoJob = vPrestoJob
 	}
+	vTrinoJob := o.TrinoJob
+	if vTrinoJob == nil {
+		// note: explicitly not the empty object.
+		vTrinoJob = &WorkflowTemplateJobsTrinoJob{}
+	}
+	if err := extractWorkflowTemplateJobsTrinoJobFields(r, vTrinoJob); err != nil {
+		return err
+	}
+	if !dcl.IsEmptyValueIndirect(vTrinoJob) {
+		o.TrinoJob = vTrinoJob
+	}
 	vFlinkJob := o.FlinkJob
 	if vFlinkJob == nil {
 		// note: explicitly not the empty object.
@@ -23500,6 +23969,37 @@ func extractWorkflowTemplateJobsPrestoJobQueryListFields(r *WorkflowTemplate, o 
 	return nil
 }
 func extractWorkflowTemplateJobsPrestoJobLoggingConfigFields(r *WorkflowTemplate, o *WorkflowTemplateJobsPrestoJobLoggingConfig) error {
+	return nil
+}
+func extractWorkflowTemplateJobsTrinoJobFields(r *WorkflowTemplate, o *WorkflowTemplateJobsTrinoJob) error {
+	vQueryList := o.QueryList
+	if vQueryList == nil {
+		// note: explicitly not the empty object.
+		vQueryList = &WorkflowTemplateJobsTrinoJobQueryList{}
+	}
+	if err := extractWorkflowTemplateJobsTrinoJobQueryListFields(r, vQueryList); err != nil {
+		return err
+	}
+	if !dcl.IsEmptyValueIndirect(vQueryList) {
+		o.QueryList = vQueryList
+	}
+	vLoggingConfig := o.LoggingConfig
+	if vLoggingConfig == nil {
+		// note: explicitly not the empty object.
+		vLoggingConfig = &WorkflowTemplateJobsTrinoJobLoggingConfig{}
+	}
+	if err := extractWorkflowTemplateJobsTrinoJobLoggingConfigFields(r, vLoggingConfig); err != nil {
+		return err
+	}
+	if !dcl.IsEmptyValueIndirect(vLoggingConfig) {
+		o.LoggingConfig = vLoggingConfig
+	}
+	return nil
+}
+func extractWorkflowTemplateJobsTrinoJobQueryListFields(r *WorkflowTemplate, o *WorkflowTemplateJobsTrinoJobQueryList) error {
+	return nil
+}
+func extractWorkflowTemplateJobsTrinoJobLoggingConfigFields(r *WorkflowTemplate, o *WorkflowTemplateJobsTrinoJobLoggingConfig) error {
 	return nil
 }
 func extractWorkflowTemplateJobsFlinkJobFields(r *WorkflowTemplate, o *WorkflowTemplateJobsFlinkJob) error {
@@ -24123,6 +24623,17 @@ func postReadExtractWorkflowTemplateJobsFields(r *WorkflowTemplate, o *WorkflowT
 	}
 	if !dcl.IsEmptyValueIndirect(vPrestoJob) {
 		o.PrestoJob = vPrestoJob
+	}
+	vTrinoJob := o.TrinoJob
+	if vTrinoJob == nil {
+		// note: explicitly not the empty object.
+		vTrinoJob = &WorkflowTemplateJobsTrinoJob{}
+	}
+	if err := extractWorkflowTemplateJobsTrinoJobFields(r, vTrinoJob); err != nil {
+		return err
+	}
+	if !dcl.IsEmptyValueIndirect(vTrinoJob) {
+		o.TrinoJob = vTrinoJob
 	}
 	vFlinkJob := o.FlinkJob
 	if vFlinkJob == nil {

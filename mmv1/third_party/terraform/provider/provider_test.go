@@ -183,6 +183,7 @@ func TestAccProvider_external_credentials_upgrade(t *testing.T) {
 			// old provider - access_token
 			{
 				PreConfig: func() {
+					t.Setenv("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT", "")
 					for _, env := range envvar.CredsEnvVars {
 						t.Setenv(env, "")
 					}
@@ -198,6 +199,7 @@ func TestAccProvider_external_credentials_upgrade(t *testing.T) {
 			{
 				// new provider - access_token
 				PreConfig: func() {
+					t.Setenv("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT", "")
 					for _, env := range envvar.CredsEnvVars {
 						t.Setenv(env, "")
 					}
@@ -213,6 +215,7 @@ func TestAccProvider_external_credentials_upgrade(t *testing.T) {
 			{
 				ExternalProviders: oldVersion,
 				PreConfig: func() {
+					t.Setenv("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT", "")
 					for _, env := range envvar.CredsEnvVars {
 						t.Setenv(env, "")
 					}
@@ -228,6 +231,7 @@ func TestAccProvider_external_credentials_upgrade(t *testing.T) {
 				// new provider - credentials
 				ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 				PreConfig: func() {
+					t.Setenv("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT", "")
 					for _, env := range envvar.CredsEnvVars {
 						t.Setenv(env, "")
 					}

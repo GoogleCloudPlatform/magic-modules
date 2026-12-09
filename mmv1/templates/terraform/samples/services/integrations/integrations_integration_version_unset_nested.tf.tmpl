@@ -1,0 +1,18 @@
+resource "google_service_account" "sa1" {
+  account_id   = "{{index $.ResourceIdVars "sa1_id"}}"
+  display_name = "Integration Version Service Account"
+}
+
+resource "google_service_account" "sa2" {
+  account_id   = "{{index $.ResourceIdVars "sa2_id"}}"
+  display_name = "Integration Version Service Account 2"
+}
+
+resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.Vars "location"}}"
+  integration = "{{index $.ResourceIdVars "integration_name"}}"
+
+  cloud_logging_details {
+    enable_cloud_logging = false
+  }
+}

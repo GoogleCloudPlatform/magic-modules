@@ -681,6 +681,227 @@ resource "google_dataproc_workflow_template" "flexible_config_template" {
 `, context)
 }
 
+func TestAccDataprocWorkflowTemplate_trinoJob(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             funcAccTestDataprocWorkflowTemplateCheckDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocWorkflowTemplate_trinoJob(context),
+			},
+			{
+				ResourceName:      "google_dataproc_workflow_template.trino_template",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccDataprocWorkflowTemplate_trinoJob(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_workflow_template" "trino_template" {
+  name     = "tf-test-workflow-%{random_suffix}"
+  location = "us-central1"
+  placement {
+    managed_cluster {
+      cluster_name = "tf-test-cluster-%{random_suffix}"
+      config {
+        gce_cluster_config {
+          zone = "us-central1-a"
+        }
+        master_config {
+          num_instances = 1
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 30
+          }
+        }
+        worker_config {
+          num_instances = 2
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 30
+          }
+        }
+        software_config {
+          image_version       = "2.2-debian12"
+          optional_components = ["TRINO"]
+        }
+      }
+    }
+  }
+  jobs {
+    step_id = "trino-job"
+    trino_job {
+      query_list {
+        queries = ["SELECT 1", "SELECT 2"]
+      }
+      continue_on_failure = true
+      output_format       = "CSV_HEADER"
+      client_tags         = ["tag1", "tag2"]
+      properties = {
+        "query_max_memory" = "1GB"
+      }
+      logging_config {
+        driver_log_levels = {
+          "root" = "DEBUG"
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func TestAccDataprocWorkflowTemplate_trinoJobMinimal(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             funcAccTestDataprocWorkflowTemplateCheckDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocWorkflowTemplate_trinoJobMinimal(context),
+			},
+			{
+				ResourceName:      "google_dataproc_workflow_template.trino_minimal_template",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccDataprocWorkflowTemplate_trinoJobMinimal(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_workflow_template" "trino_minimal_template" {
+  name     = "tf-test-workflow-%{random_suffix}"
+  location = "us-central1"
+  placement {
+    managed_cluster {
+      cluster_name = "tf-test-cluster-%{random_suffix}"
+      config {
+        gce_cluster_config {
+          zone = "us-central1-a"
+        }
+        master_config {
+          num_instances = 1
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 30
+          }
+        }
+        worker_config {
+          num_instances = 2
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 30
+          }
+        }
+        software_config {
+          image_version       = "2.2-debian12"
+          optional_components = ["TRINO"]
+        }
+      }
+    }
+  }
+  jobs {
+    step_id = "trino-file-job"
+    trino_job {
+      query_file_uri = "gs://my-bucket/query.sql"
+    }
+  }
+}
+`, context)
+}
+
+func TestAccDataprocWorkflowTemplate_trinoJobContinueOnFailureFalse(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             funcAccTestDataprocWorkflowTemplateCheckDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocWorkflowTemplate_trinoJobContinueOnFailureFalse(context),
+			},
+			{
+				ResourceName:      "google_dataproc_workflow_template.trino_false_template",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccDataprocWorkflowTemplate_trinoJobContinueOnFailureFalse(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_workflow_template" "trino_false_template" {
+  name     = "tf-test-workflow-%{random_suffix}"
+  location = "us-central1"
+  placement {
+    managed_cluster {
+      cluster_name = "tf-test-cluster-%{random_suffix}"
+      config {
+        gce_cluster_config {
+          zone = "us-central1-a"
+        }
+        master_config {
+          num_instances = 1
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 30
+          }
+        }
+        worker_config {
+          num_instances = 2
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 30
+          }
+        }
+        software_config {
+          image_version       = "2.2-debian12"
+          optional_components = ["TRINO"]
+        }
+      }
+    }
+  }
+  jobs {
+    step_id = "trino-false-job"
+    trino_job {
+      query_file_uri      = "gs://my-bucket/query.sql"
+      continue_on_failure = false
+    }
+  }
+}
+`, context)
+}
+
 func TestAccDataprocWorkflowTemplate_flinkJob(t *testing.T) {
 	t.Parallel()
 

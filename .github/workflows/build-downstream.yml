@@ -17,7 +17,6 @@ jobs:
     runs-on: ubuntu-26.04
     env:
       BASE_BRANCH: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_ref || github.event.pull_request.base.ref || github.ref_name }}
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -54,7 +53,7 @@ jobs:
 
           function clone_repo() {
             export OUTPUT_PATH=$GOPATH/src/github.com/$UPSTREAM_OWNER/$GH_REPO
-            GITHUB_PATH=https://x-access-token:$GITHUB_TOKEN@github.com/$UPSTREAM_OWNER/$GH_REPO
+            GITHUB_PATH="https://github.com/$UPSTREAM_OWNER/$GH_REPO"
             mkdir -p "$(dirname $OUTPUT_PATH)"
             git clone --depth 1 $GITHUB_PATH $OUTPUT_PATH --branch $BASE_BRANCH
           }
@@ -63,8 +62,6 @@ jobs:
           if [ "$GH_REPO" == "docs-examples" ] && [ "$BASE_BRANCH" == "main" ]; then
               BASE_BRANCH="master"
           fi
-
-          GITHUB_PATH=https://x-access-token:$GITHUB_TOKEN@github.com/$UPSTREAM_OWNER/$GH_REPO
 
           if [[ "$GH_REPO" == terraform-provider-google* ]]; then
             UPSTREAM_OWNER=hashicorp
