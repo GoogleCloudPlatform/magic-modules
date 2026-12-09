@@ -51,6 +51,9 @@
                     }
                 },
                 "id": "dataproc-policy1",
+                "labels": {
+                    "goog-terraform-provisioned": "true"
+                },
                 "workerConfig": {
                     "maxInstances": 3,
                     "minInstances": 2,
