@@ -42,6 +42,17 @@ samples:
           cluster_id: my-cluster
           connect_cluster_id: my-connect-cluster
           secondary_subnet_id: my-secondary-subnetwork
+  - name: managedkafka_connect_cluster_secret_paths
+    primary_resource_id: example
+    resource_id_vars:
+      cluster_id: my-cluster
+      connect_cluster_id: my-connect-cluster
+      secret_id_1: my-secret-1
+      secret_id_2: my-secret-2
+    steps:
+      - name: managedkafka_connect_cluster_secret_paths
+      - name: managedkafka_connect_cluster_secret_paths_update
+      - name: managedkafka_connect_cluster_secret_paths_unset
 parameters:
   - name: location
     type: String
@@ -121,6 +132,11 @@ properties:
                   description: 'Additional DNS domain names from the subnet''s network to be made visible to the Connect Cluster. When using MirrorMaker2, it''s necessary to add the bootstrap address''s dns domain name of the target cluster to make it visible to the connector. For example: my-kafka-cluster.us-central1.managedkafka.my-project.cloud.goog'
                   item_type:
                     type: String
+      - name: secretPaths
+        type: Array
+        description: 'Secrets to load into workers. Exact SecretVersions from Secret Manager must be provided -- aliases are not supported. Up to 32 secrets may be loaded into one cluster. Format: `projects/<project-id>/secrets/<secret-name>/versions/<version-id>`.'
+        item_type:
+          type: String
   - name: state
     type: String
     description: 'The current state of the connect cluster. Possible values: `STATE_UNSPECIFIED`, `CREATING`, `ACTIVE`, `DELETING`.'

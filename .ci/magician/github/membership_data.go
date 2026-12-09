@@ -145,7 +145,7 @@ var (
 			vacations: []Vacation{
 				{
 					startDate: newDate(2026, 9, 14),
-					endDate:   newDate(2026, 12, 01),
+					endDate:   newDate(2027, 2, 1),
 				},
 			},
 		},
@@ -167,18 +167,12 @@ var (
 		},
 	}
 
-	// This is for new team members who are onboarding
+	// This is for partners or new team members who are onboarding
 	trustedContributors = map[string]struct{}{
 		"BBBmau":            {},
 		"malhotrasagar2212": {},
 		"bbasata":           {},
 		"tavasyag":          {},
-		"hao-nan-li":        {},
-		"NickElliot":        {},
-		"shuyama1":          {},
-		"trodge":            {},
-		"zli82016":          {},
-		"vr-ibm":            {},
 		"NA2047":            {},
 		"ShuaiXia-GCP":      {},
 	}

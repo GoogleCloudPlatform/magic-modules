@@ -158,6 +158,13 @@ func FieldDefaultModificationMessages(resource, field string, fieldDiff diff.Fie
 		return nil
 	}
 
+	// Removing a default value when relaxing a field to Optional+Computed
+	// (default_from_api) is backwards-compatible: existing configs that omitted
+	// the field retain their current state/API value instead of drifting.
+	if fieldDiff.Old.Default != nil && fieldDiff.New.Default == nil && fieldDiff.New.DefaultFunc == nil && fieldDiff.New.Optional && fieldDiff.New.Computed {
+		return nil
+	}
+
 	if fieldDiff.Old.Default != fieldDiff.New.Default {
 		tmpl := "Field `%s` default value changed from `%s` to `%s` on `%s`"
 		oldDefault := formatDefaultValue(fieldDiff.Old.Default)

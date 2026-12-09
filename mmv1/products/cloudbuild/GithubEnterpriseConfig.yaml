@@ -1,0 +1,196 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: GithubEnterpriseConfig
+description: |
+  GitHubEnterpriseConfig represents a configuration for a GitHub Enterprise server.
+references:
+  guides:
+    Connect to a GitHub Enterprise Server host: https://cloud.google.com/build/docs/automating-builds/github/connect-host-github-enterprise?generation=1st-gen
+  api: https://cloud.google.com/build/docs/api/reference/rest/v1/projects.locations.githubEnterpriseConfigs
+docs:
+  warning: |
+    This resource configures a Cloud Build 1st gen GitHub Enterprise Server connection.
+    For new configurations, we recommend using Cloud Build repositories (2nd gen) via the
+    [`google_cloudbuildv2_connection`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/cloudbuildv2_connection)
+    resource instead.
+  note: |
+    The Cloud Build service agent (`service-<PROJECT_NUMBER>@gcp-sa-cloudbuild.iam.gserviceaccount.com`)
+    must be granted `roles/secretmanager.secretAccessor` on the Secret Manager secrets referenced
+    in the `secrets` block.
+base_url: projects/{{project}}/locations/{{location}}/githubEnterpriseConfigs
+self_link: projects/{{project}}/locations/{{location}}/githubEnterpriseConfigs/{{ghe_config_id}}
+id_format: projects/{{project}}/locations/{{location}}/githubEnterpriseConfigs/{{ghe_config_id}}
+create_url: projects/{{project}}/locations/{{location}}/githubEnterpriseConfigs?gheConfigId={{ghe_config_id}}
+collection_url_key: configs
+update_mask: true
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/githubEnterpriseConfigs/{{ghe_config_id}}
+  - '{{project}}/{{location}}/{{ghe_config_id}}'
+  - '{{location}}/{{ghe_config_id}}'
+async:
+  operation:
+    base_url: '{{op_id}}'
+  result:
+    resource_inside_response: true
+autogen_async: true
+include_in_tgc_next: true
+samples:
+  - name: cloudbuild_github_enterprise_config_basic
+    primary_resource_id: ghe_config
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@gcp-sa-cloudbuild.iam.gserviceaccount.com'
+        role: 'roles/secretmanager.secretAccessor'
+    resource_id_vars:
+      config_id: ghe-config
+      private_key_secret_id: ghe-private-key
+      webhook_secret_id: ghe-webhook-secret
+      oauth_secret_id: ghe-oauth-secret
+      oauth_client_id_secret_id: ghe-oauth-client-id
+    steps:
+      - name: cloudbuild_github_enterprise_config_basic
+      - name: cloudbuild_github_enterprise_config_update
+        vars:
+          display_name: 'My GitHub Enterprise Config'
+          webhook_key_prefix: initial-webhook-key
+      - name: cloudbuild_github_enterprise_config_update
+        vars:
+          display_name: 'Updated GitHub Enterprise Config'
+          webhook_key_prefix: updated-webhook-key
+      - name: cloudbuild_github_enterprise_config_update
+        vars:
+          display_name: null
+          webhook_key_prefix: updated-webhook-key
+  - name: cloudbuild_github_enterprise_config_peered_network
+    primary_resource_id: ghe_config_peered
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@gcp-sa-cloudbuild.iam.gserviceaccount.com'
+        role: 'roles/secretmanager.secretAccessor'
+    resource_id_vars:
+      config_id: ghe-config-peered
+      network_name: ghe-vpc-network
+      private_key_secret_id: ghe-peered-pk
+      webhook_secret_id: ghe-peered-wh
+      oauth_secret_id: ghe-peered-oauth
+      oauth_client_id_secret_id: ghe-peered-client-id
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "default-vpc")
+    steps:
+      - name: cloudbuild_github_enterprise_config_peered_network
+        vars:
+          ssl_ca: '-----BEGIN CERTIFICATE-----\n-----END CERTIFICATE-----\n'
+      - name: cloudbuild_github_enterprise_config_peered_network
+        vars:
+          ssl_ca: '-----BEGIN CERTIFICATE-----\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\n-----END CERTIFICATE-----\n'
+      - name: cloudbuild_github_enterprise_config_peered_network
+        vars:
+          ssl_ca: null
+parameters:
+  - name: ghe_config_id
+    type: String
+    required: true
+    description: |
+      The ID to use for the GithubEnterpriseConfig, which will become the final component of
+      the GithubEnterpriseConfig's resource name. Must contain only alphanumeric characters
+      and dashes, be 1-64 characters long, and begin and end with an alphanumeric character.
+    immutable: true
+    url_param_only: true
+  - name: location
+    type: String
+    required: true
+    description: |
+      The location of this GitHub Enterprise config.
+    immutable: true
+    url_param_only: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The full resource name for the GitHubEnterpriseConfig.
+      For example: `projects/{project_number}/locations/{location}/githubEnterpriseConfigs/{ghe_config_id}`.
+    output: true
+  - name: hostUrl
+    type: String
+    required: true
+    description: |
+      The URL of the GitHub Enterprise host the configuration is for.
+      Must use the `https` scheme and must not have a trailing `/`.
+  - name: appId
+    type: Integer
+    required: true
+    description: |
+      The GitHub app id of the Cloud Build app on the GitHub Enterprise server.
+  - name: createTime
+    type: Time
+    description: |
+      Time when the installation was associated with the project.
+    output: true
+  - name: webhookKey
+    type: String
+    default_from_api: true
+    description: |
+      The key that should be attached to webhook calls to the ReceiveWebhook endpoint.
+      If omitted on create, a unique UUID is generated automatically by the server.
+      If specified, it must be unique across configurations in the location.
+  - name: peeredNetwork
+    type: String
+    immutable: true
+    diff_suppress_func: tpgresource.ProjectNumberDiffSuppress
+    description: |
+      The network to be used when reaching out to the GitHub Enterprise server.
+      The VPC network must be enabled for private service connection. This should be set if
+      the GitHub Enterprise server is hosted on-premises and not reachable by public internet.
+      If this field is left empty, no network peering will occur and calls to the GitHub Enterprise
+      server will be made over the public internet. Must be in the format
+      `projects/{project}/global/networks/{network}`, where `{project}` is a project number or id
+      and `{network}` is the name of a VPC network in the project.
+  - name: secrets
+    type: NestedObject
+    required: true
+    description: |
+      Names of secrets in Secret Manager. Secret version resource names must be in the format
+      `projects/{project}/secrets/{secret}/versions/{version}` (or
+      `projects/{project}/locations/{location}/secrets/{secret}/versions/{version}` for regional
+      secrets), where `{project}` is a project number or ID.
+    properties:
+      - name: privateKeyVersionName
+        type: String
+        required: true
+        description: |
+          The resource name for the private key secret version in Secret Manager.
+      - name: webhookSecretVersionName
+        type: String
+        required: true
+        description: |
+          The resource name for the webhook secret version in Secret Manager.
+      - name: oauthSecretVersionName
+        type: String
+        required: true
+        description: |
+          The resource name for the OAuth secret version in Secret Manager.
+      - name: oauthClientIdVersionName
+        type: String
+        required: true
+        description: |
+          The resource name for the OAuth client ID secret version in Secret Manager.
+  - name: displayName
+    type: String
+    description: |
+      Name to display for this config.
+  - name: sslCa
+    type: String
+    description: |
+      PEM-encoded SSL certificate to use for requests to GitHub Enterprise.
+      Can only be set when `peered_network` is configured.

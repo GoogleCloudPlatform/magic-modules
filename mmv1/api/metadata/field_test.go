@@ -169,6 +169,28 @@ func TestFromProperties(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "synthetic child mapped to parent via dot api_name",
+			properties: []*api.Type{
+				{
+					Name: "emptyPolicy",
+					Type: "NestedObject",
+					Properties: []*api.Type{
+						{
+							Name:    "enabled",
+							ApiName: ".",
+							Type:    "Boolean",
+						},
+					},
+				},
+			},
+			wantFields: []Field{
+				{
+					Field:    "empty_policy.enabled",
+					ApiField: "emptyPolicy",
+				},
+			},
+		},
 	}
 
 	for _, tc := range cases {

@@ -48,10 +48,8 @@ samples:
           template_name: soletenant-tmpl
   - name: node_group_maintenance_interval
     primary_resource_id: nodes
-    min_version: beta
     steps:
       - name: node_group_maintenance_interval
-        min_version: beta
         resource_id_vars:
           group_name: soletenant-group
           template_name: soletenant-tmpl
@@ -202,7 +200,6 @@ properties:
       Specifies the frequency of planned maintenance events. Set to one of the following:
         - AS_NEEDED: Hosts are eligible to receive infrastructure and hypervisor updates as they become available.
         - RECURRENT: Hosts receive planned infrastructure and hypervisor updates on a periodic basis, but not more frequently than every 28 days. This minimizes the number of planned maintenance operations on individual hosts and reduces the frequency of disruptions, both live migrations and terminations, on individual VMs.
-    min_version: beta
     enum_values:
       - AS_NEEDED
       - RECURRENT

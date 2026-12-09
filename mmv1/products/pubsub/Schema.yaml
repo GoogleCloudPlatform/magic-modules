@@ -93,3 +93,8 @@ properties:
     description: |
       Output only. The revision ID of the schema.
     output: true
+  - name: revisionCreateTime
+    type: Time
+    description: |
+      Output only. The timestamp that the revision was created.
+    output: true

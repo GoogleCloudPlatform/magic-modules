@@ -15,7 +15,9 @@ on:
 jobs:
   compile-and-unit-tests:
     name: unit-test-${{ inputs.repo }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
+    env:
+      RUNNER_IMAGE: ubuntu-26.04
     steps:
       - name: Download built artifacts
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
@@ -25,10 +27,11 @@ jobs:
 
       - name: Unzip the artifacts and delete the zip
         run: |
-          unzip artifacts/output.zip -d ./
+          unzip -q artifacts/output.zip -d ./
           rm artifacts/output.zip
 
       - name: Set up Go
+        id: setup-go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
           go-version: '1.26.10'
@@ -40,29 +43,41 @@ jobs:
           terraform_version: '1.14.3'
           terraform_wrapper: false
 
-      - name: Restore Go cache
+      - name: Restore Go module cache
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         if: github.event_name != 'push'
         with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-          key: ${{ runner.os }}-go-${{ inputs.repo }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+          path: ~/go/pkg/mod
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--mod-${{ hashFiles('go.mod', 'go.sum') }}
           restore-keys: |
-            ${{ runner.os }}-go-${{ inputs.repo }}-${{ hashFiles('go.mod', 'go.sum') }}-
-            ${{ runner.os }}-go-${{ inputs.repo }}-
+            ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--mod-
 
-      - name: Cache Go on main
+      - name: Cache Go module cache on push
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         if: github.event_name == 'push'
         with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-          key: ${{ runner.os }}-go-${{ inputs.repo }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+          path: ~/go/pkg/mod
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--mod-${{ hashFiles('go.mod', 'go.sum') }}
+
+      - name: Restore Go build cache
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        if: github.event_name != 'push'
+        with:
+          path: ~/.cache/go-build
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--build-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-go-${{ inputs.repo }}-${{ hashFiles('go.mod', 'go.sum') }}-
-            ${{ runner.os }}-go-${{ inputs.repo }}-
+            ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--build-${{ hashFiles('go.mod', 'go.sum') }}-
+            ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--build-
+
+      # Intentionally omit restore-keys on push so each commit builds into a
+      # clean ~/.cache/go-build and saves a bounded single-commit cache for
+      # PR/merge_group runs instead of accumulating stale objects across pushes.
+      - name: Cache Go build cache on push
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        if: github.event_name == 'push'
+        with:
+          path: ~/.cache/go-build
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--build-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
 
       - name: Get dependencies
         run: |

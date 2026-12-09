@@ -48,6 +48,7 @@ samples:
         resource_id_vars:
           profile_name: 'dialogflow-profile'
         vars:
+          profanity_filter: 'true'
           use_gemini_asr: 'true'
           silence_duration_ms: '1000'
           prefix_padding_ms: '500'
@@ -57,6 +58,7 @@ samples:
         resource_id_vars:
           profile_name: 'dialogflow-profile'
         vars:
+          profanity_filter: 'false'
           use_gemini_asr: 'false'
           silence_duration_ms: '2000'
           prefix_padding_ms: '800'
@@ -606,6 +608,11 @@ properties:
           - USE_BEST_AVAILABLE
           - USE_STANDARD
           - USE_ENHANCED
+      - type: Boolean
+        name: 'profanityFilter'
+        description: |
+          If set to true, the server will attempt to filter out profanities, replacing all but the initial character in each filtered word with asterisks, e.g. "f***". If set to false or omitted, profanities won't be filtered out.
+        send_empty_value: true
       - type: String
         name: 'model'
         description: |
@@ -633,6 +640,16 @@ properties:
         description: |
           The language of the supplied audio.
         default_from_api: true
+      - type: Array
+        name: 'alternativeLanguageCodes'
+        description: |
+          Defines the list of other language codes in addition to the one provided
+          by the conversation profile that may be detected as the language code for
+          the utterances over the conversation. See [Language
+          Support](https://cloud.google.com/dialogflow/docs/reference/language)
+          for a list of the currently supported language codes.
+        item_type:
+          type: String
       - type: Boolean
         name: 'enableWordInfo'
         description: |

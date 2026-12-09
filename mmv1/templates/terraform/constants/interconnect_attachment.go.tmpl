@@ -17,4 +17,58 @@ func waitForAttachmentToBeProvisioned(d *schema.ResourceData, config *transport_
 		return nil
 	})
 }
+
+var (
+	// Matches the project and the name or numeric ID in a full or partial
+	// Interconnect URL, e.g. projects/my-project/global/interconnects/my-interconnect.
+	computeInterconnectAttachmentInterconnectRegex = regexp.MustCompile(`projects/([^/]+)/global/interconnects/([^/]+)$`)
+	// Interconnect names must start with a letter, so a numeric value is an ID.
+	computeInterconnectAttachmentInterconnectIdRegex = regexp.MustCompile(`^[0-9]+$`)
+)
+
+// computeInterconnectAttachmentIsNameIdSwitch reports whether two values of
+// `interconnect` reference an Interconnect in the same project, one by name and
+// the other by numeric ID. Values without a project use defaultProject.
+func computeInterconnectAttachmentIsNameIdSwitch(oldV, newV, defaultProject string) bool {
+	if oldV == "" || newV == "" {
+		return false
+	}
+	parse := func(v string) (string, string) {
+		if m := computeInterconnectAttachmentInterconnectRegex.FindStringSubmatch(v); m != nil {
+			return m[1], m[2]
+		}
+		return defaultProject, tpgresource.GetResourceNameFromSelfLink(v)
+	}
+	oldProject, oldNameOrId := parse(oldV)
+	newProject, newNameOrId := parse(newV)
+	return oldProject == newProject &&
+		computeInterconnectAttachmentInterconnectIdRegex.MatchString(oldNameOrId) != computeInterconnectAttachmentInterconnectIdRegex.MatchString(newNameOrId)
+}
+
+// computeInterconnectAttachmentInterconnectForceNew forces replacement when
+// `interconnect` changes, unless a DEDICATED attachment switches between
+// referencing an Interconnect by name and by ID. The API allows that switch as
+// an in-place update for the same Interconnect, and rejects it otherwise.
+func computeInterconnectAttachmentInterconnectForceNew(_ context.Context, d *schema.ResourceDiff, meta interface{}) error {
+	if d.Id() == "" || !d.HasChange("interconnect") {
+		return nil
+	}
+	o, n := d.GetChange("interconnect")
+	known := d.NewValueKnown("interconnect")
+	// HasChange ignores DiffSuppressFunc, so skip values that only differ in URL
+	// format. Forcing replacement would also bypass the suppression.
+	if known && tpgresource.CompareSelfLinkOrResourceName("interconnect", o.(string), n.(string), nil) {
+		return nil
+	}
+	if t, _ := d.Get("type").(string); t == "DEDICATED" && known {
+		project, err := tpgresource.GetProjectFromDiff(d, meta.(*transport_tpg.Config))
+		if err != nil {
+			return err
+		}
+		if computeInterconnectAttachmentIsNameIdSwitch(o.(string), n.(string), project) {
+			return nil
+		}
+	}
+	return d.ForceNew("interconnect")
+}
 {{- end }}

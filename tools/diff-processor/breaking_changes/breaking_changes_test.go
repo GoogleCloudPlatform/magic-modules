@@ -510,6 +510,46 @@ func TestComputeBreakingChanges(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "relaxing default value to optional+computed (default_from_api) is not breaking",
+			oldResourceMap: map[string]*schema.Resource{
+				"google-x": {
+					Schema: map[string]*schema.Schema{
+						"field-a": {Type: schema.TypeString, Optional: true, Default: "foo"},
+					},
+				},
+			},
+			newResourceMap: map[string]*schema.Resource{
+				"google-x": {
+					Schema: map[string]*schema.Schema{
+						"field-a": {Type: schema.TypeString, Optional: true, Computed: true},
+					},
+				},
+			},
+		},
+		{
+			name: "removing default value without computed is breaking",
+			oldResourceMap: map[string]*schema.Resource{
+				"google-x": {
+					Schema: map[string]*schema.Schema{
+						"field-a": {Type: schema.TypeString, Optional: true, Default: "foo"},
+					},
+				},
+			},
+			newResourceMap: map[string]*schema.Resource{
+				"google-x": {
+					Schema: map[string]*schema.Schema{
+						"field-a": {Type: schema.TypeString, Optional: true},
+					},
+				},
+			},
+			wantViolations: []BreakingChange{
+				{
+					Message:                "Field `field-a` default value changed from `foo` to `<nil>` on `google-x`",
+					DocumentationReference: "https://googlecloudplatform.github.io/magic-modules/breaking-changes/breaking-changes#field-changing-default-value",
+				},
+			},
+		},
 	}
 
 	for _, tc := range cases {

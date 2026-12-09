@@ -59,6 +59,10 @@ import (
 {{if $.CustomCode.Constants -}} 
     {{- customTemplate $ $.CustomCode.Constants true -}}
 {{- end}}
+{{- if $.ApiVersions }}
+
+const {{ $.ResourceName }}ApiVersion = "{{ $.ApiVersion }}"
+{{- end }}
 
 var (
     _ = bytes.Clone
@@ -315,7 +319,7 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     defer transport_tpg.MutexStore.Unlock(lockName)
 {{- end}}
 
-    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.CreateUri}}")
+    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.CreateUri}}")
     if err != nil {
         return err
     }
@@ -400,14 +404,18 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
         ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{ join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{- end}}
 {{- if $.ApiVersion }}
-        ApiVersion: "{{ $.ApiVersion }}",
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{- end}}
     })
     if err != nil {
-{{- if and ($.CustomCode.PostCreateFailure) (not $.GetAsync) -}}
-        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+{{- if $.CustomCode.PostCreateRequestFailure -}}
+        err = resource{{ $.ResourceName -}}PostCreateRequestFailure(d, meta, err)
+        if err != nil {
 {{- end}}
         return fmt.Errorf("Error creating {{ $.Name -}}: %s", err)
+{{- if $.CustomCode.PostCreateRequestFailure }}
+        }
+{{- end }}
     }
 {{- /* Set computed resource properties required for building the ID from create API response (as long as Create doesn't use an async operation) */}}
 {{- /* This is necessary so that the ID is set correctly (and so that the following Read can succeed.) */}}
@@ -444,6 +452,7 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     if err != nil {
 {{if $.CustomCode.PostCreateFailure -}}
         err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+        if err != nil {
 {{- end}}
 {{-          if not $.TaintResourceOnFailedCreate -}}
         // The resource didn't actually create
@@ -451,6 +460,9 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
 
 {{           end -}}
         return fmt.Errorf("Error waiting to create {{ $.Name -}}: %s", err)
+{{- if $.CustomCode.PostCreateFailure }}
+        }
+{{- end }}
     }
 
 {{if $.CustomCode.Decoder -}}
@@ -524,12 +536,16 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     if err != nil {
 {{if $.CustomCode.PostCreateFailure -}}
         err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+        if err != nil {
 {{ end}}
 {{-          if not $.TaintResourceOnFailedCreate -}}
         // The resource didn't actually create
         d.SetId("")
 {{- end}}
         return fmt.Errorf("Error waiting to create {{ $.Name -}}: %s", err)
+{{- if $.CustomCode.PostCreateFailure }}
+        }
+{{- end }}
     }
 
 {{        end  -}}
@@ -565,9 +581,13 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
 {{-        else }}
 {{- if $.CustomCode.PostCreateFailure -}}
         err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+        if err != nil {
 {{- end}}
         return fmt.Errorf("Error waiting to create {{ $.Name -}}: %s", err)
 {{- end}}
+{{- if and $.CustomCode.PostCreateFailure (not $.GetAsync.SuppressError) }}
+        }
+{{- end }}
     }
 {{- end}}
 {{- end}}
@@ -607,7 +627,7 @@ func resource{{ $.ResourceName -}}PollRead(d *schema.ResourceData, meta interfac
     return func() (map[string]interface{}, error) {
         config := meta.(*transport_tpg.Config)
 
-        url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}")
+        url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.SelfLinkUri}}")
         if err != nil {
             return nil, err
         }
@@ -668,7 +688,7 @@ func resource{{ $.ResourceName -}}PollRead(d *schema.ResourceData, meta interfac
             ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{- end}}
 {{- if $.ApiVersion }}
-            ApiVersion: "{{ $.ApiVersion }}",
+            ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{- end}}
         })
         if err != nil {
@@ -713,7 +733,7 @@ func resource{{ $.ResourceName -}}Read(d *schema.ResourceData, meta interface{})
         return err
     }
 
-    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}{{$.ReadQueryParams}}")
+    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.SelfLinkUri}}{{$.ReadQueryParams}}")
     if err != nil {
         return err
     }
@@ -774,7 +794,7 @@ func resource{{ $.ResourceName -}}Read(d *schema.ResourceData, meta interface{})
         ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{- end}}
 {{- if $.ApiVersion }}
-        ApiVersion: "{{ $.ApiVersion }}",
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{- end}}
     })
     if err != nil {
@@ -1008,7 +1028,7 @@ func resource{{ $.ResourceName -}}Update(d *schema.ResourceData, meta interface{
     defer transport_tpg.MutexStore.Unlock(lockName)
 {{-             end}}
 
-    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{ $.UpdateUri }}")
+    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{ $.UpdateUri }}")
     if err != nil {
         return err
     }
@@ -1078,15 +1098,19 @@ if len(updateMask) > 0 {
         ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{-             end}}
 {{-             if $.ApiVersion }}
-        ApiVersion: "{{ $.ApiVersion }}",
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{-             end}}
     })
 
     if err != nil {
-{{- if and ($.CustomCode.PostUpdateFailure) (not $.GetAsync) -}}
-        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+{{- if $.CustomCode.PostUpdateRequestFailure -}}
+        err = resource{{ $.ResourceName -}}PostUpdateRequestFailure(d, meta, err)
+        if err != nil {
 {{- end}}
         return fmt.Errorf("Error updating {{ $.Name }} %q: %s", d.Id(), err)
+{{- if $.CustomCode.PostUpdateRequestFailure }}
+        }
+{{- end }}
     } else {
         log.Printf("[DEBUG] Finished updating {{ $.Name }} %q: %#v", d.Id(), res)
     }
@@ -1104,8 +1128,12 @@ if len(updateMask) > 0 {
     if err != nil {
 {{- if $.CustomCode.PostUpdateFailure -}}
         err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+        if err != nil {
 {{- end}}
         return err
+{{- if $.CustomCode.PostUpdateFailure }}
+        }
+{{- end }}
     }
 {{-             if not $.FieldSpecificUpdateMethods }}
 {{""}}
@@ -1118,9 +1146,13 @@ if len(updateMask) > 0 {
 {{                      else -}}
 {{- if $.CustomCode.PostUpdateFailure -}}
         err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+        if err != nil {
 {{ end -}}
         return err
 {{-                     end}}
+{{- if and $.CustomCode.PostUpdateFailure (not $.GetAsync.SuppressError) }}
+        }
+{{- end }}
     }
 {{-                 end}}
 {{-             end}}
@@ -1150,7 +1182,7 @@ if len(updateMask) > 0 {
 if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $group)) "\") || d.HasChange(\""}}") {
         obj := make(map[string]interface{})
 {{		            if $group.FingerprintName }}
-        getUrl, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}")
+        getUrl, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.SelfLinkUri}}")
         if err != nil {
             return err
         }
@@ -1191,7 +1223,7 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
         	ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorRetryPredicates "," -}}{{"}"}},
 {{-                     end}}
 {{-                     if $.ApiVersion }}
-            ApiVersion: "{{ $.ApiVersion }}",
+            ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{-                     end}}
         })
         if err != nil {
@@ -1248,7 +1280,7 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
         transport_tpg.MutexStore.Lock(lockName)
         defer transport_tpg.MutexStore.Unlock(lockName)
 {{-                 end}}
-        url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{ $group.UpdateUrl }}")
+        url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{ $group.UpdateUrl }}")
         if err != nil {
             return err
         }
@@ -1296,15 +1328,19 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
         	ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{-                 end}}
 {{-                 if $.ApiVersion }}
-            ApiVersion: "{{ $.ApiVersion }}",
+            ApiVersion: {{ $.ResourceName }}ApiVersion,
 {{-                 end}}
 			Headers:   headers,
         })
         if err != nil {
-{{- if and ($.CustomCode.PostUpdateFailure) (not $.GetAsync) -}}
-            err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+{{- if $.CustomCode.PostUpdateRequestFailure -}}
+            err = resource{{ $.ResourceName -}}PostUpdateRequestFailure(d, meta, err)
+            if err != nil {
 {{- end}}
             return fmt.Errorf("Error updating {{ $.Name }} %q: %s", d.Id(), err)
+{{- if $.CustomCode.PostUpdateRequestFailure }}
+            }
+{{- end }}
         } else {
         log.Printf("[DEBUG] Finished updating {{ $.Name }} %q: %#v", d.Id(), res)
     }
@@ -1321,8 +1357,12 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 	    if err != nil {
 {{- if $.CustomCode.PostUpdateFailure -}}
 	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+	        if err != nil {
 {{- end}}
 	        return err
+{{- if $.CustomCode.PostUpdateFailure }}
+	        }
+{{- end }}
 	    }
 {{-                      else if $.GetAsync.IsA "PollAsync" -}}
 	    err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName -}}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncExistence -}}, "Updating {{ $.Name -}}", d.Timeout(schema.TimeoutUpdate), {{ $.GetAsync.TargetOccurrences -}}, config.SleepUnit)
@@ -1332,9 +1372,13 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 {{-                          else -}}
 {{- if $.CustomCode.PostUpdateFailure -}}
 	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+	        if err != nil {
 {{ end -}}
 	        return err
 {{-                         end}}
+{{- if and $.CustomCode.PostUpdateFailure (not $.GetAsync.SuppressError) }}
+	        }
+{{- end }}
         }
 {{-                     end}}
 {{-                 end}}
@@ -1408,7 +1452,7 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
     transport_tpg.MutexStore.Lock(lockName)
     defer transport_tpg.MutexStore.Unlock(lockName)
     {{- end }}
-    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.DeleteUri}}")
+    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.DeleteUri}}")
     if err != nil {
         return err
     }
@@ -1474,14 +1518,18 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
         ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{- join $.ErrorAbortPredicates "," -}}{{"}"}},
         {{- end }}
         {{- if $.ApiVersion }}
-        ApiVersion: "{{ $.ApiVersion }}",
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
         {{- end}}
     })
     if err != nil {
-{{- if and ($.CustomCode.PostDeleteFailure) (not $.GetAsync) -}}
-        err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
+{{- if $.CustomCode.PostDeleteRequestFailure -}}
+        err = resource{{ $.ResourceName -}}PostDeleteRequestFailure(d, meta, err)
+        if err != nil {
 {{- end}}
         return transport_tpg.HandleNotFoundError(err, d, "{{ $.Name }}")
+{{- if $.CustomCode.PostDeleteRequestFailure }}
+        }
+{{- end }}
     }
     {{ if and $.GetAsync ($.GetAsync.Allow "Delete") -}}
         {{ if $.GetAsync.IsA "PollAsync" }}
@@ -1492,9 +1540,13 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
             {{- else }}
 {{- if $.CustomCode.PostDeleteFailure -}}
         err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
+        if err != nil {
 {{- end}}
         return fmt.Errorf("Error waiting to delete {{ $.Name }}: %s", err)
             {{- end }}
+{{- if and $.CustomCode.PostDeleteFailure (not $.Async.SuppressError) }}
+        }
+{{- end }}
     }
         {{- else }}
 {{- if $.ProductMetadata.Version.HasRegionalUrl }}
@@ -1508,8 +1560,12 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
     if err != nil {
 {{- if $.CustomCode.PostDeleteFailure -}}
         err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
+        if err != nil {
 {{- end}}
         return err
+{{- if $.CustomCode.PostDeleteFailure }}
+        }
+{{- end }}
     }
     {{- end }}
 {{- end }}
@@ -1606,6 +1662,24 @@ func resource{{ $.ResourceName -}}PostUpdateFailure(d *schema.ResourceData, meta
 func resource{{ $.ResourceName -}}PostDeleteFailure(d *schema.ResourceData, meta interface{}, err error) error {
     log.Printf("[DEBUG] Error before post_delete_failure hook: %v", err)
     {{ customTemplate $ $.CustomCode.PostDeleteFailure false -}}
+}
+{{- end }}
+{{- if $.CustomCode.PostCreateRequestFailure }}
+func resource{{ $.ResourceName -}}PostCreateRequestFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_create_request_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostCreateRequestFailure false -}}
+}
+{{- end }}
+{{- if $.CustomCode.PostUpdateRequestFailure }}
+func resource{{ $.ResourceName -}}PostUpdateRequestFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_update_request_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostUpdateRequestFailure false -}}
+}
+{{- end }}
+{{- if $.CustomCode.PostDeleteRequestFailure }}
+func resource{{ $.ResourceName -}}PostDeleteRequestFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_delete_request_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostDeleteRequestFailure false -}}
 }
 {{- end }}
 {{- if and $.SchemaVersion $.StateUpgraders }}

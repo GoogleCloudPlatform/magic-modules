@@ -212,6 +212,9 @@ func configureTestBasePaths(c *transport_tpg.Config, url string) {
 	}
 	for _, p := range registry.ListProducts() {
 		c.CustomEndpoints[p.CustomEndpointField] = url
+		if p.VersionedCustomEndpointField != "" {
+			c.CustomEndpoints[p.VersionedCustomEndpointField] = url
+		}
 	}
 	// Compatibility shim while there are still direct
 	// references to BasePath fields.

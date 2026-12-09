@@ -564,6 +564,88 @@ properties:
                       type: String
                       description: |-
                         Optional. Limit in the query.
+                    - name: 'dynamicFields'
+                      type: Array
+                      description: |-
+                        The dynamic fields used in the query.
+                      item_type:
+                        type: NestedObject
+                        properties:
+                          - name: 'category'
+                            type: String
+                            description: |-
+                              The type of dynamic field: dimension, measure, table_calculation.
+                              Looker can use the category type to specify the name of the dynamic field.
+                              However, Looker Conversational Analytics keeps the category separate from
+                              the name of the dynamic field. For more details, see
+                              https://docs.cloud.google.com/looker/docs/reference/param-lookml-dashboard-table-chart#dynamic_fields.
+                          - name: 'name'
+                            type: String
+                            description: |-
+                              The name of the dynamic field in LookML.
+                          - name: 'label'
+                            type: String
+                            description: |-
+                              The label defines the display name of the dynamic field.
+                          - name: 'basedOn'
+                            type: String
+                            description: |-
+                              For custom measures, this identifies the measure the field is
+                              based on.
+                          - name: 'type'
+                            type: String
+                            description: |-
+                              For custom measures, this identifies the type of aggregation
+                              (e.g. sum).
+                          - name: 'description'
+                            type: String
+                            description: |-
+                              Description of the dynamic field.
+                          - name: 'expression'
+                            type: String
+                            description: |-
+                              Looker expression to create a table calculation.
+                          - name: 'filterExpression'
+                            type: String
+                            description: |-
+                              Looker expression to filter a base measure.
+                          - name: 'valueFormat'
+                            type: String
+                            description: |-
+                              Value format for the dynamic field.
+                          - name: 'valueFormatName'
+                            type: String
+                            description: |-
+                              Value format name for the dynamic field if using a default named
+                              format.
+                          - name: 'calculationType'
+                            type: String
+                            description: |-
+                              Calculation type for table calculations. Refer to
+                              https://docs.cloud.google.com/looker/docs/reference/param-lookml-dashboard-table-chart#calculation_type
+                              for all possible values depending on the category of dynamic field.
+                          - name: 'args'
+                            type: Array
+                            description: |-
+                              Arguments for custom groups, custom bins, or shortcut
+                              calculations. For more details, refer to
+                              https://docs.cloud.google.com/looker/docs/reference/param-lookml-dashboard-table-chart#args_for_custom_groups.
+                            item_type:
+                              type: String
+                          - name: 'kindHint'
+                            type: String
+                            description: |-
+                              Identifies whether the dynamic field returns a dimension or
+                              measure.
+                          - name: 'typeHint'
+                            type: String
+                            description: |-
+                              Identifies the data type the dynamic field's expression should
+                              produce.
+                          - name: 'isDisabled'
+                            type: Boolean
+                            description: |-
+                              Whether the dynamic field is disabled.
                     - name: 'queryId'
                       type: String
                       description: |-
@@ -1118,6 +1200,88 @@ properties:
                       type: String
                       description: |-
                         Optional. Limit in the query.
+                    - name: 'dynamicFields'
+                      type: Array
+                      description: |-
+                        The dynamic fields used in the query.
+                      item_type:
+                        type: NestedObject
+                        properties:
+                          - name: 'category'
+                            type: String
+                            description: |-
+                              The type of dynamic field: dimension, measure, table_calculation.
+                              Looker can use the category type to specify the name of the dynamic field.
+                              However, Looker Conversational Analytics keeps the category separate from
+                              the name of the dynamic field. For more details, see
+                              https://docs.cloud.google.com/looker/docs/reference/param-lookml-dashboard-table-chart#dynamic_fields.
+                          - name: 'name'
+                            type: String
+                            description: |-
+                              The name of the dynamic field in LookML.
+                          - name: 'label'
+                            type: String
+                            description: |-
+                              The label defines the display name of the dynamic field.
+                          - name: 'basedOn'
+                            type: String
+                            description: |-
+                              For custom measures, this identifies the measure the field is
+                              based on.
+                          - name: 'type'
+                            type: String
+                            description: |-
+                              For custom measures, this identifies the type of aggregation
+                              (e.g. sum).
+                          - name: 'description'
+                            type: String
+                            description: |-
+                              Description of the dynamic field.
+                          - name: 'expression'
+                            type: String
+                            description: |-
+                              Looker expression to create a table calculation.
+                          - name: 'filterExpression'
+                            type: String
+                            description: |-
+                              Looker expression to filter a base measure.
+                          - name: 'valueFormat'
+                            type: String
+                            description: |-
+                              Value format for the dynamic field.
+                          - name: 'valueFormatName'
+                            type: String
+                            description: |-
+                              Value format name for the dynamic field if using a default named
+                              format.
+                          - name: 'calculationType'
+                            type: String
+                            description: |-
+                              Calculation type for table calculations. Refer to
+                              https://docs.cloud.google.com/looker/docs/reference/param-lookml-dashboard-table-chart#calculation_type
+                              for all possible values depending on the category of dynamic field.
+                          - name: 'args'
+                            type: Array
+                            description: |-
+                              Arguments for custom groups, custom bins, or shortcut
+                              calculations. For more details, refer to
+                              https://docs.cloud.google.com/looker/docs/reference/param-lookml-dashboard-table-chart#args_for_custom_groups.
+                            item_type:
+                              type: String
+                          - name: 'kindHint'
+                            type: String
+                            description: |-
+                              Identifies whether the dynamic field returns a dimension or
+                              measure.
+                          - name: 'typeHint'
+                            type: String
+                            description: |-
+                              Identifies the data type the dynamic field's expression should
+                              produce.
+                          - name: 'isDisabled'
+                            type: Boolean
+                            description: |-
+                              Whether the dynamic field is disabled.
                     - name: 'queryId'
                       type: String
                       description: |-
@@ -1288,6 +1452,127 @@ properties:
     # Not annotated IMMUTABLE in the proto, but updateSync rejects it:
     # "request.update_mask: kms_key field cannot be updated."
     immutable: true
+  - name: 'bigqueryAgentAnalyticsEnabled'
+    type: Boolean
+    send_empty_value: true
+    description: |-
+      Controls whether BigQuery Agent Analytics trace logging is
+      enabled for the agent.
+      Trace rows are written only when this is `true` and
+      `bigquery_agent_analytics_table` is set.
+  - name: 'bigqueryAgentAnalyticsTable'
+    type: NestedObject
+    description: |-
+      The BigQuery table that BigQuery Agent Analytics trace rows are
+      written to. Has no effect unless `bigquery_agent_analytics_enabled` is
+      `true`.
+    properties:
+      - name: 'projectId'
+        type: String
+        description: |-
+          The project that the table belongs to.
+        required: true
+      - name: 'datasetId'
+        type: String
+        description: |-
+          The dataset that the table belongs to.
+        required: true
+      - name: 'tableId'
+        type: String
+        description: |-
+          The table ID.
+        required: true
+      - name: 'schema'
+        type: NestedObject
+        description: |-
+          The schema of the datasource.
+        properties:
+          - name: 'description'
+            type: String
+            description: |-
+              A textual description of the table's content and purpose.
+          - name: 'displayName'
+            type: String
+            description: |-
+              Table display name.
+          - name: 'synonyms'
+            type: Array
+            description: |-
+              A list of alternative names or synonyms that can be used to refer to the table.
+            item_type:
+              type: String
+          - name: 'tags'
+            type: Array
+            description: |-
+              A list of tags or keywords associated with the table, used for categorization.
+            item_type:
+              type: String
+          - name: 'fields'
+            type: Array
+            description: |-
+              The fields in the schema.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: 'name'
+                  type: String
+                  description: |-
+                    The name of the field.
+                - name: 'type'
+                  type: String
+                  description: |-
+                    The type of the field.
+                - name: 'description'
+                  type: String
+                  description: |-
+                    A brief description of the field.
+                - name: 'mode'
+                  type: String
+                  description: |-
+                    The mode of the field (e.g., NULLABLE, REPEATED).
+                - name: 'synonyms'
+                  type: Array
+                  description: |-
+                    A list of alternative names or synonyms that can be used to refer to this field.
+                  item_type:
+                    type: String
+                - name: 'tags'
+                  type: Array
+                  description: |-
+                    A list of tags or keywords associated with the field, used for categorization.
+                  item_type:
+                    type: String
+                - name: 'subfields'
+                  type: JsonValue
+                  description: |-
+                    Recursive property for nested schema structures, encoded as a JSON string representing a list of Field objects.
+                - name: 'category'
+                  type: String
+                  description: |-
+                    Field category.
+                - name: 'valueFormat'
+                  type: String
+                  description: |-
+                    Value format of the field.
+          - name: 'filters'
+            type: Array
+            description: |-
+              The filters on the datasource's underlying data.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: 'field'
+                  type: String
+                  description: |-
+                    The field to filter on.
+                - name: 'value'
+                  type: String
+                  description: |-
+                    The default value used for this filter if the filter is not overridden in a query.
+                - name: 'type'
+                  type: String
+                  description: |-
+                    The type of filter present on a datasource, such as ALWAYS_FILTER.
   - name: 'createTime'
     type: String
     description: |-

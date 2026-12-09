@@ -17,6 +17,7 @@ resource "google_dialogflow_conversation_profile" "{{$.PrimaryResourceId}}" {
   }
   stt_config {
     use_gemini_asr = {{index $.Vars "use_gemini_asr"}}
+    profanity_filter = {{index $.Vars "profanity_filter"}}
     gemini_asr_config {
       silence_duration_ms         = {{index $.Vars "silence_duration_ms"}}
       prefix_padding_ms           = {{index $.Vars "prefix_padding_ms"}}

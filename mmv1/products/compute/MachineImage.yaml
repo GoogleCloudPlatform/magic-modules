@@ -20,9 +20,8 @@ description: |
 references:
   guides:
     Official Documentation: https://cloud.google.com/compute/docs/machine-images
-  api: https://cloud.google.com/compute/docs/reference/rest/beta/machineImages
+  api: https://cloud.google.com/compute/docs/reference/rest/v1/machineImages
 base_url: projects/{{project}}/global/machineImages
-min_version: beta
 immutable: true
 has_self_link: true
 generate_list_resource: true
@@ -32,7 +31,6 @@ iam_policy:
   parent_resource_attribute: machine_image
   custom_import_state_id_funcs: ""
   iam_conditions_request_type: QUERY_PARAM
-  min_version: beta
 kind: compute#machineImage
 id_format: projects/{{project}}/global/machineImages/{{name}}
 async:
@@ -80,16 +78,13 @@ properties:
     type: String
     required: true
     description: Name of the resource.
-    min_version: beta
   - name: description
     type: String
     description: A text description of the resource.
-    min_version: beta
   - name: sourceInstance
     type: ResourceRef
     required: true
     description: The source instance used to create the machine image. You can provide this as a partial or full URL to the resource.
-    min_version: beta
     resource: Instance
     imports: selfLink
     custom_expand: templates/terraform/custom_expand/resourceref_with_validation.go.tmpl
@@ -98,7 +93,6 @@ properties:
     description: |
       The regional or multi-regional Cloud Storage bucket location where the machine image is stored.
     output: true
-    min_version: beta
     item_type:
       type: String
   - name: guestFlush
@@ -106,7 +100,6 @@ properties:
     description: |
       Specify this to create an application consistent machine image by informing the OS to prepare for the snapshot process.
       Currently only supported on Windows instances using the Volume Shadow Copy Service (VSS).
-    min_version: beta
   - name: machineImageEncryptionKey
     type: NestedObject
     description: |
@@ -115,7 +108,6 @@ properties:
       After you encrypt a machine image with a customer-supplied key, you must
       provide the same key if you use the machine image later (e.g. to create a
       instance from the image)
-    min_version: beta
     immutable: true
     properties:
       - name: rawKey
@@ -123,7 +115,6 @@ properties:
         description: |
           Specifies a 256-bit customer-supplied encryption key, encoded in
           RFC 4648 base64 to either encrypt or decrypt this resource.
-        min_version: beta
         sensitive: true
       - name: sha256
         type: String
@@ -131,24 +122,20 @@ properties:
           The RFC 4648 base64 encoded SHA-256 hash of the
           customer-supplied encryption key that protects this resource.
         output: true
-        min_version: beta
       - name: kmsKeyName
         type: String
         description: |
           The name of the encryption key that is stored in Google Cloud KMS.
-        min_version: beta
         diff_suppress_func: tpgresource.CompareCryptoKeyVersions
       - name: kmsKeyServiceAccount
         type: String
         description: |
           The service account used for the encryption request for the given KMS key.
           If absent, the Compute Engine Service Agent service account is used.
-        min_version: beta
   - name: 'params'
     type: NestedObject
     ignore_read: true
     immutable: true
-    min_version: beta
     description: |
       Additional params passed with the request, but not persisted as part of resource payload.
     properties:
@@ -159,5 +146,4 @@ properties:
           same definition as resource manager tags. Keys must be in the format tagKeys/{tag_key_id},
           and values are in the format tagValues/456.
         api_name: resourceManagerTags
-        min_version: beta
         ignore_read: true

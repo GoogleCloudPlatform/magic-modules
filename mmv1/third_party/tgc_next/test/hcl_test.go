@@ -231,6 +231,75 @@ func TestParseHCLBytes(t *testing.T) {
 			},
 		},
 		{
+			name: "list sorting ignores zero-value bools",
+			hcl: `
+resource "google_test" "example" {
+  hosts {
+    prefix      = "prefix"
+    ignore_case = false
+  }
+  hosts {
+    suffix      = "suffix"
+    ignore_case = true
+  }
+}
+`,
+			exp: map[string]map[string]any{
+				"google_test.example": {
+					"hosts.0.ignore_case": true,
+					"hosts.0.suffix":      "suffix",
+					"hosts.1.ignore_case": false,
+					"hosts.1.prefix":      "prefix",
+				},
+			},
+		},
+		{
+			name: "list sorting groups elements without identifier sort key separately",
+			hcl: `
+resource "google_test" "example" {
+  alias_ip_range {
+    ip_cidr_range         = "/32"
+    subnetwork_range_name = "range-a"
+  }
+  alias_ip_range {
+    ip_cidr_range = "10.0.10.2/32"
+  }
+}
+`,
+			exp: map[string]map[string]any{
+				"google_test.example": {
+					"alias_ip_range.0.ip_cidr_range":         "10.0.10.2/32",
+					"alias_ip_range.1.ip_cidr_range":         "/32",
+					"alias_ip_range.1.subnetwork_range_name": "range-a",
+				},
+			},
+		},
+		{
+			name: "list sorting ignores zero-value identifier key fields",
+			hcl: `
+resource "google_test" "example" {
+  mysql_tables {
+    table = "includedTable"
+    mysql_columns {
+      column      = "includedColumn"
+      primary_key = false
+    }
+  }
+  mysql_tables {
+    table = "includedTable_2"
+  }
+}
+`,
+			exp: map[string]map[string]any{
+				"google_test.example": {
+					"mysql_tables.0.mysql_columns.column":      "includedColumn",
+					"mysql_tables.0.mysql_columns.primary_key": false,
+					"mysql_tables.0.table":                     "includedTable",
+					"mysql_tables.1.table":                     "includedTable_2",
+				},
+			},
+		},
+		{
 			name:      "invalid hcl",
 			hcl:       `resource "google_project_service" "project" {`,
 			expectErr: true,

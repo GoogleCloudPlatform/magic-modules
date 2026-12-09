@@ -25,6 +25,9 @@ import (
 
 	"{{ $.ImportPath }}/acctest"
 	"{{ $.ImportPath }}/envvar"
+{{- if and $.Res.TestSamples $.Res.ApiVersion }}
+	"{{ $.ImportPath }}/services/{{ lower $.Res.ProductMetadata.Name }}"
+{{- end }}
 	"{{ $.ImportPath }}/tpgresource"
 )
 
@@ -50,6 +53,10 @@ func TestAccDataSource{{ $.Res.ResourceName }}_basic(t *testing.T) {
 	{{- end }}
 		"random_suffix": randomSuffix,
 	}
+	{{- if $.Res.ApiVersion }}
+
+	acctest.AssertRequestApiVersion(t, "{{ $.Res.BaseUrl }}", {{ lower $.Res.ProductMetadata.Name }}.{{ $.Res.ResourceName }}ApiVersion)
+	{{- end }}
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -73,9 +80,6 @@ func TestAccDataSource{{ $.Res.ResourceName }}_basic(t *testing.T) {
 				Config: testAcc{{ $step.TestStepSlug $.Res.ProductMetadata.Name $.Res.Name }}DataSource(context),
 				Check: resource.ComposeTestCheckFunc(
 					{{- if gt (len ($.Res.DatasourceIgnoreReadProperties $step)) 0 }}
-						{{- if $.Res.DatasourceHasClientVirtualFields }}
-						// Ignore client-side virtual fields because they are not returned by the API.
-						{{- end }}
 						acctest.CheckDataSourceStateMatchesResourceStateWithIgnores(
 							"data.{{ $sample.ResourceType $.Res.TerraformName }}.default",
 							"{{ $sample.ResourceType $.Res.TerraformName }}.{{ $sample.PrimaryResourceId }}",

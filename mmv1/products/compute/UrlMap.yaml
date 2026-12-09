@@ -24,6 +24,8 @@ references:
 docs:
 api_version:
   ga: '2026-11-01'
+  # Keep beta+ on legacy /compute/beta/ for alpha,beta-only http_filter_configs and http_filter_metadata.
+  beta: ''
 base_url: 'projects/{{project}}/global/urlMaps'
 has_self_link: true
 timeouts:
@@ -1393,6 +1395,8 @@ properties:
                           - 'DISABLED'
                   - name: 'imageOptimizationPolicy'
                     type: NestedObject
+                    # imageOptimizationPolicy is not present in CAI asset
+                    is_missing_in_cai: true
                     description: |
                       Specifies the policy for optimizing images returned in the HTTP response.
                     properties:
@@ -2536,6 +2540,8 @@ properties:
                           - 'DISABLED'
                   - name: 'imageOptimizationPolicy'
                     type: NestedObject
+                    # imageOptimizationPolicy is not present in CAI asset
+                    is_missing_in_cai: true
                     description: |
                       Specifies the policy for optimizing images returned in the HTTP response.
                     properties:
@@ -3471,6 +3477,8 @@ properties:
                     - 'DISABLED'
             - name: 'imageOptimizationPolicy'
               type: NestedObject
+              # imageOptimizationPolicy is not present in CAI asset
+              is_missing_in_cai: true
               description: |
                 Specifies the policy for optimizing images returned in the HTTP response.
               properties:
@@ -4746,6 +4754,8 @@ properties:
               - 'DISABLED'
       - name: 'imageOptimizationPolicy'
         type: NestedObject
+        # imageOptimizationPolicy is not present in CAI asset
+        is_missing_in_cai: true
         description: |
           Specifies the policy for optimizing images returned in the HTTP response.
         at_least_one_of:

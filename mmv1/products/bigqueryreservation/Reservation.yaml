@@ -195,7 +195,6 @@ properties:
       available in other reservations, it will scale up to 1000 slots with 200 baseline and 800
       autoscaling slots. Please note, in this mode, the ignoreIdleSlots field must be set to false.
       Otherwise the request will be rejected with error code google.rpc.Code.INVALID_ARGUMENT.
-    min_version: beta
     conflicts:
       - autoscale
     required_with:
@@ -247,7 +246,6 @@ properties:
       Please note that if maxSlots is set to 0, we will treat it as unset. Customers can set
       maxSlots to 0 and set scalingMode to SCALING_MODE_UNSPECIFIED to disable the maxSlots
       feature.
-    min_version: beta
     conflicts:
       - autoscale
     required_with:

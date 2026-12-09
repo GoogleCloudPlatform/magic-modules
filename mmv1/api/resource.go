@@ -615,28 +615,31 @@ func (r *Resource) Validate() (es []error) {
 		es = append(es, fmt.Errorf("missing `description` for resource %s", r.Name))
 	}
 
-	for _, f := range []struct{ name, val string }{
-		{"description", r.Description},
-		{"deprecation_message", r.DeprecationMessage},
-		{"references.api", r.References.Api},
-		{"docs.warning", r.Docs.Warning},
-		{"docs.note", r.Docs.Note},
-		{"docs.required_properties", r.Docs.RequiredProperties},
-		{"docs.optional_properties", r.Docs.OptionalProperties},
-		{"docs.write_only_properties", r.Docs.WriteOnlyProperties},
-		{"docs.attributes", r.Docs.Attributes},
-	} {
-		if err := ValidateNoInternalRefs(f.val, "resource %s `%s`", r.Name, f.name); err != nil {
-			es = append(es, err)
-		}
-	}
-	for _, k := range slices.Sorted(maps.Keys(r.References.Guides)) {
-		if err := ValidateNoInternalRefs(k, "resource %s `references.guides[%q]`", r.Name, k); err != nil {
-			es = append(es, err)
-		} else if err := ValidateNoInternalRefs(r.References.Guides[k], "resource %s `references.guides[%q]`", r.Name, k); err != nil {
-			es = append(es, err)
-		}
-	}
+	// TODO: Resource-level internal Google reference validation is temporarily
+	// disabled while an alternative approach is worked out. Re-enable together
+	// with TestResourceValidateInternalRefs.
+	// for _, f := range []struct{ name, val string }{
+	// 	{"description", r.Description},
+	// 	{"deprecation_message", r.DeprecationMessage},
+	// 	{"references.api", r.References.Api},
+	// 	{"docs.warning", r.Docs.Warning},
+	// 	{"docs.note", r.Docs.Note},
+	// 	{"docs.required_properties", r.Docs.RequiredProperties},
+	// 	{"docs.optional_properties", r.Docs.OptionalProperties},
+	// 	{"docs.write_only_properties", r.Docs.WriteOnlyProperties},
+	// 	{"docs.attributes", r.Docs.Attributes},
+	// } {
+	// 	if err := ValidateNoInternalRefs(f.val, "resource %s `%s`", r.Name, f.name); err != nil {
+	// 		es = append(es, err)
+	// 	}
+	// }
+	// for _, k := range slices.Sorted(maps.Keys(r.References.Guides)) {
+	// 	if err := ValidateNoInternalRefs(k, "resource %s `references.guides[%q]`", r.Name, k); err != nil {
+	// 		es = append(es, err)
+	// 	} else if err := ValidateNoInternalRefs(r.References.Guides[k], "resource %s `references.guides[%q]`", r.Name, k); err != nil {
+	// 		es = append(es, err)
+	// 	}
+	// }
 
 	if !r.Exclude {
 		// Ensures we have all properties defined
@@ -698,6 +701,18 @@ func (r *Resource) Validate() (es []error) {
 
 	for _, sample := range r.Samples {
 		es = append(es, sample.Validate(r.Name)...)
+	}
+
+	if cc := r.CustomCode; (cc.PostCreateFailure != "" || cc.PostUpdateFailure != "" || cc.PostDeleteFailure != "") && r.GetAsync() == nil {
+		es = append(es, fmt.Errorf("resource %s: post_*_failure hooks only run when an async operation fails; use post_*_request_failure for resources without async", r.Name))
+	}
+
+	if !r.Exclude {
+		hasUpdate := r.Updatable() || r.RootLabels() || len(r.VirtualFields) > 0
+		es = append(es, r.Timeouts.Validate(r.Name, "timeouts", hasUpdate)...)
+		if async := r.GetAsync(); async != nil && async.Operation != nil && async.Operation.Timeouts != nil {
+			es = append(es, async.Operation.Timeouts.Validate(r.Name, "async.operation.timeouts", hasUpdate)...)
+		}
 	}
 
 	return es
@@ -780,6 +795,21 @@ func (r Resource) ApiVersion() string {
 		}
 	}
 	return ""
+}
+
+// UseVersionedUrl reports whether this resource should send requests to the
+// product's VersionedUrl instead of the version-specific BaseUrl.
+func (r Resource) UseVersionedUrl() bool {
+	return r.ApiVersion() != ""
+}
+
+// ProductBaseUrl returns the product base URL for this resource, using
+// VersionedUrl when UseVersionedUrl is true and the product defines one.
+func (r Resource) ProductBaseUrl() string {
+	if r.UseVersionedUrl() && r.ProductMetadata != nil && r.ProductMetadata.VersionedUrl != "" {
+		return r.ProductMetadata.VersionedUrl
+	}
+	return r.ProductMetadata.Version.BaseUrl
 }
 
 func extractVersionFromBaseUrl(baseUrl string) string {
@@ -1483,7 +1513,7 @@ func (r *Resource) populateMaxVersionSchema() {
 // In newer resources there is much less standardisation in terms of value.
 // Generally for them though, it's the product.base_url + resource.name
 func (r Resource) SelfLinkUrl() string {
-	s := []string{r.ProductMetadata.Version.BaseUrl, r.SelfLinkUri()}
+	s := []string{r.ProductBaseUrl(), r.SelfLinkUri()}
 	return strings.Join(s, "")
 }
 
@@ -1501,7 +1531,7 @@ func (r Resource) SelfLinkUri() string {
 }
 
 func (r Resource) CollectionUrl() string {
-	s := []string{r.ProductMetadata.Version.BaseUrl, r.collectionUri()}
+	s := []string{r.ProductBaseUrl(), r.collectionUri()}
 	return strings.Join(s, "")
 }
 
@@ -2136,7 +2166,7 @@ func (r Resource) IamImportFormat() string {
 	importFormat := r.IamImportFormatTemplate()
 
 	importFormat = iamFieldMarkerRegexp.ReplaceAllString(importFormat, "%s")
-	return strings.ReplaceAll(importFormat, r.ProductMetadata.Version.BaseUrl, "")
+	return strings.ReplaceAll(importFormat, r.ProductBaseUrl(), "")
 }
 
 func (r Resource) IamImportParams() []string {
@@ -2268,7 +2298,7 @@ func (r Resource) ListUrlTemplate() string {
 }
 
 func (r Resource) DeleteUrlTemplate() string {
-	return fmt.Sprintf("%s%s", r.ProductMetadata.Version.BaseUrl, r.DeleteUri())
+	return fmt.Sprintf("%s%s", r.ProductBaseUrl(), r.DeleteUri())
 }
 
 func (r Resource) LastNestedQueryKey() string {
@@ -2443,6 +2473,7 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 			if step == firstStep {
 				step.IamHCLText = iamSampleBody
 			}
+			step.PruneUnusedInheritedVars()
 			if !sample.ExcludeTest {
 				camelBase := google.Camelize(step.Name, "lower")
 				dedupKey := camelBase + "\x00" + step.TestHCLText
@@ -2829,12 +2860,12 @@ func (r Resource) isDefaultDatasourceOptionalField(field string) bool {
 }
 
 // DatasourceRequiredFields returns a list of fields from the resource's URI
-// (plus any explicit overrides) that should be marked as "Required".
+// and product/resource URLs (plus any explicit overrides) that should be marked as "Required".
 func (r Resource) DatasourceRequiredFields() []string {
 	requiredFields := []string{}
 	removed := r.DatasourceRemovedFields()
 
-	for _, field := range r.ExtractIdentifiers(r.IdFormat) {
+	for _, field := range r.datasourceUrlFields() {
 		if slices.Contains(removed, field) {
 			continue
 		}
@@ -2858,12 +2889,12 @@ func (r Resource) DatasourceRequiredFields() []string {
 }
 
 // DatasourceOptionalFields returns a list of fields from the resource's URI
-// (plus any explicit overrides) that should be marked as "Optional".
+// and product/resource URLs (plus any explicit overrides) that should be marked as "Optional".
 func (r Resource) DatasourceOptionalFields() []string {
 	optionalFields := []string{}
 	removed := r.DatasourceRemovedFields()
 
-	for _, field := range r.ExtractIdentifiers(r.IdFormat) {
+	for _, field := range r.datasourceUrlFields() {
 		if slices.Contains(removed, field) {
 			continue
 		}
@@ -2884,6 +2915,25 @@ func (r Resource) DatasourceOptionalFields() []string {
 		}
 	}
 	return optionalFields
+}
+
+func (r Resource) datasourceUrlFields() []string {
+	var productBaseUrl string
+	if r.ProductMetadata != nil && r.ProductMetadata.Version != nil {
+		productBaseUrl = r.ProductBaseUrl()
+	}
+
+	seen := map[string]bool{}
+	var fields []string
+	for _, url := range []string{r.IdFormat, productBaseUrl, r.BaseUrl, r.SelfLinkUri()} {
+		for _, field := range r.ExtractIdentifiers(url) {
+			if !seen[field] {
+				seen[field] = true
+				fields = append(fields, field)
+			}
+		}
+	}
+	return fields
 }
 
 // DatasourceHasOptionalLocation reports whether `location` is an Optional
@@ -2921,175 +2971,66 @@ func datasourceChildProperties(p *Type) []*Type {
 	return out
 }
 
-// DatasourceRemovedFields returns top-level write-only properties and explicit
-// datasource_experimental.delete_fields that should be deleted from dsSchema.
+// DatasourceRemovedFields returns explicit datasource_experimental.delete_fields
+// that should be deleted from dsSchema.
 func (r Resource) DatasourceRemovedFields() []string {
-	var fields []string
-	var collectTop func(props []*Type)
-	collectTop = func(props []*Type) {
-		for _, p := range props {
-			if p.Exclude {
-				continue
-			}
-			if p.FlattenObject {
-				collectTop(datasourceChildProperties(p))
-				continue
-			}
-			if p.WriteOnly {
-				fields = append(fields, google.Underscore(p.Name))
-			}
-		}
+	if r.Datasource == nil || len(r.Datasource.DeleteFields) == 0 {
+		return nil
 	}
-	collectTop(r.AllUserProperties())
-	if r.Datasource != nil {
-		fields = append(fields, r.Datasource.DeleteFields...)
-	}
+	fields := slices.Clone(r.Datasource.DeleteFields)
 	slices.Sort(fields)
 	return slices.Compact(fields)
-}
-
-// DatasourceNestedRemovedFieldStmts returns Go `delete(...)` statements for any
-// nested WriteOnly properties stripped from nested schema.Resource elements.
-func (r Resource) DatasourceNestedRemovedFieldStmts() []string {
-	removedTop := r.DatasourceRemovedFields()
-	var stmts []string
-	var walk func(props []*Type, parentSchemaExpr string, isRoot bool)
-	walk = func(props []*Type, parentSchemaExpr string, isRoot bool) {
-		for _, p := range props {
-			if p.Exclude {
-				continue
-			}
-			if p.FlattenObject {
-				walk(datasourceChildProperties(p), parentSchemaExpr, isRoot)
-				continue
-			}
-			name := google.Underscore(p.Name)
-			if isRoot && slices.Contains(removedTop, name) {
-				continue
-			}
-			if !isRoot && p.WriteOnly {
-				stmts = append(stmts, fmt.Sprintf("delete(%s, %q)", parentSchemaExpr, name))
-				continue
-			}
-			if nested := datasourceChildProperties(p); len(nested) > 0 {
-				nextExpr := fmt.Sprintf("%s[%q].Elem.(*schema.Resource).Schema", parentSchemaExpr, name)
-				walk(nested, nextExpr, false)
-			}
-		}
-	}
-	walk(r.AllUserProperties(), "dsSchema", true)
-	slices.Sort(stmts)
-	return slices.Compact(stmts)
 }
 
 // DatasourceSensitiveFieldPaths returns Go schema expressions (e.g.
 // `dsSchema["secret"]` or `dsSchema["cfg"].Elem.(*schema.Resource).Schema["key"]`)
 // for all sensitive properties so Sensitive = true is preserved on the data source.
 func (r Resource) DatasourceSensitiveFieldPaths() []string {
-	removedTop := r.DatasourceRemovedFields()
 	var paths []string
-	var walk func(props []*Type, parentSchemaExpr string, isRoot bool)
-	walk = func(props []*Type, parentSchemaExpr string, isRoot bool) {
+	var walk func(props []*Type, parentSchemaExpr string)
+	walk = func(props []*Type, parentSchemaExpr string) {
 		for _, p := range props {
 			if p.Exclude {
 				continue
 			}
 			if p.FlattenObject {
-				walk(datasourceChildProperties(p), parentSchemaExpr, isRoot)
+				walk(datasourceChildProperties(p), parentSchemaExpr)
 				continue
 			}
 			name := google.Underscore(p.Name)
-			if p.WriteOnly || (isRoot && slices.Contains(removedTop, name)) {
-				continue
-			}
 			fieldExpr := fmt.Sprintf("%s[%q]", parentSchemaExpr, name)
 			if p.Sensitive {
 				paths = append(paths, fieldExpr)
 			}
 			if nested := datasourceChildProperties(p); len(nested) > 0 {
-				walk(nested, fieldExpr+".Elem.(*schema.Resource).Schema", false)
+				walk(nested, fieldExpr+".Elem.(*schema.Resource).Schema")
 			}
 		}
 	}
-	walk(r.AllUserProperties(), "dsSchema", true)
+	walk(r.AllUserProperties(), "dsSchema")
 	return paths
 }
 
-// DatasourceClientVirtualFields returns non-output virtual fields (plus
-// deletion_policy when applicable) whose client-side defaults set by
-// resource<Name>Read should be cleared via d.Set(..., nil) on data sources.
+// DatasourceClientVirtualFields returns non-output virtual fields whose
+// client-side defaults set by resource<Name>Read should be cleared via
+// d.Set(..., nil) on data sources.
 func (r Resource) DatasourceClientVirtualFields() []string {
-	removed := r.DatasourceRemovedFields()
 	var fields []string
 	for _, vf := range r.VirtualFields {
 		if !vf.Exclude && !vf.Output {
 			name := google.Underscore(vf.Name)
-			if !slices.Contains(removed, name) && !slices.Contains(fields, name) {
+			if !slices.Contains(fields, name) {
 				fields = append(fields, name)
 			}
 		}
 	}
-	if !r.ExcludeDelete && !r.DeletionPolicyExclude && !slices.Contains(removed, "deletion_policy") && !slices.Contains(fields, "deletion_policy") {
-		fields = append(fields, "deletion_policy")
-	}
 	return fields
-}
-
-// DatasourceHasClientVirtualFields reports whether the resource has non-output
-// virtual_fields that must be ignored in generated data source state parity checks.
-func (r Resource) DatasourceHasClientVirtualFields() bool {
-	for _, vf := range r.VirtualFields {
-		if !vf.Exclude && !vf.Output {
-			return true
-		}
-	}
-	return false
-}
-
-// EffectiveBackfill pairs an ignore_read property with its effective_* counterpart.
-type EffectiveBackfill struct {
-	Target string
-	Source string
-}
-
-// DatasourceEffectiveBackfills returns ignore_read top-level properties that
-// have a matching effective_<name> property on the resource.
-func (r Resource) DatasourceEffectiveBackfills() []EffectiveBackfill {
-	removed := r.DatasourceRemovedFields()
-	byName := make(map[string]*Type)
-	for _, p := range r.AllUserProperties() {
-		byName[google.Underscore(p.Name)] = p
-	}
-	var pairs []EffectiveBackfill
-	for _, p := range r.AllUserProperties() {
-		if p.Type == "KeyValueLabels" || p.Type == "KeyValueAnnotations" || p.WriteOnly {
-			continue
-		}
-		name := google.Underscore(p.Name)
-		if slices.Contains(removed, name) {
-			continue
-		}
-		eff := "effective_" + name
-		if p.IgnoreRead && byName[eff] != nil {
-			pairs = append(pairs, EffectiveBackfill{Target: name, Source: eff})
-		}
-	}
-	return pairs
 }
 
 // DatasourceIgnoreReadProperties returns fields to ignore in
 // CheckDataSourceStateMatchesResourceStateWithIgnores for generated tests.
 func (r Resource) DatasourceIgnoreReadProperties(s *resource.Step) []string {
-	backfilled := make(map[string]bool)
-	for _, pair := range r.DatasourceEffectiveBackfills() {
-		backfilled[pair.Target] = true
-	}
-	var props []string
-	for _, prop := range r.IgnoreReadProperties(s) {
-		if !backfilled[prop] {
-			props = append(props, prop)
-		}
-	}
+	props := slices.Clone(r.IgnoreReadProperties(s))
 	for _, vf := range r.VirtualFields {
 		if !vf.Exclude && !vf.Output {
 			props = append(props, google.Underscore(vf.Name))

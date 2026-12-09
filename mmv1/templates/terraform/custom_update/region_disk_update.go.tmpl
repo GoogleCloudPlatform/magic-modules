@@ -48,7 +48,7 @@ if d.HasChange("label_fingerprint") || d.HasChange("effective_labels") {
 		return err
 	}
 
-	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{ "{{" }}project{{ "}}" }}/regions/{{ "{{" }}region{{ "}}" }}/disks/{{ "{{" }}name{{ "}}" }}/setLabels")
+	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{ "{{" }}project{{ "}}" }}/regions/{{ "{{" }}region{{ "}}" }}/disks/{{ "{{" }}name{{ "}}" }}/setLabels")
 	if err != nil {
 		return err
 	}
@@ -61,6 +61,9 @@ if d.HasChange("label_fingerprint") || d.HasChange("effective_labels") {
 		UserAgent: userAgent,
 		Body:      obj,
 		Timeout:   d.Timeout(schema.TimeoutUpdate),
+{{- if $.ApiVersion }}
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 	})
 	if err != nil {
 		return fmt.Errorf("Error updating RegionDisk %q labels: %s", d.Id(), err)
@@ -83,7 +86,7 @@ if d.HasChange("size") {
 		return err
 	}
 
-	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{ "{{" }}project{{ "}}" }}/regions/{{ "{{" }}region{{ "}}" }}/disks/{{ "{{" }}name{{ "}}" }}/resize")
+	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{ "{{" }}project{{ "}}" }}/regions/{{ "{{" }}region{{ "}}" }}/disks/{{ "{{" }}name{{ "}}" }}/resize")
 	if err != nil {
 		return err
 	}
@@ -96,6 +99,9 @@ if d.HasChange("size") {
 		UserAgent: userAgent,
 		Body:      obj,
 		Timeout:   d.Timeout(schema.TimeoutUpdate),
+{{- if $.ApiVersion }}
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 	})
 	if err != nil {
 		return fmt.Errorf("Error resizing RegionDisk %q: %s", d.Id(), err)
@@ -129,7 +135,7 @@ if d.HasChange("provisioned_iops") || d.HasChange("provisioned_throughput") {
 		return err
 	}
 
-	baseUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{ "{{" }}project{{ "}}" }}/regions/{{ "{{" }}region{{ "}}" }}/disks/{{ "{{" }}name{{ "}}" }}")
+	baseUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{ "{{" }}project{{ "}}" }}/regions/{{ "{{" }}region{{ "}}" }}/disks/{{ "{{" }}name{{ "}}" }}")
 	if err != nil {
 		return err
 	}
@@ -144,6 +150,9 @@ if d.HasChange("provisioned_iops") || d.HasChange("provisioned_throughput") {
 		UserAgent: userAgent,
 		Body:      obj,
 		Timeout:   d.Timeout(schema.TimeoutUpdate),
+{{- if $.ApiVersion }}
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 	})
 	if err != nil {
 		return fmt.Errorf("Error updating RegionDisk %q performance: %s", d.Id(), err)
@@ -166,7 +175,7 @@ if d.HasChange("access_mode") {
 		return err
 	}
 
-	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{ "{{" }}project{{ "}}" }}/regions/{{ "{{" }}region{{ "}}" }}/disks/{{ "{{" }}name{{ "}}" }}?paths=accessMode")
+	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{ "{{" }}project{{ "}}" }}/regions/{{ "{{" }}region{{ "}}" }}/disks/{{ "{{" }}name{{ "}}" }}?paths=accessMode")
 	if err != nil {
 		return err
 	}
@@ -179,6 +188,9 @@ if d.HasChange("access_mode") {
 		UserAgent: userAgent,
 		Body:      obj,
 		Timeout:   d.Timeout(schema.TimeoutUpdate),
+{{- if $.ApiVersion }}
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 	})
 	if err != nil {
 		return fmt.Errorf("Error updating RegionDisk %q access mode: %s", d.Id(), err)
@@ -197,7 +209,7 @@ if d.HasChange("disk_encryption_key.0.kms_key_name") {
 		return fmt.Errorf("error updating RegionDisk %q KMS key: %w", d.Id(), err)
 	}
 
-	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{ "{{" }}project{{ "}}" }}/regions/{{ "{{" }}region{{ "}}" }}/disks/{{ "{{" }}name{{ "}}" }}/updateKmsKey")
+	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{ "{{" }}project{{ "}}" }}/regions/{{ "{{" }}region{{ "}}" }}/disks/{{ "{{" }}name{{ "}}" }}/updateKmsKey")
 	if err != nil {
 		return err
 	}
@@ -210,6 +222,9 @@ if d.HasChange("disk_encryption_key.0.kms_key_name") {
 		UserAgent: userAgent,
 		Body:      obj,
 		Timeout:   d.Timeout(schema.TimeoutUpdate),
+{{- if $.ApiVersion }}
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 	})
 	if err != nil {
 		return fmt.Errorf("error updating RegionDisk %q KMS key: %w", d.Id(), err)
