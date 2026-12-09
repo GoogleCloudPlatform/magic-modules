@@ -79,81 +79,40 @@ samples:
         test_vars_overrides:
           'tag_key': '"tf-test-key-" + acctest.RandString(t, 10)'
           'tag_value': '"tf-test-value-" + acctest.RandString(t, 10)'
-  - name: machine_image_labels
-    primary_resource_id: image
-    resource_id_vars:
-      image_name: my-image
-      vm_name: my-vm
-    steps:
-      - name: machine_image_labels
-      - name: machine_image_labels_update
-      - name: machine_image_labels_unset
-        config_path: templates/terraform/samples/services/compute/machine_image_basic.tf.tmpl
-  - name: machine_image_excluded_disks
-    primary_resource_id: image
-    steps:
-      - name: machine_image_excluded_disks
-        resource_id_vars:
-          image_name: my-image
-          vm_name: my-vm
-          disk_name: my-secondary-disk
-  - name: machine_image_included_disks
-    primary_resource_id: image
-    steps:
-      - name: machine_image_included_disks
-        resource_id_vars:
-          image_name: my-image
-          vm_name: my-vm
-          disk_name: my-secondary-disk
-  - name: machine_image_source_disk_encryption_keys_cmek
+  - name: machine_image_full
     primary_resource_id: image
     bootstrap_iam:
       - member: serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com
         role: roles/cloudkms.cryptoKeyEncrypterDecrypter
       - member: serviceAccount:{project_number}-compute@developer.gserviceaccount.com
         role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    resource_id_vars:
+      image_name: my-image
+      vm_name: my-vm
+      cmek_disk_name: my-cmek-disk
+      secondary_disk_name: my-secondary-disk
+    vars:
+      kms_key_name: projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key
+    test_vars_overrides:
+      kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
     steps:
-      - name: machine_image_source_disk_encryption_keys_cmek
-        resource_id_vars:
-          image_name: my-image
-          vm_name: my-vm
-          disk_name: my-cmek-disk
-        vars:
-          kms_key_name: projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key
-        test_vars_overrides:
-          kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
-  - name: machine_image_source_disk_encryption_keys_cmek_default_sa
+      - name: machine_image_full
+      - name: machine_image_full_update
+      - name: machine_image_full_unset
+  - name: machine_image_included_disks
     primary_resource_id: image
-    exclude_basic_doc: true
     bootstrap_iam:
       - member: serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com
         role: roles/cloudkms.cryptoKeyEncrypterDecrypter
-    steps:
-      - name: machine_image_source_disk_encryption_keys_cmek_default_sa
-        resource_id_vars:
-          image_name: my-image
-          vm_name: my-vm
-          disk_name: my-cmek-disk
-        vars:
-          kms_key_name: projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key
-        test_vars_overrides:
-          kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
-  - name: machine_image_source_disk_encryption_keys_cmek_region_disk
-    primary_resource_id: image
-    exclude_basic_doc: true
-    bootstrap_iam:
-      - member: serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com
-        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
-    steps:
-      - name: machine_image_source_disk_encryption_keys_cmek_region_disk
-        resource_id_vars:
-          image_name: my-image
-          vm_name: my-vm
-          disk_name: my-cmek-region-disk
-        vars:
-          kms_key_name: projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key
-        test_vars_overrides:
-          kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
+    resource_id_vars:
+      image_name: my-image
+      vm_name: my-vm
+      cmek_region_disk_name: my-cmek-region-disk
+      secondary_disk_name: my-secondary-disk
+    vars:
+      kms_key_name: projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key
+    test_vars_overrides:
+      kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
 properties:
   - name: name
     type: String
@@ -289,11 +248,13 @@ properties:
             * regions/{region}/disks/{disk}
         - name: diskEncryptionKey
           type: NestedObject
+          required: true
           description: |
             The encryption key of the source disk.
           properties:
             - name: kmsKeyName
               type: String
+              required: true
               diff_suppress_func: tpgresource.CompareCryptoKeyVersions
               description: |
                 The name of the encryption key that is stored in Google Cloud KMS.

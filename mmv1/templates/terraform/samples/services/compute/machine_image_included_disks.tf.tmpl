@@ -1,5 +1,17 @@
+resource "google_compute_region_disk" "cmek_region_disk" {
+  name          = "{{index $.ResourceIdVars "cmek_region_disk_name"}}"
+  type          = "pd-balanced"
+  region        = "us-central1"
+  replica_zones = ["us-central1-a", "us-central1-f"]
+  size          = 10
+
+  disk_encryption_key {
+    kms_key_name = "{{index $.Vars "kms_key_name"}}"
+  }
+}
+
 resource "google_compute_disk" "secondary_disk" {
-  name = "{{index $.ResourceIdVars "disk_name"}}"
+  name = "{{index $.ResourceIdVars "secondary_disk_name"}}"
   type = "pd-standard"
   zone = "us-central1-a"
   size = 10
@@ -18,6 +30,12 @@ resource "google_compute_instance" "vm" {
   }
 
   attached_disk {
+    source            = google_compute_region_disk.cmek_region_disk.self_link
+    device_name       = "cmek-region-disk"
+    kms_key_self_link = "{{index $.Vars "kms_key_name"}}"
+  }
+
+  attached_disk {
     source      = google_compute_disk.secondary_disk.self_link
     device_name = "secondary-disk"
   }
@@ -31,6 +49,12 @@ resource "google_compute_machine_image" "{{$.PrimaryResourceId}}" {
   name            = "{{index $.ResourceIdVars "image_name"}}"
   source_instance = google_compute_instance.vm.self_link
   params {
-    included_disks = ["boot-disk"]
+    included_disks = ["boot-disk", "cmek-region-disk"]
+  }
+  source_disk_encryption_keys {
+    source_disk = google_compute_region_disk.cmek_region_disk.self_link
+    disk_encryption_key {
+      kms_key_name = "{{index $.Vars "kms_key_name"}}"
+    }
   }
 }
