@@ -148,7 +148,7 @@ properties:
     type: NestedObject
     output: true
     description: |
-      Output-only policy member strings of this resource.
+      Policy member strings of this resource.
     properties:
       - name: iamPolicyUidPrincipal
         type: String
