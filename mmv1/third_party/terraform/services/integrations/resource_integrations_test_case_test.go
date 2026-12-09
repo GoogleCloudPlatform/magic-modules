@@ -1,6 +1,7 @@
 package integrations_test
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"sync"
 	"testing"
@@ -32,7 +33,8 @@ func BootstrapIntegrationsVersion(t *testing.T, locationID string) BootstrapVers
 	t.Helper()
 
 	projectID := envvar.GetTestProjectFromEnv()
-	const integrationName = "tf-test-testcase-shared"
+	sum := sha256.Sum256([]byte(t.Name()))
+	integrationName := fmt.Sprintf("tf-test-tc-%x", sum[:4])
 
 	config := transport_tpg.BootstrapConfig(t)
 	if config == nil {
