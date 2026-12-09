@@ -470,6 +470,13 @@ type Resource struct {
 	// Map of provider version (e.g. ga, beta, nightly) to the MV API version
 	// string to be attached in all request headers.
 	ApiVersions map[string]string `yaml:"api_version,omitempty"`
+
+	// If true, generated tests don't assert that requests matching this
+	// resource's base_url carry its API version header. Set this (with a comment
+	// explaining why) when other resources in the tests send requests to the
+	// same URLs without that header, e.g. a parent resource that isn't using
+	// api_version yet.
+	ExcludeApiVersionTest bool `yaml:"exclude_api_version_test,omitempty"`
 }
 
 type TestConfig struct {
@@ -801,6 +808,12 @@ func (r Resource) ApiVersion() string {
 // product's VersionedUrl instead of the version-specific BaseUrl.
 func (r Resource) UseVersionedUrl() bool {
 	return r.ApiVersion() != ""
+}
+
+// ApiVersionTestEnabled reports whether generated tests should assert that
+// this resource's requests carry its API version header.
+func (r Resource) ApiVersionTestEnabled() bool {
+	return r.ApiVersion() != "" && !r.ExcludeApiVersionTest
 }
 
 // ProductBaseUrl returns the product base URL for this resource, using

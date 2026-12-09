@@ -20,11 +20,11 @@ import (
 	"{{ $.ImportPath }}/envvar"
 	"{{ $.ImportPath }}/tpgresource"
 {{- $servicePkg := printf "services/%s" (lower $.ProductMetadata.Name) }}
-{{- if $.ApiVersion }}
+{{- if $.ApiVersionTestEnabled }}
 	"{{ $.ImportPath }}/{{ $servicePkg }}"
 {{- end }}
 {{- range $pkg, $alias := ($.FirstTestConfig.Sample.TestDependencies $.Runtime.ResourcePrefixPkgMap) }}
-{{- if or (not $.ApiVersion) (ne $pkg $servicePkg) }}
+{{- if or (not $.ApiVersionTestEnabled) (ne $pkg $servicePkg) }}
 	{{ $alias }} "{{ $.ImportPath  }}/{{ $pkg }}"
 {{- end }}
 {{- end }}

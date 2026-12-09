@@ -59,6 +59,10 @@ iam_policy:
 include_in_tgc_next: true
 api_version:
   ga: '2026-11-01'
+# Generated tests look up source images with data.google_compute_image, which
+# calls .../global/images/family/{family} without an API version header and
+# matches this resource's base_url. Remove once that data source uses 2026-11-01.
+exclude_api_version_test: true
 custom_code:
 samples:
   - name: 'image_basic'

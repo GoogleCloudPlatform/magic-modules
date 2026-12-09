@@ -55,6 +55,10 @@ nested_query:
   modify_by_patch: false
 api_version:
   ga: '2026-11-01'
+# base_url is the parent network's self link, which google_compute_network and
+# google_compute_network_peering (addPeering/removePeering) also call in tests
+# without an API version header. Remove once both use api_version.
+exclude_api_version_test: true
 custom_code:
   encoder: 'templates/terraform/encoders/network_peering_routes_config.go.tmpl'
 samples:
