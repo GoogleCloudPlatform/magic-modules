@@ -43,6 +43,17 @@ samples:
           network_1_name: network-1
           network_2_name: network-2
           response_policy_rule_name: example-rule
+  - name: dns_response_policy_rule_behavior
+    primary_resource_id: example-response-policy-rule
+    resource_id_vars:
+      response_policy_name: example-response-policy
+      network_1_name: network-1
+      network_2_name: network-2
+      response_policy_rule_name: example-rule
+    steps:
+      - name: dns_response_policy_rule_behavior
+      - name: dns_response_policy_rule_basic
+      - name: dns_response_policy_rule_behavior
 parameters:
   - name: response_policy
     type: ResourceRef
@@ -118,7 +129,8 @@ properties:
                 type: String
   - name: behavior
     type: String
-    description: Answer this query with a behavior rather than DNS data. Acceptable values are 'behaviorUnspecified', and 'bypassResponsePolicy'
-    min_version: beta
+    description: |
+      Answer this query with a behavior rather than DNS data. Acceptable values include `bypassResponsePolicy`.
+      See the [Cloud DNS API documentation](https://cloud.google.com/dns/docs/reference/rest/v1/responsePolicyRules#Behavior) for possible values.
     conflicts:
       - local_data
