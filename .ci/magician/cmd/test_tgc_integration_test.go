@@ -26,11 +26,6 @@ func TestShouldRunTests(t *testing.T) {
 		expected     bool
 	}{
 		{
-			name:         "empty diff",
-			changedFiles: []string{""},
-			expected:     false,
-		},
-		{
 			name:         "relevant go file",
 			changedFiles: []string{"test/services/alloydb/alloydb_cluster_generated_test.go"},
 			expected:     true,

@@ -6,6 +6,7 @@ import (
 	"magician/github"
 	"magician/source"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -72,6 +73,9 @@ func execTestTGCIntegration(prNumber, mmCommit, buildID, projectID, buildStep, g
 	if err != nil {
 		return fmt.Errorf("error diffing repo: %w", err)
 	}
+	// DiffNameOnly splits empty git diff output into []string{""}; drop blank
+	// entries so empty diffs don't log a blank "current file:" line.
+	changedFiles = slices.DeleteFunc(changedFiles, func(f string) bool { return f == "" })
 
 	if !shouldRunTests(changedFiles) {
 		fmt.Println("Skipping tests: No relevant go files changed")
@@ -114,9 +118,6 @@ func execTestTGCIntegration(prNumber, mmCommit, buildID, projectID, buildStep, g
 
 func shouldRunTests(changedFiles []string) bool {
 	for _, file := range changedFiles {
-		if file == "" {
-			continue
-		}
 		fmt.Println("current file:", file)
 		if !strings.HasSuffix(file, ".go") {
 			continue
