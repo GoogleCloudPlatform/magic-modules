@@ -33,15 +33,24 @@ async:
   result:
     resource_inside_response: false
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
 legacy_long_form_project: true
 samples:
   - name: 'network_firewall_policy_full'
     primary_resource_id: 'policy'
+    resource_id_vars:
+      policy_name: 'tf-test-policy'
     steps:
       - name: 'network_firewall_policy_full'
-        resource_id_vars:
-          policy_name: 'tf-test-policy'
+        vars:
+          description: 'Terraform test'
+          policy_source: 'USER_DEFINED'
+      - name: 'network_firewall_policy_full'
+        vars:
+          description: 'Updated Terraform test'
+          policy_source: null
 iam_policy:
   parent_resource_attribute: 'name'
 parameters:
@@ -73,6 +82,17 @@ properties:
     default_from_api: true
     enum_values:
       - 'VPC_POLICY'
+  - name: 'policySource'
+    type: Enum
+    immutable: true
+    description: |
+      Indicates the source of this Firewall Policy. This field is optional on creation and defaults to `USER_DEFINED`.
+      The `USER_DEFINED` value indicates a regular firewall policy.
+      The `SYSTEM` value indicates a system-level policy managed by an internal service like GKE. This `SYSTEM` value is reserved for internal services and cannot be set by users during policy creation. Policies with a `SYSTEM` source cannot be modified or deleted by users.
+    default_from_api: true
+    enum_values:
+      - 'USER_DEFINED'
+      - 'SYSTEM'
   - name: 'fingerprint'
     type: Fingerprint
     description: Fingerprint of the resource. This field is used internally during updates of this resource.

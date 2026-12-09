@@ -1,0 +1,40 @@
+data "google_project" "project" {}
+
+locals {
+  archive_content = "UEsDBBQAAAAIAAAAIQBjo8AGRgAAAFMAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSyK3ULUktLtEtzs7MyeFKSS1OLsosKMnMz7NSUHJUAEkpgKWUuHSBepQVQkAiwWDFYGZyfl5Jal6JHhcAUEsBAhQDFAAAAAgAAAAhAGOjwAZGAAAAUwAAAAgAAAAAAAAAAAAAAIABAAAAAFNLSUxMLm1kUEsFBgAAAAABAAEANgAAAGwAAAAAAA=="
+  rev1_name       = "projects/${data.google_project.project.project_id}/locations/global/skills/private-{{index $.ResourceIdVars "skill_id"}}/revisions/{{index $.ResourceIdVars "rev1_id"}}"
+  rev2_name       = "projects/${data.google_project.project.project_id}/locations/global/skills/private-{{index $.ResourceIdVars "skill_id"}}/revisions/{{index $.ResourceIdVars "rev2_id"}}"
+}
+
+resource "google_agent_registry_skill" "{{$.PrimaryResourceId}}" {
+  location         = "global"
+  skill_id         = "{{index $.ResourceIdVars "skill_id"}}"
+  display_name     = "Test Skill"
+  default_revision = {{index $.Vars "default_revision"}}
+  target_state     = "{{index $.Vars "target_state"}}"
+  type             = "SIMPLE"
+
+  scanning_config {
+    policy = "ENABLED_NONBLOCKING"
+  }
+}
+
+resource "google_agent_registry_skill_revision" "rev1" {
+  location          = google_agent_registry_skill.{{$.PrimaryResourceId}}.location
+  skill             = google_agent_registry_skill.{{$.PrimaryResourceId}}.canonical_skill_id
+  skill_revision_id = "{{index $.ResourceIdVars "rev1_id"}}"
+
+  archive_upload_source {
+    archive_content = local.archive_content
+  }
+}
+
+resource "google_agent_registry_skill_revision" "rev2" {
+  location          = google_agent_registry_skill.{{$.PrimaryResourceId}}.location
+  skill             = google_agent_registry_skill.{{$.PrimaryResourceId}}.canonical_skill_id
+  skill_revision_id = "{{index $.ResourceIdVars "rev2_id"}}"
+
+  archive_upload_source {
+    archive_content = local.archive_content
+  }
+}

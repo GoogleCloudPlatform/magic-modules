@@ -14,7 +14,7 @@ const (
 	enumErrEnd   = "], got " + enumProbeVal
 )
 
-func initialModifyStatus(field *schema.Schema, hasUpdate bool) TransitionResult {
+func initialModifyStatus(fieldPath string, field *schema.Schema, fullSchema map[string]*schema.Schema, hasUpdate bool) TransitionResult {
 	if !hasUpdate {
 		return TransitionResult{Status: StatusExempt, ExemptCode: "resource_not_updatable"}
 	}
@@ -28,6 +28,13 @@ func initialModifyStatus(field *schema.Schema, hasUpdate bool) TransitionResult 
 	// unset -> value transition.
 	if isSingleValueEnum(field) && (field.Required || hasSchemaDefault(field)) {
 		return TransitionResult{Status: StatusExempt, ExemptCode: "single_value_enum"}
+	}
+	// Exempt empty MaxItems: 1 nested blocks when Required (only one HCL state,
+	// `block {}`, is reachable). Optional empty MaxItems: 1 blocks have two
+	// distinct states—absent and `{}`—so MODIFY remains required and can be
+	// satisfied by an in-place absent -> `{}` transition.
+	if isEmptySingleItemBlock(fieldPath, field, fullSchema) && field.Required {
+		return TransitionResult{Status: StatusExempt, ExemptCode: "empty_block"}
 	}
 	return TransitionResult{Status: StatusMissing}
 }
@@ -85,10 +92,10 @@ func hasMutableConfigurableField(fullSchema map[string]*schema.Schema) bool {
 		if sch == nil || path == "project" || path == "deletion_policy" {
 			continue
 		}
-		// Skip non-empty container blocks (whose child fields are evaluated
-		// directly), while counting empty nested blocks (`basic {}`) as
-		// configurable leaf-like blocks.
-		if res, isRes := sch.Elem.(*schema.Resource); isRes && res != nil && len(res.Schema) > 0 {
+		// Skip container blocks with configurable children (whose child fields
+		// are evaluated directly), while counting empty nested blocks (`basic {}`)
+		// as configurable leaf-like blocks.
+		if res, isRes := sch.Elem.(*schema.Resource); isRes && res != nil && hasConfigurableChild(path, res, fullSchema) {
 			continue
 		}
 		if !sch.Optional && !sch.Required {
@@ -164,4 +171,40 @@ func isSingleValueEnum(field *schema.Schema) (ok bool) {
 		rest = strings.TrimSpace(rest[len(quoted):])
 	}
 	return nonEmpty == 1
+}
+
+// isEmptySingleItemBlock reports whether field is a MaxItems: 1 nested block
+// with no configurable (Optional or Required) child attributes—for example, a
+// block mirroring an empty protobuf message (`pubsub_wrapper {}`). Such blocks
+// have at most two distinct HCL states (absent and `{}`), or one state when
+// Required. Blocks with MaxItems != 1 (e.g. MaxItems: 0 / unlimited lists) are
+// excluded because they can change item count.
+func isEmptySingleItemBlock(fieldPath string, field *schema.Schema, fullSchema map[string]*schema.Schema) bool {
+	if field == nil || field.MaxItems != 1 {
+		return false
+	}
+	res, ok := field.Elem.(*schema.Resource)
+	if !ok || res == nil {
+		return false
+	}
+	return !hasConfigurableChild(fieldPath, res, fullSchema)
+}
+
+func hasConfigurableChild(fieldPath string, res *schema.Resource, fullSchema map[string]*schema.Schema) bool {
+	if res != nil {
+		for _, child := range res.Schema {
+			if child != nil && (child.Optional || child.Required) {
+				return true
+			}
+		}
+	}
+	if fieldPath != "" {
+		prefix := fieldPath + "."
+		for k, child := range fullSchema {
+			if strings.HasPrefix(k, prefix) && child != nil && (child.Optional || child.Required) {
+				return true
+			}
+		}
+	}
+	return false
 }

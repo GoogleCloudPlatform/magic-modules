@@ -242,11 +242,11 @@ func expandScheduling(v interface{}) (map[string]interface{}, error) {
 	if v, ok := original["maintenance_interval"]; ok && v.(string) != "" {
 		result["maintenanceInterval"] = v.(string)
 	}
+{{- end }}
 
 	if v, ok := original["skip_guest_os_shutdown"]; ok {
 		result["skipGuestOsShutdown"] = v.(bool)
 	}
-{{- end }}
 	if v, ok := original["preemption_notice_duration"]; ok {
 		transformedPreemptionNoticeDuration, err := expandComputePreemptionNoticeDuration(v)
 		if err != nil {
@@ -427,9 +427,9 @@ func flattenScheduling(resp map[string]interface{}) []map[string]interface{} {
 		schedulingMap["graceful_shutdown"] = flattenGracefulShutdown(gs)
 	}
 
-{{ if ne $.TargetVersionName `ga` -}}
 	schedulingMap["skip_guest_os_shutdown"] = resp["skipGuestOsShutdown"]
 
+{{ if ne $.TargetVersionName `ga` -}}
 	if mi, ok := resp["maintenanceInterval"].(string); ok && mi != "" {
 		schedulingMap["maintenance_interval"] = mi
 	}
@@ -585,13 +585,11 @@ func flattenAccessConfigs(accessConfigs []interface{}) ([]map[string]interface{}
 		if natIP == "" {
 			natIP = natIPVal
 		}
-		{{- if ne $.TargetVersionName "ga" }}
 		if sp, ok := ac["securityPolicy"].(string); ok && sp != "" {
 			entry["security_policy"] = sp
 		} else if !ok && ac["securityPolicy"] != nil {
 			log.Printf("[WARN] flattenAccessConfigs: unexpected type for securityPolicy: %T", ac["securityPolicy"])
 		}
-		{{- end }}
 		flattened = append(flattened, entry)
 	}
 	return flattened, natIP
@@ -627,13 +625,11 @@ func flattenIpv6AccessConfigs(ipv6AccessConfigs []interface{}) []map[string]inte
 		entry["external_ipv6"] = externalIpv6
 		entry["external_ipv6_prefix_length"] = strconv.FormatInt(flattenNetworkInterfaceInt64(ac["externalIpv6PrefixLength"]), 10)
 		entry["name"] = name
-		{{- if ne $.TargetVersionName "ga" }}
 		if sp, ok := ac["securityPolicy"].(string); ok && sp != "" {
 			entry["security_policy"] = sp
 		} else if !ok && ac["securityPolicy"] != nil {
 			log.Printf("[WARN] flattenIpv6AccessConfigs: unexpected type for securityPolicy: %T", ac["securityPolicy"])
 		}
-		{{- end }}
 		flattened = append(flattened, entry)
 	}
 	return flattened
@@ -788,14 +784,12 @@ func flattenNetworkInterfaces(d *schema.ResourceData, config *transport_tpg.Conf
 			log.Printf("[WARN] flattenNetworkInterfaces: unexpected type for networkAttachment at index %d: %T", i, iface["networkAttachment"])
 		}
 
-		{{ if ne $.TargetVersionName `ga` -}}
 		// the security_policy for a network_interface is found in one of its accessConfigs.
 		if sp := firstAccessConfigSecurityPolicy(accessConfigs); sp != "" {
 			flattened[i]["security_policy"] = sp
 		} else if sp := firstAccessConfigSecurityPolicy(ipv6AccessConfigs); sp != "" {
 			flattened[i]["security_policy"] = sp
 		}
-		{{- end }}
 	}
 	return flattened, region, internalIP, externalIP, nil
 }
@@ -823,7 +817,6 @@ func getInt(v interface{}) int64 {
 	}
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 // firstAccessConfigSecurityPolicy returns the securityPolicy of the first
 // access config in the list, or "" if absent.
 func firstAccessConfigSecurityPolicy(accessConfigs []interface{}) string {
@@ -840,7 +833,6 @@ func firstAccessConfigSecurityPolicy(accessConfigs []interface{}) string {
 	}
 	return sp
 }
-{{- end }}
 
 func expandAccessConfigs(configs []interface{}) []interface{} {
 	acs := make([]interface{}, len(configs))
@@ -1367,12 +1359,10 @@ func schedulingHasChangeWithoutReboot(d *schema.ResourceData) bool {
 	if hasGracefulShutdownChanged(oScheduling, newScheduling) {
 		return true
 	}
-{{- if ne $.TargetVersionName "ga" }}
 
 	if oScheduling["skip_guest_os_shutdown"] != newScheduling["skip_guest_os_shutdown"] {
 		return true
 	}
-{{- end }}
 
 	return false
 }

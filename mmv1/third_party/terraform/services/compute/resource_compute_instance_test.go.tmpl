@@ -5040,7 +5040,6 @@ func TestAccComputeInstance_keyRevocationActionType(t *testing.T) {
 	})
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 const errorDeleteAccessConfigWithSecPolicy = "Cannot delete an access config with a security policy set. Please remove the security policy first"
 
 // The tests related to security_policy use network_edge_security_service resource
@@ -5065,12 +5064,11 @@ func TestAccComputeInstanceNetworkIntefaceWithSecurityPolicy(t *testing.T) {
 		// yet, we don't have a race condition
 		// see https://github.com/golang/go/wiki/CommonMistakes#using-goroutines-on-loop-iterator-variables
 		tc := tc
-		t.Run(name, func(t *testing.T) {
+		acctest.RunVcrSubtest(t, name, func(t *testing.T) {
 			tc(t)
 		})
 	}
 }
-{{- end }}
 
 func TestAccComputeInstance_GracefulShutdownWithResetUpdate(t *testing.T) {
 	t.Parallel()
@@ -5259,7 +5257,6 @@ func TestAccComputeInstance_GracefulShutdownWithoutResetUpdate(t *testing.T) {
 	})
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func TestAccComputeInstance_schedulingSkipGuestOSShutdown(t *testing.T) {
 	t.Parallel()
 
@@ -5290,7 +5287,6 @@ func TestAccComputeInstance_schedulingSkipGuestOSShutdown(t *testing.T) {
 		},
 	})
 }
-{{- end }}
 
 func TestAccComputeInstance_preemptionNoticeDuration(t *testing.T) {
 	t.Parallel()
@@ -5316,7 +5312,6 @@ func TestAccComputeInstance_preemptionNoticeDuration(t *testing.T) {
 	})
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeInstance_nic_securityPolicyCreateWithTwoAccessConfigs(t *testing.T) {
 	var instance map[string]interface{}
 	var instanceName = fmt.Sprintf("tf-test-instance-%s", acctest.RandString(t, 10))
@@ -5669,7 +5664,6 @@ func testAccComputeInstance_nic_securityPolicyCreateWithoutAccessConfig(t *testi
 		},
 	})
 }
-{{- end }}
 
 func testAccComputeInstance_GracefulShutdownUpdate(context map[string]interface{}) string {
 	return acctest.Nprintf(`
@@ -5707,7 +5701,6 @@ resource "google_compute_instance" "foobar" {
 `, context)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeInstance_schedulingSkipGuestOSShutdown(instance string) string {
 	return fmt.Sprintf(`
 data "google_compute_image" "my_image" {
@@ -5765,7 +5758,6 @@ resource "google_compute_instance" "foobar" {
 }
 `, instance)
 }
-{{ end }}
 
 func testAccComputeInstance_preemptionNoticeDuration(instance string) string {
 	return fmt.Sprintf(`
@@ -7340,7 +7332,6 @@ func testAccCheckComputeInstanceHasStatus(instance *map[string]interface{}, stat
 	}
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func testAccCheckComputeInstanceNicAccessConfigHasSecurityPolicy(instance *map[string]interface{}, securityPolicy string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		nics, _ := (*instance)["networkInterfaces"].([]interface{})
@@ -7412,7 +7403,6 @@ func testAccCheckComputeInstanceNicAccessConfigHasNoSecurityPolicy(instance *map
 		return nil
 	}
 }
-{{- end }}
 
 func testAccComputeInstance_basic(instance string) string {
 	return fmt.Sprintf(`
@@ -13197,7 +13187,6 @@ resource "google_compute_disk" "debian" {
 `, instance, diskName, suffix, suffix, suffix)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeInstance_nic_securityPolicyCreateWithOneNicAndTwoAccessConfigs(suffix, policy, instance string) string {
 	return fmt.Sprintf(`
 data "google_compute_image" "my_image" {
@@ -13993,8 +13982,6 @@ resource "google_compute_instance" "foobar" {
 }
 `, suffix, suffix, suffix, suffix, suffix, suffix, suffix, policy, instance)
 }
-
-{{ end }}
 
 func testAccComputeInstance_networkAttachment(context map[string]interface{}) string {
 	return acctest.Nprintf(`

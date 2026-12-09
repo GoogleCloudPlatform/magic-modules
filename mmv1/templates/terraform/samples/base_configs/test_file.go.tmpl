@@ -118,7 +118,7 @@ func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *tes
 	{{- end }}
 	{{- if $.Res.ApiVersion }}
 
-	acctest.AssertRequestApiVersion(t, "{{ $.Res.BaseUrl }}", "{{ $.Res.ApiVersion }}")
+	acctest.AssertRequestApiVersion(t, "{{ $.Res.BaseUrl }}", {{ lower $.Res.ProductMetadata.Name }}.{{ $.Res.ResourceName }}ApiVersion)
 	{{- end }}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -202,7 +202,7 @@ func testAccCheck{{ $.Res.ResourceName }}DestroyProducer(t *testing.T) func(s *t
 	{{- else }}
 
 		config := acctest.GoogleProviderConfig(t)
-		url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl({{ lower $.Res.ProductMetadata.Name }}.Product, config)+"{{$.Res.SelfLinkUri}}")
+		url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.{{ if $.Res.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}({{ lower $.Res.ProductMetadata.Name }}.Product, config)+"{{$.Res.SelfLinkUri}}")
 		if err != nil {
 			return err
 		}
@@ -231,7 +231,7 @@ func testAccCheck{{ $.Res.ResourceName }}DestroyProducer(t *testing.T) func(s *t
 			ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{- range $i, $p := $.Res.ErrorAbortPredicates }}{{ if $i }},{{ end }}{{ if not (contains $p ".") }}{{ lower $.Res.ProductMetadata.Name }}.{{ end }}{{ $p }}{{ end -}} },
 		{{- end }}
 		{{- if $.Res.ApiVersion }}
-			ApiVersion: "{{ $.Res.ApiVersion }}",
+			ApiVersion: {{ lower $.Res.ProductMetadata.Name }}.{{ $.Res.ResourceName }}ApiVersion,
 		{{- end }}
 		})
 		if err == nil {

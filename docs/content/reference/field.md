@@ -21,6 +21,16 @@ is not declared using the corresponding property.
 ### `type`
 Sets the expected data type of the field. All valid types are declared [here](https://github.com/GoogleCloudPlatform/magic-modules/blob/d7777055cb7618648725abd16d3b05e5c138fc56/mmv1/api/type.go#L673).
 
+### `description`
+Sets the human-readable description for the field in the provider schema and
+generated Registry documentation.
+
+Strip redundant API/proto field-behavior prefixes—such as `Optional.`,
+`Required.`, and `Output only.`—from the start of descriptions. MMv1
+automatically prepends `(Optional)`, `(Required)`, or `(Output)` based on the
+field's schema attributes, so keeping those prefixes produces duplicated text
+(for example, `(Optional) Optional. ...`).
+
 ### `min_version: beta`
 Marks the field (and any subfields) as beta-only. Ensure a beta version block
 is present in provider.yaml. Do not use if an ancestor field (or the overall
@@ -137,9 +147,10 @@ ignore_read: true
 
 ### `default_value`
 Sets a client-side default value for the field. This should be used if the
-API has a default value that applies in all cases and is stable. Removing
-or changing a default value is a breaking change. If unset, the field defaults
-to an "empty" value (such as zero, false, or an empty string).
+API has a default value that applies in all cases and is stable. Changing a
+default value, or removing it without switching to `default_from_api: true`,
+is a breaking change. If unset, the field defaults to an "empty" value (such
+as zero, false, or an empty string).
 
 Example:
 
@@ -349,6 +360,14 @@ understand how the resource maps to the underlying API.
   api_name: otherFieldName
 ```
 
+Setting `api_name: '.'` on a nested property maps it to its parent's API field
+in generated resource metadata (`_generated_meta.yaml`), which is useful for
+synthetic child fields representing an empty API object (for example, an
+`enabled` boolean inside a nested block). Because `api_name` is also used during
+code generation, `api_name: '.'` is restricted to children of a `NestedObject`
+that sets both `custom_expand` and `custom_flatten`, and cannot be used with
+`flatten_object` on the property or its parent.
+
 ### `url_param_only`
 If true, the field is not sent in the resource body, and the provider does
 not read the field value from the API response. If unset or false, the field
@@ -362,8 +381,7 @@ url_param_only: true
 ## `Enum` properties
 
 ### `enum_values`
-Enum only. If the allowed values may change in the future, use a String field instead and link to API documentation
-stating the current allowed values in the String field's description. 
+Enum only. Use `Enum` when new values require new config or values change less than yearly (excluding external versions/catalogs); otherwise use `String` and link API docs in the description.
 See [Best practices: Validation]({{< ref "/best-practices/validation" >}}) for more information.
 
 Do not include UNSPECIFIED values in this list.

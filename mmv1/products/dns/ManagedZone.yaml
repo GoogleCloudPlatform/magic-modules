@@ -33,6 +33,9 @@ iam_policy:
   import_format:
     - projects/{{project}}/managedZones/{{managed_zone}}
     - '{{project}}/{{managed_zone}}'
+  list_resource:
+    member_iam_resource:
+      generate: true
 kind: dns#managedZone
 id_format: projects/{{project}}/managedZones/{{name}}
 timeouts:

@@ -268,7 +268,7 @@ func (td *TemplateData) GenerateSweeperFile(filePath string, resource api.Resour
 	templates := []string{
 		templatePath,
 	}
-	td.GenerateFile(filePath, templatePath, resource, false, templates...)
+	td.GenerateFile(filePath, templatePath, resource, true, templates...)
 }
 
 func (td *TemplateData) GenerateTGCResourceFile(templatePath, filePath string, resource api.Resource) {

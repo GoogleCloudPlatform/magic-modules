@@ -1844,7 +1844,6 @@ func TestAccComputeRegionInstanceTemplate_gracefulShutdown(t *testing.T) {
 	})
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func TestAccComputeRegionInstanceTemplate_schedulingSkipGuestOSShutdown(t *testing.T) {
 	t.Parallel()
 
@@ -1878,7 +1877,6 @@ func TestAccComputeRegionInstanceTemplate_schedulingSkipGuestOSShutdown(t *testi
 		},
 	})
 }
-{{- end }}
 
 func TestAccComputeRegionInstanceTemplate_schedulingPreemptionNoticeDuration(t *testing.T) {
 	t.Parallel()
@@ -5624,7 +5622,6 @@ resource "google_compute_region_instance_template" "foobar" {
 `, context)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeRegionInstanceTemplate_schedulingSkipGuestOSShutdown(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 data "google_compute_image" "my_image" {
@@ -5653,7 +5650,6 @@ resource "google_compute_region_instance_template" "foobar" {
 }
 `, context)
 }
-{{- end }}
 
 func testAccComputeRegionInstanceTemplate_schedulingPreemptionNoticeDuration(suffix string) string {
 	return fmt.Sprintf(`

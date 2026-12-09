@@ -1,0 +1,158 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: CustomConnector
+description: |
+  An Integration Connectors Custom Connector represents a user-defined connector
+  created as part of Bring Your Own Connector (BYOC).
+references:
+  guides:
+    Custom connectors overview: https://cloud.google.com/integration-connectors/docs/custom-connectors
+    Create a custom connector: https://cloud.google.com/integration-connectors/docs/create-custom-connector
+  api: https://cloud.google.com/integration-connectors/docs/reference/rest/v1/projects.locations.global.customConnectors
+base_url: projects/{{project}}/locations/global/customConnectors
+self_link: projects/{{project}}/locations/global/customConnectors/{{name}}
+create_url: projects/{{project}}/locations/global/customConnectors?customConnectorId={{name}}
+update_mask: true
+update_verb: PATCH
+timeouts:
+  insert_minutes: 5
+  update_minutes: 5
+  delete_minutes: 5
+async:
+  type: OpAsync
+  operation:
+    timeouts:
+      insert_minutes: 5
+      update_minutes: 5
+      delete_minutes: 5
+    base_url: '{{op_id}}'
+  actions: [create, delete, update]
+  result:
+    resource_inside_response: true
+autogen_async: true
+samples:
+  - name: integration_connectors_custom_connector_basic
+    primary_resource_id: default
+    steps:
+      - name: integration_connectors_custom_connector_basic
+        resource_id_vars:
+          custom_connector_name: custom-conn
+        vars:
+          custom_connector_type: OPEN_API
+          display_name: null
+          description: null
+          logo: null
+          labels: null
+      - name: integration_connectors_custom_connector_full
+        config_path: templates/terraform/samples/services/integrationconnectors/integration_connectors_custom_connector_basic.tf.tmpl
+        include_step_doc: true
+        resource_id_vars:
+          custom_connector_name: custom-conn
+        vars:
+          custom_connector_type: OPEN_API
+          display_name: My Custom Connector
+          description: A custom connector for Integration Connectors.
+          logo: https://example.com/logo.png
+          labels: '{"intent" = "example"}'
+      - name: integration_connectors_custom_connector_update
+        config_path: templates/terraform/samples/services/integrationconnectors/integration_connectors_custom_connector_basic.tf.tmpl
+        resource_id_vars:
+          custom_connector_name: custom-conn
+        vars:
+          custom_connector_type: SDK
+          display_name: Updated Custom Connector
+          description: An updated custom connector description.
+          logo: https://example.com/logo-v2.png
+          labels: '{"intent" = "updated", "env" = "test"}'
+      - name: integration_connectors_custom_connector_unset
+        config_path: templates/terraform/samples/services/integrationconnectors/integration_connectors_custom_connector_basic.tf.tmpl
+        resource_id_vars:
+          custom_connector_name: custom-conn
+        vars:
+          custom_connector_type: OPEN_API
+          display_name: null
+          description: null
+          logo: null
+          labels: null
+parameters:
+  - name: name
+    type: String
+    description: |
+      Identifier to assign to the CustomConnector. Must be unique within the scope of the parent resource.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: createTime
+    type: Time
+    description: |
+      Created time.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Updated time.
+    output: true
+  - name: labels
+    type: KeyValueLabels
+    description: |
+      Resource labels to represent user-provided metadata.
+  - name: logo
+    type: String
+    description: |
+      Logo of the resource.
+  - name: description
+    type: String
+    description: |
+      Description of the resource.
+  - name: displayName
+    type: String
+    description: |
+      Display name.
+  - name: customConnectorType
+    type: String
+    description: |
+      Type of the custom connector.
+      Possible values are `OPEN_API`, `PROTO`, and `SDK`.
+      See the [API documentation](https://cloud.google.com/integration-connectors/docs/reference/rest/v1/projects.locations.global.customConnectors#CustomConnectorType) for more details.
+    required: true
+  - name: activeConnectorVersions
+    type: Array
+    description: |
+      Active connector versions.
+    output: true
+    item_type:
+      type: String
+  - name: allConnectorVersions
+    type: Array
+    description: |
+      All connector versions.
+    output: true
+    item_type:
+      type: String
+  - name: allMarketplaceVersions
+    type: Array
+    description: |
+      All marketplace versions.
+    output: true
+    item_type:
+      type: String
+  - name: publishedMarketplaceVersions
+    type: Array
+    description: |
+      Published marketplace versions.
+    output: true
+    item_type:
+      type: String
