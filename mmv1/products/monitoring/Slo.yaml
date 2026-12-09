@@ -239,9 +239,12 @@ properties:
             exactly_one_of:
               - service_level_indicator.0.basic_sli.0.latency
               - service_level_indicator.0.basic_sli.0.availability
+            send_empty_value: true
+            custom_expand: templates/terraform/custom_expand/monitoring_slo_availability_sli.go.tmpl
             custom_flatten: templates/terraform/custom_flatten/monitoring_slo_availability_sli.go.tmpl
             properties:
               - name: enabled
+                api_name: '.'
                 type: Boolean
                 description: |
                   Whether an availability SLI is enabled or not. Must be set to true. Defaults to `true`.
@@ -630,9 +633,12 @@ properties:
                     exactly_one_of:
                       - service_level_indicator.0.windows_based_sli.0.good_total_ratio_threshold.0.basic_sli_performance.0.latency
                       - service_level_indicator.0.windows_based_sli.0.good_total_ratio_threshold.0.basic_sli_performance.0.availability
+                    send_empty_value: true
+                    custom_expand: templates/terraform/custom_expand/monitoring_slo_availability_sli.go.tmpl
                     custom_flatten: templates/terraform/custom_flatten/monitoring_slo_availability_sli.go.tmpl
                     properties:
                       - name: enabled
+                        api_name: '.'
                         type: Boolean
                         description: |
                           Whether an availability SLI is enabled or not. Must be set to `true. Defaults to `true`.
