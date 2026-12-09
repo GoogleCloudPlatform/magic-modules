@@ -58,7 +58,7 @@ func TestParseComputeUrlMapRef(t *testing.T) {
 			wantErr: true,
 		},
 		"self link with a non-default host": {
-			urlMap:      "https://compute-myendpoint.p.googleapis.com/compute/v1/projects/p/regions/us-central1/urlMaps/my-map",
+			urlMap:      "https://compute-myendpoint.p.googleapis.com/compute/v1/projects/p/global/urlMaps/my-map",
 			wantProject: "p",
 			wantName:    "my-map",
 		},
