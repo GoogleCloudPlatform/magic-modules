@@ -87,7 +87,7 @@ func ensureApihubInstance(t *testing.T, config *transport_tpg.Config, project st
 
 	ensureApihubHostProjectRegistration(t, config, project)
 
-	createURL := fmt.Sprintf("%sprojects/%s/locations/%s/apiHubInstances", transport_tpg.BaseUrl(apihub.Product, config), project, bootstrapApihubLocation)
+	createURL := fmt.Sprintf("%sprojects/%s/locations/%s/apiHubInstances", apihubBootstrapBaseURL(config), project, bootstrapApihubLocation)
 	log.Printf("[DEBUG] Creating bootstrapped API Hub instance in %s", project)
 	op, err := apihubBootstrapRequest(config, project, "POST", createURL, map[string]interface{}{
 		"config": map[string]interface{}{
@@ -102,7 +102,7 @@ func ensureApihubInstance(t *testing.T, config *transport_tpg.Config, project st
 		t.Fatalf("Bootstrapping failed. Error creating API Hub instance in %s: %s", project, err)
 	}
 
-	if err := apihub.ApihubOperationWaitTime(config, op, project, "Creating bootstrapped ApiHubInstance", config.UserAgent, bootstrapApihubInstanceWait); err != nil {
+	if err := apihub.ApihubOperationWaitTime(config, op, project, bootstrapApihubLocation, "Creating bootstrapped ApiHubInstance", config.UserAgent, bootstrapApihubInstanceWait); err != nil {
 		t.Fatalf("Bootstrapping failed. Error waiting for API Hub instance creation in %s: %s", project, err)
 	}
 	waitForApihubInstanceActive(t, config, project)
@@ -111,7 +111,7 @@ func ensureApihubInstance(t *testing.T, config *transport_tpg.Config, project st
 func ensureApihubHostProjectRegistration(t *testing.T, config *transport_tpg.Config, project string) {
 	t.Helper()
 
-	baseURL := transport_tpg.BaseUrl(apihub.Product, config)
+	baseURL := apihubBootstrapBaseURL(config)
 	getURL := fmt.Sprintf("%sprojects/%s/locations/%s/hostProjectRegistrations/%s", baseURL, project, bootstrapApihubLocation, project)
 	_, err := apihubBootstrapRequest(config, project, "GET", getURL, nil)
 	if err == nil {
@@ -134,7 +134,7 @@ func ensureApihubHostProjectRegistration(t *testing.T, config *transport_tpg.Con
 func lookupApihubInstanceState(t *testing.T, config *transport_tpg.Config, project string) string {
 	t.Helper()
 
-	lookupURL := fmt.Sprintf("%sprojects/%s/locations/%s/apiHubInstances:lookup", transport_tpg.BaseUrl(apihub.Product, config), project, bootstrapApihubLocation)
+	lookupURL := fmt.Sprintf("%sprojects/%s/locations/%s/apiHubInstances:lookup", apihubBootstrapBaseURL(config), project, bootstrapApihubLocation)
 	res, err := apihubBootstrapRequest(config, project, "GET", lookupURL, nil)
 	if err != nil {
 		t.Fatalf("Bootstrapping failed. Error looking up API Hub instance in %s: %s", project, err)
@@ -165,6 +165,10 @@ func waitForApihubInstanceActive(t *testing.T, config *transport_tpg.Config, pro
 			t.Fatalf("Bootstrapping failed. API Hub instance in %s entered unexpected state %q while waiting for ACTIVE.", project, state)
 		}
 	}
+}
+
+func apihubBootstrapBaseURL(config *transport_tpg.Config) string {
+	return strings.ReplaceAll(transport_tpg.BaseUrl(apihub.Product, config), "{{location}}", bootstrapApihubLocation)
 }
 
 func apihubBootstrapRequest(config *transport_tpg.Config, project, method, url string, body map[string]interface{}) (map[string]interface{}, error) {
