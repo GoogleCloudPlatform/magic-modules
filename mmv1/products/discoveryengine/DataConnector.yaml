@@ -13,8 +13,6 @@
 
 ---
 name: 'DataConnector'
-api_variant_patterns:
-  - 'projects/{project}/locations/{location}/collections/{collection}/dataConnector'
 description: |
   DataConnector manages the connection to external data sources for all data stores grouped
   under a Collection. It's a singleton resource of Collection. The initialization is only

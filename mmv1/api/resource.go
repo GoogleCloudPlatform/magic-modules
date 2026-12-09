@@ -707,6 +707,14 @@ func (r *Resource) Validate() (es []error) {
 		es = append(es, fmt.Errorf("resource %s: post_*_failure hooks only run when an async operation fails; use post_*_request_failure for resources without async", r.Name))
 	}
 
+	if !r.Exclude {
+		hasUpdate := r.Updatable() || r.RootLabels() || len(r.VirtualFields) > 0
+		es = append(es, r.Timeouts.Validate(r.Name, "timeouts", hasUpdate)...)
+		if async := r.GetAsync(); async != nil && async.Operation != nil && async.Operation.Timeouts != nil {
+			es = append(es, async.Operation.Timeouts.Validate(r.Name, "async.operation.timeouts", hasUpdate)...)
+		}
+	}
+
 	return es
 }
 
@@ -2838,38 +2846,39 @@ func (r Resource) ShouldDatasourceSetAnnotations() bool {
 	return false
 }
 
-func isDefaultDatasourceOptionalField(field string) bool {
-	return field == "project" || field == "region" || field == "zone"
+func isProviderDefaultField(field string) bool {
+	return field == "region" || field == "project" || field == "zone"
 }
 
 // DatasourceRequiredFields returns a list of fields from the resource's URI
-// that should be marked as "Required".
+// and product/resource URLs that should be marked as "Required".
 func (r Resource) DatasourceRequiredFields() []string {
-	requiredFields := []string{}
-
-	for _, field := range r.ExtractIdentifiers(r.IdFormat) {
-		if !isDefaultDatasourceOptionalField(field) {
-			if !slices.Contains(requiredFields, field) {
-				requiredFields = append(requiredFields, field)
-			}
-		}
-	}
-	return requiredFields
+	return google.Reject(r.datasourceUrlFields(), isProviderDefaultField)
 }
 
 // DatasourceOptionalFields returns a list of fields from the resource's URI
-// that should be marked as "Optional".
+// and product/resource URLs that should be marked as "Optional".
 func (r Resource) DatasourceOptionalFields() []string {
-	optionalFields := []string{}
+	return google.Select(r.datasourceUrlFields(), isProviderDefaultField)
+}
 
-	for _, field := range r.ExtractIdentifiers(r.IdFormat) {
-		if isDefaultDatasourceOptionalField(field) {
-			if !slices.Contains(optionalFields, field) {
-				optionalFields = append(optionalFields, field)
+func (r Resource) datasourceUrlFields() []string {
+	var productBaseUrl string
+	if r.ProductMetadata != nil && r.ProductMetadata.Version != nil {
+		productBaseUrl = r.ProductBaseUrl()
+	}
+
+	seen := map[string]bool{}
+	var fields []string
+	for _, url := range []string{r.IdFormat, productBaseUrl, r.BaseUrl, r.SelfLinkUri()} {
+		for _, field := range r.ExtractIdentifiers(url) {
+			if !seen[field] {
+				seen[field] = true
+				fields = append(fields, field)
 			}
 		}
 	}
-	return optionalFields
+	return fields
 }
 
 func datasourceChildProperties(p *Type) []*Type {

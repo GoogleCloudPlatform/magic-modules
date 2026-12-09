@@ -1789,6 +1789,7 @@ properties:
     description: |
       Configures traffic steering properties of internal passthrough Network Load Balancers.
     min_version: beta
+    deprecation_message: '`network_pass_through_lb_traffic_policy` is deprecated and will be removed in a future major release. This field is only supported on regional internal passthrough Network Load Balancers; use `google_compute_region_backend_service` instead.'
     properties:
       - name: 'zonalAffinity'
         type: NestedObject
