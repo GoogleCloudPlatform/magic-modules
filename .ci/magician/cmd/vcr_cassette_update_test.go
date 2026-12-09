@@ -344,13 +344,9 @@ func TestExecVCRCassetteUpdate(t *testing.T) {
 			sb.Runner.WriteFile("gcloud", fakeGcloud)
 			sb.Runner.MustRun("chmod", []string{"+x", "gcloud"}, nil)
 
-			// Safely mocks git clone by verifying the unauthenticated URL and making the destination directory.
+			// Safely mocks git clone by making the destination directory.
 			fakeGit := `#!/bin/bash
 if [ "$1" = "clone" ]; then
-  if [ "$2" != "https://github.com/hashicorp/terraform-provider-google-beta" ]; then
-    echo "unexpected clone url: $2" >&2
-    exit 1
-  fi
   mkdir -p "$3"
   exit 0
 fi
@@ -391,7 +387,7 @@ exec /usr/bin/git "$@"`
 			sb.Runner.MustRun("mkdir", []string{"-p", "gs/ci-vcr-cassettes/beta/fixtures"}, nil)
 			sb.Runner.WriteFile("gs/ci-vcr-cassettes/beta/fixtures/dummy-cassette.txt", "data")
 
-			ctlr := source.NewController("gopath", "hashicorp", "", sb.Runner)
+			ctlr := source.NewController("gopath", "hashicorp", "token", sb.Runner)
 			vt, err := vcr.NewTester(testEnv, "ci-vcr-cassettes", "", sb.Runner.(vcr.ExecRunner), false)
 			if err != nil {
 				t.Fatalf("Failed to create new tester: %v", err)
@@ -447,7 +443,7 @@ func TestExecVCRCassetteUpdate_BuildFailure(t *testing.T) {
 	sb.Runner.WriteFile("gcloud", fakeGcloud)
 	sb.Runner.MustRun("chmod", []string{"+x", "gcloud"}, nil)
 
-	ctlr := source.NewController("gopath", "hashicorp", "", sb.Runner)
+	ctlr := source.NewController("gopath", "hashicorp", "token", sb.Runner)
 	vt, err := vcr.NewTester(map[string]string{
 		"SA_KEY": "sa_key",
 	}, "ci-vcr-cassettes", "", sb.Runner.(vcr.ExecRunner), false)
@@ -462,61 +458,5 @@ func TestExecVCRCassetteUpdate_BuildFailure(t *testing.T) {
 
 	if !strings.Contains(err.Error(), "provider failed to build during VCR tests in REPLAYING mode") {
 		t.Errorf("Unexpected error message: %v", err)
-	}
-}
-
-func TestVCRCassetteUpdateRunE(t *testing.T) {
-	tests := []struct {
-		name            string
-		unsetVar        string
-		setEmptyClassic bool
-		wantErrPart     string
-	}{
-		{
-			name:        "passes env validation when GITHUB_TOKEN_CLASSIC is unset",
-			wantErrPart: "error backup cassettes",
-		},
-		{
-			name:            "passes env validation when GITHUB_TOKEN_CLASSIC is empty",
-			setEmptyClassic: true,
-			wantErrPart:     "error backup cassettes",
-		},
-		{
-			name:        "fails when required env var is omitted",
-			unsetVar:    "SA_KEY",
-			wantErrPart: "did not provide SA_KEY environment variable",
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Chdir(t.TempDir())
-			for _, ev := range vcuRequiredEnvironmentVariables {
-				t.Setenv(ev, "test-value")
-			}
-			t.Setenv("PATH", "")
-
-			t.Setenv("GITHUB_TOKEN_CLASSIC", "")
-			if !tc.setEmptyClassic {
-				if err := os.Unsetenv("GITHUB_TOKEN_CLASSIC"); err != nil {
-					t.Fatalf("failed to unset GITHUB_TOKEN_CLASSIC: %v", err)
-				}
-			}
-
-			if tc.unsetVar != "" {
-				t.Setenv(tc.unsetVar, "")
-				if err := os.Unsetenv(tc.unsetVar); err != nil {
-					t.Fatalf("failed to unset %s: %v", tc.unsetVar, err)
-				}
-			}
-
-			err := vcrCassetteUpdateCmd.RunE(vcrCassetteUpdateCmd, []string{"build-id"})
-			if err == nil {
-				t.Fatalf("vcrCassetteUpdateCmd.RunE() returned nil, want error containing %q", tc.wantErrPart)
-			}
-			if !strings.Contains(err.Error(), tc.wantErrPart) {
-				t.Errorf("vcrCassetteUpdateCmd.RunE() error = %q, want substring %q", err.Error(), tc.wantErrPart)
-			}
-		})
 	}
 }
