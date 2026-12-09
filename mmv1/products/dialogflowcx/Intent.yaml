@@ -195,3 +195,7 @@ properties:
       Human readable description for better understanding an intent like its scope, content, result etc. Maximum character limit: 140 characters.
     validation:
       function: validation.StringLenBetween(0, 140)
+  - name: dtmfPattern
+    type: String
+    description: |
+      Matching DTMF pattern for the intent.

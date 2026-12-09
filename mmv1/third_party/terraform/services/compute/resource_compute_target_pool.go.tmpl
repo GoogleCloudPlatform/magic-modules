@@ -128,13 +128,11 @@ func ResourceComputeTargetPool() *schema.Resource {
 				Description: `How to distribute load. Options are "NONE" (no affinity). "CLIENT_IP" (hash of the source/dest addresses / ports), and "CLIENT_IP_PROTO" also includes the protocol (default "NONE").`,
 			},
 
-			{{ if ne $.TargetVersionName `ga` -}}
 			"security_policy": {
-				Type: schema.TypeString,
-				Optional: true,
+				Type:        schema.TypeString,
+				Optional:    true,
 				Description: `The resource URL for the security policy associated with this target pool.`,
 			},
-			{{- end }}
 			//UDP schema start
             "deletion_policy": tpgresource.DeletionPolicySchemaEntry("DELETE"),
 			//UDP schema end
@@ -270,7 +268,6 @@ func resourceComputeTargetPoolCreate(d *schema.ResourceData, meta interface{}) e
 		return err
 	}
 
-	{{ if ne $.TargetVersionName `ga` -}}
 	// security_policy isn't set by Create
 	if o, n := d.GetChange("security_policy"); o.(string) != n.(string) {
 		pol, err := tpgresource.ParseSecurityPolicyRegionalFieldValue(n.(string), d, config)
@@ -305,7 +302,6 @@ func resourceComputeTargetPoolCreate(d *schema.ResourceData, meta interface{}) e
 			return err
 		}
 	}
-	{{- end }}
 
 	return resourceComputeTargetPoolRead(d, meta)
 }
@@ -495,7 +491,6 @@ func resourceComputeTargetPoolUpdate(d *schema.ResourceData, meta interface{}) e
 		}
 	}
 
-	{{ if ne $.TargetVersionName `ga` -}}
 	if d.HasChange("security_policy") {
 		sp := d.Get("security_policy").(string)
 		pol, err := tpgresource.ParseSecurityPolicyRegionalFieldValue(sp, d, config)
@@ -530,7 +525,6 @@ func resourceComputeTargetPoolUpdate(d *schema.ResourceData, meta interface{}) e
 			return waitErr
 		}
 	}
-	{{- end }}
 
 	d.Partial(false)
 
@@ -616,11 +610,9 @@ func resourceComputeTargetPoolRead(d *schema.ResourceData, meta interface{}) err
 	if err := d.Set("project", project); err != nil {
 		return fmt.Errorf("Error setting project: %s", err)
 	}
-	{{- if ne $.TargetVersionName "ga" }}
 	if err := d.Set("security_policy", res["securityPolicy"]); err != nil {
 		return fmt.Errorf("Error setting security_policy: %s", err)
 	}
-	{{- end }}
         
     if err := tpgresource.DeletionPolicyReadDefault(d, config, "DELETE"); err != nil{
         return err

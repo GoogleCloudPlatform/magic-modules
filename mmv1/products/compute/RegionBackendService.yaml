@@ -45,10 +45,11 @@ iam_policy:
   allowed_iam_role: 'roles/compute.admin'
   parent_resource_attribute: 'name'
   iam_conditions_request_type: 'QUERY_PARAM'
-  min_version: 'beta'
 include_in_tgc_next: true
 api_version:
   ga: '2026-11-01'
+  # Keep beta+ on legacy /compute/beta/ & /compute/alpha/ for circuit_breakers.connect_timeout and private overrides.
+  beta: ''
 custom_code:
   constants: 'templates/terraform/constants/region_backend_service.go.tmpl'
   encoder: 'templates/terraform/encoders/region_backend_service.go.tmpl'
@@ -134,10 +135,8 @@ samples:
           network_name: 'rbs-net'
   - name: 'region_backend_service_in_flight'
     primary_resource_id: 'default'
-    min_version: 'beta'
     steps:
       - name: 'region_backend_service_in_flight'
-        min_version: 'beta'
         resource_id_vars:
           region_backend_service_name: 'region-service'
           health_check_name: 'rbs-health-check'
@@ -415,21 +414,18 @@ properties:
             or instance group. Not available if backend's balancingMode is RATE
             or CONNECTION.
           default_from_api: true
-          min_version: 'beta'
         - name: 'maxInFlightRequestsPerInstance'
           type: Integer
           description: |
             Defines a maximum number of in-flight requests for a single VM.
             Not available if backend's balancingMode is RATE or CONNECTION.
           default_from_api: true
-          min_version: 'beta'
         - name: 'maxInFlightRequestsPerEndpoint'
           type: Integer
           description: |
             Defines a maximum number of in-flight requests for a single endpoint.
             Not available if backend's balancingMode is RATE or CONNECTION.
           default_from_api: true
-          min_version: 'beta'
         - name: 'trafficDuration'
           type: Enum
           description: |
@@ -440,7 +436,6 @@ properties:
           enum_values:
             - 'LONG'
             - 'SHORT'
-          min_version: 'beta'
         - name: 'customMetrics'
           type: Array
           description: |
@@ -1628,7 +1623,6 @@ properties:
     type: NestedObject
     description: |
       Subsetting configuration for this BackendService. Currently this is applicable only for Internal TCP/UDP load balancing and Internal HTTP(S) load balancing.
-    min_version: 'beta'
     properties:
       - name: 'policy'
         type: Enum
@@ -1639,6 +1633,7 @@ properties:
           - 'CONSISTENT_HASH_SUBSETTING'
       - name: 'subsetSize'
         type: Integer
+        min_version: 'beta'
         description: |
           The number of backends per backend group assigned to each proxy instance or each service mesh client.
           An input parameter to the CONSISTENT_HASH_SUBSETTING algorithm. Can only be set if policy is set to
@@ -1649,6 +1644,8 @@ properties:
           Must be greater than 0. If subsetSize is larger than the number of backends/endpoints, then subsetting is disabled.
   - name: 'dynamicForwarding'
     type: NestedObject
+    # dynamicForwarding is not present in CAI asset
+    is_missing_in_cai: true
     description: |
       Dynamic forwarding configuration. This field is used to configure the backend service with dynamic forwarding
       feature which together with Service Extension allows customized and complex routing logic.

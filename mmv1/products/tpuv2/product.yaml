@@ -17,6 +17,8 @@ display_name: Cloud TPU v2
 scopes:
   - https://www.googleapis.com/auth/cloud-platform
 versions:
+  - name: ga
+    base_url: https://tpu.googleapis.com/v2/
   - name: beta
     # The v2alpha1 version of the Cloud TPU API is best suited for the google-beta Terraform provider.
     # This more closely matches current Cloud TPU API usage and is recommended by the Cloud TPU team.

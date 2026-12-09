@@ -20,13 +20,12 @@ references:
     Official Documentation: https://cloud.google.com/tpu/docs/
   api: https://cloud.google.com/tpu/docs/reference/rest/v2/projects.locations.queuedResources
 base_url: projects/{{project}}/locations/{{zone}}/queuedResources
-min_version: beta
 immutable: true
 self_link: projects/{{project}}/locations/{{zone}}/queuedResources/{{name}}
 create_url: projects/{{project}}/locations/{{zone}}/queuedResources?queuedResourceId={{name}}
 sweeper:
   url_substitutions:
-    - zone: us-central1-c
+    - zone: us-central1-a
 async:
   operation:
     base_url: '{{op_id}}'
@@ -39,11 +38,9 @@ autogen_async: true
 samples:
   - name: tpu_v2_queued_resource_basic
     primary_resource_id: qr
-    min_version: beta
     skip_vcr: true
     steps:
       - name: tpu_v2_queued_resource_basic
-        min_version: beta
         resource_id_vars:
           qr_name: test-qr
           tpu_name: test-tpu
@@ -51,11 +48,9 @@ samples:
           project: PROJECT_NAME
   - name: tpu_v2_queued_resource_full
     primary_resource_id: qr
-    min_version: beta
     skip_vcr: true
     steps:
       - name: tpu_v2_queued_resource_full
-        min_version: beta
         resource_id_vars:
           network_name: tpu-net
           qr_name: test-qr

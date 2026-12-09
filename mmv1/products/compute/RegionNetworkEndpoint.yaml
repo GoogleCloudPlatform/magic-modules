@@ -24,7 +24,7 @@ references:
   guides:
     'Official Documentation': 'https://cloud.google.com/load-balancing/docs/negs/'
     'Internet NEGs Official Documentation': 'https://cloud.google.com/load-balancing/docs/negs/internet-neg-concepts'
-  api: 'https://cloud.google.com/compute/docs/reference/rest/beta/regionNetworkEndpointGroups'
+  api: 'https://cloud.google.com/compute/docs/reference/rest/v1/regionNetworkEndpointGroups'
 docs:
 id_format: '{{project}}/{{region}}/{{region_network_endpoint_group}}/{{ip_address}}/{{fqdn}}/{{port}}'
 base_url: 'projects/{{project}}/regions/{{region}}/networkEndpointGroups/{{region_network_endpoint_group}}'

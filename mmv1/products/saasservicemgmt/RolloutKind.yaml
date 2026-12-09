@@ -132,6 +132,31 @@ properties:
       rollout kind will target the units of this unit kind. In other words, this
       defines the population of target units to be upgraded by rollouts.
     immutable: true
+  - name: unitUpdatePacing
+    type: NestedObject
+    description: |-
+      Settings for controlling the pacing of rollouts i.e. the number of
+      units to be rolled out in parallel in a region.
+    properties:
+      - name: maxConcurrentOperationsCount
+        type: Integer
+        description: |-
+          An absolute cap on concurrent units operations.
+          If both percent and count are provided, the system uses the MINIMUM
+          (most restrictive).
+      - name: maxConcurrentOperationsPercent
+        type: NestedObject
+        description: |-
+          The maximum percentage of total units in the scope that can be in-flight.
+          Example: 10.5 for 10.5%.
+          If both percent and count are provided, the system uses the MINIMUM
+          (most restrictive).
+        properties:
+          - name: value
+            type: String
+            required: true
+            description: |-
+              The decimal value, as a string.
   - name: updateTime
     type: String
     description: |-

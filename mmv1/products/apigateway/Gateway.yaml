@@ -18,10 +18,9 @@ description: |
 references:
   guides:
     Official Documentation: https://cloud.google.com/api-gateway/docs/quickstart
-  api: https://cloud.google.com/api-gateway/docs/reference/rest/v1beta/projects.locations.apis
+  api: https://cloud.google.com/api-gateway/docs/reference/rest/v1/projects.locations.gateways
 docs:
 base_url: projects/{{project}}/locations/{{region}}/gateways
-min_version: beta
 self_link: projects/{{project}}/locations/{{region}}/gateways/{{gateway_id}}
 create_url: projects/{{project}}/locations/{{region}}/gateways?gatewayId={{gateway_id}}
 update_mask: true
@@ -55,21 +54,17 @@ custom_code:
 samples:
   - name: apigateway_gateway_basic
     primary_resource_id: api_gw
-    min_version: beta
     steps:
       - name: apigateway_gateway_basic
-        min_version: beta
         resource_id_vars:
           api_id: my-api
           config_id: my-config
           gateway_id: my-gateway
   - name: apigateway_gateway_full
     primary_resource_id: api_gw
-    min_version: beta
     exclude_basic_doc: true
     steps:
       - name: apigateway_gateway_full
-        min_version: beta
         resource_id_vars:
           api_id: my-api
           config_id: my-config
@@ -79,7 +74,6 @@ parameters:
     type: String
     description: |
       The region of the gateway for the API.
-    min_version: beta
     url_param_only: true
     # region is a URL parameter not flattened from the API response; ignore_read
     # enables HasRegion() so CustomizeDiff and Read populate the default region.
@@ -90,7 +84,6 @@ parameters:
     type: String
     description: |
       Identifier to assign to the Gateway. Must be unique within scope of the parent resource(project).
-    min_version: beta
     url_param_only: true
     required: true
     immutable: true
@@ -99,13 +92,11 @@ properties:
     type: String
     description: |
       Resource name of the Gateway. Format: projects/{project}/locations/{region}/gateways/{gateway}
-    min_version: beta
     output: true
   - name: displayName
     type: String
     description: |
       A user-visible name for the API.
-    min_version: beta
     default_from_api: true
   - name: apiConfig
     type: String
@@ -113,16 +104,13 @@ properties:
       Resource name of the API Config for this Gateway. Format: projects/{project}/locations/global/apis/{api}/configs/{apiConfig}.
       When changing api configs please ensure the new config is a new resource and the
       [lifecycle](https://developer.hashicorp.com/terraform/language/meta-arguments/lifecycle) rule `create_before_destroy` is set.
-    min_version: beta
     required: true
     diff_suppress_func: tpgresource.CompareResourceNames
   - name: defaultHostname
     type: String
     description: The default API Gateway host name of the form {gatewayId}-{hash}.{region_code}.gateway.dev.
-    min_version: beta
     output: true
   - name: labels
     type: KeyValueLabels
     description: |
       Resource labels to represent user-provided metadata.
-    min_version: beta

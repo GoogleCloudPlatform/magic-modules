@@ -275,6 +275,7 @@ properties:
                   - name: stringValue
                     type: String
                     description: A string value.
+                    diff_suppress_func: assuredWorkloadsV2TargetResourceDiffSuppress
                   - name: boolValue
                     type: Boolean
                     description: A boolean value.
@@ -291,6 +292,7 @@ properties:
                         required: true
                         item_type:
                           type: String
+                          diff_suppress_func: assuredWorkloadsV2TargetResourceDiffSuppress
                   - name: oneofValue
                     type: NestedObject
                     description: A sub-parameter value.
@@ -307,6 +309,7 @@ properties:
                           - name: stringValue
                             type: String
                             description: A string value.
+                            diff_suppress_func: assuredWorkloadsV2TargetResourceDiffSuppress
                           - name: boolValue
                             type: Boolean
                             description: A boolean value.
@@ -323,6 +326,7 @@ properties:
                                 required: true
                                 item_type:
                                   type: String
+                                  diff_suppress_func: assuredWorkloadsV2TargetResourceDiffSuppress
   - name: kajEnrollmentType
     type: String
     description: |

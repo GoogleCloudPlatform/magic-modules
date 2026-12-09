@@ -1,6 +1,6 @@
 name: magician-commands
 
-permissions: read-all
+permissions: {}
 
 on:
   issue_comment:
@@ -9,32 +9,18 @@ on:
 
 jobs:
   handle-comment-command:
-    runs-on: ubuntu-22.04
+    if: github.event.issue.pull_request && contains(github.event.comment.body, '@modular-magician ')
+    runs-on: ubuntu-26.04
     permissions:
       pull-requests: write
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - name: Check for magician invocation
-        id: read-comment
-        env:
-          COMMENT_BODY: ${{ github.event.comment.body }}
-        run: |
-          if [[ "$COMMENT_BODY" =~ .*@modular-magician\ .* ]]; then
-            echo "match=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "match=" >> "$GITHUB_OUTPUT"
-          fi
-      
       - name: Checkout Repository
-        if: steps.read-comment.outputs.match != ''
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           ref: main
           persist-credentials: false
-      
+
       - name: Set up Go
-        if: steps.read-comment.outputs.match != ''
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
           go-version: '1.26.10'
@@ -42,21 +28,20 @@ jobs:
             .ci/magician/go.sum
             tools/issue-labeler/go.sum
 
-      
       - name: Build magician
-        if: steps.read-comment.outputs.match != ''
         run: |
           cd .ci/magician
           go build .
-      
+
       - name: Run Magician Command Parser
-        if: steps.read-comment.outputs.match != ''
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMENT_BODY: ${{ github.event.comment.body }}
           GITHUB_EVENT_COMMENT_USER_LOGIN: ${{ github.event.comment.user.login }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           # Execute the parse-comment subcommand
           # The comment body is passed via the COMMENT_BODY environment variable
           .ci/magician/magician parse-comment \
-            ${{ github.event.issue.number }} \
-            ${GITHUB_EVENT_COMMENT_USER_LOGIN}
+            "${ISSUE_NUMBER}" \
+            "${GITHUB_EVENT_COMMENT_USER_LOGIN}"

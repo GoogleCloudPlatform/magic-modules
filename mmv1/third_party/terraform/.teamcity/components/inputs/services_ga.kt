@@ -51,6 +51,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Alloydb",
         "path" to "./google/services/alloydb"
     ),
+    "apigateway" to mapOf(
+        "name" to "apigateway",
+        "displayName" to "Apigateway",
+        "path" to "./google/services/apigateway"
+    ),
     "apigee" to mapOf(
         "name" to "apigee",
         "displayName" to "Apigee",
@@ -801,6 +806,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Securityposture",
         "path" to "./google/services/securityposture"
     ),
+    "securityscanner" to mapOf(
+        "name" to "securityscanner",
+        "displayName" to "Securityscanner",
+        "path" to "./google/services/securityscanner"
+    ),
     "servicedirectory" to mapOf(
         "name" to "servicedirectory",
         "displayName" to "Servicedirectory",
@@ -881,6 +891,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Tagslocation",
         "path" to "./google/services/tagslocation"
     ),
+    "tpuv2" to mapOf(
+        "name" to "tpuv2",
+        "displayName" to "Tpuv2",
+        "path" to "./google/services/tpuv2"
+    ),
     "transcoder" to mapOf(
         "name" to "transcoder",
         "displayName" to "Transcoder",
@@ -895,6 +910,11 @@ var ServicesListGa = mapOf(
         "name" to "vertexai",
         "displayName" to "Vertexai",
         "path" to "./google/services/vertexai"
+    ),
+    "vmmigration" to mapOf(
+        "name" to "vmmigration",
+        "displayName" to "Vmmigration",
+        "path" to "./google/services/vmmigration"
     ),
     "vmwareengine" to mapOf(
         "name" to "vmwareengine",

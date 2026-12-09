@@ -41,6 +41,7 @@ exclude_identity_generation: true
 deletion_policy_custom_docs: true
 timeouts:
   insert_minutes: 60
+  update_minutes: 60
   delete_minutes: 60
 autogen_async: true
 async:

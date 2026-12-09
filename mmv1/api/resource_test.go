@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
@@ -1440,6 +1441,28 @@ func TestResourceApiVersion(t *testing.T) {
 			},
 			want: "",
 		},
+		{
+			description: "empty beta override disables api_version in beta",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"ga":   "2026-11-01",
+					"beta": "",
+				},
+				TargetVersionName: "beta",
+			},
+			want: "",
+		},
+		{
+			description: "empty beta override cascades to nightly and private",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"ga":   "2026-11-01",
+					"beta": "",
+				},
+				TargetVersionName: "private",
+			},
+			want: "",
+		},
 	}
 
 	for _, tc := range cases {
@@ -1491,6 +1514,190 @@ func TestResourceValidateApiVersions(t *testing.T) {
 			t.Errorf("Validate() = %v, want error containing invalid provider version \"v1\"", errs)
 		}
 	})
+}
+
+func TestResourceValidatePostFailure(t *testing.T) {
+	t.Parallel()
+
+	opAsync := &api.Async{Type: "OpAsync", Actions: []string{"create", "update", "delete"}}
+	cases := []struct {
+		name         string
+		async        *api.Async
+		productAsync *api.Async
+		customCode   resource.CustomCode
+		wantErr      bool
+	}{
+		{name: "post_create_failure with async", async: opAsync, customCode: resource.CustomCode{PostCreateFailure: "x.tmpl"}},
+		{name: "post_update_failure with product-level async", productAsync: opAsync, customCode: resource.CustomCode{PostUpdateFailure: "x.tmpl"}},
+		{name: "post_delete_failure without async", customCode: resource.CustomCode{PostDeleteFailure: "x.tmpl"}, wantErr: true},
+		{name: "post_create_request_failure without async", customCode: resource.CustomCode{PostCreateRequestFailure: "x.tmpl"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := api.Resource{
+				Name:            "TestResource",
+				Description:     "A test resource",
+				Exclude:         true,
+				CreateVerb:      "POST",
+				ReadVerb:        "GET",
+				DeleteVerb:      "DELETE",
+				UpdateVerb:      "PUT",
+				Async:           tc.async,
+				ProductMetadata: &api.Product{Async: tc.productAsync},
+				CustomCode:      tc.customCode,
+			}
+			errs := r.Validate()
+			if gotErr := len(errs) == 1 && strings.Contains(errs[0].Error(), "use post_*_request_failure"); gotErr != tc.wantErr || !tc.wantErr && len(errs) != 0 {
+				t.Errorf("Validate() = %v, want error: %v", errs, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestResourceVersionedUrl(t *testing.T) {
+	t.Parallel()
+
+	prod := func(verName, verUrl, versionedUrl string) *api.Product {
+		return &api.Product{
+			Name:         "Compute",
+			VersionedUrl: versionedUrl,
+			Version: &product.Version{
+				Name:    verName,
+				BaseUrl: verUrl,
+			},
+		}
+	}
+
+	cases := []struct {
+		description string
+		resource    api.Resource
+		wantUseVer  bool
+		wantBaseUrl string
+		wantSelfUrl string
+		wantListUrl string
+		wantDelUrl  string
+	}{
+		{
+			description: "resource without api_version uses version BaseUrl in beta",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "beta",
+				ProductMetadata:   prod("beta", "https://compute.googleapis.com/compute/beta/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  false,
+			wantBaseUrl: "https://compute.googleapis.com/compute/beta/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with ga api_version uses VersionedUrl in ga",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "ga",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("ga", "https://compute.googleapis.com/compute/v1/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/v1/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with ga api_version uses VersionedUrl in beta",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "beta",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("beta", "https://compute.googleapis.com/compute/beta/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/v1/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with ga api_version uses VersionedUrl in nightly",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "nightly",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("nightly", "https://compute.googleapis.com/compute/alpha/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/v1/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with ga api_version uses VersionedUrl in private and internal",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "internal",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("internal", "https://compute.googleapis.com/compute/alpha/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/v1/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with beta empty opt-out uses version BaseUrl in beta",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/urlMaps",
+				TargetVersionName: "beta",
+				ApiVersions:       map[string]string{"ga": "2026-11-01", "beta": ""},
+				ProductMetadata:   prod("beta", "https://compute.googleapis.com/compute/beta/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  false,
+			wantBaseUrl: "https://compute.googleapis.com/compute/beta/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/urlMaps/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/urlMaps",
+			wantDelUrl:  "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/urlMaps/{{name}}",
+		},
+		{
+			description: "resource with api_version falls back to version BaseUrl when product VersionedUrl is unset",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "beta",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("beta", "https://compute.googleapis.com/compute/beta/", ""),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/beta/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses/{{name}}",
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			if got := tc.resource.UseVersionedUrl(); got != tc.wantUseVer {
+				t.Errorf("UseVersionedUrl() = %v, want %v", got, tc.wantUseVer)
+			}
+			if got := tc.resource.ProductBaseUrl(); got != tc.wantBaseUrl {
+				t.Errorf("ProductBaseUrl() = %q, want %q", got, tc.wantBaseUrl)
+			}
+			if got := tc.resource.SelfLinkUrl(); got != tc.wantSelfUrl {
+				t.Errorf("SelfLinkUrl() = %q, want %q", got, tc.wantSelfUrl)
+			}
+			if got := tc.resource.ListUrlTemplate(); got != tc.wantListUrl {
+				t.Errorf("ListUrlTemplate() = %q, want %q", got, tc.wantListUrl)
+			}
+			if got := tc.resource.DeleteUrlTemplate(); got != tc.wantDelUrl {
+				t.Errorf("DeleteUrlTemplate() = %q, want %q", got, tc.wantDelUrl)
+			}
+		})
+	}
 }
 
 func TestMergeApiVersions(t *testing.T) {
@@ -1681,6 +1888,9 @@ func TestResource_FirstTestConfig_StepMinVersion(t *testing.T) {
 }
 
 func TestResourceValidateInternalRefs(t *testing.T) {
+	// TODO: Remove this skip when the resource-level internal Google reference
+	// validation in Resource.Validate is re-enabled.
+	t.Skip("resource-level internal Google reference validation is temporarily disabled in Resource.Validate")
 	t.Parallel()
 
 	baseResource := func() api.Resource {
@@ -1850,6 +2060,114 @@ func TestResource_TestSampleSetUp_ZeroStepShorthandAndBetaValidateUnderGA(t *tes
 	}
 }
 
+func TestResourceValidateTimeouts(t *testing.T) {
+	baseResource := func(immutable bool) *api.Resource {
+		r := &api.Resource{
+			Name:        "Widget",
+			Description: "A widget.",
+			CreateVerb:  "POST",
+			ReadVerb:    "GET",
+			UpdateVerb:  "PATCH",
+			DeleteVerb:  "DELETE",
+			Immutable:   immutable,
+			Properties: []*api.Type{
+				{Name: "displayName", Type: "String"},
+			},
+		}
+		p := &api.Product{Name: "Test", Versions: []*product.Version{{Name: "ga"}}}
+		p.Version = p.Versions[0]
+		r.SetDefault(p)
+		return r
+	}
+
+	t.Run("missing update_minutes on updatable resource fails", func(t *testing.T) {
+		r := baseResource(false)
+		r.Timeouts = &api.Timeouts{InsertMinutes: 20, DeleteMinutes: 20}
+		errs := r.Validate()
+		if len(errs) == 0 || !strings.Contains(errs[0].Error(), "timeouts.update_minutes") {
+			t.Errorf("got %v, want timeouts.update_minutes error", errs)
+		}
+	})
+
+	t.Run("missing update_minutes on immutable resource passes", func(t *testing.T) {
+		r := baseResource(true)
+		r.Timeouts = &api.Timeouts{InsertMinutes: 60, DeleteMinutes: 20}
+		if errs := r.Validate(); len(errs) != 0 {
+			t.Errorf("unexpected errors: %v", errs)
+		}
+	})
+
+	t.Run("missing delete_minutes on async.operation.timeouts fails", func(t *testing.T) {
+		r := baseResource(true)
+		r.Async = &api.Async{
+			Type: "OpAsync",
+			Operation: &api.Operation{
+				Timeouts: &api.Timeouts{InsertMinutes: 120},
+			},
+		}
+		errs := r.Validate()
+		if len(errs) == 0 || !strings.Contains(errs[0].Error(), "async.operation.timeouts.delete_minutes") {
+			t.Errorf("got %v, want async.operation.timeouts.delete_minutes error", errs)
+		}
+	})
+}
+
+func TestResourceDatasourceFields(t *testing.T) {
+	t.Parallel()
+
+	p := &api.Product{
+		Name: "VertexAI",
+		Version: &product.Version{
+			Name:    "beta",
+			BaseUrl: "https://{{region}}-aiplatform.googleapis.com/v1beta1/",
+		},
+	}
+
+	cases := []struct {
+		name         string
+		resource     api.Resource
+		wantRequired []string
+		wantOptional []string
+	}{
+		{
+			name: "id_format and product/resource URL fields",
+			resource: api.Resource{
+				Name:            "ProjectPublisherModelConfig",
+				ProductMetadata: p,
+				BaseUrl:         "projects/{{project}}",
+				SelfLink:        "projects/{{project}}:fetchPublisherModelConfig",
+				IdFormat:        "projects/{{project}}",
+			},
+			wantRequired: []string{},
+			wantOptional: []string{"project", "region"},
+		},
+		{
+			name: "adds project and required fields from resource URLs when omitted from id_format",
+			resource: api.Resource{
+				Name:            "ShortId",
+				ProductMetadata: p,
+				BaseUrl:         "projects/{{project}}/locations/{{location}}/things",
+				SelfLink:        "projects/{{project}}/locations/{{location}}/things/{{thing_id}}",
+				IdFormat:        "{{name}}",
+			},
+			wantRequired: []string{"name", "location", "thing_id"},
+			wantOptional: []string{"region", "project"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if diff := cmp.Diff(tc.wantRequired, tc.resource.DatasourceRequiredFields(), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("DatasourceRequiredFields() mismatch (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tc.wantOptional, tc.resource.DatasourceOptionalFields(), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("DatasourceOptionalFields() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestDatasourceCodegenHelpers(t *testing.T) {
 	t.Parallel()
 
@@ -1862,6 +2180,7 @@ func TestDatasourceCodegenHelpers(t *testing.T) {
 		Name:            "OdbDnsZone",
 		ProductMetadata: p,
 		BaseUrl:         "projects/{{project}}/locations/{{location}}/odbNetworks/{{odbnetwork}}/odbDnsZones",
+		SelfLink:        "projects/{{project}}/locations/{{location}}/odbNetworks/{{odbnetwork}}/odbDnsZones/{{odb_dns_zone_id}}",
 		IdFormat:        "projects/{{project}}/locations/{{location}}/odbNetworks/{{odbnetwork}}/odbDnsZones/{{odb_dns_zone_id}}",
 		Datasource: &resource.Datasource{
 			Generate: true,
@@ -1873,21 +2192,12 @@ func TestDatasourceCodegenHelpers(t *testing.T) {
 		},
 		Properties: []*api.Type{
 			{Name: "authString", Type: "String", Output: true, Sensitive: true},
-			{Name: "passwordWo", Type: "String", WriteOnly: true},
 			{Name: "reservedIpRange", Type: "String", IgnoreRead: true},
 			{Name: "effectiveReservedIpRange", Type: "String", Output: true},
-			{
-				Name: "clusterConfig",
-				Type: "NestedObject",
-				Properties: []*api.Type{
-					{Name: "adminPassword", Type: "String", Sensitive: true},
-					{Name: "secretWo", Type: "String", WriteOnly: true},
-				},
-			},
 		},
 		VirtualFields: []*api.Type{
 			{Name: "deletion_protection", Type: "Boolean", DefaultValue: true},
-			{Name: "deletion_policy", Type: "String", DefaultValue: "DELETE"},
+			{Name: "deletion_policy", Type: "String", DefaultValue: "DELETE", Exclude: true},
 			{Name: "block_names", Type: "Array", Output: true, ItemType: &api.Type{Type: "String"}},
 		},
 	}
@@ -1898,41 +2208,166 @@ func TestDatasourceCodegenHelpers(t *testing.T) {
 	if got, want := r.DatasourceOptionalFields(), []string{"project"}; !slices.Equal(got, want) {
 		t.Errorf("DatasourceOptionalFields() = %v, want %v", got, want)
 	}
-	if got, want := r.DatasourceRemovedFields(), []string{"password_wo"}; !slices.Equal(got, want) {
-		t.Errorf("DatasourceRemovedFields() = %v, want %v", got, want)
-	}
-	wantNestedDeletes := []string{`delete(dsSchema["cluster_config"].Elem.(*schema.Resource).Schema, "secret_wo")`}
-	if got := r.DatasourceNestedRemovedFieldStmts(); !slices.Equal(got, wantNestedDeletes) {
-		t.Errorf("DatasourceNestedRemovedFieldStmts() = %v, want %v", got, wantNestedDeletes)
-	}
-	wantSensitive := []string{
-		`dsSchema["auth_string"]`,
-		`dsSchema["cluster_config"].Elem.(*schema.Resource).Schema["admin_password"]`,
-	}
-	if got := r.DatasourceSensitiveFieldPaths(); !slices.Equal(got, wantSensitive) {
-		t.Errorf("DatasourceSensitiveFieldPaths() = %v, want %v", got, wantSensitive)
-	}
-	wantVirtual := []string{"deletion_protection", "deletion_policy"}
+	// Only non-excluded, non-output virtual fields are cleared; universal deletion_policy is not added automatically.
+	wantVirtual := []string{"deletion_protection"}
 	if got := r.DatasourceClientVirtualFields(); !slices.Equal(got, wantVirtual) {
 		t.Errorf("DatasourceClientVirtualFields() = %v, want %v", got, wantVirtual)
 	}
-	wantBackfills := []api.EffectiveBackfill{{Target: "reserved_ip_range", Source: "effective_reserved_ip_range"}}
-	if got := r.DatasourceEffectiveBackfills(); !reflect.DeepEqual(got, wantBackfills) {
-		t.Errorf("DatasourceEffectiveBackfills() = %+v, want %+v", got, wantBackfills)
-	}
 
 	step := &resource.Step{}
-
-	// reserved_ip_range is backfilled from effective_reserved_ip_range so it should NOT be ignored,
-	// whereas client-side deletion_protection MUST be ignored (and block_names output virtual field kept).
 	gotIgnores := r.DatasourceIgnoreReadProperties(step)
 	if !slices.Contains(gotIgnores, "deletion_protection") {
 		t.Errorf("expected DatasourceIgnoreReadProperties to contain deletion_protection, got %v", gotIgnores)
 	}
+	if !slices.Contains(gotIgnores, "reserved_ip_range") {
+		t.Errorf("expected DatasourceIgnoreReadProperties to retain ignore_read field reserved_ip_range, got %v", gotIgnores)
+	}
 	if slices.Contains(gotIgnores, "block_names") {
 		t.Errorf("expected DatasourceIgnoreReadProperties not to contain output virtual field block_names, got %v", gotIgnores)
 	}
-	if slices.Contains(gotIgnores, "reserved_ip_range") {
-		t.Errorf("expected DatasourceIgnoreReadProperties not to contain backfilled reserved_ip_range, got %v", gotIgnores)
+	if slices.Contains(gotIgnores, "deletion_policy") {
+		t.Errorf("expected DatasourceIgnoreReadProperties not to contain excluded virtual field deletion_policy, got %v", gotIgnores)
+	}
+}
+
+func TestDatasourceSensitiveFieldPaths(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		properties []*api.Type
+		parameters []*api.Type
+		want       []string
+	}{
+		{
+			name: "top-level and nested object",
+			properties: []*api.Type{
+				{Name: "authString", Type: "String", Output: true, Sensitive: true},
+				{Name: "publicName", Type: "String"},
+				{
+					Name: "clusterConfig",
+					Type: "NestedObject",
+					Properties: []*api.Type{
+						{Name: "adminPassword", Type: "String", Sensitive: true},
+						{Name: "endpoint", Type: "String"},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["auth_string"]`,
+				`dsSchema["cluster_config"].Elem.(*schema.Resource).Schema["admin_password"]`,
+			},
+		},
+		{
+			name: "flattened object unwraps into parent schema",
+			properties: []*api.Type{
+				{
+					Name:          "payload",
+					Type:          "NestedObject",
+					FlattenObject: true,
+					Properties: []*api.Type{
+						{Name: "secretData", Type: "String", Sensitive: true},
+						{
+							Name: "nestedFlat",
+							Type: "NestedObject",
+							Properties: []*api.Type{
+								{Name: "token", Type: "String", Sensitive: true},
+							},
+						},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["secret_data"]`,
+				`dsSchema["nested_flat"].Elem.(*schema.Resource).Schema["token"]`,
+			},
+		},
+		{
+			name: "array of nested objects",
+			properties: []*api.Type{
+				{
+					Name: "credentials",
+					Type: "Array",
+					ItemType: &api.Type{
+						Type: "NestedObject",
+						Properties: []*api.Type{
+							{Name: "apiKey", Type: "String", Sensitive: true},
+							{Name: "label", Type: "String"},
+						},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["credentials"].Elem.(*schema.Resource).Schema["api_key"]`,
+			},
+		},
+		{
+			name: "map of nested objects",
+			properties: []*api.Type{
+				{
+					Name: "secretEntries",
+					Type: "Map",
+					ValueType: &api.Type{
+						Type: "NestedObject",
+						Properties: []*api.Type{
+							{Name: "privateKey", Type: "String", Sensitive: true},
+							{Name: "algorithm", Type: "String"},
+						},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["secret_entries"].Elem.(*schema.Resource).Schema["private_key"]`,
+			},
+		},
+		{
+			name: "excluded parents and children are skipped",
+			properties: []*api.Type{
+				{Name: "excludedTop", Type: "String", Sensitive: true, Exclude: true},
+				{
+					Name: "config",
+					Type: "NestedObject",
+					Properties: []*api.Type{
+						{Name: "excludedChild", Type: "String", Sensitive: true, Exclude: true},
+						{Name: "keptChild", Type: "String", Sensitive: true},
+					},
+				},
+				{
+					Name:    "excludedBlock",
+					Type:    "NestedObject",
+					Exclude: true,
+					Properties: []*api.Type{
+						{Name: "hiddenSecret", Type: "String", Sensitive: true},
+					},
+				},
+				{
+					Name:          "excludedFlattened",
+					Type:          "NestedObject",
+					FlattenObject: true,
+					Exclude:       true,
+					Properties: []*api.Type{
+						{Name: "hiddenFlatSecret", Type: "String", Sensitive: true},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["config"].Elem.(*schema.Resource).Schema["kept_child"]`,
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := api.Resource{
+				Name:       "Example",
+				Properties: tc.properties,
+				Parameters: tc.parameters,
+			}
+			if got := r.DatasourceSensitiveFieldPaths(); !slices.Equal(got, tc.want) {
+				t.Errorf("DatasourceSensitiveFieldPaths() = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

@@ -153,11 +153,6 @@ func (m *mockGithub) PostBuildStatus(prNumber string, title string, state string
 	return nil
 }
 
-func (m *mockGithub) CreateWorkflowDispatchEvent(workflowFileName string, inputs map[string]any) error {
-	m.calledMethods["CreateWorkflowDispatchEvent"] = append(m.calledMethods["CreateWorkflowDispatchEvent"], []any{workflowFileName, inputs})
-	return nil
-}
-
 func (m *mockGithub) MergePullRequest(owner, repo, prNumber, commitSha string) error {
 	m.calledMethods["MergePullRequest"] = append(m.calledMethods["MergePullRequest"], []any{owner, repo, prNumber, commitSha})
 	return nil

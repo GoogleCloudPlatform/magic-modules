@@ -154,6 +154,55 @@ samples:
         resource_id_vars:
           data_exchange_id: my_data_exchange
           listing_id: my_listing
+  - name: bigquery_analyticshub_listing_restricted_export_policy
+    primary_resource_id: listing
+    region_override: US
+    resource_id_vars:
+      data_exchange_id: my_data_exchange
+      listing_id: my_listing
+    steps:
+      - name: bigquery_analyticshub_listing_restricted_export_policy
+        vars:
+          enabled: 'true'
+          restrict_direct_table_access: 'true'
+          restrict_query_result: 'true'
+      - name: bigquery_analyticshub_listing_restricted_export_policy
+        vars:
+          enabled: 'false'
+          restrict_direct_table_access: 'false'
+          restrict_query_result: 'false'
+      - name: bigquery_analyticshub_listing_restricted_export_policy
+        vars:
+          enabled: 'true'
+          restrict_direct_table_access: null
+          restrict_query_result: null
+      - name: bigquery_analyticshub_listing_restricted_export_policy
+        vars:
+          enabled: null
+          restrict_direct_table_access: null
+          restrict_query_result: null
+  - name: bigquery_analyticshub_listing_stored_procedure
+    primary_resource_id: listing
+    region_override: US
+    resource_id_vars:
+      data_exchange_id: my_data_exchange
+      listing_id: my_listing
+    steps:
+      - name: bigquery_analyticshub_listing_stored_procedure
+        vars:
+          enabled: 'true'
+  - name: bigquery_analyticshub_listing_stored_procedure_disabled
+    primary_resource_id: listing
+    region_override: US
+    exclude_basic_doc: true
+    resource_id_vars:
+      data_exchange_id: my_data_exchange
+      listing_id: my_listing
+    steps:
+      - name: bigquery_analyticshub_listing_stored_procedure_disabled
+        config_path: templates/terraform/samples/services/bigqueryanalyticshub/bigquery_analyticshub_listing_stored_procedure.tf.tmpl
+        vars:
+          enabled: 'false'
 virtual_fields:
   - name: delete_commercial
     type: Boolean
@@ -263,6 +312,28 @@ properties:
                 Format: For routine: projects/{projectId}/datasets/{datasetId}/routines/{routineId} Example:"projects/test_project/datasets/test_dataset/routines/test_routine"
               immutable: true
               diff_suppress_func: tpgresource.ProjectNumberDiffSuppress
+      - name: restrictedExportPolicy
+        type: NestedObject
+        description: |
+          If set, restricted export policy will be propagated and enforced on the linked dataset.
+        default_from_api: true
+        conflicts:
+          - restricted_export_config
+        properties:
+          - name: enabled
+            type: Boolean
+            description: |
+              If true, enable restricted export.
+            send_empty_value: true
+          - name: restrictDirectTableAccess
+            type: Boolean
+            description: |
+              If true, restrict direct table access (read api/tabledata.list) on linked table.
+            send_empty_value: true
+          - name: restrictQueryResult
+            type: Boolean
+            description: |
+              If true, restrict export of query result derived from restricted linked dataset table.
       - name: replicaLocations
         type: Array
         is_set: true
@@ -322,6 +393,9 @@ properties:
   - name: restrictedExportConfig
     type: NestedObject
     description: If set, restricted export configuration will be propagated and enforced on the linked dataset.
+    default_from_api: true
+    conflicts:
+      - bigquery_dataset.0.restricted_export_policy
     properties:
       - name: enabled
         type: Boolean
@@ -333,6 +407,25 @@ properties:
       - name: restrictQueryResult
         type: Boolean
         description: If true, restrict export of query result derived from restricted linked dataset table.
+  - name: storedProcedureConfig
+    type: NestedObject
+    description: |
+      If set, stored procedure configuration will be propagated and enforced on the linked dataset.
+    immutable: true
+    properties:
+      - name: enabled
+        type: Boolean
+        description: |
+          If true, enable sharing of stored procedure.
+        immutable: true
+        send_empty_value: true
+      - name: allowedStoredProcedureTypes
+        type: Array
+        description: |
+          Types of stored procedure supported to share.
+        output: true
+        item_type:
+          type: String
   - name: logLinkedDatasetQueryUserEmail
     type: Boolean
     description: If true, subscriber email logging is enabled and all queries on the linked dataset will log the email address of the querying user. Once enabled, this setting cannot be turned off.

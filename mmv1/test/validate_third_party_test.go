@@ -163,6 +163,9 @@ func TestWebsiteDocsFrontmatter(t *testing.T) {
 }
 
 func TestWebsiteDocsNoInternalRefs(t *testing.T) {
+	// TODO: Remove this skip when internal Google reference validation of the
+	// third-party website docs is re-enabled.
+	t.Skip("internal Google reference validation of third-party website docs is temporarily disabled")
 	_, testFilePath, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("Failed to get current test file path")

@@ -47,7 +47,6 @@ async:
 collection_url_key: 'items'
 custom_code:
   update_encoder: 'templates/terraform/update_encoder/future_reservation.go.tmpl'
-min_version: beta
 samples:
   - name: 'future_reservation_basic'
     primary_resource_id: 'gce_future_reservation'
@@ -179,6 +178,7 @@ properties:
         type: Array
         description: |
           list of Project names to specify consumer projects for this shared-reservation. This is only valid when shareType's value is SPECIFIC_PROJECTS.
+        min_version: 'beta'
         item_type:
           type: String
       - name: 'projectMap'
@@ -313,6 +313,7 @@ properties:
                         type: Integer
                         description: |
                           Specifies the number of hours after reservation creation where instances using the reservation won't be scheduled for maintenance.
+                        min_version: 'beta'
                       - name: 'locationHint'
                         type: String
                         description: |
@@ -321,6 +322,7 @@ properties:
                         type: Enum
                         description: |
                           Specifies the frequency of planned maintenance events. The accepted values are: PERIODIC.
+                        min_version: 'beta'
                         enum_values:
                           - 'PERIODIC'
                   - name: 'totalCount'
@@ -374,6 +376,7 @@ properties:
                     type: Array
                     description: |
                       A futureReservations.list of Project names to specify consumer projects for this shared-reservation. This is only valid when shareType's value is SPECIFIC_PROJECTS.
+                    min_version: 'beta'
                     item_type:
                       type: String
                   - name: 'projectMap'
@@ -443,6 +446,7 @@ properties:
     type: Enum
     description: |
       Type of the deployment requested as part of future reservation.
+    min_version: 'beta'
     enum_values:
       - 'DENSE'
       - 'FLEXIBLE'
@@ -538,6 +542,7 @@ properties:
             type: Integer
             description: |
               Specifies the number of hours after reservation creation where instances using the reservation won't be scheduled for maintenance.
+            min_version: 'beta'
           - name: 'locationHint'
             type: String
             description: |
@@ -546,6 +551,7 @@ properties:
             type: Enum
             description: |
               Specifies the frequency of planned maintenance events. The accepted values are: PERIODIC
+            min_version: 'beta'
             enum_values:
               - 'PERIODIC'
       - name: 'totalCount'
