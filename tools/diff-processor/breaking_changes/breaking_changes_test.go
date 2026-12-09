@@ -550,6 +550,70 @@ func TestComputeBreakingChanges(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "adding conflicts_with between two existing nested fields is breaking",
+			oldResourceMap: map[string]*schema.Resource{
+				"google-x": {
+					Schema: map[string]*schema.Schema{
+						"parent": {
+							Type:     schema.TypeList,
+							Optional: true,
+							MaxItems: 1,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"field-a": {Type: schema.TypeString, Optional: true},
+									"field-b": {Type: schema.TypeString, Optional: true},
+								},
+							},
+						},
+					},
+				},
+			},
+			newResourceMap: map[string]*schema.Resource{
+				"google-x": {
+					Schema: map[string]*schema.Schema{
+						"parent": {
+							Type:     schema.TypeList,
+							Optional: true,
+							MaxItems: 1,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"field-a": {Type: schema.TypeString, Optional: true, ConflictsWith: []string{"parent.0.field-b", "parent.0.field-c"}},
+									"field-b": {Type: schema.TypeString, Optional: true},
+									"field-c": {Type: schema.TypeString, Optional: true, ConflictsWith: []string{"parent.0.field-a", "parent.0.field-b"}},
+								},
+							},
+						},
+					},
+				},
+			},
+			wantViolations: []BreakingChange{
+				{
+					Message:                "Fields `parent.field-a` and `parent.field-b` within resource `google-x` now conflict with each other",
+					DocumentationReference: "https://googlecloudplatform.github.io/magic-modules/breaking-changes/breaking-changes#resource-schema-field-addition-of-conflicts-with",
+				},
+			},
+		},
+		{
+			name: "adding conflicts_with only involving a new field is not breaking",
+			oldResourceMap: map[string]*schema.Resource{
+				"google-x": {
+					Schema: map[string]*schema.Schema{
+						"field-a": {Type: schema.TypeString, Optional: true},
+						"field-b": {Type: schema.TypeString, Optional: true},
+					},
+				},
+			},
+			newResourceMap: map[string]*schema.Resource{
+				"google-x": {
+					Schema: map[string]*schema.Schema{
+						"field-a": {Type: schema.TypeString, Optional: true, ConflictsWith: []string{"field-c"}},
+						"field-b": {Type: schema.TypeString, Optional: true, ConflictsWith: []string{"field-c"}},
+						"field-c": {Type: schema.TypeString, Optional: true, ConflictsWith: []string{"field-a", "field-b"}},
+					},
+				},
+			},
+		},
 	}
 
 	for _, tc := range cases {
