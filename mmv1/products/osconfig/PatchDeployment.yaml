@@ -328,8 +328,12 @@ properties:
           - patch_config.0.pre_step
           - patch_config.0.post_step
           - patch_config.0.skip_unpatchable_vms
+        send_empty_value: true
+        custom_expand: templates/terraform/custom_expand/os_config_patch_deployment_goo.go.tmpl
+        custom_flatten: templates/terraform/custom_flatten/os_config_patch_deployment_goo.go.tmpl
         properties:
           - name: enabled
+            api_name: '.'
             type: Boolean
             required: true
             description: |
