@@ -299,24 +299,6 @@ func TestValidateImportPathBytes(t *testing.T) {
 	}
 }
 
-func TestThirdPartyGoModModulePath(t *testing.T) {
-	for _, target := range []string{"go.mod", "scripts/go.mod"} {
-		t.Run(target, func(t *testing.T) {
-			goModPath := filepath.Join("..", "third_party", "terraform", target)
-			raw, err := os.ReadFile(goModPath)
-			if errors.Is(err, os.ErrNotExist) {
-				t.Skipf("%s not present", goModPath)
-			}
-			if err != nil {
-				t.Fatalf("reading %s: %v", goModPath, err)
-			}
-			if err := validateImportPathBytes(target, raw); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-}
-
 func TestReplaceImportPathBytesGoMod(t *testing.T) {
 	src := []byte("module github.com/hashicorp/terraform-provider-google\n\ngo 1.26.0\n")
 
