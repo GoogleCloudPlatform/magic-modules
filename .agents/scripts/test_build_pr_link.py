@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.parse
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -441,6 +443,111 @@ class TestUrlBuildingAndEndToEndValidation(unittest.TestCase):
         self.assertIsNone(url)
         self.assertTrue(any("8000-byte" in e for e in errors))
 
+    def test_labels_validation_and_url_encoding(self):
+        self.assertEqual(build_pr_link.parse_and_validate_labels(None), ([], []))
+        labels, errors = build_pr_link.parse_and_validate_labels(
+            "category/coverage, agent-impact/100,size/xs"
+        )
+        self.assertEqual(errors, [])
+        self.assertEqual(labels, ["category/coverage", "agent-impact/100", "size/xs"])
+
+        labels, errors = build_pr_link.parse_and_validate_labels(
+            ["category/coverage", "size/xs"]
+        )
+        self.assertEqual(errors, [])
+        self.assertEqual(labels, ["category/coverage", "size/xs"])
+
+        # Empty / whitespace-only entries rejected
+        for bad in ("", "   ", "foo,,bar", "foo,", ",bar", "foo,   ,bar"):
+            _, errors = build_pr_link.parse_and_validate_labels(bad)
+            self.assertTrue(
+                any("empty or whitespace-only" in e for e in errors),
+                f"Expected empty-label error for {bad!r}, got {errors}",
+            )
+
+        # Control characters rejected
+        for bad in ("foo\nbar", "foo\rbar", "foo\tbar", "foo\x00bar", "foo\x7fbar"):
+            _, errors = build_pr_link.parse_and_validate_labels(bad)
+            self.assertTrue(
+                any("control characters" in e for e in errors),
+                f"Expected control-char error for {bad!r}, got {errors}",
+            )
+
+        # Comma inside a list element rejected
+        _, errors = build_pr_link.parse_and_validate_labels(["good", "a,b"])
+        self.assertTrue(any("must not contain commas" in e for e in errors))
+
+        # Valid labels appended to URL and decoded cleanly
+        url, errors, warnings = build_pr_link.validate_and_build(
+            title="agents: add labels support",
+            body=VALID_BODY_NONE,
+            branch="feat-labels",
+            base="main",
+            user="c2thorn",
+            labels="category/coverage,agent-impact/100,size/xs",
+        )
+        self.assertEqual(errors, [])
+        self.assertEqual(warnings, [])
+        assert url is not None
+        parsed = urllib.parse.urlparse(url)
+        qs = urllib.parse.parse_qs(parsed.query)
+        self.assertEqual(
+            qs.get("labels"), ["category/coverage,agent-impact/100,size/xs"]
+        )
+        self.assertNotIn("(", url)
+        self.assertNotIn(")", url)
+
+        # Labels are omitted when not provided
+        url_no_labels, errors, _ = build_pr_link.validate_and_build(
+            title="agents: no labels",
+            body=VALID_BODY_NONE,
+            branch="feat-no-labels",
+            base="main",
+            user="c2thorn",
+        )
+        self.assertEqual(errors, [])
+        assert url_no_labels is not None
+        self.assertNotIn("labels=", url_no_labels)
+
+    def test_labels_count_toward_url_byte_budget(self):
+        # Measure baseline URL without labels, then pad body to sit just below MAX_URL_BYTES
+        base_url, errors, _ = build_pr_link.validate_and_build(
+            title="agents: test label budget",
+            body=VALID_BODY_NONE,
+            branch="feat-budget",
+            base="main",
+            user="c2thorn",
+        )
+        self.assertEqual(errors, [])
+        assert base_url is not None
+        remaining = build_pr_link.MAX_URL_BYTES - len(base_url.encode("utf-8")) - 20
+        padded_body = ("a" * remaining) + "\n\n```release-note:none\n```"
+
+        url_without_labels, errors, _ = build_pr_link.validate_and_build(
+            title="agents: test label budget",
+            body=padded_body,
+            branch="feat-budget",
+            base="main",
+            user="c2thorn",
+        )
+        self.assertEqual(errors, [])
+        assert url_without_labels is not None
+        self.assertLessEqual(
+            len(url_without_labels.encode("utf-8")), build_pr_link.MAX_URL_BYTES
+        )
+
+        # Adding labels pushes total URL over the 8000-byte limit
+        url_with_labels, errors, _ = build_pr_link.validate_and_build(
+            title="agents: test label budget",
+            body=padded_body,
+            branch="feat-budget",
+            base="main",
+            user="c2thorn",
+            labels="category/coverage,agent-impact/100,size/xs",
+        )
+        self.assertIsNone(url_with_labels)
+        self.assertTrue(any("8000-byte" in e for e in errors))
+
 
 class TestCLI(unittest.TestCase):
     def _run_main(self, argv: list[str], stdin_text: str = "") -> tuple[int, str, str]:
@@ -619,6 +726,211 @@ class TestCLI(unittest.TestCase):
         self.assertIn(
             "compare/FEATURE-BRANCH-major-release-8.0.0...c2thorn:smoke-branch",
             result.stdout,
+        )
+
+    def test_cli_validate_only_skips_git_and_url(self):
+        with (
+            mock.patch.object(
+                build_pr_link,
+                "detect_git_branch",
+                side_effect=AssertionError("detect_git_branch should not be called"),
+            ),
+            mock.patch.object(
+                build_pr_link,
+                "detect_fork_user",
+                side_effect=AssertionError("detect_fork_user should not be called"),
+            ),
+        ):
+            code, out, err = self._run_main(
+                [
+                    "--validate-only",
+                    "--title",
+                    "agents: validate without git",
+                    "--body",
+                    VALID_BODY_NONE,
+                ]
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "")
+        self.assertEqual(err, "")
+
+    def test_cli_validate_only_warnings_and_errors(self):
+        # Warnings still exit 0
+        code, out, err = self._run_main(
+            [
+                "--validate-only",
+                "--title",
+                "a" * 62,
+                "--body",
+                "## Summary\n\nDetails.\n\n```release-note:none\n```",
+            ]
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "")
+        self.assertIn("Warning:", err)
+        self.assertIn("62 chars", err)
+        self.assertIn("AI-boilerplate heading", err)
+
+        # Errors exit 1 (including bad --labels)
+        code, out, err = self._run_main(
+            [
+                "--validate-only",
+                "--title",
+                "a" * 64,
+                "--body",
+                "Missing release note.",
+                "--labels",
+                "category/coverage,,size/xs",
+            ]
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
+        self.assertIn("64 chars", err)
+        self.assertIn("missing", err.lower())
+        self.assertIn("empty or whitespace-only", err)
+
+    def test_cli_json_validate_only_contract(self):
+        # Valid with warnings -> ok=True, exit 0, stderr empty
+        code, out, err = self._run_main(
+            [
+                "--validate-only",
+                "--json",
+                "--title",
+                "a" * 61,
+                "--body-file",
+                "-",
+            ],
+            stdin_text="<!-- leftover -->\nBody.\n\n```release-note:none\n```",
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(err, "")
+        payload = json.loads(out)
+        self.assertIs(payload["ok"], True)
+        self.assertEqual(payload["errors"], [])
+        self.assertEqual(len(payload["warnings"]), 2)
+        self.assertEqual(payload["url"], "")
+        self.assertEqual(payload["url_bytes"], 0)
+
+        # Invalid -> ok=False, exit 1, stderr empty
+        code, out, err = self._run_main(
+            [
+                "--validate-only",
+                "--json",
+                "--title",
+                "a" * 65,
+                "--body",
+                "No release note",
+            ]
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(err, "")
+        payload = json.loads(out)
+        self.assertIs(payload["ok"], False)
+        self.assertEqual(len(payload["errors"]), 2)
+        self.assertEqual(payload["warnings"], [])
+        self.assertEqual(payload["url"], "")
+        self.assertEqual(payload["url_bytes"], 0)
+
+    def test_cli_json_build_mode_and_labels(self):
+        code, out, err = self._run_main(
+            [
+                "--json",
+                "--title",
+                "agents: emit json url",
+                "--body",
+                VALID_BODY_NONE,
+                "--branch",
+                "feat-json",
+                "--user",
+                "c2thorn",
+                "--labels",
+                "category/coverage,agent-impact/100,size/xs",
+            ]
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(err, "")
+        payload = json.loads(out)
+        self.assertIs(payload["ok"], True)
+        self.assertEqual(payload["errors"], [])
+        self.assertEqual(payload["warnings"], [])
+        self.assertTrue(payload["url"].startswith("https://github.com/"))
+        self.assertIn("labels=", payload["url"])
+        self.assertEqual(payload["url_bytes"], len(payload["url"].encode("utf-8")))
+        self.assertGreater(payload["url_bytes"], 0)
+
+        # Build mode failure returns JSON with ok=False and empty url
+        code, out, err = self._run_main(
+            [
+                "--json",
+                "--title",
+                "agents: bad branch",
+                "--body",
+                VALID_BODY_NONE,
+                "--branch",
+                "main",
+                "--user",
+                "c2thorn",
+            ]
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(err, "")
+        payload = json.loads(out)
+        self.assertIs(payload["ok"], False)
+        self.assertTrue(any("same as base branch" in e for e in payload["errors"]))
+        self.assertEqual(payload["url"], "")
+        self.assertEqual(payload["url_bytes"], 0)
+
+    def test_cli_json_missing_body_file(self):
+        code, out, err = self._run_main(
+            [
+                "--validate-only",
+                "--json",
+                "--title",
+                "agents: missing body file",
+                "--body-file",
+                "/nonexistent/path/pr_body.md",
+            ]
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(err, "")
+        payload = json.loads(out)
+        self.assertIs(payload["ok"], False)
+        self.assertTrue(any("failed to read --body-file" in e for e in payload["errors"]))
+        self.assertEqual(payload["url"], "")
+        self.assertEqual(payload["url_bytes"], 0)
+
+    def test_executable_validate_only_json_subprocess(self):
+        script_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "build_pr_link.py"
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                script_path,
+                "--validate-only",
+                "--json",
+                "--title",
+                "agents: subprocess json validate",
+                "--body-file",
+                "-",
+            ],
+            input=VALID_BODY_NONE,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        payload = json.loads(result.stdout)
+        self.assertEqual(
+            payload,
+            {
+                "ok": True,
+                "errors": [],
+                "warnings": [],
+                "url": "",
+                "url_bytes": 0,
+            },
         )
 
 

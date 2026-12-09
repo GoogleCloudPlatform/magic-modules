@@ -9,9 +9,11 @@ cannot emit invalid PR links.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
+import unicodedata
 import urllib.parse
 
 DEFAULT_REPO = "GoogleCloudPlatform/magic-modules"
@@ -318,6 +320,66 @@ def validate_body(body: str) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def parse_and_validate_labels(
+    raw_labels: str | list[str] | None,
+) -> tuple[list[str], list[str]]:
+    """Parse and validate optional PR labels; return (labels, errors)."""
+    if raw_labels is None:
+        return [], []
+
+    if isinstance(raw_labels, str):
+        raw_items = raw_labels.split(",")
+    else:
+        raw_items = list(raw_labels)
+
+    labels: list[str] = []
+    errors: list[str] = []
+    for idx, raw_item in enumerate(raw_items, start=1):
+        if any(unicodedata.category(ch) == "Cc" for ch in raw_item):
+            errors.append(
+                f"Label #{idx} ({raw_item!r}) contains control characters."
+            )
+            continue
+        label = raw_item.strip()
+        if not label:
+            errors.append(
+                f"Label #{idx} is empty or whitespace-only "
+                "(remove empty entries or trailing commas from --labels)."
+            )
+            continue
+        if "," in label:
+            errors.append(
+                f"Label #{idx} ({label!r}) must not contain commas."
+            )
+            continue
+        labels.append(label)
+
+    return labels, errors
+
+
+def validate_metadata(
+    title: str,
+    body: str,
+    labels: str | list[str] | None = None,
+) -> tuple[list[str], list[str], list[str]]:
+    """Validate PR title, body, and optional labels; return (labels, errors, warnings)."""
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    title_errors, title_warnings = validate_title(title)
+    errors.extend(title_errors)
+    warnings.extend(title_warnings)
+
+    body_errors, body_warnings = validate_body(body)
+    errors.extend(body_errors)
+    warnings.extend(body_warnings)
+
+    normalized_labels, label_errors = parse_and_validate_labels(labels)
+    errors.extend(label_errors)
+
+    return normalized_labels, errors, warnings
+
+
 def build_compare_url(
     repo: str,
     base: str,
@@ -325,13 +387,17 @@ def build_compare_url(
     branch: str,
     title: str,
     body: str,
+    labels: list[str] | None = None,
 ) -> str:
     """Build a percent-encoded GitHub compare URL for opening a PR."""
     encoded_base = urllib.parse.quote(base, safe="/")
     encoded_user = urllib.parse.quote(user, safe="")
     encoded_branch = urllib.parse.quote(branch, safe="/")
+    params = {"expand": "1", "title": title, "body": body}
+    if labels:
+        params["labels"] = ",".join(labels)
     query = urllib.parse.urlencode(
-        {"expand": "1", "title": title, "body": body},
+        params,
         quote_via=urllib.parse.quote,
     )
     return (
@@ -347,18 +413,14 @@ def validate_and_build(
     base: str = DEFAULT_BASE,
     user: str = "",
     repo: str = DEFAULT_REPO,
+    labels: str | list[str] | None = None,
 ) -> tuple[str | None, list[str], list[str]]:
     """Validate all inputs and return (url_or_none, errors, warnings)."""
-    errors: list[str] = []
-    warnings: list[str] = []
-
-    title_errors, title_warnings = validate_title(title)
-    errors.extend(title_errors)
-    warnings.extend(title_warnings)
-
-    body_errors, body_warnings = validate_body(body)
-    errors.extend(body_errors)
-    warnings.extend(body_warnings)
+    normalized_labels, errors, warnings = validate_metadata(
+        title=title,
+        body=body,
+        labels=labels,
+    )
 
     if not repo or not repo.strip():
         errors.append("Target repository (--repo) must not be empty.")
@@ -402,6 +464,7 @@ def validate_and_build(
             branch=branch.strip(),
             title=title,
             body=body,
+            labels=normalized_labels or None,
         )
         url_bytes = len(url.encode("utf-8"))
         if url_bytes > MAX_URL_BYTES:
@@ -418,6 +481,24 @@ def validate_and_build(
 def format_markdown_link(url: str) -> str:
     """Format the compare URL as a clickable Markdown callout link."""
     return f"👉 **[Create Pull Request on GitHub]({url})**"
+
+
+def format_json_result(
+    *,
+    ok: bool,
+    errors: list[str],
+    warnings: list[str],
+    url: str | None = None,
+) -> str:
+    """Format validation/build result as machine-readable JSON."""
+    payload: dict[str, object] = {
+        "ok": ok,
+        "errors": errors,
+        "warnings": warnings,
+        "url": url or "",
+        "url_bytes": len(url.encode("utf-8")) if url else 0,
+    }
+    return json.dumps(payload)
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -453,6 +534,27 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help=f"Upstream GitHub repository (default: {DEFAULT_REPO}).",
     )
     parser.add_argument(
+        "--labels",
+        help=(
+            "Optional comma-separated PR labels (e.g. "
+            "'category/coverage,agent-impact/100,size/xs') appended to the compare URL."
+        ),
+    )
+    parser.add_argument(
+        "--validate-only",
+        action="store_true",
+        help=(
+            "Validate --title, --body/--body-file, and optional --labels without "
+            "requiring git branch/fork or emitting a URL."
+        ),
+    )
+    parser.add_argument(
+        "--json",
+        dest="json_output",
+        action="store_true",
+        help="Output machine-readable JSON validation result to stdout.",
+    )
+    parser.add_argument(
         "--markdown",
         action="store_true",
         help="Output a Markdown link instead of the raw URL.",
@@ -473,20 +575,51 @@ def main(argv: list[str] | None = None) -> int:
             with open(args.body_file, encoding="utf-8") as fh:
                 body = fh.read()
         except OSError as exc:
-            print(f"Error: failed to read --body-file: {exc}", file=sys.stderr)
+            msg = f"failed to read --body-file: {exc}"
+            if args.json_output:
+                print(
+                    format_json_result(
+                        ok=False,
+                        errors=[msg],
+                        warnings=[],
+                        url=None,
+                    )
+                )
+            else:
+                print(f"Error: {msg}", file=sys.stderr)
             return 1
 
-    branch = args.branch if args.branch is not None else detect_git_branch()
-    user = args.user if args.user is not None else detect_fork_user(args.repo)
+    if args.validate_only:
+        _, errors, warnings = validate_metadata(
+            title=args.title,
+            body=body,
+            labels=args.labels,
+        )
+        url: str | None = None
+    else:
+        branch = args.branch if args.branch is not None else detect_git_branch()
+        user = args.user if args.user is not None else detect_fork_user(args.repo)
 
-    url, errors, warnings = validate_and_build(
-        title=args.title,
-        body=body,
-        branch=branch,
-        base=args.base,
-        user=user,
-        repo=args.repo,
-    )
+        url, errors, warnings = validate_and_build(
+            title=args.title,
+            body=body,
+            branch=branch,
+            base=args.base,
+            user=user,
+            repo=args.repo,
+            labels=args.labels,
+        )
+
+    if args.json_output:
+        print(
+            format_json_result(
+                ok=not errors,
+                errors=errors,
+                warnings=warnings,
+                url=url,
+            )
+        )
+        return 1 if errors else 0
 
     for warning in warnings:
         print(f"Warning: {warning}", file=sys.stderr)
@@ -496,8 +629,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: {error}", file=sys.stderr)
         return 1
 
-    assert url is not None
-    print(format_markdown_link(url) if args.markdown else url)
+    if not args.validate_only:
+        assert url is not None
+        print(format_markdown_link(url) if args.markdown else url)
     return 0
 
 
