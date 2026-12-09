@@ -35,7 +35,6 @@ custom_code:
 samples:
   - name: discoveryengine_widgetconfig_basic
     primary_resource_id: basic
-    config_path: templates/terraform/samples/services/discoveryengine/discoveryengine_widgetconfig_basic.tf.tmpl
     resource_id_vars:
       data_store_id: data-store-id
       engine_id: engine-id
