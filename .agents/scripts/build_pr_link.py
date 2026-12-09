@@ -13,7 +13,6 @@ import json
 import re
 import subprocess
 import sys
-import unicodedata
 import urllib.parse
 
 DEFAULT_REPO = "GoogleCloudPlatform/magic-modules"
@@ -320,49 +319,11 @@ def validate_body(body: str) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
-def parse_and_validate_labels(
-    raw_labels: str | list[str] | None,
-) -> tuple[list[str], list[str]]:
-    """Parse and validate optional PR labels; return (labels, errors)."""
-    if raw_labels is None:
-        return [], []
-
-    if isinstance(raw_labels, str):
-        raw_items = raw_labels.split(",")
-    else:
-        raw_items = list(raw_labels)
-
-    labels: list[str] = []
-    errors: list[str] = []
-    for idx, raw_item in enumerate(raw_items, start=1):
-        if any(unicodedata.category(ch) == "Cc" for ch in raw_item):
-            errors.append(
-                f"Label #{idx} ({raw_item!r}) contains control characters."
-            )
-            continue
-        label = raw_item.strip()
-        if not label:
-            errors.append(
-                f"Label #{idx} is empty or whitespace-only "
-                "(remove empty entries or trailing commas from --labels)."
-            )
-            continue
-        if "," in label:
-            errors.append(
-                f"Label #{idx} ({label!r}) must not contain commas."
-            )
-            continue
-        labels.append(label)
-
-    return labels, errors
-
-
 def validate_metadata(
     title: str,
     body: str,
-    labels: str | list[str] | None = None,
-) -> tuple[list[str], list[str], list[str]]:
-    """Validate PR title, body, and optional labels; return (labels, errors, warnings)."""
+) -> tuple[list[str], list[str]]:
+    """Validate PR title and body; return (errors, warnings)."""
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -374,10 +335,7 @@ def validate_metadata(
     errors.extend(body_errors)
     warnings.extend(body_warnings)
 
-    normalized_labels, label_errors = parse_and_validate_labels(labels)
-    errors.extend(label_errors)
-
-    return normalized_labels, errors, warnings
+    return errors, warnings
 
 
 def build_compare_url(
@@ -387,17 +345,13 @@ def build_compare_url(
     branch: str,
     title: str,
     body: str,
-    labels: list[str] | None = None,
 ) -> str:
     """Build a percent-encoded GitHub compare URL for opening a PR."""
     encoded_base = urllib.parse.quote(base, safe="/")
     encoded_user = urllib.parse.quote(user, safe="")
     encoded_branch = urllib.parse.quote(branch, safe="/")
-    params = {"expand": "1", "title": title, "body": body}
-    if labels:
-        params["labels"] = ",".join(labels)
     query = urllib.parse.urlencode(
-        params,
+        {"expand": "1", "title": title, "body": body},
         quote_via=urllib.parse.quote,
     )
     return (
@@ -413,14 +367,9 @@ def validate_and_build(
     base: str = DEFAULT_BASE,
     user: str = "",
     repo: str = DEFAULT_REPO,
-    labels: str | list[str] | None = None,
 ) -> tuple[str | None, list[str], list[str]]:
     """Validate all inputs and return (url_or_none, errors, warnings)."""
-    normalized_labels, errors, warnings = validate_metadata(
-        title=title,
-        body=body,
-        labels=labels,
-    )
+    errors, warnings = validate_metadata(title=title, body=body)
 
     if not repo or not repo.strip():
         errors.append("Target repository (--repo) must not be empty.")
@@ -464,7 +413,6 @@ def validate_and_build(
             branch=branch.strip(),
             title=title,
             body=body,
-            labels=normalized_labels or None,
         )
         url_bytes = len(url.encode("utf-8"))
         if url_bytes > MAX_URL_BYTES:
@@ -534,18 +482,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help=f"Upstream GitHub repository (default: {DEFAULT_REPO}).",
     )
     parser.add_argument(
-        "--labels",
-        help=(
-            "Optional comma-separated PR labels (e.g. "
-            "'category/coverage,agent-impact/100,size/xs') appended to the compare URL."
-        ),
-    )
-    parser.add_argument(
         "--validate-only",
         action="store_true",
         help=(
-            "Validate --title, --body/--body-file, and optional --labels without "
-            "requiring git branch/fork or emitting a URL."
+            "Validate --title and --body/--body-file without requiring git "
+            "branch/fork detection or emitting a URL."
         ),
     )
     parser.add_argument(
@@ -590,11 +531,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     if args.validate_only:
-        _, errors, warnings = validate_metadata(
-            title=args.title,
-            body=body,
-            labels=args.labels,
-        )
+        errors, warnings = validate_metadata(title=args.title, body=body)
         url: str | None = None
     else:
         branch = args.branch if args.branch is not None else detect_git_branch()
@@ -607,7 +544,6 @@ def main(argv: list[str] | None = None) -> int:
             base=args.base,
             user=user,
             repo=args.repo,
-            labels=args.labels,
         )
 
     if args.json_output:
