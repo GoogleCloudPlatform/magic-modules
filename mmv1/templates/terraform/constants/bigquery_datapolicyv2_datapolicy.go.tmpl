@@ -10,31 +10,17 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-func shouldForceNewMatchingCondition(isCreate, hasChange, newValueKnown bool, oldVal, newVal interface{}) bool {
-	if isCreate || !hasChange {
-		return false
-	}
-	oldStr, _ := oldVal.(string)
-	if oldStr == "" {
-		// The API rejects adding matching_condition to an existing DataPolicy created without one.
-		if !newValueKnown {
-			return true
-		}
-		newStr, _ := newVal.(string)
-		return newStr != ""
-	}
-	// The API supports updating an existing matching_condition to another non-empty expression in-place,
-	// but rejects removing matching_condition from an existing condition-based DataPolicy.
-	if !newValueKnown {
-		return false
-	}
-	newStr, _ := newVal.(string)
-	return newStr == ""
-}
-
 func bigqueryDatapolicyv2DataPolicyMatchingConditionCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	if diff.Id() == "" || !diff.HasChange("matching_condition") {
+		return nil
+	}
 	oldVal, newVal := diff.GetChange("matching_condition")
-	if shouldForceNewMatchingCondition(diff.Id() == "", diff.HasChange("matching_condition"), diff.NewValueKnown("matching_condition"), oldVal, newVal) {
+	oldStr, _ := oldVal.(string)
+	newStr, _ := newVal.(string)
+	// The API can change one non-empty matching_condition to another in place, but it rejects
+	// adding matching_condition to an existing DataPolicy created without one, and removing it
+	// from a DataPolicy that has one.
+	if oldStr == "" || (diff.NewValueKnown("matching_condition") && newStr == "") {
 		return diff.ForceNew("matching_condition")
 	}
 	return nil
