@@ -90,47 +90,40 @@ func TestDeleteBranchesRunE(t *testing.T) {
 		{
 			name:        "unset token fails fast",
 			envVars:     map[string]string{},
-			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS or GITHUB_TOKEN",
+			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable",
 		},
 		{
 			name: "only GITHUB_TOKEN_CLASSIC set fails fast",
 			envVars: map[string]string{
 				"GITHUB_TOKEN_CLASSIC": "classic-token",
 			},
-			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS or GITHUB_TOKEN",
+			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable",
+		},
+		{
+			name: "only GITHUB_TOKEN set fails fast",
+			envVars: map[string]string{
+				"GITHUB_TOKEN": "fallback-token",
+			},
+			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable",
 		},
 		{
 			name: "empty GITHUB_TOKEN_DOWNSTREAMS fails fast",
 			envVars: map[string]string{
 				"GITHUB_TOKEN_DOWNSTREAMS": "",
 			},
-			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS or GITHUB_TOKEN",
+			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable",
 		},
 		{
 			name: "whitespace-only GITHUB_TOKEN_DOWNSTREAMS fails fast",
 			envVars: map[string]string{
 				"GITHUB_TOKEN_DOWNSTREAMS": "  \t\n ",
 			},
-			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS or GITHUB_TOKEN",
-		},
-		{
-			name: "whitespace-only GITHUB_TOKEN fallback fails fast",
-			envVars: map[string]string{
-				"GITHUB_TOKEN": " \n ",
-			},
-			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS or GITHUB_TOKEN",
+			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable",
 		},
 		{
 			name: "GITHUB_TOKEN_DOWNSTREAMS passes token validation",
 			envVars: map[string]string{
 				"GITHUB_TOKEN_DOWNSTREAMS": "test-token\n",
-			},
-			wantErrText: "error getting commit message:",
-		},
-		{
-			name: "GITHUB_TOKEN fallback passes token validation",
-			envVars: map[string]string{
-				"GITHUB_TOKEN": "fallback-token",
 			},
 			wantErrText: "error getting commit message:",
 		},

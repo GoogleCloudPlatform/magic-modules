@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"magician/exec"
 	"magician/source"
+	"os"
 	"strings"
 	"time"
 
@@ -35,16 +36,16 @@ var deleteBranchesCmd = &cobra.Command{
 	2. BASE_BRANCH
 
 	It also expects the following environment variables:
-	1. GITHUB_TOKEN_DOWNSTREAMS (or GITHUB_TOKEN)
+	1. GITHUB_TOKEN_DOWNSTREAMS
 	2. GOPATH`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		sha := args[0]
 
-		githubToken, ok := lookupGithubTokenOrFallback("GITHUB_TOKEN_DOWNSTREAMS")
+		githubToken, ok := os.LookupEnv("GITHUB_TOKEN_DOWNSTREAMS")
 		githubToken = strings.TrimSpace(githubToken)
 		if !ok || githubToken == "" {
-			return fmt.Errorf("did not provide GITHUB_TOKEN_DOWNSTREAMS or GITHUB_TOKEN environment variables")
+			return fmt.Errorf("did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable")
 		}
 
 		rnr, err := exec.NewRunner()
