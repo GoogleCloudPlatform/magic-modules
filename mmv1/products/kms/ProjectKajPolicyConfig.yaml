@@ -13,9 +13,9 @@
 
 ---
 name: ProjectKajPolicyConfig
-api_resource_type_kind: KeyAccessJustificationsPolicyConfig
+api_resource_type_kind: KajPolicyConfig
 api_variant_patterns:
-  - projects/{{project}}/kajPolicyConfig
+  - projects/{project}/kajPolicyConfig
 description: |
   `ProjectKajPolicyConfig` is a project-level singleton resource
   used to configure the default KAJ policy of newly created key.

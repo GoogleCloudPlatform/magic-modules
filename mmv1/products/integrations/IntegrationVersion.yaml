@@ -13,8 +13,6 @@
 
 ---
 name: IntegrationVersion
-api_variant_patterns:
-  - projects/{project}/locations/{location}/integrations/{integration}/versions/{version}
 description: |
   An IntegrationVersion represents a draft version of an Application Integration in a Google Cloud project and location.
 references:

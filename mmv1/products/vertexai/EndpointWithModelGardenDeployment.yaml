@@ -38,6 +38,8 @@ async:
   operation:
     timeouts:
       insert_minutes: 180
+      update_minutes: 20
+      delete_minutes: 20
     base_url: '{{op_id}}'
   actions: [create]
   result:

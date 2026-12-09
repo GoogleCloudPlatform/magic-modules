@@ -1,6 +1,7 @@
 name: TeamCity Services Weekly Diff Check
 
-permissions: read-all
+permissions:
+  contents: read
 
 on:
   # Enable ad hoc checks
@@ -14,8 +15,6 @@ on:
 jobs:
   teamcity-services-diff-check:
     if: github.repository == 'GoogleCloudPlatform/magic-modules'
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout Repository
@@ -26,7 +25,6 @@ jobs:
         uses: ./.github/actions/build-downstream
         with:
           repo: 'terraform-provider-google'
-          token: '$GITHUB_TOKEN'
       # The path where GA/Beta providers are generated is grabbed from the OUTPUT_PATH that's set in build_downstream.yaml
       # export OUTPUT_PATH=$GOPATH/src/github.com/$UPSTREAM_OWNER/$GH_REPO
       # OUTPUT_PATH changes after each generate (GA/beta)
@@ -36,7 +34,6 @@ jobs:
         uses: ./.github/actions/build-downstream
         with:
           repo: 'terraform-provider-google-beta'
-          token: '$GITHUB_TOKEN'
       - name: Set GOOGLE_BETA_REPO_PATH to path where beta provider was generated
         run: echo "GOOGLE_BETA_REPO_PATH=${OUTPUT_PATH}" >> $GITHUB_ENV
       - name: Check that new services have been added to the TeamCity configuration code

@@ -1,6 +1,7 @@
 name: TeamCity Configuration Tests
 
-permissions: read-all
+permissions:
+  contents: read
 
 on:
   workflow_dispatch:
