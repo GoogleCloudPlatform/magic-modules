@@ -113,6 +113,8 @@ samples:
       kms_key_name: projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key
     test_vars_overrides:
       kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
+    steps:
+      - name: machine_image_included_disks
 properties:
   - name: name
     type: String
