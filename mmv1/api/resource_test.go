@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
@@ -2109,4 +2110,60 @@ func TestResourceValidateTimeouts(t *testing.T) {
 			t.Errorf("got %v, want async.operation.timeouts.delete_minutes error", errs)
 		}
 	})
+}
+
+func TestResourceDatasourceFields(t *testing.T) {
+	t.Parallel()
+
+	p := &api.Product{
+		Name: "VertexAI",
+		Version: &product.Version{
+			Name:    "beta",
+			BaseUrl: "https://{{region}}-aiplatform.googleapis.com/v1beta1/",
+		},
+	}
+
+	cases := []struct {
+		name         string
+		resource     api.Resource
+		wantRequired []string
+		wantOptional []string
+	}{
+		{
+			name: "id_format and product/resource URL fields",
+			resource: api.Resource{
+				Name:            "ProjectPublisherModelConfig",
+				ProductMetadata: p,
+				BaseUrl:         "projects/{{project}}",
+				SelfLink:        "projects/{{project}}:fetchPublisherModelConfig",
+				IdFormat:        "projects/{{project}}",
+			},
+			wantRequired: []string{},
+			wantOptional: []string{"project", "region"},
+		},
+		{
+			name: "adds project and required fields from resource URLs when omitted from id_format",
+			resource: api.Resource{
+				Name:            "ShortId",
+				ProductMetadata: p,
+				BaseUrl:         "projects/{{project}}/locations/{{location}}/things",
+				SelfLink:        "projects/{{project}}/locations/{{location}}/things/{{thing_id}}",
+				IdFormat:        "{{name}}",
+			},
+			wantRequired: []string{"name", "location", "thing_id"},
+			wantOptional: []string{"region", "project"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if diff := cmp.Diff(tc.wantRequired, tc.resource.DatasourceRequiredFields(), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("DatasourceRequiredFields() mismatch (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tc.wantOptional, tc.resource.DatasourceOptionalFields(), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("DatasourceOptionalFields() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
 }

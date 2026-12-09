@@ -43,6 +43,12 @@ async:
   operation:
     base_url: '{{op_id}}'
   actions: [create, update, delete]
+datasource_experimental:
+  generate: true
+  # ProjectPublisherModelConfig is a project-level singleton, so the generated
+  # parallel data source test would race with FullExample. See the handwritten
+  # data_source_vertex_ai_project_publisher_model_config_test.go.tmpl.
+  exclude_test: true
 custom_code:
   encoder: templates/terraform/encoders/vertex_ai_project_publisher_model_config.go.tmpl
   pre_create: templates/terraform/pre_create/vertex_ai_publisher_model_config.go.tmpl
@@ -82,7 +88,7 @@ parameters:
   - name: region
     type: String
     description: |
-      The region of the Vertex AI API endpoint used to manage the config, e.g. `global` or `us-central1`.
+      The region of the Vertex AI API endpoint used for the config, e.g. `global` or `us-central1`.
       The config is a project-level setting, so this only selects which endpoint
       requests are sent to. If not specified, the provider-level region is used.
     url_param_only: true
