@@ -39,9 +39,7 @@ func NewTimeouts() *Timeouts {
 
 // Validate checks that when a timeouts block is specified, every timeout key
 // emitted for the resource (insert_minutes, delete_minutes, and update_minutes
-// when updatable) is positive. Keeping omitted keys as 0 during YAML unmarshal
-// allows partial overrides to fall through to base values in api.Merge, while
-// Validate catches incomplete blocks after merging.
+// when updatable) is positive.
 func (t *Timeouts) Validate(rName, fieldPath string, hasUpdate bool) (es []error) {
 	if t == nil {
 		return nil
