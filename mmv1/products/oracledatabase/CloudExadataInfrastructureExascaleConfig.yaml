@@ -27,11 +27,13 @@ import_format:
   - projects/{{project}}/locations/{{location}}/cloudExadataInfrastructures/{{cloud_exadata_infrastructure}}
 timeouts:
   insert_minutes: 120
+  delete_minutes: 20
 async:
   type: OpAsync
   operation:
     timeouts:
       insert_minutes: 120
+      delete_minutes: 20
     base_url: '{{op_id}}'
   actions: [create]
 autogen_async: true

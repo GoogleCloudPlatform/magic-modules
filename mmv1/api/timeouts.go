@@ -13,6 +13,8 @@
 
 package api
 
+import "fmt"
+
 // Default timeout for all operation types is 20, the Terraform default
 // (https://www.terraform.io/plugin/sdkv2/resources/retries-and-customizable-timeouts)
 // minutes. This can be overridden for each resource.
@@ -33,6 +35,27 @@ func NewTimeouts() *Timeouts {
 		UpdateMinutes: DEFAULT_UPDATE_TIMEOUT_MINUTES,
 		DeleteMinutes: DEFAULT_DELETE_TIMEOUT_MINUTES,
 	}
+}
+
+// Validate checks that when a timeouts block is specified, every timeout key
+// emitted for the resource (insert_minutes, delete_minutes, and update_minutes
+// when updatable) is positive. Keeping omitted keys as 0 during YAML unmarshal
+// allows partial overrides to fall through to base values in api.Merge, while
+// Validate catches incomplete blocks after merging.
+func (t *Timeouts) Validate(rName, fieldPath string, hasUpdate bool) (es []error) {
+	if t == nil {
+		return nil
+	}
+	if t.InsertMinutes <= 0 {
+		es = append(es, fmt.Errorf("%s.insert_minutes must be > 0 (got %d) in resource %s", fieldPath, t.InsertMinutes, rName))
+	}
+	if hasUpdate && t.UpdateMinutes <= 0 {
+		es = append(es, fmt.Errorf("%s.update_minutes must be > 0 (got %d) in resource %s", fieldPath, t.UpdateMinutes, rName))
+	}
+	if t.DeleteMinutes <= 0 {
+		es = append(es, fmt.Errorf("%s.delete_minutes must be > 0 (got %d) in resource %s", fieldPath, t.DeleteMinutes, rName))
+	}
+	return es
 }
 
 // IsZero enables the omitempty tag on the parent Resource struct.

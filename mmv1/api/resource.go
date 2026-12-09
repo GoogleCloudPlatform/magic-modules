@@ -707,6 +707,14 @@ func (r *Resource) Validate() (es []error) {
 		es = append(es, fmt.Errorf("resource %s: post_*_failure hooks only run when an async operation fails; use post_*_request_failure for resources without async", r.Name))
 	}
 
+	if !r.Exclude {
+		hasUpdate := r.Updatable() || r.RootLabels() || len(r.VirtualFields) > 0
+		es = append(es, r.Timeouts.Validate(r.Name, "timeouts", hasUpdate)...)
+		if async := r.GetAsync(); async != nil && async.Operation != nil && async.Operation.Timeouts != nil {
+			es = append(es, async.Operation.Timeouts.Validate(r.Name, "async.operation.timeouts", hasUpdate)...)
+		}
+	}
+
 	return es
 }
 

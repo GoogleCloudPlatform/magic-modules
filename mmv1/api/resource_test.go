@@ -2058,3 +2058,55 @@ func TestResource_TestSampleSetUp_ZeroStepShorthandAndBetaValidateUnderGA(t *tes
 		t.Errorf("Validate() under GA returned unexpected errors: %v", errs)
 	}
 }
+
+func TestResourceValidateTimeouts(t *testing.T) {
+	baseResource := func(immutable bool) *api.Resource {
+		r := &api.Resource{
+			Name:        "Widget",
+			Description: "A widget.",
+			CreateVerb:  "POST",
+			ReadVerb:    "GET",
+			UpdateVerb:  "PATCH",
+			DeleteVerb:  "DELETE",
+			Immutable:   immutable,
+			Properties: []*api.Type{
+				{Name: "displayName", Type: "String"},
+			},
+		}
+		p := &api.Product{Name: "Test", Versions: []*product.Version{{Name: "ga"}}}
+		p.Version = p.Versions[0]
+		r.SetDefault(p)
+		return r
+	}
+
+	t.Run("missing update_minutes on updatable resource fails", func(t *testing.T) {
+		r := baseResource(false)
+		r.Timeouts = &api.Timeouts{InsertMinutes: 20, DeleteMinutes: 20}
+		errs := r.Validate()
+		if len(errs) == 0 || !strings.Contains(errs[0].Error(), "timeouts.update_minutes") {
+			t.Errorf("got %v, want timeouts.update_minutes error", errs)
+		}
+	})
+
+	t.Run("missing update_minutes on immutable resource passes", func(t *testing.T) {
+		r := baseResource(true)
+		r.Timeouts = &api.Timeouts{InsertMinutes: 60, DeleteMinutes: 20}
+		if errs := r.Validate(); len(errs) != 0 {
+			t.Errorf("unexpected errors: %v", errs)
+		}
+	})
+
+	t.Run("missing delete_minutes on async.operation.timeouts fails", func(t *testing.T) {
+		r := baseResource(true)
+		r.Async = &api.Async{
+			Type: "OpAsync",
+			Operation: &api.Operation{
+				Timeouts: &api.Timeouts{InsertMinutes: 120},
+			},
+		}
+		errs := r.Validate()
+		if len(errs) == 0 || !strings.Contains(errs[0].Error(), "async.operation.timeouts.delete_minutes") {
+			t.Errorf("got %v, want async.operation.timeouts.delete_minutes error", errs)
+		}
+	})
+}
