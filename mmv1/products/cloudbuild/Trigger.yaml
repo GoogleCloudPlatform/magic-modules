@@ -195,15 +195,6 @@ samples:
     resource_id_vars:
       cloudbuild_trigger_name: 'build-source-trigger'
     steps:
-      - name: 'cloudbuild_trigger_build_source'
-        vars:
-          source_fetcher: 'GSUTIL'
-      - name: 'cloudbuild_trigger_build_source'
-        vars:
-          source_fetcher: 'GCS_FETCHER'
-      - name: 'cloudbuild_trigger_build_source'
-        vars:
-          source_fetcher: null
       - name: 'cloudbuild_trigger_build_source_git'
         vars:
           url: 'https://github.com/myorg/myrepo.git'
@@ -261,8 +252,13 @@ samples:
           revision: 'develop'
       - name: 'cloudbuild_trigger_build_source'
         vars:
+          source_fetcher: 'GSUTIL'
+      - name: 'cloudbuild_trigger_build_source'
+        vars:
+          source_fetcher: 'GCS_FETCHER'
+      - name: 'cloudbuild_trigger_build_source'
+        vars:
           source_fetcher: null
-      - name: 'cloudbuild_trigger_build_minimal'
 parameters:
   - name: 'location'
     type: String
@@ -801,6 +797,12 @@ properties:
             type: NestedObject
             description: |
               Location of the source in an archive file in Google Cloud Storage.
+            conflicts:
+              - 'build.0.source.0.repo_source'
+              - 'build.0.source.0.git_source'
+              - 'build.0.source.0.storage_source_manifest'
+              - 'build.0.source.0.connected_repository'
+              - 'build.0.source.0.developer_connect_config'
             properties:
               - name: 'bucket'
                 type: String
@@ -829,6 +831,12 @@ properties:
             type: NestedObject
             description: |
               Location of the source in a Google Cloud Source Repository.
+            conflicts:
+              - 'build.0.source.0.storage_source'
+              - 'build.0.source.0.git_source'
+              - 'build.0.source.0.storage_source_manifest'
+              - 'build.0.source.0.connected_repository'
+              - 'build.0.source.0.developer_connect_config'
             properties:
               - name: 'projectId'
                 type: String
@@ -886,6 +894,12 @@ properties:
             type: NestedObject
             description: |
               Location of the source in any accessible Git repository.
+            conflicts:
+              - 'build.0.source.0.storage_source'
+              - 'build.0.source.0.repo_source'
+              - 'build.0.source.0.storage_source_manifest'
+              - 'build.0.source.0.connected_repository'
+              - 'build.0.source.0.developer_connect_config'
             properties:
               - name: 'url'
                 type: String
@@ -910,6 +924,12 @@ properties:
             type: NestedObject
             description: |
               Location of the source manifest in Cloud Storage.
+            conflicts:
+              - 'build.0.source.0.storage_source'
+              - 'build.0.source.0.repo_source'
+              - 'build.0.source.0.git_source'
+              - 'build.0.source.0.connected_repository'
+              - 'build.0.source.0.developer_connect_config'
             properties:
               - name: 'bucket'
                 type: String
@@ -931,6 +951,12 @@ properties:
             type: NestedObject
             description: |
               Location of the source in a 2nd-gen Google Cloud Build repository resource.
+            conflicts:
+              - 'build.0.source.0.storage_source'
+              - 'build.0.source.0.repo_source'
+              - 'build.0.source.0.git_source'
+              - 'build.0.source.0.storage_source_manifest'
+              - 'build.0.source.0.developer_connect_config'
             properties:
               - name: 'repository'
                 type: String
@@ -952,6 +978,12 @@ properties:
             type: NestedObject
             description: |
               This config defines the location of a source through Developer Connect.
+            conflicts:
+              - 'build.0.source.0.storage_source'
+              - 'build.0.source.0.repo_source'
+              - 'build.0.source.0.git_source'
+              - 'build.0.source.0.storage_source_manifest'
+              - 'build.0.source.0.connected_repository'
             properties:
               - name: 'gitRepositoryLink'
                 type: String
