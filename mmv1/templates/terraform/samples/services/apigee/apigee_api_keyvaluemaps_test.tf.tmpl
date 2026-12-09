@@ -1,0 +1,44 @@
+resource "google_project" "project" {
+  project_id      = "{{index $.ResourceIdVars "project_name"}}"
+  name            = "{{index $.ResourceIdVars "project_name"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "time_sleep" "wait_60_seconds" {
+  create_duration = "60s"
+  depends_on      = [google_project.project]
+}
+
+resource "google_project_service" "apigee" {
+  project    = google_project.project.project_id
+  service    = "apigee.googleapis.com"
+  depends_on = [time_sleep.wait_60_seconds]
+}
+
+resource "google_apigee_organization" "apigee_org" {
+  analytics_region    = "us-central1"
+  project_id          = google_project.project.project_id
+  disable_vpc_peering = true
+  depends_on          = [google_project_service.apigee]
+}
+
+resource "google_apigee_instance" "apigee_instance" {
+  name     = "{{index $.ResourceIdVars "instance_name"}}"
+  location = "us-central1"
+  org_id   = google_apigee_organization.apigee_org.id
+}
+
+resource "google_apigee_api" "apigee_api" {
+  name          = "{{index $.ResourceIdVars "api_name"}}"
+  org_id        = google_apigee_organization.apigee_org.name
+  config_bundle = "./test-fixtures/apigee_api_bundle.zip"
+}
+
+resource "google_apigee_api_keyvaluemaps" "{{$.PrimaryResourceId}}" {
+  api_id        = google_apigee_api.apigee_api.id
+  name          = "{{index $.ResourceIdVars "kvm_name"}}"
+  masked_values = {{index $.Vars "masked_values"}}
+  depends_on    = [google_apigee_instance.apigee_instance]
+}
