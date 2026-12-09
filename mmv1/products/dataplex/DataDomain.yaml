@@ -49,8 +49,6 @@ samples:
       data_domain_id: data-domain-basic
     steps:
       - name: dataplex_data_domain_basic
-      - name: dataplex_data_domain_update
-      - name: dataplex_data_domain_basic
   - name: dataplex_data_domain_full
     primary_resource_id: primary
     resource_id_vars:
@@ -59,6 +57,7 @@ samples:
     steps:
       - name: dataplex_data_domain_full
       - name: dataplex_data_domain_full_update
+      - name: dataplex_data_domain_full_unset
 parameters:
   - name: location
     type: String

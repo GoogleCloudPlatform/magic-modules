@@ -31,7 +31,8 @@ resource "google_dataplex_data_domain" "{{$.PrimaryResourceId}}" {
     }
     identities {
       contact_name = "Child Producer"
-      contact_role = "producer"
+      # The API lowercases contact_role; mixed case exercises the case-insensitive diff suppression.
+      contact_role = "Producer"
       contact_id   = "child-producer@example.com"
     }
   }
