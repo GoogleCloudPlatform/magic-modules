@@ -27,6 +27,12 @@ resource "google_service_account" "sa" {
   display_name = "HashiCorp Test Runner"
 }
 
+resource "google_organization_iam_member" "sa_access_boundary_admin" {
+  org_id = data.google_organization.org.org_id
+  role   = "roles/iam.accessBoundaryAdmin"
+  member = google_service_account.sa.member
+}
+
 resource "google_organization_iam_member" "sa_assuredworkloads_admin" {
   org_id = data.google_organization.org.org_id
   role   = "roles/assuredworkloads.admin"
@@ -66,6 +72,12 @@ resource "google_organization_iam_member" "sa_org_role_viewer" {
 resource "google_organization_iam_member" "sa_owner" {
   org_id = data.google_organization.org.org_id
   role   = "roles/owner"
+  member = google_service_account.sa.member
+}
+
+resource "google_organization_iam_member" "sa_privilegedaccessmanager_settings_admin" {
+  org_id = data.google_organization.org.org_id
+  role   = "roles/privilegedaccessmanager.settingsAdmin"
   member = google_service_account.sa.member
 }
 
