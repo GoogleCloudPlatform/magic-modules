@@ -27,7 +27,7 @@ resource "google_discovery_engine_data_connector" "{{$.PrimaryResourceId}}" {
     action_params = {
       o365_environment_type = "com"
       auth_type             = "OAUTH"
-      auth_key              = "YOUR_AUTH_KEY"
+      auth_key              = "GoogleManagedOAuth"
       azure_host_url        = "https://graph.microsoft.com"
     }
     create_bap_connection = true
