@@ -2,11 +2,9 @@ package cmd
 
 import (
 	"bufio"
-	"bytes"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 
@@ -39,9 +37,7 @@ type disallowLegacyApiaryOptions struct {
 	rootOptions *rootOptions
 	stdout      io.Writer
 	stderr      io.Writer
-	baseRef     string
-	repoDir     string
-	diffFile    string
+	diff        diffFlags
 }
 
 func newDisallowLegacyApiaryCmd(rootOptions *rootOptions) *cobra.Command {
@@ -60,52 +56,17 @@ func newDisallowLegacyApiaryCmd(rootOptions *rootOptions) *cobra.Command {
 		},
 	}
 
-	command.Flags().StringVar(&o.baseRef, "base-ref", "", "base git ref to diff against (e.g. origin/main)")
-	command.Flags().StringVar(&o.repoDir, "repo-dir", "", "path to repository root (defaults to git repository root)")
-	command.Flags().StringVar(&o.diffFile, "diff-file", "", "optional path to a unified diff file to inspect instead of running git diff")
+	o.diff.bind(command)
 
 	return command
 }
 
 func (o *disallowLegacyApiaryOptions) run() error {
-	var diffReader io.Reader
-
-	if o.diffFile != "" {
-		if o.diffFile == "-" {
-			diffReader = os.Stdin
-		} else {
-			f, err := os.Open(o.diffFile)
-			if err != nil {
-				return fmt.Errorf("failed to open diff file %s: %w", o.diffFile, err)
-			}
-			defer f.Close()
-			diffReader = f
-		}
-	} else {
-		repoDir := o.repoDir
-		if repoDir == "" {
-			var err error
-			repoDir, err = findRepoRoot(".")
-			if err != nil {
-				return err
-			}
-		}
-
-		baseRef := o.baseRef
-		if baseRef == "" || baseRef == "origin/" {
-			var err error
-			baseRef, err = resolveDefaultBaseRef(repoDir)
-			if err != nil {
-				return err
-			}
-		}
-
-		diffOutput, err := runGitDiff(repoDir, baseRef, checkedPathspecs)
-		if err != nil {
-			return err
-		}
-		diffReader = bytes.NewReader(diffOutput)
+	diffReader, closeDiff, _, err := o.diff.open(0, checkedPathspecs)
+	if err != nil {
+		return err
 	}
+	defer closeDiff()
 
 	matches, err := CheckLegacyApiaryDiff(diffReader)
 	if err != nil {
@@ -185,44 +146,4 @@ func CheckLegacyApiaryDiff(r io.Reader) ([]DisallowedMatch, error) {
 	}
 
 	return matches, nil
-}
-
-func findRepoRoot(startDir string) (string, error) {
-	cmd := exec.Command("git", "rev-parse", "--show-toplevel")
-	cmd.Dir = startDir
-	out, err := cmd.Output()
-	if err != nil {
-		return "", fmt.Errorf("failed to find git repository root: %w", err)
-	}
-	return strings.TrimSpace(string(out)), nil
-}
-
-func resolveDefaultBaseRef(repoDir string) (string, error) {
-	candidates := []string{"origin/main", "upstream/main", "main"}
-	for _, c := range candidates {
-		cmd := exec.Command("git", "rev-parse", "--verify", c)
-		cmd.Dir = repoDir
-		if err := cmd.Run(); err == nil {
-			return c, nil
-		}
-	}
-	return "HEAD~1", nil
-}
-
-func runGitDiff(repoDir, baseRef string, pathspecs []string) ([]byte, error) {
-	args := []string{"diff", "-U0", baseRef, "--"}
-	args = append(args, pathspecs...)
-
-	cmd := exec.Command("git", args...)
-	cmd.Dir = repoDir
-
-	out, err := cmd.Output()
-	if err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			return nil, fmt.Errorf("git diff failed: %s (stderr: %s)", exitErr, string(exitErr.Stderr))
-		}
-		return nil, fmt.Errorf("git diff failed: %w", err)
-	}
-
-	return out, nil
 }
