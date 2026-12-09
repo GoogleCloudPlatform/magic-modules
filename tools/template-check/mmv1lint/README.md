@@ -10,7 +10,7 @@ Diff-scoped lint checks for Magic Modules conventions. Invoked via `tools/templa
 
 ## Rules
 
-*(Rules are registered in `allRules` in `lint.go`.)*
+- `unspecified-enum` (`unspecified_enum.go`) — disallows adding `*_UNSPECIFIED` values under `enum_values` in product YAMLs.
 
 ## Adding a rule
 

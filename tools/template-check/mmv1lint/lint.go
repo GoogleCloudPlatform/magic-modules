@@ -3,6 +3,7 @@ package mmv1lint
 import (
 	"io"
 	"io/fs"
+	"strings"
 )
 
 // Finding represents a single lint violation on an added line.
@@ -22,7 +23,9 @@ type Rule struct {
 }
 
 // allRules lists every enabled mmv1-lint rule.
-var allRules = []Rule{}
+var allRules = []Rule{
+	unspecifiedEnumRule,
+}
 
 // Pathspecs returns the deduplicated git pathspecs required by all registered rules.
 func Pathspecs() []string {
@@ -65,4 +68,35 @@ func runRules(rules []Rule, files []FileDiff, repoFS fs.FS) []Finding {
 		findings = append(findings, rule.Check(files, repoFS)...)
 	}
 	return findings
+}
+
+func isProductYAMLFile(path string) bool {
+	return strings.HasPrefix(path, "mmv1/products/") && (strings.HasSuffix(path, ".yaml") || strings.HasSuffix(path, ".yml"))
+}
+
+func readFileLines(repoFS fs.FS, path string) ([]string, bool) {
+	if repoFS == nil || path == "" {
+		return nil, false
+	}
+	raw, err := fs.ReadFile(repoFS, path)
+	if err != nil {
+		return nil, false
+	}
+	return strings.Split(string(raw), "\n"), true
+}
+
+func hunkLineTexts(h Hunk) []string {
+	out := make([]string, len(h.Lines))
+	for i, l := range h.Lines {
+		out[i] = l.Text
+	}
+	return out
+}
+
+func leadingIndent(line string) int {
+	n := 0
+	for n < len(line) && (line[n] == ' ' || line[n] == '\t') {
+		n++
+	}
+	return n
 }

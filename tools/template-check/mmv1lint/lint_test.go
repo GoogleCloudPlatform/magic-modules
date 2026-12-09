@@ -90,3 +90,21 @@ func TestCheckDiff_EmptyInput(t *testing.T) {
 		t.Fatalf("expected 0 findings, got %+v", findings)
 	}
 }
+
+func assertRuleFindings(t *testing.T, rule Rule, rawDiff string, repoFS fs.FS, wantRules []string) []Finding {
+	t.Helper()
+	files, err := ParseUnifiedDiff(strings.NewReader(rawDiff))
+	if err != nil {
+		t.Fatalf("ParseUnifiedDiff error: %v", err)
+	}
+	got := rule.Check(files, repoFS)
+	if len(got) != len(wantRules) {
+		t.Fatalf("got %d findings (%+v), want %d (%v)", len(got), got, len(wantRules), wantRules)
+	}
+	for i, want := range wantRules {
+		if got[i].Rule != want {
+			t.Errorf("finding[%d].Rule = %q, want %q (%+v)", i, got[i].Rule, want, got[i])
+		}
+	}
+	return got
+}
