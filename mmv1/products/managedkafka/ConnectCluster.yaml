@@ -53,6 +53,15 @@ samples:
       - name: managedkafka_connect_cluster_secret_paths
       - name: managedkafka_connect_cluster_secret_paths_update
       - name: managedkafka_connect_cluster_secret_paths_unset
+  - name: managedkafka_connect_cluster_config
+    primary_resource_id: example
+    resource_id_vars:
+      cluster_id: my-cluster
+      connect_cluster_id: my-connect-cluster
+    steps:
+      - name: managedkafka_connect_cluster_config
+      - name: managedkafka_connect_cluster_config_update
+      - name: managedkafka_connect_cluster_config_unset
 parameters:
   - name: location
     type: String
@@ -141,3 +150,6 @@ properties:
     type: String
     description: 'The current state of the connect cluster. Possible values: `STATE_UNSPECIFIED`, `CREATING`, `ACTIVE`, `DELETING`.'
     output: true
+  - name: config
+    type: KeyValuePairs
+    description: 'Configurations for the worker that are overridden from the defaults. The key of the map is a Kafka Connect worker property name, for example: `exactly.once.source.support`.'
