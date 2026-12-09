@@ -69,4 +69,14 @@ func computeReservationEnableEmergentMaintenanceForceNew(_ context.Context, d *s
 	}
 	return nil
 }
+
+func computeReservationEarlyAccessMaintenanceForceNew(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	if d.Id() == "" || !d.HasChange("early_access_maintenance") {
+		return nil
+	}
+	if dt, _ := d.Get("deployment_type").(string); dt == "" || dt == "DEPLOYMENT_TYPE_UNSPECIFIED" {
+		return d.ForceNew("early_access_maintenance")
+	}
+	return nil
+}
 {{- end }}

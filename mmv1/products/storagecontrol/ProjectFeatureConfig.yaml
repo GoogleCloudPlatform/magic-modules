@@ -36,10 +36,6 @@ async:
     base_url: '{{op_id}}'
 datasource_experimental:
   generate: true
-  # The generated data source test doesn't set `provider = google-beta` on the data
-  # block, which this beta-only resource requires. The data source is covered by the
-  # handwritten data_source_storage_control_project_feature_config_test.go.tmpl.
-  exclude_test: true
 samples:
   - name: storage_control_project_feature_config_basic
     primary_resource_id: example

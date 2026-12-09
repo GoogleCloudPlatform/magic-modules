@@ -63,6 +63,23 @@ samples:
         test_vars_overrides:
           # for backward compatible
           subdomain: '"subdomain" + randomSuffix'
+  - name: certificate_manager_dns_authorization_tags
+    primary_resource_id: default
+    resource_id_vars:
+      dns_auth_name: dns-auth
+      subdomain: subdomain
+      tag_key: tag_key
+      tag_value: tag_value
+    test_vars_overrides:
+      tag_key: tags.BootstrapSharedTestProjectTagKey(t, "cert-manager-dns-auth-tagkey", nil)
+      tag_value: tags.BootstrapSharedTestProjectTagValue(t, "cert-manager-dns-auth-tagvalue", tags.BootstrapSharedTestProjectTagKey(t, "cert-manager-dns-auth-tagkey", nil))
+    steps:
+      - name: certificate_manager_dns_authorization_tags
+        vars:
+          description: The default dns with tags
+      - name: certificate_manager_dns_authorization_tags
+        vars:
+          description: The updated dns with tags
 parameters:
   - name: name
     type: String
@@ -136,3 +153,16 @@ properties:
         description: |
           Data of the DNS Resource Record.
         output: true
+  - name: tags
+    type: KeyValuePairs
+    description: |
+      Input only. Resource manager tags bound to this resource.
+      For example:
+      `"123/environment" = "production"`,
+      `"123/costCenter" = "marketing"`.
+      This field is only set at create time and modifying this field after creation
+      will trigger recreation. To apply tags to an existing resource, see the
+      `google_tags_tag_binding` resource.
+    immutable: true
+    # Input-only field; the API does not return tags on GET.
+    ignore_read: true

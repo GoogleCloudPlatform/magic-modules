@@ -1,2 +1,7 @@
 delete(obj, "managementCluster")
+
+if !d.HasChange("encryption_config") {
+	delete(obj, "encryptionConfig")
+}
+
 return obj, nil

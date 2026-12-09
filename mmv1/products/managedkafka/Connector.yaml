@@ -28,8 +28,6 @@ timeouts:
 samples:
   - name: managedkafka_connector_basic
     primary_resource_id: example
-    external_providers:
-      - time
     steps:
       - name: managedkafka_connector_basic
         resource_id_vars:
@@ -37,8 +35,58 @@ samples:
           connect_cluster_id: my-connect-cluster
           connector_id: my-connector
           cps_topic_name: my-cps-topic
-          secondary_subnet_id: my-secondary-subnetwork-00
           topic_id: my-topic
+        vars:
+          minimum_backoff: '60s'
+          maximum_backoff: '1800s'
+          task_retry_disabled: null
+      - name: managedkafka_connector_basic
+        resource_id_vars:
+          cluster_id: my-cluster
+          connect_cluster_id: my-connect-cluster
+          connector_id: my-connector
+          cps_topic_name: my-cps-topic
+          topic_id: my-topic
+        vars:
+          minimum_backoff: '60s'
+          maximum_backoff: '1800s'
+          task_retry_disabled: true
+      - name: managedkafka_connector_basic
+        resource_id_vars:
+          cluster_id: my-cluster
+          connect_cluster_id: my-connect-cluster
+          connector_id: my-connector
+          cps_topic_name: my-cps-topic
+          topic_id: my-topic
+        vars:
+          minimum_backoff: '120s'
+          maximum_backoff: '3600s'
+          task_retry_disabled: false
+      - name: managedkafka_connector_basic
+        resource_id_vars:
+          cluster_id: my-cluster
+          connect_cluster_id: my-connect-cluster
+          connector_id: my-connector
+          cps_topic_name: my-cps-topic
+          topic_id: my-topic
+        vars:
+          minimum_backoff: null
+          maximum_backoff: null
+          task_retry_disabled: true
+      - name: managedkafka_connector_basic
+        resource_id_vars:
+          cluster_id: my-cluster
+          connect_cluster_id: my-connect-cluster
+          connector_id: my-connector
+          cps_topic_name: my-cps-topic
+          topic_id: my-topic
+        vars:
+          minimum_backoff: '60s'
+          maximum_backoff: '1800s'
+          task_retry_disabled: null
+custom_code:
+  constants: templates/terraform/constants/managedkafka_connector.go.tmpl
+  pre_update: templates/terraform/pre_update/managedkafka_connector.go.tmpl
 parameters:
   - name: location
     type: String
@@ -76,11 +124,18 @@ properties:
     properties:
       - name: minimumBackoff
         type: String
+        diff_suppress_func: managedKafkaConnectorTaskRestartPolicyBackoffDiffSuppress
         description: |
           The minimum amount of time to wait before retrying a failed task. This sets a lower bound for the backoff delay.
           A duration in seconds with up to nine fractional digits, terminated by 's'. Example: "3.5s".
       - name: maximumBackoff
         type: String
+        diff_suppress_func: managedKafkaConnectorTaskRestartPolicyBackoffDiffSuppress
         description: |
           The maximum amount of time to wait before retrying a failed task. This sets an upper bound for the backoff delay.
           A duration in seconds with up to nine fractional digits, terminated by 's'. Example: "3.5s".
+      - name: taskRetryDisabled
+        type: Boolean
+        send_empty_value: true
+        description: |
+          If true, task retry is disabled. When set to true, `minimum_backoff` and `maximum_backoff` are ignored by the API.

@@ -69,6 +69,35 @@ samples:
       - name: network_services_http_route_mesh_basic
         resource_id_vars:
           resource_name: my-http-route
+  - name: network_services_http_route_destinations_header_modifiers
+    primary_resource_id: default
+    exclude_basic_doc: true
+    steps:
+      - name: network_services_http_route_destinations_header_modifiers_basic
+        resource_id_vars:
+          resource_name: my-http-route
+          backend_service_name: my-backend-service
+          health_check_name: my-health-check
+      - name: network_services_http_route_destinations_header_modifiers_update
+        resource_id_vars:
+          resource_name: my-http-route
+          backend_service_name: my-backend-service
+          health_check_name: my-health-check
+      - name: network_services_http_route_destinations_header_modifiers_unset_rest
+        resource_id_vars:
+          resource_name: my-http-route
+          backend_service_name: my-backend-service
+          health_check_name: my-health-check
+      - name: network_services_http_route_destinations_header_modifiers_unset_first
+        resource_id_vars:
+          resource_name: my-http-route
+          backend_service_name: my-backend-service
+          health_check_name: my-health-check
+      - name: network_services_http_route_destinations_header_modifiers_unset
+        resource_id_vars:
+          resource_name: my-http-route
+          backend_service_name: my-backend-service
+          health_check_name: my-health-check
 parameters:
   - name: name
     type: String
@@ -258,6 +287,44 @@ properties:
                       If only one serviceName is specified and it has a weight greater than 0, 100% of the traffic is forwarded to that backend.
                       If weights are specified for any one service name, they need to be specified for all of them.
                       If weights are unspecified for all services, then, traffic is distributed in equal proportions to all of them.
+                  - name: requestHeaderModifier
+                    type: NestedObject
+                    description: |
+                      The specification for modifying the headers of a matching request prior to delivery of the request to the destination.
+                    properties:
+                      - name: set
+                        type: KeyValuePairs
+                        description: |
+                          Completely overwrite/replace the headers with given map where key is the name of the header, value is the value of the header.
+                      - name: add
+                        type: KeyValuePairs
+                        description: |
+                          Add the headers with given map where key is the name of the header, value is the value of the header.
+                      - name: remove
+                        type: Array
+                        description: |
+                          Remove headers (matching by header names) specified in the list.
+                        item_type:
+                          type: String
+                  - name: responseHeaderModifier
+                    type: NestedObject
+                    description: |
+                      The specification for modifying the headers of a response prior to sending the response back to the client.
+                    properties:
+                      - name: set
+                        type: KeyValuePairs
+                        description: |
+                          Completely overwrite/replace the headers with given map where key is the name of the header, value is the value of the header.
+                      - name: add
+                        type: KeyValuePairs
+                        description: |
+                          Add the headers with given map where key is the name of the header, value is the value of the header.
+                      - name: remove
+                        type: Array
+                        description: |
+                          Remove headers (matching by header names) specified in the list.
+                        item_type:
+                          type: String
             - name: redirect
               type: NestedObject
               description: |
@@ -419,6 +486,44 @@ properties:
                         If only one serviceName is specified and it has a weight greater than 0, 100% of the traffic is forwarded to that backend.
                         If weights are specified for any one service name, they need to be specified for all of them.
                         If weights are unspecified for all services, then, traffic is distributed in equal proportions to all of them.
+                    - name: requestHeaderModifier
+                      type: NestedObject
+                      description: |
+                        The specification for modifying the headers of a matching request prior to delivery of the request to the destination.
+                      properties:
+                        - name: set
+                          type: KeyValuePairs
+                          description: |
+                            Completely overwrite/replace the headers with given map where key is the name of the header, value is the value of the header.
+                        - name: add
+                          type: KeyValuePairs
+                          description: |
+                            Add the headers with given map where key is the name of the header, value is the value of the header.
+                        - name: remove
+                          type: Array
+                          description: |
+                            Remove headers (matching by header names) specified in the list.
+                          item_type:
+                            type: String
+                    - name: responseHeaderModifier
+                      type: NestedObject
+                      description: |
+                        The specification for modifying the headers of a response prior to sending the response back to the client.
+                      properties:
+                        - name: set
+                          type: KeyValuePairs
+                          description: |
+                            Completely overwrite/replace the headers with given map where key is the name of the header, value is the value of the header.
+                        - name: add
+                          type: KeyValuePairs
+                          description: |
+                            Add the headers with given map where key is the name of the header, value is the value of the header.
+                        - name: remove
+                          type: Array
+                          description: |
+                            Remove headers (matching by header names) specified in the list.
+                          item_type:
+                            type: String
                 - name: mirrorPercent
                   type: Double
                   description: |

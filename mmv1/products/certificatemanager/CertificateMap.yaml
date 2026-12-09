@@ -44,6 +44,17 @@ samples:
       - name: certificate_manager_certificate_map_basic
         resource_id_vars:
           cert_map_name: cert-map
+  - name: certificate_manager_certificate_map_tags
+    primary_resource_id: default
+    steps:
+      - name: certificate_manager_certificate_map_tags
+        resource_id_vars:
+          cert_map_name: cert-map
+          tag_key: tag_key
+          tag_value: tag_value
+        test_vars_overrides:
+          tag_key: tags.BootstrapSharedTestProjectTagKey(t, "cert-map-tagkey", nil)
+          tag_value: tags.BootstrapSharedTestProjectTagValue(t, "cert-map-tagvalue", tags.BootstrapSharedTestProjectTagKey(t, "cert-map-tagkey", nil))
 parameters:
   - name: name
     type: String
@@ -76,6 +87,16 @@ properties:
     type: KeyValueLabels
     description: |
       Set of labels associated with a Certificate Map resource.
+  - name: tags
+    type: KeyValuePairs
+    description: |
+      Input only. Tag keys/values directly bound to this resource, for example
+      `{"123/environment" = "production", "123/costCenter" = "marketing"}`.
+      This field is immutable and only set at create time; modifying this field
+      after creation will trigger resource replacement. To apply tags to an
+      existing resource, see the `google_tags_tag_binding` resource.
+    immutable: true
+    ignore_read: true
   - name: gclbTargets
     type: Array
     description: |

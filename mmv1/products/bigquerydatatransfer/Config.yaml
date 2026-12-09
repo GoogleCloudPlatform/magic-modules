@@ -68,6 +68,8 @@ samples:
         role: 'roles/pubsub.subscriber'
     steps:
       - name: 'bigquerydatatransfer_config_schedule_options_v2'
+        ignore_read_extra:
+          - 'state'
         resource_id_vars:
           display_name: 'my-event-driven-config'
           dataset_id: 'my_dataset'
@@ -75,6 +77,8 @@ samples:
           topic_name: 'my-topic'
           subscription_name: 'my-subscription'
       - name: 'bigquerydatatransfer_config_schedule_options_v2_update'
+        ignore_read_extra:
+          - 'state'
         resource_id_vars:
           display_name: 'my-event-driven-config'
           dataset_id: 'my_dataset'
@@ -82,6 +86,21 @@ samples:
           topic_name: 'my-topic'
           subscription_name: 'my-subscription'
           updated_subscription_name: 'my-subscription-updated'
+  - name: 'bigquerydatatransfer_config_managed_table_type'
+    primary_resource_id: 'managed_table_config'
+    steps:
+      - name: 'bigquerydatatransfer_config_managed_table_type'
+        resource_id_vars:
+          display_name: 'my-managed-table-config'
+          dataset_id: 'my_dataset'
+          bucket_name: 'my-bucket'
+  - name: 'bigquerydatatransfer_config_metadata_destination'
+    primary_resource_id: 'metadata_config'
+    steps:
+      - name: 'bigquerydatatransfer_config_metadata_destination'
+        resource_id_vars:
+          display_name: 'my-metadata-config'
+          entry_group_id: 'my-entry-group'
 parameters:
   - name: 'location'
     type: String
@@ -119,6 +138,8 @@ properties:
     type: String
     description: |
       The BigQuery target dataset id.
+    conflicts:
+      - 'metadata_destination'
   - name: 'dataSourceId'
     type: String
     description: |
@@ -332,6 +353,40 @@ properties:
         send_empty_value: true
         item_type:
           type: String
+  - name: 'managedTableType'
+    type: Enum
+    description: |
+      The classification of the destination table.
+    immutable: true
+    conflicts:
+      - 'metadata_destination'
+    enum_values:
+      - 'NATIVE'
+      - 'BIGLAKE'
+  - name: 'metadataDestination'
+    type: NestedObject
+    description: |
+      The metadata destination of the transfer config.
+    immutable: true
+    conflicts:
+      - 'destination_dataset_id'
+      - 'managed_table_type'
+    properties:
+      - name: 'dataplexConfiguration'
+        type: NestedObject
+        description: |
+          The Dataplex Universal Catalog configuration.
+        required: true
+        immutable: true
+        properties:
+          - name: 'entryGroup'
+            type: String
+            description: |
+              The Dataplex Universal Catalog entry group for importing the metadata.
+              entry_group has the format of
+              `projects/{project_id}/locations/{region}/entryGroups/{entry_group_id}`.
+            required: true
+            immutable: true
   - name: 'sensitiveParams'
     type: NestedObject
     description: |
@@ -351,3 +406,62 @@ properties:
         sensitive: true
         required: true
         write_only: true
+  - name: 'updateTime'
+    type: Time
+    description: |
+      Data transfer modification time. Ignored by server on input.
+    output: true
+  - name: 'nextRunTime'
+    type: Time
+    description: |
+      Next time when data transfer will run.
+    output: true
+  - name: 'state'
+    type: String
+    description: |
+      State of the most recently updated transfer run.
+    output: true
+  - name: 'datasetRegion'
+    type: String
+    description: |
+      Region in which BigQuery dataset is located.
+    output: true
+  - name: 'ownerInfo'
+    type: NestedObject
+    description: |
+      Information about the user whose credentials are used to transfer data.
+      Populated only for `transferConfigs.get` requests. In case the user
+      information is not available, this field will not be populated.
+    output: true
+    properties:
+      - name: 'email'
+        type: String
+        description: |
+          E-mail address of the user.
+        output: true
+  - name: 'error'
+    type: NestedObject
+    description: |
+      Error code with detailed information about reason of the latest config failure.
+    output: true
+    properties:
+      - name: 'code'
+        type: Integer
+        description: |
+          The status code, which should be an enum value of google.rpc.Code.
+        output: true
+      - name: 'message'
+        type: String
+        description: |
+          A developer-facing error message, which should be in English. Any
+          user-facing error message should be localized and sent in the
+          google.rpc.Status.details field, or localized by the client.
+        output: true
+      - name: 'details'
+        type: Array
+        description: |
+          A list of messages that carry the error details. There is a common set of
+          message types for APIs to use.
+        output: true
+        item_type:
+          type: KeyValuePairs

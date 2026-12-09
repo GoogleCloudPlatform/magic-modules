@@ -33,39 +33,9 @@ resource "google_organization_iam_member" "sa_access_boundary_admin" {
   member = google_service_account.sa.member
 }
 
-resource "google_organization_iam_member" "sa_apphub_admin" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/apphub.admin"
-  member = google_service_account.sa.member
-}
-
 resource "google_organization_iam_member" "sa_assuredworkloads_admin" {
   org_id = data.google_organization.org.org_id
   role   = "roles/assuredworkloads.admin"
-  member = google_service_account.sa.member
-}
-
-resource "google_organization_iam_member" "sa_billing_user" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/billing.user"
-  member = google_service_account.sa.member
-}
-
-resource "google_organization_iam_member" "sa_billing_viewer" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/billing.viewer"
-  member = google_service_account.sa.member
-}
-
-resource "google_organization_iam_member" "sa_chronicle_admin" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/chronicle.admin"
-  member = google_service_account.sa.member
-}
-
-resource "google_organization_iam_member" "sa_cloudkms_admin" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/cloudkms.admin"
   member = google_service_account.sa.member
 }
 
@@ -81,18 +51,6 @@ resource "google_organization_iam_member" "sa_compute_xpn_admin" {
   member = google_service_account.sa.member
 }
 
-resource "google_organization_iam_member" "sa_contentwarehouse_admin" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/contentwarehouse.admin"
-  member = google_service_account.sa.member
-}
-
-resource "google_organization_iam_member" "sa_contentwarehouse_document_admin" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/contentwarehouse.documentAdmin"
-  member = google_service_account.sa.member
-}
-
 resource "google_organization_iam_member" "sa_deny_admin" {
   org_id = data.google_organization.org.org_id
   role   = "roles/iam.denyAdmin"
@@ -102,24 +60,6 @@ resource "google_organization_iam_member" "sa_deny_admin" {
 resource "google_organization_iam_member" "sa_folder_admin" {
   org_id = data.google_organization.org.org_id
   role   = "roles/resourcemanager.folderAdmin"
-  member = google_service_account.sa.member
-}
-
-resource "google_organization_iam_member" "sa_iap_admin" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/iap.admin"
-  member = google_service_account.sa.member
-}
-
-resource "google_organization_iam_member" "sa_iap_settings_admin" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/iap.settingsAdmin"
-  member = google_service_account.sa.member
-}
-
-resource "google_organization_iam_member" "sa_orgpolicy_admin" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/orgpolicy.policyAdmin"
   member = google_service_account.sa.member
 }
 
@@ -135,21 +75,9 @@ resource "google_organization_iam_member" "sa_owner" {
   member = google_service_account.sa.member
 }
 
-resource "google_organization_iam_member" "sa_billing_project_manager" {
+resource "google_organization_iam_member" "sa_privilegedaccessmanager_settings_admin" {
   org_id = data.google_organization.org.org_id
-  role   = "roles/billing.projectManager"
-  member = google_service_account.sa.member
-}
-
-resource "google_organization_iam_member" "sa_project_creator" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/resourcemanager.projectCreator"
-  member = google_service_account.sa.member
-}
-
-resource "google_organization_iam_member" "sa_project_deleter" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/resourcemanager.projectDeleter"
+  role   = "roles/privilegedaccessmanager.settingsAdmin"
   member = google_service_account.sa.member
 }
 
@@ -162,12 +90,6 @@ resource "google_organization_iam_member" "sa_service_account_token_creator" {
 resource "google_organization_iam_member" "sa_storage_admin" {
   org_id = data.google_organization.org.org_id
   role   = "roles/storage.admin"
-  member = google_service_account.sa.member
-}
-
-resource "google_organization_iam_member" "sa_securitycenter_bigquery_exports_editor" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/securitycenter.bigQueryExportsEditor"
   member = google_service_account.sa.member
 }
 

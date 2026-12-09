@@ -1,0 +1,61 @@
+resource "google_secret_manager_secret" "private_key" {
+  secret_id = "{{index $.ResourceIdVars "private_key_secret_id"}}"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "private_key_v1" {
+  secret      = google_secret_manager_secret.private_key.id
+  secret_data = "private-key-data-v1"
+}
+
+resource "google_secret_manager_secret" "webhook_secret" {
+  secret_id = "{{index $.ResourceIdVars "webhook_secret_id"}}"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "webhook_secret_v1" {
+  secret      = google_secret_manager_secret.webhook_secret.id
+  secret_data = "webhook-secret-data-v1"
+}
+
+resource "google_secret_manager_secret" "oauth_secret" {
+  secret_id = "{{index $.ResourceIdVars "oauth_secret_id"}}"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "oauth_secret_v1" {
+  secret      = google_secret_manager_secret.oauth_secret.id
+  secret_data = "oauth-secret-data-v1"
+}
+
+resource "google_secret_manager_secret" "oauth_client_id" {
+  secret_id = "{{index $.ResourceIdVars "oauth_client_id_secret_id"}}"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "oauth_client_id_v1" {
+  secret      = google_secret_manager_secret.oauth_client_id.id
+  secret_data = "oauth-client-id-data-v1"
+}
+
+resource "google_cloudbuild_github_enterprise_config" "{{$.PrimaryResourceId}}" {
+  ghe_config_id = "{{index $.ResourceIdVars "config_id"}}"
+  location      = "us-central1"
+  host_url      = "https://ghe.example.com"
+  app_id        = 12345
+
+  secrets {
+    private_key_version_name     = google_secret_manager_secret_version.private_key_v1.name
+    webhook_secret_version_name  = google_secret_manager_secret_version.webhook_secret_v1.name
+    oauth_secret_version_name    = google_secret_manager_secret_version.oauth_secret_v1.name
+    oauth_client_id_version_name = google_secret_manager_secret_version.oauth_client_id_v1.name
+  }
+}

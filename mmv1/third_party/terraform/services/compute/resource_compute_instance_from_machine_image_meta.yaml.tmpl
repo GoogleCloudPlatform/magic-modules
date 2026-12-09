@@ -1,8 +1,11 @@
-{{ if ne $.TargetVersionName "ga" -}}
 resource: 'google_compute_instance_from_machine_image'
 generation_type: 'handwritten'
 api_service_name: 'compute.googleapis.com'
+{{- if ne $.TargetVersionName "ga" }}
 api_version: 'beta'
+{{- else }}
+api_version: 'v1'
+{{- end }}
 api_resource_type_kind: 'Instance'
 fields:
   - api_field: 'advancedMachineFeatures.enableNestedVirtualization'
@@ -211,7 +214,9 @@ fields:
     field: 'network_interface.subnetwork_project'
   - api_field: 'networkPerformanceConfig.totalEgressBandwidthTier'
   - api_field: 'params.resourceManagerTags'
+{{- if ne $.TargetVersionName "ga" }}
   - api_field: 'partnerMetadata'
+{{- end }}
   - field: 'project'
   - api_field: 'reservationAffinity.key'
     field: 'reservation_affinity.specific_reservation.key'
@@ -229,7 +234,9 @@ fields:
   - api_field: 'scheduling.instanceTerminationAction'
   - api_field: 'scheduling.localSsdRecoveryTimeout.nanos'
   - api_field: 'scheduling.localSsdRecoveryTimeout.seconds'
+{{- if ne $.TargetVersionName "ga" }}
   - api_field: 'scheduling.maintenanceInterval'
+{{- end }}
   - api_field: 'scheduling.maxRunDuration.nanos'
   - api_field: 'scheduling.maxRunDuration.seconds'
   - api_field: 'scheduling.minNodeCpus'
@@ -278,4 +285,3 @@ fields:
 {{- end }}
   - field: 'deletion_policy'
     provider_only: true
-{{ end }}

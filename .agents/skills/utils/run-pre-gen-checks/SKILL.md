@@ -31,16 +31,16 @@ Diff-based checks compare your committed, staged, unstaged, and untracked change
 
 ### 1. Run Pre-Generation & Static Checks Runner
 
-Execute the script to run all pre-generation static checks and unit tests in parallel:
+Execute `make check` to run all pre-generation static checks and unit tests in parallel:
 
 ```bash
-./.agents/skills/utils/run-pre-gen-checks/scripts/run_pre_gen_checks.sh
+make check
 ```
 
-Pass `--all` if you want to force running unit tests across all internal tools and CI automation regardless of whether they were modified:
+Pass `--all` to `./scripts/pre-gen-checks.sh` if you want to force running unit tests across all internal tools and CI automation regardless of whether they were modified:
 
 ```bash
-./.agents/skills/utils/run-pre-gen-checks/scripts/run_pre_gen_checks.sh --all
+./scripts/pre-gen-checks.sh --all
 ```
 
 ### 2. Output and Verification

@@ -153,15 +153,28 @@ func TestFindReviewerComment(t *testing.T) {
 		"no reviewer comment": {
 			Comments: []PullRequestComment{
 				{
+					User: User{Login: "github-actions[bot]"},
 					Body: "this is not a reviewer comment",
 				},
 			},
 			ExpectReviewer:  "",
 			ExpectCommentID: 0,
 		},
-		"reviewer comment": {
+		"reviewer comment from github-actions[bot]": {
 			Comments: []PullRequestComment{
 				{
+					User: User{Login: "github-actions[bot]"},
+					Body: FormatReviewerComment("trodge"),
+					ID:   1234,
+				},
+			},
+			ExpectReviewer:  "trodge",
+			ExpectCommentID: 1234,
+		},
+		"reviewer comment from modular-magician": {
+			Comments: []PullRequestComment{
+				{
+					User: User{Login: "modular-magician"},
 					Body: FormatReviewerComment("trodge"),
 					ID:   1234,
 				},
@@ -172,16 +185,19 @@ func TestFindReviewerComment(t *testing.T) {
 		"multiple reviewer comments": {
 			Comments: []PullRequestComment{
 				{
+					User:      User{Login: "modular-magician"},
 					Body:      FormatReviewerComment("trodge"),
 					ID:        1234,
 					CreatedAt: time.Date(2023, 12, 1, 0, 0, 0, 0, time.UTC),
 				},
 				{
+					User:      User{Login: "github-actions[bot]"},
 					Body:      FormatReviewerComment("c2thorn"),
 					ID:        5678,
 					CreatedAt: time.Date(2023, 12, 3, 0, 0, 0, 0, time.UTC),
 				},
 				{
+					User:      User{Login: "github-actions[bot]"},
 					Body:      FormatReviewerComment("melinath"),
 					ID:        91011,
 					CreatedAt: time.Date(2023, 12, 2, 0, 0, 0, 0, time.UTC),
@@ -189,6 +205,45 @@ func TestFindReviewerComment(t *testing.T) {
 			},
 			ExpectReviewer:  "c2thorn",
 			ExpectCommentID: 5678,
+		},
+		"ignores spoofed reviewer comment from non-bot user": {
+			Comments: []PullRequestComment{
+				{
+					User:      User{Login: "github-actions[bot]"},
+					Body:      FormatReviewerComment("trodge"),
+					ID:        1234,
+					CreatedAt: time.Date(2023, 12, 1, 0, 0, 0, 0, time.UTC),
+				},
+				{
+					User:      User{Login: "attacker"},
+					Body:      "@GoogleCloudPlatform/team [phish](https://evil.example), a repository maintainer, has been assigned",
+					ID:        9999,
+					CreatedAt: time.Date(2023, 12, 5, 0, 0, 0, 0, time.UTC),
+				},
+			},
+			ExpectReviewer:  "trodge",
+			ExpectCommentID: 1234,
+		},
+		"ignores comment with empty author": {
+			Comments: []PullRequestComment{
+				{
+					Body: FormatReviewerComment("trodge"),
+					ID:   1234,
+				},
+			},
+			ExpectReviewer:  "",
+			ExpectCommentID: 0,
+		},
+		"rejects non-username characters in bot comment": {
+			Comments: []PullRequestComment{
+				{
+					User: User{Login: "github-actions[bot]"},
+					Body: "@GoogleCloudPlatform/terraform-team [link](https://example.com), a repository maintainer, has been assigned",
+					ID:   1234,
+				},
+			},
+			ExpectReviewer:  "",
+			ExpectCommentID: 0,
 		},
 	}
 

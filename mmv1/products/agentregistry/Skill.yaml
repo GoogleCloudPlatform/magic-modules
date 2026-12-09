@@ -57,6 +57,30 @@ samples:
       - name: agentregistry_skill_update
         resource_id_vars:
           skill_id: test-skill
+  - name: agentregistry_skill_default_revision
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      skill_id: ar-skill-default-rev
+      rev1_id: ar-rev1
+      rev2_id: ar-rev2
+    steps:
+      - name: agentregistry_skill_default_revision
+        vars:
+          default_revision: null
+          target_state: TARGET_STATE_DRAFT
+      - name: agentregistry_skill_default_revision
+        vars:
+          default_revision: local.rev1_name
+          target_state: TARGET_STATE_ACTIVE
+      - name: agentregistry_skill_default_revision
+        vars:
+          default_revision: local.rev2_name
+          target_state: TARGET_STATE_ACTIVE
+      - name: agentregistry_skill_default_revision
+        vars:
+          default_revision: null
+          target_state: TARGET_STATE_DRAFT
 parameters:
   - name: location
     type: String
@@ -79,6 +103,13 @@ properties:
     type: String
     description: Create time.
     output: true
+  - name: defaultRevision
+    type: String
+    description: |-
+      The full resource name of the revision currently served by default (floating track).
+      Format: `projects/{project}/locations/{location}/skills/{skill}/revisions/{revision}`.
+      Cannot be set during skill creation; update this field after creating a
+      `google_agent_registry_skill_revision`.
   - name: description
     type: String
     description: |-

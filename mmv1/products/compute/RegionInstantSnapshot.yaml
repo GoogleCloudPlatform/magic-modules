@@ -13,8 +13,9 @@
 
 ---
 name: 'RegionInstantSnapshot'
+api_resource_type_kind: InstantSnapshot
 api_variant_patterns:
-  - 'projects/{project}/regions/{region}/instantSnapshots/{regionInstantSnapshot}'
+  - 'projects/{project}/regions/{region}/instantSnapshots/{instantSnapshot}'
 kind: 'compute#instantSnapshot'
 description: |
   Represents an instant snapshot resource.

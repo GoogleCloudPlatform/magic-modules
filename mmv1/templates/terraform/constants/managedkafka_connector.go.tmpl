@@ -1,0 +1,12 @@
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+// Suppress backoff diffs when task_retry_disabled is true, because the API
+// ignores and does not persist backoff values when task retry is disabled.
+func managedKafkaConnectorTaskRestartPolicyBackoffDiffSuppress(_, old, _ string, d *schema.ResourceData) bool {
+	if d == nil || old != "" {
+		return false
+	}
+	v, diags := d.GetRawConfigAt(cty.GetAttrPath("task_restart_policy").IndexInt(0).GetAttr("task_retry_disabled"))
+	v, _ = v.Unmark()
+	return len(diags) == 0 && !v.IsNull() && v.IsKnown() && v.True()
+}
+{{- end }}

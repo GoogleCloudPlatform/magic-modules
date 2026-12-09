@@ -13,8 +13,6 @@
 
 ---
 name: RuntimeProjectAttachment
-api_variant_patterns:
-  - 'projects/{project}/locations/{location}/runtimeProjectAttachments/{runtimeProjectAttachment}'
 description: |-
   Runtime project attachment represents an attachment from the runtime project to the host project. API Hub looks for deployments in the attached runtime projects and creates corresponding resources in API Hub for the discovered deployments.
 base_url: projects/{{project}}/locations/{{location}}/runtimeProjectAttachments

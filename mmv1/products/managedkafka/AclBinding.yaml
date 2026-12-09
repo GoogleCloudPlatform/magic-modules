@@ -70,6 +70,7 @@ nested_query:
   modify_by_patch: false
 timeouts:
   insert_minutes: 20
+  update_minutes: 20
   delete_minutes: 20
 custom_code:
   # The sibling Acl resource carries this same hook (see Acl.yaml) for the

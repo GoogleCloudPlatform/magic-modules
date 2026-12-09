@@ -341,11 +341,6 @@ doesn't support, write a handwritten data source instead.
   resources with `exclude_resource: true`. It always has the same name as the resource. Plural
   data sources and data sources that aren't backed by a resource need to be handwritten. IAM
   policy data sources are generated through [`iam_policy`](#iam_policy).
-- **It only supports the arguments in `id_format`.** The fields in the resource's `id_format`
-  (which defaults to the [`self_link`](#self_link)) are the only arguments. `project`, `region`
-  and `zone` are always optional and default to the provider configuration, and the other fields
-  are always required. If `id_format` leaves out a field that's in the URL, such as `project`, the
-  data source doesn't have that argument.
 - **It only supports identifiers in the form that `id_format` uses.** Arguments are substituted
   into the URL as given, so the data source doesn't accept a full resource path or self link
   where `id_format` expects a short name.
@@ -373,8 +368,6 @@ the data source's state matches the resource's. For data sources that it doesn't
 - **It requires a sample that generates tests.** Without one, the generated test file has no
   tests.
 - **It doesn't support `skip_test` or `skip_vcr`.** The test runs even if the sample sets them.
-- **It doesn't support beta-only samples.** The generated `data` block doesn't set
-  `provider = google-beta`, which samples with `min_version: beta` need.
 - **It only supports helpers from the `acctest`, `envvar` and `tpgresource` packages.** If the
   sample's `test_vars_overrides` call a helper from another package, such as
   `servicenetworking.BootstrapSharedServiceNetworkingConnection`, the test doesn't compile.

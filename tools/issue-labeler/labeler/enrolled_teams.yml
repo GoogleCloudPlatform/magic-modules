@@ -847,6 +847,9 @@ service/transcoder:
 service/vectorsearch:
   resources:
   - google_vector_search_.*
+service/vmmigration:
+  resources:
+  - google_vmmigration_.*
 service/vmwareengine:
   resources:
   - google_vmwareengine_.*

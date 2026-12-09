@@ -574,6 +574,22 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s cannot be write_only and sensitive at the same time in resource %s", fullFieldPath, rName))
 	}
 
+	if t.ApiName == "." {
+		switch {
+		case t.ParentMetadata == nil:
+			es = append(es, fmt.Errorf("property %s cannot set api_name to '.' at root level in resource %s", fullFieldPath, rName))
+		case !t.ParentMetadata.IsA("NestedObject"):
+			es = append(es, fmt.Errorf("property %s with api_name '.' must have a NestedObject parent in resource %s", fullFieldPath, rName))
+		default:
+			if t.ParentMetadata.CustomExpand == "" || t.ParentMetadata.CustomFlatten == "" {
+				es = append(es, fmt.Errorf("property %s with api_name '.' requires its parent to set both custom_expand and custom_flatten in resource %s", fullFieldPath, rName))
+			}
+			if t.FlattenObject || t.ParentMetadata.FlattenObject {
+				es = append(es, fmt.Errorf("property %s with api_name '.' cannot be used with flatten_object on the property or its parent in resource %s", fullFieldPath, rName))
+			}
+		}
+	}
+
 	// TODO: Property-level internal Google reference validation is temporarily
 	// disabled while an alternative approach is worked out. Re-enable together
 	// with TestTypeValidateInternalRefs.
@@ -763,6 +779,12 @@ func (t Type) ApiLineage() []string {
 	// it will have the same Name as the parent field.
 	if t.ParentMetadata.IsA("Map") {
 		return append(t.ParentMetadata.ApiLineage(), "value")
+	}
+
+	// The special value "." indicates this property maps to its parent's API field
+	// (for example, a synthetic boolean representing an empty API object).
+	if t.ApiName == "." {
+		return t.ParentMetadata.ApiLineage()
 	}
 
 	return append(t.ParentMetadata.ApiLineage(), t.ApiName)

@@ -13,8 +13,6 @@
 
 ---
 name: SessionTemplate
-api_variant_patterns:
-  - projects/{project}/locations/{location}/sessionTemplates/{sessionTemplate}
 description: |
   A Dataproc Serverless session template defines the configuration settings for
   creating one or more Dataproc Serverless interactive sessions.

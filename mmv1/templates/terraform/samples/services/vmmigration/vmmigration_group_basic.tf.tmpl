@@ -1,0 +1,4 @@
+resource "google_vmmigration_group" "{{$.PrimaryResourceId}}" {
+  location = "us-central1"
+  group_id = "{{index $.ResourceIdVars "group_id"}}"
+}

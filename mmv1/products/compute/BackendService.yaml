@@ -53,6 +53,8 @@ tgc_tests:
     skip: 'Test framework problem with single vs multiple block parsing of custom_metrics'
 api_version:
   ga: '2026-11-01'
+  # Keep beta+ on legacy /compute/beta/ for alpha,beta-only circuit_breakers.connect_timeout.
+  beta: ''
 custom_code:
   constants: 'templates/terraform/constants/backend_service.go.tmpl'
   encoder: 'templates/terraform/encoders/backend_service.go.tmpl'
@@ -1787,6 +1789,7 @@ properties:
     description: |
       Configures traffic steering properties of internal passthrough Network Load Balancers.
     min_version: beta
+    deprecation_message: '`network_pass_through_lb_traffic_policy` is deprecated and will be removed in a future major release. This field is only supported on regional internal passthrough Network Load Balancers; use `google_compute_region_backend_service` instead.'
     properties:
       - name: 'zonalAffinity'
         type: NestedObject
