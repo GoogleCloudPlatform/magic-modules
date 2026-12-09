@@ -2167,3 +2167,44 @@ func TestResourceDatasourceFields(t *testing.T) {
 		})
 	}
 }
+
+func TestResourceValidateListResource(t *testing.T) {
+	baseResource := func() *api.Resource {
+		r := &api.Resource{
+			Name:        "Widget",
+			Description: "A widget.",
+			CreateVerb:  "POST",
+			ReadVerb:    "GET",
+			UpdateVerb:  "PATCH",
+			DeleteVerb:  "DELETE",
+			Properties: []*api.Type{
+				{Name: "displayName", Type: "String"},
+			},
+			Timeouts: api.NewTimeouts(),
+		}
+		p := &api.Product{Name: "Test", Versions: []*product.Version{{Name: "ga"}}}
+		p.Version = p.Versions[0]
+		r.SetDefault(p)
+		return r
+	}
+
+	t.Run("generate_list_resource with exclude_identity_generation fails", func(t *testing.T) {
+		r := baseResource()
+		r.GenerateListResource = true
+		r.ExcludeIdentityGeneration = true
+		errs := r.Validate()
+		if len(errs) == 0 || !strings.Contains(errs[0].Error(), "exclude_identity_generation") {
+			t.Errorf("got %v, want exclude_identity_generation error", errs)
+		}
+	})
+
+	t.Run("generate_list_resource with exclude_read fails", func(t *testing.T) {
+		r := baseResource()
+		r.GenerateListResource = true
+		r.ExcludeRead = true
+		errs := r.Validate()
+		if len(errs) == 0 || !strings.Contains(errs[0].Error(), "exclude_read") {
+			t.Errorf("got %v, want exclude_read error", errs)
+		}
+	})
+}
