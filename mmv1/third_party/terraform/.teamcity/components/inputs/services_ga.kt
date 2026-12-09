@@ -911,6 +911,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Vertexai",
         "path" to "./google/services/vertexai"
     ),
+    "vertexaiaad" to mapOf(
+        "name" to "vertexaiaad",
+        "displayName" to "Vertexaiaad",
+        "path" to "./google/services/vertexaiaad"
+    ),
     "vmmigration" to mapOf(
         "name" to "vmmigration",
         "displayName" to "Vmmigration",
