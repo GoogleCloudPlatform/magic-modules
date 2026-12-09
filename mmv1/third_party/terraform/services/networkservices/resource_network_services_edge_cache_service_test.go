@@ -8,6 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/networkservices"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/secretmanager"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/storage"
 )
 
@@ -610,4 +611,249 @@ resource "google_network_services_edge_cache_service" "served" {
   }
 }
 `, bktName, originName, serviceName)
+}
+
+func TestAccNetworkServicesEdgeCacheService_dashCookieless(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckNetworkServicesEdgeCacheServiceDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccNetworkServicesEdgeCacheService_dashCookieless_0(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.actions.0", "GENERATE_TOKEN_DASH_COOKIELESS"),
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.token_ttl", "1200s"),
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.token_query_parameter", "edge-cache-token"),
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.copied_parameters.0", "PathGlobs"),
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.copied_parameters.1", "SessionID"),
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.1.route_action.0.cdn_policy.0.add_signatures.0.actions.0", "PROPAGATE_TOKEN_DASH_COOKIELESS"),
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.1.route_action.0.cdn_policy.0.add_signatures.0.token_query_parameter", "hdntl"),
+				),
+			},
+			{
+				ResourceName:      "google_network_services_edge_cache_service.served",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccNetworkServicesEdgeCacheService_dashCookieless_1(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_network_services_edge_cache_service.served", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.actions.0", "PROPAGATE_TOKEN_DASH_COOKIELESS"),
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.token_query_parameter", ""),
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.1.route_action.0.cdn_policy.0.add_signatures.0.actions.0", "GENERATE_TOKEN_DASH_COOKIELESS"),
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.1.route_action.0.cdn_policy.0.add_signatures.0.token_ttl", "600s"),
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.1.route_action.0.cdn_policy.0.add_signatures.0.token_query_parameter", "hdntl"),
+					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.1.route_action.0.cdn_policy.0.add_signatures.0.copied_parameters.0", "URLPrefix"),
+				),
+			},
+			{
+				ResourceName:      "google_network_services_edge_cache_service.served",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccNetworkServicesEdgeCacheService_dashCookieless_0(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_secret_manager_secret" "secret" {
+  secret_id = "tf-test-secret-%{random_suffix}"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "secret_version" {
+  secret      = google_secret_manager_secret.secret.id
+  secret_data = "secret-data"
+}
+
+resource "google_network_services_edge_cache_keyset" "keyset" {
+  name        = "tf-test-keyset-%{random_suffix}"
+  description = "The default keyset"
+  public_key {
+    id      = "my-public-key"
+    managed = true
+  }
+  validation_shared_keys {
+    secret_version = google_secret_manager_secret_version.secret_version.id
+  }
+}
+
+resource "google_network_services_edge_cache_origin" "instance" {
+  name           = "tf-test-origin-%{random_suffix}"
+  origin_address = "gs://media-edge-default"
+  description    = "The default bucket for media edge test"
+}
+
+resource "google_network_services_edge_cache_service" "served" {
+  name        = "tf-test-service-%{random_suffix}"
+  description = "DASH cookieless dual token test"
+  routing {
+    host_rule {
+      description  = "host rule description"
+      hosts        = ["sslcert.tf-test.club"]
+      path_matcher = "routes"
+    }
+    path_matcher {
+      name = "routes"
+      route_rule {
+        description = "a route rule to generate cookieless DASH tokens"
+        priority    = 1
+        match_rule {
+          path_template_match = "/**.mpd"
+        }
+        origin = google_network_services_edge_cache_origin.instance.name
+        route_action {
+          cdn_policy {
+            signed_request_mode   = "REQUIRE_TOKENS"
+            signed_request_keyset = google_network_services_edge_cache_keyset.keyset.id
+            signed_token_options {
+              token_query_parameter        = "hdnts"
+              allowed_signature_algorithms = ["ED25519", "HMAC_SHA_256", "HMAC_SHA1"]
+            }
+            add_signatures {
+              actions               = ["GENERATE_TOKEN_DASH_COOKIELESS"]
+              keyset                = google_network_services_edge_cache_keyset.keyset.id
+              token_ttl             = "1200s"
+              token_query_parameter = "edge-cache-token"
+              copied_parameters     = ["PathGlobs", "SessionID"]
+            }
+          }
+        }
+      }
+      route_rule {
+        description = "a route rule to propagate cookieless DASH tokens"
+        priority    = 2
+        match_rule {
+          path_template_match = "/propagate/**.mpd"
+        }
+        origin = google_network_services_edge_cache_origin.instance.name
+        route_action {
+          cdn_policy {
+            signed_request_mode   = "REQUIRE_TOKENS"
+            signed_request_keyset = google_network_services_edge_cache_keyset.keyset.id
+            signed_token_options {
+              token_query_parameter = "hdntl"
+            }
+            add_signatures {
+              actions               = ["PROPAGATE_TOKEN_DASH_COOKIELESS"]
+              token_query_parameter = "hdntl"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccNetworkServicesEdgeCacheService_dashCookieless_1(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_secret_manager_secret" "secret" {
+  secret_id = "tf-test-secret-%{random_suffix}"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "secret_version" {
+  secret      = google_secret_manager_secret.secret.id
+  secret_data = "secret-data"
+}
+
+resource "google_network_services_edge_cache_keyset" "keyset" {
+  name        = "tf-test-keyset-%{random_suffix}"
+  description = "The default keyset"
+  public_key {
+    id      = "my-public-key"
+    managed = true
+  }
+  validation_shared_keys {
+    secret_version = google_secret_manager_secret_version.secret_version.id
+  }
+}
+
+resource "google_network_services_edge_cache_origin" "instance" {
+  name           = "tf-test-origin-%{random_suffix}"
+  origin_address = "gs://media-edge-default"
+  description    = "The default bucket for media edge test"
+}
+
+resource "google_network_services_edge_cache_service" "served" {
+  name        = "tf-test-service-%{random_suffix}"
+  description = "DASH cookieless dual token test updated"
+  routing {
+    host_rule {
+      description  = "host rule description"
+      hosts        = ["sslcert.tf-test.club"]
+      path_matcher = "routes"
+    }
+    path_matcher {
+      name = "routes"
+      route_rule {
+        description = "a route rule updated to propagate cookieless DASH tokens"
+        priority    = 1
+        match_rule {
+          path_template_match = "/**.mpd"
+        }
+        origin = google_network_services_edge_cache_origin.instance.name
+        route_action {
+          cdn_policy {
+            signed_request_mode   = "REQUIRE_TOKENS"
+            signed_request_keyset = google_network_services_edge_cache_keyset.keyset.id
+            signed_token_options {
+              token_query_parameter = "edge-cache-token"
+            }
+            add_signatures {
+              actions = ["PROPAGATE_TOKEN_DASH_COOKIELESS"]
+            }
+          }
+        }
+      }
+      route_rule {
+        description = "a route rule updated to generate cookieless DASH tokens"
+        priority    = 2
+        match_rule {
+          path_template_match = "/propagate/**.mpd"
+        }
+        origin = google_network_services_edge_cache_origin.instance.name
+        route_action {
+          cdn_policy {
+            signed_request_mode   = "REQUIRE_TOKENS"
+            signed_request_keyset = google_network_services_edge_cache_keyset.keyset.id
+            signed_token_options {
+              token_query_parameter        = "hdnts"
+              allowed_signature_algorithms = ["ED25519", "HMAC_SHA_256"]
+            }
+            add_signatures {
+              actions               = ["GENERATE_TOKEN_DASH_COOKIELESS"]
+              keyset                = google_network_services_edge_cache_keyset.keyset.id
+              token_ttl             = "600s"
+              token_query_parameter = "hdntl"
+              copied_parameters     = ["URLPrefix"]
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
 }
