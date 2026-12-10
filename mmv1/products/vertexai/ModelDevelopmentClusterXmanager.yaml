@@ -25,14 +25,13 @@ description: |-
   experiment data, and then enables a new instance with new endpoints. Set
   `deletion_policy` to `PREVENT` to block that.
 
-  Deleting the cluster doesn't disable XManager, and replacing the cluster
-  doesn't change any argument on this resource. So the examples use
-  `replace_triggered_by` on the cluster's `id`, which disables XManager before
-  the old cluster is deleted and enables it again on the new one.
+  Disable XManager before deleting the cluster. Replacing the cluster doesn't
+  change any argument on this resource, so the examples use
+  `replace_triggered_by` on the cluster's `id` to disable XManager before the
+  old cluster is deleted and enable it again on the new one.
 references:
   guides:
-    Official Documentation: https://cloud.google.com/vertex-ai/docs
-  api: https://cloud.google.com/vertex-ai/docs/reference/rest/v1beta1/projects.locations.modelDevelopmentClusters
+    'Introduction to machine learning on Gemini platform': https://docs.cloud.google.com/gemini-enterprise-agent-platform/machine-learning
 docs:
   note: |-
     The API doesn't return `network`, `subnetwork`, or `xprof_config`, so
@@ -46,10 +45,13 @@ self_link: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{
 create_url: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}:enableXmanager
 delete_url: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}:disableXmanager
 delete_verb: POST
+# Handwritten sweeper in third_party/terraform/services/vertexai/resource_vertex_ai_model_development_cluster_xmanager_sweeper.go.tmpl.
+exclude_sweeper: true
 import_format:
   - projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}
 timeouts:
   insert_minutes: 120
+  update_minutes: 20
   delete_minutes: 120
 async:
   operation:
@@ -61,6 +63,7 @@ taint_resource_on_failed_create: true
 custom_code:
   encoder: templates/terraform/encoders/vertex_ai_model_development_cluster_xmanager.go.tmpl
   decoder: templates/terraform/decoders/vertex_ai_model_development_cluster_xmanager.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/vertex_ai_model_development_cluster_xmanager.go.tmpl
 samples:
   - name: vertex_ai_model_development_cluster_xmanager_basic
     primary_resource_id: default
