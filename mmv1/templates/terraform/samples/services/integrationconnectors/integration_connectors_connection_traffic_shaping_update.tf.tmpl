@@ -1,0 +1,53 @@
+data "google_project" "test_project" {
+}
+
+resource "google_secret_manager_secret" "secret-basic" {
+  secret_id = "{{index $.ResourceIdVars "secret_id"}}"
+  replication {
+    user_managed {
+      replicas {
+        location = "us-central1"
+      }
+    }
+  }
+}
+
+resource "google_secret_manager_secret_version" "secret-version-basic" {
+  secret      = google_secret_manager_secret.secret-basic.id
+  secret_data = "dummypassword"
+}
+
+resource "google_secret_manager_secret_iam_member" "secret_iam" {
+  secret_id  = google_secret_manager_secret.secret-basic.id
+  role       = "roles/secretmanager.admin"
+  member     = "serviceAccount:${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  depends_on = [google_secret_manager_secret_version.secret-version-basic]
+}
+
+resource "google_integration_connectors_connection" "{{$.PrimaryResourceId}}" {
+  name              = "{{index $.ResourceIdVars "connection_name"}}"
+  description       = "tf updated description"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/xero/connectors/xero/versions/1"
+  config_variable {
+    key          = "schema"
+    string_value = "ACCOUNTING"
+  }
+  auth_config {
+    auth_type = "OAUTH2_CLIENT_CREDENTIALS"
+    oauth2_client_credentials {
+      client_id = "testclientid"
+      client_secret {
+        secret_version = google_secret_manager_secret_version.secret-version-basic.name
+      }
+    }
+  }
+  async_operations_enabled = true
+  auth_override_enabled    = false
+  traffic_shaping_configs {
+    quota_limit = "200"
+    duration    = "20s"
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
