@@ -34,7 +34,7 @@ func BootstrapIntegrationsVersion(t *testing.T, locationID string) BootstrapVers
 
 	projectID := envvar.GetTestProjectFromEnv()
 	sum := sha256.Sum256([]byte(t.Name()))
-	integrationName := fmt.Sprintf("tf-test-tc-%x", sum[:4])
+	integrationName := fmt.Sprintf("tf-bootstrap-tc-%x", sum[:4])
 
 	config := transport_tpg.BootstrapConfig(t)
 	if config == nil {

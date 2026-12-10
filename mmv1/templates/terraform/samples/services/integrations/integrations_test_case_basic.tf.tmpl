@@ -1,5 +1,5 @@
 resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
-  location     = "{{index $.Vars "location"}}"
+  location     = "us-east4"
   integration  = "{{index $.Vars "integration"}}"
   version      = "{{index $.Vars "version"}}"
   display_name = "{{index $.ResourceIdVars "test_case_name"}}"

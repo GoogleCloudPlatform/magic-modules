@@ -13,8 +13,6 @@
 
 ---
 name: TestCase
-api_variant_patterns:
-  - projects/{project}/locations/{location}/integrations/{integration}/versions/{version}/testCases/{test_case}
 description: |
   The TestCase resource used to manage functional test cases for an Application Integration version.
 references:
@@ -32,17 +30,17 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+custom_code:
+  pre_update: templates/terraform/pre_update/integrations_test_case.go.tmpl
 samples:
   - name: integrations_test_case_basic
     primary_resource_id: example
     resource_id_vars:
       test_case_name: example-case
     vars:
-      location: us-east4
       integration: my-integration
       version: my-version
     test_vars_overrides:
-      location: BootstrapIntegrationsVersion(t, "us-east4").Region
       integration: BootstrapIntegrationsVersion(t, "us-east4").Integration
       version: BootstrapIntegrationsVersion(t, "us-east4").Version
     steps:
@@ -54,11 +52,9 @@ samples:
     resource_id_vars:
       test_case_name: example-case-core
     vars:
-      location: us-east4
       integration: my-integration
       version: my-version
     test_vars_overrides:
-      location: BootstrapIntegrationsVersion(t, "us-east4").Region
       integration: BootstrapIntegrationsVersion(t, "us-east4").Integration
       version: BootstrapIntegrationsVersion(t, "us-east4").Version
     steps:
@@ -66,19 +62,16 @@ samples:
         vars:
           display_name_suffix: -v1
           description: Initial test case description
-          trigger_id: api_trigger/trigger1
           database_persistence_policy: DATABASE_PERSISTENCE_DISABLED
       - name: integrations_test_case_core
         vars:
           display_name_suffix: -v2
           description: Updated test case description
-          trigger_id: api_trigger/trigger2
           database_persistence_policy: DATABASE_PERSISTENCE_ASYNC
       - name: integrations_test_case_core
         vars:
           display_name_suffix: -v2
           description: null
-          trigger_id: api_trigger/trigger2
           database_persistence_policy: null
 parameters:
   - name: location
@@ -129,6 +122,7 @@ properties:
     description: |
       This defines the trigger ID in the workflow which is considered to be executed as the starting point of the test case.
     required: true
+    immutable: true
   - name: databasePersistencePolicy
     type: Enum
     description: |

@@ -1,9 +1,9 @@
 resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
-  location                    = "{{index $.Vars "location"}}"
+  location                    = "us-east4"
   integration                 = "{{index $.Vars "integration"}}"
   version                     = "{{index $.Vars "version"}}"
   display_name                = "{{index $.ResourceIdVars "test_case_name"}}{{index $.Vars "display_name_suffix"}}"
   description                 = "{{index $.Vars "description"}}"
-  trigger_id                  = "{{index $.Vars "trigger_id"}}"
+  trigger_id                  = "api_trigger/trigger1"
   database_persistence_policy = "{{index $.Vars "database_persistence_policy"}}"
 }
