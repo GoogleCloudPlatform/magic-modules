@@ -287,3 +287,40 @@ func dataConnectorEntityConfigsEqual(oldEntity, newEntity dataConnectorEntityCon
 	}
 	return reflect.DeepEqual(oldEntity.keyPropertyMappings, newEntity.keyPropertyMappings)
 }
+
+// isDataConnectorImportRead reports whether Read is running immediately after
+// ImportState rather than during Create, Update, or Refresh of an already-managed
+// resource. It inspects RawConfig and RawState instead of collection_display_name
+// so it remains accurate even if collection_display_name is populated on import.
+func isDataConnectorImportRead(d *schema.ResourceData) bool {
+	// ApplyResourceChange (Create and Update) populates RawConfig with the HCL
+	// configuration before calling Create/Update and any trailing Read.
+	if rawCfg := d.GetRawConfig(); !rawCfg.IsNull() {
+		return false
+	}
+
+	// ReadResource populates RawState with the immutable prior state before
+	// flattening runs any d.Set calls. On Refresh/Plan of an existing resource,
+	// required attribute data_source is already set in RawState; immediately after
+	// ImportState, only id and import-URL parameters (project, location,
+	// collection_id) are populated, so data_source is null.
+	rawState := d.GetRawState()
+	if !rawState.IsNull() {
+		rawState, _ = rawState.UnmarkDeep()
+		if !rawState.IsKnown() {
+			return false
+		}
+		if rawState.Type().IsObjectType() && rawState.Type().HasAttribute("data_source") {
+			ds := rawState.GetAttr("data_source")
+			if ds.IsNull() {
+				return true
+			}
+			return ds.IsKnown() && ds.Type() == cty.String && ds.AsString() == ""
+		}
+		return false
+	}
+
+	// Direct unit tests that construct ResourceData via Resource.Data(nil) have
+	// neither RawConfig nor RawState; treat them as an import read.
+	return true
+}
