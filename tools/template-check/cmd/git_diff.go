@@ -38,7 +38,7 @@ func (f *gitFlags) resolve() (repoDir, baseRef string, err error) {
 		baseRef = resolveDefaultBaseRef(repoDir)
 	}
 
-	return repoDir, baseRef, nil
+	return repoDir, mergeBase(repoDir, baseRef), nil
 }
 
 type diffFlags struct {
@@ -132,6 +132,19 @@ func resolveDefaultBaseRef(repoDir string) string {
 		}
 	}
 	return "HEAD~1"
+}
+
+func mergeBase(repoDir, baseRef string) string {
+	cmd := exec.Command("git", "merge-base", "HEAD", baseRef)
+	cmd.Dir = repoDir
+	out, err := cmd.Output()
+	if err != nil {
+		return baseRef
+	}
+	if sha := strings.TrimSpace(string(out)); sha != "" {
+		return sha
+	}
+	return baseRef
 }
 
 func runGitDiff(repoDir, baseRef string, contextLines int, pathspecs []string) ([]byte, error) {

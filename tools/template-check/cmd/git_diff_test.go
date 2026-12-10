@@ -215,3 +215,75 @@ func TestGitFlagsLoadChangedFiles(t *testing.T) {
 		t.Errorf("loadChangedFiles(includeUntracked) mismatch (-want +got):\n%s", diff)
 	}
 }
+
+func TestGitFlagsResolve_MergeBaseOnDivergedBranch(t *testing.T) {
+	repo, runGit, write := initTestGitRepo(t)
+	gitOutput := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repo
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("git %v failed: %v", args, err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+
+	write("mmv1/products/foo/Bar.yaml", "name: Bar\nproperties:\n  - name: mode\n    enum_values:\n      - 'OLD_UNSPECIFIED'\n      - 'ACTIVE'\n")
+	write("mmv1/products/foo/Other.yaml", "name: Other\n")
+	write("mmv1/third_party/terraform/services/compute/legacy.go", "package compute\nimport \"google.golang.org/api/compute/v1\"\n")
+	runGit("add", ".")
+	runGit("commit", "-m", "base")
+	baseSHA := gitOutput("rev-parse", "HEAD")
+
+	// Branch off base and make an unrelated change.
+	runGit("checkout", "-b", "feature")
+	write("mmv1/products/foo/Other.yaml", "name: Other\ndescription: updated\n")
+	runGit("add", "mmv1/products/foo/Other.yaml")
+	runGit("commit", "-m", "feature change")
+
+	// Advance main by removing both OLD_UNSPECIFIED and the legacy Apiary import.
+	runGit("checkout", "main")
+	write("mmv1/products/foo/Bar.yaml", "name: Bar\nproperties:\n  - name: mode\n    enum_values:\n      - 'ACTIVE'\n")
+	write("mmv1/third_party/terraform/services/compute/legacy.go", "package compute\n")
+	runGit("add", ".")
+	runGit("commit", "-m", "main cleanup")
+	mainSHA := gitOutput("rev-parse", "HEAD")
+	if mainSHA == baseSHA {
+		t.Fatalf("expected main to advance past baseSHA")
+	}
+
+	// Switch back to feature (diverged from main).
+	runGit("checkout", "feature")
+
+	flags := gitFlags{repoDir: repo, baseRef: "main"}
+	_, resolvedBase, err := flags.resolve()
+	if err != nil {
+		t.Fatalf("resolve error: %v", err)
+	}
+	if resolvedBase != baseSHA {
+		t.Fatalf("resolvedBase = %q, want merge-base %q (main tip is %q)", resolvedBase, baseSHA, mainSHA)
+	}
+
+	changed, err := flags.loadChangedFiles([]string{"mmv1/products/*.yaml"})
+	if err != nil {
+		t.Fatalf("loadChangedFiles error: %v", err)
+	}
+	if len(changed) != 1 || changed[0].Path != "mmv1/products/foo/Other.yaml" {
+		t.Fatalf("loadChangedFiles = %+v, want only mmv1/products/foo/Other.yaml", changed)
+	}
+
+	dFlags := diffFlags{gitFlags: flags}
+	r, closeFn, err := dFlags.open(0, checkedPathspecs)
+	if err != nil {
+		t.Fatalf("diffFlags.open error: %v", err)
+	}
+	matches, err := CheckLegacyApiaryDiff(r)
+	closeFn()
+	if err != nil {
+		t.Fatalf("CheckLegacyApiaryDiff error: %v", err)
+	}
+	if len(matches) != 0 {
+		t.Fatalf("expected 0 legacy apiary matches on diverged branch, got %+v", matches)
+	}
+}

@@ -97,3 +97,42 @@ func TestMmv1Lint_EndToEnd(t *testing.T) {
 		}
 	}
 }
+
+func TestMmv1Lint_DivergedMainRemovalNotFlagged(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	repo, runGit, write := initTestGitRepo(t)
+
+	write("mmv1/products/foo/Bar.yaml", "name: Bar\nproperties:\n  - name: mode\n    enum_values:\n      - 'OLD_UNSPECIFIED'\n      - 'ACTIVE'\n")
+	write("mmv1/products/foo/Other.yaml", "name: Other\n")
+	runGit("add", ".")
+	runGit("commit", "-m", "base")
+
+	runGit("checkout", "-b", "feature")
+	write("mmv1/products/foo/Other.yaml", "name: Other\ndescription: updated\n")
+	runGit("add", "mmv1/products/foo/Other.yaml")
+	runGit("commit", "-m", "feature change")
+
+	runGit("checkout", "main")
+	write("mmv1/products/foo/Bar.yaml", "name: Bar\nproperties:\n  - name: mode\n    enum_values:\n      - 'ACTIVE'\n")
+	runGit("add", "mmv1/products/foo/Bar.yaml")
+	runGit("commit", "-m", "remove unspecified enum on main")
+
+	runGit("checkout", "feature")
+
+	var stdout, stderr bytes.Buffer
+	opts := &mmv1LintOptions{
+		stdout: &stdout,
+		stderr: &stderr,
+		git: gitFlags{
+			repoDir: repo,
+			baseRef: "main",
+		},
+	}
+
+	if err := opts.run(); err != nil {
+		t.Fatalf("expected no lint violations on diverged branch, got %v\nstderr:\n%s", err, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Errorf("expected empty stderr, got:\n%s", stderr.String())
+	}
+}
