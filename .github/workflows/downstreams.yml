@@ -1,7 +1,6 @@
 name: downstreams
-permissions:
-  contents: read
 
+permissions: {}
 
 on:
   push:
@@ -11,48 +10,57 @@ on:
   merge_group:
     types: [checks_requested]
   pull_request:
+  delete:
 
 # Pushes share one group per branch and are never cancelled mid-run: when several
 # merges land at once, the running build finishes and only the newest pending
 # push run is kept. Every commit on main was already tested by its merge_group run.
+# Merge-group entries share a group keyed on their ephemeral gh-readonly-queue/*
+# ref so a delete event for that branch cancels superseded runs immediately on
+# the control plane without allocating runners, while unrelated delete events
+# land in unique no-op groups.
 concurrency:
-  group: ${{ github.event_name == 'merge_group' && format('merge-group-{0}', github.event.merge_group.head_sha) || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('downstreams-push-{0}', github.ref) }}
+  group: >-
+    ${{
+      github.event_name == 'merge_group' && format('downstreams-merge-group-{0}', github.event.merge_group.head_ref) ||
+      github.event_name == 'delete' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'gh-readonly-queue/') && format('downstreams-merge-group-refs/heads/{0}', github.event.ref) ||
+      github.event_name == 'delete' && format('downstreams-delete-noop-{0}', github.run_id) ||
+      github.event_name == 'pull_request' && format('downstreams-pr-{0}', github.event.pull_request.number) ||
+      format('downstreams-push-{0}', github.ref)
+    }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
-
   terraform-provider-google:
-    uses: ./.github/workflows/build-downstream.yml
+    name: terraform-provider-google
+    if: ${{ github.event_name != 'delete' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/unit-test-tpg.yml
     with:
       repo: 'terraform-provider-google'
+
   terraform-provider-google-beta:
-    uses: ./.github/workflows/build-downstream.yml
+    name: terraform-provider-google-beta
+    if: ${{ github.event_name != 'delete' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/unit-test-tpg.yml
     with:
       repo: 'terraform-provider-google-beta'
+
   terraform-google-conversion:
-    uses: ./.github/workflows/build-downstream.yml
-    with:
-      repo: 'terraform-google-conversion'
+    name: terraform-google-conversion
+    if: ${{ github.event_name != 'delete' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/unit-test-tgc.yml
+
   docs-examples:
+    name: docs-examples
+    if: ${{ github.event_name != 'delete' }}
+    permissions:
+      contents: read
     uses: ./.github/workflows/build-downstream.yml
     with:
       repo: 'docs-examples'
-
-  unit-test-terraform-provider-google:
-    name: terraform-provider-google
-    needs: terraform-provider-google
-    uses: ./.github/workflows/unit-test-tpg.yml
-    with:
-      repo: 'terraform-provider-google'
-
-  unit-test-terraform-provider-googele-beta:
-    name: terraform-provider-google-beta
-    needs: terraform-provider-google-beta
-    uses: ./.github/workflows/unit-test-tpg.yml
-    with:
-      repo: 'terraform-provider-google-beta'
-
-  unit-test-terraform-google-conversion:
-    name: terraform-google-conversion
-    needs: [terraform-google-conversion, terraform-provider-google-beta]
-    uses: ./.github/workflows/unit-test-tgc.yml

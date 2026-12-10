@@ -1,8 +1,6 @@
 name: unit-test-tpg
 
-permissions:
-  contents: read
-
+permissions: {}
 
 on:
   workflow_call:
@@ -16,19 +14,31 @@ jobs:
   compile-and-unit-tests:
     name: unit-test-${{ inputs.repo }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       RUNNER_IMAGE: ubuntu-24.04
     steps:
-      - name: Download built artifacts
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: artifact-${{ inputs.repo }}
-          path: artifacts
-
-      - name: Unzip the artifacts and delete the zip
+      - name: Validate repo input
+        env:
+          INPUTS_REPO: ${{ inputs.repo }}
         run: |
-          unzip -q artifacts/output.zip -d ./
-          rm artifacts/output.zip
+          set -euo pipefail
+          case "${INPUTS_REPO}" in
+            terraform-provider-google|terraform-provider-google-beta)
+              ;;
+            *)
+              echo "Unsupported repo for unit-test-tpg: ${INPUTS_REPO}" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Checkout Repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Go
         id: setup-go
@@ -43,12 +53,15 @@ jobs:
           terraform_version: '1.14.3'
           terraform_wrapper: false
 
+      # Restore/save Go caches before generate-downstream so ~/go/pkg/mod and
+      # ~/.cache/go-build are empty when tar extracts (avoiding read-only module
+      # overwrite failures) and make provider reuses cached mmv1 dependencies.
       - name: Restore Go module cache
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         if: github.event_name != 'push'
         with:
           path: ~/go/pkg/mod
-          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--mod-${{ hashFiles('go.mod', 'go.sum') }}
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--mod-${{ hashFiles('mmv1/go.sum', 'mmv1/third_party/terraform/go.mod', 'mmv1/third_party/terraform/go.sum') }}
           restore-keys: |
             ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--mod-
 
@@ -57,16 +70,16 @@ jobs:
         if: github.event_name == 'push'
         with:
           path: ~/go/pkg/mod
-          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--mod-${{ hashFiles('go.mod', 'go.sum') }}
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--mod-${{ hashFiles('mmv1/go.sum', 'mmv1/third_party/terraform/go.mod', 'mmv1/third_party/terraform/go.sum') }}
 
       - name: Restore Go build cache
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         if: github.event_name != 'push'
         with:
           path: ~/.cache/go-build
-          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--build-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--build-${{ hashFiles('mmv1/go.sum', 'mmv1/third_party/terraform/go.mod', 'mmv1/third_party/terraform/go.sum') }}-${{ github.sha }}
           restore-keys: |
-            ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--build-${{ hashFiles('go.mod', 'go.sum') }}-
+            ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--build-${{ hashFiles('mmv1/go.sum', 'mmv1/third_party/terraform/go.mod', 'mmv1/third_party/terraform/go.sum') }}-
             ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--build-
 
       # Intentionally omit restore-keys on push so each commit builds into a
@@ -77,24 +90,33 @@ jobs:
         if: github.event_name == 'push'
         with:
           path: ~/.cache/go-build
-          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--build-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ inputs.repo }}--build-${{ hashFiles('mmv1/go.sum', 'mmv1/third_party/terraform/go.mod', 'mmv1/third_party/terraform/go.sum') }}-${{ github.sha }}
+
+      - name: Generate ${{ inputs.repo }}
+        id: generate
+        uses: ./.github/actions/generate-downstream
+        with:
+          repo: '${{ inputs.repo }}'
 
       - name: Get dependencies
+        working-directory: ${{ steps.generate.outputs.output_path }}
         run: |
           go mod download
-
 
       # `make testnolint` compiles all provider and unit test packages into the
       # Go build cache without linking an unused root binary via `go build`, so
       # `make lint` (`fmtcheck` + `go vet ./...`) can reuse the cached artifacts.
       - name: Run Unit Tests
+        working-directory: ${{ steps.generate.outputs.output_path }}
         run: |
           make testnolint
 
       - name: Full Build & Lint Check
+        working-directory: ${{ steps.generate.outputs.output_path }}
         run: |
           make lint
 
       - name: Documentation Check
+        working-directory: ${{ steps.generate.outputs.output_path }}
         run: |
           make docscheck
