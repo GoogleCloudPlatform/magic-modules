@@ -74,7 +74,7 @@ var (
 )
 
 {{ range $s := $.Res.TestSamples }}
-func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *testing.T) {
+func {{ if $s.SequentialTestGroup }}{{ $s.SequentialTestFuncName $.Res.ProductMetadata.Name $.Res.Name }}{{ else }}TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}{{ end }}(t *testing.T) {
 	{{- if $s.SkipTest }}
 	t.Skip("{{$s.SkipTest}}")
 	{{- end }}
@@ -86,7 +86,9 @@ func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *tes
 	{{- if $s.SkipVcr }}
 	acctest.SkipIfVcr(t)
 	{{- end }}
+	{{- if not $s.SequentialTestGroup }}
 	t.Parallel()
+	{{- end }}
 
 	{{- if $s.BootstrapIam }}
 	resourcemanager.BootstrapIamMembers(t, []resourcemanager.IamMember{
@@ -98,7 +100,8 @@ func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *tes
 	{{- end}}
 	})
 	{{- end }}
-
+{{- if or (not $s.SequentialTestGroup) $s.SkipTest $s.SkipFunc $s.SkipVcr $s.BootstrapIam }}
+{{ end }}
 	randomSuffix := acctest.RandString(t, 10)
 
 	{{- range $i, $st := $s.TestSteps }}

@@ -388,3 +388,19 @@ type TestInput struct {
 	CHRONICLE_ID         string
 	VMWAREENGINE_PROJECT string
 }
+
+type SequentialTestInput struct {
+	PackageName string
+	ImportPath  string
+	Groups      []SequentialTestGroup
+}
+
+type SequentialTestGroup struct {
+	TestFuncName string
+	Members      []SequentialTestMember
+}
+
+type SequentialTestMember struct {
+	SubtestName  string
+	TestFuncName string
+}

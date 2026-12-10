@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -482,26 +483,54 @@ func (l *Loader) AddExtraFields() error {
 	return nil
 }
 
-func (l *Loader) Validate() {
+func (l *Loader) validateErrors(colorize bool) []error {
 	if l.Products == nil {
-		log.Fatalln("products have not been loaded into memory")
+		return []error{errors.New("products have not been loaded into memory")}
+	}
+
+	prefixErr := func(source string, e error) error {
+		if colorize {
+			return fmt.Errorf("%s%s%s: %w", utils.ColorRed, source, utils.ColorReset, e)
+		}
+		return fmt.Errorf("%s: %w", source, e)
 	}
 
 	var allErrs []error
-	for _, product := range l.Products {
+	for _, pk := range slices.Sorted(maps.Keys(l.Products)) {
+		product := l.Products[pk]
+		// Validate sequential_test_group across all YAML-active resources before
+		// ExcludeIfNotInVersion mutates obj.Exclude for the target version.
+		if es := product.ValidateSequentialTestGroups(); len(es) > 0 {
+			source := product.PackagePath
+			if source == "" {
+				source = product.Name
+			}
+			allErrs = append(allErrs, utils.TransformErrs(func(e error) error {
+				return prefixErr(source, e)
+			}, es)...)
+		}
+
 		ver := product.VersionObjOrClosest(l.version)
 		for _, resource := range product.Objects {
 			resource.ExcludeIfNotInVersion(ver)
-			es := resource.Validate()
-			if len(es) > 0 {
-				es = utils.TransformErrs(func(e error) error {
-					return fmt.Errorf("%s%s%s: %w", utils.ColorRed, resource.SourceYamlFile, utils.ColorReset, e)
-				}, es)
-				allErrs = append(allErrs, es...)
+			if es := resource.Validate(); len(es) > 0 {
+				allErrs = append(allErrs, utils.TransformErrs(func(e error) error {
+					return prefixErr(resource.SourceYamlFile, e)
+				}, es)...)
 			}
 		}
 	}
-	if len(allErrs) > 0 {
+	return allErrs
+}
+
+// ValidateErrors runs product-level and resource-level validations across all
+// loaded products in deterministic order and returns every error found.
+func (l *Loader) ValidateErrors() []error {
+	return l.validateErrors(false)
+}
+
+func (l *Loader) Validate() {
+	if allErrs := l.validateErrors(true); len(allErrs) > 0 {
 		log.Fatalf("%v", errors.Join(allErrs...))
 	}
 }
