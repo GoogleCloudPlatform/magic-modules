@@ -1,0 +1,24 @@
+if v, ok := d.GetOk("encryption_config"); ok {
+	if l := v.([]interface{}); len(l) > 0 && l[0] != nil {
+		ec := l[0].(map[string]interface{})
+		params := make(map[string]string)
+		if et, ok := ec["encryption_type"].(string); ok && et != "" {
+			params["encryptionConfig.encryptionType"] = et
+		}
+		if k, ok := ec["kms_key_name"].(string); ok && k != "" {
+			params["encryptionConfig.kmsKeyName"] = k
+		}
+		if len(params) > 0 {
+			url, err = transport_tpg.AddQueryParams(url, params)
+			if err != nil {
+				return err
+			}
+		}
+		if ks, ok := ec["kms_key_names"].([]interface{}); ok && len(ks) > 0 {
+			url, err = transport_tpg.AddArrayQueryParams(url, "encryptionConfig.kmsKeyNames", ks)
+			if err != nil {
+				return err
+			}
+		}
+	}
+}
