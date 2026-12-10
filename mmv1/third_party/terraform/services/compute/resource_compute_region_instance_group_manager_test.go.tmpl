@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/tags"
@@ -592,6 +593,60 @@ func TestAccRegionInstanceGroupManager_instanceFlexibilityPolicyAdditionalOverri
       },
     },
   })
+}
+
+func TestAccRegionInstanceGroupManager_instanceFlexibilityPolicyDiskFields(t *testing.T) {
+	t.Parallel()
+
+	randomSuffix := acctest.RandString(t, 10)
+	context := map[string]interface{}{
+		"random_suffix": randomSuffix,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckRegionInstanceGroupManagerDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccRegionInstanceGroupManager_instanceFlexibilityPolicyDiskFieldsCreate(context),
+			},
+			{
+				ResourceName:            "google_compute_region_instance_group_manager.igm-flex-disks",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"status"},
+			},
+			{
+				Config: testAccRegionInstanceGroupManager_instanceFlexibilityPolicyDiskFieldsUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_compute_region_instance_group_manager.igm-flex-disks", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_compute_region_instance_group_manager.igm-flex-disks",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"status"},
+			},
+			{
+				Config: testAccRegionInstanceGroupManager_instanceFlexibilityPolicyDiskFieldsUnset(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_compute_region_instance_group_manager.igm-flex-disks", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_compute_region_instance_group_manager.igm-flex-disks",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"status"},
+			},
+		},
+	})
 }
 
 func TestAccRegionInstanceGroupManager_APISideListRecordering(t *testing.T) {
@@ -2638,6 +2693,261 @@ resource "google_compute_region_instance_group_manager" "igm-basic" {
       name = "instance_selection_name_2_version_2"
       machine_types = ["n1-standard-2", "n1-standard-4"]
       rank = 2
+    }
+  }
+}
+`, context)
+}
+
+func testAccRegionInstanceGroupManager_instanceFlexibilityPolicyDiskFieldsCreate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_project" "project" {}
+
+data "google_compute_image" "my_image" {
+  family  = "debian-12"
+  project = "debian-cloud"
+}
+
+resource "google_compute_disk" "igm-flex-src-disk" {
+  name = "tf-test-rigm-flex-src-%{random_suffix}"
+  size = 10
+  type = "pd-balanced"
+  zone = "us-central1-a"
+}
+
+resource "google_compute_instance_template" "igm-flex-disks" {
+  name         = "tf-test-rigm-flex-disks-%{random_suffix}"
+  machine_type = "e2-medium"
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+    auto_delete  = true
+    boot         = true
+    device_name  = "boot-disk"
+  }
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_compute_region_instance_group_manager" "igm-flex-disks" {
+  description        = "Terraform test instance group manager flex disk fields"
+  name               = "tf-test-rigm-flex-disks-%{random_suffix}"
+  base_instance_name = "tf-test-igm-flex"
+  region             = "us-central1"
+  target_size        = 0
+
+  version {
+    instance_template = google_compute_instance_template.igm-flex-disks.self_link
+    name              = "primary"
+  }
+
+  distribution_policy_zones        = ["us-central1-a", "us-central1-b", "us-central1-c"]
+  distribution_policy_target_shape = "BALANCED"
+
+  update_policy {
+    instance_redistribution_type = "NONE"
+    type                         = "OPPORTUNISTIC"
+    minimal_action               = "REPLACE"
+    max_surge_fixed              = 0
+    max_unavailable_fixed        = 6
+  }
+
+  instance_lifecycle_policy {
+    force_update_on_repair = "YES"
+  }
+
+  instance_flexibility_policy {
+    instance_selections {
+      name          = "selection-1"
+      machine_types = ["n2-standard-2"]
+      disks {
+        auto_delete                 = true
+        boot                        = true
+        device_name                 = "boot-disk"
+        source_image                = data.google_compute_image.my_image.self_link
+        architecture                = "X86_64"
+        description                 = "initial disk description"
+        enable_confidential_compute = true
+        force_attach                = true
+        licenses                    = ["projects/vm-options/global/licenses/enable-vmx"]
+        on_update_action            = "RECREATE_DISK"
+        replica_zones               = [
+          "projects/${data.google_project.project.project_id}/zones/us-central1-a",
+          "projects/${data.google_project.project.project_id}/zones/us-central1-b",
+        ]
+        storage_pool = "projects/${data.google_project.project.project_id}/zones/us-central1-a/storagePools/tf-test-pool-1-%{random_suffix}"
+      }
+      disks {
+        auto_delete       = false
+        boot              = false
+        device_name       = "data-disk"
+        source            = google_compute_disk.igm-flex-src-disk.name
+        guest_os_features = ["VIRTIO_SCSI_MULTIQUEUE"]
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccRegionInstanceGroupManager_instanceFlexibilityPolicyDiskFieldsUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_project" "project" {}
+
+data "google_compute_image" "my_image" {
+  family  = "debian-12"
+  project = "debian-cloud"
+}
+
+resource "google_compute_disk" "igm-flex-src-disk" {
+  name = "tf-test-rigm-flex-src-%{random_suffix}"
+  size = 10
+  type = "pd-balanced"
+  zone = "us-central1-a"
+}
+
+resource "google_compute_instance_template" "igm-flex-disks" {
+  name         = "tf-test-rigm-flex-disks-%{random_suffix}"
+  machine_type = "e2-medium"
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+    auto_delete  = true
+    boot         = true
+    device_name  = "boot-disk"
+  }
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_compute_region_instance_group_manager" "igm-flex-disks" {
+  description        = "Terraform test instance group manager flex disk fields"
+  name               = "tf-test-rigm-flex-disks-%{random_suffix}"
+  base_instance_name = "tf-test-igm-flex"
+  region             = "us-central1"
+  target_size        = 0
+
+  version {
+    instance_template = google_compute_instance_template.igm-flex-disks.self_link
+    name              = "primary"
+  }
+
+  distribution_policy_zones        = ["us-central1-a", "us-central1-b", "us-central1-c"]
+  distribution_policy_target_shape = "BALANCED"
+
+  update_policy {
+    instance_redistribution_type = "NONE"
+    type                         = "OPPORTUNISTIC"
+    minimal_action               = "REPLACE"
+    max_surge_fixed              = 0
+    max_unavailable_fixed        = 6
+  }
+
+  instance_lifecycle_policy {
+    force_update_on_repair = "YES"
+  }
+
+  instance_flexibility_policy {
+    instance_selections {
+      name          = "selection-1"
+      machine_types = ["n2-standard-2"]
+      disks {
+        auto_delete                 = true
+        boot                        = true
+        device_name                 = "boot-disk"
+        source_image                = data.google_compute_image.my_image.self_link
+        architecture                = "X86_64"
+        description                 = "updated disk description"
+        enable_confidential_compute = false
+        force_attach                = false
+        licenses                    = ["projects/debian-cloud/global/licenses/debian-12-bookworm"]
+        on_update_action            = "RECREATE_DISK_IF_SOURCE_CHANGED"
+        replica_zones               = [
+          "projects/${data.google_project.project.project_id}/zones/us-central1-a",
+          "projects/${data.google_project.project.project_id}/zones/us-central1-c",
+        ]
+        storage_pool = "projects/${data.google_project.project.project_id}/zones/us-central1-a/storagePools/tf-test-pool-2-%{random_suffix}"
+      }
+      disks {
+        auto_delete       = false
+        boot              = false
+        device_name       = "data-disk"
+        source            = google_compute_disk.igm-flex-src-disk.name
+        guest_os_features = ["GVNIC"]
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccRegionInstanceGroupManager_instanceFlexibilityPolicyDiskFieldsUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_project" "project" {}
+
+data "google_compute_image" "my_image" {
+  family  = "debian-12"
+  project = "debian-cloud"
+}
+
+resource "google_compute_disk" "igm-flex-src-disk" {
+  name = "tf-test-rigm-flex-src-%{random_suffix}"
+  size = 10
+  type = "pd-balanced"
+  zone = "us-central1-a"
+}
+
+resource "google_compute_instance_template" "igm-flex-disks" {
+  name         = "tf-test-rigm-flex-disks-%{random_suffix}"
+  machine_type = "e2-medium"
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+    auto_delete  = true
+    boot         = true
+    device_name  = "boot-disk"
+  }
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_compute_region_instance_group_manager" "igm-flex-disks" {
+  description        = "Terraform test instance group manager flex disk fields"
+  name               = "tf-test-rigm-flex-disks-%{random_suffix}"
+  base_instance_name = "tf-test-igm-flex"
+  region             = "us-central1"
+  target_size        = 0
+
+  version {
+    instance_template = google_compute_instance_template.igm-flex-disks.self_link
+    name              = "primary"
+  }
+
+  distribution_policy_zones        = ["us-central1-a", "us-central1-b", "us-central1-c"]
+  distribution_policy_target_shape = "BALANCED"
+
+  update_policy {
+    instance_redistribution_type = "NONE"
+    type                         = "OPPORTUNISTIC"
+    minimal_action               = "REPLACE"
+    max_surge_fixed              = 0
+    max_unavailable_fixed        = 6
+  }
+
+  instance_lifecycle_policy {
+    force_update_on_repair = "YES"
+  }
+
+  instance_flexibility_policy {
+    instance_selections {
+      name          = "selection-1"
+      machine_types = ["n2-standard-2"]
+      disks {
+        auto_delete  = true
+        boot         = true
+        device_name  = "boot-disk"
+        source_image = data.google_compute_image.my_image.self_link
+      }
     }
   }
 }

@@ -404,6 +404,64 @@ When set to "FORCE", deleting the resource is allowed, and graceful shutdown is 
 														DiffSuppressFunc: tpgresource.CompareResourceNames,
 													},
 												},
+
+												"description": {
+													Type:        schema.TypeString,
+													Optional:    true,
+													Description: `An optional description. Provide this property when creating the disk.`,
+												},
+
+												"enable_confidential_compute": {
+													Type:        schema.TypeBool,
+													Optional:    true,
+													Description: `Whether this disk is using confidential compute mode.`,
+												},
+
+												"force_attach": {
+													Type:        schema.TypeBool,
+													Optional:    true,
+													Description: `Whether to force attach the regional disk even if it's currently attached to another instance. If you try to force attach a zonal disk to an instance, you will receive an error.`,
+												},
+
+												"licenses": {
+													Type:        schema.TypeList,
+													Optional:    true,
+													Description: `A list of publicly visible licenses. Reserved for Google's use.`,
+													Elem: &schema.Schema{
+														Type:             schema.TypeString,
+														DiffSuppressFunc: compareSelfLinkOrResourceNameNonEmpty,
+													},
+												},
+
+												"on_update_action": {
+													Type:         schema.TypeString,
+													Optional:     true,
+													ValidateFunc: validation.StringInSlice([]string{"USE_EXISTING_DISK", "RECREATE_DISK", "RECREATE_DISK_IF_SOURCE_CHANGED"}, false),
+													Description:  `Specifies which action to take on instance update with this disk. Default is to use the existing disk. Possible values are: "USE_EXISTING_DISK", "RECREATE_DISK", "RECREATE_DISK_IF_SOURCE_CHANGED".`,
+												},
+
+												"replica_zones": {
+													Type:        schema.TypeList,
+													Optional:    true,
+													Description: `Required for each regional disk associated with the instance. Specify the URLs of the zones where the disk should be replicated to. You must provide exactly two replica zones, and one zone must be the same as the instance zone.`,
+													Elem: &schema.Schema{
+														Type:             schema.TypeString,
+														DiffSuppressFunc: compareSelfLinkOrResourceNameNonEmpty,
+													},
+												},
+
+												"storage_pool": {
+													Type:             schema.TypeString,
+													Optional:         true,
+													DiffSuppressFunc: compareSelfLinkOrResourceNameNonEmpty,
+													Description:      `The storage pool in which the new disk is created. You can provide this as a partial or full URL to the resource.`,
+												},
+
+												"kind": {
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: `Type of the resource. Always compute#attachedDisk for attached disks.`,
+												},
 											},
 										},
 									},
@@ -1820,7 +1878,10 @@ func expandInstanceSelections(instanceSelections []any) (map[string]interface{},
 func expandInstanceSelectionDisks(disks []any) ([]interface{}, error) {
   attachedDisks := make([]interface{}, 0, len(disks))
   for _, diskRaw := range disks {
-      diskData := diskRaw.(map[string]any)
+      diskData, ok := diskRaw.(map[string]any)
+      if !ok || diskData == nil {
+          continue
+      }
       disk := map[string]interface{}{
           "autoDelete": diskData["auto_delete"].(bool),
       }
@@ -1839,8 +1900,19 @@ func expandInstanceSelectionDisks(disks []any) ([]interface{}, error) {
       if v := diskData["type"].(string); v != "" {
           disk["type"] = v
       }
-      if v := diskData["architecture"].(string); v != "" {
-          disk["architecture"] = v
+      if v, ok := diskData["force_attach"].(bool); ok && v {
+          disk["forceAttach"] = v
+      }
+      if v, ok := diskData["guest_os_features"].([]any); ok && len(v) > 0 {
+          features := make([]interface{}, 0, len(v))
+          for _, feature := range v {
+              if featureStr, ok := feature.(string); ok {
+                  features = append(features, map[string]interface{}{"type": featureStr})
+              }
+          }
+          if len(features) > 0 {
+              disk["guestOsFeatures"] = features
+          }
       }
 
       if v, exists := diskData["disk_size_gb"]; exists && v.(int) != 0 {
@@ -1872,7 +1944,23 @@ func expandInstanceSelectionDisks(disks []any) ([]interface{}, error) {
 
       if v, exists := diskData["source"]; exists && v.(string) != "" {
           disk["source"] = v.(string)
-          conflicts := []string{"disk_size_gb", "disk_name", "disk_type", "provisioned_iops", "provisioned_throughput", "source_image", "source_snapshot", "labels"}
+          conflicts := []string{
+              "disk_size_gb",
+              "disk_name",
+              "disk_type",
+              "provisioned_iops",
+              "provisioned_throughput",
+              "source_image",
+              "source_snapshot",
+              "labels",
+              "architecture",
+              "description",
+              "enable_confidential_compute",
+              "licenses",
+              "on_update_action",
+              "replica_zones",
+              "storage_pool",
+          }
           var foundConflicts []string
           for _, conflict := range conflicts {
               if v, exists := diskData[conflict]; exists && hasFieldSet(v) {
@@ -1898,6 +1986,36 @@ func expandInstanceSelectionDisks(disks []any) ([]interface{}, error) {
 
           if v, exists := diskData["disk_type"]; exists && v.(string) != "" {
               initializeParams["diskType"] = v.(string)
+              hasInitializeParams = true
+          }
+
+          if v, ok := diskData["description"].(string); ok && v != "" {
+              initializeParams["description"] = v
+              hasInitializeParams = true
+          }
+
+          if v, ok := diskData["enable_confidential_compute"].(bool); ok && v {
+              initializeParams["enableConfidentialCompute"] = v
+              hasInitializeParams = true
+          }
+
+          if v, ok := diskData["licenses"].([]any); ok && len(v) > 0 {
+              initializeParams["licenses"] = tpgresource.ConvertStringArr(v)
+              hasInitializeParams = true
+          }
+
+          if v, ok := diskData["on_update_action"].(string); ok && v != "" {
+              initializeParams["onUpdateAction"] = v
+              hasInitializeParams = true
+          }
+
+          if v, ok := diskData["replica_zones"].([]any); ok && len(v) > 0 {
+              initializeParams["replicaZones"] = tpgresource.ConvertStringArr(v)
+              hasInitializeParams = true
+          }
+
+          if v, ok := diskData["storage_pool"].(string); ok && v != "" {
+              initializeParams["storagePool"] = v
               hasInitializeParams = true
           }
 
@@ -1989,17 +2107,9 @@ func expandInstanceSelectionDisks(disks []any) ([]interface{}, error) {
               }
           }
 
-          if v, exists := diskData["architecture"]; exists && v.(string) != "" {
-              initializeParams["architecture"] = v.(string)
+          if v, ok := diskData["architecture"].(string); ok && v != "" {
+              initializeParams["architecture"] = v
               hasInitializeParams = true
-          }
-
-          if v, exists := diskData["guest_os_features"]; exists && len(v.([]any)) > 0 {
-              features := make([]interface{}, 0)
-              for _, feature := range v.([]any) {
-                  features = append(features, map[string]interface{}{"type": feature.(string)})
-              }
-              disk["guestOsFeatures"] = features
           }
 
           if v, exists := diskData["resource_policies"]; exists && len(v.([]any)) > 0 {
@@ -2022,6 +2132,10 @@ func hasFieldSet(d any) bool {
         return val != 0
     case string:
         return val != ""
+    case bool:
+        return val
+    case []any:
+        return len(val) > 0
     case *schema.Set:
         return val.Len() > 0
     default:
@@ -2134,6 +2248,12 @@ func flattenInstanceSelectionDisks(disksRaw interface{}) []map[string]any {
         if v, ok := disk["architecture"].(string); ok && v != "" {
             diskData["architecture"] = v
         }
+        if v, ok := disk["forceAttach"].(bool); ok {
+            diskData["force_attach"] = v
+        }
+        if v, ok := disk["kind"].(string); ok && v != "" {
+            diskData["kind"] = v
+        }
 
         if v := int(getInt(disk["diskSizeGb"])); v != 0 {
             diskData["disk_size_gb"] = v
@@ -2174,6 +2294,24 @@ func flattenInstanceSelectionDisks(disksRaw interface{}) []map[string]any {
             }
             if v, ok := initParams["diskType"].(string); ok && v != "" {
                 diskData["disk_type"] = v
+            }
+            if v, ok := initParams["description"].(string); ok && v != "" {
+                diskData["description"] = v
+            }
+            if v, ok := initParams["enableConfidentialCompute"].(bool); ok {
+                diskData["enable_confidential_compute"] = v
+            }
+            if licensesRaw, ok := initParams["licenses"].([]interface{}); ok && len(licensesRaw) > 0 {
+                diskData["licenses"] = licensesRaw
+            }
+            if v, ok := initParams["onUpdateAction"].(string); ok && v != "" {
+                diskData["on_update_action"] = v
+            }
+            if rzRaw, ok := initParams["replicaZones"].([]interface{}); ok && len(rzRaw) > 0 {
+                diskData["replica_zones"] = rzRaw
+            }
+            if v, ok := initParams["storagePool"].(string); ok && v != "" {
+                diskData["storage_pool"] = v
             }
             if v := int(getInt(initParams["provisionedIops"])); v != 0 {
                 diskData["provisioned_iops"] = v
@@ -2520,6 +2658,17 @@ func resourceRegionInstanceGroupManagerStateImporter(d *schema.ResourceData, met
 	d.SetId(id)
 
 	return []*schema.ResourceData{d}, nil
+}
+
+// compareSelfLinkOrResourceNameNonEmpty delegates to tpgresource.CompareSelfLinkOrResourceName
+// for non-empty values while returning false when either value is empty.
+// Inside a TypeSet (such as instance_selections), suppressing a diff where old == "" && new == ""
+// prevents Terraform SDKv2 from removing the old set element on updates.
+func compareSelfLinkOrResourceNameNonEmpty(k, old, new string, d *schema.ResourceData) bool {
+	if old == "" || new == "" {
+		return false
+	}
+	return tpgresource.CompareSelfLinkOrResourceName(k, old, new, d)
 }
 
 func emptyOrUnsetBlockDiffSuppress(k, old, new string, d *schema.ResourceData) bool {

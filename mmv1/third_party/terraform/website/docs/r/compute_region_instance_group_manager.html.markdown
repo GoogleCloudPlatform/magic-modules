@@ -397,6 +397,14 @@ disks {
 *  `source_image_encryption_key` - (Optional), The customer-supplied encryption key of the source image. Required if the source image is protected by a customer-supplied encryption key. Instance templates do not store customer-supplied encryption keys, so you cannot create disks for instances in a managed instance group if the source images are encrypted with your own keys. Structure is [documented below](#nested_source_image_encryption_key).
 *  `source_snapshot` -  (Optional), The source snapshot to create this disk. When creating a new instance, one of initializeParams.sourceSnapshot, initializeParams.sourceImage, or disks.source is required except for local SSD.
 *  `source_snapshot_encryption_key` - (Optional), The customer-supplied encryption key of the source snapshot. Structure is [documented below](#nested_source_snapshot_encryption_key).
+*  `description` - (Optional), An optional description. Provide this property when creating the disk.
+*  `enable_confidential_compute` - (Optional), Whether this disk is using confidential compute mode.
+*  `force_attach` - (Optional), Whether to force attach the regional disk even if it's currently attached to another instance. If you try to force attach a zonal disk to an instance, you will receive an error.
+*  `licenses` - (Optional), A list of publicly visible licenses. Reserved for Google's use.
+*  `on_update_action` - (Optional), Specifies which action to take on instance update with this disk. Default is to use the existing disk. Possible values are: `USE_EXISTING_DISK`, `RECREATE_DISK`, `RECREATE_DISK_IF_SOURCE_CHANGED`.
+*  `replica_zones` - (Optional), Required for each regional disk associated with the instance. Specify the URLs of the zones where the disk should be replicated to. You must provide exactly two replica zones, and one zone must be the same as the instance zone.
+*  `storage_pool` - (Optional), The storage pool in which the new disk is created. You can provide this as a partial or full URL to the resource.
+*  `kind` - (Output), Type of the resource. Always `compute#attachedDisk` for attached disks.
 - - -
 
 <a name="nested_labels"></a>The `labels` block supports:
