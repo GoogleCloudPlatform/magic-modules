@@ -587,6 +587,10 @@ func flattenSchedulingTgcNext(v interface{}) []map[string]interface{} {
 		schedulingMap["host_error_timeout_seconds"] = int(hets)
 	}
 
+	if sgos, ok := resp["skipGuestOsShutdown"].(bool); ok && sgos {
+		schedulingMap["skip_guest_os_shutdown"] = true
+	}
+
 	if len(schedulingMap) == 0 {
 		return nil
 	}
