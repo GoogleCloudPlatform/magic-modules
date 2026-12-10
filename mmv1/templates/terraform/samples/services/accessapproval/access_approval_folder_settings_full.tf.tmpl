@@ -1,0 +1,23 @@
+resource "google_folder" "my_folder" {
+  display_name        = "{{index $.ResourceIdVars "folder_name"}}"
+  parent              = "organizations/{{index $.TestEnvVars "org_id"}}"
+  deletion_protection = false
+}
+
+# Wait after folder creation to limit eventual consistency errors.
+resource "time_sleep" "wait_120_seconds" {
+  depends_on = [google_folder.my_folder]
+
+  create_duration = "120s"
+}
+
+resource "google_folder_access_approval_settings" "{{$.PrimaryResourceId}}" {
+  folder_id           = google_folder.my_folder.folder_id
+  notification_emails = ["testuser@example.com"]
+
+  enrolled_services {
+    cloud_product = "all"
+  }
+
+  depends_on = [time_sleep.wait_120_seconds]
+}
