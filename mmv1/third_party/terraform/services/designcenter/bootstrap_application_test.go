@@ -17,6 +17,7 @@ const (
 	bootstrapDesignCenterConnectedAppTemplateID   = "tf-bootstrap-connected-app-template"
 	bootstrapDesignCenterConnectedAppConnectionID = "tf-bootstrap-connection"
 	bootstrapDesignCenterSharedAppTemplateID      = "tf-bootstrap-shared-app-template"
+	bootstrapDesignCenterAppCompositeTemplateID   = "tf-bootstrap-app-composite-template"
 	bootstrapDesignCenterServiceAccountUserRole   = "roles/iam.serviceAccountUser"
 	// There is no operation to wait on for an IAM grant, so wait this long
 	// after granting the Design Center service agent a role.
@@ -310,4 +311,55 @@ func bootstrapDesignCenterSharedSourceAppTemplate(t *testing.T) string {
 		waitForDesignCenterBootstrapOperation(t, config, project, bootstrapDesignCenterBaseURL, res)
 		return appTemplate
 	})
+}
+
+// BootstrapDesignCenterCompositeApplicationTemplateRevisionURI ensures a
+// COMPOSITE ApplicationTemplate with a native Component exists inside the
+// bootstrapped Space, commits it, and returns the full revision URI.
+// Applications created from it support component_parameters.application_info.
+func BootstrapDesignCenterCompositeApplicationTemplateRevisionURI(t *testing.T) string {
+	t.Helper()
+
+	project, space := bootstrapDesignCenterSpaceName(t)
+	appTemplate := space + "/applicationTemplates/" + bootstrapDesignCenterAppCompositeTemplateID
+	revision := appTemplate + "/revisions/r-1"
+	return bootstrapDesignCenterOnce(t, revision, revision, func(config *transport_tpg.Config) string {
+		_, err := designCenterBootstrapRequest(config, project, "GET", bootstrapDesignCenterBaseURL+revision, nil)
+		if err == nil {
+			return revision
+		}
+		if !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+			t.Fatalf("Bootstrapping failed. Error getting Design Center composite application template revision %s: %s", revision, err)
+		}
+
+		ensureDesignCenterResource(t, config, project, appTemplate, "applicationTemplateId", false, map[string]interface{}{
+			"displayName":     "Bootstrap Composite Application Template",
+			"description":     "Bootstrapped for Terraform acceptance tests",
+			"compositionType": "COMPOSITE",
+		})
+		ensureDesignCenterResource(t, config, project, appTemplate+"/components/"+bootstrapDesignCenterComponentID, "componentId", false, map[string]interface{}{
+			"displayName":               "Bootstrap Composite Component",
+			"sharedTemplateRevisionUri": bootstrapDesignCenterCloudRunTemplateURI,
+		})
+
+		res, err := designCenterBootstrapRequest(config, project, "POST", bootstrapDesignCenterBaseURL+appTemplate+":commit", map[string]interface{}{})
+		if err != nil {
+			t.Fatalf("Bootstrapping failed. Error committing Design Center composite application template %s: %s", appTemplate, err)
+		}
+		waitForDesignCenterBootstrapOperation(t, config, project, bootstrapDesignCenterBaseURL, res)
+		if name, _ := res["name"].(string); strings.Contains(name, "/revisions/") {
+			return name
+		}
+		return revision
+	})
+}
+
+// BootstrapDesignCenterCompositeComponentURI returns the full URI of the
+// Component inside the bootstrapped COMPOSITE ApplicationTemplate.
+func BootstrapDesignCenterCompositeComponentURI(t *testing.T) string {
+	t.Helper()
+
+	BootstrapDesignCenterCompositeApplicationTemplateRevisionURI(t)
+	_, space := bootstrapDesignCenterSpaceName(t)
+	return space + "/applicationTemplates/" + bootstrapDesignCenterAppCompositeTemplateID + "/components/" + bootstrapDesignCenterComponentID
 }
