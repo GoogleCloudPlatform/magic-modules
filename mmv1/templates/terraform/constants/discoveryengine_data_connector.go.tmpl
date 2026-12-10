@@ -287,6 +287,7 @@ func dataConnectorEntityConfigsEqual(oldEntity, newEntity dataConnectorEntityCon
 	}
 	return reflect.DeepEqual(oldEntity.keyPropertyMappings, newEntity.keyPropertyMappings)
 }
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 
 // isDataConnectorImportRead reports whether Read is running immediately after
 // ImportState rather than during Create, Update, or Refresh of an already-managed
@@ -324,3 +325,4 @@ func isDataConnectorImportRead(d *schema.ResourceData) bool {
 	// neither RawConfig nor RawState; treat them as an import read.
 	return true
 }
+{{- end }}
