@@ -166,6 +166,15 @@ func DataprocWorkflowTemplateJobsSchema() *schema.Resource {
 				Description: "Required. The step id. The id must be unique among all jobs within the template. The step id is used as prefix for job id, as job `goog-dataproc-workflow-step-id` label, and in prerequisiteStepIds field from other steps. The id must contain only letters (a-z, A-Z), numbers (0-9), underscores (_), and hyphens (-). Cannot begin or end with underscore or hyphen. Must consist of between 3 and 50 characters.",
 			},
 
+			"flink_job": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "Job is a Flink job.",
+				MaxItems:    1,
+				Elem:        DataprocWorkflowTemplateJobsFlinkJobSchema(),
+			},
+
 			"hadoop_job": {
 				Type:        schema.TypeList,
 				Optional:    true,
@@ -270,6 +279,80 @@ func DataprocWorkflowTemplateJobsSchema() *schema.Resource {
 				Description: "Job is a Trino job.",
 				MaxItems:    1,
 				Elem:        DataprocWorkflowTemplateJobsTrinoJobSchema(),
+			},
+		},
+	}
+}
+
+func DataprocWorkflowTemplateJobsFlinkJobSchema() *schema.Resource {
+	return &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"args": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "The arguments to pass to the driver. Do not include arguments, such as `--conf`, that can be set as job properties, since a collision may occur that causes an incorrect job submission.",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+
+			"jar_file_uris": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "HCFS URIs of jar files to add to the CLASSPATHs of the Flink driver and tasks.",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+
+			"logging_config": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "The runtime log config for job execution.",
+				MaxItems:    1,
+				Elem:        DataprocWorkflowTemplateJobsFlinkJobLoggingConfigSchema(),
+			},
+
+			"main_class": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "The name of the driver's main class. The jar file that contains the class must be in the default CLASSPATH or specified in `jar_file_uris`.",
+			},
+
+			"main_jar_file_uri": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "The HCFS URI of the jar file that contains the main class.",
+			},
+
+			"properties": {
+				Type:        schema.TypeMap,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "A mapping of property names to values, used to configure Flink. Properties that conflict with values set by the Dataproc API might be overwritten. Can include properties set in `/etc/flink/conf/flink-defaults.conf` and classes in user code.",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+
+			"savepoint_uri": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "HCFS URI of the savepoint, which contains the last saved progress for starting the current job.",
+			},
+		},
+	}
+}
+
+func DataprocWorkflowTemplateJobsFlinkJobLoggingConfigSchema() *schema.Resource {
+	return &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"driver_log_levels": {
+				Type:        schema.TypeMap,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "The per-package log levels for the driver. This may include \"root\" package name to configure rootLogger. Examples: 'com.google = FATAL', 'root = INFO', 'org.apache = DEBUG'.",
+				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
 		},
 	}
@@ -3249,6 +3332,7 @@ func expandDataprocWorkflowTemplateJobs(o interface{}) *WorkflowTemplateJobs {
 	obj := o.(map[string]interface{})
 	return &WorkflowTemplateJobs{
 		StepId:              dcl.String(obj["step_id"].(string)),
+		FlinkJob:            expandDataprocWorkflowTemplateJobsFlinkJob(obj["flink_job"]),
 		HadoopJob:           expandDataprocWorkflowTemplateJobsHadoopJob(obj["hadoop_job"]),
 		HiveJob:             expandDataprocWorkflowTemplateJobsHiveJob(obj["hive_job"]),
 		Labels:              tpgresource.CheckStringMap(obj["labels"]),
@@ -3284,6 +3368,7 @@ func flattenDataprocWorkflowTemplateJobs(obj *WorkflowTemplateJobs) interface{} 
 	}
 	transformed := map[string]interface{}{
 		"step_id":               obj.StepId,
+		"flink_job":             flattenDataprocWorkflowTemplateJobsFlinkJob(obj.FlinkJob),
 		"hadoop_job":            flattenDataprocWorkflowTemplateJobsHadoopJob(obj.HadoopJob),
 		"hive_job":              flattenDataprocWorkflowTemplateJobsHiveJob(obj.HiveJob),
 		"labels":                obj.Labels,
@@ -3300,6 +3385,68 @@ func flattenDataprocWorkflowTemplateJobs(obj *WorkflowTemplateJobs) interface{} 
 
 	return transformed
 
+}
+
+func expandDataprocWorkflowTemplateJobsFlinkJob(o interface{}) *WorkflowTemplateJobsFlinkJob {
+	if o == nil {
+		return EmptyWorkflowTemplateJobsFlinkJob
+	}
+	objArr := o.([]interface{})
+	if len(objArr) == 0 || objArr[0] == nil {
+		return EmptyWorkflowTemplateJobsFlinkJob
+	}
+	obj := objArr[0].(map[string]interface{})
+	return &WorkflowTemplateJobsFlinkJob{
+		Args:           dcl.ExpandStringArray(obj["args"]),
+		JarFileUris:    dcl.ExpandStringArray(obj["jar_file_uris"]),
+		LoggingConfig:  expandDataprocWorkflowTemplateJobsFlinkJobLoggingConfig(obj["logging_config"]),
+		MainClass:      dcl.String(obj["main_class"].(string)),
+		MainJarFileUri: dcl.String(obj["main_jar_file_uri"].(string)),
+		Properties:     tpgresource.CheckStringMap(obj["properties"]),
+		SavepointUri:   dcl.String(obj["savepoint_uri"].(string)),
+	}
+}
+
+func flattenDataprocWorkflowTemplateJobsFlinkJob(obj *WorkflowTemplateJobsFlinkJob) interface{} {
+	if obj == nil || obj.Empty() {
+		return nil
+	}
+	transformed := map[string]interface{}{
+		"args":              obj.Args,
+		"jar_file_uris":     obj.JarFileUris,
+		"logging_config":    flattenDataprocWorkflowTemplateJobsFlinkJobLoggingConfig(obj.LoggingConfig),
+		"main_class":        obj.MainClass,
+		"main_jar_file_uri": obj.MainJarFileUri,
+		"properties":        obj.Properties,
+		"savepoint_uri":     obj.SavepointUri,
+	}
+
+	return []interface{}{transformed}
+}
+
+func expandDataprocWorkflowTemplateJobsFlinkJobLoggingConfig(o interface{}) *WorkflowTemplateJobsFlinkJobLoggingConfig {
+	if o == nil {
+		return EmptyWorkflowTemplateJobsFlinkJobLoggingConfig
+	}
+	objArr := o.([]interface{})
+	if len(objArr) == 0 || objArr[0] == nil {
+		return EmptyWorkflowTemplateJobsFlinkJobLoggingConfig
+	}
+	obj := objArr[0].(map[string]interface{})
+	return &WorkflowTemplateJobsFlinkJobLoggingConfig{
+		DriverLogLevels: tpgresource.CheckStringMap(obj["driver_log_levels"]),
+	}
+}
+
+func flattenDataprocWorkflowTemplateJobsFlinkJobLoggingConfig(obj *WorkflowTemplateJobsFlinkJobLoggingConfig) interface{} {
+	if obj == nil || obj.Empty() {
+		return nil
+	}
+	transformed := map[string]interface{}{
+		"driver_log_levels": obj.DriverLogLevels,
+	}
+
+	return []interface{}{transformed}
 }
 
 func expandDataprocWorkflowTemplateJobsHadoopJob(o interface{}) *WorkflowTemplateJobsHadoopJob {

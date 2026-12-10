@@ -2993,6 +2993,7 @@ type WorkflowTemplateJobs struct {
 	SparkSqlJob         *WorkflowTemplateJobsSparkSqlJob `json:"sparkSqlJob"`
 	PrestoJob           *WorkflowTemplateJobsPrestoJob   `json:"prestoJob"`
 	TrinoJob            *WorkflowTemplateJobsTrinoJob    `json:"trinoJob"`
+	FlinkJob            *WorkflowTemplateJobsFlinkJob    `json:"flinkJob"`
 	Labels              map[string]string                `json:"labels"`
 	Scheduling          *WorkflowTemplateJobsScheduling  `json:"scheduling"`
 	PrerequisiteStepIds []string                         `json:"prerequisiteStepIds"`
@@ -3032,6 +3033,8 @@ func (r *WorkflowTemplateJobs) UnmarshalJSON(data []byte) error {
 		r.PrestoJob = res.PrestoJob
 
 		r.TrinoJob = res.TrinoJob
+
+		r.FlinkJob = res.FlinkJob
 
 		r.Labels = res.Labels
 
@@ -4231,6 +4234,116 @@ func (r *WorkflowTemplateJobsTrinoJobLoggingConfig) String() string {
 }
 
 func (r *WorkflowTemplateJobsTrinoJobLoggingConfig) HashCode() string {
+	// Placeholder for a more complex hash method that handles ordering, etc
+	// Hash resource body for easy comparison later
+	hash := sha256.Sum256([]byte(r.String()))
+	return fmt.Sprintf("%x", hash)
+}
+
+type WorkflowTemplateJobsFlinkJob struct {
+	empty          bool                                       `json:"-"`
+	MainJarFileUri *string                                    `json:"mainJarFileUri"`
+	MainClass      *string                                    `json:"mainClass"`
+	Args           []string                                   `json:"args"`
+	JarFileUris    []string                                   `json:"jarFileUris"`
+	SavepointUri   *string                                    `json:"savepointUri"`
+	Properties     map[string]string                          `json:"properties"`
+	LoggingConfig  *WorkflowTemplateJobsFlinkJobLoggingConfig `json:"loggingConfig"`
+}
+
+type jsonWorkflowTemplateJobsFlinkJob WorkflowTemplateJobsFlinkJob
+
+func (r *WorkflowTemplateJobsFlinkJob) UnmarshalJSON(data []byte) error {
+	var res jsonWorkflowTemplateJobsFlinkJob
+	if err := json.Unmarshal(data, &res); err != nil {
+		return err
+	}
+
+	var m map[string]interface{}
+	json.Unmarshal(data, &m)
+
+	if len(m) == 0 {
+		*r = *EmptyWorkflowTemplateJobsFlinkJob
+	} else {
+
+		r.MainJarFileUri = res.MainJarFileUri
+
+		r.MainClass = res.MainClass
+
+		r.Args = res.Args
+
+		r.JarFileUris = res.JarFileUris
+
+		r.SavepointUri = res.SavepointUri
+
+		r.Properties = res.Properties
+
+		r.LoggingConfig = res.LoggingConfig
+
+	}
+	return nil
+}
+
+// This object is used to assert a desired state where this WorkflowTemplateJobsFlinkJob is
+// empty. Go lacks global const objects, but this object should be treated
+// as one. Modifying this object will have undesirable results.
+var EmptyWorkflowTemplateJobsFlinkJob *WorkflowTemplateJobsFlinkJob = &WorkflowTemplateJobsFlinkJob{empty: true}
+
+func (r *WorkflowTemplateJobsFlinkJob) Empty() bool {
+	return r.empty
+}
+
+func (r *WorkflowTemplateJobsFlinkJob) String() string {
+	return dcl.SprintResource(r)
+}
+
+func (r *WorkflowTemplateJobsFlinkJob) HashCode() string {
+	// Placeholder for a more complex hash method that handles ordering, etc
+	// Hash resource body for easy comparison later
+	hash := sha256.Sum256([]byte(r.String()))
+	return fmt.Sprintf("%x", hash)
+}
+
+type WorkflowTemplateJobsFlinkJobLoggingConfig struct {
+	empty           bool              `json:"-"`
+	DriverLogLevels map[string]string `json:"driverLogLevels"`
+}
+
+type jsonWorkflowTemplateJobsFlinkJobLoggingConfig WorkflowTemplateJobsFlinkJobLoggingConfig
+
+func (r *WorkflowTemplateJobsFlinkJobLoggingConfig) UnmarshalJSON(data []byte) error {
+	var res jsonWorkflowTemplateJobsFlinkJobLoggingConfig
+	if err := json.Unmarshal(data, &res); err != nil {
+		return err
+	}
+
+	var m map[string]interface{}
+	json.Unmarshal(data, &m)
+
+	if len(m) == 0 {
+		*r = *EmptyWorkflowTemplateJobsFlinkJobLoggingConfig
+	} else {
+
+		r.DriverLogLevels = res.DriverLogLevels
+
+	}
+	return nil
+}
+
+// This object is used to assert a desired state where this WorkflowTemplateJobsFlinkJobLoggingConfig is
+// empty. Go lacks global const objects, but this object should be treated
+// as one. Modifying this object will have undesirable results.
+var EmptyWorkflowTemplateJobsFlinkJobLoggingConfig *WorkflowTemplateJobsFlinkJobLoggingConfig = &WorkflowTemplateJobsFlinkJobLoggingConfig{empty: true}
+
+func (r *WorkflowTemplateJobsFlinkJobLoggingConfig) Empty() bool {
+	return r.empty
+}
+
+func (r *WorkflowTemplateJobsFlinkJobLoggingConfig) String() string {
+	return dcl.SprintResource(r)
+}
+
+func (r *WorkflowTemplateJobsFlinkJobLoggingConfig) HashCode() string {
 	// Placeholder for a more complex hash method that handles ordering, etc
 	// Hash resource body for easy comparison later
 	hash := sha256.Sum256([]byte(r.String()))
