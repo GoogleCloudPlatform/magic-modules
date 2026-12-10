@@ -130,6 +130,7 @@ func (t *Terraform) GenerateObject(object api.Resource, outputFolder, productPat
 		google.IncrementResourceGenerated()
 		t.GenerateResource(object, *templateData, outputFolder, generateCode, generateDocs)
 		t.GenerateSingularDataSource(object, *templateData, outputFolder, generateCode, generateDocs)
+		t.GenerateEphemeralResource(object, *templateData, outputFolder, generateCode)
 
 		if generateCode {
 			// log.Printf("Generating %s tests", object.Name)
@@ -357,6 +358,49 @@ func (t *Terraform) GenerateSingularDataSource(object api.Resource, templateData
 		targetFilePath := path.Join(targetFolder, fmt.Sprintf("%s.html.markdown", t.FullResourceName(object)))
 		templateData.GenerateDataSourceDocumentationFile(targetFilePath, object)
 	}
+}
+
+func (t *Terraform) GenerateEphemeralResource(object api.Resource, templateData TemplateData, outputFolder string, generateCode bool) {
+	if !generateCode || !object.ShouldGenerateEphemeralResource() {
+		return
+	}
+	if err := validateGetEphemeralResource(object); err != nil {
+		log.Fatalf("cannot generate ephemeral resource %q: %v", object.Name, err)
+	}
+
+	targetFolder := t.makeFolder(outputFolder, t.FolderName(), "services", t.Product.ApiName)
+	targetFilePath := path.Join(targetFolder, fmt.Sprintf("ephemeral_%s.go", t.ResourceGoFilename(object)))
+	templateData.GenerateEphemeralResourceFile(targetFilePath, object)
+}
+
+func validateGetEphemeralResource(object api.Resource) error {
+	if object.ExcludeRead {
+		return fmt.Errorf("create-only resources require action-based ephemeral generation")
+	}
+	if object.ReadVerb != "GET" {
+		return fmt.Errorf("read_verb %q is unsupported; GET is required", object.ReadVerb)
+	}
+	if object.NestedQuery != nil {
+		return fmt.Errorf("nested_query is unsupported")
+	}
+	if object.ReadQueryParams != "" {
+		return fmt.Errorf("read_query_params is unsupported")
+	}
+	if object.CustomCode.Decoder != "" || object.CustomCode.PreRead != "" || object.CustomCode.PostRead != "" {
+		return fmt.Errorf("custom read code is unsupported")
+	}
+	if strings.Contains(object.SelfLinkUri(), "{{%") {
+		return fmt.Errorf("escaped URL identifiers are unsupported")
+	}
+	for _, property := range object.AllNestedProperties(object.AllUserProperties()) {
+		if property.FlattenObject {
+			return fmt.Errorf("flatten_object property %q is unsupported", property.Name)
+		}
+		if property.CustomFlatten != "" {
+			return fmt.Errorf("custom_flatten property %q is unsupported", property.Name)
+		}
+	}
+	return nil
 }
 
 func (t *Terraform) GenerateSingularDataSourceTests(object api.Resource, templateData TemplateData, outputFolder string) {

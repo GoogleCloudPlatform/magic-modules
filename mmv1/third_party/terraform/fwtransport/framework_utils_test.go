@@ -3,6 +3,14 @@ package fwtransport
 import (
 	"context"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
+	"github.com/hashicorp/terraform-plugin-framework/ephemeral/schema"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
 func TestCompileUserAgentString(t *testing.T) {
@@ -51,5 +59,45 @@ func TestCompileUserAgentString(t *testing.T) {
 				t.Fatalf("Incorrect user agent output: got %s, want %s", ua, tc.ExpectedUserAgent)
 			}
 		})
+	}
+}
+
+func TestReplaceVarsEphemeralOpenRequest(t *testing.T) {
+	t.Parallel()
+
+	testSchema := schema.Schema{
+		Attributes: map[string]schema.Attribute{
+			"name": schema.StringAttribute{Required: true},
+			"project": schema.StringAttribute{
+				Optional: true,
+				Computed: true,
+			},
+		},
+	}
+	req := ephemeral.OpenRequest{
+		Config: tfsdk.Config{
+			Raw: tftypes.NewValue(tftypes.Object{
+				AttributeTypes: map[string]tftypes.Type{
+					"name":    tftypes.String,
+					"project": tftypes.String,
+				},
+			}, map[string]tftypes.Value{
+				"name":    tftypes.NewValue(tftypes.String, "example"),
+				"project": tftypes.NewValue(tftypes.String, nil),
+			}),
+			Schema: testSchema,
+		},
+	}
+	config := &transport_tpg.Config{Project: "provider-project"}
+	defaults := DefaultVars{Project: types.StringNull()}
+	var diags diag.Diagnostics
+
+	got := ReplaceVars(context.Background(), req, &diags, defaults, config, "projects/{{project}}/things/{{name}}")
+
+	if diags.HasError() {
+		t.Fatalf("ReplaceVars returned diagnostics: %v", diags)
+	}
+	if want := "projects/provider-project/things/example"; got != want {
+		t.Fatalf("ReplaceVars() = %q, want %q", got, want)
 	}
 }
