@@ -1,0 +1,18 @@
+# `mmv1lint`
+
+Change-scoped lint checks for Magic Modules conventions. Invoked via `tools/template-check mmv1-lint` (run in CI `template-checks` and locally via `make check`), passing each modified or added file's `Before` and `After` contents so rules can parse and compare structure directly.
+
+## Layout
+
+- `lint.go` — public entry point (`ChangedFile`, `Finding`, `Rule`, `Pathspecs`, `CheckFiles`) and rule registry (`allRules`)
+- `<rule>.go` / `<rule>_test.go` — one self-contained file and unit test file per rule
+
+## Rules
+
+- `unspecified-enum` (`unspecified_enum.go`) — disallows adding `*_UNSPECIFIED` values under `enum_values` in `mmv1/products/*.yaml`.
+
+## Adding a rule
+
+1. Add `<rule>.go` defining a `Rule` value (name, git pathspecs, and `Check([]ChangedFile) ([]Finding, error)` function) and `<rule>_test.go` with unit tests.
+2. Register the rule in `allRules` in `lint.go` (`Pathspecs()` is derived automatically from registered rules).
+3. Document the rule in the list above.
