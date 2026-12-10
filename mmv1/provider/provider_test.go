@@ -318,3 +318,90 @@ func TestReplaceImportPathBytesGoMod(t *testing.T) {
 		})
 	}
 }
+
+func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
+	res := &api.Resource{
+		Name:     "Experiment",
+		BaseUrl:  "projects/{{project}}/locations/{{location}}/experiments",
+		SelfLink: "projects/{{project}}/locations/{{location}}/experiments/{{experiment_id}}",
+		Properties: []*api.Type{
+			{
+				Name:   "templateDisplayName",
+				Type:   "String",
+				Prefix: "ComputeExperiment_",
+			},
+			{
+				Name:   "config",
+				Type:   "NestedObject",
+				Prefix: "CustomConfig_",
+				Properties: []*api.Type{
+					{
+						Name: "label",
+						Type: "String",
+					},
+					{
+						Name:   "overrideField",
+						Type:   "String",
+						Prefix: "NestedOverride_",
+					},
+				},
+			},
+		},
+	}
+	p := &api.Product{
+		Name:        "Compute",
+		Versions:    []*product.Version{{Name: "ga", BaseUrl: "https://compute.googleapis.com/compute/v1/"}},
+		Objects:     []*api.Resource{res},
+		PackagePath: "products/compute",
+	}
+	p.Version = p.Versions[0]
+	res.SetDefault(p)
+
+	outFile := filepath.Join(t.TempDir(), "resource_compute_experiment.go")
+	providerObj := NewTerraform(p, "ga", time.Now(), os.DirFS(".."))
+	providerObj.GenerateResourceFile(*res, outFile)
+
+	gotBytes, err := os.ReadFile(outFile)
+	if err != nil {
+		t.Fatalf("reading generated resource: %v", err)
+	}
+	got := string(gotBytes)
+
+	wantSubstrings := []string{
+		"expandComputeExperiment_TemplateDisplayName(",
+		"func expandComputeExperiment_TemplateDisplayName(",
+		"flattenComputeExperiment_TemplateDisplayName(",
+		"func flattenComputeExperiment_TemplateDisplayName(",
+		"expandCustomConfig_Config(",
+		"func expandCustomConfig_Config(",
+		"flattenCustomConfig_Config(",
+		"func flattenCustomConfig_Config(",
+		"expandCustomConfig_ConfigLabel(",
+		"func expandCustomConfig_ConfigLabel(",
+		"flattenCustomConfig_ConfigLabel(",
+		"func flattenCustomConfig_ConfigLabel(",
+		"expandNestedOverride_OverrideField(",
+		"func expandNestedOverride_OverrideField(",
+		"flattenNestedOverride_OverrideField(",
+		"func flattenNestedOverride_OverrideField(",
+	}
+	for _, want := range wantSubstrings {
+		if !strings.Contains(got, want) {
+			t.Errorf("generated resource missing expected symbol %q", want)
+		}
+	}
+
+	unwantedSubstrings := []string{
+		"expandComputeExperimentTemplateDisplayName(",
+		"flattenComputeExperimentTemplateDisplayName(",
+		"expandComputeExperimentConfig(",
+		"flattenComputeExperimentConfig(",
+		"expandCustomConfig_ConfigOverrideField(",
+		"flattenCustomConfig_ConfigOverrideField(",
+	}
+	for _, unwanted := range unwantedSubstrings {
+		if strings.Contains(got, unwanted) {
+			t.Errorf("generated resource unexpectedly contains default-prefixed symbol %q", unwanted)
+		}
+	}
+}

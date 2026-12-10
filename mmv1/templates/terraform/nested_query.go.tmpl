@@ -37,14 +37,14 @@ func flattenNested{{ $.ResourceName }}(d *schema.ResourceData, meta interface{},
 func resource{{ $.ResourceName }}FindNestedObjectInList(d *schema.ResourceData, meta interface{}, items []interface{}) (index int, item map[string]interface{}, err error) {
   {{- range $idProp := $.GetIdentity }}
   {{-   if $.IsSettableProperty $idProp }}
-  expected{{ $idProp.TitlelizeProperty }}, err := expandNested{{ $.ResourceName }}{{ $idProp.TitlelizeProperty }}(d.Get("{{ underscore $idProp.Name }}"), d, meta.(*transport_tpg.Config))
+  expected{{ $idProp.TitlelizeProperty }}, err := expand{{ $idProp.GetPrefix }}{{ $idProp.TitlelizeProperty }}(d.Get("{{ underscore $idProp.Name }}"), d, meta.(*transport_tpg.Config))
   if err != nil {
     return -1, nil, err
   }
   {{-  else }}
   expected{{ $idProp.TitlelizeProperty }} := d.Get("{{ underscore $idProp.Name }}")
   {{-  end }}{{/* if $.IsSettableProperty $idProp */}}
-  expectedFlattened{{ $idProp.TitlelizeProperty }} := flattenNested{{ $.ResourceName }}{{ $idProp.TitlelizeProperty }}(expected{{ $idProp.TitlelizeProperty }}, d, meta.(*transport_tpg.Config))
+  expectedFlattened{{ $idProp.TitlelizeProperty }} := flatten{{ $idProp.GetPrefix }}{{ $idProp.TitlelizeProperty }}(expected{{ $idProp.TitlelizeProperty }}, d, meta.(*transport_tpg.Config))
   {{- end }}{{/* range $idProp := $.GetIdentity  */}}
 
   // Search list for this resource.
@@ -68,7 +68,7 @@ func resource{{ $.ResourceName }}FindNestedObjectInList(d *schema.ResourceData, 
     }
     {{- end }}
   {{ range $prop := $.GetIdentity }}
-    item{{ $prop.TitlelizeProperty }} := flattenNested{{ $.ResourceName }}{{ $prop.TitlelizeProperty }}(item["{{ $prop.ApiName }}"], d, meta.(*transport_tpg.Config))
+    item{{ $prop.TitlelizeProperty }} := flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(item["{{ $prop.ApiName }}"], d, meta.(*transport_tpg.Config))
     // IsEmptyValue check so that if one is nil and the other is "", that's considered a match
     if !(tpgresource.IsEmptyValue(reflect.ValueOf(item{{ $prop.TitlelizeProperty }})) && tpgresource.IsEmptyValue(reflect.ValueOf(expectedFlattened{{ $prop.TitlelizeProperty }}))) && !reflect.DeepEqual(item{{ $prop.TitlelizeProperty }}, expectedFlattened{{ $prop.TitlelizeProperty }}) {
       log.Printf("[DEBUG] Skipping item with {{ $prop.ApiName }}= %#v, looking for %#v)", item{{ $prop.TitlelizeProperty }}, expectedFlattened{{ $prop.TitlelizeProperty }})
@@ -137,14 +137,14 @@ func resource{{ $.ResourceName }}PatchUpdateEncoder(d *schema.ResourceData, meta
   {{- range $idProp := $.GetIdentity }}
   old{{ $idProp.TitlelizeProperty }}Raw, _ := d.GetChange("{{ underscore $idProp.Name }}")
   {{-   if $.IsSettableProperty $idProp }}
-  expectedOld{{ $idProp.TitlelizeProperty }}, err := expandNested{{ $.ResourceName }}{{ $idProp.TitlelizeProperty }}(old{{ $idProp.TitlelizeProperty }}Raw, d, meta.(*transport_tpg.Config))
+  expectedOld{{ $idProp.TitlelizeProperty }}, err := expand{{ $idProp.GetPrefix }}{{ $idProp.TitlelizeProperty }}(old{{ $idProp.TitlelizeProperty }}Raw, d, meta.(*transport_tpg.Config))
   if err != nil {
     return nil, err
   }
   {{-  else }}
   expectedOld{{ $idProp.TitlelizeProperty }} := old{{ $idProp.TitlelizeProperty }}Raw
   {{-  end }}{{/* if $.IsSettableProperty $idProp */}}
-  expectedOldFlattened{{ $idProp.TitlelizeProperty }} := flattenNested{{ $.ResourceName }}{{ $idProp.TitlelizeProperty }}(expectedOld{{ $idProp.TitlelizeProperty }}, d, meta.(*transport_tpg.Config))
+  expectedOldFlattened{{ $idProp.TitlelizeProperty }} := flatten{{ $idProp.GetPrefix }}{{ $idProp.TitlelizeProperty }}(expectedOld{{ $idProp.TitlelizeProperty }}, d, meta.(*transport_tpg.Config))
   {{- end }}{{/* range $idProp := $.GetIdentity  */}}
 
   // Search list for this resource using old identity values.
@@ -170,7 +170,7 @@ func resource{{ $.ResourceName }}PatchUpdateEncoder(d *schema.ResourceData, meta
     }
     {{- end }}
   {{ range $prop := $.GetIdentity }}
-    item{{ $prop.TitlelizeProperty }} := flattenNested{{ $.ResourceName }}{{ $prop.TitlelizeProperty }}(currItem["{{ $prop.ApiName }}"], d, meta.(*transport_tpg.Config))
+    item{{ $prop.TitlelizeProperty }} := flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(currItem["{{ $prop.ApiName }}"], d, meta.(*transport_tpg.Config))
     // IsEmptyValue check so that if one is nil and the other is "", that's considered a match
     if !(tpgresource.IsEmptyValue(reflect.ValueOf(item{{ $prop.TitlelizeProperty }})) && tpgresource.IsEmptyValue(reflect.ValueOf(expectedOldFlattened{{ $prop.TitlelizeProperty }}))) && !reflect.DeepEqual(item{{ $prop.TitlelizeProperty }}, expectedOldFlattened{{ $prop.TitlelizeProperty }}) {
       log.Printf("[DEBUG] Skipping item with {{ $prop.ApiName }}= %#v, looking for %#v)", item{{ $prop.TitlelizeProperty }}, expectedOldFlattened{{ $prop.TitlelizeProperty }})

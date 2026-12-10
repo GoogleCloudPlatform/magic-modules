@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
 )
 
 func TestTypeMinVersionObj(t *testing.T) {
@@ -2630,4 +2631,87 @@ func TestTypeValidateValueKeyApiName(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTypeGetPrefix(t *testing.T) {
+	t.Parallel()
+
+	makeProduct := func(compiler string) *Product {
+		p := &Product{
+			Name:     "TestProduct",
+			Compiler: compiler,
+			Versions: []*product.Version{{Name: "ga", BaseUrl: "https://example.com/v1/"}},
+		}
+		p.Version = p.Versions[0]
+		return p
+	}
+
+	t.Run("default and explicit prefix propagation", func(t *testing.T) {
+		t.Parallel()
+
+		defaultLeaf := &Type{Name: "leaf", Type: "String"}
+		customLeaf := &Type{Name: "customLeaf", Type: "String", Prefix: "CustomLeaf_"}
+		nestedObj := &Type{
+			Name:       "config",
+			Type:       "NestedObject",
+			Prefix:     "CustomTop_",
+			Properties: []*Type{defaultLeaf, customLeaf},
+		}
+		topDefault := &Type{Name: "plain", Type: "String"}
+		topCustom := &Type{Name: "templateDisplayName", Type: "String", Prefix: "TestProductExperiment_"}
+
+		res := &Resource{
+			Name:       "Experiment",
+			Properties: []*Type{topDefault, topCustom, nestedObj},
+		}
+		res.SetDefault(makeProduct("terraform-codegen"))
+
+		if got, want := topDefault.GetPrefix(), "TestProductExperiment"; got != want {
+			t.Errorf("topDefault.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := topCustom.GetPrefix(), "TestProductExperiment_"; got != want {
+			t.Errorf("topCustom.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := nestedObj.GetPrefix(), "CustomTop_"; got != want {
+			t.Errorf("nestedObj.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := defaultLeaf.GetPrefix(), "CustomTop_Config"; got != want {
+			t.Errorf("defaultLeaf.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := customLeaf.GetPrefix(), "CustomLeaf_"; got != want {
+			t.Errorf("customLeaf.GetPrefix() = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("nested query prefix respects compiler and explicit override", func(t *testing.T) {
+		t.Parallel()
+
+		tfDefault := &Type{Name: "name", Type: "String"}
+		tfCustom := &Type{Name: "displayName", Type: "String", Prefix: "CustomNested_"}
+		tfRes := &Resource{
+			Name:        "Item",
+			NestedQuery: &resource.NestedQuery{Keys: []string{"items"}},
+			Properties:  []*Type{tfDefault, tfCustom},
+		}
+		tfRes.SetDefault(makeProduct("terraform-codegen"))
+
+		if got, want := tfDefault.GetPrefix(), "NestedTestProductItem"; got != want {
+			t.Errorf("tfDefault.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := tfCustom.GetPrefix(), "CustomNested_"; got != want {
+			t.Errorf("tfCustom.GetPrefix() = %q, want %q", got, want)
+		}
+
+		tgcDefault := &Type{Name: "name", Type: "String"}
+		tgcRes := &Resource{
+			Name:        "Item",
+			NestedQuery: &resource.NestedQuery{Keys: []string{"items"}},
+			Properties:  []*Type{tgcDefault},
+		}
+		tgcRes.SetDefault(makeProduct("terraformgoogleconversion-codegen"))
+
+		if got, want := tgcDefault.GetPrefix(), "TestProductItem"; got != want {
+			t.Errorf("tgcDefault.GetPrefix() = %q, want %q", got, want)
+		}
+	})
 }
