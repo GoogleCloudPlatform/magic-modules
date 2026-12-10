@@ -143,6 +143,60 @@ func (p *Product) Validate() {
 	}
 }
 
+// ValidateSequentialTestGroups checks product-wide naming and collision
+// invariants across all sequential_test_group samples in p.
+func (p *Product) ValidateSequentialTestGroups() (es []error) {
+	if p == nil || len(p.Objects) == 0 {
+		return nil
+	}
+
+	activeObjs := make([]*Resource, 0, len(p.Objects))
+	for _, obj := range p.Objects {
+		if obj == nil || obj.IsExcluded() {
+			continue
+		}
+		activeObjs = append(activeObjs, obj)
+	}
+	slices.SortStableFunc(activeObjs, func(a, b *Resource) int {
+		return strings.Compare(a.Name, b.Name)
+	})
+
+	seenSubtests := make(map[string]string) // groupKey + "\x00" + subtestName -> description
+	seenHelpers := make(map[string]string)  // helperFunc -> description with group
+
+	for _, obj := range activeObjs {
+		for _, s := range obj.Samples {
+			if s == nil || s.ExcludeTest || s.SequentialTestGroup == "" {
+				continue
+			}
+			key := s.SequentialTestGroup
+
+			desc := fmt.Sprintf("resource %s sample %q", obj.Name, s.Name)
+			subtestName := s.SequentialSubtestName(obj.Name)
+			subtestKey := key + "\x00" + subtestName
+			subtestCollided := false
+			if prev, exists := seenSubtests[subtestKey]; exists {
+				subtestCollided = true
+				es = append(es, fmt.Errorf("product %s: sequential_test_group %q has duplicate subtest name %q between %s and %s", p.Name, key, subtestName, prev, desc))
+			} else {
+				seenSubtests[subtestKey] = desc
+			}
+
+			helperFunc := s.SequentialTestFuncName(p.Name, obj.Name)
+			helperDesc := fmt.Sprintf("%s (group %q)", desc, key)
+			if prev, exists := seenHelpers[helperFunc]; exists {
+				if !subtestCollided {
+					es = append(es, fmt.Errorf("product %s: duplicate sequential helper function %q between %s and %s", p.Name, helperFunc, prev, helperDesc))
+				}
+			} else {
+				seenHelpers[helperFunc] = helperDesc
+			}
+		}
+	}
+
+	return es
+}
+
 // ====================
 // Custom Setters
 // ====================

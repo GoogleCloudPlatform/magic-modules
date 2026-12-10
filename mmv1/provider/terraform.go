@@ -85,6 +85,7 @@ func (t Terraform) Generate(outputFolder, resourceToGenerate string, generateCod
 	if generateCode {
 		t.GenerateProduct(outputFolder)
 		t.GenerateOperation(outputFolder)
+		t.GenerateSequentialTests(outputFolder)
 	}
 }
 
@@ -418,6 +419,63 @@ func (t *Terraform) GenerateOperationFile(object api.Resource, targetFilePath st
 	}
 	templateData := NewTemplateData("", t.TargetVersionName, t.templateFS)
 	templateData.GenerateOperationFile(targetFilePath, object)
+}
+
+// collectSequentialTestGroups gathers active grouped sample tests across all
+// non-excluded objects in t.Product. Groups are sorted by key and members
+// within each group are sorted by SubtestName.
+func (t *Terraform) collectSequentialTestGroups() []SequentialTestGroup {
+	membersByGroup := make(map[string][]SequentialTestMember)
+	for _, object := range t.Product.Objects {
+		if object.IsExcluded() || object.NotInVersion(t.Product.Version) {
+			continue
+		}
+		for _, sample := range object.TestSamples() {
+			if sample.SequentialTestGroup == "" {
+				continue
+			}
+			membersByGroup[sample.SequentialTestGroup] = append(membersByGroup[sample.SequentialTestGroup], SequentialTestMember{
+				SubtestName:  sample.SequentialSubtestName(object.Name),
+				TestFuncName: sample.SequentialTestFuncName(t.Product.Name, object.Name),
+			})
+		}
+	}
+	if len(membersByGroup) == 0 {
+		return nil
+	}
+
+	groups := make([]SequentialTestGroup, 0, len(membersByGroup))
+	for _, key := range slices.Sorted(maps.Keys(membersByGroup)) {
+		members := membersByGroup[key]
+		slices.SortFunc(members, func(a, b SequentialTestMember) int {
+			if c := strings.Compare(a.SubtestName, b.SubtestName); c != 0 {
+				return c
+			}
+			return strings.Compare(a.TestFuncName, b.TestFuncName)
+		})
+		groups = append(groups, SequentialTestGroup{
+			TestFuncName: resource.SequentialGroupTestName(t.Product.Name, key),
+			Members:      members,
+		})
+	}
+	return groups
+}
+
+func (t *Terraform) GenerateSequentialTests(outputFolder string) {
+	groups := t.collectSequentialTestGroups()
+	if len(groups) == 0 {
+		return
+	}
+
+	targetFolder := t.makeFolder(outputFolder, t.FolderName(), "services", t.Product.ApiName)
+	targetFilePath := path.Join(targetFolder, fmt.Sprintf("%s_generated_test.go", google.Underscore(t.Product.Name)))
+	templatePath := "templates/terraform/samples/base_configs/sequential_test_file.go.tmpl"
+	templateData := NewTemplateData(outputFolder, t.TargetVersionName, t.templateFS)
+	templateData.GenerateFile(targetFilePath, templatePath, SequentialTestInput{
+		PackageName: strings.ToLower(t.Product.Name),
+		ImportPath:  t.Product.ImportPath,
+		Groups:      groups,
+	}, true, templatePath)
 }
 
 func (t *Terraform) GenerateIamPolicy(object api.Resource, templateData TemplateData, outputFolder string, generateCode, generateDocs bool) {

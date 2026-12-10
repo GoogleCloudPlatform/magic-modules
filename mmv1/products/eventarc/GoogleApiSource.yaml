@@ -36,18 +36,60 @@ async:
     resource_inside_response: true
 autogen_async: true
 include_in_tgc_next: true
-tgc_tests:
-  - name: TestAccEventarcMessageBus/updateGoogleApiSource
 samples:
   - name: eventarc_google_api_source_with_cmek
     primary_resource_id: primary
-    # We don't auto-generate tests since we can't support concurrent tests, as long as
-    # only one GoogleApiSource and MessageBus is supported per project.
+    # Docs-only CMEK example with placeholder KMS data sources and hardcoded resource IDs;
+    # CMEK acceptance coverage is provided by the sequential samples below.
     exclude_test: true
     steps:
       - name: eventarc_google_api_source_with_cmek
         test_env_vars:
           project_name: PROJECT_NAME
+  - name: basic
+    primary_resource_id: primary
+    sequential_test_group: MessageBus
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-eventarc.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    steps:
+      - name: eventarc_google_api_source_basic
+        resource_id_vars:
+          google_api_source_id: googleapisource
+          message_bus_id: messagebus
+        vars:
+          key1: some-key1
+        test_env_vars:
+          region: REGION
+        test_vars_overrides:
+          key1: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", envvar.GetTestRegionFromEnv(), "tf-bootstrap-eventarc-googleapisource-key1").CryptoKey.Name
+  - name: update
+    primary_resource_id: primary
+    sequential_test_group: MessageBus
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-eventarc.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    resource_id_vars:
+      google_api_source_id: googleapisource
+      message_bus_id: messagebus
+    test_env_vars:
+      region: REGION
+    steps:
+      - name: eventarc_google_api_source_basic
+        vars:
+          key1: some-key1
+        test_vars_overrides:
+          key1: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", envvar.GetTestRegionFromEnv(), "tf-bootstrap-eventarc-googleapisource-key1").CryptoKey.Name
+      - name: eventarc_google_api_source_update
+        vars:
+          key2: some-key2
+        test_env_vars:
+          project_number: PROJECT_NUMBER
+        test_vars_overrides:
+          key2: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", envvar.GetTestRegionFromEnv(), "tf-bootstrap-eventarc-googleapisource-key2").CryptoKey.Name
+      - name: eventarc_google_api_source_unset
 parameters:
   - name: location
     type: String
