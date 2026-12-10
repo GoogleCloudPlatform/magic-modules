@@ -19,3 +19,4 @@ scopes:
 versions:
   - base_url: https://apihub.googleapis.com/v1/
     name: ga
+    rep_url: https://apihub.{{location}}.rep.googleapis.com/v1/
