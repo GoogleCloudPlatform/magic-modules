@@ -1739,7 +1739,7 @@ properties:
                   - name: service
                     type: String
                     description: |-
-                      Required. The name of [Service Directory](https://cloud.google.com/service-directory) service.
+                      The name of [Service Directory](https://cloud.google.com/service-directory) service.
                       Format: `projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}`.
                       Location of the service directory must be the same as the location of the app.
                     required: true
