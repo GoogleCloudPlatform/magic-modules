@@ -38,7 +38,7 @@ custom_code:
 samples:
   - name: scc_management_organization_event_threat_detection_custom_module
     primary_resource_id: example
-    # Has a handwritten update test
+    # Docs-only GA example; beta-only sequential acceptance test is below (b/358692342).
     exclude_test: true
     steps:
       - name: scc_management_organization_event_threat_detection_custom_module
@@ -47,6 +47,19 @@ samples:
           type: CONFIGURABLE_BAD_IP
         test_env_vars:
           org_id: ORG_ID
+  - name: update
+    primary_resource_id: example
+    sequential_test_group: CustomModule
+    # Beta-only due to concurrent modification issues (Error 409); see b/358692342.
+    min_version: beta
+    exclude_basic_doc: true
+    resource_id_vars:
+      display_name: custom_module
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: scc_management_organization_event_threat_detection_custom_module_basic_beta
+      - name: scc_management_organization_event_threat_detection_custom_module_update_beta
 parameters:
   - name: organization
     type: String
