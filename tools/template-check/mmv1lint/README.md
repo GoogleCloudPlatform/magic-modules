@@ -9,7 +9,7 @@ Change-scoped lint checks for Magic Modules conventions. Invoked via `tools/temp
 
 ## Rules
 
-*(Rules are registered in `allRules` in `lint.go`.)*
+- `unspecified-enum` (`unspecified_enum.go`) — disallows adding `*_UNSPECIFIED` values under `enum_values` in `mmv1/products/*.yaml`.
 
 ## Adding a rule
 
