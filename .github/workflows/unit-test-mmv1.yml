@@ -51,21 +51,25 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
+          cd repo
           if [ "$EVENT_NAME" == "pull_request" ]; then
-            echo "ref=origin/${GITHUB_BASE_REF}" >> "$GITHUB_OUTPUT"
+            base_ref="refs/remotes/origin/${GITHUB_BASE_REF}"
           elif [ "$EVENT_NAME" == "merge_group" ]; then
-            echo "ref=${MERGE_GROUP_BASE_SHA}" >> "$GITHUB_OUTPUT"
+            base_ref="${MERGE_GROUP_BASE_SHA}"
           else
-            echo "ref=origin/main" >> "$GITHUB_OUTPUT"
+            base_ref="${PUSH_BEFORE}"
           fi
+          git rev-parse --verify --quiet "${base_ref}^{commit}" >/dev/null || base_ref="$(git merge-base refs/remotes/origin/main HEAD)"
+          echo "ref=${base_ref}" >> "$GITHUB_OUTPUT"
       - name: Check for invalid version guards
         if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}
         env:
           BASE_REF: ${{ steps.base-ref.outputs.ref }}
         run: |
           cd repo/tools/template-check
-          tmpls=$(git diff --name-only --diff-filter=d "$BASE_REF" -- '../../*.tmpl' | sed 's=^=../../=g')
+          tmpls=$(git diff --name-only --diff-filter=d "$BASE_REF" HEAD -- '../../*.tmpl' | sed 's=^=../../=g')
           tmpls=${tmpls//$'\n'/,}
           echo "$tmpls"
           if [[ -n "$tmpls" ]]; then
@@ -116,10 +120,10 @@ jobs:
           cd repo
           if [ "$EVENT_NAME" == "pull_request" ]; then
             # For PRs, get only changed YAML files
-            git diff --name-only --diff-filter=d "origin/${GITHUB_BASE_REF}" -- 'mmv1/products/*.yaml' 'mmv1/products/*.yml' > "$RUNNER_TEMP/yamlfiles.txt"
+            git diff --name-only --diff-filter=d "refs/remotes/origin/${GITHUB_BASE_REF}" HEAD -- 'mmv1/products/*.yaml' 'mmv1/products/*.yml' > "$RUNNER_TEMP/yamlfiles.txt"
           elif [ "$EVENT_NAME" == "merge_group" ]; then
             # For merge groups, get only changed YAML files
-            git diff --name-only --diff-filter=d "$MERGE_GROUP_BASE_SHA" -- 'mmv1/products/*.yaml' 'mmv1/products/*.yml' > "$RUNNER_TEMP/yamlfiles.txt"
+            git diff --name-only --diff-filter=d "$MERGE_GROUP_BASE_SHA" HEAD -- 'mmv1/products/*.yaml' 'mmv1/products/*.yml' > "$RUNNER_TEMP/yamlfiles.txt"
           else
             # For other events, get all YAML files
             find mmv1/products \( -name "*.yaml" -o -name "*.yml" \) > "$RUNNER_TEMP/yamlfiles.txt"
