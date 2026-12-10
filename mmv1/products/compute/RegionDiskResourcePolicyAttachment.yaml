@@ -36,6 +36,12 @@ id_format: '{{project}}/{{region}}/{{disk}}/{{name}}'
 async:
   operation:
     base_url: '{{op_id}}'
+api_version:
+  ga: '2026-11-01'
+# base_url is the parent disk's self link, which google_compute_region_disk also
+# calls in tests without an API version header in google-beta (it opts beta out
+# of api_version). Remove once google_compute_region_disk uses it in all providers.
+exclude_api_version_test: true
 custom_code:
   encoder: templates/terraform/encoders/compute_region_disk_resource_policies_attachment.go.tmpl
   decoder: templates/terraform/decoders/compute_disk_resource_policies_attachment.go.tmpl

@@ -116,7 +116,7 @@ func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *tes
 		"random_suffix": randomSuffix,
 	}
 	{{- end }}
-	{{- if $.Res.ApiVersion }}
+	{{- if $.Res.ApiVersionTestEnabled }}
 
 	acctest.AssertRequestApiVersion(t, "{{ $.Res.BaseUrl }}", {{ lower $.Res.ProductMetadata.Name }}.{{ $.Res.ResourceName }}ApiVersion)
 	{{- end }}

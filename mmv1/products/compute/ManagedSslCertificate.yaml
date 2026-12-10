@@ -63,6 +63,8 @@ async:
   result:
     resource_inside_response: false
 collection_url_key: 'items'
+api_version:
+  ga: '2026-11-01'
 custom_code:
   constants: 'templates/terraform/constants/compute_managed_ssl_certificate.go.tmpl'
 include_in_tgc_next: true

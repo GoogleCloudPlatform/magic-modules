@@ -32,11 +32,11 @@ import (
 	"{{ $.ImportPath }}/acctest"
 	"{{ $.ImportPath }}/envvar"
 {{- $servicePkg := printf "services/%s" (lower $.ProductMetadata.Name) }}
-{{- if $.ApiVersion }}
+{{- if $.ApiVersionTestEnabled }}
 	"{{ $.ImportPath }}/{{ $servicePkg }}"
 {{- end }}
 {{- range $pkg, $alias := ($.FirstRunnableTestConfig.Sample.TestDependencies $.Runtime.ResourcePrefixPkgMap) }}
-{{- if or (not $.ApiVersion) (ne $pkg $servicePkg) }}
+{{- if or (not $.ApiVersionTestEnabled) (ne $pkg $servicePkg) }}
 	{{ $alias }} "{{ $.ImportPath }}/{{ $pkg }}"
 {{- end }}
 {{- end }}
@@ -92,7 +92,7 @@ func TestAcc{{ $.ResourceName }}ListQuery_generated(t *testing.T) {
 	{{- end }}
 		"random_suffix": randomSuffix,
 	}
-	{{- if $.ApiVersion }}
+	{{- if $.ApiVersionTestEnabled }}
 
 	acctest.AssertRequestApiVersion(t, "{{ $.BaseUrl }}", {{ lower $.ProductMetadata.Name }}.{{ $.ResourceName }}ApiVersion)
 	{{- end }}
