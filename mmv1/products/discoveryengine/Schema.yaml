@@ -56,6 +56,15 @@ samples:
         resource_id_vars:
           data_store_id: data-store-id
           schema_id: schema-id
+  - name: discoveryengine_schema_struct
+    primary_resource_id: struct
+    resource_id_vars:
+      data_store_id: data-store-id
+      schema_id: schema-id
+    steps:
+      - name: discoveryengine_schema_struct
+      - name: discoveryengine_schema_struct_update
+      - name: discoveryengine_schema_struct_unset
 parameters:
   - name: location
     type: String
@@ -100,7 +109,21 @@ properties:
       for details.
     exactly_one_of:
       - json_schema
+      - struct_schema
     state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
     custom_flatten: templates/terraform/custom_flatten/discoveryengine_schema_json_schema.go.tmpl
     validation:
       function: validation.StringIsJSON
+  - name: structSchema
+    type: JsonValue
+    description: |
+      The structured representation of the schema.
+      Changes are applied in place and must be backward compatible: existing fields
+      can't be removed or have their type changed. Updating the schema triggers
+      reindexing of all documents in the data store, which can take hours for large
+      data stores and may incur costs. See
+      [Update a schema for structured data](https://cloud.google.com/generative-ai-app-builder/docs/update-schemas)
+      for details.
+    exactly_one_of:
+      - json_schema
+      - struct_schema
