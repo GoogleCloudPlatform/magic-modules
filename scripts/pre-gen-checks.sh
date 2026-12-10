@@ -191,6 +191,16 @@ GOFMT_PID=$!
     fi
   fi
 
+  # 3d. mmv1-lint on tracked diffs + untracked files
+  echo "--- mmv1-lint ---"
+  if git -C "$REPO_ROOT" rev-parse --verify "$DIFF_BASE" >/dev/null 2>&1; then
+    if ! go run main.go mmv1-lint --base-ref "$DIFF_BASE" --include-untracked; then
+      template_failed=1
+    fi
+  else
+    echo "Base ref '${DIFF_BASE}' could not be verified; skipping mmv1-lint diff check."
+  fi
+
   if [ "$template_failed" -ne 0 ]; then
     exit 1
   fi
@@ -294,7 +304,7 @@ if [ $SUBMODULE_STATUS -eq 0 ] && [ $GOFMT_STATUS -eq 0 ] && [ $TEMPLATE_STATUS 
   echo -e "\n${GREEN}=== All pre-generation & static checks passed successfully! ===${NC}"
   echo "  ✓ Submodule check passed"
   echo "  ✓ Go formatting check passed (gofmt)"
-  echo "  ✓ Template validation checks passed (version-guard, unused-tmpl, disallow-legacy-apiary)"
+  echo "  ✓ Template validation checks passed (version-guard, unused-tmpl, disallow-legacy-apiary, mmv1-lint)"
   echo "  ✓ YAML lint check passed"
   echo "  ✓ MMv1 core unit tests passed"
   echo "  ✓ Tool & CI unit tests passed"
