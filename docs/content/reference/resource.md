@@ -174,6 +174,11 @@ update_verb: 'PATCH'
 If true, the resource sets an `updateMask` query parameter listing modified
 fields when updating the resource. If false, it doesn't.
 
+If an API rejects a top-level nested object name in `updateMask` (for example,
+because it contains immutable or output-only subfields) and expects leaf paths
+instead, set [`update_mask_fields`]({{< ref "/reference/field#update_mask_fields" >}})
+on the top-level field rather than rewriting `updateMask` in custom code.
+
 Default: `false`
 
 Example:

@@ -81,6 +81,41 @@ Example:
 update_verb: 'POST'
 ```
 
+### `update_mask_fields`
+Overrides the field path(s) added to the `updateMask` query parameter when this
+field changes on a resource with [`update_mask: true`]({{< ref "/reference/resource#update_mask" >}}).
+
+By default, MMv1 adds the top-level field's API name to `updateMask` whenever
+any subfield inside it changes. Some APIs reject a top-level mask on nested
+objects—for example, when the object contains immutable or `OUTPUT_ONLY`
+subfields, or when the API only accepts leaf paths in `updateMask`. Setting
+`update_mask_fields` lets you declare the mutable leaf paths directly in YAML
+and is preferred over writing a [`pre_update`]({{< ref "/develop/custom-code#pre_post_injection" >}})
+hook to rewrite `updateMask`.
+
+Notes and trade-offs:
+
+- Only supported on top-level fields (or fields directly inside a
+  `flatten_object: true` parent); setting `update_mask_fields` on nested fields
+  fails validation.
+- Whenever any part of the field changes, **all** listed paths are included in
+  `updateMask`. This force-sets those subfields on update, which is generally
+  fine when Terraform sends the full object values. Only fall back to a
+  `pre_update` hook if the API rejects unchanged leaf paths or requires
+  per-subfield change detection.
+
+Example:
+
+```yaml
+- name: 'cacheParameters'
+  type: NestedObject
+  update_mask_fields:
+    - 'cache_parameters.cache_config.cifs_change_notify_enabled'
+    - 'cache_parameters.cache_config.writeback_enabled'
+  properties:
+    ...
+```
+
 ### `required`
 If true, the field is required. If unset or false, the field is optional.
 
