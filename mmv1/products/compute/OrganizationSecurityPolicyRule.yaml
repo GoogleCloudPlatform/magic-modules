@@ -47,6 +47,7 @@ custom_code:
 samples:
   - name: 'organization_security_policy_rule_basic'
     primary_resource_id: 'policy'
+    sequential_test_group: 'OrganizationSecurityPolicyRule'
     steps:
       - name: 'organization_security_policy_rule_basic'
         test_env_vars:
@@ -89,6 +90,97 @@ samples:
         test_env_vars:
           # FIREWALL type organization security policies are an allowlisted feature only enabled on ORG_ID.
           org_id: 'ORG_ID'
+  - name: 'basic'
+    primary_resource_id: 'policy'
+    sequential_test_group: 'OrganizationSecurityPolicyRule'
+    exclude_basic_doc: true
+    resource_id_vars:
+      folder_name: 'secpol'
+      policy_name: 'secpol'
+    test_env_vars:
+      org_id: 'ORG_TARGET'
+    steps:
+      - name: 'organization_security_policy_rule_basic_update'
+        vars:
+          description: ~
+          src_ip_range: '192.168.0.0/16'
+      - name: 'organization_security_policy_rule_basic_update'
+        vars:
+          description: 'Updated description'
+          src_ip_range: '172.16.0.0/12'
+  - name: 'expression'
+    primary_resource_id: 'policy'
+    sequential_test_group: 'OrganizationSecurityPolicyRule'
+    exclude_basic_doc: true
+    resource_id_vars:
+      folder_name: 'secpol'
+      policy_name: 'secpol'
+    test_env_vars:
+      org_id: 'ORG_TARGET'
+    steps:
+      - name: 'organization_security_policy_rule_expression_update'
+        vars:
+          expression: "request.path.contains('/folder/')"
+      - name: 'organization_security_policy_rule_expression_update'
+        vars:
+          expression: "request.path.contains('/folder/test/')"
+  - name: 'preconfigured_waf_config'
+    primary_resource_id: 'policy'
+    sequential_test_group: 'OrganizationSecurityPolicyRule'
+    exclude_basic_doc: true
+    resource_id_vars:
+      folder_name: 'secpol'
+      policy_name: 'secpol'
+    test_env_vars:
+      org_id: 'ORG_TARGET'
+    steps:
+      - name: 'organization_security_policy_rule_preconfigured_waf_config_create'
+      - name: 'organization_security_policy_rule_preconfigured_waf_config_update'
+      - name: 'organization_security_policy_rule_preconfigured_waf_config_clear'
+  - name: 'header_action'
+    primary_resource_id: 'policy'
+    sequential_test_group: 'OrganizationSecurityPolicyRule'
+    exclude_basic_doc: true
+    resource_id_vars:
+      folder_name: 'secpol'
+      policy_name: 'secpol'
+    test_env_vars:
+      org_id: 'ORG_TARGET'
+    steps:
+      - name: 'organization_security_policy_rule_header_action_create'
+      - name: 'organization_security_policy_rule_header_action_update'
+  - name: 'redirect'
+    primary_resource_id: 'policy'
+    sequential_test_group: 'OrganizationSecurityPolicyRule'
+    exclude_basic_doc: true
+    resource_id_vars:
+      folder_name: 'secpol'
+      policy_name: 'secpol'
+    test_env_vars:
+      org_id: 'ORG_TARGET'
+    steps:
+      - name: 'organization_security_policy_rule_redirect_update'
+        vars:
+          src_ip_range: '10.0.1.0/24'
+          redirect_target: 'https://www.example.com/blocked'
+      - name: 'organization_security_policy_rule_redirect_update'
+        vars:
+          src_ip_range: '172.16.1.0/24'
+          redirect_target: 'https://www.example.com/new-blocked'
+  - name: 'firewall_update'
+    min_version: 'beta'
+    primary_resource_id: 'policy'
+    sequential_test_group: 'OrganizationSecurityPolicyRule'
+    exclude_basic_doc: true
+    resource_id_vars:
+      folder_name: 'secpol'
+      policy_name: 'secpol'
+    test_env_vars:
+      # FIREWALL type organization security policies are an allowlisted feature only enabled on ORG_ID.
+      org_id: 'ORG_ID'
+    steps:
+      - name: 'organization_security_policy_rule_firewall_create'
+      - name: 'organization_security_policy_rule_firewall_update'
 parameters:
   - name: 'policyId'
     type: String
