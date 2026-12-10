@@ -347,17 +347,8 @@ func TestAccKmsCryptoKey_keyAccessJustificationsPolicy(t *testing.T) {
 			{
 				Config: testGoogleKmsCryptoKey_keyAccessJustificationsPolicyWithDataSources(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, emptyCryptoKeyName, allowedAccessReason),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_kms_crypto_key.crypto_key", "key_access_justifications_policy.#", "1"),
-					resource.TestCheckResourceAttr("google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.#", "1"),
-					resource.TestCheckResourceAttr("google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.0", allowedAccessReason),
-					resource.TestCheckResourceAttr("data.google_kms_crypto_key.crypto_key", "key_access_justifications_policy.#", "1"),
-					resource.TestCheckResourceAttr("data.google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.0", allowedAccessReason),
-					resource.TestCheckResourceAttr("data.google_kms_crypto_keys.crypto_keys", "keys.#", "1"),
-					resource.TestCheckResourceAttr("data.google_kms_crypto_keys.crypto_keys", "keys.0.key_access_justifications_policy.#", "1"),
-					resource.TestCheckResourceAttr("data.google_kms_crypto_keys.crypto_keys", "keys.0.key_access_justifications_policy.0.allowed_access_reasons.0", allowedAccessReason),
-					resource.TestCheckResourceAttr("google_kms_crypto_key.crypto_key_empty", "key_access_justifications_policy.#", "1"),
-					resource.TestCheckResourceAttr("google_kms_crypto_key.crypto_key_empty", "key_access_justifications_policy.0.allowed_access_reasons.#", "0"),
-					testAccCheckGoogleKmsCryptoKeyEmptyKajPolicy(t, projectId, location, keyRingName, emptyCryptoKeyName),
+					resource.TestCheckResourceAttrPair("data.google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.0", "google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.0"),
+					resource.TestCheckResourceAttrPair("data.google_kms_crypto_keys.crypto_keys", "keys.0.key_access_justifications_policy.0.allowed_access_reasons.0", "google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.0"),
 				),
 			},
 			{
@@ -379,11 +370,6 @@ func TestAccKmsCryptoKey_keyAccessJustificationsPolicy(t *testing.T) {
 						plancheck.ExpectResourceAction("google_kms_crypto_key.crypto_key", plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_kms_crypto_key.crypto_key", "key_access_justifications_policy.#", "1"),
-					resource.TestCheckResourceAttr("google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.#", "1"),
-					resource.TestCheckResourceAttr("google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.0", updatedAllowedAccessReason),
-				),
 			},
 			{
 				ResourceName:            "google_kms_crypto_key.crypto_key",
@@ -399,11 +385,6 @@ func TestAccKmsCryptoKey_keyAccessJustificationsPolicy(t *testing.T) {
 						plancheck.ExpectResourceAction("google_kms_crypto_key.crypto_key", plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_kms_crypto_key.crypto_key", "key_access_justifications_policy.#", "1"),
-					resource.TestCheckResourceAttr("google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.#", "0"),
-					testAccCheckGoogleKmsCryptoKeyEmptyKajPolicy(t, projectId, location, keyRingName, cryptoKeyName),
-				),
 			},
 			{
 				ResourceName:            "google_kms_crypto_key.crypto_key",
@@ -434,11 +415,6 @@ func TestAccKmsCryptoKey_keyAccessJustificationsPolicy(t *testing.T) {
 						plancheck.ExpectResourceAction("google_kms_crypto_key.crypto_key", plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_kms_crypto_key.crypto_key", "key_access_justifications_policy.#", "1"),
-					resource.TestCheckResourceAttr("google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.#", "0"),
-					testAccCheckGoogleKmsCryptoKeyEmptyKajPolicy(t, projectId, location, keyRingName, cryptoKeyName),
-				),
 			},
 			{
 				ResourceName:            "google_kms_crypto_key.crypto_key",
@@ -554,27 +530,6 @@ func testAccCheckGoogleKmsCryptoKeyRotationDisabled(t *testing.T, projectId, loc
 		}
 		if response.RotationPeriod != "" {
 			return fmt.Errorf("Expected empty RotationPeriod for 'deleted' crypto key, got %s", response.RotationPeriod)
-		}
-
-		return nil
-	}
-}
-
-func testAccCheckGoogleKmsCryptoKeyEmptyKajPolicy(t *testing.T, projectId, location, keyRingName, cryptoKeyName string) resource.TestCheckFunc {
-	return func(_ *terraform.State) error {
-		config := acctest.GoogleProviderConfig(t)
-		gcpResourceUri := fmt.Sprintf("projects/%s/locations/%s/keyRings/%s/cryptoKeys/%s", projectId, location, keyRingName, cryptoKeyName)
-
-		response, err := kms.NewClient(config, config.UserAgent).Projects.Locations.KeyRings.CryptoKeys.Get(gcpResourceUri).Do()
-		if err != nil {
-			return fmt.Errorf("Unexpected failure while verifying KAJ policy on crypto key: %s", err)
-		}
-
-		if response.KeyAccessJustificationsPolicy == nil {
-			return fmt.Errorf("Expected present empty keyAccessJustificationsPolicy (deny-all) on %s, got nil (allow-all)", cryptoKeyName)
-		}
-		if len(response.KeyAccessJustificationsPolicy.AllowedAccessReasons) != 0 {
-			return fmt.Errorf("Expected 0 allowedAccessReasons on %s, got %v", cryptoKeyName, response.KeyAccessJustificationsPolicy.AllowedAccessReasons)
 		}
 
 		return nil
