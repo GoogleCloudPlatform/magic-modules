@@ -24,7 +24,6 @@ base_url: projects/{{project}}/locations/{{location}}/sources
 self_link: projects/{{project}}/locations/{{location}}/sources/{{source_id}}
 create_url: projects/{{project}}/locations/{{location}}/sources?sourceId={{source_id}}
 update_verb: PATCH
-update_mask: true
 import_format:
   - projects/{{project}}/locations/{{location}}/sources/{{source_id}}
 generate_list_resource: true
@@ -138,11 +137,6 @@ properties:
     description: |
       VMware type source details. Switching between source types forces a new resource.
     allow_empty_object: true
-    update_mask_fields:
-      - vmware.username
-      - vmware.vcenterIp
-      - vmware.thumbprint
-      - vmware.resolvedVcenterHost
     exactly_one_of:
       - vmware
       - aws
@@ -175,12 +169,6 @@ properties:
     type: NestedObject
     description: |
       AWS type source details. Switching between source types forces a new resource.
-      Updating any subfield triggers an inventory refresh.
-    update_mask_fields:
-      - aws.accessKeyCreds.accessKeyId
-      - aws.inventoryTagList
-      - aws.inventorySecurityGroupNames
-      - aws.migrationResourcesUserTags
     exactly_one_of:
       - vmware
       - aws
@@ -275,11 +263,6 @@ properties:
     type: NestedObject
     description: |
       Azure type source details. Switching between source types forces a new resource.
-      Updating any subfield triggers an inventory refresh.
-    update_mask_fields:
-      - azure.clientSecretCreds.tenantId
-      - azure.clientSecretCreds.clientId
-      - azure.migrationResourcesUserTags
     exactly_one_of:
       - vmware
       - aws
