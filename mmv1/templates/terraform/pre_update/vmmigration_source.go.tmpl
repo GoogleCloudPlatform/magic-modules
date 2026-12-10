@@ -10,43 +10,23 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-updateMask := []string{}
-for _, field := range []struct {
-	tf   string
-	mask string
-}{
-	{"description", "description"},
-	{"effective_labels", "labels"},
-	{"vmware.0.username", "vmware.username"},
-	{"vmware.0.password", "vmware.password"},
-	{"vmware.0.vcenter_ip", "vmware.vcenterIp"},
-	{"vmware.0.thumbprint", "vmware.thumbprint"},
-	{"vmware.0.resolved_vcenter_host", "vmware.resolvedVcenterHost"},
-	{"aws.0.access_key_creds.0.access_key_id", "aws.accessKeyCreds.accessKeyId"},
-	{"aws.0.access_key_creds.0.secret_access_key", "aws.accessKeyCreds.secretAccessKey"},
-	{"aws.0.access_key_creds.0.session_token", "aws.accessKeyCreds.sessionToken"},
-	{"aws.0.inventory_tag_list", "aws.inventoryTagList"},
-	{"aws.0.inventory_security_group_names", "aws.inventorySecurityGroupNames"},
-	{"aws.0.migration_resources_user_tags", "aws.migrationResourcesUserTags"},
-	{"azure.0.client_secret_creds.0.tenant_id", "azure.clientSecretCreds.tenantId"},
-	{"azure.0.client_secret_creds.0.client_id", "azure.clientSecretCreds.clientId"},
-	{"azure.0.client_secret_creds.0.client_secret", "azure.clientSecretCreds.clientSecret"},
-	{"azure.0.migration_resources_user_tags", "azure.migrationResourcesUserTags"},
-} {
-	if d.HasChange(field.tf) {
-		updateMask = append(updateMask, field.mask)
-	}
+// Only include ignore_read credential fields in updateMask when they actually
+// changed so unrelated subfield edits don't overwrite or fail on empty secrets
+// (e.g. after import with ignore_changes) or clear an optional session_token.
+if d.HasChange("vmware.0.password") {
+	updateMask = append(updateMask, "vmware.password")
 }
-// The API only updates stored AWS credentials when access_key_id or
-// secret_access_key is also included in the update mask.
-if d.HasChange("aws.0.access_key_creds.0.session_token") &&
-	!d.HasChange("aws.0.access_key_creds.0.access_key_id") &&
-	!d.HasChange("aws.0.access_key_creds.0.secret_access_key") {
-	updateMask = append(updateMask, "aws.accessKeyCreds.accessKeyId")
+if d.HasChange("aws.0.access_key_creds.0.secret_access_key") {
+	updateMask = append(updateMask, "aws.accessKeyCreds.secretAccessKey")
 }
-if len(updateMask) == 0 {
-	return resourceVmmigrationSourceRead(d, meta)
+if d.HasChange("aws.0.access_key_creds.0.session_token") {
+	updateMask = append(updateMask, "aws.accessKeyCreds.sessionToken")
 }
+if d.HasChange("azure.0.client_secret_creds.0.client_secret") {
+	updateMask = append(updateMask, "azure.clientSecretCreds.clientSecret")
+}
+// updateMask is a URL parameter but not present in the schema, so ReplaceVars
+// won't set it
 url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(updateMask, ",")})
 if err != nil {
 	return err
