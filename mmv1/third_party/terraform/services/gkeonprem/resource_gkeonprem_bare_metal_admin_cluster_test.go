@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
@@ -209,6 +210,11 @@ func TestAccGkeonpremBareMetalAdminCluster_gkeonpremBareMetalAdminClusterFullExa
 			},
 			{
 				Config: testAccGkeonpremBareMetalAdminCluster_gkeonpremBareMetalAdminClusterFullExample_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_gkeonprem_bare_metal_admin_cluster.admin-cluster-basic", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_gkeonprem_bare_metal_admin_cluster.admin-cluster-basic",
@@ -354,6 +360,12 @@ func testAccGkeonpremBareMetalAdminCluster_gkeonpremBareMetalAdminClusterFullExa
       uri = "test proxy uri"
       no_proxy = ["127.0.0.1"]
     }
+    os_environment_config {
+      package_repo_excluded = true
+    }
+    binary_authorization {
+      evaluation_mode = "PROJECT_SINGLETON_POLICY_ENFORCE"
+    }
   }
 `, context)
 }
@@ -495,6 +507,12 @@ func testAccGkeonpremBareMetalAdminCluster_gkeonpremBareMetalAdminClusterFullExa
     proxy {
       uri = "test proxy uri 1"
       no_proxy = ["127.0.0.1"]
+    }
+    os_environment_config {
+      package_repo_excluded = false
+    }
+    binary_authorization {
+      evaluation_mode = "DISABLED"
     }
   }
 `, context)
