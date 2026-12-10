@@ -130,6 +130,7 @@ func (t *Terraform) GenerateObject(object api.Resource, outputFolder, productPat
 		google.IncrementResourceGenerated()
 		t.GenerateResource(object, *templateData, outputFolder, generateCode, generateDocs)
 		t.GenerateSingularDataSource(object, *templateData, outputFolder, generateCode, generateDocs)
+		t.GenerateEphemeralResource(object, *templateData, outputFolder, generateCode)
 
 		if generateCode {
 			// log.Printf("Generating %s tests", object.Name)
@@ -356,6 +357,23 @@ func (t *Terraform) GenerateSingularDataSource(object api.Resource, templateData
 		targetFolder := t.makeFolder(outputFolder, "website", "docs", "d")
 		targetFilePath := path.Join(targetFolder, fmt.Sprintf("%s.html.markdown", t.FullResourceName(object)))
 		templateData.GenerateDataSourceDocumentationFile(targetFilePath, object)
+	}
+}
+
+func (t *Terraform) GenerateEphemeralResource(object api.Resource, templateData TemplateData, outputFolder string, generateCode bool) {
+	if !generateCode || !object.ShouldGenerateEphemeralResource() {
+		return
+	}
+	if errs := object.ValidateEphemeralShape(); len(errs) > 0 {
+		log.Fatalf("cannot generate ephemeral resource %q: %v", object.Name, errors.Join(errs...))
+	}
+
+	targetFolder := t.makeFolder(outputFolder, t.FolderName(), "services", t.Product.ApiName)
+	targetFilePath := path.Join(targetFolder, fmt.Sprintf("ephemeral_%s.go", t.ResourceGoFilename(object)))
+	templateData.GenerateEphemeralResourceFile(targetFilePath, object)
+	if object.ShouldGenerateEphemeralResourceTests() && len(object.EphemeralTestSamples()) > 0 {
+		testPath := path.Join(targetFolder, fmt.Sprintf("ephemeral_%s_generated_test.go", t.ResourceGoFilename(object)))
+		templateData.GenerateEphemeralResourceTestFile(testPath, object)
 	}
 }
 

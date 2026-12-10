@@ -25,6 +25,7 @@ go_library(
 go_test(
     name = "api_test",
     srcs = [
+        "ephemeral_test.go",
         "product_test.go",
         "resource_test.go",
         "type_test.go",
