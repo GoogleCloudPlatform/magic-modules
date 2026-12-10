@@ -27,11 +27,9 @@ go_test(
     name = "provider_test",
     srcs = [
         "provider_test.go",
-        "sequential_test.go",
         "template_data_test.go",
         "terraform_tgc_next_test.go",
     ],
-    data = ["//mmv1/templates"],  # keep
     embed = [":provider"],
     deps = [
         "//mmv1/api",
