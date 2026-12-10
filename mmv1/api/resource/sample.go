@@ -120,6 +120,18 @@ func (s *Sample) TestSteps() []*Step {
 	})
 }
 
+func (s *Sample) ValidateMinVersions(resourceName string) (es []error) {
+	if s.MinVersion != "" && !slices.Contains(product.ORDER, s.MinVersion) {
+		es = append(es, fmt.Errorf("sample %s in resource %s has invalid min_version %q", s.Name, resourceName, s.MinVersion))
+	}
+	for _, step := range s.Steps {
+		if step.MinVersion != "" && !slices.Contains(product.ORDER, step.MinVersion) {
+			es = append(es, fmt.Errorf("sample %s step %s in resource %s has invalid min_version %q", s.Name, step.Name, resourceName, step.MinVersion))
+		}
+	}
+	return es
+}
+
 // TestDependencies returns a map of service names to import aliases that are required
 // by this sample's steps.
 func (s *Sample) TestDependencies(resourcePrefixPkgMap map[string]string) map[string]string {

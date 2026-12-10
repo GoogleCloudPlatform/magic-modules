@@ -40,6 +40,18 @@ import_format:
 datasource_experimental:
   generate: true
   exclude_test: true
+ephemeral_experimental:
+  generate: true
+  samples:
+    - name: storage_control_project_intelligence_config_ephemeral
+      primary_resource_id: test
+      steps:
+        - name: storage_control_project_intelligence_config_ephemeral
+          config_path: templates/terraform/samples/services/storagecontrol/storage_control_project_intelligence_config_ephemeral.tf.tmpl
+          test_env_vars:
+            project_id: PROJECT_NAME
+          ephemeral_assertions:
+            has_name: 'ephemeral.google_storage_control_project_intelligence_config.test.name != ""'
 exclude_delete: true
 # If true, code for handling long-running operations is generated along with
 # the resource. If false, that code is not generated.
