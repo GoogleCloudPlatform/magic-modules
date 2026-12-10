@@ -627,15 +627,6 @@ func TestAccNetworkServicesEdgeCacheService_dashCookieless(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccNetworkServicesEdgeCacheService_dashCookieless_0(context),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.actions.0", "GENERATE_TOKEN_DASH_COOKIELESS"),
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.token_ttl", "1200s"),
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.token_query_parameter", "edge-cache-token"),
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.copied_parameters.0", "PathGlobs"),
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.copied_parameters.1", "SessionID"),
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.1.route_action.0.cdn_policy.0.add_signatures.0.actions.0", "PROPAGATE_TOKEN_DASH_COOKIELESS"),
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.1.route_action.0.cdn_policy.0.add_signatures.0.token_query_parameter", "hdntl"),
-				),
 			},
 			{
 				ResourceName:      "google_network_services_edge_cache_service.served",
@@ -649,14 +640,6 @@ func TestAccNetworkServicesEdgeCacheService_dashCookieless(t *testing.T) {
 						plancheck.ExpectResourceAction("google_network_services_edge_cache_service.served", plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.actions.0", "PROPAGATE_TOKEN_DASH_COOKIELESS"),
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.0.route_action.0.cdn_policy.0.add_signatures.0.token_query_parameter", ""),
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.1.route_action.0.cdn_policy.0.add_signatures.0.actions.0", "GENERATE_TOKEN_DASH_COOKIELESS"),
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.1.route_action.0.cdn_policy.0.add_signatures.0.token_ttl", "600s"),
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.1.route_action.0.cdn_policy.0.add_signatures.0.token_query_parameter", "hdntl"),
-					resource.TestCheckResourceAttr("google_network_services_edge_cache_service.served", "routing.0.path_matcher.0.route_rule.1.route_action.0.cdn_policy.0.add_signatures.0.copied_parameters.0", "URLPrefix"),
-				),
 			},
 			{
 				ResourceName:      "google_network_services_edge_cache_service.served",

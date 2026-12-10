@@ -721,17 +721,11 @@ properties:
                                 type: Array
                                 description: |
                                   The actions to take to add signatures to responses.
+                                  Possible values include `GENERATE_COOKIE`, `GENERATE_TOKEN_HLS_COOKIELESS`, `PROPAGATE_TOKEN_HLS_COOKIELESS`, `PROPAGATE_TOKEN_DASH_COOKIELESS`, and `GENERATE_TOKEN_DASH_COOKIELESS`.
+                                  See [SignatureAction](https://docs.cloud.google.com/media-cdn/docs/reference/rest/v1/projects.locations.edgeCacheServices#signatureaction) for the full list of supported values.
                                 required: true
                                 item_type:
-                                  type: Enum
-                                  description: |
-                                    The ways a signature can be manipulated in a response.
-                                  enum_values:
-                                    - GENERATE_COOKIE
-                                    - GENERATE_TOKEN_HLS_COOKIELESS
-                                    - PROPAGATE_TOKEN_HLS_COOKIELESS
-                                    - PROPAGATE_TOKEN_DASH_COOKIELESS
-                                    - GENERATE_TOKEN_DASH_COOKIELESS
+                                  type: String
                                 max_size: 1
                               - name: keyset
                                 type: String
