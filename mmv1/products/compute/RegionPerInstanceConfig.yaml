@@ -176,21 +176,18 @@ properties:
         description: |
           Preserved metadata defined for this instance. This is a list of key->value pairs.
       - name: 'disk'
-        type: Array
+        type: Map
         description: |
-          Stateful disks for the instance.
+          Stateful disks for the instance. This map is keyed with the unique device
+          name (`device_name`) that is reflected into the /dev/ tree of a Linux
+          operating system running within the instance.
         api_name: disks
-        is_set: true
+        key_name: 'device_name'
         custom_flatten: 'templates/terraform/custom_flatten/preserved_state_disks.go.tmpl'
         custom_expand: 'templates/terraform/custom_expand/preserved_state_disks.go.tmpl'
-        item_type:
+        value_type:
           type: NestedObject
           properties:
-            - name: 'deviceName'
-              type: String
-              description: |
-                A unique device name that is reflected into the /dev/ tree of a Linux operating system running within the instance.
-              required: true
             - name: 'source'
               type: String
               description: |
@@ -206,6 +203,7 @@ properties:
                 - 'READ_ONLY'
                 - 'READ_WRITE'
             - name: 'deleteRule'
+              api_name: autoDelete
               type: Enum
               description: |
                 A value that prescribes what should happen to the stateful disk when the VM instance is deleted.
