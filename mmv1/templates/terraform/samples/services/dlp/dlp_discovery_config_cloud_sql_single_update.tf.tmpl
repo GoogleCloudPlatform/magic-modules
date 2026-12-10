@@ -1,0 +1,68 @@
+resource "google_data_loss_prevention_inspect_template" "basic" {
+  parent       = "projects/{{index $.TestEnvVars "project"}}"
+  description  = "Description"
+  display_name = "Display"
+
+  inspect_config {
+    info_types {
+      name = "EMAIL_ADDRESS"
+    }
+  }
+}
+
+resource "google_sql_database_instance" "instance" {
+  name             = "{{index $.ResourceIdVars "instance_name"}}"
+  database_version = "POSTGRES_14"
+  region           = "{{index $.TestEnvVars "location"}}"
+
+  settings {
+    tier = "db-f1-micro"
+  }
+
+  deletion_protection = false
+}
+
+resource "google_sql_database" "db" {
+  instance = google_sql_database_instance.instance.name
+  name     = "database"
+}
+
+data "google_project" "project" {
+}
+
+resource "google_project_iam_member" "dlp_role" {
+  project = "{{index $.TestEnvVars "project"}}"
+  role    = "roles/dlp.projectdriver"
+  member  = "serviceAccount:service-${data.google_project.project.number}@dlp-api.iam.gserviceaccount.com"
+}
+
+resource "google_data_loss_prevention_discovery_config" "{{$.PrimaryResourceId}}" {
+  parent   = "projects/{{index $.TestEnvVars "project"}}/locations/{{index $.TestEnvVars "location"}}"
+  location = "{{index $.TestEnvVars "location"}}"
+  status   = "RUNNING"
+
+  targets {
+    cloud_sql_target {
+      filter {
+        database_resource_reference {
+          project_id        = "{{index $.TestEnvVars "project"}}"
+          instance          = google_sql_database_instance.instance.name
+          database          = "database"
+          database_resource = "resource"
+        }
+      }
+      conditions {
+        database_engines = ["ALL_SUPPORTED_DATABASE_ENGINES"]
+        types            = ["DATABASE_RESOURCE_TYPE_TABLE"]
+      }
+      generation_cadence {
+        schema_modified_cadence {
+          types     = ["NEW_COLUMNS", "REMOVED_COLUMNS"]
+          frequency = "UPDATE_FREQUENCY_DAILY"
+        }
+        refresh_frequency = "UPDATE_FREQUENCY_MONTHLY"
+      }
+    }
+  }
+  inspect_templates = ["projects/{{index $.TestEnvVars "project"}}/inspectTemplates/${google_data_loss_prevention_inspect_template.basic.name}"]
+}

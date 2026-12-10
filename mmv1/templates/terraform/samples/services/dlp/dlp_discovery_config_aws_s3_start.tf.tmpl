@@ -1,0 +1,49 @@
+data "google_project" "project" {
+}
+
+resource "google_data_loss_prevention_inspect_template" "basic" {
+  parent       = "projects/{{index $.TestEnvVars "project"}}"
+  description  = "Description"
+  display_name = "Display"
+
+  inspect_config {
+    info_types {
+      name = "EMAIL_ADDRESS"
+    }
+  }
+}
+
+resource "google_data_loss_prevention_discovery_config" "{{$.PrimaryResourceId}}" {
+  parent   = "organizations/{{index $.TestEnvVars "organization"}}/locations/{{index $.TestEnvVars "location"}}"
+  location = "{{index $.TestEnvVars "location"}}"
+  org_config {
+    project_id = "{{index $.TestEnvVars "project"}}"
+    location {
+      organization_id = "{{index $.TestEnvVars "organization"}}"
+    }
+  }
+  other_cloud_starting_location {
+    aws_location {
+      account_id = "012345678910"
+    }
+  }
+  status = "RUNNING"
+
+  targets {
+    other_cloud_target {
+      data_source_type {
+        data_source = "aws/s3/bucket"
+      }
+      filter {
+        others {}
+      }
+      generation_cadence {
+        inspect_template_modified_cadence {
+          frequency = "UPDATE_FREQUENCY_MONTHLY"
+        }
+        refresh_frequency = "UPDATE_FREQUENCY_MONTHLY"
+      }
+    }
+  }
+  inspect_templates = ["projects/{{index $.TestEnvVars "project"}}/inspectTemplates/${google_data_loss_prevention_inspect_template.basic.name}"]
+}
