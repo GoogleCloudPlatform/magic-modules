@@ -1,0 +1,122 @@
+{{/* The license inside this block applies to this file
+  Copyright 2026 Google LLC. All Rights Reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License. */ -}}
+
+{{- define "EphemeralValueTypeFW" -}}
+  {{- if and (eq .Type "Array") .IsSet -}}Set
+  {{- else -}}{{.GetFWType}}
+  {{- end -}}
+{{- end -}}
+
+{{- define "AttrTypeEphemeralFW" -}}
+  {{- if eq .Type "NestedObject" -}}
+types.ObjectType{AttrTypes: {{template "AttrTypesMapEphemeralFW" .}}}
+  {{- else if eq .Type "Array" -}}
+    {{- if .IsSet -}}
+types.SetType{ElemType: {{template "CollectionElementTypeEphemeralFW" .ItemType}}}
+    {{- else -}}
+types.ListType{ElemType: {{template "CollectionElementTypeEphemeralFW" .ItemType}}}
+    {{- end -}}
+  {{- else if or (hasPrefix .Type "KeyValue") (eq .Type "Map") -}}
+types.MapType{ElemType: {{if eq .Type "Map"}}{{template "CollectionElementTypeEphemeralFW" .ValueType}}{{else}}types.StringType{{end}}}
+  {{- else if or (eq .Type "Enum") (eq .Type "ResourceRef") -}}
+types.StringType
+  {{- else -}}
+types.{{.GetFWType}}Type
+  {{- end -}}
+{{- end -}}
+
+{{- define "CollectionElementTypeEphemeralFW" -}}
+  {{- if eq .Type "NestedObject" -}}types.ObjectType{AttrTypes: {{template "AttrTypesMapEphemeralFW" .}}}
+  {{- else if or (eq .Type "Enum") (eq .Type "ResourceRef") -}}types.StringType
+  {{- else -}}{{template "AttrTypeEphemeralFW" .}}
+  {{- end -}}
+{{- end -}}
+
+{{- define "AttrTypesMapEphemeralFW" -}}
+map[string]attr.Type{
+  {{- range $prop := .ResourceMetadata.OrderProperties .UserProperties }}
+	"{{underscore $prop.Name}}": {{template "AttrTypeEphemeralFW" $prop}},
+  {{- end }}
+}
+{{- end -}}
+
+{{- define "SchemaFieldsEphemeralFW"}}
+  {{- if eq .Type "NestedObject" }}
+"{{underscore .Name}}": schema.ObjectAttribute{
+	AttributeTypes: {{template "AttrTypesMapEphemeralFW" .}},
+  {{- else if eq .Type "Array" }}
+    {{- if .IsSet }}
+"{{underscore .Name}}": schema.SetAttribute{
+    {{- else }}
+"{{underscore .Name}}": schema.ListAttribute{
+    {{- end }}
+	ElementType: {{template "CollectionElementTypeEphemeralFW" .ItemType}},
+  {{- else if or (hasPrefix .Type "KeyValue") (eq .Type "Map") }}
+"{{underscore .Name}}": schema.MapAttribute{
+	ElementType: {{if eq .Type "Map"}}{{template "CollectionElementTypeEphemeralFW" .ValueType}}{{else}}types.StringType{{end}},
+  {{- else }}
+"{{underscore .Name}}": schema.{{.GetFWType}}Attribute{
+  {{- end }}
+  {{- $isUrlVar := false }}
+  {{- $requestURI := .ResourceMetadata.SelfLinkUri }}
+  {{- if .ResourceMetadata.ExcludeRead }}{{- $requestURI = .ResourceMetadata.CreateUri }}{{- end }}
+  {{- range $id := .ResourceMetadata.ExtractIdentifiers $requestURI }}
+    {{- if eq (underscore $.Name) $id }}{{- $isUrlVar = true }}{{- end }}
+  {{- end }}
+  {{- if and .ResourceMetadata.Ephemeral .ResourceMetadata.Ephemeral.CreateIfMissing }}
+    {{- range $id := .ResourceMetadata.ExtractIdentifiers .ResourceMetadata.CreateUri }}
+      {{- if eq (underscore $.Name) $id }}{{- $isUrlVar = true }}{{- end }}
+    {{- end }}
+  {{- end }}
+  {{- if $isUrlVar }}
+    {{- if or (eq (underscore .Name) "project") (eq (underscore .Name) "region") (eq (underscore .Name) "zone") }}
+	Optional: true,
+	Computed: true,
+    {{- else }}
+	Required: true,
+    {{- end }}
+  {{- else }}
+	Computed: true,
+  {{- end }}
+  {{- if .DeprecationMessage }}
+	DeprecationMessage: "{{ .DeprecationMessage }}",
+  {{- end }}
+  {{- if .Sensitive }}
+	Sensitive: true,
+  {{- end }}
+},
+{{- end -}}
+
+{{- define "FieldMappingEphemeralFW" -}}
+fwutils.EphemeralFieldMapping{
+	ApiName: "{{.ApiName}}",
+	AttrType: {{template "AttrTypeEphemeralFW" .}},
+  {{- if eq .Type "NestedObject" }}
+	Fields: {{template "FieldMappingsEphemeralFW" .}},
+  {{- else if and (eq .Type "Array") (eq .ItemType.Type "NestedObject") }}
+	Fields: {{template "FieldMappingsEphemeralFW" .ItemType}},
+  {{- else if and (eq .Type "Map") (eq .ValueType.Type "NestedObject") }}
+	Fields: {{template "FieldMappingsEphemeralFW" .ValueType}},
+  {{- end }}
+}
+{{- end -}}
+
+{{- define "FieldMappingsEphemeralFW" -}}
+map[string]fwutils.EphemeralFieldMapping{
+  {{- range $prop := .ResourceMetadata.OrderProperties .UserProperties }}
+	"{{underscore $prop.Name}}": {{template "FieldMappingEphemeralFW" $prop}},
+  {{- end }}
+}
+{{- end -}}

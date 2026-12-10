@@ -1,0 +1,212 @@
+{{/* The license inside this block applies to this file
+  Copyright 2026 Google LLC. All Rights Reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License. */ -}}
+// Copyright IBM Corp. 2014, 2026
+// SPDX-License-Identifier: MPL-2.0
+
+package {{ lower $.ProductMetadata.Name }}
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
+	"github.com/hashicorp/terraform-plugin-framework/ephemeral/schema"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	{{- if or $.HasProject $.HasRegion $.HasZone }}
+	"{{ $.ImportPath }}/fwresource"
+	{{- end }}
+	"{{ $.ImportPath }}/fwtransport"
+	"{{ $.ImportPath }}/fwutils"
+	"{{ $.ImportPath }}/registry"
+	transport_tpg "{{ $.ImportPath }}/transport"
+)
+
+var (
+	_ ephemeral.EphemeralResource              = &googleEphemeral{{$.ResourceName}}{}
+	_ ephemeral.EphemeralResourceWithConfigure = &googleEphemeral{{$.ResourceName}}{}
+	_ attr.Type
+	_ = fwutils.FlattenEphemeralValue
+)
+
+func init() {
+	registry.FrameworkEphemeralResource{
+		Name:        "{{ $.TerraformName }}",
+		ProductName: "{{ lower $.ProductMetadata.Name }}",
+		Func:        GoogleEphemeral{{$.ResourceName}},
+	}.Register()
+}
+
+func GoogleEphemeral{{$.ResourceName}}() ephemeral.EphemeralResource {
+	return &googleEphemeral{{$.ResourceName}}{}
+}
+
+type googleEphemeral{{$.ResourceName}} struct {
+	providerConfig *transport_tpg.Config
+}
+
+type ephemeral{{$.ResourceName}}Model struct {
+{{- range $prop := $.OrderProperties $.AllUserProperties }}
+	{{ camelize $prop.Name "upper" }} types.{{ template "EphemeralValueTypeFW" $prop }} `tfsdk:"{{ underscore $prop.Name }}"`
+{{- end }}
+}
+
+func (p *googleEphemeral{{$.ResourceName}}) Metadata(_ context.Context, _ ephemeral.MetadataRequest, resp *ephemeral.MetadataResponse) {
+	resp.TypeName = "{{ $.TerraformName }}"
+}
+
+func (p *googleEphemeral{{$.ResourceName}}) Schema(_ context.Context, _ ephemeral.SchemaRequest, resp *ephemeral.SchemaResponse) {
+	resp.Schema = schema.Schema{
+		Attributes: map[string]schema.Attribute{
+{{- range $prop := $.OrderProperties $.AllUserProperties }}
+			{{ template "SchemaFieldsEphemeralFW" $prop -}}
+{{- end }}
+		},
+	}
+}
+
+func (p *googleEphemeral{{$.ResourceName}}) Configure(_ context.Context, req ephemeral.ConfigureRequest, resp *ephemeral.ConfigureResponse) {
+	if req.ProviderData == nil {
+		return
+	}
+
+	pd, ok := req.ProviderData.(*transport_tpg.Config)
+	if !ok {
+		resp.Diagnostics.AddError(
+			"Unexpected Ephemeral Resource Configure Type",
+			fmt.Sprintf("Expected *transport_tpg.Config, got: %T. Please report this issue to the provider developers.", req.ProviderData),
+		)
+		return
+	}
+
+	p.providerConfig = pd
+}
+
+func (p *googleEphemeral{{$.ResourceName}}) Open(ctx context.Context, req ephemeral.OpenRequest, resp *ephemeral.OpenResponse) {
+	if p.providerConfig == nil {
+		resp.Diagnostics.AddError("Ephemeral Resource Not Configured", "The provider configuration was unavailable when opening this ephemeral resource.")
+		return
+	}
+
+	var data ephemeral{{$.ResourceName}}Model
+	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	config := p.providerConfig
+	userAgent := config.UserAgent
+	{{- $responseURI := $.SelfLinkUri }}
+	{{- if $.ExcludeRead }}{{- $responseURI = $.CreateUri }}{{- end }}
+	{{- if $.HasProject }}
+	project := fwresource.GetProjectFramework(data.Project, types.StringValue(config.Project), &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	{{- end }}
+	{{- if $.HasRegion }}
+	region := fwresource.GetRegionFramework(data.Region, types.StringValue(config.Region), &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	{{- end }}
+	{{- if $.HasZone }}
+	zone := fwresource.GetZoneFramework(data.Zone, types.StringValue(config.Zone), &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	{{- end }}
+
+	var schemaDefaultVals fwtransport.DefaultVars
+	{{- if $.HasProject }}
+	schemaDefaultVals.Project = project
+	{{- end }}
+	{{- if $.HasRegion }}
+	schemaDefaultVals.Region = region
+	{{- end }}
+	{{- if $.HasZone }}
+	schemaDefaultVals.Zone = zone
+	{{- end }}
+
+	requestURL := fwtransport.ReplaceVars(ctx, req, &resp.Diagnostics, schemaDefaultVals, config, transport_tpg.BaseUrl(Product, config)+"{{$responseURI}}")
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	{{- if $.Ephemeral.CreateIfMissing }}
+	createURL := fwtransport.ReplaceVars(ctx, req, &resp.Diagnostics, schemaDefaultVals, config, transport_tpg.BaseUrl(Product, config)+"{{$.CreateUri}}")
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	res, err := fwtransport.GetOrCreate(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   {{if $.HasProject}}project{{else}}config.Project{{end}},
+		RawURL:    requestURL,
+		UserAgent: userAgent,
+	}, transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "{{$.CreateVerb}}",
+			Project:   {{if $.HasProject}}project{{else}}config.Project{{end}},
+			RawURL:    createURL,
+			UserAgent: userAgent,
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Error retrieving or creating {{ $.Name }}", err.Error())
+		return
+	}
+	{{- else }}
+	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "{{if $.ExcludeRead}}{{$.CreateVerb}}{{else}}GET{{end}}",
+		Project:   {{if $.HasProject}}project{{else}}config.Project{{end}},
+		RawURL:    requestURL,
+		UserAgent: userAgent,
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Error {{if $.ExcludeRead}}executing{{else}}retrieving{{end}} {{ $.Name }}", err.Error())
+		return
+	}
+	{{- end }}
+
+{{- range $prop := $.GettableProperties }}
+	{{- $isUrlVar := false }}
+	{{- range $id := $.ExtractIdentifiers $responseURI }}
+		{{- if eq (underscore $prop.Name) $id }}{{- $isUrlVar = true }}{{- end }}
+	{{- end }}
+	{{- if $.Ephemeral.CreateIfMissing }}
+		{{- range $id := $.ExtractIdentifiers $.CreateUri }}
+			{{- if eq (underscore $prop.Name) $id }}{{- $isUrlVar = true }}{{- end }}
+		{{- end }}
+	{{- end }}
+	{{- if not $isUrlVar }}
+	{{ camelize $prop.Name "lower" }}Raw := res["{{$prop.ApiName}}"]
+	{{ camelize $prop.Name "lower" }}Val, {{ camelize $prop.Name "lower" }}Diags := fwutils.FlattenEphemeralValue({{ camelize $prop.Name "lower" }}Raw, {{template "FieldMappingEphemeralFW" $prop}})
+	resp.Diagnostics.Append({{ camelize $prop.Name "lower" }}Diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	{{ camelize $prop.Name "lower" }}Typed, ok := {{ camelize $prop.Name "lower" }}Val.(types.{{ template "EphemeralValueTypeFW" $prop }})
+	if !ok {
+		resp.Diagnostics.AddError("Unexpected Ephemeral Response Type", fmt.Sprintf("Expected {{underscore $prop.Name}} to be types.{{template "EphemeralValueTypeFW" $prop}}, got %T.", {{camelize $prop.Name "lower"}}Val))
+		return
+	}
+	data.{{ camelize $prop.Name "upper" }} = {{ camelize $prop.Name "lower" }}Typed
+	{{- end }}
+{{- end }}
+
+	resp.Diagnostics.Append(resp.Result.Set(ctx, data)...)
+}

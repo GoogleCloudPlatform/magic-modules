@@ -6,6 +6,7 @@ go_library(
         "custom_code.go",
         "datasource.go",
         "docs.go",
+        "ephemeral.go",
         "examples.go",
         "iam_policy.go",
         "nested_query.go",
