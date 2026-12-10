@@ -90,6 +90,13 @@ jobs:
         run: |
           cd repo/tools/template-check
           go run main.go disallow-legacy-apiary --base-ref "$BASE_REF"
+      - name: Run mmv1-lint
+        if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}
+        env:
+          BASE_REF: ${{ steps.base-ref.outputs.ref }}
+        run: |
+          cd repo/tools/template-check
+          go run main.go mmv1-lint --base-ref "$BASE_REF"
   lint-yaml:
     runs-on: ubuntu-26.04
     steps:

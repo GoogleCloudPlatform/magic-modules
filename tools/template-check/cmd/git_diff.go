@@ -175,3 +175,134 @@ func listUntrackedFiles(repoDir string, pathspecs []string) ([]string, error) {
 	}
 	return files, nil
 }
+
+type changedFile struct {
+	Path   string
+	Before []byte
+	After  []byte
+}
+
+type changedEntry struct {
+	oldPath string // empty for newly added files
+	newPath string
+}
+
+// loadChangedFiles returns before/after contents for tracked modified, added,
+// copied, or renamed files matching pathspecs, plus untracked files when
+// includeUntracked is set. Deleted files are excluded.
+func (f *gitFlags) loadChangedFiles(pathspecs []string) ([]changedFile, error) {
+	repoDir, baseRef, err := f.resolve()
+	if err != nil {
+		return nil, err
+	}
+
+	entries, err := listChangedFileEntries(repoDir, baseRef, pathspecs)
+	if err != nil {
+		return nil, err
+	}
+
+	files := make([]changedFile, 0, len(entries))
+	for _, e := range entries {
+		var before []byte
+		if e.oldPath != "" {
+			before, err = readGitFile(repoDir, baseRef, e.oldPath)
+			if err != nil {
+				return nil, err
+			}
+		}
+		after, err := os.ReadFile(filepath.Join(repoDir, filepath.FromSlash(e.newPath)))
+		if err != nil {
+			return nil, fmt.Errorf("failed to read %s: %w", e.newPath, err)
+		}
+		files = append(files, changedFile{
+			Path:   e.newPath,
+			Before: before,
+			After:  after,
+		})
+	}
+
+	if !f.includeUntracked {
+		return files, nil
+	}
+
+	untracked, err := listUntrackedFiles(repoDir, pathspecs)
+	if err != nil {
+		return nil, err
+	}
+	for _, rel := range untracked {
+		after, err := os.ReadFile(filepath.Join(repoDir, filepath.FromSlash(rel)))
+		if err != nil {
+			return nil, fmt.Errorf("failed to read untracked file %s: %w", rel, err)
+		}
+		files = append(files, changedFile{
+			Path:  rel,
+			After: after,
+		})
+	}
+
+	return files, nil
+}
+
+func listChangedFileEntries(repoDir, baseRef string, pathspecs []string) ([]changedEntry, error) {
+	args := []string{"diff", "--name-status", "--diff-filter=AMCR", "-z", "-M", baseRef, "--"}
+	args = append(args, pathspecs...)
+
+	cmd := exec.Command("git", args...)
+	cmd.Dir = repoDir
+
+	out, err := cmd.Output()
+	if err != nil {
+		if exitErr, ok := err.(*exec.ExitError); ok {
+			return nil, fmt.Errorf("git diff --name-status failed: %s (stderr: %s)", exitErr, string(exitErr.Stderr))
+		}
+		return nil, fmt.Errorf("git diff --name-status failed: %w", err)
+	}
+
+	tokens := bytes.Split(out, []byte{0})
+	var entries []changedEntry
+	for i := 0; i < len(tokens); {
+		status := string(tokens[i])
+		if status == "" {
+			break
+		}
+		i++
+		switch status[0] {
+		case 'A', 'M':
+			if i >= len(tokens) {
+				return nil, fmt.Errorf("unexpected git diff --name-status output for status %q", status)
+			}
+			path := string(tokens[i])
+			i++
+			oldPath := ""
+			if status[0] == 'M' {
+				oldPath = path
+			}
+			entries = append(entries, changedEntry{oldPath: oldPath, newPath: path})
+		case 'R', 'C':
+			if i+1 >= len(tokens) {
+				return nil, fmt.Errorf("unexpected git diff --name-status output for status %q", status)
+			}
+			oldPath := string(tokens[i])
+			newPath := string(tokens[i+1])
+			i += 2
+			entries = append(entries, changedEntry{oldPath: oldPath, newPath: newPath})
+		default:
+			return nil, fmt.Errorf("unexpected git diff status %q", status)
+		}
+	}
+	return entries, nil
+}
+
+func readGitFile(repoDir, ref, relPath string) ([]byte, error) {
+	cmd := exec.Command("git", "show", ref+":"+relPath)
+	cmd.Dir = repoDir
+
+	out, err := cmd.Output()
+	if err != nil {
+		if exitErr, ok := err.(*exec.ExitError); ok {
+			return nil, fmt.Errorf("git show %s:%s failed: %s (stderr: %s)", ref, relPath, exitErr, string(exitErr.Stderr))
+		}
+		return nil, fmt.Errorf("git show %s:%s failed: %w", ref, relPath, err)
+	}
+	return out, nil
+}

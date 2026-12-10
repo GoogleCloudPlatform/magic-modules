@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
 func initTestGitRepo(t *testing.T) (repo string, runGit func(...string), writeFile func(rel, body string)) {
@@ -149,5 +151,67 @@ func TestDiffFlagsOpen_GitRepo(t *testing.T) {
 	if matches2[0].File != "mmv1/third_party/terraform/services/compute/tracked.go" ||
 		matches2[1].File != "mmv1/third_party/terraform/services/compute/untracked.go" {
 		t.Errorf("unexpected matched files: %+v", matches2)
+	}
+}
+
+func TestGitFlagsLoadChangedFiles(t *testing.T) {
+	repo, runGit, write := initTestGitRepo(t)
+
+	write("mmv1/products/foo/Mod.yaml", "name: ModOld\n")
+	write("mmv1/products/foo/Del.yaml", "name: Del\n")
+	write("mmv1/products/foo/OldName.yaml", "name: Moved\nproperties:\n  - name: a\n  - name: b\n")
+	runGit("add", ".")
+	runGit("commit", "-m", "initial")
+
+	// Modify, delete, rename+edit, stage-add, and add untracked + out-of-scope files.
+	write("mmv1/products/foo/Mod.yaml", "name: ModNew\n")
+	runGit("rm", "mmv1/products/foo/Del.yaml")
+	runGit("mv", "mmv1/products/foo/OldName.yaml", "mmv1/products/foo/NewName.yaml")
+	write("mmv1/products/foo/NewName.yaml", "name: Moved\nproperties:\n  - name: a\n  - name: b\n  - name: c\n")
+	write("mmv1/products/foo/Added.yaml", "name: Added\n")
+	runGit("add", "mmv1/products/foo/Added.yaml")
+	write("mmv1/products/foo/Untracked.yaml", "name: Untracked\n")
+	write("docs/ignored.yaml", "name: Ignored\n")
+
+	pathspecs := []string{"mmv1/products/*.yaml"}
+
+	trackedOnly := gitFlags{repoDir: repo, baseRef: "main"}
+	got, err := trackedOnly.loadChangedFiles(pathspecs)
+	if err != nil {
+		t.Fatalf("loadChangedFiles(tracked) error: %v", err)
+	}
+	wantTracked := []changedFile{
+		{
+			Path:   "mmv1/products/foo/Added.yaml",
+			Before: nil,
+			After:  []byte("name: Added\n"),
+		},
+		{
+			Path:   "mmv1/products/foo/Mod.yaml",
+			Before: []byte("name: ModOld\n"),
+			After:  []byte("name: ModNew\n"),
+		},
+		{
+			Path:   "mmv1/products/foo/NewName.yaml",
+			Before: []byte("name: Moved\nproperties:\n  - name: a\n  - name: b\n"),
+			After:  []byte("name: Moved\nproperties:\n  - name: a\n  - name: b\n  - name: c\n"),
+		},
+	}
+	if diff := cmp.Diff(wantTracked, got); diff != "" {
+		t.Errorf("loadChangedFiles(tracked) mismatch (-want +got):\n%s", diff)
+	}
+
+	withUntracked := gitFlags{repoDir: repo, baseRef: "main", includeUntracked: true}
+	got2, err := withUntracked.loadChangedFiles(pathspecs)
+	if err != nil {
+		t.Fatalf("loadChangedFiles(includeUntracked) error: %v", err)
+	}
+	wantAll := append(wantTracked, changedFile{
+		Path:   "mmv1/products/foo/Untracked.yaml",
+		Before: nil,
+		After:  []byte("name: Untracked\n"),
+	})
+	if diff := cmp.Diff(wantAll, got2); diff != "" {
+		t.Errorf("loadChangedFiles(includeUntracked) mismatch (-want +got):\n%s", diff)
 	}
 }
