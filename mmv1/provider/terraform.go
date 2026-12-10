@@ -1034,22 +1034,36 @@ func expectedOutputFolder(outputFolder string) bool {
 	return isExpected
 }
 
-// replaceImportPathBytes rewrites GA provider import paths in content to the
-// paths for the target version. It returns the updated content and whether a
-// rewrite was performed (always false for the GA provider). Callers are
-// responsible for running gofmt on Go sources afterwards. It exits if content
-// imports from the beta module directly, which is never allowed.
-func (t Terraform) replaceImportPathBytes(target string, content []byte) ([]byte, bool) {
+// validateImportPathBytes verifies that content uses GA provider import and
+// module paths before version-specific rewriting runs.
+func validateImportPathBytes(target string, content []byte) error {
 	gaImportPath := ImportPathFromVersion("ga")
 	betaImportPath := ImportPathFromVersion("beta")
 
 	if bytes.Contains(content, []byte(betaImportPath)) {
-		log.Fatalf("Importing a package from module %s is not allowed in file %s. Please import a package from module %s.", betaImportPath, filepath.Base(target), gaImportPath)
+		return fmt.Errorf("Importing a package from module %s is not allowed in file %s. Please import a package from module %s.", betaImportPath, filepath.Base(target), gaImportPath)
+	}
+	if bytes.Contains(content, []byte("module "+TERRAFORM_PROVIDER_GA+"-")) {
+		return fmt.Errorf("Declaring a non-GA provider module is not allowed in file %s. Please use module %s.", target, TERRAFORM_PROVIDER_GA)
+	}
+	return nil
+}
+
+// replaceImportPathBytes rewrites GA provider import paths in content to the
+// paths for the target version. It returns the updated content and whether a
+// rewrite was performed (always false for the GA provider). Callers are
+// responsible for running gofmt on Go sources afterwards. It exits if content
+// imports from the beta module directly or declares a non-GA provider module.
+func (t Terraform) replaceImportPathBytes(target string, content []byte) ([]byte, bool) {
+	if err := validateImportPathBytes(target, content); err != nil {
+		log.Fatalf("%v", err)
 	}
 
 	if t.TargetVersionName == "ga" {
 		return content, false
 	}
+
+	gaImportPath := ImportPathFromVersion("ga")
 
 	// Replace the import pathes in utility files
 	var tpg, dir string

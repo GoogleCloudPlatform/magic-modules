@@ -240,3 +240,81 @@ func TestTerraformOiCS_GatesOnShouldGenerateDoc(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateImportPathBytes(t *testing.T) {
+	cases := []struct {
+		name    string
+		target  string
+		content string
+		wantErr bool
+	}{
+		{
+			name:    "valid ga root go.mod",
+			target:  "go.mod",
+			content: "module github.com/hashicorp/terraform-provider-google\n\ngo 1.26.0\n",
+		},
+		{
+			name:    "valid scripts go.mod",
+			target:  "scripts/go.mod",
+			content: "module github.com/hashicorp/terraform-provider-google/scripts\n\ngo 1.26.0\n",
+		},
+		{
+			name:    "beta root go.mod rejected",
+			target:  "go.mod",
+			content: "module github.com/hashicorp/terraform-provider-google-beta\n\ngo 1.26.0\n",
+			wantErr: true,
+		},
+		{
+			name:    "nightly root go.mod rejected",
+			target:  "go.mod",
+			content: "module github.com/hashicorp/terraform-provider-google-nightly\n\ngo 1.26.0\n",
+			wantErr: true,
+		},
+		{
+			name:    "beta scripts go.mod rejected",
+			target:  "scripts/go.mod",
+			content: "module github.com/hashicorp/terraform-provider-google-beta/scripts\n\ngo 1.26.0\n",
+			wantErr: true,
+		},
+		{
+			name:    "beta go import rejected",
+			target:  "google/services/compute/resource.go",
+			content: "package compute\nimport _ \"github.com/hashicorp/terraform-provider-google-beta/google-beta/tpgresource\"\n",
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateImportPathBytes(tc.target, []byte(tc.content))
+			if (err != nil) != tc.wantErr {
+				t.Errorf("validateImportPathBytes(%q) err = %v, wantErr %v", tc.target, err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestReplaceImportPathBytesGoMod(t *testing.T) {
+	src := []byte("module github.com/hashicorp/terraform-provider-google\n\ngo 1.26.0\n")
+
+	for _, tc := range []struct {
+		version      string
+		wantFirst    string
+		wantReplaced bool
+	}{
+		{version: "ga", wantFirst: "module " + TERRAFORM_PROVIDER_GA, wantReplaced: false},
+		{version: "beta", wantFirst: "module " + TERRAFORM_PROVIDER_BETA, wantReplaced: true},
+	} {
+		t.Run(tc.version, func(t *testing.T) {
+			tf := Terraform{TargetVersionName: tc.version}
+			gotBytes, replaced := tf.replaceImportPathBytes("go.mod", src)
+			if replaced != tc.wantReplaced {
+				t.Errorf("replaced = %v, want %v", replaced, tc.wantReplaced)
+			}
+			firstLine, _, _ := strings.Cut(string(gotBytes), "\n")
+			if firstLine != tc.wantFirst {
+				t.Errorf("line 1 = %q, want %q", firstLine, tc.wantFirst)
+			}
+		})
+	}
+}
