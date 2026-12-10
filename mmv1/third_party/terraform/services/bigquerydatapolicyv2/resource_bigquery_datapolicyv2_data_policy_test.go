@@ -173,6 +173,21 @@ func TestAccBigqueryDatapolicyv2DataPolicy_matchingCondition(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"location"},
 			},
 			{
+				// The new tag key doesn't exist yet, so matching_condition is unknown at plan time.
+				Config: testAccBigqueryDatapolicyv2DataPolicy_matchingCondition_unknown(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bigquery_datapolicyv2_data_policy.policy", plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_bigquery_datapolicyv2_data_policy.policy",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"location"},
+			},
+			{
 				Config: testAccBigqueryDatapolicyv2DataPolicy_matchingCondition_unset(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
@@ -252,6 +267,38 @@ resource "google_bigquery_datapolicyv2_data_policy" "policy" {
   grantees           = []
   data_policy_id     = "tf_test_mc_%{random_suffix}"
   matching_condition = "COLUMN_MATCH_TAG('${google_tags_tag_key.key.namespaced_name}', '${google_tags_tag_value.value.short_name}')"
+}
+`, context)
+}
+
+func testAccBigqueryDatapolicyv2DataPolicy_matchingCondition_unknown(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_tags_tag_key" "key" {
+  parent     = "projects/%{project}"
+  short_name = "tf_test_tag_key_%{random_suffix}"
+  purpose    = "DATA_GOVERNANCE"
+}
+
+resource "google_tags_tag_value" "value" {
+  parent     = "tagKeys/${google_tags_tag_key.key.name}"
+  short_name = "tf_test_tag_val_%{random_suffix}"
+}
+
+resource "google_tags_tag_key" "key2" {
+  parent     = "projects/%{project}"
+  short_name = "tf_test_tag_key2_%{random_suffix}"
+  purpose    = "DATA_GOVERNANCE"
+}
+
+resource "google_bigquery_datapolicyv2_data_policy" "policy" {
+  location         = "us-central1"
+  data_policy_type = "DATA_MASKING_POLICY"
+  data_masking_policy {
+    predefined_expression = "SHA256"
+  }
+  grantees           = []
+  data_policy_id     = "tf_test_mc_%{random_suffix}"
+  matching_condition = "COLUMN_HAS_TAG_KEY('${google_tags_tag_key.key2.namespaced_name}')"
 }
 `, context)
 }

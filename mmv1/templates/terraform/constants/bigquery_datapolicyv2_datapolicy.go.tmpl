@@ -14,13 +14,18 @@ func bigqueryDatapolicyv2DataPolicyMatchingConditionCustomizeDiff(_ context.Cont
 	if diff.Id() == "" || !diff.HasChange("matching_condition") {
 		return nil
 	}
+	// If the value is unknown until apply, replace now: a planned update can't
+	// become a replacement during apply.
+	if !diff.NewValueKnown("matching_condition") {
+		return diff.ForceNew("matching_condition")
+	}
 	oldVal, newVal := diff.GetChange("matching_condition")
 	oldStr, _ := oldVal.(string)
 	newStr, _ := newVal.(string)
 	// The API can change one non-empty matching_condition to another in place, but it rejects
 	// adding matching_condition to an existing DataPolicy created without one, and removing it
 	// from a DataPolicy that has one.
-	if oldStr == "" || (diff.NewValueKnown("matching_condition") && newStr == "") {
+	if oldStr == "" || newStr == "" {
 		return diff.ForceNew("matching_condition")
 	}
 	return nil
