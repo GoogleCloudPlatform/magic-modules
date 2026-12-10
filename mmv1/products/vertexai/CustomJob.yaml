@@ -458,7 +458,23 @@ properties:
         type: String
         output: true
         description: A developer-facing error message, which should be in English.
+      - name: details
+        type: Array
+        output: true
+        description: |-
+          A list of messages that carry the error details. There is a common set of
+          message types for APIs to use.
+        item_type:
+          type: JsonValue
   - name: webAccessUris
     type: KeyValuePairs
     output: true
     description: URIs for accessing interactive shells (one URI for each training node).
+  - name: satisfiesPzs
+    type: Boolean
+    output: true
+    description: Reserved for future use.
+  - name: satisfiesPzi
+    type: Boolean
+    output: true
+    description: Reserved for future use.
