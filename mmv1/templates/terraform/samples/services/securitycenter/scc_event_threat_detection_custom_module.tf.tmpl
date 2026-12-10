@@ -2,8 +2,7 @@ resource "google_scc_event_threat_detection_custom_module" "{{$.PrimaryResourceI
   organization = "{{index $.TestEnvVars "org_id"}}"
   display_name = "{{index $.ResourceIdVars "display_name"}}"
   enablement_state = "ENABLED"
-  type = "{{index $.ResourceIdVars "type"}}"
-  description = "My Event Threat Detection Custom Module"
+  type = "CONFIGURABLE_BAD_IP"
   config = jsonencode({
     "metadata": {
       "severity": "LOW",
