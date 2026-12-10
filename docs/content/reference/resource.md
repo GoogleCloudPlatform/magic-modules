@@ -256,7 +256,7 @@ async:
 
 ### `error_retry_predicates`
 
-An array of function names that determine whether an error is retryable.
+An array of function names that determine whether an error is retryable. Only add predicates with a narrow scope and clear justification—do not broadly retry ambiguous errors such as `13 / INTERNAL` or generic `404`s. See [Custom retry handling]({{< ref "/develop/custom-code#custom-retry-handling" >}}) for guidelines.
 
 ```yaml
 error_retry_predicates:

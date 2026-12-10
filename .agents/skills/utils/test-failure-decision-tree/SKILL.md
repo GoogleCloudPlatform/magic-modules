@@ -52,7 +52,7 @@ However, when adding any new **handwritten Go test function** (`resource_PRODUCT
   - **Exclusion / Actionability Check:** Before classifying a gRPC Code 13 (`INTERNAL`) or HTTP 500 error as a non-remediable Scenario 1 crash, inspect the error message carefully. If the message references specific schema fields, parameters, or value constraints (e.g. `invalid value`, `missing field foo`, `cannot be parsed`), it is likely a client-side payload error that triggered a backend crash. Classify it as **Scenario 3 (Payload Mismatch)** instead of exiting.
   - **Note:** Do NOT classify HTTP 403 `SERVICE_DISABLED` or API Not Enabled errors as Scenario 1; those must be classified as **Scenario 8 (API Service Not Enabled)** for automated remediation.
 * **CI Policy Alignment:** In nightly CI failure tracking (`magician`), Quota errors are classified as **Terraform Team Owned Errors** (`teamOwnedErrorTypes: "Quota"`), which automatically label tickets with `service/terraform` and assign them to the Release Shepherd.
-* **Action:** Early exit immediately. Do not modify `magic-modules`. Report failure to human maintainers as a non-remediable test environment or service-side error.
+* **Action:** Early exit immediately. Do not modify `magic-modules` and do not add `error_retry_predicates` for `13 / INTERNAL` or HTTP `500` errors (there are too many underlying causes and no service signal on retryability). Report failure to human maintainers as a non-remediable test environment or service-side error.
 
 ### Scenario 2: State Drift / Non-Empty Plan (Permadiff)
 * **Inspection:** Check the GET response JSON, `stdout` plan diff, and `outline.txt`.
@@ -86,7 +86,7 @@ However, when adding any new **handwritten Go test function** (`resource_PRODUCT
 * **Remedies:**
   - **Long-Running Operations**: Configure `autogen_async: true` and `async:` settings in YAML for long-running operations.
   - **APIs Lacking LROs**: Use post-create sleep templates: `templates/terraform/post_create/sleep.go.tmpl`, `sleep_2_min.go.tmpl`, or `sleep_5_min.go.tmpl` in `custom_code.post_create` to allow API propagation.
-  - **Handwritten Overrides**: Add retry wrappers (`transport_tpg.SendRequest` with `transport_tpg.SendRequestOptions` / `time.Sleep`) in handwritten overrides (`mmv1/third_party/terraform/services/<service>/`).
+  - **Custom Retry Predicates & Handwritten Overrides**: Only add `error_retry_predicates` (or handwritten retry wrappers using `transport_tpg.SendRequest` with `transport_tpg.SendRequestOptions`) when the predicate has a narrow error-message scope and a clear justification per `docs/content/develop/custom-code.md#custom-retry-handling`—never broadly retry `13 / INTERNAL` or generic `404` responses.
 
 ### Scenario 5: Acceptance Test Naming, Randomization & Setup Bug
 * **Inspection:**

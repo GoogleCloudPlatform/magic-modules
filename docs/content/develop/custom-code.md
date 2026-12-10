@@ -232,6 +232,12 @@ error_abort_predicates:
 
 Use `error_retry_predicates` or `error_abort_predicates` functions to retry or abort when encountering certain error responses. By default, errors are retried using [this list](https://github.com/GoogleCloudPlatform/magic-modules/blob/main/mmv1/third_party/terraform/transport/error_retry_predicates.go#L23) of retry predicates. `error_retry_predicates` can be used to make more errors retryable, while `error_abort_predicates` can be used to prevent errors from being retried.
 
+Only add a custom retry predicate when it has a **narrow scope** and a **strong justification** (a known transient or eventual-consistency failure mode; link an upstream tracking bug when working around a service-side bug):
+
+- **Match narrowly:** Check both the HTTP/gRPC status code and a specific error reason or message rather than retrying an entire status code.
+- **Do not broadly retry `13 / INTERNAL` (or HTTP `500`):** Unlabeled `INTERNAL` errors have too many underlying causes and provide no signal from the service that the request is retryable.
+- **Avoid broad `404` retries:** Retrying generic `404` responses masks genuine missing-resource errors and slows down failure feedback. Only retry a `404` when tightly scoped to a specific eventual-consistency error message.
+
 Both functions use the following signature:
 
 ```go
