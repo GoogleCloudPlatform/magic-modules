@@ -28,12 +28,16 @@ steps:
     - name: 'gcr.io/cloud-builders/git'
       args:
           - checkout
-          - origin/$_BASE_BRANCH
+          - --detach
+          - refs/remotes/origin/$_BASE_BRANCH
+          - --
     - name: 'gcr.io/cloud-builders/git'
       id: merged
       args:
           - merge
           - --no-ff
+          - --no-edit
+          - --
           - $COMMIT_SHA
 
     - name: 'gcr.io/graphite-docker-images/go-plus'
