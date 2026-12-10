@@ -21,19 +21,16 @@ func TestAccDialogflowKnowledgeBase_update(t *testing.T) {
 
 	randomSuffix := acctest.RandString(t, 10)
 	displayName := "tf-test-kb-" + randomSuffix
-	updatedDisplayName := displayName + "-updated"
+	updatedDisplayName := "tf-test-kb-updated-" + randomSuffix
 
 	contextStep1 := map[string]interface{}{
-		"display_name":  displayName,
 		"random_suffix": randomSuffix,
 	}
 	contextStep2 := map[string]interface{}{
-		"display_name":  updatedDisplayName,
 		"language_code": "es",
 		"random_suffix": randomSuffix,
 	}
 	contextStep3 := map[string]interface{}{
-		"display_name":  updatedDisplayName,
 		"language_code": "fr-FR",
 		"random_suffix": randomSuffix,
 	}
@@ -105,20 +102,16 @@ func TestAccDialogflowKnowledgeBase_deletionPolicy(t *testing.T) {
 	t.Parallel()
 
 	randomSuffix := acctest.RandString(t, 10)
-	displayName := "tf-test-kb-policy-" + randomSuffix
 
 	contextPrevent := map[string]interface{}{
-		"display_name":    displayName,
 		"deletion_policy": "PREVENT",
 		"random_suffix":   randomSuffix,
 	}
 	contextAbandon := map[string]interface{}{
-		"display_name":    displayName,
 		"deletion_policy": "ABANDON",
 		"random_suffix":   randomSuffix,
 	}
 	contextForce := map[string]interface{}{
-		"display_name":    displayName,
 		"deletion_policy": "FORCE",
 		"random_suffix":   randomSuffix,
 	}
@@ -224,7 +217,7 @@ func testAccDialogflowKnowledgeBase_updateStep1(context map[string]interface{}) 
 	return acctest.Nprintf(`
 resource "google_dialogflow_knowledge_base" "default" {
   location     = "global"
-  display_name = "%{display_name}"
+  display_name = "tf-test-kb-%{random_suffix}"
 }
 `, context)
 }
@@ -233,7 +226,7 @@ func testAccDialogflowKnowledgeBase_updateStep2(context map[string]interface{}) 
 	return acctest.Nprintf(`
 resource "google_dialogflow_knowledge_base" "default" {
   location      = "global"
-  display_name  = "%{display_name}"
+  display_name  = "tf-test-kb-updated-%{random_suffix}"
   language_code = "%{language_code}"
 }
 `, context)
@@ -243,7 +236,7 @@ func testAccDialogflowKnowledgeBase_deletionPolicy(context map[string]interface{
 	return acctest.Nprintf(`
 resource "google_dialogflow_knowledge_base" "policy" {
   location        = "global"
-  display_name    = "%{display_name}"
+  display_name    = "tf-test-kb-policy-%{random_suffix}"
   deletion_policy = "%{deletion_policy}"
 }
 `, context)
