@@ -29,7 +29,6 @@ import_format:
   - '{{name}}'
 custom_code:
   encoder: templates/terraform/encoders/os_config_patch_deployment.go.tmpl
-  decoder: templates/terraform/decoders/os_config_patch_deployment.go.tmpl
   custom_import: templates/terraform/custom_import/self_link_as_name.tmpl
 samples:
   - name: os_config_patch_deployment_basic
@@ -260,6 +259,7 @@ properties:
         type: NestedObject
         description: |
           Yum update settings. Use this setting to override the default yum patch rules.
+        allow_empty_object: true
         at_least_one_of:
           - patch_config.0.reboot_config
           - patch_config.0.apt
