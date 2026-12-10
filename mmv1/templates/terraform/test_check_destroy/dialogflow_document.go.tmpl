@@ -1,5 +1,5 @@
 config := acctest.GoogleProviderConfig(t)
-url, err := tpgresource.ReplaceVarsForTest(config, rs, fmt.Sprintf("%s%s", transport_tpg.BaseUrl(dialogflow.Product, config), "{{"{{"}}name{{"}}"}}"))
+url, err := tpgresource.ReplaceVarsForTest(config, rs, fmt.Sprintf("%sprojects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}location{{"}}"}}/knowledgeBases/{{"{{"}}knowledge_base{{"}}"}}/documents/{{"{{"}}document_id{{"}}"}}", transport_tpg.BaseUrl(dialogflow.Product, config)))
 if err != nil {
 	return err
 }

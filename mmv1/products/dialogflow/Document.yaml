@@ -23,13 +23,13 @@ docs:
   note: |
     A Dialogflow Knowledge Base must already exist in the project and location before creating documents in it.
 base_url: projects/{{project}}/locations/{{location}}/knowledgeBases/{{knowledge_base}}/documents
-self_link: '{{name}}'
+self_link: projects/{{project}}/locations/{{location}}/knowledgeBases/{{knowledge_base}}/documents/{{document_id}}
 create_url: projects/{{project}}/locations/{{location}}/knowledgeBases/{{knowledge_base}}/documents
-id_format: '{{name}}'
+id_format: projects/{{project}}/locations/{{location}}/knowledgeBases/{{knowledge_base}}/documents/{{document_id}}
 update_mask: true
 update_verb: PATCH
 import_format:
-  - '{{name}}'
+  - projects/{{project}}/locations/{{location}}/knowledgeBases/{{knowledge_base}}/documents/{{document_id}}
 # Sweeper skipped because pre_delete dynamically rewrites the regional endpoint host
 # and listing requires an existing parent knowledge_base.
 exclude_sweeper: true
@@ -48,7 +48,6 @@ custom_code:
   pre_read: templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl
   pre_update: templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl
   pre_delete: templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl
-  custom_import: templates/terraform/custom_import/dialogflow_document.go.tmpl
   test_check_destroy: templates/terraform/test_check_destroy/dialogflow_document.go.tmpl
 samples:
   - name: dialogflow_document_basic
@@ -102,6 +101,12 @@ parameters:
     url_param_only: true
     description: |
       The ID of the knowledge base that owns this document.
+  - name: documentId
+    type: String
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/id_from_name.tmpl
+    description: |
+      The ID of the document.
 properties:
   - name: name
     type: String

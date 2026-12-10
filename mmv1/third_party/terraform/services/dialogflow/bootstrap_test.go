@@ -37,9 +37,14 @@ func dialogflowEndpointURL(config *transport_tpg.Config, location, path string) 
 }
 
 // BootstrapDialogflowKnowledgeBase creates a Dialogflow KnowledgeBase for the
-// duration of test t in the given location and returns its short ID. The result
-// is cached per (t.Name(), location) so multi-step acceptance tests reuse the
-// same KnowledgeBase across steps, and deleted via t.Cleanup when the test ends.
+// duration of test t in the given location and returns its short ID.
+//
+// Bootstrapping via the Dialogflow API is necessary because a parent
+// KnowledgeBase must exist before creating a google_dialogflow_document, and
+// no google_dialogflow_knowledge_base Terraform resource exists in the provider
+// yet. The result is cached per (t.Name(), location) so multi-step acceptance
+// tests reuse the same KnowledgeBase across steps, and deleted via t.Cleanup
+// when the test ends.
 func BootstrapDialogflowKnowledgeBase(t *testing.T, location string) string {
 	t.Helper()
 
