@@ -47,6 +47,7 @@ custom_diff:
   - vmmigrationSourceTypeCustomizeDiff
 custom_code:
   constants: templates/terraform/constants/vmmigration_source.go.tmpl
+  pre_update: templates/terraform/pre_update/vmmigration_source.go.tmpl
 samples:
   - name: vmmigration_source_vmware
     primary_resource_id: default
@@ -136,11 +137,9 @@ properties:
     type: NestedObject
     description: |
       VMware type source details. Switching between source types forces a new resource.
-      Updating any subfield re-writes the stored password.
     allow_empty_object: true
     update_mask_fields:
       - vmware.username
-      - vmware.password
       - vmware.vcenterIp
       - vmware.thumbprint
       - vmware.resolvedVcenterHost
@@ -176,11 +175,9 @@ properties:
     type: NestedObject
     description: |
       AWS type source details. Switching between source types forces a new resource.
-      Updating any subfield re-writes the stored credentials and triggers an inventory refresh.
+      Updating any subfield triggers an inventory refresh.
     update_mask_fields:
       - aws.accessKeyCreds.accessKeyId
-      - aws.accessKeyCreds.secretAccessKey
-      - aws.accessKeyCreds.sessionToken
       - aws.inventoryTagList
       - aws.inventorySecurityGroupNames
       - aws.migrationResourcesUserTags
@@ -278,11 +275,10 @@ properties:
     type: NestedObject
     description: |
       Azure type source details. Switching between source types forces a new resource.
-      Updating any subfield re-writes the stored credentials and triggers an inventory refresh.
+      Updating any subfield triggers an inventory refresh.
     update_mask_fields:
       - azure.clientSecretCreds.tenantId
       - azure.clientSecretCreds.clientId
-      - azure.clientSecretCreds.clientSecret
       - azure.migrationResourcesUserTags
     exactly_one_of:
       - vmware

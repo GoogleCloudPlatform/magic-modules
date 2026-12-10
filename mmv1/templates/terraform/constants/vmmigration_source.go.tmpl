@@ -10,9 +10,10 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // Switching source types (vmware, aws, azure) requires recreating the resource,
 // while subfields within an existing source type can be updated in place.
-func vmmigrationSourceTypeCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+func vmmigrationSourceTypeCustomizeDiffFunc(diff tpgresource.TerraformResourceDiff) error {
 	for _, field := range []string{"vmware", "aws", "azure"} {
 		oldVal, newVal := diff.GetChange(field)
 		oldSlice, _ := oldVal.([]interface{})
@@ -25,3 +26,8 @@ func vmmigrationSourceTypeCustomizeDiff(_ context.Context, diff *schema.Resource
 	}
 	return nil
 }
+
+func vmmigrationSourceTypeCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	return vmmigrationSourceTypeCustomizeDiffFunc(diff)
+}
+{{- end }}
