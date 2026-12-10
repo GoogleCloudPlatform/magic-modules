@@ -159,36 +159,11 @@ GOFMT_PID=$!
   # 3c. disallow-legacy-apiary on tracked diffs (mirroring CI) + untracked files in checked pathspecs
   echo "--- disallow-legacy-apiary ---"
   if git -C "$REPO_ROOT" rev-parse --verify "$DIFF_BASE" >/dev/null 2>&1; then
-    if ! go run main.go disallow-legacy-apiary --base-ref "$DIFF_BASE"; then
+    if ! go run main.go disallow-legacy-apiary --base-ref "$DIFF_BASE" --include-untracked; then
       template_failed=1
     fi
   else
-    echo "Base ref '${DIFF_BASE}' could not be verified; skipping tracked disallow-legacy-apiary diff check."
-  fi
-
-  untracked_apiary_files=()
-  while IFS= read -r f; do
-    if [ -n "$f" ] && [ -f "$REPO_ROOT/$f" ]; then
-      untracked_apiary_files+=("$f")
-    fi
-  done < <(
-    git -C "$REPO_ROOT" ls-files --others --exclude-standard -- \
-      'mmv1/templates/terraform/**.tmpl' \
-      'mmv1/third_party/terraform/**.go' \
-      'mmv1/third_party/terraform/**.go.tmpl' \
-      'mmv1/third_party/cai2hcl/**.go' \
-      'mmv1/third_party/tgc*/**.go' \
-      'mmv1/third_party/tgc*/**.go.tmpl' 2>/dev/null || true
-  )
-
-  if [ "${#untracked_apiary_files[@]}" -gt 0 ]; then
-    if ! (
-      for f in "${untracked_apiary_files[@]}"; do
-        git -C "$REPO_ROOT" diff --no-index -U0 -- /dev/null "$f" 2>/dev/null || true
-      done
-    ) | go run main.go disallow-legacy-apiary --diff-file -; then
-      template_failed=1
-    fi
+    echo "Base ref '${DIFF_BASE}' could not be verified; skipping disallow-legacy-apiary diff check."
   fi
 
   if [ "$template_failed" -ne 0 ]; then
