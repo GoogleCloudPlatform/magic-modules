@@ -27,7 +27,8 @@ jobs:
       - name: "Check for New Services"
         id: services
         run: |
-          newServices=$(($(git diff --name-only --diff-filter=A origin/main HEAD | grep -P "mmv1/products/.*/product.yaml" | wc -l)))
+          git fetch -- origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+          newServices=$(($(git diff --name-only --diff-filter=A "refs/remotes/origin/${GITHUB_BASE_REF}...HEAD" -- mmv1/products | grep -P "mmv1/products/.*/product.yaml" | wc -l)))
           echo "services=$newServices" >> "${GITHUB_OUTPUT}"
           if [ "$newServices" = "0" ];then
           echo "No new service found."
