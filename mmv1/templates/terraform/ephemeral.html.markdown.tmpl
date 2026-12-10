@@ -1,0 +1,87 @@
+---
+{{ $.MarkdownHeader TemplatePath }}
+subcategory: "{{ $.ProductMetadata.DisplayName }}"
+description: |-
+  {{ if $.ExcludeRead }}Create{{ else }}Read{{ end }} an ephemeral {{ $.ProductMetadata.DisplayName }} {{ $.Name }}.
+---
+
+# {{ $.TerraformName }}
+
+{{ if $.ExcludeRead }}Creates{{ else }}Reads{{ end }} a {{ $.ProductMetadata.DisplayName }} {{ $.Name }} during a Terraform operation without persisting its returned values in plan or state files.
+
+Requires Terraform 1.10 or later. Using ephemeral values with write-only resource arguments requires Terraform 1.11 or later.
+See [Using ephemeral resources](../guides/using_ephemeral_resources.html.markdown).
+{{- if eq $.MinVersion "beta" }}
+~> This ephemeral resource requires the `google-beta` provider.
+{{- end }}
+{{- if $.References.Api }}
+See the [API reference]({{ $.References.Api }}) for service behavior and permissions.
+{{- end }}
+
+## Example Usage
+{{- range $sample := $.EphemeralSamples }}
+{{- range $i, $step := $sample.TestSteps }}
+{{- if or (and (eq $i 0) (not $sample.ExcludeBasicDoc)) $step.IncludeStepDoc }}
+
+### {{ $sample.Name }}
+
+```hcl
+{{ $step.DocumentationHCLText }}```
+{{- end }}
+{{- end }}
+{{- end }}
+
+## Argument Reference
+
+{{- range $p := $.EphemeralModelProperties }}
+{{- if $p.IsEphemeralDocumentationInput }}
+{{- template "EphemeralDocInput" dict "Property" $p "Path" (underscore $p.Name) }}
+{{- end }}
+{{- end }}
+
+## Attributes Reference
+
+{{- range $p := $.EphemeralModelProperties }}
+{{- if not $p.IsEphemeralDocumentationInput }}
+{{- template "EphemeralDocField" dict "Property" $p "Path" (underscore $p.Name) }}
+{{- end }}
+{{- end }}
+
+{{- define "EphemeralDocInput" }}
+{{- $p := .Property }}
+{{- $name := underscore $p.Name }}
+
+* `{{ .Path }}` - ({{ if or (eq $name "project") (eq $name "region") (eq $name "zone") }}Optional{{ else if $p.Required }}Required{{ else }}Optional{{ end }}) {{ $p.ResourceMetadata.FormatDocDescription $p.GetDescription true }}
+{{- if eq $name "project" }} Defaults to the provider project.{{ end }}
+{{- if eq $name "region" }} Defaults to the provider region.{{ end }}
+{{- if eq $name "zone" }} Defaults to the provider zone.{{ end }}
+{{- if ne $p.DefaultValue nil }}
+  Defaults to `{{ $p.DefaultValue }}`.
+{{- end }}
+{{- if $p.Sensitive }}
+  This argument is sensitive.
+{{- end }}
+{{- $path := .Path }}
+{{- range $child := $p.NestedProperties }}
+{{- if not $child.Output }}
+{{- template "EphemeralDocInput" dict "Property" $child "Path" (printf "%s.%s" $path (underscore $child.Name)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "EphemeralDocField" }}
+{{- $p := .Property }}
+
+
+* `{{ .Path }}` - {{ $p.ResourceMetadata.FormatDocDescription $p.GetDescription true }}
+{{- if $p.Sensitive }}
+  This attribute is sensitive.
+{{- end }}
+{{- if $p.DeprecationMessage }}
+  **Deprecated:** {{ $p.DeprecationMessage }}
+{{- end }}
+{{- $path := .Path }}
+{{- range $child := $p.NestedProperties }}
+{{- template "EphemeralDocField" dict "Property" $child "Path" (printf "%s.%s" $path (underscore $child.Name)) }}
+{{- end }}
+{{- end }}
