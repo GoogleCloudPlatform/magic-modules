@@ -6,12 +6,13 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	"github.com/hashicorp/terraform-provider-google/google/services/kms"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
@@ -323,7 +324,6 @@ func TestAccKmsCryptoKey_destroyDuration(t *testing.T) {
 	})
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func TestAccKmsCryptoKey_keyAccessJustificationsPolicy(t *testing.T) {
 	t.Parallel()
 
@@ -333,18 +333,23 @@ func TestAccKmsCryptoKey_keyAccessJustificationsPolicy(t *testing.T) {
 	projectBillingAccount := envvar.GetTestBillingAccountFromEnv(t)
 	keyRingName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
 	cryptoKeyName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
+	emptyCryptoKeyName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
 	allowedAccessReason := "CUSTOMER_INITIATED_SUPPORT"
 	updatedAllowedAccessReason := "GOOGLE_INITIATED_SERVICE"
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		ExternalProviders: map[string]resource.ExternalProvider{
 			"time": {},
 		},
 		Steps: []resource.TestStep{
 			{
-				Config: testGoogleKmsCryptoKey_keyAccessJustificationsPolicy(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, allowedAccessReason),
+				Config: testGoogleKmsCryptoKey_keyAccessJustificationsPolicyWithDataSources(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, emptyCryptoKeyName, allowedAccessReason),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair("data.google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.0", "google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.0"),
+					resource.TestCheckResourceAttrPair("data.google_kms_crypto_keys.crypto_keys", "keys.0.key_access_justifications_policy.0.allowed_access_reasons.0", "google_kms_crypto_key.crypto_key", "key_access_justifications_policy.0.allowed_access_reasons.0"),
+				),
 			},
 			{
 				ResourceName:            "google_kms_crypto_key.crypto_key",
@@ -353,7 +358,63 @@ func TestAccKmsCryptoKey_keyAccessJustificationsPolicy(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"skip_initial_version_creation", "labels", "terraform_labels"},
 			},
 			{
-				Config: testGoogleKmsCryptoKey_keyAccessJustificationsPolicy(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, updatedAllowedAccessReason),
+				ResourceName:            "google_kms_crypto_key.crypto_key_empty",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"skip_initial_version_creation", "labels", "terraform_labels"},
+			},
+			{
+				Config: testGoogleKmsCryptoKey_keyAccessJustificationsPolicy(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, emptyCryptoKeyName, updatedAllowedAccessReason),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_kms_crypto_key.crypto_key", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_kms_crypto_key.crypto_key",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"skip_initial_version_creation", "labels", "terraform_labels"},
+			},
+			// Update to deny-all via explicit empty list allowed_access_reasons = [].
+			{
+				Config: testGoogleKmsCryptoKey_keyAccessJustificationsPolicyEmptyList(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, emptyCryptoKeyName),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_kms_crypto_key.crypto_key", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_kms_crypto_key.crypto_key",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"skip_initial_version_creation", "labels", "terraform_labels"},
+			},
+			// Restore a populated reason before testing deny-all via an empty block {}.
+			{
+				Config: testGoogleKmsCryptoKey_keyAccessJustificationsPolicy(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, emptyCryptoKeyName, allowedAccessReason),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_kms_crypto_key.crypto_key", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_kms_crypto_key.crypto_key",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"skip_initial_version_creation", "labels", "terraform_labels"},
+			},
+			// Update to deny-all via empty key_access_justifications_policy {} block.
+			{
+				Config: testGoogleKmsCryptoKey_keyAccessJustificationsPolicyEmptyBlock(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, emptyCryptoKeyName),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_kms_crypto_key.crypto_key", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_kms_crypto_key.crypto_key",
@@ -363,17 +424,19 @@ func TestAccKmsCryptoKey_keyAccessJustificationsPolicy(t *testing.T) {
 			},
 			// Use a separate TestStep rather than a CheckDestroy because we need the project to still exist.
 			{
-				Config: testGoogleKmsCryptoKey_removedBeta(projectId, projectOrg, projectBillingAccount, keyRingName),
+				Config: testGoogleKmsCryptoKey_removed(projectId, projectOrg, projectBillingAccount, keyRingName),
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckGoogleKmsCryptoKeyWasRemovedFromState("google_kms_crypto_key.crypto_key"),
+					testAccCheckGoogleKmsCryptoKeyWasRemovedFromState("google_kms_crypto_key.crypto_key_empty"),
 					testAccCheckGoogleKmsCryptoKeyVersionsDestroyed(t, projectId, location, keyRingName, cryptoKeyName),
+					testAccCheckGoogleKmsCryptoKeyVersionsDestroyed(t, projectId, location, keyRingName, emptyCryptoKeyName),
 					testAccCheckGoogleKmsCryptoKeyRotationDisabled(t, projectId, location, keyRingName, cryptoKeyName),
+					testAccCheckGoogleKmsCryptoKeyRotationDisabled(t, projectId, location, keyRingName, emptyCryptoKeyName),
 				),
 			},
 		},
 	})
 }
-{{- end }}
 
 func TestAccKmsCryptoKey_importOnly(t *testing.T) {
 	t.Parallel()
@@ -619,34 +682,6 @@ resource "google_kms_key_ring" "key_ring" {
 `, projectId, projectId, projectOrg, projectBillingAccount, keyRingName)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
-func testGoogleKmsCryptoKey_removedBeta(projectId, projectOrg, projectBillingAccount, keyRingName string) string {
-	return fmt.Sprintf(`
-resource "google_project" "acceptance" {
-  provider        = google-beta
-  name            = "%s"
-  project_id      = "%s"
-  org_id          = "%s"
-  billing_account = "%s"
-  deletion_policy = "DELETE"
-}
-
-resource "google_project_service" "acceptance" {
-  provider = google-beta
-  project  = google_project.acceptance.project_id
-  service  = "cloudkms.googleapis.com"
-}
-
-resource "google_kms_key_ring" "key_ring" {
-  provider = google-beta
-  project  = google_project_service.acceptance.project
-  name     = "%s"
-  location = "us-central1"
-}
-`, projectId, projectId, projectOrg, projectBillingAccount, keyRingName)
-}
-{{- end }}
-
 func testGoogleKmsCryptoKey_destroyDuration(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName string) string {
 	return fmt.Sprintf(`
 resource "google_project" "acceptance" {
@@ -679,11 +714,9 @@ resource "google_kms_crypto_key" "crypto_key" {
 `, projectId, projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
-func testGoogleKmsCryptoKey_keyAccessJustificationsPolicy(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, allowed_access_reason string) string {
+func testGoogleKmsCryptoKey_keyAccessJustificationsPolicyBase(projectId, projectOrg, projectBillingAccount, keyRingName, emptyCryptoKeyName string) string {
 	return fmt.Sprintf(`
 resource "google_project" "acceptance" {
-  provider        = google-beta
   name            = "%s"
   project_id      = "%s"
   org_id          = "%s"
@@ -692,29 +725,39 @@ resource "google_project" "acceptance" {
 }
 
 resource "google_project_service" "acceptance" {
-  provider = google-beta
-  project  = google_project.acceptance.project_id
-  service  = "cloudkms.googleapis.com"
+  project = google_project.acceptance.project_id
+  service = "cloudkms.googleapis.com"
 }
 
 resource "time_sleep" "wait_60_seconds" {
-  depends_on = [google_project_service.acceptance]
+  depends_on      = [google_project_service.acceptance]
   create_duration = "60s"
 }
 
 resource "google_kms_key_ring" "key_ring" {
-  provider = google-beta
   project  = google_project_service.acceptance.project
   name     = "%s"
   location = "us-central1"
 
   # Wait 60 seconds after project creation to create KMS resources to ensure
-  # project is picked up by CSS.
+  # project creation has propagated.
   depends_on = [time_sleep.wait_60_seconds]
 }
 
+resource "google_kms_crypto_key" "crypto_key_empty" {
+  name     = "%s"
+  key_ring = google_kms_key_ring.key_ring.id
+  labels = {
+    key = "value"
+  }
+  key_access_justifications_policy {}
+}
+`, projectId, projectId, projectOrg, projectBillingAccount, keyRingName, emptyCryptoKeyName)
+}
+
+func testGoogleKmsCryptoKey_keyAccessJustificationsPolicy(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, emptyCryptoKeyName, allowedAccessReason string) string {
+	return testGoogleKmsCryptoKey_keyAccessJustificationsPolicyBase(projectId, projectOrg, projectBillingAccount, keyRingName, emptyCryptoKeyName) + fmt.Sprintf(`
 resource "google_kms_crypto_key" "crypto_key" {
-  provider = google-beta
   name     = "%s"
   key_ring = google_kms_key_ring.key_ring.id
   labels = {
@@ -724,9 +767,50 @@ resource "google_kms_crypto_key" "crypto_key" {
     allowed_access_reasons = ["%s"]
   }
 }
-`, projectId, projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, allowed_access_reason)
+`, cryptoKeyName, allowedAccessReason)
 }
-{{- end }}
+
+func testGoogleKmsCryptoKey_keyAccessJustificationsPolicyEmptyList(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, emptyCryptoKeyName string) string {
+	return testGoogleKmsCryptoKey_keyAccessJustificationsPolicyBase(projectId, projectOrg, projectBillingAccount, keyRingName, emptyCryptoKeyName) + fmt.Sprintf(`
+resource "google_kms_crypto_key" "crypto_key" {
+  name     = "%s"
+  key_ring = google_kms_key_ring.key_ring.id
+  labels = {
+    key = "value"
+  }
+  key_access_justifications_policy {
+    allowed_access_reasons = []
+  }
+}
+`, cryptoKeyName)
+}
+
+func testGoogleKmsCryptoKey_keyAccessJustificationsPolicyEmptyBlock(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, emptyCryptoKeyName string) string {
+	return testGoogleKmsCryptoKey_keyAccessJustificationsPolicyBase(projectId, projectOrg, projectBillingAccount, keyRingName, emptyCryptoKeyName) + fmt.Sprintf(`
+resource "google_kms_crypto_key" "crypto_key" {
+  name     = "%s"
+  key_ring = google_kms_key_ring.key_ring.id
+  labels = {
+    key = "value"
+  }
+  key_access_justifications_policy {}
+}
+`, cryptoKeyName)
+}
+
+func testGoogleKmsCryptoKey_keyAccessJustificationsPolicyWithDataSources(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, emptyCryptoKeyName, allowedAccessReason string) string {
+	return testGoogleKmsCryptoKey_keyAccessJustificationsPolicy(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName, emptyCryptoKeyName, allowedAccessReason) + `
+data "google_kms_crypto_key" "crypto_key" {
+  name     = google_kms_crypto_key.crypto_key.name
+  key_ring = google_kms_key_ring.key_ring.id
+}
+
+data "google_kms_crypto_keys" "crypto_keys" {
+  key_ring = google_kms_key_ring.key_ring.id
+  filter   = "name=${google_kms_crypto_key.crypto_key.id}"
+}
+`
+}
 
 func testGoogleKmsCryptoKey_importOnly(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName string) string {
 	return fmt.Sprintf(`
