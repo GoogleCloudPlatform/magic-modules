@@ -410,6 +410,7 @@ service/dialogflow:
   - google_dialogflow_companion_agent
   - google_dialogflow_conversation_dataset
   - google_dialogflow_conversation_profile
+  - google_dialogflow_knowledge_base
   - google_dialogflow_sip_trunk
 service/dialogflow-cx:
   resources:

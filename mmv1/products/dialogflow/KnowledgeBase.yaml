@@ -1,0 +1,113 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: 'KnowledgeBase'
+description: |
+  A knowledge base represents a collection of knowledge documents that you provide to Dialogflow.
+  Your knowledge documents contain information that may be useful during conversations with end-users.
+  Some Dialogflow features use knowledge bases when looking for a response to an end-user input.
+references:
+  guides:
+    'Official Documentation': 'https://cloud.google.com/dialogflow/es/docs/how/knowledge-bases'
+  api: 'https://cloud.google.com/dialogflow/es/docs/reference/rest/v2/projects.locations.knowledgeBases'
+id_format: '{{name}}'
+base_url: 'projects/{{project}}/locations/{{location}}/knowledgeBases'
+self_link: '{{name}}'
+update_verb: 'PATCH'
+update_mask: true
+import_format:
+  - '{{name}}'
+# Sweeper skipped because pre_delete dynamically rewrites the endpoint host for regional locations.
+exclude_sweeper: true
+deletion_policy_custom_docs: true
+custom_code:
+  pre_create: 'templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl'
+  pre_read: 'templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl'
+  pre_update: 'templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl'
+  pre_delete: 'templates/terraform/pre_delete/dialogflow_knowledge_base.go.tmpl'
+  post_delete: 'templates/terraform/post_delete/dialogflow_knowledge_base.go.tmpl'
+  custom_import: 'templates/terraform/custom_import/self_link_as_name_set_project_and_location.go.tmpl'
+  test_check_destroy: 'templates/terraform/test_check_destroy/dialogflow_knowledge_base.go.tmpl'
+samples:
+  - name: 'dialogflow_knowledge_base_basic'
+    primary_resource_id: 'basic'
+    steps:
+      - name: 'dialogflow_knowledge_base_basic'
+        resource_id_vars:
+          display_name: 'basic-knowledge-base'
+      - name: 'dialogflow_knowledge_base_update'
+        resource_id_vars:
+          display_name: 'updated-knowledge-base'
+        vars:
+          language_code: 'es'
+      - name: 'dialogflow_knowledge_base_update'
+        resource_id_vars:
+          display_name: 'updated-knowledge-base-2'
+        vars:
+          language_code: 'fr-FR'
+  - name: 'dialogflow_knowledge_base_regional'
+    primary_resource_id: 'regional'
+    steps:
+      - name: 'dialogflow_knowledge_base_regional'
+        resource_id_vars:
+          display_name: 'regional-knowledge-base'
+        vars:
+          language_code: 'en-US'
+        ignore_read_extra:
+          - deletion_policy
+      - name: 'dialogflow_knowledge_base_regional'
+        resource_id_vars:
+          display_name: 'regional-knowledge-base-updated'
+        vars:
+          language_code: 'de-DE'
+        ignore_read_extra:
+          - deletion_policy
+virtual_fields:
+  - name: 'deletion_policy'
+    description: |
+      The deletion policy for the knowledge base. Defaults to `DELETE`.
+      If set to `FORCE`, also deletes any documents in the knowledge base (`force=true`).
+      If set to `DELETE`, deleting the knowledge base is allowed only if it contains no documents.
+      When a `terraform destroy` or `terraform apply` would delete the resource,
+      the command will fail if this field is set to `PREVENT` in Terraform state.
+      When set to `ABANDON`, the command will remove the resource from Terraform
+      management without updating or deleting the resource in the API.
+      Possible values: `DELETE`, `FORCE`, `PREVENT`, `ABANDON`.
+    type: String
+    exclude: true
+parameters:
+  - name: 'location'
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |
+      The location of the knowledge base. For example, `global` or `us-central1`.
+properties:
+  - name: 'name'
+    type: String
+    output: true
+    description: |
+      The knowledge base resource name.
+      Format: `projects/<Project ID>/locations/<Location ID>/knowledgeBases/<Knowledge Base ID>`.
+  - name: 'displayName'
+    type: String
+    required: true
+    description: |
+      The display name of the knowledge base. The name must be 1024 bytes or less; otherwise, the creation request fails.
+  - name: 'languageCode'
+    type: String
+    default_from_api: true
+    description: |
+      Language which represents the KnowledgeBase. When the KnowledgeBase is created/updated, expect this to be present for non en-us languages. When unspecified, the default language code en-us applies.
