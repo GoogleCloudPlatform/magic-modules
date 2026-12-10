@@ -2881,6 +2881,83 @@ func (r Resource) datasourceUrlFields() []string {
 	return fields
 }
 
+func datasourceChildProperties(p *Type) []*Type {
+	var raw []*Type
+	switch {
+	case p.IsA("NestedObject"):
+		raw = p.Properties
+	case p.IsA("Array") && p.ItemType != nil && p.ItemType.IsA("NestedObject"):
+		raw = p.ItemType.Properties
+	case p.IsA("Map") && p.ValueType != nil && p.ValueType.IsA("NestedObject"):
+		raw = p.ValueType.Properties
+	}
+	var out []*Type
+	for _, child := range raw {
+		if !child.Exclude {
+			out = append(out, child)
+		}
+	}
+	return out
+}
+
+// DatasourceSensitiveFieldPaths returns Go schema expressions (e.g.
+// `dsSchema["secret"]` or `dsSchema["cfg"].Elem.(*schema.Resource).Schema["key"]`)
+// for all sensitive properties so Sensitive = true is preserved on the data source.
+func (r Resource) DatasourceSensitiveFieldPaths() []string {
+	var paths []string
+	var walk func(props []*Type, parentSchemaExpr string)
+	walk = func(props []*Type, parentSchemaExpr string) {
+		for _, p := range props {
+			if p.Exclude {
+				continue
+			}
+			if p.FlattenObject {
+				walk(datasourceChildProperties(p), parentSchemaExpr)
+				continue
+			}
+			name := google.Underscore(p.Name)
+			fieldExpr := fmt.Sprintf("%s[%q]", parentSchemaExpr, name)
+			if p.Sensitive {
+				paths = append(paths, fieldExpr)
+			}
+			if nested := datasourceChildProperties(p); len(nested) > 0 {
+				walk(nested, fieldExpr+".Elem.(*schema.Resource).Schema")
+			}
+		}
+	}
+	walk(r.AllUserProperties(), "dsSchema")
+	return paths
+}
+
+// DatasourceClientVirtualFields returns non-output virtual fields whose
+// client-side defaults set by resource<Name>Read should be cleared via
+// d.Set(..., nil) on data sources.
+func (r Resource) DatasourceClientVirtualFields() []string {
+	var fields []string
+	for _, vf := range r.VirtualFields {
+		if !vf.Exclude && !vf.Output {
+			name := google.Underscore(vf.Name)
+			if !slices.Contains(fields, name) {
+				fields = append(fields, name)
+			}
+		}
+	}
+	return fields
+}
+
+// DatasourceIgnoreReadProperties returns fields to ignore in
+// CheckDataSourceStateMatchesResourceStateWithIgnores for generated tests.
+func (r Resource) DatasourceIgnoreReadProperties(s *resource.Step) []string {
+	props := slices.Clone(r.IgnoreReadProperties(s))
+	for _, vf := range r.VirtualFields {
+		if !vf.Exclude && !vf.Output {
+			props = append(props, google.Underscore(vf.Name))
+		}
+	}
+	slices.Sort(props)
+	return slices.Compact(props)
+}
+
 func (r Resource) ShouldGenerateSweepers() bool {
 	if !r.ExcludeSweeper && !utils.IsEmpty(r.Sweeper) {
 		return true
