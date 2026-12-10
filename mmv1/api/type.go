@@ -252,6 +252,13 @@ type Type struct {
 	// The name of the key. Used in the Terraform schema as a field name.
 	KeyName string `yaml:"key_name,omitempty"`
 
+	// Optional API field name inside the map's value object that duplicates the
+	// map key (e.g., "rapidCacheId" when `policies[k]` also requires
+	// `policies[k].rapidCacheId == k` and is populated via custom_expand).
+	// When set, metadata generation emits `<map>.value.<value_key_api_name>`
+	// mapped to `<map>.<key_name>` in addition to `<map>.key`.
+	ValueKeyApiName string `yaml:"value_key_api_name,omitempty"`
+
 	// ====================
 	// KeyValuePairs Fields
 	// ====================
@@ -609,6 +616,10 @@ func (t *Type) Validate(rName string) (es []error) {
 
 	t.validateLabelsField()
 
+	if t.ValueKeyApiName != "" && !t.IsA("Map") {
+		es = append(es, fmt.Errorf("property %s value_key_api_name can only be set on Map fields in resource %s", fullFieldPath, rName))
+	}
+
 	switch {
 	case t.IsA("Array"):
 		es = append(es, t.ItemType.Validate(rName)...)
@@ -621,6 +632,16 @@ func (t *Type) Validate(rName string) (es []error) {
 		t.ValueType.Name = oldName
 		if t.ValueType.Name != "" {
 			es = append(es, fmt.Errorf("property %s value_type.name can't be set in resource %s", fullFieldPath, rName))
+		}
+		if t.ValueKeyApiName != "" {
+			if strings.Contains(t.ValueKeyApiName, "_") {
+				es = append(es, fmt.Errorf("property %s value_key_api_name %q cannot contain '_' in resource %s", fullFieldPath, t.ValueKeyApiName, rName))
+			}
+			for _, p := range t.ValueType.Properties {
+				if p.ApiName == t.ValueKeyApiName {
+					es = append(es, fmt.Errorf("property %s value_key_api_name %q duplicates an existing value_type property in resource %s", fullFieldPath, t.ValueKeyApiName, rName))
+				}
+			}
 		}
 	case t.IsA("NestedObject"):
 		for _, p := range t.Properties {

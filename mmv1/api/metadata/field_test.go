@@ -191,6 +191,40 @@ func TestFromProperties(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "map with value_key_api_name",
+			properties: []*api.Type{
+				{
+					Name:            "policies",
+					Type:            "Map",
+					KeyName:         "rapid_cache_id",
+					ValueKeyApiName: "rapidCacheId",
+					ValueType: &api.Type{
+						Type: "NestedObject",
+						Properties: []*api.Type{
+							{
+								Name: "ingestOnWrite",
+								Type: "String",
+							},
+						},
+					},
+				},
+			},
+			wantFields: []Field{
+				{
+					Field:    "policies.rapid_cache_id",
+					ApiField: "policies.key",
+				},
+				{
+					Field:    "policies.rapid_cache_id",
+					ApiField: "policies.value.rapidCacheId",
+				},
+				{
+					Field:    "policies.ingest_on_write",
+					ApiField: "policies.value.ingestOnWrite",
+				},
+			},
+		},
 	}
 
 	for _, tc := range cases {
