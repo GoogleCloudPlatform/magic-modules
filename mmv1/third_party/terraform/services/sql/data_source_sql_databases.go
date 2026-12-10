@@ -90,6 +90,14 @@ func flattenDatabases(fetchedDatabases []*sqladmin.Database) []map[string]interf
 		database["charset"] = rawDatabase.Charset
 		database["collation"] = rawDatabase.Collation
 		database["self_link"] = rawDatabase.SelfLink
+		if rawDatabase.SqlserverDatabaseDetails != nil {
+			database["sqlserver_database_details"] = []map[string]interface{}{
+				{
+					"compatibility_level": int(rawDatabase.SqlserverDatabaseDetails.CompatibilityLevel),
+					"recovery_model":      rawDatabase.SqlserverDatabaseDetails.RecoveryModel,
+				},
+			}
+		}
 
 		databases = append(databases, database)
 	}
