@@ -1,0 +1,22 @@
+resource "google_cloud_run_v2_worker_pool" "{{$.PrimaryResourceId}}" {
+  provider            = google-beta
+  name                = "{{index $.ResourceIdVars "cloud_run_worker_pool_name"}}"
+  location            = "us-central1"
+  deletion_protection = false
+  launch_stage        = "BETA"
+
+  scaling {
+    scaling_mode       = "AUTOMATIC"
+    min_instance_count = 1
+    max_instance_count = 3
+    cpu_scaling {
+      cpu_utilization = {{index $.Vars "cpu_utilization"}}
+    }
+  }
+
+  template {
+    containers {
+      image = "us-docker.pkg.dev/cloudrun/container/worker-pool"
+    }
+  }
+}

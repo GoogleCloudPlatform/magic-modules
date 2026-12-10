@@ -178,6 +178,24 @@ samples:
           cloud_run_worker_pool_name: 'cloudrun-example'
         ignore_read_extra:
           - 'deletion_protection'
+  - name: 'cloudrunv2_worker_pool_cpu_scaling'
+    primary_resource_id: 'default'
+    min_version: 'beta'
+    resource_id_vars:
+      cloud_run_worker_pool_name: 'cloudrun-worker-pool'
+    ignore_read_extra:
+      - 'deletion_protection'
+    steps:
+      - name: 'cloudrunv2_worker_pool_cpu_scaling'
+        vars:
+          cpu_utilization: '0.75'
+      - name: 'cloudrunv2_worker_pool_cpu_scaling'
+        vars:
+          cpu_utilization: '0.6'
+      - name: 'cloudrunv2_worker_pool_cpu_scaling'
+        vars:
+          cpu_utilization: null
+      - name: 'cloudrunv2_worker_pool_cpu_scaling_unset'
 virtual_fields:
   - name: 'deletion_protection'
     description: |
@@ -335,7 +353,20 @@ properties:
         type: Integer
         description: |
           The total number of instances in manual scaling mode.
-        send_empty_value: true
+        custom_expand: 'templates/terraform/custom_expand/cloudrunv2_worker_pool_scaling_manual_instance_count.go.tmpl'
+      - name: 'cpuScaling'
+        type: NestedObject
+        min_version: 'beta'
+        allow_empty_object: true
+        custom_expand: 'templates/terraform/custom_expand/cloudrunv2_worker_pool_scaling_cpu_scaling.go.tmpl'
+        description: |
+          The CPU scaling settings for the worker pool.
+        properties:
+          - name: 'cpuUtilization'
+            type: Double
+            description: |
+              Determines a threshold for CPU utilization before scaling begins.
+              Accepted values are between `0.1` and `0.90` (inclusive).
   - name: 'template'
     type: NestedObject
     description: |

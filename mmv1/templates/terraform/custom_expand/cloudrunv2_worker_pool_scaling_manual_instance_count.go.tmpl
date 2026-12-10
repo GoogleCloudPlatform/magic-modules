@@ -1,0 +1,44 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google LLC. All Rights Reserved.
+
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at
+
+	    http://www.apache.org/licenses/LICENSE-2.0
+
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+
+// expand{{$.GetPrefix}}{{$.TitlelizeProperty}} preserves sending `manualInstanceCount: 0`
+// for manual scaling while omitting `manualInstanceCount` when automatic scaling is configured.
+func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
+	val, ok := v.(int)
+	if !ok {
+		return nil, nil
+	}
+	if val != 0 {
+		return val, nil
+	}
+	if d.Get("scaling.0.scaling_mode") == "AUTOMATIC" {
+		return nil, nil
+	}
+	if min, ok := d.Get("scaling.0.min_instance_count").(int); ok && min != 0 {
+		return nil, nil
+	}
+	if max, ok := d.Get("scaling.0.max_instance_count").(int); ok && max != 0 {
+		return nil, nil
+	}
+{{- if ne $.ResourceMetadata.TargetVersionName "ga" }}
+	if cpu, ok := d.Get("scaling.0.cpu_scaling").([]interface{}); ok && len(cpu) > 0 {
+		return nil, nil
+	}
+{{- end }}
+	zero := int64(0)
+	return &zero, nil
+}
