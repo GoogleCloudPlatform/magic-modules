@@ -12,6 +12,7 @@ Change-scoped lint checks for Magic Modules conventions. Invoked via `tools/temp
 - `unspecified-enum` (`unspecified_enum.go`) — disallows adding `*_UNSPECIFIED` values under `enum_values` in `mmv1/products/*.yaml`.
 - `unjustified-skip` (`unjustified_skip_yaml.go`) — requires a justification comment for `skip_vcr: true` / `exclude_test: true` in `mmv1/products/*.yaml`.
 - `unguarded-beta-test` (`unguarded_beta_test_rule.go`) — rejects `google-beta` provider / `ProtoV5ProviderBetaFactories` references in plain `services/*_test.go` files (must use `*_test.go.tmpl` with a version guard).
+- `time-sleep-in-test` (`time_sleep_in_test_rule.go`) — rejects raw `time.Sleep(...)` in handwritten service tests and test-only template fragments (use `acctest.Sleep` / `acctest.SleepTestCheckFunc`).
 
 ## Adding a rule
 
