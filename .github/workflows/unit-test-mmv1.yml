@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   template-checks:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -95,7 +95,7 @@ jobs:
           cd repo/tools/template-check
           go run main.go disallow-legacy-apiary --base-ref "$BASE_REF"
   lint-yaml:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -142,7 +142,7 @@ jobs:
           cd repo
           xargs -d '\n' -r -P "$(nproc)" -n 25 "$RUNNER_TEMP/yamllint-venv/bin/yamllint" -c .yamllint < "$RUNNER_TEMP/yamlfiles.txt"
   unit-tests:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
