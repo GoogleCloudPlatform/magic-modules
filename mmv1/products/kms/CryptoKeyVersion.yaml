@@ -171,3 +171,4 @@ properties:
       This field can be set for all key purposes except `ENCRYPT_DECRYPT`, and is only valid for keys with protection level `HSM_SINGLE_TENANT`.
       This field can only be set at creation time; changing it forces a new resource to be created.
     immutable: true
+    send_empty_value: true
