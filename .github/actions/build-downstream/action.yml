@@ -32,7 +32,7 @@ runs:
       - name: Build ${{ inputs.repo  }}
         shell: bash
         env:
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref || github.ref_name }}
+          BASE_BRANCH: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_ref || github.event.pull_request.base.ref || github.ref_name }}
           INPUTS_REPO: ${{ inputs.repo  }}
         run: |
           set -e
@@ -40,12 +40,17 @@ runs:
           # Set GOPATH to a directory the runner user has access to
           export GOPATH=~/go
 
+          BASE_BRANCH="${BASE_BRANCH#refs/heads/}"
+          if [[ "$BASE_BRANCH" != "main" && ! "$BASE_BRANCH" =~ ^FEATURE-BRANCH-[0-9A-Za-z._-]+$ ]]; then
+            echo "Unsupported BASE_BRANCH: $BASE_BRANCH" >&2 && exit 1
+          fi
+
           function clone_repo() {
             export OUTPUT_PATH=$GOPATH/src/github.com/$UPSTREAM_OWNER/$GH_REPO
             echo "OUTPUT_PATH=$OUTPUT_PATH" >> $GITHUB_ENV
             GITHUB_PATH="https://github.com/$UPSTREAM_OWNER/$GH_REPO"
             mkdir -p "$(dirname $OUTPUT_PATH)"
-            git clone $GITHUB_PATH $OUTPUT_PATH --branch $BASE_BRANCH
+            git clone --depth 1 --branch "$BASE_BRANCH" -- "$GITHUB_PATH" "$OUTPUT_PATH"
           }
 
           GH_REPO="${INPUTS_REPO}"
