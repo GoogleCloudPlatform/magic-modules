@@ -115,5 +115,4 @@ properties:
         description: The value of the Setting as JSON string.
         type: JsonValue
         required: true
-        custom_flatten: templates/terraform/custom_flatten/cloudidentity_policy_setting_value_json.go.tmpl
         diff_suppress_func: jsonSettingsDiffSuppress
