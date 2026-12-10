@@ -1,6 +1,6 @@
 resource "google_model_armor_floorsetting" "floorsetting-integrated-metadata" {
   location    = "global"
-  parent      = "projects/{{index $.TestEnvVars "project_id"}}"
+  parent      = "projects/{{index $.Vars "project_id"}}"
 
   filter_config {
 
