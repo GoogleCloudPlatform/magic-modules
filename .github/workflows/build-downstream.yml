@@ -14,7 +14,7 @@ on:
 
 jobs:
   generate-repository:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     env:
       BASE_BRANCH: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_ref || github.event.pull_request.base.ref || github.ref_name }}
     steps:
