@@ -4,6 +4,10 @@ inputs:
   repo:
     description: "provider repo"
     required: true
+outputs:
+  output_path:
+    description: "Path where the downstream repository was generated"
+    value: ${{ steps.build.outputs.output_path }}
 
 runs:
     using: "composite"
@@ -30,6 +34,7 @@ runs:
           terraform_wrapper: false
 
       - name: Build ${{ inputs.repo  }}
+        id: build
         shell: bash
         env:
           BASE_BRANCH: ${{ github.event.pull_request.base.ref || github.ref_name }}
@@ -42,7 +47,7 @@ runs:
 
           function clone_repo() {
             export OUTPUT_PATH=$GOPATH/src/github.com/$UPSTREAM_OWNER/$GH_REPO
-            echo "OUTPUT_PATH=$OUTPUT_PATH" >> $GITHUB_ENV
+            echo "output_path=$OUTPUT_PATH" >> "$GITHUB_OUTPUT"
             GITHUB_PATH="https://github.com/$UPSTREAM_OWNER/$GH_REPO"
             mkdir -p "$(dirname $OUTPUT_PATH)"
             git clone $GITHUB_PATH $OUTPUT_PATH --branch $BASE_BRANCH
