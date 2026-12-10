@@ -408,6 +408,7 @@ service/developerconnect:
 service/dialogflow:
   resources:
   - google_dialogflow_companion_agent
+  - google_dialogflow_conversation_dataset
   - google_dialogflow_conversation_profile
   - google_dialogflow_sip_trunk
 service/dialogflow-cx:
