@@ -1,0 +1,13 @@
+resource "google_eventarc_google_api_source" "{{$.PrimaryResourceId}}" {
+  location             = "{{index $.TestEnvVars "region"}}"
+  google_api_source_id = "{{index $.ResourceIdVars "google_api_source_id"}}"
+  destination          = google_eventarc_message_bus.message_bus.id
+  logging_config {
+    log_severity = "NONE"
+  }
+}
+
+resource "google_eventarc_message_bus" "message_bus" {
+  location       = "{{index $.TestEnvVars "region"}}"
+  message_bus_id = "{{index $.ResourceIdVars "message_bus_id"}}"
+}

@@ -1,0 +1,24 @@
+resource "google_eventarc_enrollment" "{{$.PrimaryResourceId}}" {
+  location      = "{{index $.TestEnvVars "region"}}"
+  enrollment_id = "{{index $.ResourceIdVars "enrollment_id"}}"
+  message_bus   = google_eventarc_message_bus.message_bus.id
+  destination   = google_eventarc_pipeline.pipeline_update.id
+  cel_match     = "true"
+}
+
+resource "google_pubsub_topic" "pipeline_update_topic" {
+  name = "{{index $.ResourceIdVars "topic_update_name"}}"
+}
+
+resource "google_eventarc_pipeline" "pipeline_update" {
+  location    = "{{index $.TestEnvVars "region"}}"
+  pipeline_id = "{{index $.ResourceIdVars "pipeline_update_id"}}"
+  destinations {
+    topic = google_pubsub_topic.pipeline_update_topic.id
+  }
+}
+
+resource "google_eventarc_message_bus" "message_bus" {
+  location       = "{{index $.TestEnvVars "region"}}"
+  message_bus_id = "{{index $.ResourceIdVars "message_bus_id"}}"
+}
