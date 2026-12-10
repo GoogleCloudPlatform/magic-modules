@@ -47,15 +47,16 @@ jobs:
           export GOPATH=~/go
 
           # Clean up branch name if it starts with refs/heads/
-          if [[ $BASE_BRANCH == refs/heads/* ]]; then
-            BASE_BRANCH=${BASE_BRANCH#refs/heads/}
+          BASE_BRANCH="${BASE_BRANCH#refs/heads/}"
+          if [[ "$BASE_BRANCH" != "main" && ! "$BASE_BRANCH" =~ ^FEATURE-BRANCH-[0-9A-Za-z._-]+$ ]]; then
+            echo "Unsupported BASE_BRANCH: $BASE_BRANCH" >&2 && exit 1
           fi
 
           function clone_repo() {
             export OUTPUT_PATH=$GOPATH/src/github.com/$UPSTREAM_OWNER/$GH_REPO
             GITHUB_PATH="https://github.com/$UPSTREAM_OWNER/$GH_REPO"
             mkdir -p "$(dirname $OUTPUT_PATH)"
-            git clone --depth 1 $GITHUB_PATH $OUTPUT_PATH --branch $BASE_BRANCH
+            git clone --depth 1 --branch "$BASE_BRANCH" -- "$GITHUB_PATH" "$OUTPUT_PATH"
           }
 
           GH_REPO="${INPUTS_REPO}"
