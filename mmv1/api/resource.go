@@ -2846,20 +2846,75 @@ func (r Resource) ShouldDatasourceSetAnnotations() bool {
 	return false
 }
 
-func isProviderDefaultField(field string) bool {
-	return field == "region" || field == "project" || field == "zone"
+func (r Resource) isDefaultDatasourceOptionalField(field string) bool {
+	if field == "project" || field == "region" || field == "zone" {
+		return true
+	}
+	if field == "location" {
+		if loc := r.DatasourceLocationProperty(); loc != nil && loc.DefaultValue != nil {
+			return true
+		}
+		return r.HasProject() || strings.Contains(r.IdFormat, "{{project}}")
+	}
+	return false
 }
 
 // DatasourceRequiredFields returns a list of fields from the resource's URI
-// and product/resource URLs that should be marked as "Required".
+// and product/resource URLs (plus any explicit overrides) that should be marked as "Required".
 func (r Resource) DatasourceRequiredFields() []string {
-	return google.Reject(r.datasourceUrlFields(), isProviderDefaultField)
+	requiredFields := []string{}
+	removed := r.DatasourceRemovedFields()
+
+	for _, field := range r.datasourceUrlFields() {
+		if slices.Contains(removed, field) {
+			continue
+		}
+		if r.Datasource != nil && slices.Contains(r.Datasource.OptionalFields, field) {
+			continue
+		}
+		if !r.isDefaultDatasourceOptionalField(field) || (r.Datasource != nil && slices.Contains(r.Datasource.RequiredFields, field)) {
+			if !slices.Contains(requiredFields, field) {
+				requiredFields = append(requiredFields, field)
+			}
+		}
+	}
+	if r.Datasource != nil {
+		for _, field := range r.Datasource.RequiredFields {
+			if !slices.Contains(removed, field) && !slices.Contains(requiredFields, field) {
+				requiredFields = append(requiredFields, field)
+			}
+		}
+	}
+	return requiredFields
 }
 
 // DatasourceOptionalFields returns a list of fields from the resource's URI
-// and product/resource URLs that should be marked as "Optional".
+// and product/resource URLs (plus any explicit overrides) that should be marked as "Optional".
 func (r Resource) DatasourceOptionalFields() []string {
-	return google.Select(r.datasourceUrlFields(), isProviderDefaultField)
+	optionalFields := []string{}
+	removed := r.DatasourceRemovedFields()
+
+	for _, field := range r.datasourceUrlFields() {
+		if slices.Contains(removed, field) {
+			continue
+		}
+		if r.Datasource != nil && slices.Contains(r.Datasource.RequiredFields, field) {
+			continue
+		}
+		if r.isDefaultDatasourceOptionalField(field) || (r.Datasource != nil && slices.Contains(r.Datasource.OptionalFields, field)) {
+			if !slices.Contains(optionalFields, field) {
+				optionalFields = append(optionalFields, field)
+			}
+		}
+	}
+	if r.Datasource != nil {
+		for _, field := range r.Datasource.OptionalFields {
+			if !slices.Contains(removed, field) && !slices.Contains(optionalFields, field) {
+				optionalFields = append(optionalFields, field)
+			}
+		}
+	}
+	return optionalFields
 }
 
 func (r Resource) datasourceUrlFields() []string {
@@ -2876,6 +2931,165 @@ func (r Resource) datasourceUrlFields() []string {
 				seen[field] = true
 				fields = append(fields, field)
 			}
+		}
+	}
+	return fields
+}
+
+// DatasourceHasOptionalLocation reports whether `location` is an Optional
+// argument on the generated data source that must be resolved before ReplaceVars.
+func (r Resource) DatasourceHasOptionalLocation() bool {
+	return slices.Contains(r.DatasourceOptionalFields(), "location")
+}
+
+// DatasourceLocationProperty returns the resource's `location` property if defined.
+func (r Resource) DatasourceLocationProperty() *Type {
+	for _, p := range r.AllUserProperties() {
+		if google.Underscore(p.Name) == "location" {
+			return p
+		}
+	}
+	return nil
+}
+
+func datasourceChildProperties(p *Type) []*Type {
+	var raw []*Type
+	switch {
+	case p.IsA("NestedObject"):
+		raw = p.Properties
+	case p.IsA("Array") && p.ItemType != nil && p.ItemType.IsA("NestedObject"):
+		raw = p.ItemType.Properties
+	case p.IsA("Map") && p.ValueType != nil && p.ValueType.IsA("NestedObject"):
+		raw = p.ValueType.Properties
+	}
+	var out []*Type
+	for _, child := range raw {
+		if !child.Exclude {
+			out = append(out, child)
+		}
+	}
+	return out
+}
+
+// DatasourceRemovedFields returns explicit datasource_experimental.delete_fields
+// that should be deleted from dsSchema.
+func (r Resource) DatasourceRemovedFields() []string {
+	if r.Datasource == nil || len(r.Datasource.DeleteFields) == 0 {
+		return nil
+	}
+	fields := slices.Clone(r.Datasource.DeleteFields)
+	slices.Sort(fields)
+	return slices.Compact(fields)
+}
+
+// DatasourceSensitiveFieldPaths returns Go schema expressions (e.g.
+// `dsSchema["secret"]` or `dsSchema["cfg"].Elem.(*schema.Resource).Schema["key"]`)
+// for all sensitive properties so Sensitive = true is preserved on the data source.
+func (r Resource) DatasourceSensitiveFieldPaths() []string {
+	var paths []string
+	var walk func(props []*Type, parentSchemaExpr string)
+	walk = func(props []*Type, parentSchemaExpr string) {
+		for _, p := range props {
+			if p.Exclude {
+				continue
+			}
+			if p.FlattenObject {
+				walk(datasourceChildProperties(p), parentSchemaExpr)
+				continue
+			}
+			name := google.Underscore(p.Name)
+			fieldExpr := fmt.Sprintf("%s[%q]", parentSchemaExpr, name)
+			if p.Sensitive {
+				paths = append(paths, fieldExpr)
+			}
+			if nested := datasourceChildProperties(p); len(nested) > 0 {
+				walk(nested, fieldExpr+".Elem.(*schema.Resource).Schema")
+			}
+		}
+	}
+	walk(r.AllUserProperties(), "dsSchema")
+	return paths
+}
+
+// DatasourceClientVirtualFields returns non-output virtual fields whose
+// client-side defaults set by resource<Name>Read should be cleared via
+// d.Set(..., nil) on data sources.
+func (r Resource) DatasourceClientVirtualFields() []string {
+	var fields []string
+	for _, vf := range r.VirtualFields {
+		if !vf.Exclude && !vf.Output {
+			name := google.Underscore(vf.Name)
+			if !slices.Contains(fields, name) {
+				fields = append(fields, name)
+			}
+		}
+	}
+	return fields
+}
+
+// DatasourceIgnoreReadProperties returns fields to ignore in
+// CheckDataSourceStateMatchesResourceStateWithIgnores for generated tests.
+func (r Resource) DatasourceIgnoreReadProperties(s *resource.Step) []string {
+	props := slices.Clone(r.IgnoreReadProperties(s))
+	for _, vf := range r.VirtualFields {
+		if !vf.Exclude && !vf.Output {
+			props = append(props, google.Underscore(vf.Name))
+		}
+	}
+	slices.Sort(props)
+	return slices.Compact(props)
+}
+
+// DatasourceTestFields returns the fields to set on the generated test's `data`
+// block: all required fields plus any optional scope fields explicitly set on
+// the primary resource to a non-provider-default value (so tests exercise
+// provider-default fallback whenever possible without 404ing on custom scopes).
+func (r Resource) DatasourceTestFields(sample *resource.Sample, step *resource.Step) []string {
+	fields := slices.Clone(r.DatasourceRequiredFields())
+	if sample == nil || step == nil || step.TestHCLText == "" {
+		return fields
+	}
+
+	resHeader := fmt.Sprintf("resource %q %q {", sample.ResourceType(r.TerraformName()), sample.PrimaryResourceId)
+	idx := strings.Index(step.TestHCLText, resHeader)
+	if idx == -1 {
+		return fields
+	}
+	block := step.TestHCLText[idx+len(resHeader):]
+	if endIdx := strings.Index(block, "\n}"); endIdx != -1 {
+		block = block[:endIdx]
+	}
+
+	attrValues := make(map[string]string)
+	for _, line := range strings.Split(block, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, "//") {
+			continue
+		}
+		eq := strings.IndexByte(trimmed, '=')
+		if eq <= 0 {
+			continue
+		}
+		key := strings.TrimSpace(trimmed[:eq])
+		val := strings.TrimSpace(trimmed[eq+1:])
+		if !strings.ContainsAny(key, " \t{}\"") {
+			attrValues[key] = val
+		}
+	}
+
+	for _, optField := range r.DatasourceOptionalFields() {
+		val, exists := attrValues[optField]
+		if !exists {
+			continue
+		}
+		if (optField == "location" || optField == "region") && val == `"us-central1"` {
+			continue
+		}
+		if optField == "zone" && val == `"us-central1-a"` {
+			continue
+		}
+		if !slices.Contains(fields, optField) {
+			fields = append(fields, optField)
 		}
 	}
 	return fields

@@ -2150,8 +2150,9 @@ func TestResourceDatasourceFields(t *testing.T) {
 				SelfLink:        "projects/{{project}}/locations/{{location}}/things/{{thing_id}}",
 				IdFormat:        "{{name}}",
 			},
-			wantRequired: []string{"name", "location", "thing_id"},
-			wantOptional: []string{"region", "project"},
+			// location is optional on project-scoped resources (falls back to provider region/zone).
+			wantRequired: []string{"name", "thing_id"},
+			wantOptional: []string{"region", "project", "location"},
 		},
 	}
 
@@ -2163,6 +2164,291 @@ func TestResourceDatasourceFields(t *testing.T) {
 			}
 			if diff := cmp.Diff(tc.wantOptional, tc.resource.DatasourceOptionalFields(), cmpopts.EquateEmpty()); diff != "" {
 				t.Errorf("DatasourceOptionalFields() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestDatasourceCodegenHelpers(t *testing.T) {
+	t.Parallel()
+
+	p := &api.Product{
+		Name:     "OracleDatabase",
+		Versions: []*product.Version{{Name: "ga"}, {Name: "beta"}},
+	}
+
+	r := api.Resource{
+		Name:            "OdbDnsZone",
+		ProductMetadata: p,
+		BaseUrl:         "projects/{{project}}/locations/{{location}}/odbNetworks/{{odbnetwork}}/odbDnsZones",
+		SelfLink:        "projects/{{project}}/locations/{{location}}/odbNetworks/{{odbnetwork}}/odbDnsZones/{{odb_dns_zone_id}}",
+		IdFormat:        "projects/{{project}}/locations/{{location}}/odbNetworks/{{odbnetwork}}/odbDnsZones/{{odb_dns_zone_id}}",
+		Datasource: &resource.Datasource{
+			Generate: true,
+		},
+		Parameters: []*api.Type{
+			{Name: "location", Type: "String", UrlParamOnly: true, Required: true},
+			{Name: "odbnetwork", Type: "String", UrlParamOnly: true, Required: true},
+			{Name: "odbDnsZoneId", Type: "String", UrlParamOnly: true, Required: true},
+		},
+		Properties: []*api.Type{
+			{Name: "authString", Type: "String", Output: true, Sensitive: true},
+			{Name: "reservedIpRange", Type: "String", IgnoreRead: true},
+			{Name: "effectiveReservedIpRange", Type: "String", Output: true},
+		},
+		VirtualFields: []*api.Type{
+			{Name: "deletion_protection", Type: "Boolean", DefaultValue: true},
+			{Name: "deletion_policy", Type: "String", DefaultValue: "DELETE", Exclude: true},
+			{Name: "block_names", Type: "Array", Output: true, ItemType: &api.Type{Type: "String"}},
+		},
+	}
+
+	if got, want := r.DatasourceRequiredFields(), []string{"odbnetwork", "odb_dns_zone_id"}; !slices.Equal(got, want) {
+		t.Errorf("DatasourceRequiredFields() = %v, want %v", got, want)
+	}
+	if got, want := r.DatasourceOptionalFields(), []string{"project", "location"}; !slices.Equal(got, want) {
+		t.Errorf("DatasourceOptionalFields() = %v, want %v", got, want)
+	}
+	if !r.DatasourceHasOptionalLocation() {
+		t.Errorf("expected DatasourceHasOptionalLocation() to be true")
+	}
+	// Only non-excluded, non-output virtual fields are cleared; universal deletion_policy is not added automatically.
+	wantVirtual := []string{"deletion_protection"}
+	if got := r.DatasourceClientVirtualFields(); !slices.Equal(got, wantVirtual) {
+		t.Errorf("DatasourceClientVirtualFields() = %v, want %v", got, wantVirtual)
+	}
+
+	step := &resource.Step{
+		TestHCLText: `
+resource "google_oracle_database_odb_dns_zone" "default" {
+  odb_dns_zone_id = "my-zone"
+  odbnetwork      = "my-net"
+  location        = "europe-west2"
+  project         = "oasis-terraform-testing-prod"
+}
+`,
+	}
+	sample := &resource.Sample{PrimaryResourceId: "default"}
+
+	gotIgnores := r.DatasourceIgnoreReadProperties(step)
+	if !slices.Contains(gotIgnores, "deletion_protection") {
+		t.Errorf("expected DatasourceIgnoreReadProperties to contain deletion_protection, got %v", gotIgnores)
+	}
+	if !slices.Contains(gotIgnores, "reserved_ip_range") {
+		t.Errorf("expected DatasourceIgnoreReadProperties to retain ignore_read field reserved_ip_range, got %v", gotIgnores)
+	}
+	if slices.Contains(gotIgnores, "block_names") {
+		t.Errorf("expected DatasourceIgnoreReadProperties not to contain output virtual field block_names, got %v", gotIgnores)
+	}
+	if slices.Contains(gotIgnores, "deletion_policy") {
+		t.Errorf("expected DatasourceIgnoreReadProperties not to contain excluded virtual field deletion_policy, got %v", gotIgnores)
+	}
+
+	// Non-default location ("europe-west2") and explicit project should be forwarded onto the test data block.
+	wantTestFields := []string{"odbnetwork", "odb_dns_zone_id", "project", "location"}
+	if got := r.DatasourceTestFields(sample, step); !slices.Equal(got, wantTestFields) {
+		t.Errorf("DatasourceTestFields() = %v, want %v", got, wantTestFields)
+	}
+
+	// Default CI region ("us-central1") should be omitted so generated test exercises provider-default fallback.
+	defaultRegionStep := &resource.Step{
+		TestHCLText: `
+resource "google_oracle_database_odb_dns_zone" "default" {
+  odb_dns_zone_id = "my-zone"
+  odbnetwork      = "my-net"
+  location        = "us-central1"
+}
+`,
+	}
+	wantDefaultTestFields := []string{"odbnetwork", "odb_dns_zone_id"}
+	if got := r.DatasourceTestFields(sample, defaultRegionStep); !slices.Equal(got, wantDefaultTestFields) {
+		t.Errorf("DatasourceTestFields(us-central1) = %v, want %v", got, wantDefaultTestFields)
+	}
+
+	// Multi-parent resource without {{project}} and without location default_value keeps location Required by default.
+	multiParent := api.Resource{
+		Name:            "LogView",
+		ProductMetadata: p,
+		BaseUrl:         "{{parent}}/locations/{{location}}/buckets/{{bucket}}/views",
+		IdFormat:        "{{parent}}/locations/{{location}}/buckets/{{bucket}}/views/{{name}}",
+		Parameters: []*api.Type{
+			{Name: "parent", Type: "String", UrlParamOnly: true},
+			{Name: "location", Type: "String", UrlParamOnly: true},
+			{Name: "bucket", Type: "String", UrlParamOnly: true},
+			{Name: "name", Type: "String", Required: true},
+		},
+	}
+	if got, want := multiParent.DatasourceRequiredFields(), []string{"parent", "location", "bucket", "name"}; !slices.Equal(got, want) {
+		t.Errorf("multiParent.DatasourceRequiredFields() = %v, want %v", got, want)
+	}
+	if multiParent.DatasourceHasOptionalLocation() {
+		t.Errorf("expected multiParent.DatasourceHasOptionalLocation() to be false")
+	}
+
+	// Non-project resource WITH explicit location default_value (e.g. FolderIntelligenceConfig) makes location Optional.
+	folderScoped := multiParent
+	folderScoped.Parameters = []*api.Type{
+		{Name: "parent", Type: "String", UrlParamOnly: true},
+		{Name: "location", Type: "String", DefaultValue: "global"},
+		{Name: "bucket", Type: "String", UrlParamOnly: true},
+		{Name: "name", Type: "String", Required: true},
+	}
+	if !folderScoped.DatasourceHasOptionalLocation() {
+		t.Errorf("expected folderScoped.DatasourceHasOptionalLocation() to be true when DefaultValue != nil")
+	}
+
+	// Explicit required_fields / optional_fields / delete_fields overrides on Datasource.
+	r.Datasource.RequiredFields = []string{"location"}
+	r.Datasource.OptionalFields = []string{"odbnetwork"}
+	r.Datasource.DeleteFields = []string{"reserved_ip_range"}
+	if got, want := r.DatasourceRequiredFields(), []string{"location", "odb_dns_zone_id"}; !slices.Equal(got, want) {
+		t.Errorf("overridden DatasourceRequiredFields() = %v, want %v", got, want)
+	}
+	if got, want := r.DatasourceOptionalFields(), []string{"project", "odbnetwork"}; !slices.Equal(got, want) {
+		t.Errorf("overridden DatasourceOptionalFields() = %v, want %v", got, want)
+	}
+	if got, want := r.DatasourceRemovedFields(), []string{"reserved_ip_range"}; !slices.Equal(got, want) {
+		t.Errorf("overridden DatasourceRemovedFields() = %v, want %v", got, want)
+	}
+}
+
+func TestDatasourceSensitiveFieldPaths(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		properties []*api.Type
+		parameters []*api.Type
+		want       []string
+	}{
+		{
+			name: "top-level and nested object",
+			properties: []*api.Type{
+				{Name: "authString", Type: "String", Output: true, Sensitive: true},
+				{Name: "publicName", Type: "String"},
+				{
+					Name: "clusterConfig",
+					Type: "NestedObject",
+					Properties: []*api.Type{
+						{Name: "adminPassword", Type: "String", Sensitive: true},
+						{Name: "endpoint", Type: "String"},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["auth_string"]`,
+				`dsSchema["cluster_config"].Elem.(*schema.Resource).Schema["admin_password"]`,
+			},
+		},
+		{
+			name: "flattened object unwraps into parent schema",
+			properties: []*api.Type{
+				{
+					Name:          "payload",
+					Type:          "NestedObject",
+					FlattenObject: true,
+					Properties: []*api.Type{
+						{Name: "secretData", Type: "String", Sensitive: true},
+						{
+							Name: "nestedFlat",
+							Type: "NestedObject",
+							Properties: []*api.Type{
+								{Name: "token", Type: "String", Sensitive: true},
+							},
+						},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["secret_data"]`,
+				`dsSchema["nested_flat"].Elem.(*schema.Resource).Schema["token"]`,
+			},
+		},
+		{
+			name: "array of nested objects",
+			properties: []*api.Type{
+				{
+					Name: "credentials",
+					Type: "Array",
+					ItemType: &api.Type{
+						Type: "NestedObject",
+						Properties: []*api.Type{
+							{Name: "apiKey", Type: "String", Sensitive: true},
+							{Name: "label", Type: "String"},
+						},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["credentials"].Elem.(*schema.Resource).Schema["api_key"]`,
+			},
+		},
+		{
+			name: "map of nested objects",
+			properties: []*api.Type{
+				{
+					Name: "secretEntries",
+					Type: "Map",
+					ValueType: &api.Type{
+						Type: "NestedObject",
+						Properties: []*api.Type{
+							{Name: "privateKey", Type: "String", Sensitive: true},
+							{Name: "algorithm", Type: "String"},
+						},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["secret_entries"].Elem.(*schema.Resource).Schema["private_key"]`,
+			},
+		},
+		{
+			name: "excluded parents and children are skipped",
+			properties: []*api.Type{
+				{Name: "excludedTop", Type: "String", Sensitive: true, Exclude: true},
+				{
+					Name: "config",
+					Type: "NestedObject",
+					Properties: []*api.Type{
+						{Name: "excludedChild", Type: "String", Sensitive: true, Exclude: true},
+						{Name: "keptChild", Type: "String", Sensitive: true},
+					},
+				},
+				{
+					Name:    "excludedBlock",
+					Type:    "NestedObject",
+					Exclude: true,
+					Properties: []*api.Type{
+						{Name: "hiddenSecret", Type: "String", Sensitive: true},
+					},
+				},
+				{
+					Name:          "excludedFlattened",
+					Type:          "NestedObject",
+					FlattenObject: true,
+					Exclude:       true,
+					Properties: []*api.Type{
+						{Name: "hiddenFlatSecret", Type: "String", Sensitive: true},
+					},
+				},
+			},
+			want: []string{
+				`dsSchema["config"].Elem.(*schema.Resource).Schema["kept_child"]`,
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := api.Resource{
+				Name:       "Example",
+				Properties: tc.properties,
+				Parameters: tc.parameters,
+			}
+			if got := r.DatasourceSensitiveFieldPaths(); !slices.Equal(got, tc.want) {
+				t.Errorf("DatasourceSensitiveFieldPaths() = %v, want %v", got, tc.want)
 			}
 		})
 	}
