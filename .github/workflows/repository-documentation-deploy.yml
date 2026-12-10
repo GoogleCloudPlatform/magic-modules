@@ -6,6 +6,9 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'docs/**'
+      - '.github/workflows/repository-documentation-deploy.yml'
   workflow_dispatch:
 
 # Only one deploy runs at a time. If several commits land on main in quick

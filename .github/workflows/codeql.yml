@@ -5,11 +5,24 @@ permissions: {}
 on:
   push:
     branches: [ "main", "FEATURE-BRANCH-*", "FEATURE-BRANCH-major-release-*" ]
+    paths:
+      - '**/*.go'
+      - '**/go.mod'
+      - '**/go.sum'
+      - '**/go.work'
+      - '**/go.work.sum'
+      - '.github/workflows/codeql.yml'
   # TODO: enable pull_request once behavior on main is confirmed
   # pull_request:
   #   branches: [ "main", "FEATURE-BRANCH-*", "FEATURE-BRANCH-major-release-*" ]
   schedule:
     - cron: '26 13 * * 3'
+
+# Cancel superseded scans on the same branch during push bursts so only the
+# latest commit is analyzed, without letting scheduled runs cancel an active push.
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 jobs:
   analyze:
