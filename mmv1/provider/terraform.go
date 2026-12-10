@@ -130,6 +130,7 @@ func (t *Terraform) GenerateObject(object api.Resource, outputFolder, productPat
 		google.IncrementResourceGenerated()
 		t.GenerateResource(object, *templateData, outputFolder, generateCode, generateDocs)
 		t.GenerateSingularDataSource(object, *templateData, outputFolder, generateCode, generateDocs)
+		t.GenerateEphemeralResource(object, *templateData, outputFolder, generateCode)
 
 		if generateCode {
 			// log.Printf("Generating %s tests", object.Name)
@@ -357,6 +358,127 @@ func (t *Terraform) GenerateSingularDataSource(object api.Resource, templateData
 		targetFilePath := path.Join(targetFolder, fmt.Sprintf("%s.html.markdown", t.FullResourceName(object)))
 		templateData.GenerateDataSourceDocumentationFile(targetFilePath, object)
 	}
+}
+
+func (t *Terraform) GenerateEphemeralResource(object api.Resource, templateData TemplateData, outputFolder string, generateCode bool) {
+	if !generateCode || !object.ShouldGenerateEphemeralResource() {
+		return
+	}
+	if err := validateEphemeralResource(object); err != nil {
+		log.Fatalf("cannot generate ephemeral resource %q: %v", object.Name, err)
+	}
+
+	targetFolder := t.makeFolder(outputFolder, t.FolderName(), "services", t.Product.ApiName)
+	targetFilePath := path.Join(targetFolder, fmt.Sprintf("ephemeral_%s.go", t.ResourceGoFilename(object)))
+	templateData.GenerateEphemeralResourceFile(targetFilePath, object)
+}
+
+func validateEphemeralResource(object api.Resource) error {
+	if object.ExcludeRead {
+		if object.Ephemeral.CreateIfMissing {
+			return fmt.Errorf("create_if_missing requires a readable resource")
+		}
+		return validateActionEphemeralResource(object)
+	}
+	if err := validateGetEphemeralResource(object); err != nil {
+		return err
+	}
+	if object.Ephemeral.CreateIfMissing {
+		return validateEphemeralCreateRequest(object, false)
+	}
+	return nil
+}
+
+func validateGetEphemeralResource(object api.Resource) error {
+	if object.ReadVerb != "GET" {
+		return fmt.Errorf("read_verb %q is unsupported; GET is required", object.ReadVerb)
+	}
+	if object.NestedQuery != nil {
+		return fmt.Errorf("nested_query is unsupported")
+	}
+	if object.ReadQueryParams != "" {
+		return fmt.Errorf("read_query_params is unsupported")
+	}
+	if object.CustomCode.Decoder != "" || object.CustomCode.PreRead != "" || object.CustomCode.PostRead != "" {
+		return fmt.Errorf("custom read code is unsupported")
+	}
+	return validateEphemeralResponseShape(object, object.SelfLinkUri())
+}
+
+func validateActionEphemeralResource(object api.Resource) error {
+	if err := validateEphemeralCreateRequest(object, true); err != nil {
+		return err
+	}
+	return validateEphemeralResponseShape(object, object.CreateUri())
+}
+
+func validateEphemeralCreateRequest(object api.Resource, requireCreateURL bool) error {
+	if requireCreateURL && object.CreateUrl == "" {
+		return fmt.Errorf("create_url is required for ephemeral creation")
+	}
+	if object.CreateUri() == "" {
+		return fmt.Errorf("create URI is required for ephemeral creation")
+	}
+	if object.AutogenAsync || (object.GetAsync() != nil && object.GetAsync().Allow("Create")) {
+		return fmt.Errorf("asynchronous actions are unsupported")
+	}
+	if object.CustomCode.CustomCreate != "" || object.CustomCode.Encoder != "" || object.CustomCode.Decoder != "" || object.CustomCode.PreCreate != "" || object.CustomCode.PostCreate != "" || object.CustomCode.PostCreateFailure != "" {
+		return fmt.Errorf("custom create code is unsupported")
+	}
+	for _, property := range object.AllUserProperties() {
+		if property.IsEphemeralInput() {
+			hasWritable, hasNonWritable := ephemeralFieldKinds(property)
+			if hasWritable && hasNonWritable {
+				return fmt.Errorf("ephemeral action input %q mixes input and output fields", property.Name)
+			}
+			if !hasWritable {
+				return fmt.Errorf("ephemeral action input %q has no writable fields", property.Name)
+			}
+		}
+	}
+	return nil
+}
+
+func ephemeralFieldKinds(property *api.Type) (hasWritable, hasNonWritable bool) {
+	if property.Output || property.UrlParamOnly || property.IgnoreWrite || property.ClientSide {
+		return false, true
+	}
+	switch property.Type {
+	case "NestedObject":
+		for _, child := range property.UserProperties() {
+			childWritable, childNonWritable := ephemeralFieldKinds(child)
+			hasWritable = hasWritable || childWritable
+			hasNonWritable = hasNonWritable || childNonWritable
+		}
+		return hasWritable, hasNonWritable
+	case "Array":
+		if property.ItemType == nil {
+			return false, false
+		}
+		return ephemeralFieldKinds(property.ItemType)
+	case "Map":
+		if property.ValueType == nil {
+			return false, false
+		}
+		return ephemeralFieldKinds(property.ValueType)
+	default:
+		return true, false
+	}
+}
+
+func validateEphemeralResponseShape(object api.Resource, requestURI string) error {
+	if strings.Contains(requestURI, "{{%") {
+		return fmt.Errorf("escaped URL identifiers are unsupported")
+	}
+	for _, property := range object.AllNestedProperties(object.AllUserProperties()) {
+		if property.FlattenObject {
+			return fmt.Errorf("flatten_object property %q is unsupported", property.Name)
+		}
+		if property.IsEphemeralResponseField() && property.CustomFlatten != "" && property.CustomFlattenEphemeral == "" {
+			return fmt.Errorf("custom_flatten property %q is unsupported", property.Name)
+		}
+	}
+	return nil
 }
 
 func (t *Terraform) GenerateSingularDataSourceTests(object api.Resource, templateData TemplateData, outputFolder string) {
