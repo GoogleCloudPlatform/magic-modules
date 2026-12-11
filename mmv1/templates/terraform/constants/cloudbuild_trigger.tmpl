@@ -34,3 +34,59 @@ func stepTimeoutCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, v in
 	}
 	return nil
 }
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+
+func unmarkCloudBuildTriggerCtyValue(v cty.Value) cty.Value {
+	if v.IsMarked() {
+		v, _ = v.Unmark()
+	}
+	return v
+}
+
+// preserveBuildDependenciesEmptyFalse preserves explicit `empty = false` in
+// `build.dependencies` items. Because `Dependency.empty` is a proto `oneof`
+// bool, MMv1 omits `false` by default (and `send_empty_value: true` would
+// collide with sibling `oneof` arms), causing `dependencies { empty = false }`
+// to send `{}` and drift on read.
+func preserveBuildDependenciesEmptyFalse(obj map[string]interface{}, rawCfg cty.Value) {
+	build, ok := obj["build"].(map[string]interface{})
+	if !ok {
+		return
+	}
+	deps, ok := build["dependencies"].([]interface{})
+	if !ok {
+		return
+	}
+	rawCfg = unmarkCloudBuildTriggerCtyValue(rawCfg)
+	if rawCfg.IsNull() || !rawCfg.IsKnown() || !rawCfg.Type().IsObjectType() || !rawCfg.Type().HasAttribute("build") {
+		return
+	}
+	rawBuild := unmarkCloudBuildTriggerCtyValue(rawCfg.GetAttr("build"))
+	if rawBuild.IsNull() || !rawBuild.IsKnown() || (!rawBuild.Type().IsListType() && !rawBuild.Type().IsTupleType()) || rawBuild.LengthInt() == 0 {
+		return
+	}
+	rawBuildElem := unmarkCloudBuildTriggerCtyValue(rawBuild.Index(cty.NumberIntVal(0)))
+	if rawBuildElem.IsNull() || !rawBuildElem.IsKnown() || !rawBuildElem.Type().IsObjectType() || !rawBuildElem.Type().HasAttribute("dependencies") {
+		return
+	}
+	rawDeps := unmarkCloudBuildTriggerCtyValue(rawBuildElem.GetAttr("dependencies"))
+	if rawDeps.IsNull() || !rawDeps.IsKnown() || (!rawDeps.Type().IsListType() && !rawDeps.Type().IsTupleType()) {
+		return
+	}
+	rawDepsLen := rawDeps.LengthInt()
+	for i, raw := range deps {
+		dep, ok := raw.(map[string]interface{})
+		if !ok || len(dep) > 0 || i >= rawDepsLen {
+			continue
+		}
+		rawDep := unmarkCloudBuildTriggerCtyValue(rawDeps.Index(cty.NumberIntVal(int64(i))))
+		if rawDep.IsNull() || !rawDep.IsKnown() || !rawDep.Type().IsObjectType() || !rawDep.Type().HasAttribute("empty") {
+			continue
+		}
+		val := unmarkCloudBuildTriggerCtyValue(rawDep.GetAttr("empty"))
+		if !val.IsNull() && val.IsKnown() && val.Type() == cty.Bool && !val.True() {
+			dep["empty"] = false
+		}
+	}
+}
+{{- end }}

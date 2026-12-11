@@ -43,6 +43,7 @@ timeouts:
   delete_minutes: 20
 custom_code:
   constants: 'templates/terraform/constants/cloudbuild_trigger.tmpl'
+  encoder: 'templates/terraform/encoders/cloudbuild_trigger.go.tmpl'
   post_create: 'templates/terraform/post_create/cloudbuild_trigger_id.go.tmpl'
   pre_read: 'templates/terraform/pre_read/cloudbuild_trigger.go.tmpl'
   pre_update: 'templates/terraform/pre_update/cloudbuild_trigger.go.tmpl'
@@ -259,6 +260,59 @@ samples:
       - name: 'cloudbuild_trigger_build_source'
         vars:
           source_fetcher: null
+  - name: 'cloudbuild_trigger_build_dependencies'
+    primary_resource_id: 'build-dependencies-trigger'
+    # Multi-step exhaustive test fixture with placeholder resource paths; omit from public docs.
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloudbuild_trigger_name: 'build-dependencies-trigger'
+    steps:
+      - name: 'cloudbuild_trigger_build_dependencies'
+        vars:
+          git_url: 'https://github.com/myorg/myrepo.git'
+          git_revision: 'main'
+          git_dest_path: 'deps/repo'
+          git_depth: '5'
+          git_recurse_submodules: 'true'
+          git_fetch_tags: 'true'
+          dc_link: 'projects/my-project/locations/us-central1/connections/my-conn/gitRepositoryLinks/my-link'
+          dc_revision: 'main'
+          dc_dest_path: 'deps/dc-repo'
+          artifact_resource: 'projects/my-project/locations/us-central1/repositories/my-repo/packages/my-pkg/versions/v1'
+          artifact_dest_path: 'deps/artifact'
+      - name: 'cloudbuild_trigger_build_dependencies'
+        vars:
+          git_url: 'https://github.com/myorg/myrepo-updated.git'
+          git_revision: 'develop'
+          git_dest_path: 'deps/repo-updated'
+          git_depth: '-1'
+          git_recurse_submodules: 'false'
+          git_fetch_tags: 'false'
+          dc_link: 'projects/my-project/locations/us-central1/connections/my-conn/gitRepositoryLinks/my-link-updated'
+          dc_revision: 'develop'
+          dc_dest_path: 'deps/dc-repo-updated'
+          artifact_resource: 'projects/my-project/locations/us-central1/repositories/my-repo/packages/my-pkg/versions/v2'
+          artifact_dest_path: 'deps/artifact-updated'
+      - name: 'cloudbuild_trigger_build_dependencies_git'
+        vars:
+          url: null
+          developer_connect: 'projects/my-project/locations/us-central1/connections/my-conn/gitRepositoryLinks/my-link-updated'
+          revision: 'develop'
+          dest_path: 'deps/dc-repo-updated'
+      - name: 'cloudbuild_trigger_build_dependencies_git'
+        vars:
+          url: 'https://github.com/myorg/myrepo-updated.git'
+          developer_connect: null
+          revision: 'develop'
+          dest_path: 'deps/repo-updated'
+      - name: 'cloudbuild_trigger_build_dependencies_empty'
+        vars:
+          dep_empty: 'true'
+      - name: 'cloudbuild_trigger_build_dependencies_empty'
+        vars:
+          dep_empty: 'false'
+      - name: 'cloudbuild_trigger_build_dependencies_generic'
+      - name: 'cloudbuild_trigger_build_minimal'
 parameters:
   - name: 'location'
     type: String
@@ -1002,6 +1056,78 @@ properties:
                   The revision to fetch from the Git repository such as a branch, a tag, a commit SHA,
                   or any Git ref.
                 required: true
+      - name: 'dependencies'
+        type: Array
+        description: |
+          Dependencies that the Cloud Build worker will fetch before executing user steps.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: 'empty'
+              type: Boolean
+              description: |
+                If set to true disable all dependency fetching (ignoring the default source as well).
+            - name: 'gitSource'
+              type: NestedObject
+              description: |
+                Represents a git repository as a build dependency.
+              properties:
+                - name: 'repository'
+                  type: NestedObject
+                  description: |
+                    The kind of repo (url or dev connect).
+                  required: true
+                  properties:
+                    - name: 'url'
+                      type: String
+                      description: |
+                        Location of the Git repository.
+                    - name: 'developerConnect'
+                      type: String
+                      description: |
+                        The Developer Connect Git repository link formatted as
+                        `projects/*/locations/*/connections/*/gitRepositoryLinks/*`.
+                - name: 'revision'
+                  type: String
+                  description: |
+                    The revision that we will fetch the repo at.
+                  required: true
+                - name: 'recurseSubmodules'
+                  type: Boolean
+                  description: |
+                    True if submodules should be fetched too (default false).
+                - name: 'depth'
+                  type: Integer
+                  description: |
+                    How much history should be fetched for the build (default 1, -1 for all history).
+                - name: 'destPath'
+                  type: String
+                  description: |
+                    Where should the files be placed on the worker.
+                  required: true
+                - name: 'fetchTags'
+                  type: Boolean
+                  description: |
+                    True if remote tags should be fetched too (default false).
+                    Note: when depth is 1 (default), git fetch only retrieves tags pointing
+                    to commits within the shallow boundary. Set depth to -1 to fetch all
+                    historical tags.
+            - name: 'genericArtifact'
+              type: NestedObject
+              description: |
+                Represents a generic artifact as a build dependency.
+              properties:
+                - name: 'resource'
+                  type: String
+                  description: |
+                    The location to download the artifact files from.
+                    Ex: `projects/p1/locations/us/repositories/r1/packages/p1/versions/v1`.
+                  required: true
+                - name: 'destPath'
+                  type: String
+                  description: |
+                    Where the artifact files should be placed on the worker.
+                  required: true
       - name: 'tags'
         type: Array
         description: |
