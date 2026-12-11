@@ -15,9 +15,10 @@
 name: UnitOperation
 description: A UnitOperation encapsulates the intent to change or interact with a Unit. Operations such as provisioning, upgrading, or deprovisioning a Unit are triggered by creating a UnitOperation resource.
 base_url: projects/{{project}}/locations/{{location}}/unitOperations
-immutable: true
 self_link: projects/{{project}}/locations/{{location}}/unitOperations/{{unit_operation_id}}
 create_url: projects/{{project}}/locations/{{location}}/unitOperations?unitOperationId={{unit_operation_id}}
+update_mask: true
+update_verb: PATCH
 import_format:
   - projects/{{project}}/locations/{{location}}/unitOperations/{{unit_operation_id}}
 autogen_status: VW5pdE9wZXJhdGlvbg==
@@ -32,6 +33,7 @@ async:
   suppress_error: false
 custom_code:
   post_create: templates/terraform/post_create/saas_runtime_unit_operation_wait.go.tmpl
+  update_encoder: templates/terraform/update_encoder/saas_runtime_unit_operation.go.tmpl
 samples:
   - name: saas_runtime_unit_operation_basic
     primary_resource_id: provision_unit_operation
@@ -56,6 +58,46 @@ samples:
           unit_name: example-unit
           unitkind_name: vm-unitkind
           upgrade_operation_name: upgrade-unit-operation
+        vars:
+          unit_operation_timeout: "3600s"
+          cancel: "false"
+          start_time: "2026-01-01T00:00:00Z"
+          label_value: "foo"
+          annotation_value: "bar"
+        test_vars_overrides:
+          # for backward compatible
+          actuation_service_account: '"actuator" + randomSuffix'
+          # for backward compatible
+          tenant_project_name: '"tenant" + randomSuffix'
+        test_env_vars:
+          billing_account: BILLING_ACCT
+          org_id: ORG_ID
+          project: PROJECT_NAME
+          project_number: PROJECT_NUMBER
+      - name: saas_runtime_unit_operation_update
+        config_path: templates/terraform/samples/services/saasservicemgmt/saas_runtime_unit_operation_basic.tf.tmpl
+        ignore_read_extra:
+          - etag
+          - error_category
+          - state
+          - update_time
+          - conditions
+        resource_id_vars:
+          actuation_service_account: actuator
+          deprovision_operation_name: deprovision-unit-operation
+          provision_operation_name: provision-unit-operation
+          release_name: example-release
+          saas_name: example-saas
+          tenant_project_name: tenant
+          unit_name: example-unit
+          unitkind_name: vm-unitkind
+          upgrade_operation_name: upgrade-unit-operation
+        vars:
+          unit_operation_timeout: "7200s"
+          cancel: "true"
+          start_time: "2026-02-01T00:00:00Z"
+          label_value: "baz"
+          annotation_value: "qux"
         test_vars_overrides:
           # for backward compatible
           actuation_service_account: '"actuator" + randomSuffix'
@@ -100,7 +142,8 @@ properties:
     type: Boolean
     description: |-
       When true, attempt to cancel the operation. Cancellation may fail if the
-      operation is already executing. (Optional)
+      operation is already executing.
+    send_empty_value: true
   - name: conditions
     type: Array
     description: |-
@@ -151,6 +194,7 @@ properties:
       Deprovision is the unit operation that deprovision the underlying
       resources represented by a Unit. Can only execute if the Unit is currently
       provisioned.
+    immutable: true
     send_empty_value: true
     allow_empty_object: true
     properties: []
@@ -213,17 +257,18 @@ properties:
       Reference to parent resource: UnitOperation. If an operation needs to
       create other operations as part of its workflow, each of the child
       operations should have this field set to the parent. This can be used for
-      tracing. (Optional)
+      tracing.
   - name: provision
     type: NestedObject
     description: |-
       Provision is the unit operation that provision the underlying resources
       represented by a Unit. Can only execute if the Unit is not currently
       provisioned.
+    immutable: true
     properties:
       - name: inputVariables
         type: Array
-        description: Set of input variables. Maximum 100. (optional)
+        description: Set of input variables. Maximum 100.
         item_type:
           type: NestedObject
           properties:
@@ -246,7 +291,7 @@ properties:
               immutable: true
       - name: release
         type: String
-        description: Reference to the Release object to use for the Unit. (optional).
+        description: Reference to the Release object to use for the Unit.
   - name: rollout
     type: String
     description: |-
@@ -254,6 +299,7 @@ properties:
       modified and is used for filtering purposes only. If a dependent unit and
       unit operation are created as part of another unit operation, they will use
       the same rolloutId.
+    immutable: true
   - name: schedule
     type: NestedObject
     description: When to schedule this operation.
@@ -262,7 +308,7 @@ properties:
         type: String
         description: |-
           Start of operation. If not set, will be set to the start of the next
-          window. (optional)
+          window.
   - name: state
     type: String
     description: |-
@@ -303,10 +349,11 @@ properties:
       Upgrade is the unit operation that upgrades a provisioned unit, which may
       also include the underlying resources represented by a Unit. Can only execute
       if the Unit is currently provisioned.
+    immutable: true
     properties:
       - name: inputVariables
         type: Array
-        description: Set of input variables. Maximum 100. (optional)
+        description: Set of input variables. Maximum 100.
         item_type:
           type: NestedObject
           properties:
@@ -329,4 +376,4 @@ properties:
               immutable: true
       - name: release
         type: String
-        description: Reference to the Release object to use for the Unit. (optional).
+        description: Reference to the Release object to use for the Unit.

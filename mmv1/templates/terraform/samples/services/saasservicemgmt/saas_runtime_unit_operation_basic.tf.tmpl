@@ -119,18 +119,18 @@ resource "google_saas_runtime_unit_operation" "{{$.PrimaryResourceId}}" {
     }
   }
   duration_limits {
-    unit_operation_timeout = "3600s"
+    unit_operation_timeout = "{{index $.Vars "unit_operation_timeout"}}"
   }
-  cancel = false
+  cancel = {{index $.Vars "cancel"}}
   schedule {
-    start_time = "2026-01-01T00:00:00Z"
+    start_time = "{{index $.Vars "start_time"}}"
   }
   rollout = "projects/{{index $.TestEnvVars "project"}}/locations/${local.location}/rollouts/test-rollout"
   labels = {
-    "label-one" : "foo"
+    "label-one" : "{{index $.Vars "label_value"}}"
   }
   annotations = {
-    "annotation-one" : "bar"
+    "annotation-one" : "{{index $.Vars "annotation_value"}}"
   }
 }
 
