@@ -60,6 +60,23 @@ samples:
     exclude_test: true
     steps:
       - name: cloudbuildv2_connection_github
+  - name: cloudbuildv2_connection_ghe_api_key
+    primary_resource_id: my-connection
+    # Test-only sample covering api_key lifecycle; GHE setup is documented in cloudbuildv2_connection_ghe.
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-cloudbuild.iam.gserviceaccount.com
+        role: roles/secretmanager.admin
+    resource_id_vars:
+      connection_name: ghe-api-key-connection
+    steps:
+      - name: cloudbuildv2_connection_ghe_api_key
+        vars:
+          api_key: initial-api-key
+      - vars:
+          api_key: updated-api-key
+      - vars:
+          api_key: null
 parameters:
   - name: name
     type: String
@@ -120,6 +137,10 @@ properties:
         type: String
         required: true
         description: Required. The URI of the GitHub Enterprise host this connection is for.
+      - name: apiKey
+        type: String
+        description: API Key used for authentication of webhook events.
+        sensitive: true
       - name: appId
         type: Integer
         description: Id of the GitHub App created from the manifest.
