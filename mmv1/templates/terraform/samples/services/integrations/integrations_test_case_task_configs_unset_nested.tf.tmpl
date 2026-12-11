@@ -1,0 +1,20 @@
+resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
+  location     = "{{index $.Vars "location"}}"
+  integration  = "{{index $.Vars "integration"}}"
+  version      = "{{index $.Vars "version"}}"
+  display_name = "{{index $.ResourceIdVars "test_case_name"}}"
+  trigger_id   = "api_trigger/trigger1"
+
+  test_task_configs {
+    task_number = "1"
+    task        = "FieldMappingTask"
+
+    mock_config {
+      mock_strategy = "NO_MOCK_STRATEGY"
+    }
+
+    assertions {
+      assertion_strategy = "ASSERT_SUCCESSFUL_EXECUTION"
+    }
+  }
+}

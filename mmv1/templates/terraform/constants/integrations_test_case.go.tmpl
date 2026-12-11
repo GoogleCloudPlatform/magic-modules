@@ -1,0 +1,319 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+
+func unmarkIntegrationsTestCaseCtyValue(v cty.Value) cty.Value {
+	if v.IsMarked() {
+		v, _ = v.Unmark()
+	}
+	return v
+}
+
+func integrationsTestCaseRawListElems(parent cty.Value, attr string) []cty.Value {
+	parent = unmarkIntegrationsTestCaseCtyValue(parent)
+	if parent.IsNull() || !parent.IsKnown() || !parent.Type().IsObjectType() || !parent.Type().HasAttribute(attr) {
+		return nil
+	}
+	listVal := unmarkIntegrationsTestCaseCtyValue(parent.GetAttr(attr))
+	if listVal.IsNull() || !listVal.IsKnown() || (!listVal.Type().IsListType() && !listVal.Type().IsTupleType()) {
+		return nil
+	}
+	return listVal.AsValueSlice()
+}
+
+// extractIntegrationsTestCaseZeroValueType inspects a raw cty ValueType block
+// list (MaxItems: 1) using pre-order unmarking at every traversal step so
+// explicit Go zero values (boolean_value = false, double_value = 0,
+// string_value = "") are preserved without panicking on sensitive marks.
+func extractIntegrationsTestCaseZeroValueType(rawList cty.Value) map[string]interface{} {
+	rawList = unmarkIntegrationsTestCaseCtyValue(rawList)
+	if rawList.IsNull() || !rawList.IsKnown() {
+		return nil
+	}
+	if !rawList.Type().IsListType() && !rawList.Type().IsTupleType() {
+		return nil
+	}
+	elems := rawList.AsValueSlice()
+	if len(elems) == 0 {
+		return nil
+	}
+	elem := unmarkIntegrationsTestCaseCtyValue(elems[0])
+	if elem.IsNull() || !elem.IsKnown() || !elem.Type().IsObjectType() {
+		return nil
+	}
+	if elem.Type().HasAttribute("boolean_value") {
+		bv := unmarkIntegrationsTestCaseCtyValue(elem.GetAttr("boolean_value"))
+		if !bv.IsNull() && bv.IsKnown() && bv.Type() == cty.Bool && bv.False() {
+			return map[string]interface{}{"booleanValue": false}
+		}
+	}
+	if elem.Type().HasAttribute("double_value") {
+		dv := unmarkIntegrationsTestCaseCtyValue(elem.GetAttr("double_value"))
+		if !dv.IsNull() && dv.IsKnown() && dv.Type() == cty.Number {
+			if f, _ := dv.AsBigFloat().Float64(); f == 0 {
+				return map[string]interface{}{"doubleValue": float64(0)}
+			}
+		}
+	}
+	if elem.Type().HasAttribute("string_value") {
+		sv := unmarkIntegrationsTestCaseCtyValue(elem.GetAttr("string_value"))
+		if !sv.IsNull() && sv.IsKnown() && sv.Type() == cty.String && sv.AsString() == "" {
+			return map[string]interface{}{"stringValue": ""}
+		}
+	}
+	return nil
+}
+
+func integrationsTestCaseZeroValueByDataType(dataType string) map[string]interface{} {
+	switch dataType {
+	case "BOOLEAN_VALUE":
+		return map[string]interface{}{"booleanValue": false}
+	case "DOUBLE_VALUE":
+		return map[string]interface{}{"doubleValue": float64(0)}
+	case "STRING_VALUE":
+		return map[string]interface{}{"stringValue": ""}
+	default:
+		return nil
+	}
+}
+
+// integrationsTestCaseStateValueToAPI converts a Terraform state EventParameter's
+// `value` block back into the API ValueType JSON object without calling generated
+// sibling expanders, preserving explicit zero values when raw cty config is available.
+func integrationsTestCaseStateValueToAPI(paramMap map[string]interface{}, rawValList cty.Value) (map[string]interface{}, bool) {
+	valList, ok := paramMap["value"].([]interface{})
+	if !ok || len(valList) == 0 || valList[0] == nil {
+		return nil, false
+	}
+	original, ok := valList[0].(map[string]interface{})
+	if !ok {
+		return nil, false
+	}
+	transformed := make(map[string]interface{})
+	if val, ok := original["string_value"].(string); ok && val != "" {
+		transformed["stringValue"] = val
+	}
+	if val, ok := original["int_value"].(string); ok && val != "" {
+		transformed["intValue"] = val
+	}
+	if val, ok := original["double_value"].(float64); ok && val != 0 {
+		transformed["doubleValue"] = val
+	}
+	if val, ok := original["boolean_value"].(bool); ok && val {
+		transformed["booleanValue"] = true
+	}
+	if val, ok := original["json_value"].(string); ok && val != "" {
+		transformed["jsonValue"] = val
+	}
+	if arr, ok := original["string_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+		if arrMap, ok := arr[0].(map[string]interface{}); ok {
+			if vals, ok := arrMap["string_values"].([]interface{}); ok && len(vals) > 0 {
+				transformed["stringArray"] = map[string]interface{}{"stringValues": vals}
+			}
+		}
+	}
+	if arr, ok := original["int_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+		if arrMap, ok := arr[0].(map[string]interface{}); ok {
+			if vals, ok := arrMap["int_values"].([]interface{}); ok && len(vals) > 0 {
+				transformed["intArray"] = map[string]interface{}{"intValues": vals}
+			}
+		}
+	}
+	if arr, ok := original["double_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+		if arrMap, ok := arr[0].(map[string]interface{}); ok {
+			if vals, ok := arrMap["double_values"].([]interface{}); ok && len(vals) > 0 {
+				transformed["doubleArray"] = map[string]interface{}{"doubleValues": vals}
+			}
+		}
+	}
+	if arr, ok := original["boolean_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+		if arrMap, ok := arr[0].(map[string]interface{}); ok {
+			if vals, ok := arrMap["boolean_values"].([]interface{}); ok && len(vals) > 0 {
+				transformed["booleanArray"] = map[string]interface{}{"booleanValues": vals}
+			}
+		}
+	}
+	if len(transformed) == 0 {
+		if zv := extractIntegrationsTestCaseZeroValueType(rawValList); zv != nil {
+			transformed = zv
+		}
+	}
+	return transformed, len(transformed) > 0
+}
+
+// restoreIntegrationsTestCaseMaskedTaskParams preserves configured values from
+// Terraform state for masked EventParameters in testTaskConfigs so the API's
+// redacted read placeholder does not produce permanent diffs.
+func restoreIntegrationsTestCaseMaskedTaskParams(stateTaskConfigsRaw, apiTaskConfigsRaw []interface{}, rawCfg cty.Value) {
+	if len(stateTaskConfigsRaw) == 0 || len(apiTaskConfigsRaw) == 0 {
+		return
+	}
+
+	rawTaskConfigs := integrationsTestCaseRawListElems(rawCfg, "test_task_configs")
+	stateTaskByNum := make(map[string]map[string]interface{}, len(stateTaskConfigsRaw))
+	rawTaskByNum := make(map[string]cty.Value, len(stateTaskConfigsRaw))
+	for i, raw := range stateTaskConfigsRaw {
+		if m, ok := raw.(map[string]interface{}); ok {
+			if num, ok := m["task_number"].(string); ok && num != "" {
+				stateTaskByNum[num] = m
+				if i < len(rawTaskConfigs) {
+					rawTaskByNum[num] = rawTaskConfigs[i]
+				}
+			}
+		}
+	}
+
+	rawParamValue := func(rawParam cty.Value) cty.Value {
+		rp := unmarkIntegrationsTestCaseCtyValue(rawParam)
+		if !rp.IsNull() && rp.IsKnown() && rp.Type().IsObjectType() && rp.Type().HasAttribute("value") {
+			return rp.GetAttr("value")
+		}
+		return cty.NullVal(cty.DynamicPseudoType)
+	}
+
+	for _, tcRaw := range apiTaskConfigsRaw {
+		tc, ok := tcRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		taskNum, _ := tc["taskNumber"].(string)
+		stateTC, ok := stateTaskByNum[taskNum]
+		if !ok {
+			continue
+		}
+		rawTC := rawTaskByNum[taskNum]
+
+		// Preserve masked parameter values in mockConfig.parameters.
+		if apiMC, ok := tc["mockConfig"].(map[string]interface{}); ok {
+			if apiParams, ok := apiMC["parameters"].([]interface{}); ok {
+				var stateParams []interface{}
+				if stateMCList, ok := stateTC["mock_config"].([]interface{}); ok && len(stateMCList) > 0 && stateMCList[0] != nil {
+					if stateMC, ok := stateMCList[0].(map[string]interface{}); ok {
+						stateParams, _ = stateMC["parameters"].([]interface{})
+					}
+				}
+				var rawMockParams []cty.Value
+				if rawMCs := integrationsTestCaseRawListElems(rawTC, "mock_config"); len(rawMCs) > 0 {
+					rawMockParams = integrationsTestCaseRawListElems(rawMCs[0], "parameters")
+				}
+				stateParamIdxByKey := make(map[string]int, len(stateParams))
+				for idx, spRaw := range stateParams {
+					if sp, ok := spRaw.(map[string]interface{}); ok {
+						if k, ok := sp["key"].(string); ok && k != "" {
+							stateParamIdxByKey[k] = idx
+						}
+					}
+				}
+				for i, apRaw := range apiParams {
+					ap, ok := apRaw.(map[string]interface{})
+					if !ok {
+						continue
+					}
+					if masked, _ := ap["masked"].(bool); !masked {
+						continue
+					}
+					matchedIdx := -1
+					if k, ok := ap["key"].(string); ok && k != "" {
+						if idx, exists := stateParamIdxByKey[k]; exists {
+							matchedIdx = idx
+						}
+					}
+					if matchedIdx < 0 && i < len(stateParams) {
+						matchedIdx = i
+					}
+					if matchedIdx >= 0 {
+						if matched, ok := stateParams[matchedIdx].(map[string]interface{}); ok {
+							rawVal := cty.NullVal(cty.DynamicPseudoType)
+							if matchedIdx < len(rawMockParams) {
+								rawVal = rawParamValue(rawMockParams[matchedIdx])
+							}
+							if apiVal, hasVal := integrationsTestCaseStateValueToAPI(matched, rawVal); hasVal {
+								ap["value"] = apiVal
+							} else {
+								delete(ap, "value")
+							}
+						}
+					}
+				}
+			}
+		}
+
+		// Preserve masked parameter values in assertions.parameter.
+		if apiAssertions, ok := tc["assertions"].([]interface{}); ok {
+			stateAssertions, _ := stateTC["assertions"].([]interface{})
+			rawAssertions := integrationsTestCaseRawListElems(rawTC, "assertions")
+			extractStateAssertionParam := func(idx int) (map[string]interface{}, bool) {
+				if idx < 0 || idx >= len(stateAssertions) {
+					return nil, false
+				}
+				sa, ok := stateAssertions[idx].(map[string]interface{})
+				if !ok {
+					return nil, false
+				}
+				spList, ok := sa["parameter"].([]interface{})
+				if !ok || len(spList) == 0 || spList[0] == nil {
+					return nil, false
+				}
+				sp, ok := spList[0].(map[string]interface{})
+				return sp, ok
+			}
+			for i, aaRaw := range apiAssertions {
+				aa, ok := aaRaw.(map[string]interface{})
+				if !ok {
+					continue
+				}
+				ap, ok := aa["parameter"].(map[string]interface{})
+				if !ok {
+					continue
+				}
+				if masked, _ := ap["masked"].(bool); !masked {
+					continue
+				}
+				apKey, _ := ap["key"].(string)
+				matchedIdx := -1
+				if sp, ok := extractStateAssertionParam(i); ok {
+					spKey, _ := sp["key"].(string)
+					if spKey == apKey {
+						matchedIdx = i
+					}
+				}
+				if matchedIdx < 0 && apKey != "" {
+					for j := range stateAssertions {
+						if sp, ok := extractStateAssertionParam(j); ok {
+							if spKey, _ := sp["key"].(string); spKey == apKey {
+								matchedIdx = j
+								break
+							}
+						}
+					}
+				}
+				if matchedIdx >= 0 {
+					if matched, ok := extractStateAssertionParam(matchedIdx); ok {
+						rawVal := cty.NullVal(cty.DynamicPseudoType)
+						if matchedIdx < len(rawAssertions) {
+							if rawParams := integrationsTestCaseRawListElems(rawAssertions[matchedIdx], "parameter"); len(rawParams) > 0 {
+								rawVal = rawParamValue(rawParams[0])
+							}
+						}
+						if apiVal, hasVal := integrationsTestCaseStateValueToAPI(matched, rawVal); hasVal {
+							ap["value"] = apiVal
+						} else {
+							delete(ap, "value")
+						}
+					}
+				}
+			}
+		}
+	}
+}
+{{- end }}

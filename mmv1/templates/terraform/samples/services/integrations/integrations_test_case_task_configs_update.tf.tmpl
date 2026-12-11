@@ -1,0 +1,188 @@
+resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
+  location     = "{{index $.Vars "location"}}"
+  integration  = "{{index $.Vars "integration"}}"
+  version      = "{{index $.Vars "version"}}"
+  display_name = "{{index $.ResourceIdVars "test_case_name"}}"
+  trigger_id   = "api_trigger/trigger1"
+
+  test_task_configs {
+    task_number = "2"
+    task        = "SuspensionTask"
+
+    mock_config {
+      mock_strategy = "SPECIFIC_MOCK_STRATEGY"
+
+      parameters {
+        key    = "mock_str_updated"
+        masked = true
+        value {
+          string_value = "mock-updated"
+        }
+      }
+      parameters {
+        key = "mock_int_updated"
+        value {
+          int_value = "20"
+        }
+      }
+      parameters {
+        key = "mock_double_updated"
+        value {
+          double_value = 0
+        }
+      }
+      parameters {
+        key = "mock_bool_updated"
+        value {
+          boolean_value = false
+        }
+      }
+      parameters {
+        key = "mock_json_updated"
+        value {
+          json_value = jsonencode({ m = 2 })
+        }
+      }
+      parameters {
+        key = "mock_str_arr_updated"
+        value {
+          string_array {
+            string_values = ["z"]
+          }
+        }
+      }
+      parameters {
+        key = "mock_int_arr_updated"
+        value {
+          int_array {
+            int_values = ["30", "40"]
+          }
+        }
+      }
+      parameters {
+        key = "mock_double_arr_updated"
+        value {
+          double_array {
+            double_values = [2.5, 3.5]
+          }
+        }
+      }
+      parameters {
+        key = "mock_bool_arr_updated"
+        value {
+          boolean_array {
+            boolean_values = [false]
+          }
+        }
+      }
+    }
+
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key    = "assert_str_updated"
+        masked = true
+        value {
+          string_value = "updated-expected"
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key = "assert_int_updated"
+        value {
+          int_value = "200"
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        value {
+          double_value = 0
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_bool_updated"
+        value {
+          boolean_value = false
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_json_updated"
+        value {
+          json_value = jsonencode({ a = "c" })
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_str_arr_updated"
+        value {
+          string_array {
+            string_values = ["s2"]
+          }
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_int_arr_updated"
+        value {
+          int_array {
+            int_values = ["6"]
+          }
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_double_arr_updated"
+        value {
+          double_array {
+            double_values = [5.5]
+          }
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_bool_arr_updated"
+        value {
+          boolean_array {
+            boolean_values = [true]
+          }
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_CONDITION"
+      condition          = "$str_param$ = \"updated\""
+    }
+    assertions {
+      assertion_strategy = "ASSERT_FAILED_EXECUTION"
+      retry_count        = 3
+    }
+  }
+
+  test_task_configs {
+    task_number = "1"
+    task        = "FieldMappingTask"
+
+    mock_config {
+      mock_strategy     = "FAILURE_MOCK_STRATEGY"
+      failed_executions = "3"
+    }
+  }
+}

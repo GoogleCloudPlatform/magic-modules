@@ -1,0 +1,37 @@
+resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
+  location     = "{{index $.Vars "location"}}"
+  integration  = "{{index $.Vars "integration"}}"
+  version      = "{{index $.Vars "version"}}"
+  display_name = "{{index $.ResourceIdVars "test_case_name"}}"
+  trigger_id   = "api_trigger/trigger1"
+
+  test_task_configs {
+    task_number = "1"
+    task        = "FieldMappingTask"
+
+    mock_config {
+      mock_strategy = "SPECIFIC_MOCK_STRATEGY"
+
+      parameters {
+        key    = "{{index $.Vars "mock_key"}}"
+        masked = {{index $.Vars "masked"}}
+        value {
+          string_value = "{{index $.Vars "string_value"}}"
+          int_value    = "{{index $.Vars "int_value"}}"
+        }
+      }
+    }
+
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key    = "{{index $.Vars "assert_key"}}"
+        masked = {{index $.Vars "masked"}}
+        value {
+          string_value = "{{index $.Vars "string_value"}}"
+          int_value    = "{{index $.Vars "int_value"}}"
+        }
+      }
+    }
+  }
+}
