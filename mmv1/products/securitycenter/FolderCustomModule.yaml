@@ -40,7 +40,8 @@ custom_code:
 samples:
   - name: scc_folder_custom_module_basic
     primary_resource_id: example
-    external_providers: [random, time]
+    # Docs-only example without the test-only 2m folder propagation time_sleep;
+    # acceptance coverage is provided by the sequential samples below.
     exclude_test: true
     steps:
       - name: scc_folder_custom_module_basic
@@ -51,7 +52,8 @@ samples:
           org_id: ORG_ID
   - name: scc_folder_custom_module_full
     primary_resource_id: example
-    external_providers: [random, time]
+    # Docs-only example without the test-only 2m folder propagation time_sleep;
+    # acceptance coverage is provided by the sequential samples below.
     exclude_test: true
     steps:
       - name: scc_folder_custom_module_full
@@ -60,6 +62,31 @@ samples:
           display_name: full_custom_module
         test_env_vars:
           org_id: ORG_ID
+  - name: basic
+    primary_resource_id: example
+    sequential_test_group: CustomModule
+    exclude_basic_doc: true
+    external_providers: [time]
+    steps:
+      - name: scc_folder_custom_module_basic_test
+        resource_id_vars:
+          folder_display_name: folder-name
+          display_name: basic_custom_module
+        test_env_vars:
+          org_id: ORG_ID
+  - name: update
+    primary_resource_id: example
+    sequential_test_group: CustomModule
+    exclude_basic_doc: true
+    external_providers: [time]
+    resource_id_vars:
+      folder_display_name: folder-name
+      display_name: full_custom_module
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: scc_folder_custom_module_full_test
+      - name: scc_folder_custom_module_update_test
 parameters:
   - name: folder
     type: String
