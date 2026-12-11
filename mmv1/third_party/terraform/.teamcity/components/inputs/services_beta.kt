@@ -897,6 +897,11 @@ var ServicesListBeta = mapOf(
         "displayName" to "Spanner",
         "path" to "./google-beta/services/spanner"
     ),
+    "speech" to mapOf(
+        "name" to "speech",
+        "displayName" to "Cloud Speech-to-Text",
+        "path" to "./google-beta/services/speech"
+    ),
     "sql" to mapOf(
         "name" to "sql",
         "displayName" to "Sql",
