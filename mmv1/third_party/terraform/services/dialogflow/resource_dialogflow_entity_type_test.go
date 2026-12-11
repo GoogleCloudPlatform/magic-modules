@@ -9,6 +9,7 @@ import (
 	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
 func TestAccDialogflowEntityType_update(t *testing.T) {
@@ -34,6 +35,24 @@ func TestAccDialogflowEntityType_update(t *testing.T) {
 			},
 			{
 				Config: testAccDialogflowEntityType_full2(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dialogflow_entity_type.foobar", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_dialogflow_entity_type.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccDialogflowEntityType_full1(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dialogflow_entity_type.foobar", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:      "google_dialogflow_entity_type.foobar",
@@ -136,6 +155,7 @@ func testAccDialogflowEntityType_full2(context map[string]interface{}) string {
 		display_name = "tf-test-entity2-%{random_suffix}"
 		kind = "KIND_LIST"
 		enable_fuzzy_extraction = false
+		auto_expansion_mode = "AUTO_EXPANSION_MODE_DEFAULT"
 		entities {
 		  value = "value1"
 		  synonyms = ["value1"]
