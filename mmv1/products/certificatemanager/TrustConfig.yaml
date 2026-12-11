@@ -57,6 +57,17 @@ samples:
       - name: certificate_manager_trust_config_allowlisted_certificates
         resource_id_vars:
           trust_config_name: trust-config
+  - name: certificate_manager_trust_config_tags
+    primary_resource_id: default
+    steps:
+      - name: certificate_manager_trust_config_tags
+        resource_id_vars:
+          trust_config_name: trust-config
+          tag_key: tag_key
+          tag_value: tag_value
+        test_vars_overrides:
+          tag_key: tags.BootstrapSharedTestProjectTagKey(t, "cert-manager-trust-config-tagkey", nil)
+          tag_value: tags.BootstrapSharedTestProjectTagValue(t, "cert-manager-trust-config-tagvalue", tags.BootstrapSharedTestProjectTagKey(t, "cert-manager-trust-config-tagkey", nil))
 parameters:
   - name: name
     type: String
@@ -144,3 +155,14 @@ properties:
           description: |
             PEM certificate that is allowlisted. The certificate can be up to 5k bytes, and must be a parseable X.509 certificate.
           required: true
+  - name: tags
+    type: KeyValuePairs
+    description: |
+      Tag keys/values directly bound to this resource, for example:
+      `"123/environment" = "production"`,
+      `"123/costCenter" = "marketing"`.
+      This field is only set at create time and modifying this field after creation
+      will trigger recreation. To apply tags to an existing resource, see the
+      `google_tags_tag_binding` resource.
+    immutable: true
+    ignore_read: true
