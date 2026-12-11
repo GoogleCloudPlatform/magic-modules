@@ -10,9 +10,7 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/services/bigtable"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	{{- if ne $.TargetVersionName "ga" }}
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
-	{{- end }}
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
@@ -784,8 +782,6 @@ func TestAccBigtableTable_familyUpdate(t *testing.T) {
 	})
 }
 
-{{- if ne $.TargetVersionName "ga" }}
-
 func TestAccBigtableTable_tieredStorageConfig(t *testing.T) {
 	acctest.SkipIfVcr(t)
 	t.Parallel()
@@ -919,7 +915,6 @@ func TestAccBigtableTable_tieredStorageConfigIgnoreWarnings(t *testing.T) {
 		},
 	})
 }
-{{- end }}
 
 func testAccCheckBigtableTableDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
@@ -1511,8 +1506,6 @@ resource "google_bigtable_instance" "instance" {
 `, instanceName, instanceName)
 }
 
-{{- if ne $.TargetVersionName "ga" }}
-
 func testAccBigtableTable_tieredStorageConfig(context map[string]any) string {
 	return acctest.Nprintf(`
 resource "google_bigtable_instance" "instance" {
@@ -1545,4 +1538,184 @@ resource "google_bigtable_table" "table" {
 }
 `, context)
 }
-{{- end }}
+
+func TestAccBigtableTable_automatedBackupPolicyKeepHotDuration(t *testing.T) {
+	// bigtable instance does not use the shared HTTP client, this test creates an instance
+	acctest.SkipIfVcr(t)
+	t.Parallel()
+
+	randomSuffix := acctest.RandString(t, 10)
+
+	context := map[string]interface{}{
+		"random_suffix":     randomSuffix,
+		"keep_hot_duration": "24h0m0s",
+	}
+	contextUpdate := map[string]interface{}{
+		"random_suffix":     randomSuffix,
+		"keep_hot_duration": "48h0m0s",
+	}
+	contextUnset := map[string]interface{}{
+		"random_suffix":     randomSuffix,
+		"keep_hot_duration": nil,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBigtableTableDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccBigtableTable_automatedBackupPolicyKeepHotDuration(context),
+				Check: resource.ComposeTestCheckFunc(
+					verifyBigtableAutomatedBackupsEnablementState(t, true),
+					resource.TestCheckResourceAttr("google_bigtable_table.table", "automated_backup_policy.0.keep_hot_duration", "24h0m0s"),
+					resource.TestCheckResourceAttr("google_bigtable_table.table", "granularity", "MILLIS"),
+				),
+			},
+			{
+				ResourceName:      "google_bigtable_table.table",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccBigtableTable_automatedBackupPolicyKeepHotDuration(contextUpdate),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bigtable_table.table", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					verifyBigtableAutomatedBackupsEnablementState(t, true),
+					resource.TestCheckResourceAttr("google_bigtable_table.table", "automated_backup_policy.0.keep_hot_duration", "48h0m0s"),
+				),
+			},
+			{
+				ResourceName:      "google_bigtable_table.table",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccBigtableTable_automatedBackupPolicyKeepHotDuration(contextUnset),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bigtable_table.table", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					verifyBigtableAutomatedBackupsEnablementState(t, true),
+					resource.TestCheckResourceAttr("google_bigtable_table.table", "automated_backup_policy.0.keep_hot_duration", ""),
+				),
+			},
+			{
+				ResourceName:      "google_bigtable_table.table",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccBigtableTable_automatedBackupPolicyKeepHotDuration(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_bigtable_instance" "instance" {
+  name = "tf-test-%{random_suffix}"
+
+  cluster {
+    cluster_id   = "tf-test-%{random_suffix}"
+    zone         = "us-central1-b"
+    storage_type = "SSD"
+  }
+
+  instance_type       = "DEVELOPMENT"
+  deletion_protection = false
+}
+
+resource "google_bigtable_table" "table" {
+  name          = "tf-test-%{random_suffix}"
+  instance_name = google_bigtable_instance.instance.name
+
+  automated_backup_policy {
+    retention_period  = "72h0m0s"
+    frequency         = "24h0m0s"
+    keep_hot_duration = "%{keep_hot_duration}"
+  }
+
+  column_family {
+    family = "tf-test-%{random_suffix}"
+  }
+}
+`, context)
+}
+
+func TestAccBigtableTable_granularity(t *testing.T) {
+	// bigtable instance does not use the shared HTTP client, this test creates an instance
+	acctest.SkipIfVcr(t)
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBigtableTableDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccBigtableTable_granularity(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_bigtable_table.table", "granularity", "MICROS"),
+					resource.TestCheckResourceAttr("google_bigtable_table.table_millis", "granularity", "MILLIS"),
+				),
+			},
+			{
+				ResourceName:      "google_bigtable_table.table",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				ResourceName:      "google_bigtable_table.table_millis",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccBigtableTable_granularity(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_bigtable_instance" "instance" {
+  name = "tf-test-%{random_suffix}"
+
+  cluster {
+    cluster_id   = "tf-test-%{random_suffix}"
+    zone         = "us-central1-b"
+    storage_type = "SSD"
+  }
+
+  instance_type       = "PRODUCTION"
+  edition             = "ENTERPRISE_PLUS"
+  deletion_protection = false
+}
+
+resource "google_bigtable_table" "table" {
+  name          = "tf-test-%{random_suffix}"
+  instance_name = google_bigtable_instance.instance.name
+  granularity   = "MICROS"
+
+  column_family {
+    family = "tf-test-%{random_suffix}"
+  }
+}
+
+resource "google_bigtable_table" "table_millis" {
+  name          = "tf-test-m-%{random_suffix}"
+  instance_name = google_bigtable_instance.instance.name
+  granularity   = "MILLIS"
+
+  column_family {
+    family = "tf-test-%{random_suffix}"
+  }
+}
+`, context)
+}

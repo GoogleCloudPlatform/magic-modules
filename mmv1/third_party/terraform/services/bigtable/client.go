@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"cloud.google.com/go/bigtable"
+	admin "cloud.google.com/go/bigtable/admin/apiv2"
 	"golang.org/x/oauth2"
 	"google.golang.org/api/bigtableadmin/v2"
 	"google.golang.org/api/option"
@@ -83,6 +84,11 @@ func (s ClientFactory) NewInstanceAdminClient(project string) (*bigtable.Instanc
 func (s ClientFactory) NewAdminClient(project, instance string) (*bigtable.AdminClient, error) {
 	opts := s.getClientOptions(false)
 	return bigtable.NewAdminClient(context.Background(), project, instance, opts...)
+}
+
+func (s ClientFactory) NewTableAdminClient() (*admin.BigtableTableAdminClient, error) {
+	opts := s.getClientOptions(false)
+	return admin.NewBigtableTableAdminClient(context.Background(), opts...)
 }
 
 func (s ClientFactory) NewClient(project, instance string) (*bigtable.Client, error) {
