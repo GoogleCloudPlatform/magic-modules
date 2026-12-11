@@ -1486,6 +1486,43 @@ properties:
               - 'STACKDRIVER_ONLY'
               - 'CLOUD_LOGGING_ONLY'
               - 'NONE'
+          - name: 'pubsubTopic'
+            type: String
+            description: |
+              Option to specify the Pub/Sub topic to receive build status updates.
+              Format `projects/{project}/topics/{topic}`.
+
+              If not set, build status updates are published to the default `cloud-builds` topic.
+          - name: 'automapSubstitutions'
+            type: Boolean
+            description: |
+              Option to include built-in and custom substitutions as env variables for all build steps.
+          - name: 'defaultLogsBucketBehavior'
+            type: Enum
+            description: |
+              Option to specify how default logs buckets are setup.
+            enum_values:
+              - 'REGIONAL_USER_OWNED_BUCKET'
+              - 'LEGACY_BUCKET'
+          - name: 'enableStructuredLogging'
+            type: Boolean
+            description: |
+              Option to specify whether structured logging is enabled.
+              If true, JSON-formatted logs are parsed as structured logs.
+          - name: 'pool'
+            type: NestedObject
+            description: |
+              Specification for execution on a `WorkerPool`.
+              See [running builds in a private pool](https://cloud.google.com/build/docs/private-pools/run-builds-in-private-pool)
+              for more information.
+            properties:
+              - name: 'name'
+                type: String
+                description: |
+                  The `WorkerPool` resource to execute the build on.
+                  You must have `cloudbuild.workerpools.use` on the project hosting the WorkerPool.
+                  Format `projects/{project}/locations/{location}/workerPools/{workerPoolId}`
+                required: true
           - name: 'env'
             type: Array
             description: |
