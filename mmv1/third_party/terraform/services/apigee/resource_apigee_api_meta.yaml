@@ -17,6 +17,7 @@ fields:
   - api_field: 'name'
   - field: 'org_id'
   - api_field: 'revision'
+  - api_field: 'space'
   - field: 'terraform_labels'
     provider_only: true
   - field: 'deletion_policy'
