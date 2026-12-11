@@ -1,0 +1,50 @@
+// isApihubSpecSourceSwitch reports whether an update switches between inline
+// contents and an external source_uri, or whether either source field has an
+// unknown value at plan time. The API rejects switching a spec's source mode
+// in place, and an unknown source_uri or unknown contents block count could
+// resolve to a mode switch at apply time, so forcing replacement at plan time
+// avoids inconsistent-plan errors.
+func isApihubSpecSourceSwitch(oldURI, newURI string, oldHasContents, newHasContents, sourceURIKnown, contentsKnown bool) bool {
+	if !sourceURIKnown || !contentsKnown {
+		return true
+	}
+	return (oldURI != "") != (newURI != "") || oldHasContents != newHasContents
+}
+
+// apihubSpecCustomizeDiff forces replacement when switching between contents
+// and source_uri on an existing spec, or when either field's value is unknown
+// at plan time.
+func apihubSpecCustomizeDiff(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	if d.Id() == "" {
+		return nil
+	}
+	oldURIVal, newURIVal := d.GetChange("source_uri")
+	oldURI, _ := oldURIVal.(string)
+	newURI, _ := newURIVal.(string)
+
+	oldContentsVal, newContentsVal := d.GetChange("contents")
+	oldContents, _ := oldContentsVal.([]interface{})
+	newContents, _ := newContentsVal.([]interface{})
+
+	if !isApihubSpecSourceSwitch(
+		oldURI,
+		newURI,
+		len(oldContents) > 0,
+		len(newContents) > 0,
+		d.NewValueKnown("source_uri"),
+		d.NewValueKnown("contents"),
+	) {
+		return nil
+	}
+	if d.HasChange("source_uri") {
+		if err := d.ForceNew("source_uri"); err != nil {
+			return err
+		}
+	}
+	if d.HasChange("contents") {
+		if err := d.ForceNew("contents"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
