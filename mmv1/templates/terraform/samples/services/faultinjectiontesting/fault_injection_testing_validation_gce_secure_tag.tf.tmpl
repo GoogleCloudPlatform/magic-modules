@@ -1,0 +1,12 @@
+data "google_project" "project" {}
+
+resource "google_fault_injection_testing_validation" "{{$.PrimaryResourceId}}" {
+  location      = "us-central1"
+  validation_id = "{{index $.ResourceIdVars "validation_id"}}"
+
+  action {
+    gce_fail_compute {
+      secure_tag_value = "${data.google_project.project.project_id}/environment/staging"
+    }
+  }
+}
