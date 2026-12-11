@@ -20,30 +20,19 @@ references:
   guides:
     Using key value maps: https://cloud.google.com/apigee/docs/api-platform/cache/key-value-maps
   api: https://cloud.google.com/apigee/docs/reference/apis/apigee/rest/v1/organizations.apis.keyvaluemaps
-docs:
 base_url: '{{api_id}}/keyvaluemaps'
-self_link: '{{api_id}}/keyvaluemaps/{{name}}'
-create_url: '{{api_id}}/keyvaluemaps'
-update_url: '{{api_id}}/keyvaluemaps/{{name}}'
-update_verb: PUT
-update_mask: false
-delete_url: '{{api_id}}/keyvaluemaps/{{name}}'
 import_format:
   - '{{%api_id}}/keyvaluemaps/{{name}}'
   - '{{%api_id}}/{{name}}'
 generate_list_resource: true
 list_response_is_array: true
 exclude_sweeper: true
-error_retry_predicates:
-  - transport_tpg.IsApigeeRetryableError
 samples:
   - name: apigee_api_keyvaluemaps_basic
     primary_resource_id: apigee_api_keyvaluemaps
     # Apigee allows only one org per project, so CI tests need a dedicated google_project
     # and ./test-fixtures/ bundle path (covered by apigee_api_keyvaluemaps_test).
     exclude_test: true
-    steps:
-      - name: apigee_api_keyvaluemaps_basic
   - name: apigee_api_keyvaluemaps_test
     primary_resource_id: apigee_api_keyvaluemaps
     exclude_basic_doc: true
@@ -57,17 +46,13 @@ samples:
       org_id: ORG_ID
       billing_account: BILLING_ACCT
     steps:
-      - name: apigee_api_keyvaluemaps_test
-        vars:
+      - vars:
           masked_values: true
-      - name: apigee_api_keyvaluemaps_test
-        vars:
+      - vars:
           masked_values: false
-      - name: apigee_api_keyvaluemaps_test
-        vars:
+      - vars:
           masked_values: true
-      - name: apigee_api_keyvaluemaps_test
-        vars:
+      - vars:
           masked_values: null
 parameters:
   - name: api_id
