@@ -1,0 +1,358 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Rollout
+description: Represents a single rollout execution and its results.
+references:
+  guides:
+    Official Documentation: https://docs.cloud.google.com/app-lifecycle-manager/overview
+  api: https://docs.cloud.google.com/app-lifecycle-manager/reference/rest/v1/projects.locations.rollouts
+base_url: projects/{{project}}/locations/{{location}}/rollouts
+self_link: projects/{{project}}/locations/{{location}}/rollouts/{{rollout_id}}
+create_url: projects/{{project}}/locations/{{location}}/rollouts?rolloutId={{rollout_id}}
+update_mask: true
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/rollouts/{{rollout_id}}
+sweeper:
+  url_substitutions:
+    - location: global
+    - location: us-central1
+# DeleteRollout returns before the resource is removed (no long-running
+# operation); poll until GET returns 404 so destroy completes only once the
+# Rollout is gone.
+async:
+  type: PollAsync
+  actions: [delete]
+  check_response_func_existence: transport_tpg.PollCheckForExistence
+  check_response_func_absence: transport_tpg.PollCheckForAbsence
+  suppress_error: false
+samples:
+  - name: saas_runtime_rollout_basic
+    primary_resource_id: example
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-saasservicemgmt.iam.gserviceaccount.com
+        role: roles/saasservicemgmt.serviceAgent
+    resource_id_vars:
+      release_name: example-release
+      rollout_name: example-rollout
+      rolloutkind_name: example-rolloutkind
+      saas_name: example-saas
+      unitkind_name: example-unitkind
+    # The rollout progresses asynchronously after Create, refreshing
+    # output-only state, timestamps, etag, root_rollout, and stats.
+    ignore_read_extra:
+      - end_time
+      - etag
+      - root_rollout
+      - start_time
+      - state
+      - state_message
+      - state_transition_time
+      - stats
+      - update_time
+    steps:
+      - name: saas_runtime_rollout_basic
+  - name: saas_runtime_rollout_full
+    primary_resource_id: example
+    # Exhaustive multi-step lifecycle test sample; basic example covers docs.
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-saasservicemgmt.iam.gserviceaccount.com
+        role: roles/saasservicemgmt.serviceAgent
+    resource_id_vars:
+      release_name: example-release
+      rollout_name: example-rollout
+      rolloutkind_name: example-rolloutkind
+      saas_name: example-saas
+      unitkind_name: example-unitkind
+    # The rollout progresses asynchronously after Create/Update, refreshing
+    # output-only state, timestamps, etag, root_rollout, and stats.
+    ignore_read_extra:
+      - end_time
+      - etag
+      - root_rollout
+      - start_time
+      - state
+      - state_message
+      - state_transition_time
+      - stats
+      - update_time
+    steps:
+      - name: saas_runtime_rollout_full
+        vars:
+          rollout_orchestration_strategy: Google.Cloud.Simple.AllAtOnce
+          labels: '{ env = "dev" }'
+          annotations: '{ note = "initial" }'
+          action: ROLLOUT_ACTION_PAUSE
+      - name: saas_runtime_rollout_full
+        vars:
+          rollout_orchestration_strategy: Google.Cloud.Simple.OneLocationAtATime
+          labels: '{ env = "prod" }'
+          annotations: '{ note = "updated" }'
+          action: ROLLOUT_ACTION_PAUSE
+      - name: saas_runtime_rollout_run_params
+        vars:
+          retry_failed_operations: true
+      - name: saas_runtime_rollout_run_params
+        vars:
+          retry_failed_operations: false
+      - name: saas_runtime_rollout_full
+        vars:
+          rollout_orchestration_strategy: null
+          labels: null
+          annotations: null
+          action: ROLLOUT_ACTION_PAUSE
+parameters:
+  - name: location
+    type: String
+    required: true
+    description: Resource ID segment making up resource `name`. It identifies the resource within its parent collection.
+    immutable: true
+    url_param_only: true
+  - name: rolloutId
+    type: String
+    required: true
+    description: The ID value for the new rollout.
+    immutable: true
+    url_param_only: true
+properties:
+  - name: annotations
+    type: KeyValueAnnotations
+    description: |-
+      Annotations is an unstructured key-value map stored with a resource that
+      may be set by external tools to store and retrieve arbitrary metadata.
+      They are not queryable and should be preserved when modifying objects.
+  - name: control
+    type: NestedObject
+    default_from_api: true
+    description: |-
+      Requested change to the execution of this rollout.
+      Default RolloutControl.action is ROLLOUT_ACTION_RUN meaning
+      the rollout will be executed to completion while progressing through
+      all natural Rollout States (such as RUNNING -> SUCCEEDED or RUNNING ->
+      FAILED). Requests can only be made when the Rollout is in a non-terminal
+      state.
+    properties:
+      - name: action
+        type: Enum
+        required: true
+        description: |-
+          Action to be performed on the Rollout.
+          The default behavior is to run the rollout until it naturally reaches a
+          terminal state.
+        enum_values:
+          - ROLLOUT_ACTION_RUN
+          - ROLLOUT_ACTION_PAUSE
+          - ROLLOUT_ACTION_CANCEL
+      - name: runParams
+        type: NestedObject
+        allow_empty_object: true
+        description: |-
+          Parameters for the RUN action. It is an error to specify this
+          if the RolloutAction is not set to RUN. By default, the rollout will
+          retry failed operations when resumed.
+        properties:
+          - name: retryFailedOperations
+            type: Boolean
+            required: true
+            send_empty_value: true
+            description: |-
+              If true, the rollout will retry failed operations when resumed.
+              This is applicable only when the current state of the Rollout is PAUSED
+              and the requested action is RUN.
+  - name: createTime
+    type: String
+    description: The timestamp when the resource was created.
+    output: true
+  - name: deleteTime
+    type: String
+    description: |-
+      The timestamp when the resource was marked for deletion
+      (deletion is an asynchronous operation).
+    output: true
+  - name: effectiveUnitFilter
+    type: String
+    description: |-
+      Snapshot of the effective unit filter at Rollout start time. Contains a
+      CEL expression consisting of a conjunction of Rollout.unit_filter and
+      RolloutKind.unit_filter. This field captures the filter applied by the
+      Rollout to determine the Unit population. If the associated RolloutKind's
+      unit_filter is modified after the rollout is started, it will not be
+      updated here.
+    output: true
+  - name: endTime
+    type: String
+    description: |-
+      The time when the rollout finished execution (regardless of success,
+      failure, or cancellation). Will be empty if the rollout hasn't finished
+      yet. Once set, the rollout is in terminal state and all the results are
+      final.
+    output: true
+  - name: etag
+    type: String
+    description: |-
+      An opaque value that uniquely identifies a version or generation of a
+      resource. It can be used to confirm that the client and server agree on
+      the ordering of a resource being written.
+    output: true
+  - name: labels
+    type: KeyValueLabels
+    description: |-
+      The labels on the resource, which can be used for categorization,
+      similar to Kubernetes resource labels.
+  - name: name
+    type: String
+    description: |-
+      The resource name (full URI of the resource) following the standard naming
+      scheme:
+
+      "projects/{project}/locations/{location}/rollouts/{rollout_id}"
+    output: true
+  - name: parentRollout
+    type: String
+    description: |-
+      The direct parent rollout that this rollout is stemming from. The resource
+      name (full URI of the resource) following the standard naming scheme:
+
+      "projects/{project}/locations/{location}/rollouts/{rollout_id}"
+    output: true
+  - name: release
+    type: String
+    required: true
+    immutable: true
+    description: |-
+      Name of the Release that gets rolled out to target Units.
+  - name: rolloutKind
+    type: String
+    required: true
+    immutable: true
+    description: |-
+      Name of the RolloutKind this rollout is stemming from and adhering to.
+  - name: rolloutOrchestrationStrategy
+    type: String
+    description: |-
+      The strategy used for executing this Rollout.
+      This strategy will override whatever strategy is specified in the
+      RolloutKind. If not specified on creation, the
+      strategy from RolloutKind will be used.
+
+      There are two supported strategies which are used to control a rollout.
+      - "Google.Cloud.Simple.AllAtOnce"
+      - "Google.Cloud.Simple.OneLocationAtATime"
+
+      A rollout with one of these simple strategies will rollout across
+      all locations defined in the targeted UnitKind's Saas Locations.
+  - name: rootRollout
+    type: String
+    description: |-
+      The root rollout that this rollout is stemming from. The resource name
+      (full URI of the resource) following the standard naming scheme:
+
+      "projects/{project}/locations/{location}/rollouts/{rollout_id}"
+    output: true
+  - name: startTime
+    type: String
+    description: |-
+      The time when the rollout started executing. Will be empty if the rollout
+      hasn't started yet.
+    output: true
+  - name: state
+    type: String
+    description: |-
+      Current state of the rollout.
+      Possible values:
+      ROLLOUT_STATE_RUNNING
+      ROLLOUT_STATE_PAUSED
+      ROLLOUT_STATE_SUCCEEDED
+      ROLLOUT_STATE_FAILED
+      ROLLOUT_STATE_CANCELLED
+      ROLLOUT_STATE_WAITING
+      ROLLOUT_STATE_CANCELLING
+      ROLLOUT_STATE_RESUMING
+      ROLLOUT_STATE_PAUSING
+    output: true
+  - name: stateMessage
+    type: String
+    description: |-
+      Human readable message indicating details about the last state transition.
+    output: true
+  - name: stateTransitionTime
+    type: String
+    description: |-
+      The time when the rollout transitioned into its current state.
+    output: true
+  - name: stats
+    type: NestedObject
+    description: Details about the progress of the rollout.
+    output: true
+    properties:
+      - name: estimatedTotalUnitCount
+        type: Integer
+        description: |-
+          Estimated number of units. The estimation is computed upon creation of
+          the rollout.
+        output: true
+      - name: operationsByState
+        type: Array
+        description: |-
+          A breakdown of the progress of operations triggered by the rollout.
+          Provides a count of Operations by their state. This can be used to
+          determine the number of units which have been updated, or are
+          scheduled to be updated.
+
+          There will be at most one entry per group.
+          Possible values for operation groups are:
+          - "SCHEDULED"
+          - "PENDING"
+          - "RUNNING"
+          - "SUCCEEDED"
+          - "FAILED"
+          - "CANCELLED"
+        output: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: count
+              type: Integer
+              description: Count of the group.
+              output: true
+            - name: group
+              type: String
+              description: Group by which to aggregate.
+              output: true
+  - name: uid
+    type: String
+    description: |-
+      The unique identifier of the resource. UID is unique in the time
+      and space for this resource within the scope of the service. It is
+      typically generated by the server on successful creation of a resource
+      and must not be changed. UID is used to uniquely identify resources
+      with resource name reuses. This should be a UUID4.
+    output: true
+  - name: unitFilter
+    type: String
+    immutable: true
+    description: |-
+      CEL formatted filter string against Unit. The filter will be applied to
+      determine the eligible unit population. This filter can only reduce, but
+      not expand the scope of the rollout. If not provided, the unit_filter
+      from the RolloutKind will be used.
+  - name: updateTime
+    type: String
+    description: |-
+      The timestamp when the resource was last updated. Any
+      change to the resource made by users must refresh this value.
+      Changes to a resource made by the service should refresh this value.
+    output: true
