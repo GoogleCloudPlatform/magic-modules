@@ -1,0 +1,17 @@
+data "google_project" "project" {}
+
+resource "google_fault_injection_testing_validation" "{{$.PrimaryResourceId}}" {
+  location      = "us-central1"
+  validation_id = "{{index $.ResourceIdVars "validation_id"}}"
+
+  action {
+    l7_lb_http_fault {
+      forwarding_rule = "projects/${data.google_project.project.project_id}/global/forwardingRules/my-forwarding-rule"
+
+      delay {
+        percentage = 25
+        delay      = "2s"
+      }
+    }
+  }
+}

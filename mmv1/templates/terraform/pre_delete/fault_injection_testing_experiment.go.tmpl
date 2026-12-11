@@ -1,0 +1,96 @@
+// Fault Injection Testing rejects DELETE on experiments that have not yet reached COMPLETED.
+// Only stop an active or unstarted experiment automatically when deletion_policy is "FORCE".
+// Otherwise let DELETE run so completed experiments delete normally and non-completed ones fail safely.
+if deletionPolicy, _ := d.Get("deletion_policy").(string); deletionPolicy == "FORCE" {
+	getUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}")
+	if err != nil {
+		return err
+	}
+
+	getRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   billingProject,
+		RawURL:    getUrl,
+		UserAgent: userAgent,
+		Timeout:   d.Timeout(schema.TimeoutDelete),
+		Headers:   headers,
+	})
+	if err != nil {
+		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("FaultInjectionTestingExperiment %q", d.Id()))
+	}
+
+	state, _ := getRes["state"].(string)
+	if state != "COMPLETED" && state != "REVERTING" {
+		stopUrl := fmt.Sprintf("%s:stop", getUrl)
+		log.Printf("[DEBUG] Stopping Experiment %q (state: %s) before deletion", d.Id(), state)
+		_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "POST",
+			Project:   billingProject,
+			RawURL:    stopUrl,
+			UserAgent: userAgent,
+			Body:      map[string]interface{}{},
+			Timeout:   d.Timeout(schema.TimeoutDelete),
+			Headers:   headers,
+		})
+		if err != nil {
+			if transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+				return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("FaultInjectionTestingExperiment %q", d.Id()))
+			}
+			if !transport_tpg.IsGoogleApiErrorWithCode(err, 400) {
+				return fmt.Errorf("error stopping Experiment %q before deletion: %w", d.Id(), err)
+			}
+			reGetRes, reErr := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+				Config:    config,
+				Method:    "GET",
+				Project:   billingProject,
+				RawURL:    getUrl,
+				UserAgent: userAgent,
+				Timeout:   d.Timeout(schema.TimeoutDelete),
+				Headers:   headers,
+			})
+			if reErr != nil {
+				if transport_tpg.IsGoogleApiErrorWithCode(reErr, 404) {
+					return transport_tpg.HandleNotFoundError(reErr, d, fmt.Sprintf("FaultInjectionTestingExperiment %q", d.Id()))
+				}
+				return fmt.Errorf("error stopping Experiment %q before deletion: %w", d.Id(), err)
+			}
+			reState, _ := reGetRes["state"].(string)
+			if reState != "REVERTING" && reState != "COMPLETED" {
+				return fmt.Errorf("error stopping Experiment %q before deletion: %w", d.Id(), err)
+			}
+			state = reState
+		}
+	}
+
+	if state != "COMPLETED" {
+		waitFunc := func() (map[string]interface{}, error) {
+			return transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+				Config:    config,
+				Method:    "GET",
+				Project:   billingProject,
+				RawURL:    getUrl,
+				UserAgent: userAgent,
+				Timeout:   d.Timeout(schema.TimeoutDelete),
+				Headers:   headers,
+			})
+		}
+		err = transport_tpg.PollingWaitTime(waitFunc, func(pollRes map[string]interface{}, pollErr error) transport_tpg.PollResult {
+			if pollErr != nil {
+				if transport_tpg.IsGoogleApiErrorWithCode(pollErr, 404) {
+					return transport_tpg.SuccessPollResult()
+				}
+				return transport_tpg.ErrorPollResult(pollErr)
+			}
+			currState, _ := pollRes["state"].(string)
+			if currState == "COMPLETED" {
+				return transport_tpg.SuccessPollResult()
+			}
+			return transport_tpg.PendingStatusPollResult(currState)
+		}, "Stopping Experiment before deletion", d.Timeout(schema.TimeoutDelete), 1, config.SleepUnit)
+		if err != nil {
+			return fmt.Errorf("error waiting for Experiment %q to reach COMPLETED state before deletion: %w", d.Id(), err)
+		}
+	}
+}
