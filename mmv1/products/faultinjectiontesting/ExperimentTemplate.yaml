@@ -1,0 +1,364 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: ExperimentTemplate
+description: |
+  A reusable template for a fault injection experiment defining the fault action,
+  target resources, and planned duration.
+references:
+  guides:
+    Fault Injection Testing overview: https://docs.cloud.google.com/fault-injection-testing/overview
+base_url: projects/{{project}}/locations/{{location}}/experimentTemplates
+self_link: projects/{{project}}/locations/{{location}}/experimentTemplates/{{experiment_template_id}}
+create_url: projects/{{project}}/locations/{{location}}/experimentTemplates?experimentTemplateId={{experiment_template_id}}
+update_verb: PATCH
+update_mask: true
+id_format: projects/{{project}}/locations/{{location}}/experimentTemplates/{{experiment_template_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/experimentTemplates/{{experiment_template_id}}
+  - '{{project}}/{{location}}/{{experiment_template_id}}'
+  - '{{location}}/{{experiment_template_id}}'
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+samples:
+  - name: fault_injection_testing_experiment_template_basic
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    steps:
+      - name: fault_injection_testing_experiment_template_basic
+        resource_id_vars:
+          experiment_template_id: template
+  - name: fault_injection_testing_experiment_template_full
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    resource_id_vars:
+      experiment_template_id: template
+    steps:
+      - name: fault_injection_testing_experiment_template_full
+        vars:
+          display_name: My Experiment Template
+          description: Fail over the primary Cloud SQL instance
+          duration: 3600s
+          instance_name: my-sql-instance
+      - name: fault_injection_testing_experiment_template_full_update
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_full.tf.tmpl
+        vars:
+          display_name: Updated Experiment Template
+          description: Updated Cloud SQL failover description
+          duration: 7200s
+          instance_name: my-sql-instance-updated
+      - name: fault_injection_testing_experiment_template_full_unset
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_full.tf.tmpl
+        vars:
+          display_name: null
+          description: null
+          duration: 1800s
+          instance_name: my-sql-instance-updated
+      - name: fault_injection_testing_experiment_template_full_unset_action
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_gce_location.tf.tmpl
+        vars:
+          target_location: us-central1-a
+  - name: fault_injection_testing_experiment_template_l7_lb_http_fault
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    resource_id_vars:
+      experiment_template_id: l7lb-template
+    steps:
+      - name: fault_injection_testing_experiment_template_l7_lb_abort
+        vars:
+          forwarding_rule_name: my-forwarding-rule
+          backend_service_name: my-backend-service
+          status_code: '503'
+          percentage: '50'
+      - name: fault_injection_testing_experiment_template_l7_lb_abort_update
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_l7_lb_abort.tf.tmpl
+        vars:
+          forwarding_rule_name: my-forwarding-rule-updated
+          backend_service_name: my-backend-service-updated
+          status_code: '500'
+          percentage: '0'
+      - name: fault_injection_testing_experiment_template_l7_lb_delay_no_backend
+        vars:
+          forwarding_rule_name: my-forwarding-rule-updated
+          percentage: '25'
+          delay: 2s
+      - name: fault_injection_testing_experiment_template_l7_lb_delay
+        vars:
+          forwarding_rule_name: my-forwarding-rule-updated
+          backend_service_name: my-backend-service-updated
+          percentage: '75'
+          delay: 5s
+      - name: fault_injection_testing_experiment_template_l7_lb_unset_delay
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_l7_lb_abort.tf.tmpl
+        vars:
+          forwarding_rule_name: my-forwarding-rule-updated
+          backend_service_name: my-backend-service-updated
+          status_code: '500'
+          percentage: '0'
+      - name: fault_injection_testing_experiment_template_l7_lb_unset_action
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_basic.tf.tmpl
+  - name: fault_injection_testing_experiment_template_gce_fail_compute
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    resource_id_vars:
+      experiment_template_id: gce-template
+    steps:
+      - name: fault_injection_testing_experiment_template_gce_location
+        vars:
+          target_location: us-central1-a
+      - name: fault_injection_testing_experiment_template_gce_location_update
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_gce_location.tf.tmpl
+        vars:
+          target_location: us-central1-b
+      - name: fault_injection_testing_experiment_template_gce_mig
+        vars:
+          mig_name: my-mig
+      - name: fault_injection_testing_experiment_template_gce_mig_update
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_gce_mig.tf.tmpl
+        vars:
+          mig_name: my-mig-updated
+      - name: fault_injection_testing_experiment_template_gce_instances
+        vars:
+          instance_name: my-instance-1
+      - name: fault_injection_testing_experiment_template_gce_instances_update
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_gce_instances.tf.tmpl
+        vars:
+          instance_name: my-instance-2
+      - name: fault_injection_testing_experiment_template_gce_secure_tag
+        vars:
+          tag_value: env-staging
+      - name: fault_injection_testing_experiment_template_gce_secure_tag_update
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_gce_secure_tag.tf.tmpl
+        vars:
+          tag_value: env-prod
+      - name: fault_injection_testing_experiment_template_gce_unset_secure_tag
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_gce_location.tf.tmpl
+        vars:
+          target_location: us-central1-a
+      - name: fault_injection_testing_experiment_template_gce_unset_action
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_basic.tf.tmpl
+parameters:
+  - name: location
+    type: String
+    description: |
+      The location of the experiment template, for example `us-central1`.
+    required: true
+    immutable: true
+    url_param_only: true
+  - name: experimentTemplateId
+    type: String
+    description: |
+      The ID to use for the experiment template, which becomes the final component
+      of the resource name. Must be 4-63 characters, start with a lowercase letter,
+      end with a lowercase letter or number, and contain only lowercase letters,
+      numbers, and hyphens.
+    required: true
+    immutable: true
+    url_param_only: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The resource name of this experiment template.
+      Format: `projects/{project}/locations/{location}/experimentTemplates/{experiment_template}`
+    output: true
+  - name: displayName
+    type: String
+    description: |
+      Human-readable template name. Maximum length is 1000 characters.
+  - name: description
+    type: String
+    description: |
+      User-provided description or notes. Maximum length is 2000 characters.
+  - name: duration
+    type: String
+    description: |
+      How long the experiment is intended to run, specified as a duration in seconds
+      ending in `s` (for example, `"3600s"`). Minimum duration is 1 minute (`"60s"`),
+      maximum is 10 days (`"864000s"`).
+    required: true
+    diff_suppress_func: 'tpgresource.DurationDiffSuppress'
+  - name: createTime
+    type: String
+    description: |
+      The time the template was created.
+    output: true
+  - name: updateTime
+    type: String
+    description: |
+      The time the template was last updated.
+    output: true
+  - name: action
+    type: NestedObject
+    description: |
+      The fault-injection action to be performed by the experiment.
+    required: true
+    properties:
+      - name: cloudSqlFailover
+        type: NestedObject
+        description: |
+          Specifies a Cloud SQL failover action that causes a Cloud SQL primary instance
+          to fail over to another instance.
+        exactly_one_of:
+          - action.0.cloud_sql_failover
+          - action.0.l7_lb_http_fault
+          - action.0.gce_fail_compute
+        properties:
+          - name: instance
+            type: String
+            description: |
+              The identifying name of the Cloud SQL instance to fail over.
+              Format: `projects/{project}/instances/{instance}`
+            required: true
+      - name: l7LbHttpFault
+        type: NestedObject
+        description: |
+          Specifies injection of HTTP faults into a Layer 7 load balancer.
+        exactly_one_of:
+          - action.0.cloud_sql_failover
+          - action.0.l7_lb_http_fault
+          - action.0.gce_fail_compute
+        properties:
+          - name: forwardingRule
+            type: String
+            description: |
+              The identifying name of the forwarding rule resource where faults will be injected.
+              Format: `projects/{project}/regions/{region}/forwardingRules/{forwarding_rule}` or
+              `projects/{project}/global/forwardingRules/{forwarding_rule}`.
+            required: true
+          - name: backendService
+            type: String
+            description: |
+              The identifying name of the backend service to inject faults into.
+              Format: `projects/{project}/regions/{region}/backendServices/{backend_service}` or
+              `projects/{project}/global/backendServices/{backend_service}`.
+              If not specified, all backend services connected to `forwarding_rule` will be affected.
+          - name: abort
+            type: NestedObject
+            description: |
+              Returns an HTTP error status code for a percentage of requests.
+            exactly_one_of:
+              - action.0.l7_lb_http_fault.0.abort
+              - action.0.l7_lb_http_fault.0.delay
+            properties:
+              - name: statusCode
+                type: Integer
+                description: |
+                  HTTP status code to return. Must be in the range 500 to 599, inclusive.
+                required: true
+              - name: percentage
+                type: Integer
+                description: |
+                  Percentage of requests to abort, in the range 0 to 100, inclusive.
+                required: true
+                send_empty_value: true
+          - name: delay
+            type: NestedObject
+            description: |
+              Artificially delays HTTP responses for a percentage of requests.
+            exactly_one_of:
+              - action.0.l7_lb_http_fault.0.abort
+              - action.0.l7_lb_http_fault.0.delay
+            properties:
+              - name: percentage
+                type: Integer
+                description: |
+                  Percentage of requests to delay, in the range 0 to 100, inclusive.
+                required: true
+                send_empty_value: true
+              - name: delay
+                type: String
+                description: |
+                  Delay duration, specified as a duration in seconds ending in `s`
+                  (for example, `"5s"`). Must be greater than 0 and at most 10 seconds.
+                required: true
+                diff_suppress_func: 'tpgresource.DurationDiffSuppress'
+      - name: gceFailCompute
+        type: NestedObject
+        description: |
+          Specifies which Compute Engine instances to fail.
+        exactly_one_of:
+          - action.0.cloud_sql_failover
+          - action.0.l7_lb_http_fault
+          - action.0.gce_fail_compute
+        properties:
+          - name: secureTagValue
+            type: String
+            description: |
+              Specifies a group of non-MIG Compute Engine instances by secure tag.
+              Format: `{project}/{tag_key}/{tag_value}`.
+            exactly_one_of:
+              - action.0.gce_fail_compute.0.secure_tag_value
+              - action.0.gce_fail_compute.0.mig
+              - action.0.gce_fail_compute.0.location
+              - action.0.gce_fail_compute.0.instances
+          - name: mig
+            type: NestedObject
+            description: |
+              Specifies a Managed Instance Group (zonal or regional) to fail.
+            exactly_one_of:
+              - action.0.gce_fail_compute.0.secure_tag_value
+              - action.0.gce_fail_compute.0.mig
+              - action.0.gce_fail_compute.0.location
+              - action.0.gce_fail_compute.0.instances
+            properties:
+              - name: instanceGroupManager
+                type: String
+                description: |
+                  Specifies the manager of a managed instance group (zonal or regional).
+                  Format: `projects/{project}/zones/{zone}/instanceGroupManagers/{instance_group_manager}`
+                  or `projects/{project}/regions/{region}/instanceGroupManagers/{instance_group_manager}`.
+                required: true
+          - name: location
+            type: String
+            description: |
+              Specifies that an entire zone or region should be affected, for example
+              `us-central1-a` or `us-central1`. Must be the experiment's region or a zone within it.
+            exactly_one_of:
+              - action.0.gce_fail_compute.0.secure_tag_value
+              - action.0.gce_fail_compute.0.mig
+              - action.0.gce_fail_compute.0.location
+              - action.0.gce_fail_compute.0.instances
+          - name: instances
+            type: NestedObject
+            description: |
+              Specifies a list of Compute Engine instances to fail by name.
+            exactly_one_of:
+              - action.0.gce_fail_compute.0.secure_tag_value
+              - action.0.gce_fail_compute.0.mig
+              - action.0.gce_fail_compute.0.location
+              - action.0.gce_fail_compute.0.instances
+            properties:
+              - name: instances
+                type: Array
+                description: |
+                  Specifies Compute Engine instances by resource name.
+                  Format: `projects/{project}/zones/{zone}/instances/{instance}`.
+                required: true
+                item_type:
+                  type: String
+  - name: tags
+    type: KeyValuePairs
+    description: |
+      Resource Manager tag keys and values directly bound to this resource.
+      For example:
+      `"123/environment": "production"`, `"123/costCenter": "marketing"`.
+    immutable: true
+    ignore_read: true
