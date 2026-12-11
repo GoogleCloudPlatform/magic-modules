@@ -16,6 +16,7 @@ func TestAccLoggingLogView_loggingLogViewBasicExampleUpdate(t *testing.T) {
 
 	context := map[string]interface{}{
 		"project":       envvar.GetTestProjectFromEnv(),
+		"bucket_id":     "tf-test-my-bucket" + randomSuffix,
 		"log_view_name": "tf-test-my-view" + randomSuffix,
 		"random_suffix": randomSuffix,
 	}
@@ -53,7 +54,7 @@ resource "google_logging_project_bucket_config" "logging_log_view" {
     project        = "%{project}"
     location       = "global"
     retention_days = 30
-    bucket_id      = "_Default"
+    bucket_id      = "%{bucket_id}"
 }
 
 resource "google_logging_log_view" "logging_log_view" {

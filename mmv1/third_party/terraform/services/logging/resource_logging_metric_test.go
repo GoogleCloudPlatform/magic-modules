@@ -185,7 +185,7 @@ func testAccLoggingMetric_loggingBucket(suffix string, filter string, project_id
 resource "google_logging_project_bucket_config" "logging_bucket" {
   location  = "global"
   project   = "%s"
-  bucket_id = "_Default"
+  bucket_id = "tf-test-bucket-%s"
 }
 
 resource "google_logging_metric" "logging_metric" {
@@ -193,7 +193,7 @@ resource "google_logging_metric" "logging_metric" {
   bucket_name = google_logging_project_bucket_config.logging_bucket.id
   filter      = "%s"
 }
-`, project_id, suffix, filter)
+`, project_id, suffix, suffix, filter)
 }
 
 func testAccLoggingMetric_descriptionUpdated(suffix, description string) string {
