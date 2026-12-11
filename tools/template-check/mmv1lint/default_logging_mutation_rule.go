@@ -24,10 +24,11 @@ var defaultLoggingMutationRule = Rule{
 
 var (
 	loggingResourceStartRe = regexp.MustCompile(`\bresource\s+"(google_logging_project_sink|google_logging_project_bucket_config)"\s+"[^"]+"\s*\{`)
-	ephemeralProjectRe     = regexp.MustCompile(`\bresource\s+"google_project"\s+"`)
-	ephemeralProjectRefRe  = regexp.MustCompile(`\bproject\s*=\s*(?:"\$\{)?\s*google_project(?:_service)?\.`)
-	defaultSinkNameRe      = regexp.MustCompile(`^\s*name\s*=\s*"(_Default|_Required)"`)
-	defaultBucketIDRe      = regexp.MustCompile(`^\s*bucket_id\s*=\s*"(_Default|_Required)"`)
+	projectServiceStartRe  = regexp.MustCompile(`\bresource\s+"google_project_service"\s+"([^"]+)"\s*\{`)
+	ephemeralProjectRefRe  = regexp.MustCompile(`(?:^|[\s;])project\s*=\s*(?:"\$\{)?\s*(google_project|google_project_service)\.([A-Za-z0-9_-]+)\b`)
+	defaultSinkNameRe      = regexp.MustCompile(`(?:^|[\s;])name\s*=\s*"(_Default|_Required)"`)
+	defaultBucketIDRe      = regexp.MustCompile(`(?:^|[\s;])bucket_id\s*=\s*"(_Default|_Required)"`)
+	heredocStartRe         = regexp.MustCompile(`^<<(-?)([A-Za-z_][A-Za-z0-9_]*)\b`)
 )
 
 type defaultLoggingMutation struct {
@@ -41,6 +42,11 @@ type defaultLoggingMutationKey struct {
 	enclosing    string
 	resourceType string
 	target       string
+}
+
+type numberedLine struct {
+	text    string
+	lineNum int
 }
 
 func checkDefaultLoggingMutation(files []ChangedFile) ([]Finding, error) {
@@ -88,7 +94,7 @@ func checkDefaultLoggingMutation(files []ChangedFile) ([]Finding, error) {
 		) {
 			msg := fmt.Sprintf("mutating %q via `%s` without an ephemeral `google_project` modifies the shared test project; isolate it in an ephemeral `google_project`", hit.target, hit.resourceType)
 			if hit.resourceType == "google_logging_project_bucket_config" {
-				msg = fmt.Sprintf("mutating %q via `%s` without an ephemeral `google_project` modifies the shared test project; use a custom `bucket_id` or an ephemeral `google_project`", hit.target, hit.resourceType)
+				msg = fmt.Sprintf("mutating %q via `%s` without an ephemeral `google_project` modifies the shared test project; reference %q directly without managing `%s`, or isolate it in an ephemeral `google_project`", hit.target, hit.resourceType, hit.target, hit.resourceType)
 			}
 			findings = append(findings, Finding{
 				Rule:    defaultLoggingMutationRuleName,
@@ -108,7 +114,10 @@ func isSampleTfTmpl(path string) bool {
 }
 
 func findDefaultLoggingMutationsInSample(_ string, src []byte) ([]defaultLoggingMutation, error) {
-	return findDefaultLoggingMutationsInHCL("", string(src), 1, true, false), nil
+	lines := splitNumberedLines(string(src), 1, true)
+	cleaned := stripHCLCommentsAndHeredocs(lines)
+	nonEphemeralSvcs := findNonEphemeralProjectServices(cleaned)
+	return findDefaultLoggingMutationsInCleanedHCL("", cleaned, nonEphemeralSvcs), nil
 }
 
 func findDefaultLoggingMutationsInGoTest(path string, src []byte) ([]defaultLoggingMutation, error) {
@@ -126,35 +135,47 @@ func findDefaultLoggingMutationsInGoTest(path string, src []byte) ([]defaultLogg
 				enclosing = fn.Name.Name
 			}
 
-			type litEntry struct {
-				val      string
-				baseLine int
-				isRaw    bool
-			}
-			var lits []litEntry
-			declHasEphemeralProject := false
+			var snippets [][]numberedLine
+			consumed := make(map[ast.Node]bool)
 			ast.Inspect(decl, func(n ast.Node) bool {
-				lit, ok := n.(*ast.BasicLit)
-				if !ok || lit.Kind != token.STRING {
-					return true
+				if n == nil || consumed[n] {
+					return false
 				}
-				val, err := strconv.Unquote(lit.Value)
-				if err != nil {
-					return true
+				switch x := n.(type) {
+				case *ast.BinaryExpr:
+					if x.Op == token.ADD {
+						if lines := collectConcatStringLines(p.fset, x, consumed); len(lines) > 0 {
+							snippets = append(snippets, lines)
+							return false
+						}
+					}
+				case *ast.BasicLit:
+					if x.Kind == token.STRING {
+						if val, err := strconv.Unquote(x.Value); err == nil {
+							baseLine := p.fset.Position(x.Pos()).Line
+							isRaw := strings.HasPrefix(x.Value, "`")
+							snippets = append(snippets, splitNumberedLines(val, baseLine, isRaw))
+						}
+						return false
+					}
 				}
-				if hclHasEphemeralProject(val) {
-					declHasEphemeralProject = true
-				}
-				lits = append(lits, litEntry{
-					val:      val,
-					baseLine: p.fset.Position(lit.Pos()).Line,
-					isRaw:    strings.HasPrefix(lit.Value, "`"),
-				})
 				return true
 			})
 
-			for _, lit := range lits {
-				for _, m := range findDefaultLoggingMutationsInHCL(enclosing, lit.val, lit.baseLine, lit.isRaw, declHasEphemeralProject) {
+			cleanedSnippets := make([][]numberedLine, len(snippets))
+			nonEphemeralSvcs := make(map[string]bool)
+			for i, snip := range snippets {
+				cleaned := stripHCLCommentsAndHeredocs(snip)
+				cleanedSnippets[i] = cleaned
+				for lbl, bad := range findNonEphemeralProjectServices(cleaned) {
+					if bad {
+						nonEphemeralSvcs[lbl] = true
+					}
+				}
+			}
+
+			for _, cleaned := range cleanedSnippets {
+				for _, m := range findDefaultLoggingMutationsInCleanedHCL(enclosing, cleaned, nonEphemeralSvcs) {
 					if !seenLine[m.line] {
 						seenLine[m.line] = true
 						hits = append(hits, m)
@@ -166,24 +187,218 @@ func findDefaultLoggingMutationsInGoTest(path string, src []byte) ([]defaultLogg
 	return hits, nil
 }
 
-func hclHasEphemeralProject(hcl string) bool {
-	for _, line := range strings.Split(hcl, "\n") {
-		if ephemeralProjectRe.MatchString(stripHCLComment(line)) {
-			return true
+// collectConcatStringLines flattens a '+' expression tree when it contains
+// string literals, joining adjacent chunks without inserting synthetic newlines
+// so HCL blocks split across string concatenations stay contiguous.
+func collectConcatStringLines(fset *token.FileSet, expr *ast.BinaryExpr, consumed map[ast.Node]bool) []numberedLine {
+	var parts []ast.Expr
+	var walk func(e ast.Expr)
+	walk = func(e ast.Expr) {
+		if bin, ok := e.(*ast.BinaryExpr); ok && bin.Op == token.ADD {
+			walk(bin.X)
+			walk(bin.Y)
+			return
+		}
+		parts = append(parts, e)
+	}
+	walk(expr)
+
+	var combined []numberedLine
+	hasString := false
+	for _, part := range parts {
+		lit, ok := part.(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			continue
+		}
+		val, err := strconv.Unquote(lit.Value)
+		if err != nil {
+			continue
+		}
+		hasString = true
+		consumed[lit] = true
+		baseLine := fset.Position(lit.Pos()).Line
+		isRaw := strings.HasPrefix(lit.Value, "`")
+		chunk := splitNumberedLines(val, baseLine, isRaw)
+		if len(combined) > 0 && len(chunk) > 0 {
+			combined[len(combined)-1].text += chunk[0].text
+			combined = append(combined, chunk[1:]...)
+		} else {
+			combined = append(combined, chunk...)
 		}
 	}
-	return false
+	if !hasString {
+		return nil
+	}
+	consumed[expr] = true
+	return combined
 }
 
-func findDefaultLoggingMutationsInHCL(enclosing, hcl string, baseLine int, isRaw, parentHasEphemeralProject bool) []defaultLoggingMutation {
-	hasEphemeral := parentHasEphemeralProject || hclHasEphemeralProject(hcl)
-	lines := strings.Split(hcl, "\n")
+func splitNumberedLines(s string, baseLine int, isRaw bool) []numberedLine {
+	rawLines := strings.Split(s, "\n")
+	out := make([]numberedLine, len(rawLines))
+	for i, text := range rawLines {
+		ln := baseLine
+		if isRaw {
+			ln += i
+		}
+		out[i] = numberedLine{text: text, lineNum: ln}
+	}
+	return out
+}
 
+// stripHCLCommentsAndHeredocs removes HCL line comments (#, //), block comments
+// (/* ... */), and heredoc bodies (<<EOF / <<-EOF) while preserving original
+// line numbers and ignoring quotes inside Go template {{ ... }} tags.
+func stripHCLCommentsAndHeredocs(lines []numberedLine) []numberedLine {
+	out := make([]numberedLine, len(lines))
+	inBlockComment := false
+	heredocDelim := ""
+	heredocIndent := false
+
+	for idx, nl := range lines {
+		line := strings.TrimRight(nl.text, "\r")
+		if heredocDelim != "" {
+			candidate := line
+			if heredocIndent {
+				candidate = strings.TrimLeft(line, " \t")
+			}
+			if candidate == heredocDelim {
+				heredocDelim = ""
+				heredocIndent = false
+			}
+			out[idx] = numberedLine{text: "", lineNum: nl.lineNum}
+			continue
+		}
+
+		var b strings.Builder
+		b.Grow(len(line))
+		inQuote := false
+		for i := 0; i < len(line); i++ {
+			if inBlockComment {
+				if line[i] == '*' && i+1 < len(line) && line[i+1] == '/' {
+					inBlockComment = false
+					i++
+				}
+				continue
+			}
+
+			if line[i] == '{' && i+1 < len(line) && line[i+1] == '{' {
+				if end := strings.Index(line[i+2:], "}}"); end >= 0 {
+					endIdx := i + 2 + end + 2
+					b.WriteString(line[i:endIdx])
+					i = endIdx - 1
+					continue
+				}
+			}
+
+			if inQuote {
+				b.WriteByte(line[i])
+				if line[i] == '\\' && i+1 < len(line) {
+					i++
+					b.WriteByte(line[i])
+				} else if line[i] == '"' {
+					inQuote = false
+				}
+				continue
+			}
+
+			if line[i] == '"' {
+				inQuote = true
+				b.WriteByte(line[i])
+				continue
+			}
+			if line[i] == '#' {
+				break
+			}
+			if line[i] == '/' && i+1 < len(line) {
+				if line[i+1] == '/' {
+					break
+				}
+				if line[i+1] == '*' {
+					inBlockComment = true
+					i++
+					continue
+				}
+			}
+			if line[i] == '<' && i+1 < len(line) && line[i+1] == '<' {
+				if m := heredocStartRe.FindStringSubmatch(line[i:]); m != nil {
+					heredocIndent = m[1] == "-"
+					heredocDelim = m[2]
+					break
+				}
+			}
+			b.WriteByte(line[i])
+		}
+		out[idx] = numberedLine{text: b.String(), lineNum: nl.lineNum}
+	}
+	return out
+}
+
+// findNonEphemeralProjectServices returns google_project_service labels defined
+// in cleaned whose own project attribute does not reference an ephemeral
+// google_project resource (e.g., omitted or set to the shared test project).
+func findNonEphemeralProjectServices(cleaned []numberedLine) map[string]bool {
+	nonEphemeral := make(map[string]bool)
+	inBlock := false
+	label := ""
+	braceDepth := 0
+	usesEphemeralProject := false
+
+	flush := func() {
+		if inBlock && !usesEphemeralProject {
+			nonEphemeral[label] = true
+		}
+		inBlock = false
+		label = ""
+		braceDepth = 0
+		usesEphemeralProject = false
+	}
+
+	for _, nl := range cleaned {
+		code := nl.text
+		if !inBlock {
+			m := projectServiceStartRe.FindStringSubmatchIndex(code)
+			if m == nil {
+				continue
+			}
+			inBlock = true
+			label = code[m[2]:m[3]]
+			afterOpen := code[m[1]:]
+			top, endDepth := topLevelText(afterOpen, 1)
+			braceDepth = endDepth
+			if hasDirectEphemeralProjectRef(top) {
+				usesEphemeralProject = true
+			}
+			if braceDepth <= 0 {
+				flush()
+			}
+			continue
+		}
+
+		top, endDepth := topLevelText(code, braceDepth)
+		if hasDirectEphemeralProjectRef(top) {
+			usesEphemeralProject = true
+		}
+		braceDepth = endDepth
+		if braceDepth <= 0 {
+			flush()
+		}
+	}
+	flush()
+	return nonEphemeral
+}
+
+func hasDirectEphemeralProjectRef(top string) bool {
+	m := ephemeralProjectRefRe.FindStringSubmatch(top)
+	return len(m) >= 2 && m[1] == "google_project"
+}
+
+func findDefaultLoggingMutationsInCleanedHCL(enclosing string, cleaned []numberedLine, nonEphemeralSvcs map[string]bool) []defaultLoggingMutation {
 	var hits []defaultLoggingMutation
 	inBlock := false
 	blockResource := ""
 	braceDepth := 0
-	blockHasProjectRef := false
+	blockIsolated := false
 	type candidate struct {
 		target string
 		line   int
@@ -191,7 +406,7 @@ func findDefaultLoggingMutationsInHCL(enclosing, hcl string, baseLine int, isRaw
 	var candidates []candidate
 
 	flushBlock := func() {
-		if inBlock && !hasEphemeral && !blockHasProjectRef {
+		if inBlock && !blockIsolated {
 			for _, c := range candidates {
 				hits = append(hits, defaultLoggingMutation{
 					enclosing:    enclosing,
@@ -204,17 +419,31 @@ func findDefaultLoggingMutationsInHCL(enclosing, hcl string, baseLine int, isRaw
 		inBlock = false
 		blockResource = ""
 		braceDepth = 0
-		blockHasProjectRef = false
+		blockIsolated = false
 		candidates = nil
 	}
 
-	for idx, rawLine := range lines {
-		code := stripHCLComment(rawLine)
-		lineNum := baseLine
-		if isRaw {
-			lineNum += idx
+	inspectTopLevel := func(top string, lineNum int) {
+		if top == "" {
+			return
 		}
+		if m := ephemeralProjectRefRe.FindStringSubmatch(top); len(m) >= 3 {
+			switch m[1] {
+			case "google_project":
+				blockIsolated = true
+			case "google_project_service":
+				if !nonEphemeralSvcs[m[2]] {
+					blockIsolated = true
+				}
+			}
+		}
+		if target := matchDefaultLoggingTarget(blockResource, top); target != "" {
+			candidates = append(candidates, candidate{target: target, line: lineNum})
+		}
+	}
 
+	for _, nl := range cleaned {
+		code := nl.text
 		if !inBlock {
 			m := loggingResourceStartRe.FindStringSubmatchIndex(code)
 			if m == nil {
@@ -222,31 +451,21 @@ func findDefaultLoggingMutationsInHCL(enclosing, hcl string, baseLine int, isRaw
 			}
 			inBlock = true
 			blockResource = code[m[2]:m[3]]
-			braceDepth = 0
-			blockHasProjectRef = false
+			blockIsolated = false
 			candidates = nil
-			// Start counting braces from the resource header's opening '{'.
-			rest := code[m[1]-1:]
-			braceDepth += countUnquotedBraces(rest)
-			if ephemeralProjectRefRe.MatchString(rest) {
-				blockHasProjectRef = true
-			}
-			if target := matchDefaultLoggingTarget(blockResource, rest); target != "" {
-				candidates = append(candidates, candidate{target: target, line: lineNum})
-			}
+			afterOpen := code[m[1]:]
+			top, endDepth := topLevelText(afterOpen, 1)
+			inspectTopLevel(top, nl.lineNum)
+			braceDepth = endDepth
 			if braceDepth <= 0 {
 				flushBlock()
 			}
 			continue
 		}
 
-		if ephemeralProjectRefRe.MatchString(code) {
-			blockHasProjectRef = true
-		}
-		if target := matchDefaultLoggingTarget(blockResource, code); target != "" {
-			candidates = append(candidates, candidate{target: target, line: lineNum})
-		}
-		braceDepth += countUnquotedBraces(code)
+		top, endDepth := topLevelText(code, braceDepth)
+		inspectTopLevel(top, nl.lineNum)
+		braceDepth = endDepth
 		if braceDepth <= 0 {
 			flushBlock()
 		}
@@ -255,7 +474,7 @@ func findDefaultLoggingMutationsInHCL(enclosing, hcl string, baseLine int, isRaw
 	return hits
 }
 
-func matchDefaultLoggingTarget(resourceType, code string) string {
+func matchDefaultLoggingTarget(resourceType, top string) string {
 	var re *regexp.Regexp
 	switch resourceType {
 	case "google_logging_project_sink":
@@ -265,44 +484,71 @@ func matchDefaultLoggingTarget(resourceType, code string) string {
 	default:
 		return ""
 	}
-	m := re.FindStringSubmatch(code)
+	m := re.FindStringSubmatch(top)
 	if len(m) < 2 {
 		return ""
 	}
 	return m[1]
 }
 
-// countUnquotedBraces returns the net change in '{' minus '}' outside quoted
-// strings and Go template '{{ ... }}' tags.
-func countUnquotedBraces(s string) int {
-	delta := 0
+// topLevelText returns the portion of s occurring at HCL brace depth 1 (inside
+// the resource block itself, excluding any nested blocks like exclusions { ... })
+// along with the resulting brace depth at the end of s. Quotes inside Go
+// template {{ ... }} directives are ignored so template expressions cannot
+// desynchronize quote or brace tracking.
+func topLevelText(s string, startDepth int) (string, int) {
+	depth := startDepth
 	inQuote := false
+	var b strings.Builder
+
 	for i := 0; i < len(s); i++ {
+		if s[i] == '{' && i+1 < len(s) && s[i+1] == '{' {
+			if end := strings.Index(s[i+2:], "}}"); end >= 0 {
+				endIdx := i + 2 + end + 2
+				if depth == 1 {
+					b.WriteString(s[i:endIdx])
+				}
+				i = endIdx - 1
+				continue
+			}
+		}
+
 		if inQuote {
-			if s[i] == '\\' {
+			if depth == 1 {
+				b.WriteByte(s[i])
+			}
+			if s[i] == '\\' && i+1 < len(s) {
 				i++
+				if depth == 1 {
+					b.WriteByte(s[i])
+				}
 			} else if s[i] == '"' {
 				inQuote = false
 			}
 			continue
 		}
-		if s[i] == '"' {
+
+		switch s[i] {
+		case '"':
 			inQuote = true
-			continue
-		}
-		if s[i] == '{' && i+1 < len(s) && s[i+1] == '{' {
-			end := strings.Index(s[i+2:], "}}")
-			if end >= 0 {
-				i += 2 + end + 1
-				continue
+			if depth == 1 {
+				b.WriteByte(s[i])
+			}
+		case '{':
+			if depth == 1 {
+				b.WriteByte(' ')
+			}
+			depth++
+		case '}':
+			depth--
+			if depth == 1 {
+				b.WriteByte(' ')
+			}
+		default:
+			if depth == 1 {
+				b.WriteByte(s[i])
 			}
 		}
-		switch s[i] {
-		case '{':
-			delta++
-		case '}':
-			delta--
-		}
 	}
-	return delta
+	return b.String(), depth
 }
