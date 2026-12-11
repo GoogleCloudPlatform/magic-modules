@@ -1,0 +1,617 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Spec
+description: |-
+  A spec represents a specification file (such as an OpenAPI, Protobuf, or WSDL
+  document) associated with an API version in API Hub.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/apigee/docs/apihub/what-is-api-hub
+    Manage specifications: https://cloud.google.com/apigee/docs/apihub/manage-specifications
+  api: https://cloud.google.com/apigee/docs/reference/apis/apihub/rest/v1/projects.locations.apis.versions.specs
+docs:
+  note: |-
+    An API Hub instance (`google_apihub_api_hub_instance`), parent API, and
+    parent API version must already exist in the project and location.
+  warning: |-
+    A spec must specify either `contents` or `source_uri`, but not both.
+    Switching an existing spec between `contents` and `source_uri` recreates
+    the spec.
+# Sweeper generation is skipped automatically because base_url requires parent api/version parameters.
+base_url: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/specs
+self_link: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/specs/{{spec_id}}
+create_url: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/specs?specId={{spec_id}}
+update_mask: true
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/specs/{{spec_id}}
+custom_diff:
+  - apihubSpecCustomizeDiff
+custom_code:
+  constants: templates/terraform/constants/apihub_spec.go.tmpl
+  post_read: templates/terraform/post_read/apihub_spec.go.tmpl
+  pre_update: templates/terraform/pre_update/apihub_spec.go.tmpl
+samples:
+  - name: apihub_spec_source_uri
+    primary_resource_id: default
+    resource_id_vars:
+      spec_id: example-uri-spec
+    vars:
+      project: null
+      api: example-api
+      version: example-version
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+      api: BootstrapApihubSpecApi(t)
+      version: BootstrapApihubSpecVersion(t)
+    ignore_read_extra:
+      - update_time
+    steps:
+      - name: apihub_spec_source_uri
+        vars:
+          display_name: External OpenAPI Spec
+          spec_type_id: openapi
+          source_uri: https://example.com/v1/openapi.yaml
+      - name: apihub_spec_source_uri
+        vars:
+          display_name: Updated External Proto Spec
+          spec_type_id: proto
+          source_uri: https://example.com/v2/service.proto
+      - name: apihub_spec_source_uri
+        vars:
+          display_name: Updated External Proto Spec
+          spec_type_id: wsdl
+          source_uri: https://example.com/v2/service.proto
+      - name: apihub_spec_source_uri
+        vars:
+          display_name: Updated External Proto Spec
+          spec_type_id: wsdl
+          source_uri: https://example.com/v3/service.wsdl
+  - name: apihub_spec_contents
+    primary_resource_id: default
+    resource_id_vars:
+      spec_id: example-openapi-spec
+    vars:
+      project: null
+      api: example-api
+      version: example-version
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+      api: BootstrapApihubSpecApi(t)
+      version: BootstrapApihubSpecVersion(t)
+    ignore_read_extra:
+      - update_time
+    steps:
+      - name: apihub_spec_contents
+      - name: apihub_spec_contents_update
+  - name: apihub_spec_full
+    primary_resource_id: default
+    # Synthetic multi-step lifecycle test covering lint_response, attributes, and deployments;
+    # public docs show apihub_spec_source_uri and apihub_spec_contents.
+    exclude_basic_doc: true
+    resource_id_vars:
+      spec_id: example-full-spec
+      enum_attr_id: spec-enum-attr
+      string_attr_id: spec-string-attr
+      json_attr_id: spec-json-attr
+      uri_attr_id: spec-uri-attr
+    vars:
+      project: null
+      api: example-api
+      version: example-version
+      deployment_1: projects/example-project/locations/us-central1/deployments/example-deployment-1
+      deployment_2: projects/example-project/locations/us-central1/deployments/example-deployment-2
+    test_vars_overrides:
+      project: BootstrapApihubSpecLintProject(t)
+      api: BootstrapApihubSpecApi(t)
+      version: BootstrapApihubSpecVersion(t)
+      deployment_1: BootstrapApihubSpecDeployment(t, "tf-boot-spec-dep-1")
+      deployment_2: BootstrapApihubSpecDeployment(t, "tf-boot-spec-dep-2")
+    ignore_read_extra:
+      - update_time
+    steps:
+      - name: apihub_spec_full
+        vars:
+          lint_source: spectral
+          lint_state: LINT_STATE_SUCCESS
+          lint_create_time: "2026-01-01T00:00:00Z"
+          summary_severity: SEVERITY_WARNING
+          summary_count: "1"
+          issue_code: oas3-api-servers
+          issue_path: servers
+          issue_message: OpenAPI servers must be present.
+          issue_severity: SEVERITY_WARNING
+          range_start_line: "1"
+          range_start_char: "2"
+          range_end_line: "2"
+          range_end_char: "8"
+          enum_val: val-1
+          string_val: initial-string
+          json_env: dev
+          uri_val: https://example.com/initial
+      - name: apihub_spec_full
+        vars:
+          lint_source: spectral-v2
+          lint_state: LINT_STATE_ERROR
+          lint_create_time: "2026-02-01T00:00:00Z"
+          summary_severity: SEVERITY_ERROR
+          summary_count: "0"
+          issue_code: info-contact
+          issue_path: info
+          issue_message: Info object must contain contact details.
+          issue_severity: SEVERITY_ERROR
+          range_start_line: "0"
+          range_start_char: "0"
+          range_end_line: "0"
+          range_end_char: "0"
+          enum_val: val-2
+          string_val: updated-string
+          json_env: prod
+          uri_val: https://example.com/updated
+      - name: apihub_spec_full_unset_nested
+      - name: apihub_spec_full_unset_string_attr
+      - name: apihub_spec_full_unset
+parameters:
+  - name: location
+    type: String
+    required: true
+    description: The location of the API Hub instance, for example `us-central1`.
+    immutable: true
+    url_param_only: true
+  - name: api
+    type: String
+    required: true
+    description: The ID of the parent API resource.
+    immutable: true
+    url_param_only: true
+  - name: version
+    type: String
+    required: true
+    description: The ID of the parent API version resource.
+    immutable: true
+    url_param_only: true
+  - name: specId
+    type: String
+    required: true
+    description: |-
+      The ID to use for the spec, which becomes the final component of the
+      spec's resource name. It must be unique within the parent version, 4-500
+      characters long, and can contain uppercase and lowercase letters, numbers,
+      hyphens (`-`), and underscores (`_`).
+    immutable: true
+    url_param_only: true
+properties:
+  - name: name
+    type: String
+    description: |-
+      The resource name of the spec, in the format
+      `projects/{project}/locations/{location}/apis/{api}/versions/{version}/specs/{spec}`.
+    output: true
+  - name: displayName
+    type: String
+    required: true
+    description: The display name of the spec. This can contain the file name of the spec.
+  - name: specType
+    type: NestedObject
+    required: true
+    description: |-
+      The type of spec. The value should be one of the allowed values defined for
+      the `projects/{project}/locations/{location}/attributes/system-spec-type`
+      system attribute, such as `openapi`, `proto`, or `wsdl`.
+    properties:
+      - name: attribute
+        type: String
+        description: |-
+          The resource name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+        output: true
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The enum values for the spec type attribute.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The allowed values for the spec type. Must contain exactly one value.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value, such as `openapi`, `proto`, or `wsdl`.
+                - name: displayName
+                  type: String
+                  description: The display name of the allowed value.
+                  output: true
+                - name: description
+                  type: String
+                  description: The detailed description of the allowed value.
+                  output: true
+                - name: immutable
+                  type: Boolean
+                  description: Whether the allowed value is immutable.
+                  output: true
+  - name: contents
+    type: NestedObject
+    description: |-
+      The inline contents of the uploaded spec. Exactly one of `contents` or
+      `source_uri` must be specified.
+    exactly_one_of:
+      - contents
+      - source_uri
+    properties:
+      - name: contents
+        type: String
+        required: true
+        description: The base64-encoded contents of the spec.
+      - name: mimeType
+        type: String
+        required: true
+        description: |-
+          The MIME type of the content, for example `application/json`,
+          `application/yaml`, or `application/wsdl`.
+  - name: sourceUri
+    type: String
+    description: |-
+      The URI of the spec source when the spec is hosted externally instead of
+      uploaded inline. Exactly one of `contents` or `source_uri` must be
+      specified.
+    exactly_one_of:
+      - contents
+      - source_uri
+  - name: parsingMode
+    type: Enum
+    immutable: true
+    # parsingMode is INPUT_ONLY (not persisted by the API) and omitted from
+    # CreateSpec and GetSpec responses.
+    ignore_read: true
+    description: |-
+      The parsing mode for OpenAPI specification parsing. When omitted, API Hub
+      defaults to `RELAXED`.
+    enum_values:
+      - RELAXED
+      - STRICT
+  - name: lintResponse
+    type: NestedObject
+    default_from_api: true
+    description: |-
+      The lint response for the spec. Only persisted for parsed OpenAPI specs.
+      When the API Hub `standard-linter` plugin is enabled, API Hub
+      asynchronously populates and overwrites `lint_response` after OpenAPI spec
+      create and update operations; once set, `lint_response` cannot be cleared
+      in place by the API.
+    properties:
+      - name: issues
+        type: Array
+        send_empty_value: true
+        description: Array of issues found in the analyzed document.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: code
+              type: String
+              required: true
+              description: Rule code unique to each rule defined in the linter.
+            - name: path
+              type: Array
+              required: true
+              description: |-
+                An array of strings indicating the location in the analyzed
+                document where the rule was triggered.
+              item_type:
+                type: String
+            - name: message
+              type: String
+              required: true
+              description: Human-readable message describing the issue found by the linter.
+            - name: severity
+              type: Enum
+              required: true
+              description: Severity level of the rule violation.
+              enum_values:
+                - SEVERITY_ERROR
+                - SEVERITY_WARNING
+                - SEVERITY_INFO
+                - SEVERITY_HINT
+            - name: range
+              type: NestedObject
+              required: true
+              description: Object describing where in the file the issue was found.
+              properties:
+                - name: start
+                  type: NestedObject
+                  required: true
+                  allow_empty_object: true
+                  description: Start of the issue.
+                  properties:
+                    - name: line
+                      type: Integer
+                      required: true
+                      send_empty_value: true
+                      description: Line number (zero-indexed).
+                    - name: character
+                      type: Integer
+                      required: true
+                      send_empty_value: true
+                      description: Character position within the line (zero-indexed).
+                - name: end
+                  type: NestedObject
+                  required: true
+                  allow_empty_object: true
+                  description: End of the issue.
+                  properties:
+                    - name: line
+                      type: Integer
+                      required: true
+                      send_empty_value: true
+                      description: Line number (zero-indexed).
+                    - name: character
+                      type: Integer
+                      required: true
+                      send_empty_value: true
+                      description: Character position within the line (zero-indexed).
+      - name: summary
+        type: Array
+        send_empty_value: true
+        description: Summary of all issue types and counts for each severity level.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: severity
+              type: Enum
+              required: true
+              description: Severity of the issue.
+              enum_values:
+                - SEVERITY_ERROR
+                - SEVERITY_WARNING
+                - SEVERITY_INFO
+                - SEVERITY_HINT
+            - name: count
+              type: Integer
+              required: true
+              send_empty_value: true
+              description: Count of issues with the given severity.
+      - name: state
+        type: Enum
+        required: true
+        description: Lint state representing success or failure for linting.
+        enum_values:
+          - LINT_STATE_SUCCESS
+          - LINT_STATE_ERROR
+      - name: source
+        type: String
+        required: true
+        description: Name of the linting application.
+      - name: linter
+        type: Enum
+        required: true
+        description: Name of the linter used.
+        enum_values:
+          - SPECTRAL
+      - name: createTime
+        type: String
+        required: true
+        description: Timestamp when the linting response was generated, in RFC3339 format.
+  - name: attributes
+    type: Map
+    key_name: attribute
+    description: |-
+      The list of user-defined attributes associated with the spec. Each block's
+      `attribute` key must be the full attribute resource name, in the format
+      `projects/{project}/locations/{location}/attributes/{attribute}`. Exactly
+      one of `enum_values`, `string_values`, `json_values`, or `uri_values` must
+      be set per attribute according to the attribute's `data_type`.
+    value_type:
+      type: NestedObject
+      properties:
+        - name: enumValues
+          type: NestedObject
+          description: The attribute values when the attribute data type is `ENUM`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The allowed values associated with the spec.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: id
+                    type: String
+                    required: true
+                    description: The ID of the allowed value.
+                  - name: displayName
+                    type: String
+                    description: The display name of the allowed value.
+                    output: true
+                  - name: description
+                    type: String
+                    description: The detailed description of the allowed value.
+                    output: true
+                  - name: immutable
+                    type: Boolean
+                    description: Whether the allowed value is immutable.
+                    output: true
+        - name: stringValues
+          type: NestedObject
+          description: The attribute values when the attribute data type is `STRING`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The string values associated with the spec.
+              item_type:
+                type: String
+        - name: jsonValues
+          type: NestedObject
+          description: The attribute values when the attribute data type is `JSON`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The JSON-encoded string values associated with the spec.
+              item_type:
+                type: String
+        - name: uriValues
+          type: NestedObject
+          description: The attribute values when the attribute data type is `URI`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The URI values associated with the spec.
+              item_type:
+                type: String
+  - name: deployments
+    type: Array
+    send_empty_value: true
+    description: |-
+      The deployments linked directly to this spec, in the format
+      `projects/{project}/locations/{location}/deployments/{deployment}`.
+    item_type:
+      type: String
+  - name: details
+    type: NestedObject
+    description: Details parsed from the spec.
+    output: true
+    properties:
+      - name: description
+        type: String
+        description: The description of the spec.
+        output: true
+      - name: openApiSpecDetails
+        type: NestedObject
+        description: Additional details parsed from an OpenAPI spec.
+        output: true
+        properties:
+          - name: format
+            type: String
+            description: |-
+              The format of the OpenAPI spec, such as `OPEN_API_SPEC_2_0`,
+              `OPEN_API_SPEC_3_0`, or `OPEN_API_SPEC_3_1`.
+            output: true
+          - name: version
+            type: String
+            description: The version in the spec, mapped from `info.version`.
+            output: true
+          - name: owner
+            type: NestedObject
+            description: Owner details for the spec, mapped from `info.contact`.
+            output: true
+            properties:
+              - name: displayName
+                type: String
+                description: The name of the owner.
+                output: true
+              - name: email
+                type: String
+                description: The email of the owner.
+                output: true
+  - name: documentation
+    type: NestedObject
+    description: |-
+      The documentation of the spec. For OpenAPI specs, this is populated from
+      `externalDocs` in the OpenAPI document.
+    output: true
+    properties:
+      - name: externalUri
+        type: String
+        description: The URI of the externally hosted documentation.
+        output: true
+  - name: sourceMetadata
+    type: Array
+    description: The list of sources and metadata from the sources of the spec.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: pluginInstanceActionSource
+          type: NestedObject
+          description: The source of the resource when it is a plugin instance action.
+          output: true
+          properties:
+            - name: pluginInstance
+              type: String
+              description: |-
+                The resource name of the source plugin instance, in the format
+                `projects/{project}/locations/{location}/plugins/{plugin}/instances/{instance}`.
+              output: true
+            - name: actionId
+              type: String
+              description: The ID of the plugin instance action.
+              output: true
+        - name: sourceType
+          type: String
+          description: The type of the source, such as `PLUGIN`.
+          output: true
+        - name: originalResourceId
+          type: String
+          description: The unique identifier of the resource at the source.
+          output: true
+        - name: originalResourceCreateTime
+          type: String
+          description: The time at which the resource was created at the source.
+          output: true
+        - name: originalResourceUpdateTime
+          type: String
+          description: The time at which the resource was last updated at the source.
+          output: true
+  - name: additionalSpecContents
+    type: Array
+    description: The additional spec contents for the spec.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: specContentType
+          type: String
+          description: |-
+            The type of the additional spec content, such as
+            `BOOSTED_SPEC_CONTENT` or `GATEWAY_OPEN_API_SPEC`.
+          output: true
+        - name: specContents
+          type: NestedObject
+          description: The additional spec contents.
+          output: true
+          properties:
+            - name: contents
+              type: String
+              description: The base64-encoded contents of the spec.
+              output: true
+            - name: mimeType
+              type: String
+              description: The MIME type of the content.
+              output: true
+        - name: createTime
+          type: String
+          description: The time at which the additional spec content was created.
+          output: true
+        - name: updateTime
+          type: String
+          description: The time at which the additional spec content was last updated.
+          output: true
+        - name: labels
+          type: KeyValuePairs
+          description: The labels of the additional spec content.
+          output: true
+  - name: createTime
+    type: String
+    description: The time at which the spec was created.
+    output: true
+  - name: updateTime
+    type: String
+    description: The time at which the spec was last updated.
+    output: true
