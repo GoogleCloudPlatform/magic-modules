@@ -842,8 +842,7 @@ properties:
             description: |
               The type of authentication configured.
               Possible values include: `USER_PASSWORD`, `OAUTH2_JWT_BEARER`, `OAUTH2_CLIENT_CREDENTIALS`, `SSH_PUBLIC_KEY`, `OAUTH2_AUTH_CODE_FLOW`, `GOOGLE_AUTHENTICATION`, `OAUTH2_AUTH_CODE_FLOW_GOOGLE_MANAGED`.
-          - name: additionalVariable
-            api_name: additionalVariables
+          - name: additionalVariables
             type: Array
             description: |
               List containing additional auth configs.
@@ -855,8 +854,7 @@ properties:
                   required: true
                   description: |
                     Key for the config variable.
-                - name: integerValue
-                  api_name: intValue
+                - name: intValue
                   type: Integer
                   description: |
                     Integer value of the config variable.
@@ -864,8 +862,7 @@ properties:
                   type: String
                   description: |
                     String value of the config variable.
-                - name: booleanValue
-                  api_name: boolValue
+                - name: boolValue
                   type: Boolean
                   description: |
                     Boolean value of the config variable.

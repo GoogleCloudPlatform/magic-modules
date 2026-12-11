@@ -1859,25 +1859,25 @@ resource "google_integration_connectors_connection" "pubsubconnection" {
           secret_version = google_secret_manager_secret_version.secret-version-1.name
         }
       }
-      additional_variable {
+      additional_variables {
         key          = "sample_string"
         string_value = "sampleString1"
       }
-      additional_variable {
-        key           = "sample_boolean"
-        boolean_value = true
+      additional_variables {
+        key        = "sample_boolean"
+        bool_value = true
       }
-      additional_variable {
-        key           = "sample_integer"
-        integer_value = 1
+      additional_variables {
+        key       = "sample_integer"
+        int_value = 1
       }
-      additional_variable {
+      additional_variables {
         key = "sample_secret"
         secret_value {
           secret_version = google_secret_manager_secret_version.secret-version-1.name
         }
       }
-      additional_variable {
+      additional_variables {
         key = "sample_encryption_key"
         encryption_key_value {
           type         = "GOOGLE_MANAGED"
@@ -1923,25 +1923,25 @@ resource "google_integration_connectors_connection" "pubsubconnection" {
           secret_version = google_secret_manager_secret_version.secret-version-2.name
         }
       }
-      additional_variable {
+      additional_variables {
         key          = "sample_string_updated"
         string_value = "sampleString2"
       }
-      additional_variable {
-        key           = "sample_boolean_updated"
-        boolean_value = false
+      additional_variables {
+        key        = "sample_boolean_updated"
+        bool_value = false
       }
-      additional_variable {
-        key           = "sample_integer_updated"
-        integer_value = 2
+      additional_variables {
+        key       = "sample_integer_updated"
+        int_value = 2
       }
-      additional_variable {
+      additional_variables {
         key = "sample_secret_updated"
         secret_value {
           secret_version = google_secret_manager_secret_version.secret-version-2.name
         }
       }
-      additional_variable {
+      additional_variables {
         key = "sample_encryption_key_updated"
         encryption_key_value {
           type         = "CUSTOMER_MANAGED"
@@ -1982,7 +1982,7 @@ resource "google_integration_connectors_connection" "pubsubconnection" {
       user_password {
         username = "listener2@xyz.com"
       }
-      additional_variable {
+      additional_variables {
         key = "sample_encryption_key_updated"
         encryption_key_value {
           type = "CUSTOMER_MANAGED"
@@ -2025,7 +2025,7 @@ resource "google_integration_connectors_connection" "pubsubconnection" {
           secret_version = google_secret_manager_secret_version.secret-version-2.name
         }
       }
-      additional_variable {
+      additional_variables {
         key = "sample_encryption_key_updated"
         encryption_key_value {
           kms_key_name = "sampleKmsKey2"
@@ -2073,7 +2073,7 @@ resource "google_integration_connectors_connection" "pubsubconnection" {
           secret_version = google_secret_manager_secret_version.secret-version-1.name
         }
       }
-      additional_variable {
+      additional_variables {
         key          = "sample_string_updated"
         string_value = "sampleString2"
       }
