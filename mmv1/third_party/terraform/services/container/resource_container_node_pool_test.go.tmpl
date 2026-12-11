@@ -50,6 +50,91 @@ func TestAccContainerNodePool_basic(t *testing.T) {
 	})
 }
 
+func TestAccContainerNodePool_deletedOutsideTerraform(t *testing.T) {
+	t.Parallel()
+
+	cluster := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	np1 := fmt.Sprintf("tf-test-nodepool-%s", acctest.RandString(t, 10))
+	np2 := fmt.Sprintf("tf-test-nodepool-%s", acctest.RandString(t, 10))
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerNodePoolDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerNodePool_twoNodePools(cluster, np1, np2, networkName, subnetworkName),
+			},
+			{
+				// The node pool cache is shared by the whole provider process, so
+				// both pools are cached after the first step. A pool deleted
+				// outside Terraform must be found gone and planned for creation.
+				PreConfig: func() { testAccDeleteNodePoolExternally(t, cluster, np2) },
+				Config:    testAccContainerNodePool_twoNodePools(cluster, np1, np2, networkName, subnetworkName),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_node_pool.np1", plancheck.ResourceActionNoop),
+						plancheck.ExpectResourceAction("google_container_node_pool.np2", plancheck.ResourceActionCreate),
+					},
+				},
+			},
+		},
+	})
+}
+
+func testAccDeleteNodePoolExternally(t *testing.T, clusterName, poolName string) {
+	config := acctest.GoogleProviderConfig(t)
+	userAgent := "terraform-provider-google-test"
+	location := "us-east1-b"
+	fqName := fmt.Sprintf("projects/%s/locations/%s/clusters/%s/nodePools/%s",
+		config.Project, location, clusterName, poolName)
+
+	op, err := container.NewClient(config, userAgent).Projects.Locations.Clusters.NodePools.Delete(fqName).Do()
+	if err != nil {
+		t.Fatalf("Failed to delete node pool externally: %s", err)
+	}
+
+	err = container.ContainerOperationWait(config, op, config.Project, location, "deleting node pool externally", userAgent, 20*time.Minute)
+	if err != nil {
+		t.Fatalf("Failed waiting for external GKE node pool deletion: %s", err)
+	}
+
+	// The provider caches the node pool list for 5 minutes, so wait for the
+	// cached entries to expire before the next read. Skipped in VCR replay.
+	acctest.Sleep(5*time.Minute + 30*time.Second)
+}
+
+func testAccContainerNodePool_twoNodePools(cluster, np1, np2, networkName, subnetworkName string) string {
+	return fmt.Sprintf(`
+resource "google_container_cluster" "cluster" {
+  name                = "%s"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  deletion_protection = false
+  network             = "%s"
+  subnetwork          = "%s"
+}
+
+resource "google_container_node_pool" "np1" {
+  name               = "%s"
+  location           = "us-east1-b"
+  cluster            = google_container_cluster.cluster.name
+  initial_node_count = 1
+}
+
+resource "google_container_node_pool" "np2" {
+  name               = "%s"
+  location           = "us-east1-b"
+  cluster            = google_container_cluster.cluster.name
+  initial_node_count = 1
+
+  depends_on = [google_container_node_pool.np1] # order these so VCR is deterministic
+}
+`, cluster, networkName, subnetworkName, np1, np2)
+}
+
 func TestAccContainerNodePool_resourceManagerTags(t *testing.T) {
 	t.Parallel()
 	pid := envvar.GetTestProjectFromEnv()
