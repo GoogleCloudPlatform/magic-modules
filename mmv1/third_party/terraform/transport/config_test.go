@@ -764,6 +764,11 @@ func TestConfigLoadAndValidate_defaultBatchingConfig(t *testing.T) {
 			transport_tpg.DefaultBatchSendIntervalSec,
 			config.RequestBatcherServiceUsage.SendAfter)
 	}
+	if config.RequestBatcherDns == nil || config.RequestBatcherDns.SendAfter != expectedDur {
+		t.Fatalf("expected DNS batcher SendAfter to be %d seconds, got %v",
+			transport_tpg.DefaultBatchSendIntervalSec,
+			config.RequestBatcherDns)
+	}
 }
 
 func TestConfigLoadAndValidate_customBatchingConfig(t *testing.T) {
@@ -804,6 +809,16 @@ func TestConfigLoadAndValidate_customBatchingConfig(t *testing.T) {
 
 	if config.RequestBatcherServiceUsage.EnableBatching {
 		t.Fatalf("expected EnableBatching to be false")
+	}
+
+	if config.RequestBatcherDns == nil || config.RequestBatcherDns.SendAfter != expectedDur {
+		t.Fatalf("expected DNS batcher SendAfter to be %d seconds, got %v",
+			1,
+			config.RequestBatcherDns)
+	}
+
+	if config.RequestBatcherDns.EnableBatching {
+		t.Fatalf("expected DNS batcher EnableBatching to be false")
 	}
 }
 

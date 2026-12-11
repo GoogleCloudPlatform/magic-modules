@@ -449,6 +449,7 @@ simultaneous requests being added to a batcher.
 
 * `google_project_service`
 * All `google_*_iam_*` resources
+* `google_dns_record_set`
 
 The `batching` block supports the following fields.
 

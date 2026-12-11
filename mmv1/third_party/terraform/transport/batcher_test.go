@@ -292,3 +292,204 @@ func testBasicCountBatches(t *testing.T, testName string, numBatches int) {
 		}(i)
 	}
 }
+
+func TestRequestBatcher_canCombineFlushesEarly(t *testing.T) {
+	testBatcher := NewRequestBatcher(
+		"testBatcher",
+		context.Background(),
+		&BatchingConfig{
+			SendAfter:      200 * time.Millisecond,
+			EnableBatching: true,
+		})
+
+	const maxBatchSize = 3
+	const totalRequests = 7
+
+	var mu sync.Mutex
+	var batchSizes []int
+
+	canCombine := func(currV interface{}, toAddV interface{}) bool {
+		return len(currV.([]int))+len(toAddV.([]int)) <= maxBatchSize
+	}
+
+	combine := func(currV interface{}, toAddV interface{}) (interface{}, error) {
+		curr := currV.([]int)
+		toAdd := toAddV.([]int)
+		combined := make([]int, 0, len(curr)+len(toAdd))
+		combined = append(combined, curr...)
+		combined = append(combined, toAdd...)
+		return combined, nil
+	}
+
+	sendBatch := func(name string, body interface{}) (interface{}, error) {
+		items := body.([]int)
+		mu.Lock()
+		batchSizes = append(batchSizes, len(items))
+		mu.Unlock()
+		return len(items), nil
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(totalRequests)
+	for i := 0; i < totalRequests; i++ {
+		go func(idx int) {
+			defer wg.Done()
+			req := &BatchRequest{
+				DebugId:      fmt.Sprintf("earlyFlush #%d", idx),
+				ResourceName: "testEarlyFlush",
+				Body:         []int{idx},
+				CanCombineF:  canCombine,
+				CombineF:     combine,
+				SendF:        sendBatch,
+			}
+			respV, err := testBatcher.SendRequestWithTimeout("earlyFlushKey", req, 5*time.Second)
+			if err != nil {
+				t.Errorf("request %d unexpected error: %v", idx, err)
+				return
+			}
+			size, ok := respV.(int)
+			if !ok || size < 1 || size > maxBatchSize {
+				t.Errorf("request %d got invalid batch size response: %v", idx, respV)
+			}
+		}(i)
+	}
+	wg.Wait()
+
+	mu.Lock()
+	defer mu.Unlock()
+	totalSent := 0
+	for _, s := range batchSizes {
+		if s > maxBatchSize {
+			t.Errorf("batch exceeded max size %d: got %d", maxBatchSize, s)
+		}
+		totalSent += s
+	}
+	if totalSent != totalRequests {
+		t.Errorf("expected %d total items sent, got %d across batches %v", totalRequests, totalSent, batchSizes)
+	}
+	if len(batchSizes) != 3 {
+		t.Errorf("expected 3 batches for %d items with max size %d, got %d (%v)", totalRequests, maxBatchSize, len(batchSizes), batchSizes)
+	}
+}
+
+func TestRequestBatcher_canCombinePartialFailureRetryIsolation(t *testing.T) {
+	testBatcher := NewRequestBatcher(
+		"testBatcher",
+		context.Background(),
+		&BatchingConfig{
+			SendAfter:      200 * time.Millisecond,
+			EnableBatching: true,
+		})
+
+	const maxBatchSize = 2
+	const failIdx = 2
+
+	var mu sync.Mutex
+	sentCounts := make(map[int]int)
+
+	canCombine := func(currV interface{}, toAddV interface{}) bool {
+		return len(currV.([]int))+len(toAddV.([]int)) <= maxBatchSize
+	}
+
+	combine := func(currV interface{}, toAddV interface{}) (interface{}, error) {
+		curr := currV.([]int)
+		toAdd := toAddV.([]int)
+		combined := make([]int, 0, len(curr)+len(toAdd))
+		combined = append(combined, curr...)
+		combined = append(combined, toAdd...)
+		return combined, nil
+	}
+
+	sendBatch := func(name string, body interface{}) (interface{}, error) {
+		items := body.([]int)
+		mu.Lock()
+		for _, item := range items {
+			sentCounts[item]++
+		}
+		mu.Unlock()
+		for _, item := range items {
+			if item == failIdx {
+				return nil, fmt.Errorf("failed item %d", failIdx)
+			}
+		}
+		return "ok", nil
+	}
+
+	var wg sync.WaitGroup
+	// Register requests 0 and 1 first (Batch 1 - succeeds), then 2 and 3 (Batch 2 - fails and retries).
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			req := &BatchRequest{
+				DebugId:      fmt.Sprintf("partialFail #%d", idx),
+				ResourceName: "testPartialFail",
+				Body:         []int{idx},
+				CanCombineF:  canCombine,
+				CombineF:     combine,
+				SendF:        sendBatch,
+			}
+			_, err := testBatcher.SendRequestWithTimeout("partialFailKey", req, 5*time.Second)
+			if idx == failIdx {
+				if err == nil || !strings.Contains(err.Error(), "failed item 2") {
+					t.Errorf("expected error for item %d, got: %v", idx, err)
+				}
+			} else if err != nil {
+				t.Errorf("expected success for item %d, got: %v", idx, err)
+			}
+		}(i)
+		if i == 1 {
+			// Give goroutines 0 and 1 a moment to register into Batch 1 before 2 and 3 arrive.
+			time.Sleep(30 * time.Millisecond)
+		}
+	}
+	wg.Wait()
+
+	mu.Lock()
+	defer mu.Unlock()
+	// Items 0 and 1 (in the first batch) must have been sent only once (never retried when batch 2 failed).
+	if sentCounts[0] != 1 || sentCounts[1] != 1 {
+		t.Errorf("expected items 0 and 1 to be sent exactly once, got counts: %v", sentCounts)
+	}
+	// Item 2 (failing item in batch 2) must have been tried once in batch and once in single retry.
+	if sentCounts[2] != 2 {
+		t.Errorf("expected failing item 2 to be tried twice, got %d (counts: %v)", sentCounts[2], sentCounts)
+	}
+}
+
+func TestRequestBatcher_stopCancelsPending(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	testBatcher := NewRequestBatcher(
+		"testBatcher",
+		ctx,
+		&BatchingConfig{
+			SendAfter:      10 * time.Second,
+			EnableBatching: true,
+		})
+
+	req := &BatchRequest{
+		DebugId:      "cancelTest",
+		ResourceName: "res",
+		Body:         1,
+		CombineF:     func(a, b interface{}) (interface{}, error) { return a, nil },
+		SendF:        func(string, interface{}) (interface{}, error) { return "ok", nil },
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		_, err := testBatcher.SendRequestWithTimeout("cancelKey", req, 15*time.Second)
+		errCh <- err
+	}()
+
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+
+	select {
+	case err := <-errCh:
+		if err == nil || !strings.Contains(err.Error(), "canceled") {
+			t.Errorf("expected cancellation error, got: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for canceled request to return")
+	}
+}

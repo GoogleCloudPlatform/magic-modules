@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 
@@ -1558,4 +1559,140 @@ resource "google_dns_record_set" "geo" {
   }
 }
 `, networkName, proxySubnetName, healthCheckName, backendName, urlMapName, httpProxyName, forwardingRuleName, zoneName, zoneName, zoneName, ttl)
+}
+
+func TestAccDNSRecordSet_batched(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDnsRecordSetDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDnsRecordSet_batchedCreate(context),
+			},
+			{
+				ResourceName:      "google_dns_record_set.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccDnsRecordSet_batchedUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dns_record_set.primary", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction("google_dns_record_set.batched[0]", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_dns_record_set.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccDnsRecordSet_batchedMixedCreateDelete(context),
+			},
+			{
+				ResourceName:      "google_dns_record_set.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccDnsRecordSet_batchedCreate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dns_managed_zone" "parent-zone" {
+  name        = "tf-test-dnszone-batch-%{random_suffix}"
+  dns_name    = "tf-test-dnszone-batch-%{random_suffix}.hashicorptest.com."
+  description = "Test Description"
+}
+
+resource "google_dns_record_set" "primary" {
+  managed_zone = google_dns_managed_zone.parent-zone.name
+  name         = "batch-primary.${google_dns_managed_zone.parent-zone.dns_name}"
+  type         = "A"
+  rrdatas      = ["127.0.0.1"]
+  ttl          = 300
+}
+
+resource "google_dns_record_set" "batched" {
+  count        = 9
+  managed_zone = google_dns_managed_zone.parent-zone.name
+  name         = "batch-record-${count.index}.${google_dns_managed_zone.parent-zone.dns_name}"
+  type         = "A"
+  rrdatas      = ["127.0.0.${10 + count.index}"]
+  ttl          = 300
+}
+`, context)
+}
+
+func testAccDnsRecordSet_batchedUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dns_managed_zone" "parent-zone" {
+  name        = "tf-test-dnszone-batch-%{random_suffix}"
+  dns_name    = "tf-test-dnszone-batch-%{random_suffix}.hashicorptest.com."
+  description = "Test Description"
+}
+
+resource "google_dns_record_set" "primary" {
+  managed_zone = google_dns_managed_zone.parent-zone.name
+  name         = "batch-primary.${google_dns_managed_zone.parent-zone.dns_name}"
+  type         = "A"
+  rrdatas      = ["127.0.1.1"]
+  ttl          = 600
+}
+
+resource "google_dns_record_set" "batched" {
+  count        = 9
+  managed_zone = google_dns_managed_zone.parent-zone.name
+  name         = "batch-record-${count.index}.${google_dns_managed_zone.parent-zone.dns_name}"
+  type         = "A"
+  rrdatas      = ["127.0.1.${10 + count.index}"]
+  ttl          = 600
+}
+`, context)
+}
+
+func testAccDnsRecordSet_batchedMixedCreateDelete(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dns_managed_zone" "parent-zone" {
+  name        = "tf-test-dnszone-batch-%{random_suffix}"
+  dns_name    = "tf-test-dnszone-batch-%{random_suffix}.hashicorptest.com."
+  description = "Test Description"
+}
+
+resource "google_dns_record_set" "primary" {
+  managed_zone = google_dns_managed_zone.parent-zone.name
+  name         = "batch-primary.${google_dns_managed_zone.parent-zone.dns_name}"
+  type         = "A"
+  rrdatas      = ["127.0.1.1"]
+  ttl          = 600
+}
+
+resource "google_dns_record_set" "batched" {
+  count        = 4
+  managed_zone = google_dns_managed_zone.parent-zone.name
+  name         = "batch-record-${count.index}.${google_dns_managed_zone.parent-zone.dns_name}"
+  type         = "A"
+  rrdatas      = ["127.0.1.${10 + count.index}"]
+  ttl          = 600
+}
+
+resource "google_dns_record_set" "added" {
+  count        = 5
+  managed_zone = google_dns_managed_zone.parent-zone.name
+  name         = "batch-added-${count.index}.${google_dns_managed_zone.parent-zone.dns_name}"
+  type         = "A"
+  rrdatas      = ["127.0.2.${10 + count.index}"]
+  ttl          = 300
+}
+`, context)
 }

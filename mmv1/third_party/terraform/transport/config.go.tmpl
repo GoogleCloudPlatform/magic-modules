@@ -157,6 +157,7 @@ type Config struct {
 
 	RequestBatcherServiceUsage *RequestBatcher
 	RequestBatcherIam          *RequestBatcher
+	RequestBatcherDns          *RequestBatcher
 
 	PreferGlobalEndpoints bool
 	PreferRegionalEndpoints bool
@@ -337,6 +338,7 @@ func (c *Config) LoadAndValidate(ctx context.Context) error {
 	c.Region = GetRegionFromRegionSelfLink(c.Region)
 	c.RequestBatcherServiceUsage = NewRequestBatcher("Service Usage", ctx, c.BatchingConfig)
 	c.RequestBatcherIam = NewRequestBatcher("IAM", ctx, c.BatchingConfig)
+	c.RequestBatcherDns = NewRequestBatcher("DNS", ctx, c.BatchingConfig)
 
 	c.setRPCClients()
 

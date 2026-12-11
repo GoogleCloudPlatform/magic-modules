@@ -402,19 +402,31 @@ func resourceDnsRecordSetCreate(d *schema.ResourceData, meta interface{}) error 
 		Additions: []*dns.ResourceRecordSet{rset},
 	}
 
+	// Lock per-rrset before checking existing records and creating the change.
+	lockName := fmt.Sprintf("projects/%s/managedZones/%s/rrsets/%s/%s", project, zone, name, rType)
+	transport_tpg.MutexStore.Lock(lockName)
+	defer transport_tpg.MutexStore.Unlock(lockName)
+
 	// The terraform provider is authoritative, so what we do here is check if
 	// any records that we are trying to create already exist and make sure we
 	// delete them, before adding in the changes requested.  Normally this would
 	// result in an AlreadyExistsError.
-	log.Printf("[DEBUG] DNS record list request for %q", zone)
-	res, err := NewClient(config, userAgent).ResourceRecordSets.List(project, zone).Do()
+	log.Printf("[DEBUG] DNS record list request for %q (%s %s)", zone, name, rType)
+	var res *dns.ResourceRecordSetsListResponse
+	err = transport_tpg.Retry(transport_tpg.RetryOptions{
+		RetryFunc: func() error {
+			var reqErr error
+			res, reqErr = NewClient(config, userAgent).ResourceRecordSets.List(project, zone).Name(name).Type(rType).Do()
+			return reqErr
+		},
+	})
 	if err != nil {
 		return fmt.Errorf("Error retrieving record sets for %q: %s", zone, err)
 	}
 	var deletions []*dns.ResourceRecordSet
 
 	for _, record := range res.Rrsets {
-		if record.Type != rType || record.Name != name {
+		if record.Type != rType || !strings.EqualFold(record.Name, name) {
 			continue
 		}
 		deletions = append(deletions, record)
@@ -423,30 +435,22 @@ func resourceDnsRecordSetCreate(d *schema.ResourceData, meta interface{}) error 
 		chg.Deletions = deletions
 	}
 
-	// Mutex
-	lockName := fmt.Sprintf("projects/%s/managedZones/%s/rrsets/%s/%s", project, zone, name, rType)
-	if err != nil {
-		return err
-	}
-	transport_tpg.MutexStore.Lock(lockName)
-	defer transport_tpg.MutexStore.Unlock(lockName)
-
 	log.Printf("[DEBUG] DNS Record create request: %#v", chg)
-	chg, err = NewClient(config, userAgent).Changes.Create(project, zone, chg).Do()
+	waiter, err := BatchRequestDnsChange(
+		project,
+		zone,
+		chg,
+		userAgent,
+		config,
+		fmt.Sprintf("Create DNS RecordSet %s (%s) in zone %s", name, rType, zone),
+	)
 	if err != nil {
 		return fmt.Errorf("Error creating DNS RecordSet: %s", err)
 	}
 
 	d.SetId(fmt.Sprintf("projects/%s/managedZones/%s/rrsets/%s/%s", project, zone, name, rType))
 
-	w := &DnsChangeWaiter{
-		Service:     NewClient(config, userAgent),
-		Change:      chg,
-		Project:     project,
-		ManagedZone: zone,
-		SleepUnit:   config.SleepUnit,
-	}
-	_, err = w.Conf().WaitForState()
+	err = waiter.Wait()
 	if err != nil {
 		return fmt.Errorf("Error waiting for Google DNS change: %s", err)
 	}
@@ -591,26 +595,23 @@ func resourceDnsRecordSetDelete(d *schema.ResourceData, meta interface{}) error 
 
 	// Mutex
 	lockName := fmt.Sprintf("projects/%s/managedZones/%s/rrsets/%s/%s", project, zone, name, rType)
-	if err != nil {
-		return err
-	}
 	transport_tpg.MutexStore.Lock(lockName)
 	defer transport_tpg.MutexStore.Unlock(lockName)
 
 	log.Printf("[DEBUG] DNS Record delete request: %#v", chg)
-	chg, err = NewClient(config, userAgent).Changes.Create(project, zone, chg).Do()
+	waiter, err := BatchRequestDnsChange(
+		project,
+		zone,
+		chg,
+		userAgent,
+		config,
+		fmt.Sprintf("Delete DNS RecordSet %s (%s) in zone %s", name, rType, zone),
+	)
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, "google_dns_record_set")
 	}
 
-	w := &DnsChangeWaiter{
-		Service:     NewClient(config, userAgent),
-		Change:      chg,
-		Project:     project,
-		ManagedZone: zone,
-		SleepUnit:   config.SleepUnit,
-	}
-	_, err = w.Conf().WaitForState()
+	err = waiter.Wait()
 	if err != nil {
 		return fmt.Errorf("Error waiting for Google DNS change: %s", err)
 	}
@@ -684,20 +685,38 @@ func resourceDnsRecordSetUpdate(d *schema.ResourceData, meta interface{}) error 
 		oldRR, _ := d.GetChange(rrKey)
 		chg.Deletions[0].Rrdatas[i] = oldRR.(string)
 	}
+	oldTypeStr := oldType.(string)
+	newTypeStr := newType.(string)
+	oldLockName := fmt.Sprintf("projects/%s/managedZones/%s/rrsets/%s/%s", project, zone, recordName, oldTypeStr)
+	newLockName := fmt.Sprintf("projects/%s/managedZones/%s/rrsets/%s/%s", project, zone, recordName, newTypeStr)
+	if oldLockName == newLockName {
+		transport_tpg.MutexStore.Lock(oldLockName)
+		defer transport_tpg.MutexStore.Unlock(oldLockName)
+	} else {
+		firstLock, secondLock := oldLockName, newLockName
+		if firstLock > secondLock {
+			firstLock, secondLock = secondLock, firstLock
+		}
+		transport_tpg.MutexStore.Lock(firstLock)
+		defer transport_tpg.MutexStore.Unlock(firstLock)
+		transport_tpg.MutexStore.Lock(secondLock)
+		defer transport_tpg.MutexStore.Unlock(secondLock)
+	}
+
 	log.Printf("[DEBUG] DNS Record change request: %#v old: %#v new: %#v", chg, chg.Deletions[0], chg.Additions[0])
-	chg, err = NewClient(config, userAgent).Changes.Create(project, zone, chg).Do()
+	waiter, err := BatchRequestDnsChange(
+		project,
+		zone,
+		chg,
+		userAgent,
+		config,
+		fmt.Sprintf("Update DNS RecordSet %s (%s -> %s) in zone %s", recordName, oldTypeStr, newTypeStr, zone),
+	)
 	if err != nil {
 		return fmt.Errorf("Error changing DNS RecordSet: %s", err)
 	}
 
-	w := &DnsChangeWaiter{
-		Service:     NewClient(config, userAgent),
-		Change:      chg,
-		Project:     project,
-		ManagedZone: zone,
-		SleepUnit:   config.SleepUnit,
-	}
-	if _, err = w.Conf().WaitForState(); err != nil {
+	if err = waiter.Wait(); err != nil {
 		return fmt.Errorf("Error waiting for Google DNS change: %s", err)
 	}
 

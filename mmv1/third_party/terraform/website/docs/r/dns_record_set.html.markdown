@@ -11,6 +11,8 @@ Manages a set of DNS records within Google Cloud DNS. For more information see [
 
 ~> **Note:** The provider treats this resource as an authoritative record set. This means existing records (including the default records) for the given type will be overwritten when you create this resource in Terraform. In addition, the Google Cloud DNS API requires NS and SOA records to be present at all times, so Terraform will not actually remove NS or SOA records on the root of the zone during destroy but will report that it did.
 
+-> **Note:** Concurrent `google_dns_record_set` creates, updates, and deletes within the same managed zone are automatically batched into fewer Cloud DNS `changes.create` API calls (up to 1,000 additions and 1,000 deletions per call). See the provider [`batching`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/guides/provider_reference.html#batching) configuration documentation for details.
+
 ## Example Usage
 
 ### Binding a DNS name to the ephemeral IP of a new instance:

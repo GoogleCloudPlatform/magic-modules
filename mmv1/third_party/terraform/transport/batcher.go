@@ -42,6 +42,13 @@ type (
 		// CombineF function determines how to combine bodies from two batches.
 		CombineF BatcherCombineFunc
 
+		// CanCombineF is an optional predicate determining whether toAdd can be
+		// combined into the current batch body without exceeding API batch limits
+		// or causing conflicts. If nil, requests can always be combined.
+		// When CanCombineF returns false, the existing batch is flushed immediately
+		// and a new batch is started for the incoming request.
+		CanCombineF BatcherCanCombineFunc
+
 		// SendF function determines how to actually send a batched request to a
 		// third party service. The arguments given to this function are
 		// (ResourceName, Body) where Body may have been combined with other request
@@ -55,6 +62,10 @@ type (
 
 	// BatcherCombineFunc is a function type for combine existing batches and additional batch data
 	BatcherCombineFunc func(body interface{}, toAdd interface{}) (interface{}, error)
+
+	// BatcherCanCombineFunc is a function type for checking whether additional batch data
+	// can be combined into an existing batch without exceeding API limits or conflicting.
+	BatcherCanCombineFunc func(body interface{}, toAdd interface{}) bool
 
 	// BatcherSendFunc is a function type for sending a batch request
 	BatcherSendFunc func(resourceName string, body interface{}) (interface{}, error)
@@ -129,6 +140,7 @@ func (b *RequestBatcher) stop() {
 	for batchKey, batch := range b.batches {
 		log.Printf("[DEBUG] Cancelling started batch for batchKey %q", batchKey)
 		batch.timer.Stop()
+		delete(b.batches, batchKey)
 		for _, l := range batch.subscribers {
 			close(l.respCh)
 		}
@@ -173,7 +185,10 @@ func (b *RequestBatcher) SendRequestWithTimeout(batchKey string, request *BatchR
 	defer cancel()
 
 	select {
-	case resp := <-respCh:
+	case resp, ok := <-respCh:
+		if !ok {
+			break
+		}
 		if resp.err != nil {
 			return nil, fmt.Errorf("Request `%s` returned error: %w", request.DebugId, resp.err)
 		}
@@ -206,51 +221,68 @@ func (b *RequestBatcher) SendRequestWithTimeout(batchKey string, request *BatchR
 // request into this existing batch. Else, this method manages starting a new
 // batch and adding it to the RequestBatcher's started batches.
 func (b *RequestBatcher) registerBatchRequest(batchKey string, newRequest *BatchRequest) (<-chan batchResponse, error) {
-	b.Lock()
-	defer b.Unlock()
+	var batchToFlush *startedBatch
+	respCh, err := func() (<-chan batchResponse, error) {
+		b.Lock()
+		defer b.Unlock()
 
-	// If batch already exists, combine this request into existing request.
-	if batch, ok := b.batches[batchKey]; ok {
-		return batch.addRequest(newRequest)
-	}
+		// If batch already exists, combine this request into existing request when allowed.
+		if batch, ok := b.batches[batchKey]; ok {
+			if batch.CanCombineF == nil || batch.CanCombineF(batch.Body, newRequest.Body) {
+				return batch.addRequest(newRequest)
+			}
 
-	// Batch doesn't exist for given batch key - create a new batch.
-
-	log.Printf("[DEBUG] Creating new batch %q from request %q", newRequest.DebugId, batchKey)
-
-	// The calling goroutine will need a channel to wait on for a response.
-	respCh := make(chan batchResponse, 1)
-	sub := batchSubscriber{
-		singleRequest: newRequest,
-		respCh:        respCh,
-	}
-
-	// Create a new batch with copy of the given batch request.
-	b.batches[batchKey] = &startedBatch{
-		BatchRequest: &BatchRequest{
-			ResourceName: newRequest.ResourceName,
-			Body:         newRequest.Body,
-			CombineF:     newRequest.CombineF,
-			SendF:        newRequest.SendF,
-			DebugId:      fmt.Sprintf("Combined batch for started batch %q", batchKey),
-		},
-		batchKey:    batchKey,
-		subscribers: []batchSubscriber{sub},
-	}
-
-	// Start a timer to send the request
-	b.batches[batchKey].timer = time.AfterFunc(b.SendAfter, func() {
-		batch := b.popBatch(batchKey)
-		if batch == nil {
-			log.Printf("[ERROR] batch should have been added to saved batches - just run as single request %q", newRequest.DebugId)
-			respCh <- newRequest.send()
-			close(respCh)
-		} else {
-			b.sendBatchWithSingleRetry(batchKey, batch)
+			// Existing batch cannot accept newRequest (e.g. reached API batch limit or conflict).
+			// Detach and flush the existing batch immediately, then start a fresh batch below.
+			log.Printf("[DEBUG] Batch %q cannot combine request %q; flushing existing batch (%d requests) early",
+				batchKey, newRequest.DebugId, len(batch.subscribers))
+			batch.timer.Stop()
+			delete(b.batches, batchKey)
+			batchToFlush = batch
 		}
-	})
 
-	return respCh, nil
+		// Batch doesn't exist for given batch key (or was just flushed) - create a new batch.
+
+		log.Printf("[DEBUG] Creating new batch %q from request %q", newRequest.DebugId, batchKey)
+
+		// The calling goroutine will need a channel to wait on for a response.
+		respCh := make(chan batchResponse, 1)
+		sub := batchSubscriber{
+			singleRequest: newRequest,
+			respCh:        respCh,
+		}
+
+		// Create a new batch with copy of the given batch request.
+		newBatch := &startedBatch{
+			BatchRequest: &BatchRequest{
+				ResourceName: newRequest.ResourceName,
+				Body:         newRequest.Body,
+				CombineF:     newRequest.CombineF,
+				CanCombineF:  newRequest.CanCombineF,
+				SendF:        newRequest.SendF,
+				DebugId:      fmt.Sprintf("Combined batch for started batch %q", batchKey),
+			},
+			batchKey:    batchKey,
+			subscribers: []batchSubscriber{sub},
+		}
+		b.batches[batchKey] = newBatch
+
+		// Start a timer to send the request
+		newBatch.timer = time.AfterFunc(b.SendAfter, func() {
+			batch := b.popBatchIfMatch(batchKey, newBatch)
+			if batch != nil {
+				b.sendBatchWithSingleRetry(batchKey, batch)
+			}
+		})
+
+		return respCh, nil
+	}()
+
+	if batchToFlush != nil {
+		go b.sendBatchWithSingleRetry(batchKey, batchToFlush)
+	}
+
+	return respCh, err
 }
 
 func (b *RequestBatcher) sendBatchWithSingleRetry(batchKey string, batch *startedBatch) {
@@ -281,15 +313,16 @@ func (b *RequestBatcher) sendBatchWithSingleRetry(batchKey string, batch *starte
 	}
 }
 
-// popBatch safely gets and removes a batch with given batchkey from the
-// RequestBatcher's started batches.
-func (b *RequestBatcher) popBatch(batchKey string) *startedBatch {
+// popBatchIfMatch safely gets and removes the expected batch with given batchKey from the
+// RequestBatcher's started batches. Returns nil if the batch was already popped, flushed
+// early, or canceled.
+func (b *RequestBatcher) popBatchIfMatch(batchKey string, expected *startedBatch) *startedBatch {
 	b.Lock()
 	defer b.Unlock()
 
 	batch, ok := b.batches[batchKey]
-	if !ok {
-		log.Printf("[DEBUG] Batch with ID %q not found in batcher", batchKey)
+	if !ok || batch != expected {
+		log.Printf("[DEBUG] Batch with ID %q already flushed or not found in batcher", batchKey)
 		return nil
 	}
 
