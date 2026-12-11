@@ -1,0 +1,126 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: ExclusionWindow
+description: |
+  A time period during which new fault injection experiments are blocked from starting
+  in a project and location.
+references:
+  guides:
+    Fault Injection Testing overview: https://docs.cloud.google.com/fault-injection-testing/overview
+docs:
+  note: |
+    Creating a `google_fault_injection_testing_exclusion_window` creates an inactive
+    exclusion window that does not block experiments until it is started via the
+    Google Cloud Console, gcloud CLI, or Fault Testing API (`StartExclusionWindow`).
+base_url: projects/{{project}}/locations/{{location}}/exclusionWindows
+self_link: projects/{{project}}/locations/{{location}}/exclusionWindows/{{exclusion_window_id}}
+create_url: projects/{{project}}/locations/{{location}}/exclusionWindows?exclusionWindowId={{exclusion_window_id}}
+update_verb: PATCH
+update_mask: true
+id_format: projects/{{project}}/locations/{{location}}/exclusionWindows/{{exclusion_window_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/exclusionWindows/{{exclusion_window_id}}
+  - '{{project}}/{{location}}/{{exclusion_window_id}}'
+  - '{{location}}/{{exclusion_window_id}}'
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+samples:
+  - name: fault_injection_testing_exclusion_window_basic
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    steps:
+      - name: fault_injection_testing_exclusion_window_basic
+        resource_id_vars:
+          exclusion_window_id: exwin
+  - name: fault_injection_testing_exclusion_window_full
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    resource_id_vars:
+      exclusion_window_id: exwin
+    steps:
+      - name: fault_injection_testing_exclusion_window_full
+        vars:
+          description: Black Friday freeze
+          duration: 3600s
+      - name: fault_injection_testing_exclusion_window_full_update
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_exclusion_window_full.tf.tmpl
+        vars:
+          description: Extended maintenance freeze
+          duration: 7200s
+      - name: fault_injection_testing_exclusion_window_full_unset
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_exclusion_window_full.tf.tmpl
+        vars:
+          description: null
+          duration: 1800s
+parameters:
+  - name: location
+    type: String
+    description: |
+      The location of the exclusion window, for example `us-central1`.
+    required: true
+    immutable: true
+    url_param_only: true
+  - name: exclusionWindowId
+    type: String
+    description: |
+      The ID to use for the exclusion window, which becomes the final component
+      of the resource name. Must be 4-63 characters, start with a lowercase letter,
+      end with a lowercase letter or number, and contain only lowercase letters,
+      numbers, and hyphens.
+    required: true
+    immutable: true
+    url_param_only: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The resource name of the exclusion window.
+      Format: `projects/{project}/locations/{location}/exclusionWindows/{exclusion_window}`
+    output: true
+  - name: description
+    type: String
+    description: |
+      Description of the exclusion window's purpose (for example, `"Black Friday freeze"`).
+      Maximum length is 2000 characters.
+  - name: duration
+    type: String
+    description: |
+      The length of time the exclusion window remains active once started, specified as a
+      duration in seconds ending in `s` (for example, `"86400s"` for 24 hours).
+      Minimum duration is 1 minute (`"60s"`), maximum is 10 days (`"864000s"`).
+    required: true
+    diff_suppress_func: 'tpgresource.DurationDiffSuppress'
+  - name: startTime
+    type: String
+    description: |
+      The timestamp when the exclusion window was started. Empty if the window has not been started.
+    output: true
+  - name: endTime
+    type: String
+    description: |
+      The timestamp when the exclusion window expires. Empty if the window has not been started.
+    output: true
+  - name: tags
+    type: KeyValuePairs
+    description: |
+      Resource Manager tag keys and values directly bound to this resource.
+      For example:
+      `"123/environment": "production"`, `"123/costCenter": "marketing"`.
+    immutable: true
+    ignore_read: true
