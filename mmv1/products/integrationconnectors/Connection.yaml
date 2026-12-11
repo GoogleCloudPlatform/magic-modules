@@ -832,6 +832,299 @@ properties:
                     description: |
                       The resource name of the secret version in the format,
                       format as: projects/*/secrets/*/versions/*.
+      - name: listenerAuthConfig
+        type: NestedObject
+        description: |
+          Auth details for the event listener.
+        properties:
+          - name: authType
+            type: String
+            description: |
+              The type of authentication configured.
+              Possible values include: `USER_PASSWORD`, `OAUTH2_JWT_BEARER`, `OAUTH2_CLIENT_CREDENTIALS`, `SSH_PUBLIC_KEY`, `OAUTH2_AUTH_CODE_FLOW`, `GOOGLE_AUTHENTICATION`, `OAUTH2_AUTH_CODE_FLOW_GOOGLE_MANAGED`.
+          - name: additionalVariables
+            type: Array
+            description: |
+              List containing additional auth configs.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: key
+                  type: String
+                  required: true
+                  description: |
+                    Key for the config variable.
+                - name: intValue
+                  type: Integer
+                  description: |
+                    Integer value of the config variable.
+                - name: stringValue
+                  type: String
+                  description: |
+                    String value of the config variable.
+                - name: boolValue
+                  type: Boolean
+                  description: |
+                    Boolean value of the config variable.
+                - name: secretValue
+                  type: NestedObject
+                  description: |
+                    Secret value of the config variable.
+                  properties:
+                    - name: secretVersion
+                      type: String
+                      required: true
+                      description: |
+                        The resource name of the secret version in the format
+                        `projects/*/secrets/*/versions/*`.
+                - name: encryptionKeyValue
+                  type: NestedObject
+                  description: |
+                    Encryption key value of the config variable.
+                  properties:
+                    - name: type
+                      type: Enum
+                      description: |
+                        Type of encryption key.
+                      enum_values:
+                        - GOOGLE_MANAGED
+                        - CUSTOMER_MANAGED
+                    - name: kmsKeyName
+                      type: String
+                      description: |
+                        The KMS key name with which the content of the operation is encrypted.
+                        The expected format is `projects/*/locations/*/keyRings/*/cryptoKeys/*`.
+                        Will be empty string if Google-managed.
+          - name: authKey
+            type: String
+            description: |
+              Identifier key for auth config.
+          - name: userPassword
+            type: NestedObject
+            description: |
+              User password for authentication.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
+              - eventing_config.0.listener_auth_config.0.oauth2_client_credentials
+              - eventing_config.0.listener_auth_config.0.ssh_public_key
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow_google_managed
+            properties:
+              - name: username
+                type: String
+                description: |
+                  Username for authentication.
+              - name: password
+                type: NestedObject
+                description: |
+                  Secret version reference containing the password.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+          - name: oauth2JwtBearer
+            type: NestedObject
+            description: |
+              OAuth2 JWT Bearer for authentication.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.user_password
+              - eventing_config.0.listener_auth_config.0.oauth2_client_credentials
+              - eventing_config.0.listener_auth_config.0.ssh_public_key
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow_google_managed
+            properties:
+              - name: clientKey
+                type: NestedObject
+                description: |
+                  Secret version reference containing a PKCS#8 PEM-encoded private key associated with the client certificate.
+                  This private key is used to sign JWTs for the jwt-bearer authorization grant.
+                  Specified in the format `projects/*/secrets/*/versions/*`.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+              - name: jwtClaims
+                type: NestedObject
+                description: |
+                  JWT claims used for the jwt-bearer authorization grant.
+                properties:
+                  - name: issuer
+                    type: String
+                    description: |
+                      Value for the "iss" claim.
+                  - name: subject
+                    type: String
+                    description: |
+                      Value for the "sub" claim.
+                  - name: audience
+                    type: String
+                    description: |
+                      Value for the "aud" claim.
+          - name: oauth2ClientCredentials
+            type: NestedObject
+            description: |
+              OAuth2 Client Credentials for authentication.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.user_password
+              - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
+              - eventing_config.0.listener_auth_config.0.ssh_public_key
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow_google_managed
+            properties:
+              - name: clientId
+                type: String
+                description: |
+                  The client identifier.
+              - name: clientSecret
+                type: NestedObject
+                description: |
+                  Secret version reference containing the client secret.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+          - name: sshPublicKey
+            type: NestedObject
+            description: |
+              SSH Public Key for authentication.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.user_password
+              - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
+              - eventing_config.0.listener_auth_config.0.oauth2_client_credentials
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow_google_managed
+            properties:
+              - name: username
+                type: String
+                description: |
+                  The user account used to authenticate.
+              - name: sshClientCert
+                type: NestedObject
+                description: |
+                  SSH client cert. It should contain both public and private key.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+              - name: certType
+                type: String
+                description: |
+                  Format of SSH client cert.
+              - name: sshClientCertPass
+                type: NestedObject
+                description: |
+                  Password (passphrase) for SSH client certificate if it has one.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+          - name: oauth2AuthCodeFlow
+            type: NestedObject
+            description: |
+              Parameters to support OAuth 2.0 Auth Code Grant authentication.
+            allow_empty_object: true
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.user_password
+              - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
+              - eventing_config.0.listener_auth_config.0.oauth2_client_credentials
+              - eventing_config.0.listener_auth_config.0.ssh_public_key
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow_google_managed
+            properties:
+              - name: authCode
+                type: String
+                sensitive: true
+                # Write-only: not returned by GET.
+                ignore_read: true
+                description: |
+                  Authorization code to be exchanged for access and refresh tokens.
+              - name: pkceVerifier
+                type: String
+                sensitive: true
+                # Write-only: not returned by GET.
+                ignore_read: true
+                description: |
+                  PKCE verifier to be used during the auth code exchange.
+              - name: redirectUri
+                type: String
+                # Write-only: not returned by GET.
+                ignore_read: true
+                description: |
+                  Redirect URI to be provided during the auth code exchange.
+              - name: clientId
+                type: String
+                description: |
+                  Client ID for user-provided OAuth app.
+              - name: clientSecret
+                type: NestedObject
+                description: |
+                  Client secret for user-provided OAuth app.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+              - name: scopes
+                type: Array
+                description: |
+                  Scopes the connection will request when the user performs the auth code flow.
+                item_type:
+                  type: String
+              - name: enablePkce
+                type: Boolean
+                description: |
+                  Whether to enable PKCE when the user performs the auth code flow.
+              - name: authUri
+                type: String
+                description: |
+                  Auth URL for Authorization Code Flow.
+          - name: oauth2AuthCodeFlowGoogleManaged
+            type: NestedObject
+            description: |
+              Parameters to support OAuth 2.0 Auth Code Grant authentication using Google-provided OAuth client.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.user_password
+              - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
+              - eventing_config.0.listener_auth_config.0.oauth2_client_credentials
+              - eventing_config.0.listener_auth_config.0.ssh_public_key
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow
+            properties:
+              - name: authCode
+                type: String
+                sensitive: true
+                # Write-only: not returned by GET.
+                ignore_read: true
+                description: |
+                  Authorization code to be exchanged for access and refresh tokens.
+              - name: redirectUri
+                type: String
+                # Write-only: not returned by GET.
+                ignore_read: true
+                description: |
+                  Redirect URI to be provided during the auth code exchange.
+              - name: scopes
+                type: Array
+                required: true
+                description: |
+                  Scopes the connection will request when the user performs the auth code flow.
+                item_type:
+                  type: String
       - name: additionalVariable
         api_name: additionalVariables
         type: Array
