@@ -15,6 +15,7 @@ resource "google_chronicle_environment" "{{$.PrimaryResourceId}}" {
     dynamic_parameter_id = 123
     value = "value1"
   }
+  weight = 1
 
   environment_allowed_for_all_users = true
   deletion_protection = false
