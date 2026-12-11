@@ -815,6 +815,7 @@ service/spanner:
   - google_spanner_.*
 service/speech:
   resources:
+  - google_speech_.*
   - google_speech_to_text_.*
 service/sqladmin-cp:
   resources:
