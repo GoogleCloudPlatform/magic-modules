@@ -1954,6 +1954,16 @@ func testAccIntegrationConnectorsConnection_listenerAuthConfigOauthResource(t *t
 				ImportStateVerifyIgnore: importIgnore,
 			},
 			{
+				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeWriteOnly(context),
+				ConfigPlanChecks: updatePlanCheck,
+			},
+			{
+				ResourceName:            "google_integration_connectors_connection.pubsubconnection",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: importIgnoreAuthCode,
+			},
+			{
 				Config:           testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeGmCreate(context),
 				ConfigPlanChecks: updatePlanCheck,
 			},
@@ -2960,6 +2970,42 @@ resource "google_integration_connectors_connection" "pubsubconnection" {
       auth_type = "OAUTH2_AUTH_CODE_FLOW"
       oauth2_auth_code_flow {
         auth_uri = "https://example.com/auth2"
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
+`, context)
+}
+
+func testAccIntegrationConnectorsConnection_listenerAuthConfig_authCodeWriteOnly(context map[string]interface{}) string {
+	return testAccIntegrationConnectorsConnection_listenerAuthConfigSetup(context) + acctest.Nprintf(`
+resource "google_integration_connectors_connection" "pubsubconnection" {
+  name              = "tf-test-test-pubsub%{random_suffix}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "OAUTH2_AUTH_CODE_FLOW"
+      oauth2_auth_code_flow {
+        auth_code    = "sampleauthcode3"
+        redirect_uri = "https://example.com/callback3"
       }
     }
   }

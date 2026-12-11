@@ -1037,6 +1037,7 @@ properties:
             type: NestedObject
             description: |
               Parameters to support OAuth 2.0 Auth Code Grant authentication.
+            allow_empty_object: true
             conflicts:
               - eventing_config.0.listener_auth_config.0.user_password
               - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
