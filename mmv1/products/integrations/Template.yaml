@@ -13,8 +13,6 @@
 
 ---
 name: Template
-api_variant_patterns:
-  - projects/{project}/locations/{location}/templates/{template}
 description: |
   An Application Integration template represents a reusable integration workflow package that can be shared across projects.
 references:
@@ -35,10 +33,7 @@ sweeper:
   identifier_field: displayName
   url_substitutions:
     - region: us-east4
-    - region: southamerica-west1
-    - region: asia-east2
 custom_code:
-  constants: templates/terraform/constants/integrations_template.go.tmpl
   update_encoder: templates/terraform/update_encoder/integrations_template.go.tmpl
 samples:
   - name: integrations_template_basic
@@ -144,11 +139,12 @@ properties:
             description: |
               JSON-encoded `IntegrationVersion` object representing the integration version for this template.
             required: true
-            diff_suppress_func: integrationsTemplateIntegrationVersionDiffSuppress
+            ignore_read: true
       - name: subIntegrationVersionTemplates
         type: Array
         description: |
           Sub-integrations required to add this template.
+        ignore_read: true
         item_type:
           type: NestedObject
           properties:
@@ -162,7 +158,6 @@ properties:
               description: |
                 JSON-encoded `IntegrationVersion` object representing the sub-integration version for this template.
               required: true
-              diff_suppress_func: integrationsTemplateIntegrationVersionDiffSuppress
   - name: components
     type: Array
     description: |
