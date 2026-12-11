@@ -1,0 +1,33 @@
+resource "google_folder" "security_policy_target" {
+  provider            = google-beta
+  display_name        = "{{index $.ResourceIdVars "folder_name"}}"
+  parent              = "organizations/{{index $.TestEnvVars "org_id"}}"
+  deletion_protection = false
+}
+
+resource "google_compute_organization_security_policy" "policy" {
+  provider     = google-beta
+  display_name = "{{index $.ResourceIdVars "policy_name"}}"
+  parent       = google_folder.security_policy_target.name
+  type         = "FIREWALL"
+}
+
+resource "google_compute_organization_security_policy_rule" "{{$.PrimaryResourceId}}" {
+  provider       = google-beta
+  policy_id      = google_compute_organization_security_policy.policy.id
+  action         = "deny"
+  direction      = "INGRESS"
+  enable_logging = false
+  description    = "Updated description"
+
+  match {
+    config {
+      src_ip_ranges = ["172.16.0.0/12"]
+      layer4_config {
+        ip_protocol = "udp"
+        ports       = ["53"]
+      }
+    }
+  }
+  priority = 100
+}
