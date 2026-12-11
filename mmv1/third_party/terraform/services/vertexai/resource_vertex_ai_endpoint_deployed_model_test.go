@@ -36,6 +36,11 @@ func TestAccVertexAIEndpointDeployedModel_invalidID(t *testing.T) {
 				ExpectError: invalidIDError,
 			},
 			{
+				Config:             testAccVertexAIEndpointDeployedModel_invalidID(`"12345678901"`),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			},
+			{
 				Config:      testAccVertexAIEndpointDeployedModel_invalidID("terraform_data.empty_id.output"),
 				ExpectError: invalidIDError,
 			},
