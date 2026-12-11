@@ -33,6 +33,8 @@ samples:
     # Apigee allows only one org per project, so CI tests need a dedicated google_project
     # and ./test-fixtures/ bundle path (covered by apigee_api_keyvaluemaps_test).
     exclude_test: true
+    steps:
+      - name: apigee_api_keyvaluemaps_basic
   - name: apigee_api_keyvaluemaps_test
     primary_resource_id: apigee_api_keyvaluemaps
     exclude_basic_doc: true
@@ -46,13 +48,17 @@ samples:
       org_id: ORG_ID
       billing_account: BILLING_ACCT
     steps:
-      - vars:
+      - name: apigee_api_keyvaluemaps_test
+        vars:
           masked_values: true
-      - vars:
+      - name: apigee_api_keyvaluemaps_test
+        vars:
           masked_values: false
-      - vars:
+      - name: apigee_api_keyvaluemaps_test
+        vars:
           masked_values: true
-      - vars:
+      - name: apigee_api_keyvaluemaps_test
+        vars:
           masked_values: null
 parameters:
   - name: api_id
