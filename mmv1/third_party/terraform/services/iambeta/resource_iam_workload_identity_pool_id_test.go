@@ -18,10 +18,14 @@ func TestValidateIAMBetaWorkloadIdentityPoolId(t *testing.T) {
 		{TestName: "has a hyphen", Value: "foo-bar"},
 		{TestName: "default pool format", Value: "foo-bar.svc.id.goog"},
 		{TestName: "default pool format with base name ending in a suffix character", Value: "goods.svc.id.goog"},
+		{TestName: "default pool format with gcp- project ID", Value: "gcp-proj-mgmt.svc.id.goog"},
+		{TestName: "default pool format with gcp- project ID and extra hyphen", Value: "gcp-proj-mgmt-test.svc.id.goog"},
 
 		// With errors
 		{TestName: "empty", Value: "", ExpectError: true},
 		{TestName: "starts with a gcp-", Value: "gcp-foobar", ExpectError: true},
+		{TestName: "starts with gcp- and suffix in middle", Value: "gcp-foo.svc.id.goog-bar", ExpectError: true},
+		{TestName: "starts with gcp- and repeated suffix", Value: "gcp-foo.svc.id.goog.svc.id.goog", ExpectError: true},
 		{TestName: "with uppercase", Value: "fooBar", ExpectError: true},
 		{TestName: "has an slash", Value: "foo/bar", ExpectError: true},
 		{TestName: "has an backslash", Value: "foo\bar", ExpectError: true},
