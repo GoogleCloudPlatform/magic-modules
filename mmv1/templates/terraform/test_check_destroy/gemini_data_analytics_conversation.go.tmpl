@@ -1,0 +1,37 @@
+config := acctest.GoogleProviderConfig(t)
+url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(geminidataanalytics.Product, config)+"projects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}location{{"}}"}}/conversations/{{"{{"}}conversation_id{{"}}"}}")
+if err != nil {
+	return err
+}
+
+billingProject := ""
+
+if config.BillingProject != "" {
+	billingProject = config.BillingProject
+}
+
+if location := rs.Primary.Attributes["location"]; location != "" && location != "global" {
+	universeDomain := config.UniverseDomain
+	if universeDomain == "" {
+		universeDomain = "googleapis.com"
+	}
+	if strings.HasPrefix(url, "https://geminidataanalytics."+universeDomain+"/") {
+		switch location {
+		case "us", "eu", "asia-south1", "europe-west4":
+			url = strings.Replace(url, "https://geminidataanalytics.", fmt.Sprintf("https://geminidataanalytics.%s.rep.", location), 1)
+		default:
+			url = strings.Replace(url, "https://geminidataanalytics.", fmt.Sprintf("https://geminidataanalytics-%s.", location), 1)
+		}
+	}
+}
+
+_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+	Config:    config,
+	Method:    "GET",
+	Project:   billingProject,
+	RawURL:    url,
+	UserAgent: config.UserAgent,
+})
+if err == nil {
+	return fmt.Errorf("GeminiDataAnalyticsConversation still exists at %s", url)
+}

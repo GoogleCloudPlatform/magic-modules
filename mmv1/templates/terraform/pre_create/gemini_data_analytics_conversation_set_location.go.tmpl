@@ -1,0 +1,15 @@
+if location, ok := d.GetOk("location"); ok && location.(string) != "global" {
+	loc := location.(string)
+	universeDomain := config.UniverseDomain
+	if universeDomain == "" {
+		universeDomain = "googleapis.com"
+	}
+	if strings.HasPrefix(url, "https://geminidataanalytics."+universeDomain+"/") {
+		switch loc {
+		case "us", "eu", "asia-south1", "europe-west4":
+			url = strings.Replace(url, "https://geminidataanalytics.", fmt.Sprintf("https://geminidataanalytics.%s.rep.", loc), 1)
+		default:
+			url = strings.Replace(url, "https://geminidataanalytics.", fmt.Sprintf("https://geminidataanalytics-%s.", loc), 1)
+		}
+	}
+}
