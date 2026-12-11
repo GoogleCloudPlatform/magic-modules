@@ -1,0 +1,195 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: ConversionWorkspace
+api_variant_patterns:
+  - projects/{project}/locations/{location}/conversionWorkspaces/{conversion_workspace}
+description: |
+  A conversion workspace is a resource that holds the source and destination database metadata,
+  mapping rules, and conversion state for heterogeneous database migrations in Database Migration Service.
+references:
+  guides:
+    Database Migration: https://cloud.google.com/database-migration/docs/
+  api: https://cloud.google.com/database-migration/docs/reference/rest/v1/projects.locations.conversionWorkspaces
+base_url: projects/{{project}}/locations/{{location}}/conversionWorkspaces
+self_link: projects/{{project}}/locations/{{location}}/conversionWorkspaces/{{conversion_workspace_id}}
+create_url: projects/{{project}}/locations/{{location}}/conversionWorkspaces?conversionWorkspaceId={{conversion_workspace_id}}
+update_verb: PATCH
+update_mask: true
+id_format: projects/{{project}}/locations/{{location}}/conversionWorkspaces/{{conversion_workspace_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/conversionWorkspaces/{{conversion_workspace_id}}
+  - '{{project}}/{{location}}/{{conversion_workspace_id}}'
+  - '{{location}}/{{conversion_workspace_id}}'
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+async:
+  type: OpAsync
+  operation:
+    timeouts:
+      insert_minutes: 20
+      update_minutes: 20
+      delete_minutes: 20
+    base_url: '{{op_id}}'
+  actions:
+    - create
+    - update
+    - delete
+  result:
+    resource_inside_response: false
+autogen_async: true
+samples:
+  - name: database_migration_service_conversion_workspace_basic
+    primary_resource_id: default
+    resource_id_vars:
+      conversion_workspace_id: my-conversion-workspace
+    steps:
+      - name: database_migration_service_conversion_workspace_basic
+  - name: database_migration_service_conversion_workspace_full
+    primary_resource_id: default
+    resource_id_vars:
+      conversion_workspace_id: my-conversion-workspace-full
+    steps:
+      - name: database_migration_service_conversion_workspace_full
+      - name: database_migration_service_conversion_workspace_update
+      - name: database_migration_service_conversion_workspace_unset
+parameters:
+  - name: conversionWorkspaceId
+    type: String
+    description: |
+      The ID of the conversion workspace to create.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: location
+    type: String
+    description: |
+      The location where the conversion workspace should reside.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      Full name of the workspace resource, in the form of:
+      `projects/{project}/locations/{location}/conversionWorkspaces/{conversion_workspace}`.
+    output: true
+  - name: displayName
+    type: String
+    description: |
+      The display name for the workspace.
+    default_from_api: true
+  - name: source
+    type: NestedObject
+    description: |
+      The source engine details.
+    required: true
+    immutable: true
+    properties:
+      - name: engine
+        type: String
+        description: |
+          Engine type.
+          Possible values are: `MYSQL`, `POSTGRESQL`, `SQLSERVER`, `ORACLE`.
+          See https://cloud.google.com/database-migration/docs/reference/rest/v1/DatabaseEngine for details.
+        required: true
+        immutable: true
+      - name: version
+        type: String
+        description: |
+          Engine version, for example "12.c.1".
+        required: true
+        immutable: true
+  - name: destination
+    type: NestedObject
+    description: |
+      The destination engine details.
+    required: true
+    immutable: true
+    properties:
+      - name: engine
+        type: String
+        description: |
+          Engine type.
+          Possible values are: `MYSQL`, `POSTGRESQL`, `SQLSERVER`, `ORACLE`.
+          See https://cloud.google.com/database-migration/docs/reference/rest/v1/DatabaseEngine for details.
+        required: true
+        immutable: true
+      - name: version
+        type: String
+        description: |
+          Engine version, for example "14".
+        required: true
+        immutable: true
+  - name: sourceProvider
+    type: String
+    description: |
+      The provider for the source database.
+      Possible values are: `CLOUDSQL`, `RDS`, `AURORA`, `ALLOYDB`, `AZURE_DATABASE`.
+      See https://cloud.google.com/database-migration/docs/reference/rest/v1/DatabaseProvider for details.
+    immutable: true
+  - name: destinationProvider
+    type: String
+    description: |
+      The provider for the destination database.
+      Possible values are: `CLOUDSQL`, `RDS`, `AURORA`, `ALLOYDB`, `AZURE_DATABASE`.
+      See https://cloud.google.com/database-migration/docs/reference/rest/v1/DatabaseProvider for details.
+    immutable: true
+    default_from_api: true
+  - name: globalSettings
+    type: KeyValuePairs
+    description: |
+      A generic list of settings for the workspace.
+      The settings are database pair dependant and can indicate default behavior for the mapping rules engine or turn on or off specific features.
+      Such examples can be: `convert_foreign_key_to_interleave=true`, `skip_triggers=false`, `ignore_non_table_synonyms=true`.
+    send_empty_value: true
+    custom_flatten: templates/terraform/custom_flatten/dms_conversion_workspace_global_settings.go.tmpl
+  - name: hasUncommittedChanges
+    type: Boolean
+    description: |
+      Whether the workspace has uncommitted changes (changes which were made after the workspace was committed).
+    output: true
+  - name: latestCommitId
+    type: String
+    description: |
+      The latest commit ID.
+    output: true
+  - name: latestCommitTime
+    type: Time
+    description: |
+      The timestamp when the workspace was committed. A timestamp in RFC3339 UTC "Zulu" format, accurate to nanoseconds. Example: "2014-10-02T15:01:23.045123456Z".
+    output: true
+  - name: createTime
+    type: Time
+    description: |
+      The timestamp when the workspace resource was created. A timestamp in RFC3339 UTC "Zulu" format, accurate to nanoseconds. Example: "2014-10-02T15:01:23.045123456Z".
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      The timestamp when the workspace resource was last updated. A timestamp in RFC3339 UTC "Zulu" format, accurate to nanoseconds. Example: "2014-10-02T15:01:23.045123456Z".
+    output: true
+  - name: latestConvertTime
+    type: Time
+    description: |
+      The timestamp when the workspace was last converted. A timestamp in RFC3339 UTC "Zulu" format, accurate to nanoseconds. Example: "2014-10-02T15:01:23.045123456Z".
+    output: true
+  - name: latestApplyTime
+    type: Time
+    description: |
+      The timestamp when the workspace was last applied. A timestamp in RFC3339 UTC "Zulu" format, accurate to nanoseconds. Example: "2014-10-02T15:01:23.045123456Z".
+    output: true
