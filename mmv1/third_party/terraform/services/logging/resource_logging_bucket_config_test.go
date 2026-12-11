@@ -702,3 +702,65 @@ resource "google_logging_project_bucket_config" "basic" {
 }
 `, context), urlIndexType, statusIndexType)
 }
+
+func TestAccLoggingBucketConfigProject_default(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"project_name":    "tf-test-" + acctest.RandString(t, 10),
+		"billing_account": envvar.GetTestBillingAccountFromEnv(t),
+		"org_id":          envvar.GetTestOrgFromEnv(t),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccLoggingBucketConfigProject_default(context, 30),
+			},
+			{
+				ResourceName:      "google_logging_project_bucket_config.default",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// Import normalizes project to "projects/<id>" while config supplies "<id>".
+				ImportStateVerifyIgnore: []string{"project"},
+			},
+			{
+				Config: testAccLoggingBucketConfigProject_default(context, 20),
+			},
+			{
+				ResourceName:      "google_logging_project_bucket_config.default",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// Import normalizes project to "projects/<id>" while config supplies "<id>".
+				ImportStateVerifyIgnore: []string{"project"},
+			},
+		},
+	})
+}
+
+func testAccLoggingBucketConfigProject_default(context map[string]interface{}, retention int) string {
+	return fmt.Sprintf(acctest.Nprintf(`
+resource "google_project" "default" {
+	project_id      = "%{project_name}"
+	name            = "%{project_name}"
+	org_id          = "%{org_id}"
+	billing_account = "%{billing_account}"
+	deletion_policy = "DELETE"
+}
+
+resource "google_project_service" "logging_service" {
+	project = google_project.default.project_id
+	service = "logging.googleapis.com"
+}
+
+resource "google_logging_project_bucket_config" "default" {
+	project        = google_project_service.logging_service.project
+	location       = "global"
+	retention_days = %d
+	description    = "retention test %d days"
+	bucket_id      = "_Default"
+}
+`, context), retention, retention)
+}
