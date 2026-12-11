@@ -36,12 +36,16 @@ timeouts:
 samples:
   - name: fault_injection_testing_experiment_template_basic
     primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
     steps:
       - name: fault_injection_testing_experiment_template_basic
         resource_id_vars:
           experiment_template_id: template
   - name: fault_injection_testing_experiment_template_full
     primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
     resource_id_vars:
       experiment_template_id: template
     steps:
@@ -71,6 +75,8 @@ samples:
           target_location: us-central1-a
   - name: fault_injection_testing_experiment_template_l7_lb_http_fault
     primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
     resource_id_vars:
       experiment_template_id: l7lb-template
     steps:
@@ -109,6 +115,8 @@ samples:
         config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_basic.tf.tmpl
   - name: fault_injection_testing_experiment_template_gce_fail_compute
     primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
     resource_id_vars:
       experiment_template_id: gce-template
     steps:

@@ -1,16 +1,20 @@
 package faultinjectiontesting_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/faultinjectiontesting"
+	"github.com/hashicorp/terraform-provider-google/google/services/faultinjectiontesting"
 	"github.com/hashicorp/terraform-provider-google/google/services/tags"
 )
 
 func TestAccFaultInjectionTestingExperimentTemplate_tags(t *testing.T) {
+	if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") {
+		t.Skip("Fault Testing v1beta API endpoint is not yet available")
+	}
 	t.Parallel()
 
 	tagKey := tags.BootstrapSharedTestProjectTagKey(t, "fit_experiment_template-tagkey", map[string]interface{}{})

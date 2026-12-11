@@ -18,6 +18,6 @@ scopes:
   - https://www.googleapis.com/auth/cloud-platform
 versions:
   - name: beta
-    base_url: https://faulttesting.googleapis.com/v1/
+    base_url: https://faulttesting.googleapis.com/v1beta/
   - name: ga
     base_url: https://faulttesting.googleapis.com/v1/
