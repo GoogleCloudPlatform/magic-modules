@@ -203,6 +203,9 @@ properties:
       supported for custom-trained Models and AutoML Tabular Models. If unset,
       the API default is used (enabled in the `google` provider, disabled in
       the `google-beta` provider).
+    # The API omits disableContainerLogging while logging is on, which the
+    # custom flatten reports as true, so unset configs must accept that value.
+    default_from_api: true
     exact_version: ga
     custom_expand: 'templates/terraform/custom_expand/vertex_ai_endpoint_deployed_model_enable_container_logging.go.tmpl'
     custom_flatten: 'templates/terraform/custom_flatten/vertex_ai_endpoint_deployed_model_enable_container_logging.go.tmpl'
@@ -262,8 +265,8 @@ properties:
           The number of available replicas required for the deployment operation
           to succeed. If omitted, the deployment waits for `min_replica_count`
           replicas, but the API may leave this field unset (reported as 0 in
-          Terraform state). Removing this field from the configuration keeps
-          the current value.
+          Terraform state). Removing this field from the configuration resets
+          it to 0.
       - name: spot
         type: Boolean
         description: Whether to schedule the deployment workload on Spot VMs.
