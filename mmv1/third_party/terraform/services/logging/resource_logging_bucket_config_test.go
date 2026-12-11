@@ -15,11 +15,7 @@ import (
 )
 
 func TestAccLoggingBucketConfigFolder_basic(t *testing.T) {
-	// google_logging_organization_settings is a singleton, and multiple tests mutate it.
-	if !acctest.IsVcrReplaying() {
-		orgSettingsMu.Lock()
-		t.Cleanup(orgSettingsMu.Unlock)
-	}
+	t.Parallel()
 
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
@@ -54,11 +50,7 @@ func TestAccLoggingBucketConfigFolder_basic(t *testing.T) {
 }
 
 func TestAccLoggingBucketConfigProject_basic(t *testing.T) {
-	// google_logging_organization_settings is a singleton, and multiple tests mutate it.
-	if !acctest.IsVcrReplaying() {
-		orgSettingsMu.Lock()
-		t.Cleanup(orgSettingsMu.Unlock)
-	}
+	t.Parallel()
 
 	context := map[string]interface{}{
 		"random_suffix":   acctest.RandString(t, 10),
@@ -104,11 +96,7 @@ func TestAccLoggingBucketConfigProject_basic(t *testing.T) {
 }
 
 func TestAccLoggingBucketConfigProject_analyticsEnabled(t *testing.T) {
-	// google_logging_organization_settings is a singleton, and multiple tests mutate it.
-	if !acctest.IsVcrReplaying() {
-		orgSettingsMu.Lock()
-		t.Cleanup(orgSettingsMu.Unlock)
-	}
+	t.Parallel()
 
 	context := map[string]interface{}{
 		"random_suffix":   acctest.RandString(t, 10),
@@ -157,11 +145,7 @@ func TestAccLoggingBucketConfigProject_analyticsEnabled(t *testing.T) {
 }
 
 func TestAccLoggingBucketConfigProject_cmekSettings(t *testing.T) {
-	// google_logging_organization_settings is a singleton, and multiple tests mutate it.
-	if !acctest.IsVcrReplaying() {
-		orgSettingsMu.Lock()
-		t.Cleanup(orgSettingsMu.Unlock)
-	}
+	t.Parallel()
 
 	context := map[string]interface{}{
 		"project_name":    "tf-test-" + acctest.RandString(t, 10),
@@ -201,16 +185,11 @@ func TestAccLoggingBucketConfigProject_cmekSettings(t *testing.T) {
 }
 
 func TestAccLoggingBucketConfigBillingAccount_basic(t *testing.T) {
-	// google_logging_organization_settings is a singleton, and multiple tests mutate it.
-	if !acctest.IsVcrReplaying() {
-		orgSettingsMu.Lock()
-		t.Cleanup(orgSettingsMu.Unlock)
-	}
+	t.Parallel()
 
 	context := map[string]interface{}{
 		"random_suffix":        acctest.RandString(t, 10),
 		"billing_account_name": "billingAccounts/" + envvar.GetTestMasterBillingAccountFromEnv(t),
-		"org_id":               envvar.GetTestOrgFromEnv(t),
 		"bucket_id":            "_Default",
 	}
 
@@ -241,7 +220,7 @@ func TestAccLoggingBucketConfigBillingAccount_basic(t *testing.T) {
 }
 
 func TestAccLoggingBucketConfigOrganization_basic(t *testing.T) {
-	// google_logging_organization_settings is a singleton, and multiple tests mutate it.
+	// _Default bucket on ORG_TARGET is a singleton mutated by multiple org bucket tests.
 	if !acctest.IsVcrReplaying() {
 		orgSettingsMu.Lock()
 		t.Cleanup(orgSettingsMu.Unlock)
@@ -465,11 +444,7 @@ resource "google_logging_project_bucket_config" "basic" {
 }
 
 func TestAccLoggingBucketConfig_CreateBuckets_withCustomId(t *testing.T) {
-	// google_logging_organization_settings is a singleton, and multiple tests mutate it.
-	if !acctest.IsVcrReplaying() {
-		orgSettingsMu.Lock()
-		t.Cleanup(orgSettingsMu.Unlock)
-	}
+	t.Parallel()
 
 	context := map[string]interface{}{
 		"random_suffix":        acctest.RandString(t, 10),
@@ -596,8 +571,19 @@ func TestAccLoggingBucketConfigOrganization_indexConfigs(t *testing.T) {
 
 func testAccLoggingBucketConfigOrganizationClearIndexConfigs(t *testing.T, orgId string) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
+		hasBucket := false
+		for _, rs := range s.RootModule().Resources {
+			if rs.Type == "google_logging_organization_bucket_config" {
+				hasBucket = true
+				break
+			}
+		}
+		if !hasBucket {
+			return nil
+		}
+
 		config := acctest.GoogleProviderConfig(t)
-		url := fmt.Sprintf("%sorganizations/%s/locations/global/buckets/_Default?updateMask=indexConfigs", transport_tpg.BaseUrl(logging_tpg.Product, config), orgId)
+		url := fmt.Sprintf("%sorganizations/%s/locations/global/buckets/_Default?updateMask=indexConfigs,description", transport_tpg.BaseUrl(logging_tpg.Product, config), orgId)
 		_, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 			Config:    config,
 			Method:    "PATCH",
@@ -605,10 +591,11 @@ func testAccLoggingBucketConfigOrganizationClearIndexConfigs(t *testing.T, orgId
 			UserAgent: config.UserAgent,
 			Body: map[string]interface{}{
 				"indexConfigs": []interface{}{},
+				"description":  "Default bucket",
 			},
 		})
 		if err != nil {
-			return fmt.Errorf("error clearing test index_configs on organizations/%s _Default bucket: %s", orgId, err)
+			return fmt.Errorf("error resetting organizations/%s _Default bucket: %s", orgId, err)
 		}
 		return nil
 	}
@@ -641,11 +628,7 @@ resource "google_logging_organization_bucket_config" "basic" {
 }
 
 func TestAccLoggingBucketConfigProject_indexConfigs(t *testing.T) {
-	// google_logging_organization_settings is a singleton, and multiple tests mutate it.
-	if !acctest.IsVcrReplaying() {
-		orgSettingsMu.Lock()
-		t.Cleanup(orgSettingsMu.Unlock)
-	}
+	t.Parallel()
 
 	context := map[string]interface{}{
 		"project_name":    "tf-test-" + acctest.RandString(t, 10),
