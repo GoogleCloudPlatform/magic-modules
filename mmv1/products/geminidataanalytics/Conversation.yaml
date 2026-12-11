@@ -32,8 +32,10 @@ import_format:
 # and return the resource or Empty directly rather than a long-running operation.
 autogen_async: false
 sweeper:
+  # The generated sweeper uses the global base_url without per-location host rewriting,
+  # so only global conversations are swept here.
   url_substitutions:
-    - region: 'global'
+    - location: 'global'
 custom_code:
   pre_create: 'templates/terraform/pre_create/gemini_data_analytics_conversation_set_location.go.tmpl'
   pre_read: 'templates/terraform/pre_create/gemini_data_analytics_conversation_set_location.go.tmpl'
@@ -67,7 +69,7 @@ samples:
         vars:
           title: 'Updated conversation title'
           env_label: 'updated'
-      - name: 'gemini_data_analytics_conversation_unset'
+      - name: 'gemini_data_analytics_conversation_basic'
   - name: 'gemini_data_analytics_conversation_cmek'
     primary_resource_id: 'example'
     bootstrap_iam:
@@ -85,15 +87,18 @@ parameters:
   - name: 'location'
     type: String
     description: |-
-      The location of the Conversation.
+      The location of the Conversation. Non-`global` locations route requests to
+      their corresponding regional or multi-regional endpoint; see the
+      [data residency guide](https://cloud.google.com/gemini/data-agents/conversational-analytics-api/data-residency)
+      for supported locations.
     required: true
     immutable: true
     url_param_only: true
   - name: 'conversationId'
     type: String
     description: |-
-      Required. The ID to use for the Conversation, which becomes the final
-      component of the resource name. The allowed format is
+      The ID to use for the Conversation, which becomes the final component of
+      the resource name. The allowed format is
       `^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`.
     required: true
     immutable: true
@@ -108,7 +113,7 @@ properties:
   - name: 'agents'
     type: Array
     description: |-
-      Required. Agent(s) in the conversation. Currently, only one agent is supported.
+      Agent(s) in the conversation. Currently, only one agent is supported.
       Format: `projects/{project}/locations/{location}/dataAgents/{agent}`
     required: true
     immutable: true
@@ -117,16 +122,16 @@ properties:
   - name: 'title'
     type: String
     description: |-
-      Optional. The display name for the conversation (max 63 chars).
+      The display name for the conversation (max 63 chars).
   - name: 'labels'
     type: KeyValueLabels
     description: |-
-      Optional. Open-ended and user-defined labels that can be set by the client to
-      tag a conversation (e.g. to filter conversations for specific surfaces/products).
+      Open-ended and user-defined labels that can be set by the client to tag a
+      conversation (e.g. to filter conversations for specific surfaces/products).
   - name: 'kmsKey'
     type: String
     description: |-
-      Optional. Customer managed encryption key (CMEK) to use for encrypting the
+      Customer managed encryption key (CMEK) to use for encrypting the
       Conversation resources. Format:
       `projects/{project_id}/locations/{location}/keyRings/{key_ring_name}/cryptoKeys/{key_name}`.
     immutable: true
