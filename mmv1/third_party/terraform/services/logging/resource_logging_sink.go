@@ -174,6 +174,11 @@ func expandResourceLoggingSinkForUpdate(d *schema.ResourceData) (sink *logging.L
 		sink.ForceSendFields = append(sink.ForceSendFields, "IncludeChildren")
 	}
 
+	if v, ok := d.GetOkExists("intercept_children"); ok {
+		sink.InterceptChildren = v.(bool)
+		sink.ForceSendFields = append(sink.ForceSendFields, "InterceptChildren")
+	}
+
 	updateFields := []string{"exclusions"}
 	if d.HasChange("destination") {
 		updateFields = append(updateFields, "destination")
