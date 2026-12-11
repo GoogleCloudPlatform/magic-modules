@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/bigquery"
@@ -25,21 +26,47 @@ func TestAccVertexAIFeatureOnlineStoreFeatureview_vertexAiFeatureonlinestoreFeat
 		Steps: []resource.TestStep{
 			{
 				Config: testAccVertexAIFeatureOnlineStoreFeatureview_vertexAiFeatureonlinestoreFeatureview_basic(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_vertex_ai_feature_online_store_featureview.featureview", "service_agent_type", "SERVICE_AGENT_TYPE_PROJECT"),
+					resource.TestCheckResourceAttr("google_vertex_ai_feature_online_store_featureview.featureview", "service_account_email", ""),
+				),
 			},
 			{
-				ResourceName:            "google_vertex_ai_feature_online_store_featureview.featureview",
-				ImportState:             true,
-				ImportStateVerify:       true,
+				ResourceName:      "google_vertex_ai_feature_online_store_featureview.featureview",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// service_agent_type is ignore_read because the API does not reliably return the updated value on GET.
 				ImportStateVerifyIgnore: []string{"name", "etag", "feature_online_store", "labels", "terraform_labels", "service_agent_type"},
 			},
 			{
 				Config: testAccVertexAIFeatureOnlineStoreFeatureview_vertexAiFeatureonlinestoreFeatureview_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_vertex_ai_feature_online_store_featureview.featureview", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_vertex_ai_feature_online_store_featureview.featureview", "service_agent_type", "SERVICE_AGENT_TYPE_FEATURE_VIEW"),
+					resource.TestCheckResourceAttrSet("google_vertex_ai_feature_online_store_featureview.featureview", "service_account_email"),
+				),
 			},
 			{
-				ResourceName:            "google_vertex_ai_feature_online_store_featureview.featureview",
-				ImportState:             true,
-				ImportStateVerify:       true,
+				ResourceName:      "google_vertex_ai_feature_online_store_featureview.featureview",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// service_agent_type is ignore_read because the API does not reliably return the updated value on GET.
 				ImportStateVerifyIgnore: []string{"name", "feature_online_store", "labels", "terraform_labels", "service_agent_type"},
+			},
+			{
+				// Reverting from SERVICE_AGENT_TYPE_FEATURE_VIEW to SERVICE_AGENT_TYPE_PROJECT must force replacement.
+				Config:             testAccVertexAIFeatureOnlineStoreFeatureview_vertexAiFeatureonlinestoreFeatureview_basic(context),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPreRefresh: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_vertex_ai_feature_online_store_featureview.featureview", plancheck.ResourceActionReplace),
+					},
+				},
 			},
 		},
 	})
@@ -102,7 +129,7 @@ func testAccVertexAIFeatureOnlineStoreFeatureview_vertexAiFeatureonlinestoreFeat
   resource "google_vertex_ai_feature_online_store_featureview" "featureview" {
     name               = "tf_test_fv%{random_suffix}"
     region             = "us-central1"
-    service_agent_type = "SERVICE_AGENT_TYPE_FEATURE_VIEW"
+    service_agent_type = "SERVICE_AGENT_TYPE_PROJECT"
     labels = {
       foo = "bar"
     }
