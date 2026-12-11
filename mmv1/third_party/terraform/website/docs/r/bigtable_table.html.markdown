@@ -101,7 +101,10 @@ to delete/recreate the entire `google_bigtable_table` resource.
 * `change_stream_retention` - (Optional) Duration to retain change stream data for the table. Set to 0 to disable. Must be between 1 and 7 days.
 
 * `automated_backup_policy` - (Optional) Defines an automated backup policy for a table, specified by `retention_period` and `frequency`. To create a table with automated backup disabled, either omit the `automated_backup_policy` argument or set both `retention_period` and `frequency` to "0". To disable automated backup on an existing table that has automated backup enabled, set both `retention_period` and `frequency` to "0". When updating an existing table, change the `retention_period` or `frequency` by setting the respective property to a non-zero value. The policy also accepts an optional `locations` list to specify backup storage locations; if `locations` is omitted, the policy defaults to all clusters in the instance. If the `automated_backup_policy` argument is not provided on update, the resource's automated backup policy will not be modified. Structure is [documented below](#nested_automated_backup_policy).
-  
+
+* `granularity` - (Optional) The granularity (i.e. `MILLIS` or `MICROS`) at which timestamps are stored in this table. Timestamps not matching the granularity will be rejected. If unspecified at creation time, the value will be set to `MILLIS`. `MICROS` is only allowed on `ENTERPRISE_PLUS` instances. Possible values are `MILLIS` and `MICROS`.
+!> **Warning:** Modifying the `granularity` of an existing table will cause Terraform to delete/recreate the entire `google_bigtable_table` resource.
+
 * `deletion_policy` - (Optional) Whether Terraform will be prevented from destroying the resource. Defaults to "DELETE".
     When a 'terraform destroy' or 'terraform apply' would delete the resource,
     the command will fail if this field is set to "PREVENT" in Terraform state.
@@ -109,9 +112,9 @@ to delete/recreate the entire `google_bigtable_table` resource.
     management without updating or deleting the resource in the API.
     When set to "DELETE", deleting the resource is allowed.
 
-* `tiered_storage_config` - (Optional, [Beta](../guides/provider_versions.html.markdown)) Configuration to enable tiered storage on a table, specified by `infrequent_access`. Enabling this configuration stores infrequently accessed data in a separate, lower-cost storage tier. To create a table with the tiered storage feature disabled or to disable the tiered storage config on an existing table, omit the `tiered_storage_config` argument entirely. Structure is [documented below](#nested_tiered_storage_config).
+* `tiered_storage_config` - (Optional) Configuration to enable tiered storage on a table, specified by `infrequent_access`. Enabling this configuration stores infrequently accessed data in a separate, lower-cost storage tier. To create a table with the tiered storage feature disabled or to disable the tiered storage config on an existing table, omit the `tiered_storage_config` argument entirely. Structure is [documented below](#nested_tiered_storage_config).
 
-* `ignore_warnings` - (Optional, [Beta](../guides/provider_versions.html.markdown)) If set to `true`, safety checks are skipped when updating `tiered_storage_config`. This must be set to `true` to enable `tiered_storage_config` on an existing table. It is not required when creating a table, changing `include_if_older_than`, or removing `tiered_storage_config`. This is an option on the update request, not a property of the table, so the API does not store or return it.
+* `ignore_warnings` - (Optional) If set to `true`, safety checks are skipped when updating `tiered_storage_config`. This must be set to `true` to enable `tiered_storage_config` on an existing table. It is not required when creating a table, changing `include_if_older_than`, or removing `tiered_storage_config`. This is an option on the update request, not a property of the table, so the API does not store or return it.
 
 -----
 
@@ -129,6 +132,8 @@ to delete/recreate the entire `google_bigtable_table` resource.
 * `frequency` - (Optional) How frequently automated backups should occur.
 
 * `locations` - (Optional) A list of Cloud Bigtable zones where automated backups are allowed to be created. If empty, automated backups will be created in all zones of the instance. Locations are in the format projects/{project}/locations/{zone}. This field can only be set for tables in Enterprise Plus instances.
+
+* `keep_hot_duration` - (Optional) The amount of time that the automated backups remain hot. If specified, the backups created by this policy are `HOT` backups. If not specified, the backups are `STANDARD` backups. The value must be at least 24 hours and at most 10 days, and cannot exceed the policy's `retention_period`. Only SSD instances support `HOT` automated backups.
 
 -----
 
