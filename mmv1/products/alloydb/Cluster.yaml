@@ -151,6 +151,27 @@ samples:
           network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
         ignore_read_extra:
           - deletion_protection
+  - name: alloydb_cluster_tags
+    primary_resource_id: default
+    resource_id_vars:
+      alloydb_cluster_name: alloydb-cluster-tags
+      tag_key: alloydb_tag_key
+      tag_value: alloydb_tag_value
+    ignore_read_extra:
+      - deletion_protection
+    steps:
+      - name: alloydb_cluster_tags
+  - name: alloydb_cluster_maintenance_update
+    primary_resource_id: default
+    resource_id_vars:
+      alloydb_cluster_name: alloydb-cluster-maint
+    ignore_read_extra:
+      - deletion_protection
+    steps:
+      - name: alloydb_cluster_maintenance_update
+      - name: alloydb_cluster_maintenance_update_modify
+      - name: alloydb_cluster_maintenance_update_unset_subfields
+      - name: alloydb_cluster_maintenance_update_unset
 virtual_fields:
   - name: deletion_policy
     description: |
@@ -687,6 +708,103 @@ properties:
                   description: |
                     Fractions of seconds in nanoseconds. Currently, only the value 0 is supported.
                   send_empty_value: true
+      - name: denyMaintenancePeriods
+        type: Array
+        description: |
+          Periods to deny maintenance. Currently limited to 1.
+        item_type:
+          type: NestedObject
+          description: |
+            DenyMaintenancePeriod definition. Excepting emergencies, maintenance will not be scheduled to start within this deny period. The start_date must be less than the end_date.
+          properties:
+            - name: startDate
+              type: NestedObject
+              description: |
+                Deny period start date.
+                This can be:
+                * A full date, with non-zero year, month and day values OR
+                * A month and day value, with a zero year for recurring
+              required: true
+              properties:
+                - name: year
+                  type: Integer
+                  description: |
+                    Year of the date. Must be from 1 to 9999, or 0 to specify a date without a year.
+                - name: month
+                  type: Integer
+                  description: |
+                    Month of a year. Must be from 1 to 12.
+                  required: true
+                - name: day
+                  type: Integer
+                  description: |
+                    Day of a month. Must be from 1 to 31 and valid for the year and month.
+                  required: true
+            - name: endDate
+              type: NestedObject
+              description: |
+                Deny period end date.
+                This can be:
+                * A full date, with non-zero year, month and day values OR
+                * A month and day value, with a zero year for recurring
+              required: true
+              properties:
+                - name: year
+                  type: Integer
+                  description: |
+                    Year of the date. Must be from 1 to 9999, or 0 to specify a date without a year.
+                - name: month
+                  type: Integer
+                  description: |
+                    Month of a year. Must be from 1 to 12.
+                  required: true
+                - name: day
+                  type: Integer
+                  description: |
+                    Day of a month. Must be from 1 to 31 and valid for the year and month.
+                  required: true
+            - name: time
+              type: NestedObject
+              description: |
+                Time in UTC when the deny period starts on start_date and ends on end_date. This can be:
+                * Full time OR
+                * All zeros for 00:00:00 UTC
+              required: true
+              allow_empty_object: true
+              send_empty_value: true
+              properties:
+                - name: hours
+                  type: Integer
+                  description: |
+                    Hours of day in 24 hour format. Should be from 0 to 23.
+                  send_empty_value: true
+                - name: minutes
+                  type: Integer
+                  description: |
+                    Minutes of hour of day. Must be from 0 to 59.
+                  send_empty_value: true
+                - name: seconds
+                  type: Integer
+                  description: |
+                    Seconds of minutes of the time. Must be from 0 to 59.
+                  send_empty_value: true
+                - name: nanos
+                  type: Integer
+                  description: |
+                    Fractions of seconds in nanoseconds. Must be from 0 to 999,999,999.
+                  send_empty_value: true
+  - name: tags
+    type: KeyValuePairs
+    description: |
+      Input only. Resource manager tags to be bound to the cluster. Tag keys and
+      values have the same definition as resource manager tags. Keys must be in
+      the format `tagKeys/{tag_key_id}` or `{project_id_or_number}/{tag_key_short_name}`,
+      and values are in the format `tagValues/{tag_value_id}` or `{tag_value_short_name}`.
+      The field is ignored when empty. The field is immutable and causes resource
+      replacement when mutated. To apply tags to an existing resource, see the
+      `google_tags_tag_binding` resource.
+    immutable: true
+    ignore_read: true
   - name: subscriptionType
     type: Enum
     description: |
