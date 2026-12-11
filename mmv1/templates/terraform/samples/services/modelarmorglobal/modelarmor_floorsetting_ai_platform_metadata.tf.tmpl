@@ -8,6 +8,8 @@ resource "google_model_armor_floorsetting" "floorsetting-integrated-metadata" {
 
   enable_floor_setting_enforcement = false
 
+  integrated_services = ["AI_PLATFORM"]
+
   ai_platform_floor_setting {
     inspect_only            = true
     enable_cloud_logging    = true
