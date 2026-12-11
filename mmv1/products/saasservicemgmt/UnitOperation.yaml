@@ -36,7 +36,7 @@ custom_code:
   update_encoder: templates/terraform/update_encoder/saas_runtime_unit_operation.go.tmpl
 samples:
   - name: saas_runtime_unit_operation_basic
-    primary_resource_id: provision_unit_operation
+    primary_resource_id: deprovision_operation
     bootstrap_iam:
       - member: serviceAccount:service-{project_number}@gcp-sa-saasservicemgmt.iam.gserviceaccount.com
         role: roles/saasservicemgmt.serviceAgent
@@ -58,12 +58,6 @@ samples:
           unit_name: example-unit
           unitkind_name: vm-unitkind
           upgrade_operation_name: upgrade-unit-operation
-        vars:
-          unit_operation_timeout: "3600s"
-          cancel: "false"
-          start_time: "2026-01-01T00:00:00Z"
-          label_value: "foo"
-          annotation_value: "bar"
         test_vars_overrides:
           # for backward compatible
           actuation_service_account: '"actuator" + randomSuffix'
@@ -75,7 +69,6 @@ samples:
           project: PROJECT_NAME
           project_number: PROJECT_NUMBER
       - name: saas_runtime_unit_operation_update
-        config_path: templates/terraform/samples/services/saasservicemgmt/saas_runtime_unit_operation_basic.tf.tmpl
         ignore_read_extra:
           - etag
           - error_category
@@ -92,12 +85,33 @@ samples:
           unit_name: example-unit
           unitkind_name: vm-unitkind
           upgrade_operation_name: upgrade-unit-operation
-        vars:
-          unit_operation_timeout: "7200s"
-          cancel: "true"
-          start_time: "2026-02-01T00:00:00Z"
-          label_value: "baz"
-          annotation_value: "qux"
+        test_vars_overrides:
+          # for backward compatible
+          actuation_service_account: '"actuator" + randomSuffix'
+          # for backward compatible
+          tenant_project_name: '"tenant" + randomSuffix'
+        test_env_vars:
+          billing_account: BILLING_ACCT
+          org_id: ORG_ID
+          project: PROJECT_NAME
+          project_number: PROJECT_NUMBER
+      - name: saas_runtime_unit_operation_unset
+        ignore_read_extra:
+          - etag
+          - error_category
+          - state
+          - update_time
+          - conditions
+        resource_id_vars:
+          actuation_service_account: actuator
+          deprovision_operation_name: deprovision-unit-operation
+          provision_operation_name: provision-unit-operation
+          release_name: example-release
+          saas_name: example-saas
+          tenant_project_name: tenant
+          unit_name: example-unit
+          unitkind_name: vm-unitkind
+          upgrade_operation_name: upgrade-unit-operation
         test_vars_overrides:
           # for backward compatible
           actuation_service_account: '"actuator" + randomSuffix'
