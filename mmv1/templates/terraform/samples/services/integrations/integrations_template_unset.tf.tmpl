@@ -1,0 +1,14 @@
+resource "google_integrations_template" "{{$.PrimaryResourceId}}" {
+  location     = "{{index $.Vars "location"}}"
+  display_name = "{{index $.ResourceIdVars "template_name"}}-updated"
+  categories   = ["UTILITY"]
+  visibility   = "PRIVATE"
+
+  template_bundle {
+    integration_version_template {
+      integration_version = jsonencode({
+        description = "Minimal workflow version"
+      })
+    }
+  }
+}
