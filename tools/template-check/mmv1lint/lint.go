@@ -35,6 +35,7 @@ var allRules = []Rule{
 	unjustifiedSkipGoRule,
 	defaultLoggingMutationRule,
 	testFuncNamingRule,
+	fragmentPackageDeclRule,
 }
 
 // Pathspecs returns the deduplicated git pathspecs required by all registered rules.
