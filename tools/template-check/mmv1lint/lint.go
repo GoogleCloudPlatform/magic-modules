@@ -32,6 +32,7 @@ var allRules = []Rule{
 	unjustifiedSkipYAMLRule,
 	unguardedBetaTestRule,
 	timeSleepInTestRule,
+	unjustifiedSkipGoRule,
 }
 
 // Pathspecs returns the deduplicated git pathspecs required by all registered rules.
