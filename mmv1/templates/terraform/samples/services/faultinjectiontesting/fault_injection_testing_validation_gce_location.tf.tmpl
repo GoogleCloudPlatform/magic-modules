@@ -1,0 +1,10 @@
+resource "google_fault_injection_testing_validation" "{{$.PrimaryResourceId}}" {
+  location      = "us-central1"
+  validation_id = "{{index $.ResourceIdVars "validation_id"}}"
+
+  action {
+    gce_fail_compute {
+      location = "us-central1-a"
+    }
+  }
+}

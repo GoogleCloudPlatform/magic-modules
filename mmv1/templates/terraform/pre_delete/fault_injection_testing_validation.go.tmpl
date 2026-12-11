@@ -1,0 +1,48 @@
+getUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}")
+if err != nil {
+	return err
+}
+
+getRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+	Config:    config,
+	Method:    "GET",
+	Project:   billingProject,
+	RawURL:    getUrl,
+	UserAgent: userAgent,
+	Timeout:   d.Timeout(schema.TimeoutDelete),
+	Headers:   headers,
+})
+if err != nil {
+	return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("FaultInjectionTestingValidation %q", d.Id()))
+}
+
+state, _ := getRes["state"].(string)
+if state != "COMPLETED" {
+	waitFunc := func() (map[string]interface{}, error) {
+		return transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "GET",
+			Project:   billingProject,
+			RawURL:    getUrl,
+			UserAgent: userAgent,
+			Timeout:   d.Timeout(schema.TimeoutDelete),
+			Headers:   headers,
+		})
+	}
+	err = transport_tpg.PollingWaitTime(waitFunc, func(pollRes map[string]interface{}, pollErr error) transport_tpg.PollResult {
+		if pollErr != nil {
+			if transport_tpg.IsGoogleApiErrorWithCode(pollErr, 404) {
+				return transport_tpg.SuccessPollResult()
+			}
+			return transport_tpg.ErrorPollResult(pollErr)
+		}
+		currState, _ := pollRes["state"].(string)
+		if currState == "COMPLETED" {
+			return transport_tpg.SuccessPollResult()
+		}
+		return transport_tpg.PendingStatusPollResult(currState)
+	}, "Waiting for Validation to complete before deletion", d.Timeout(schema.TimeoutDelete), 1, config.SleepUnit)
+	if err != nil {
+		return fmt.Errorf("error waiting for Validation %q to reach COMPLETED state before deletion: %w", d.Id(), err)
+	}
+}

@@ -1,0 +1,5 @@
+resource "google_fault_injection_testing_exclusion_window" "{{$.PrimaryResourceId}}" {
+  location            = "us-central1"
+  exclusion_window_id = "{{index $.ResourceIdVars "exclusion_window_id"}}"
+  duration            = "3600s"
+}
