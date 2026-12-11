@@ -41,6 +41,7 @@ However, when adding any new **handwritten Go test function** (`resource_PRODUCT
 | **Scenario 8** | HTTP 403 `SERVICE_DISABLED` or error indicating API service has not been used in project before / is disabled | API Service Not Enabled in Target Project | For shared CI test projects (`ci-test-project-nightly-ga`/`beta`): run `gcloud services enable <service.googleapis.com> --project=<ci-project>`. For test-created or secondary projects: use Terraform resources (`google_project_service` / Go bootstrap utilities) in test config. |
 | **Scenario 9** | `Requested interaction not found` in VCR `REPLAYING` mode after `RECORDING` passed | Non-Deterministic HTTP Request Ordering or Payload | For user-facing doc samples (`mmv1/templates/terraform/samples/` without `exclude_basic_doc: true`): set `skip_vcr: true` with a `# reason` comment in product YAML. For test-only configs: order concurrent resources with `depends_on` or replace unseeded randomness with `acctest.RandString(t, 10)`. |
 | **Scenario 10** | `Error waiting for Creating/Updating/Deleting <Resource>: timeout while waiting for state to become ...` (e.g. `'done: true'` for standard GCP LROs, or `'DONE'` for Compute) | Long-Running Operation (LRO) Exceeding Resource Timeout | Retrieve the operation ID/URL from debug logs and poll/query the operation to find its total length (e.g. `metadata.endTime` - `metadata.createTime` or `endTime` - `startTime`); bump the resource timeouts (`timeouts:` in product YAML or `schema.ResourceTimeout` in handwritten Go + docs) to an appropriate higher interval (`20`, `30`, or a multiple of `30` minutes such as `60`, `90`, `120`). |
+| **Scenario 11** | HTTP 403 `USER_PROJECT_DENIED` or missing quota-project error when running `TF_ACC=1` under user-OAuth credentials | User-OAuth Quota-Project Requirement | For **project-scoped** resources, do NOT add `user_project_override` `provider` blocks or `custom_check_destroy` overrides; retry the exact `go test` command with `USER_PROJECT_OVERRIDE=true` and `GOOGLE_BILLING_PROJECT=<test-project>` in the shell environment. If it passes, proceed; otherwise treat as a real bug or genuine non-project-scoped API requirement. |
 
 ---
 
@@ -51,7 +52,7 @@ However, when adding any new **handwritten Go test function** (`resource_PRODUCT
   - **Exclusion / Actionability Check:** Before classifying a gRPC Code 13 (`INTERNAL`) or HTTP 500 error as a non-remediable Scenario 1 crash, inspect the error message carefully. If the message references specific schema fields, parameters, or value constraints (e.g. `invalid value`, `missing field foo`, `cannot be parsed`), it is likely a client-side payload error that triggered a backend crash. Classify it as **Scenario 3 (Payload Mismatch)** instead of exiting.
   - **Note:** Do NOT classify HTTP 403 `SERVICE_DISABLED` or API Not Enabled errors as Scenario 1; those must be classified as **Scenario 8 (API Service Not Enabled)** for automated remediation.
 * **CI Policy Alignment:** In nightly CI failure tracking (`magician`), Quota errors are classified as **Terraform Team Owned Errors** (`teamOwnedErrorTypes: "Quota"`), which automatically label tickets with `service/terraform` and assign them to the Release Shepherd.
-* **Action:** Early exit immediately. Do not modify `magic-modules`. Report failure to human maintainers as a non-remediable test environment or service-side error.
+* **Action:** Early exit immediately. Do not modify `magic-modules` and do not add `error_retry_predicates` for `13 / INTERNAL` or HTTP `500` errors (there are too many underlying causes and no service signal on retryability). Report failure to human maintainers as a non-remediable test environment or service-side error.
 
 ### Scenario 2: State Drift / Non-Empty Plan (Permadiff)
 * **Inspection:** Check the GET response JSON, `stdout` plan diff, and `outline.txt`.
@@ -85,7 +86,7 @@ However, when adding any new **handwritten Go test function** (`resource_PRODUCT
 * **Remedies:**
   - **Long-Running Operations**: Configure `autogen_async: true` and `async:` settings in YAML for long-running operations.
   - **APIs Lacking LROs**: Use post-create sleep templates: `templates/terraform/post_create/sleep.go.tmpl`, `sleep_2_min.go.tmpl`, or `sleep_5_min.go.tmpl` in `custom_code.post_create` to allow API propagation.
-  - **Handwritten Overrides**: Add retry wrappers (`transport_tpg.SendRequest` with `transport_tpg.SendRequestOptions` / `time.Sleep`) in handwritten overrides (`mmv1/third_party/terraform/services/<service>/`).
+  - **Custom Retry Predicates & Handwritten Overrides**: Only add `error_retry_predicates` (or handwritten retry wrappers using `transport_tpg.SendRequest` with `transport_tpg.SendRequestOptions`) when the predicate has a narrow error-message scope and a clear justification per `docs/content/develop/custom-code.md#custom-retry-handling`—never broadly retry `13 / INTERNAL` or generic `404` responses.
 
 ### Scenario 5: Acceptance Test Naming, Randomization & Setup Bug
 * **Inspection:**
@@ -142,11 +143,20 @@ However, when adding any new **handwritten Go test function** (`resource_PRODUCT
   - **MMv1 Generated Resources** (`mmv1/products/<product>/<Resource>.yaml`): Update `timeouts:` and **always specify all three keys** (`insert_minutes`, `update_minutes`, `delete_minutes` — omitting any key in a non-nil `timeouts:` block unmarshals it as `0`, generating `0 * time.Minute`; set unchanged actions to `20` or the new timeout). If `async.operation.timeouts` is also present in the resource YAML, update all three keys there to match. Include a `bug` or `enhancement` release note (not `release-note:none`), since default timeout changes affect generated provider behavior and docs.
   - **Handwritten Resources** (`mmv1/third_party/terraform/services/<service>/resource_<resource>.go`): Update `Timeouts: &schema.ResourceTimeout{ Create: schema.DefaultTimeout(30 * time.Minute), ... }` (or Framework `timeouts.Create(ctx, 30*time.Minute)`) and update the corresponding `## Timeouts` section in `mmv1/third_party/terraform/website/docs/r/<resource>.html.markdown`.
 
+### Scenario 11: User-OAuth Quota-Project Errors (`USER_PROJECT_DENIED` / HTTP 403)
+* **Inspection:** Check whether the failing API request is for a **project-scoped** resource (project ID in the resource URL) running under user-OAuth credentials (local ADC or user OAuth token) vs. a non-project-scoped (org-, folder-, or customer-scoped) API that genuinely requires `X-Goog-User-Project` even under service account credentials.
+* **Remedies:**
+  - **Do NOT set `USER_PROJECT_OVERRIDE=true` globally by default:** Leaving it unset by default ensures non-project-scoped resources that genuinely need `user_project_override` still surface during testing.
+  - **Project-Scoped Resources (Shell Retry Fallback):** Do **not** add `provider "google" { user_project_override = true ... }` blocks to `.tf.tmpl` samples or `*_test.go` configs, or add a `custom_check_destroy` template mutating `config.UserProjectOverride` (adding a `provider` block introduces boilerplate specific to the execution environment). Instead, retry the exact same `go test` command with `USER_PROJECT_OVERRIDE=true` and `GOOGLE_BILLING_PROJECT=<test-project>` exported in the shell environment (both Terraform and `acctest.GoogleProviderConfig` read these environment variables):
+    - If the test passes with those environment variables set, proceed without modifying sample HCL, `*_test.go`, or `custom_check_destroy`.
+    - If the test still fails with those environment variables set, there is likely a real bug (or genuine API requirement) to diagnose.
+  - **Non-Project-Scoped Resources:** Only configure `user_project_override` in HCL/Go (paired with `supports_indirect_user_project_override: true` where applicable) when the API genuinely requires `X-Goog-User-Project` even for service accounts (typically org-, folder-, or customer-scoped resources with no project in the URL).
+
 ---
 
 ## Guidelines for Adding New Scenarios
 
 When a new failure pattern is identified:
-1. Assign a new sequential Scenario ID (e.g., Scenario 11).
+1. Assign a new sequential Scenario ID (e.g., Scenario 12).
 2. Document the symptom pattern, root cause category, and primary file location / remedy.
 3. Keep the catalog updated so all workflows can consult the latest patterns.

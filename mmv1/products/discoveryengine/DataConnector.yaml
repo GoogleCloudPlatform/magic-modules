@@ -13,8 +13,6 @@
 
 ---
 name: 'DataConnector'
-api_variant_patterns:
-  - 'projects/{project}/locations/{location}/collections/{collection}/dataConnector'
 description: |
   DataConnector manages the connection to external data sources for all data stores grouped
   under a Collection. It's a singleton resource of Collection. The initialization is only
@@ -36,6 +34,7 @@ import_format:
 custom_code:
   constants: "templates/terraform/constants/discoveryengine_data_connector.go.tmpl"
   post_create: "templates/terraform/post_create/discoveryengine_data_connector.go.tmpl"
+  decoder: "templates/terraform/decoders/discoveryengine_data_connector.go.tmpl"
 state_upgraders: true
 schema_version: 1
 timeouts:
@@ -57,12 +56,69 @@ samples:
       - name: 'discoveryengine_dataconnector_servicenow_basic'
         resource_id_vars:
           collection_id: 'collection-id'
+        # GET omits write-only credential keys (e.g. client_id, client_secret, password)
+        # and returns server-defaulted boolean params hydrated into json_params on import.
+        ignore_read_extra:
+          - json_params
+          - params
   - name: 'discoveryengine_dataconnector_jira_with_actions'
     primary_resource_id: 'jira-with-actions'
     steps:
       - name: 'discoveryengine_dataconnector_jira_with_actions'
         resource_id_vars:
           collection_id: 'collection-id'
+        # GET omits write-only credential keys and returns server-defaulted non-string
+        # params/action_params hydrated into json_params/json_action_params on import.
+        ignore_read_extra:
+          - action_config.0.action_params
+          - action_config.0.json_action_params
+          - action_state
+          - errors
+          - json_params
+          - params
+          - state
+          - update_time
+  - name: 'discoveryengine_dataconnector_jira_with_json_action_params'
+    primary_resource_id: 'jira-with-json-action-params'
+    steps:
+      - name: 'discoveryengine_dataconnector_jira_with_json_action_params'
+        resource_id_vars:
+          collection_id: 'collection-id'
+        vars:
+          action_instance_id: '12345678-1234-1234-1234-123456789abc'
+        # GET omits write-only credential keys and returns server-defaulted non-string
+        # params/action_params hydrated into json_params/json_action_params on import.
+        ignore_read_extra:
+          - action_config.0.action_params
+          - action_config.0.json_action_params
+          - action_state
+          - errors
+          - json_params
+          - params
+          - state
+          - update_time
+      - name: 'discoveryengine_dataconnector_jira_with_json_action_params'
+        resource_id_vars:
+          collection_id: 'collection-id'
+        vars:
+          action_instance_id: '12345678-1234-1234-1234-123456789def'
+        # GET omits write-only credential keys and returns server-defaulted non-string
+        # params/action_params hydrated into json_params/json_action_params on import.
+        ignore_read_extra:
+          - action_config.0.action_params
+          - action_config.0.json_action_params
+          - action_state
+          - errors
+          - json_params
+          - params
+          - state
+          - update_time
+  - name: 'discoveryengine_dataconnector_msft_google_managed'
+    primary_resource_id: 'msft_google_managed'
+    steps:
+      - name: 'discoveryengine_dataconnector_msft_google_managed'
+        resource_id_vars:
+          collection_id: 'msft-goog-managed'
         ignore_read_extra:
           - action_state
           - errors
@@ -138,6 +194,7 @@ properties:
       *   `outlook`
       *   `confluence`
       *   `jira`
+      *   `msft`
       *   `servicenow`
       *   `sharepoint`
 
@@ -181,7 +238,7 @@ properties:
     type: KeyValuePairs
     description: |
       Params needed to access the source in the format of String-to-String (Key, Value) pairs.
-    ignore_read: true
+    custom_flatten: 'templates/terraform/custom_flatten/discoveryengine_data_connector_params_map.go.tmpl'
     exactly_one_of:
       - params
       - json_params
@@ -189,7 +246,7 @@ properties:
     type: String
     description: |
       Params needed to access the source in the format of json string.
-    ignore_read: true
+    custom_flatten: 'templates/terraform/custom_flatten/discoveryengine_data_connector_params_json.go.tmpl'
     update_mask_fields:
       - 'params'
     exactly_one_of:
@@ -208,6 +265,7 @@ properties:
     type: Array
     description: |
       List of entities from the connected data source to ingest.
+    diff_suppress_func: 'dataConnectorEntitiesDiffSuppress'
     update_mask_fields:
       - 'entities.params'
       - 'entities.keyPropertyMappings'
@@ -313,7 +371,21 @@ properties:
           Params needed to configure the actions in the format of
           String-to-String (Key, Value) pairs. Contains connection
           credentials and configuration for the action connector.
-        ignore_read: true
+        custom_flatten: 'templates/terraform/custom_flatten/discoveryengine_data_connector_params_map.go.tmpl'
+        conflicts:
+          - action_config.0.json_action_params
+      - name: 'jsonActionParams'
+        type: String
+        description: |
+          Params needed to configure the actions in the format of a json string.
+          Use this instead of `action_params` when some values must be sent as
+          non-string JSON types, for example booleans such as
+          `pkce_support_enabled` for custom MCP connectors.
+        custom_flatten: 'templates/terraform/custom_flatten/discoveryengine_data_connector_params_json.go.tmpl'
+        validation:
+          function: 'validation.StringIsJSON'
+        conflicts:
+          - action_config.0.action_params
       - name: 'isActionConfigured'
         type: Boolean
         description: |
@@ -325,13 +397,13 @@ properties:
         description: |
           Whether to create a BAP (Business Application Platform) connection
           for this action connector.
-        ignore_read: true
   - name: 'bapConfig'
     type: NestedObject
     description: |
       BAP (Business Application Platform) configuration for the data
       connector. Controls which actions are enabled for connectors
       using the ACTIONS connector mode.
+    default_from_api: true
     properties:
       - name: 'enabledActions'
         type: Array

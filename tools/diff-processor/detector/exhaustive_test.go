@@ -1,6 +1,8 @@
 package detector
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -8,6 +10,7 @@ import (
 	"github.com/GoogleCloudPlatform/magic-modules/tools/test-reader/reader"
 	"github.com/google/go-cmp/cmp"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
 func TestDetectExhaustiveMissingTests_CoreRecursiveLifecycle(t *testing.T) {
@@ -106,7 +109,7 @@ func TestDetectExhaustiveMissingTests_CoreRecursiveLifecycle(t *testing.T) {
 		},
 	}
 
-	got, err := DetectExhaustiveMissingTests(schemaDiff, tests, false)
+	got, err := DetectExhaustiveMissingTests(schemaDiff, nil, tests, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -175,7 +178,7 @@ func TestDetectExhaustiveMissingTests_AntiShortcutMultiChildUnset(t *testing.T) 
 		},
 	}
 
-	got, err := DetectExhaustiveMissingTests(schemaDiff, tests, false)
+	got, err := DetectExhaustiveMissingTests(schemaDiff, nil, tests, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -195,6 +198,225 @@ func TestDetectExhaustiveMissingTests_AntiShortcutMultiChildUnset(t *testing.T) 
 	}
 	if info.Fields["nested.opt_b"].Unset.Status != StatusMissing {
 		t.Errorf("expected nested.opt_b UNSET to be MISSING, got %+v", info.Fields["nested.opt_b"].Unset)
+	}
+}
+
+func TestDetectExhaustiveMissingTests_SingleOptionalChildParentUnset(t *testing.T) {
+	schemaDiff := diff.SchemaDiff{
+		"google_example_resource": {
+			Fields: map[string]diff.FieldDiff{
+				"name": {
+					New: &schema.Schema{Type: schema.TypeString, Required: true, ForceNew: true},
+				},
+				"encryption_config": {
+					New: &schema.Schema{
+						Type:     schema.TypeList,
+						Optional: true,
+						MaxItems: 1,
+						Elem:     &schema.Resource{},
+					},
+				},
+				"encryption_config.kms_key": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true},
+				},
+				"encryption_config.state": {
+					New: &schema.Schema{Type: schema.TypeString, Computed: true},
+				},
+				"oc_parent": {
+					New: &schema.Schema{
+						Type:     schema.TypeList,
+						Optional: true,
+						Computed: true,
+						MaxItems: 1,
+						Elem:     &schema.Resource{},
+					},
+				},
+				"oc_parent.opt_child": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true},
+				},
+				"text_format": {
+					New: &schema.Schema{
+						Type:     schema.TypeList,
+						Optional: true,
+						MaxItems: 1,
+						Elem:     &schema.Resource{},
+					},
+				},
+				"text_format.delimiter": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true, Default: "\n"},
+				},
+				"timeouts_config": {
+					New: &schema.Schema{
+						Type:     schema.TypeList,
+						Optional: true,
+						MaxItems: 1,
+						Elem:     &schema.Resource{},
+					},
+				},
+				"timeouts_config.connect_timeout": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true},
+				},
+				"timeouts_config.read_timeout": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true},
+				},
+				"fn_parent": {
+					New: &schema.Schema{
+						Type:     schema.TypeList,
+						Optional: true,
+						MaxItems: 1,
+						ForceNew: true,
+						Elem:     &schema.Resource{},
+					},
+				},
+				"fn_parent.fn_sole_child": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true, ForceNew: true},
+				},
+			},
+		},
+	}
+
+	// Case 1: encryption_config is purely Optional with a single defaultless configurable
+	// child (kms_key), so removing encryption_config in Step 4 covers kms_key UNSET.
+	// By contrast:
+	// - oc_parent is Optional+Computed, so omitting oc_parent retains prior state in SDKv2
+	//   rather than unsetting oc_parent.opt_child (which requires `oc_parent {}`);
+	// - text_format.delimiter has a schema Default, so `text_format {}` is non-empty in
+	//   SDKv2 and required to test reverting delimiter to its default before removing text_format;
+	// - timeouts_config has two optional children (connect_timeout and read_timeout), so
+	//   removing timeouts_config without swapping to read_timeout leaves connect_timeout UNSET MISSING.
+	baseSteps := []reader.Step{
+		{
+			reader.ResourceBlock: {
+				"google_example_resource": {
+					"primary": {
+						"name":                            "\"test-name\"",
+						"encryption_config.kms_key":       "\"k1\"",
+						"oc_parent.opt_child":             "\"oc1\"",
+						"text_format.delimiter":           "\",\"",
+						"timeouts_config.connect_timeout": "\"10s\"",
+						"timeouts_config.read_timeout":    "\"30s\"",
+						"fn_parent.fn_sole_child":         "\"fn-1\"",
+					},
+				},
+			},
+		},
+		{
+			reader.ResourceBlock: {
+				"google_example_resource": {
+					"primary": {
+						"name":                            "\"test-name\"",
+						"encryption_config.kms_key":       "\"k2\"",
+						"oc_parent.opt_child":             "\"oc2\"",
+						"text_format.delimiter":           "\";\"",
+						"timeouts_config.connect_timeout": "\"20s\"",
+						"timeouts_config.read_timeout":    "\"60s\"",
+						"fn_parent.fn_sole_child":         "\"fn-1\"",
+					},
+				},
+			},
+		},
+		{
+			reader.ResourceBlock: {
+				"google_example_resource": {
+					"primary": {
+						"name":                            "\"test-name\"",
+						"encryption_config.kms_key":       "\"k2\"",
+						"timeouts_config.connect_timeout": "\"20s\"",
+						"fn_parent.fn_sole_child":         "\"fn-1\"",
+					},
+				},
+			},
+		},
+		{
+			reader.ResourceBlock: {
+				"google_example_resource": {
+					"primary": {
+						"name":                    "\"test-name\"",
+						"fn_parent.fn_sole_child": "\"fn-1\"",
+					},
+				},
+			},
+		},
+	}
+
+	basicTest := &reader.Test{
+		Name: "TestAccExample_basic",
+		Steps: []reader.Step{
+			{
+				reader.ResourceBlock: {
+					"google_example_resource": {
+						"primary": {
+							"name": "\"test-name\"",
+						},
+					},
+				},
+			},
+		},
+	}
+
+	gotWithoutSwap, err := DetectExhaustiveMissingTests(schemaDiff, nil, []*reader.Test{
+		{Name: "TestAccExample_soleChild", Steps: baseSteps},
+		basicTest,
+	}, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	info := gotWithoutSwap["google_example_resource"]
+	if info == nil {
+		t.Fatalf("expected oc_parent.opt_child, text_format.delimiter, and timeouts_config.connect_timeout UNSET to remain MISSING")
+	}
+	wantIncomplete := []string{
+		"oc_parent.opt_child",
+		"text_format.delimiter",
+		"timeouts_config.connect_timeout",
+	}
+	if diffStr := cmp.Diff(wantIncomplete, info.IncompleteFields); diffStr != "" {
+		t.Errorf("IncompleteFields mismatch (-want +got):\n%s", diffStr)
+	}
+
+	// Case 2: Transitioning Step 2 -> Step 3 via `oc_parent {}` and `text_format {}`
+	// (reverting delimiter to its default) and swapping timeouts_config to
+	// `{ read_timeout = "60s" }` before removing the blocks covers all three.
+	stepsWithSwap := []reader.Step{
+		baseSteps[0],
+		baseSteps[1],
+		{
+			reader.ResourceBlock: {
+				"google_example_resource": {
+					"primary": {
+						"name":                            "\"test-name\"",
+						"encryption_config.kms_key":       "\"k2\"",
+						"oc_parent":                       "{}",
+						"text_format":                     "{}",
+						"timeouts_config.connect_timeout": "\"20s\"",
+						"fn_parent.fn_sole_child":         "\"fn-1\"",
+					},
+				},
+			},
+		},
+		{
+			reader.ResourceBlock: {
+				"google_example_resource": {
+					"primary": {
+						"name":                         "\"test-name\"",
+						"timeouts_config.read_timeout": "\"60s\"",
+						"fn_parent.fn_sole_child":      "\"fn-1\"",
+					},
+				},
+			},
+		},
+		baseSteps[3],
+	}
+
+	gotCovered, err := DetectExhaustiveMissingTests(schemaDiff, nil, []*reader.Test{
+		{Name: "TestAccExample_soleChild", Steps: stepsWithSwap},
+		basicTest,
+	}, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(gotCovered) != 0 {
+		t.Errorf("expected all fields covered once multi-child block swaps siblings, got:\n%s", FormatExhaustiveMarkdown(gotCovered))
 	}
 }
 
@@ -234,7 +456,7 @@ func TestDetectExhaustiveMissingTests_CoreExemptions(t *testing.T) {
 		},
 	}
 
-	got, err := DetectExhaustiveMissingTests(schemaDiff, nil, false)
+	got, err := DetectExhaustiveMissingTests(schemaDiff, nil, nil, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -270,6 +492,480 @@ func TestDetectExhaustiveMissingTests_CoreExemptions(t *testing.T) {
 	assertExempt("opt_block.req_child.Unset", info.Fields["opt_block.req_child"].Unset, "required_in_parent")
 }
 
+func TestDetectExhaustiveMissingTests_CoreForceNewOmissionUnset(t *testing.T) {
+	schemaDiff := diff.SchemaDiff{
+		"google_updatable_with_forcenew": {
+			Fields: map[string]diff.FieldDiff{
+				"name": {
+					New: &schema.Schema{Type: schema.TypeString, Required: true, ForceNew: true},
+				},
+				"labels": {
+					New: &schema.Schema{Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
+				},
+				"description": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true, ForceNew: true},
+				},
+			},
+		},
+	}
+
+	// Case 1: Only a _full test exists where optional ForceNew description is always set.
+	fullOnlyTests := []*reader.Test{
+		{
+			Name: "TestAccUpdatableWithForcenew_full",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_updatable_with_forcenew": {
+							"primary": {
+								"name":        "\"n1\"",
+								"labels.env":  "\"dev\"",
+								"description": "\"desc\"",
+							},
+						},
+					},
+				},
+				{
+					reader.ResourceBlock: {
+						"google_updatable_with_forcenew": {
+							"primary": {
+								"name":        "\"n1\"",
+								"labels.env":  "\"prod\"",
+								"description": "\"desc\"",
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	gotMissing, err := DetectExhaustiveMissingTests(schemaDiff, nil, fullOnlyTests, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	infoMissing := gotMissing["google_updatable_with_forcenew"]
+	if infoMissing == nil {
+		t.Fatalf("expected incomplete fields when optional ForceNew fields are never omitted")
+	}
+	for _, fp := range []string{"description", "labels"} {
+		if infoMissing.Fields[fp].Unset.Status != StatusMissing {
+			t.Errorf("expected %s.Unset to be MISSING, got %+v", fp, infoMissing.Fields[fp].Unset)
+		}
+	}
+
+	// Case 2: Add _basic test omitting ForceNew description -> description UNSET becomes COVERED,
+	// while mutable labels still requires an in-place update UNSET step.
+	withBasicNoLabelsUnset := append([]*reader.Test{}, fullOnlyTests...)
+	withBasicNoLabelsUnset = append(withBasicNoLabelsUnset, &reader.Test{
+		Name: "TestAccUpdatableWithForcenew_basic",
+		Steps: []reader.Step{
+			{
+				reader.ResourceBlock: {
+					"google_updatable_with_forcenew": {
+						"primary": {
+							"name": "\"n1\"",
+						},
+					},
+				},
+			},
+		},
+	})
+
+	gotPartial, err := DetectExhaustiveMissingTests(schemaDiff, nil, withBasicNoLabelsUnset, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	infoPartial := gotPartial["google_updatable_with_forcenew"]
+	if infoPartial == nil {
+		t.Fatalf("expected mutable labels UNSET to still be missing without an in-place unset step")
+	}
+	if diffStr := cmp.Diff([]string{"labels"}, infoPartial.IncompleteFields); diffStr != "" {
+		t.Errorf("expected ONLY mutable labels to remain incomplete (-want +got):\n%s", diffStr)
+	}
+	if infoPartial.Fields["description"].Unset.CoveredBy != "TestAccUpdatableWithForcenew_basic (step 1)" {
+		t.Errorf("expected description.Unset covered by basic test, got %+v", infoPartial.Fields["description"].Unset)
+	}
+
+	// Case 3: Add Step 3 unsetting mutable labels in-place -> 0 incomplete fields!
+	completeTests := []*reader.Test{
+		{
+			Name: "TestAccUpdatableWithForcenew_full",
+			Steps: append(append([]reader.Step{}, fullOnlyTests[0].Steps...), reader.Step{
+				reader.ResourceBlock: {
+					"google_updatable_with_forcenew": {
+						"primary": {
+							"name":        "\"n1\"",
+							"description": "\"desc\"",
+						},
+					},
+				},
+			}),
+		},
+		withBasicNoLabelsUnset[1],
+	}
+
+	gotComplete, err := DetectExhaustiveMissingTests(schemaDiff, nil, completeTests, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(gotComplete) != 0 {
+		t.Errorf("expected 0 incomplete fields once in-place labels UNSET + ForceNew omission step are present, got:\n%s", FormatExhaustiveMarkdown(gotComplete))
+	}
+}
+
+func TestDetectExhaustiveMissingTests_PlanCheckRequiredForInPlaceUpdates(t *testing.T) {
+	schemaDiff := diff.SchemaDiff{
+		"google_my_widget": {
+			Fields: map[string]diff.FieldDiff{
+				"name": {
+					New: &schema.Schema{Type: schema.TypeString, Required: true, ForceNew: true},
+				},
+				"description": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true},
+				},
+				"labels": {
+					New: &schema.Schema{Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
+				},
+				"immutable_tag": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true, ForceNew: true},
+				},
+			},
+		},
+	}
+
+	testFile := filepath.Join(t.TempDir(), "resource_my_widget_test.go")
+	src := `package service_test
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-provider-google-beta/google-beta/acctest"
+)
+
+func TestAccMyWidget_unverifiedAndReplace(t *testing.T) {
+	acctest.VcrTest(t, resource.TestCase{
+		Steps: []resource.TestStep{
+			{
+				Config: ` + "`" + `
+resource "google_my_widget" "primary" {
+  name        = "w1"
+  description = "desc-1"
+  labels = {
+    env = "dev"
+  }
+}
+` + "`" + `,
+			},
+			{
+				// Missing ConfigPlanChecks: cannot verify this was an in-place update.
+				Config: ` + "`" + `
+resource "google_my_widget" "primary" {
+  name        = "w1"
+  description = "desc-2"
+}
+` + "`" + `,
+			},
+			{
+				// Explicit ResourceActionReplace: proves recreation rather than update,
+				// though ForceNew immutable_tag SET is still valid on this apply step.
+				Config: ` + "`" + `
+resource "google_my_widget" "primary" {
+  name          = "w2"
+  description   = "desc-3"
+  immutable_tag = "tag-1"
+}
+` + "`" + `,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_my_widget.primary", plancheck.ResourceActionReplace),
+					},
+				},
+			},
+		},
+	})
+}
+`
+	if err := os.WriteFile(testFile, []byte(src), 0o600); err != nil {
+		t.Fatalf("error writing temp test file: %v", err)
+	}
+	parsedTests, errs := reader.ReadTestFiles([]string{testFile})
+	if len(errs) > 0 {
+		t.Fatalf("unexpected ReadTestFiles errors: %v", errs)
+	}
+
+	gotMissing, err := DetectExhaustiveMissingTests(schemaDiff, nil, parsedTests, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	info := gotMissing["google_my_widget"]
+	if info == nil {
+		t.Fatalf("expected google_my_widget to have incomplete MODIFY and UNSET without ResourceActionUpdate plancheck")
+	}
+	if diffStr := cmp.Diff([]string{"description", "labels"}, info.IncompleteFields); diffStr != "" {
+		t.Errorf("IncompleteFields mismatch (-want +got):\n%s", diffStr)
+	}
+	if info.Fields["immutable_tag"].Set.Status != StatusCovered || info.Fields["immutable_tag"].Unset.Status != StatusCovered {
+		t.Errorf("expected ForceNew immutable_tag SET and omission UNSET to be covered even on unverified/replace steps, got %+v", info.Fields["immutable_tag"])
+	}
+	wantSkipped := []string{
+		"TestAccMyWidget_unverifiedAndReplace (step 1 -> 2: missing plancheck.ResourceActionUpdate on google_my_widget.primary)",
+		"TestAccMyWidget_unverifiedAndReplace (step 2 -> 3: plancheck expects ResourceActionReplace on google_my_widget.primary)",
+	}
+	if diffStr := cmp.Diff(wantSkipped, info.SkippedUpdateSteps); diffStr != "" {
+		t.Errorf("SkippedUpdateSteps mismatch (-want +got):\n%s", diffStr)
+	}
+	md := FormatExhaustiveMarkdown(gotMissing)
+	if !strings.Contains(md, "plancheck.ResourceActionUpdate") || !strings.Contains(md, wantSkipped[0]) {
+		t.Errorf("expected markdown to surface skipped update steps note, got:\n%s", md)
+	}
+
+	// Step 1 -> 2 has ExpectEmptyPlan (rejected for labels MODIFY), while Step 2 -> 3
+	// has ResourceActionUpdate (covers description MODIFY + labels UNSET) and Step 3 -> 4
+	// has ExpectNoDelete (covers description UNSET).
+	emptyPlanTest := &reader.Test{
+		Name: "TestAccMyWidget_verifiedUpdate",
+		Steps: []reader.Step{
+			{
+				reader.ResourceBlock: {
+					"google_my_widget": {
+						"primary": {
+							"name":        "\"w1\"",
+							"description": "\"d1\"",
+							"labels.env":  "\"dev\"",
+						},
+					},
+				},
+			},
+			{
+				reader.ResourceBlock: {
+					"google_my_widget": {
+						"primary": {
+							"name":        "\"w1\"",
+							"description": "\"d2\"",
+							"labels.env":  "\"prod\"",
+						},
+					},
+				},
+			},
+			{
+				reader.ResourceBlock: {
+					"google_my_widget": {
+						"primary": {
+							"name":        "\"w1\"",
+							"description": "\"d3\"",
+						},
+					},
+				},
+			},
+			{
+				reader.ResourceBlock: {
+					"google_my_widget": {
+						"primary": {
+							"name": "\"w1\"",
+						},
+					},
+				},
+			},
+		},
+		PlanChecks: []reader.StepPlanChecks{
+			{},
+			{ExpectEmptyPlan: true},
+			{ResourceActions: map[string]string{"google_my_widget.primary": "ResourceActionUpdate"}},
+			{ExpectNoDelete: true},
+		},
+	}
+
+	gotEmptyPlan, err := DetectExhaustiveMissingTests(schemaDiff, nil, append(append([]*reader.Test{}, parsedTests...), emptyPlanTest), false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	infoEmptyPlan := gotEmptyPlan["google_my_widget"]
+	if infoEmptyPlan == nil {
+		t.Fatalf("expected labels MODIFY to remain incomplete when step 1 -> 2 has ExpectEmptyPlan")
+	}
+	if diffStr := cmp.Diff([]string{"labels"}, infoEmptyPlan.IncompleteFields); diffStr != "" {
+		t.Errorf("IncompleteFields mismatch (-want +got):\n%s", diffStr)
+	}
+	wantEmptyPlanSkipped := []string{
+		"TestAccMyWidget_verifiedUpdate (step 1 -> 2: plancheck expects empty plan)",
+	}
+	if diffStr := cmp.Diff(wantEmptyPlanSkipped, infoEmptyPlan.SkippedUpdateSteps); diffStr != "" {
+		t.Errorf("SkippedUpdateSteps mismatch (-want +got):\n%s", diffStr)
+	}
+
+	// Replacing ExpectEmptyPlan with ResourceActionUpdate on Step 2 covers labels MODIFY too.
+	verifiedTest := *emptyPlanTest
+	verifiedTest.PlanChecks = []reader.StepPlanChecks{
+		{},
+		{ResourceActions: map[string]string{"google_my_widget.primary": "ResourceActionUpdate"}},
+		{ResourceActions: map[string]string{"google_my_widget.primary": "ResourceActionUpdate"}},
+		{ExpectNoDelete: true},
+	}
+	gotCovered, err := DetectExhaustiveMissingTests(schemaDiff, nil, append(append([]*reader.Test{}, parsedTests...), &verifiedTest), false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(gotCovered) != 0 {
+		t.Errorf("expected all fields covered once verified ResourceActionUpdate / ExpectNoDelete steps exist, got:\n%s", FormatExhaustiveMarkdown(gotCovered))
+	}
+}
+
+func TestDetectExhaustiveMissingTests_NoUpdateResource(t *testing.T) {
+	dummyCRUD := func(d *schema.ResourceData, meta interface{}) error { return nil }
+
+	t.Run("hasUpdate classification", func(t *testing.T) {
+		// 1. Update == nil -> hasUpdate == false
+		noUpdateRes := &schema.Resource{
+			Create: dummyCRUD,
+			Read:   dummyCRUD,
+			Delete: dummyCRUD,
+			Schema: map[string]*schema.Schema{
+				"field_a": {Type: schema.TypeString, Optional: true, ForceNew: true},
+			},
+		}
+		if hasUpdate(noUpdateRes, noUpdateRes.Schema) {
+			t.Errorf("expected resource without Update callback to have hasUpdate=false")
+		}
+
+		// 2. Stub Update callback with only ForceNew fields + deletion_policy -> hasUpdate == false
+		stubUpdateRes := &schema.Resource{
+			Create: dummyCRUD,
+			Read:   dummyCRUD,
+			Update: dummyCRUD,
+			Delete: dummyCRUD,
+			Schema: map[string]*schema.Schema{
+				"name":            {Type: schema.TypeString, Required: true, ForceNew: true},
+				"deletion_policy": {Type: schema.TypeString, Optional: true, Computed: true},
+			},
+		}
+		if hasUpdate(stubUpdateRes, stubUpdateRes.Schema) {
+			t.Errorf("expected resource with only ForceNew fields and deletion_policy stub Update to have hasUpdate=false")
+		}
+
+		// 3. Updatable singleton with ForceNew scalar + mutable empty nested blocks (`basic {}`) -> hasUpdate == true
+		emptyBlockSingletonSchema := map[string]*schema.Schema{
+			"region": {Type: schema.TypeString, Optional: true, Computed: true, ForceNew: true},
+			"config": {
+				Type:     schema.TypeList,
+				Required: true,
+				MaxItems: 1,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"basic": {
+							Type:     schema.TypeList,
+							Optional: true,
+							MaxItems: 1,
+							Elem:     &schema.Resource{Schema: map[string]*schema.Schema{}},
+						},
+					},
+				},
+			},
+			"config.basic": {
+				Type:     schema.TypeList,
+				Optional: true,
+				MaxItems: 1,
+				Elem:     &schema.Resource{Schema: map[string]*schema.Schema{}},
+			},
+		}
+		emptyBlockSingletonRes := &schema.Resource{
+			Create: dummyCRUD,
+			Read:   dummyCRUD,
+			Update: dummyCRUD,
+			Delete: dummyCRUD,
+		}
+		if !hasUpdate(emptyBlockSingletonRes, emptyBlockSingletonSchema) {
+			t.Errorf("expected resource with mutable empty nested block to have hasUpdate=true")
+		}
+	})
+
+	resourceMap := map[string]*schema.Resource{
+		"google_immutable_resource": {
+			Create: dummyCRUD,
+			Read:   dummyCRUD,
+			Delete: dummyCRUD,
+		},
+	}
+
+	schemaDiff := diff.SchemaDiff{
+		"google_immutable_resource": {
+			Fields: map[string]diff.FieldDiff{
+				"name": {
+					New: &schema.Schema{Type: schema.TypeString, Required: true, ForceNew: true},
+				},
+				"opt_computed": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true, Computed: true, ForceNew: true},
+				},
+				"opt_covered": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true, ForceNew: true},
+				},
+				"opt_never_unset": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true, ForceNew: true},
+				},
+			},
+		},
+	}
+
+	tests := []*reader.Test{
+		{
+			Name: "TestAccImmutable_full",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_immutable_resource": {
+							"primary": {
+								"name":            "\"n1\"",
+								"opt_computed":    "\"oc1\"",
+								"opt_covered":     "\"c1\"",
+								"opt_never_unset": "\"nu1\"",
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			Name: "TestAccImmutable_basic",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_immutable_resource": {
+							"primary": {
+								"name":            "\"n1\"",
+								"opt_never_unset": "\"nu1\"",
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	got, err := DetectExhaustiveMissingTests(schemaDiff, resourceMap, tests, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	info := got["google_immutable_resource"]
+	if info == nil {
+		t.Fatalf("expected google_immutable_resource to have incomplete fields")
+	}
+
+	if diffStr := cmp.Diff([]string{"opt_never_unset"}, info.IncompleteFields); diffStr != "" {
+		t.Errorf("IncompleteFields mismatch (-want +got):\n%s", diffStr)
+	}
+	if info.Fields["opt_covered"].Modify.ExemptCode != "resource_not_updatable" {
+		t.Errorf("expected opt_covered.Modify exemptCode resource_not_updatable, got %+v", info.Fields["opt_covered"].Modify)
+	}
+	if info.Fields["opt_covered"].Unset.Status != StatusCovered {
+		t.Errorf("expected opt_covered.Unset to be COVERED by basic test, got %+v", info.Fields["opt_covered"].Unset)
+	}
+	if info.Fields["opt_never_unset"].Unset.Status != StatusMissing {
+		t.Errorf("expected opt_never_unset.Unset to be MISSING, got %+v", info.Fields["opt_never_unset"].Unset)
+	}
+}
+
 func TestDetectExhaustiveMissingTests_IncludeChangedFieldsFlag(t *testing.T) {
 	schemaDiff := diff.SchemaDiff{
 		"google_example_resource": {
@@ -282,7 +978,7 @@ func TestDetectExhaustiveMissingTests_IncludeChangedFieldsFlag(t *testing.T) {
 		},
 	}
 
-	gotDefault, err := DetectExhaustiveMissingTests(schemaDiff, nil, false)
+	gotDefault, err := DetectExhaustiveMissingTests(schemaDiff, nil, nil, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -290,7 +986,7 @@ func TestDetectExhaustiveMissingTests_IncludeChangedFieldsFlag(t *testing.T) {
 		t.Errorf("expected 0 missing tests when includeChangedFields=false, got %v", gotDefault)
 	}
 
-	gotChanged, err := DetectExhaustiveMissingTests(schemaDiff, nil, true)
+	gotChanged, err := DetectExhaustiveMissingTests(schemaDiff, nil, nil, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -301,6 +997,149 @@ func TestDetectExhaustiveMissingTests_IncludeChangedFieldsFlag(t *testing.T) {
 	md := FormatExhaustiveMarkdown(gotChanged)
 	if !strings.Contains(md, "| `changed_field` | Leaf | MISSING | MISSING | MISSING |") {
 		t.Errorf("unexpected markdown output:\n%s", md)
+	}
+}
+
+func TestDetectExhaustiveMissingTests_OwnResourceTestsPreferred(t *testing.T) {
+	schemaDiff := diff.SchemaDiff{
+		"google_my_widget": {
+			Fields: map[string]diff.FieldDiff{
+				"name": {
+					New: &schema.Schema{Type: schema.TypeString, Required: true, ForceNew: true},
+				},
+				"fn_opt": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true, ForceNew: true},
+				},
+				"helper_only_fn": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true, ForceNew: true},
+				},
+				"untested_opt": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true},
+				},
+			},
+		},
+	}
+
+	// Verify 3-level priority:
+	// 1. Own tests ahead of non-own helper tests (even when a helper test has a shorter name).
+	// 2. Shorter test name ahead of longer test name within each sub-group
+	//    (_full beats alphabetically-earlier _aardvarkLongName; _h beats _alphaLongHelper).
+	// 3. Alphabetical tie-breaker at equal length (_full beats _zeta, both len 20).
+	tests := []*reader.Test{
+		{
+			Name: "TestAccAlphaLongHelper_usesWidget",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_my_widget": {
+							"helper": {
+								"name":           "\"w-helper-long\"",
+								"fn_opt":         "\"from-helper-long\"",
+								"helper_only_fn": "\"h-long\"",
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			Name: "TestAccZeta_h",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_my_widget": {
+							"helper": {
+								"name":           "\"w-helper-short\"",
+								"helper_only_fn": "\"h-short\"",
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			Name: "TestAccMyWidget_aardvarkLongName",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_my_widget": {
+							"primary": {
+								"name":   "\"w-aardvark\"",
+								"fn_opt": "\"v-aardvark\"",
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			Name: "TestAccMyWidget_zeta",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_my_widget": {
+							"primary": {
+								"name":   "\"w-zeta\"",
+								"fn_opt": "\"v-zeta\"",
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			Name: "TestAccMyWidget_full",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_my_widget": {
+							"primary": {
+								"name":   "\"w1\"",
+								"fn_opt": "\"v1\"",
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			Name: "TestAccMyWidget_basic",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_my_widget": {
+							"primary": {
+								"name": "\"w2\"",
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	got, err := DetectExhaustiveMissingTests(schemaDiff, nil, tests, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	info := got["google_my_widget"]
+	if info == nil {
+		t.Fatalf("expected google_my_widget in results (untested_opt is incomplete)")
+	}
+	if diffStr := cmp.Diff([]string{"untested_opt"}, info.IncompleteFields); diffStr != "" {
+		t.Errorf("expected ONLY untested_opt to be incomplete (-want +got):\n%s", diffStr)
+	}
+	if info.Fields["name"].Set.CoveredBy != "TestAccMyWidget_full (step 1)" {
+		t.Errorf("expected name.Set covered by shortest/alphabetical own test TestAccMyWidget_full (step 1), got %+v", info.Fields["name"].Set)
+	}
+	if info.Fields["fn_opt"].Set.CoveredBy != "TestAccMyWidget_full (step 1)" {
+		t.Errorf("expected fn_opt.Set covered by TestAccMyWidget_full (step 1) ahead of longer _aardvarkLongName and equal-length _zeta, got %+v", info.Fields["fn_opt"].Set)
+	}
+	if info.Fields["fn_opt"].Unset.CoveredBy != "TestAccMyWidget_basic (step 1)" {
+		t.Errorf("expected fn_opt.Unset covered by own test TestAccMyWidget_basic (step 1) ahead of shorter helper TestAccZeta_h, got %+v", info.Fields["fn_opt"].Unset)
+	}
+	if info.Fields["helper_only_fn"].Set.CoveredBy != "TestAccZeta_h (step 1)" {
+		t.Errorf("expected helper_only_fn.Set covered by shorter helper test TestAccZeta_h (step 1), got %+v", info.Fields["helper_only_fn"].Set)
 	}
 }
 
@@ -384,7 +1223,7 @@ func TestDetectExhaustiveMissingTests_NullLifecycleUnsetSetChangedUnset(t *testi
 		},
 	}
 
-	got, err := DetectExhaustiveMissingTests(schemaDiff, tests, false)
+	got, err := DetectExhaustiveMissingTests(schemaDiff, nil, tests, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -411,4 +1250,617 @@ func TestDetectExhaustiveMissingTests_NullLifecycleUnsetSetChangedUnset(t *testi
 	if info.Fields["null_then_set_only"].Modify.Status != StatusMissing {
 		t.Errorf("null_then_set_only.Modify = %+v, want MISSING (null -> set is not modify)", info.Fields["null_then_set_only"].Modify)
 	}
+}
+
+func TestDetectExhaustiveMissingTests_SingleValueEnum(t *testing.T) {
+	schemaDiff := diff.SchemaDiff{
+		"google_example_resource": {
+			Fields: map[string]diff.FieldDiff{
+				"required_single_enum": {
+					New: &schema.Schema{
+						Type:         schema.TypeString,
+						Required:     true,
+						ValidateFunc: validation.StringInSlice([]string{"ONLY_MODE"}, false),
+					},
+				},
+				"default_single_enum": {
+					New: &schema.Schema{
+						Type:         schema.TypeString,
+						Optional:     true,
+						Default:      "ONLY_MODE",
+						ValidateFunc: validation.StringInSlice([]string{"ONLY_MODE", ""}, false),
+					},
+				},
+				"optional_single_enum": {
+					New: &schema.Schema{
+						Type:         schema.TypeString,
+						Optional:     true,
+						ValidateFunc: validation.StringInSlice([]string{"ONLY_MODE", ""}, false),
+					},
+				},
+				"optional_computed_single_enum": {
+					New: &schema.Schema{
+						Type:         schema.TypeString,
+						Optional:     true,
+						Computed:     true,
+						ValidateFunc: validation.StringInSlice([]string{"ONLY_MODE", ""}, false),
+					},
+				},
+				"multi_enum": {
+					New: &schema.Schema{
+						Type:         schema.TypeString,
+						Optional:     true,
+						ValidateFunc: validation.StringInSlice([]string{"MODE_A", "MODE_B", ""}, false),
+					},
+				},
+				"list_of_single_enum": {
+					New: &schema.Schema{
+						Type:        schema.TypeList,
+						Optional:    true,
+						Description: `Modes. Possible values: ["ONLY_MODE"]`,
+						Elem: &schema.Schema{
+							Type:         schema.TypeString,
+							ValidateFunc: validation.StringInSlice([]string{"ONLY_MODE"}, false),
+						},
+					},
+				},
+				"forcenew_single_enum": {
+					New: &schema.Schema{
+						Type:         schema.TypeString,
+						Optional:     true,
+						ForceNew:     true,
+						ValidateFunc: validation.StringInSlice([]string{"ONLY_MODE", ""}, false),
+					},
+				},
+			},
+		},
+	}
+
+	got, err := DetectExhaustiveMissingTests(schemaDiff, nil, nil, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	info := got["google_example_resource"]
+	if info == nil {
+		t.Fatalf("expected google_example_resource in results")
+	}
+
+	if gotMod := info.Fields["required_single_enum"].Modify; gotMod.Status != StatusExempt || gotMod.ExemptCode != "single_value_enum" {
+		t.Errorf("required_single_enum.Modify = %+v, want EXEMPT (single_value_enum)", gotMod)
+	}
+	if gotMod := info.Fields["default_single_enum"].Modify; gotMod.Status != StatusExempt || gotMod.ExemptCode != "single_value_enum" {
+		t.Errorf("default_single_enum.Modify = %+v, want EXEMPT (single_value_enum)", gotMod)
+	}
+	if gotUnset := info.Fields["default_single_enum"].Unset; gotUnset.Status != StatusMissing {
+		t.Errorf("default_single_enum.Unset = %+v, want MISSING", gotUnset)
+	}
+	if gotMod := info.Fields["optional_single_enum"].Modify; gotMod.Status != StatusMissing {
+		t.Errorf("optional_single_enum.Modify = %+v, want MISSING (unset vs ONLY_MODE are distinct)", gotMod)
+	}
+	if gotMod := info.Fields["optional_computed_single_enum"].Modify; gotMod.Status != StatusMissing {
+		t.Errorf("optional_computed_single_enum.Modify = %+v, want MISSING", gotMod)
+	}
+	if gotMulti := info.Fields["multi_enum"].Modify; gotMulti.Status != StatusMissing {
+		t.Errorf("multi_enum.Modify = %+v, want MISSING", gotMulti)
+	}
+	if gotList := info.Fields["list_of_single_enum"].Modify; gotList.Status != StatusMissing {
+		t.Errorf("list_of_single_enum.Modify = %+v, want MISSING", gotList)
+	}
+	if gotFN := info.Fields["forcenew_single_enum"].Modify; gotFN.Status != StatusExempt || gotFN.ExemptCode != "force_new" {
+		t.Errorf("forcenew_single_enum.Modify = %+v, want EXEMPT (force_new)", gotFN)
+	}
+
+	// Verify that an in-place unset -> ONLY_MODE transition satisfies MODIFY on
+	// optional 1-value enums (both plain Optional and Optional+Computed), while
+	// NOT satisfying MODIFY on multi-value enums.
+	tests := []*reader.Test{
+		{
+			Name: "TestAccExample_singleValueEnumLifecycle",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_example_resource": {
+							"primary": {
+								"required_single_enum": "\"ONLY_MODE\"",
+								"default_single_enum":  "\"ONLY_MODE\"",
+								"forcenew_single_enum": "\"ONLY_MODE\"",
+							},
+						},
+					},
+				},
+				{
+					reader.ResourceBlock: {
+						"google_example_resource": {
+							"primary": {
+								"required_single_enum":          "\"ONLY_MODE\"",
+								"optional_single_enum":          "\"ONLY_MODE\"",
+								"optional_computed_single_enum": "\"ONLY_MODE\"",
+								"multi_enum":                    "\"MODE_A\"",
+								"list_of_single_enum":           "[\"ONLY_MODE\"]",
+							},
+						},
+					},
+				},
+				{
+					reader.ResourceBlock: {
+						"google_example_resource": {
+							"primary": {
+								"required_single_enum":          "\"ONLY_MODE\"",
+								"optional_computed_single_enum": "\"ONLY_MODE\"",
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	gotAfter, err := DetectExhaustiveMissingTests(schemaDiff, nil, tests, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	afterInfo := gotAfter["google_example_resource"]
+	if afterInfo == nil {
+		t.Fatalf("expected multi_enum and list_of_single_enum MODIFY to remain MISSING")
+	}
+	wantIncomplete := []string{"list_of_single_enum", "multi_enum"}
+	if diffStr := cmp.Diff(wantIncomplete, afterInfo.IncompleteFields); diffStr != "" {
+		t.Errorf("IncompleteFields mismatch (-want +got):\n%s", diffStr)
+	}
+	if gotMod := afterInfo.Fields["optional_single_enum"].Modify; gotMod.Status != StatusCovered || gotMod.CoveredBy != "TestAccExample_singleValueEnumLifecycle (step 1 -> 2)" {
+		t.Errorf("optional_single_enum.Modify = %+v, want COVERED (step 1 -> 2)", gotMod)
+	}
+	if gotMod := afterInfo.Fields["optional_computed_single_enum"].Modify; gotMod.Status != StatusCovered || gotMod.CoveredBy != "TestAccExample_singleValueEnumLifecycle (step 1 -> 2)" {
+		t.Errorf("optional_computed_single_enum.Modify = %+v, want COVERED (step 1 -> 2)", gotMod)
+	}
+}
+
+func TestDetectExhaustiveTests_IncludeCovered(t *testing.T) {
+	schemaDiff := diff.SchemaDiff{
+		"google_example_covered": {
+			Fields: map[string]diff.FieldDiff{
+				"description": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true},
+				},
+			},
+		},
+		"google_example_output_only": {
+			Fields: map[string]diff.FieldDiff{
+				"uid": {
+					New: &schema.Schema{Type: schema.TypeString, Computed: true},
+				},
+			},
+		},
+	}
+
+	tests := []*reader.Test{
+		{
+			Name: "TestAccExampleCovered_update",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_example_covered": {
+							"primary": {
+								"description": `"initial"`,
+							},
+						},
+					},
+				},
+				{
+					reader.ResourceBlock: {
+						"google_example_covered": {
+							"primary": {
+								"description": `"updated"`,
+							},
+						},
+					},
+				},
+				{
+					reader.ResourceBlock: {
+						"google_example_covered": {
+							"primary": {},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	gotDefault, err := DetectExhaustiveMissingTests(schemaDiff, nil, tests, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(gotDefault) != 0 {
+		t.Fatalf("expected empty default result when all target fields are covered, got %+v", gotDefault)
+	}
+
+	gotAll, err := DetectExhaustiveTests(schemaDiff, nil, tests, ExhaustiveOptions{IncludeCovered: true})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, hasOutputOnly := gotAll["google_example_output_only"]; hasOutputOnly {
+		t.Errorf("expected resource with no configurable target fields to be omitted")
+	}
+	info, ok := gotAll["google_example_covered"]
+	if !ok {
+		t.Fatalf("expected google_example_covered to be returned when IncludeCovered is true")
+	}
+	if len(info.IncompleteFields) != 0 {
+		t.Errorf("expected 0 IncompleteFields, got %v", info.IncompleteFields)
+	}
+	if info.SuggestedTestNote != "" {
+		t.Errorf("expected empty SuggestedTestNote, got %q", info.SuggestedTestNote)
+	}
+	desc := info.Fields["description"]
+	if desc.Set.Status != StatusCovered || desc.Modify.Status != StatusCovered || desc.Unset.Status != StatusCovered {
+		t.Errorf("expected SET/MODIFY/UNSET all COVERED, got %+v", desc)
+	}
+}
+
+func TestDetectExhaustiveMissingTests_EmptySingleItemBlock(t *testing.T) {
+	emptyMax1 := func(opt, req, comp, forceNew bool) *schema.Schema {
+		return &schema.Schema{
+			Type:     schema.TypeList,
+			Optional: opt,
+			Required: req,
+			Computed: comp,
+			ForceNew: forceNew,
+			MaxItems: 1,
+			Elem:     &schema.Resource{Schema: map[string]*schema.Schema{}},
+		}
+	}
+	computedOnlyMax1 := func(opt, req bool) *schema.Schema {
+		return &schema.Schema{
+			Type:     schema.TypeList,
+			Optional: opt,
+			Required: req,
+			MaxItems: 1,
+			Elem: &schema.Resource{
+				Schema: map[string]*schema.Schema{
+					"server_id": {Type: schema.TypeString, Computed: true},
+				},
+			},
+		}
+	}
+	emptyUnlimited := func(opt, req bool) *schema.Schema {
+		return &schema.Schema{
+			Type:     schema.TypeList,
+			Optional: opt,
+			Required: req,
+			Elem:     &schema.Resource{Schema: map[string]*schema.Schema{}},
+		}
+	}
+
+	t.Run("initial modify status and exemptions", func(t *testing.T) {
+		schemaDiff := diff.SchemaDiff{
+			"google_example_resource": {
+				Fields: map[string]diff.FieldDiff{
+					"required_empty_block": {
+						New: emptyMax1(false, true, false, false),
+					},
+					"required_computed_only_empty_block": {
+						New: computedOnlyMax1(false, true),
+					},
+					"optional_empty_block": {
+						New: emptyMax1(true, false, false, false),
+					},
+					"opt_computed_empty_block": {
+						New: emptyMax1(true, false, true, false),
+					},
+					"computed_only_empty_block": {
+						New: computedOnlyMax1(true, false),
+					},
+					"forcenew_empty_block": {
+						New: emptyMax1(true, false, false, true),
+					},
+					"unlimited_empty_block": {
+						New: emptyUnlimited(true, false),
+					},
+					"required_unlimited_empty_block": {
+						New: emptyUnlimited(false, true),
+					},
+					"required_non_empty_block": {
+						New: &schema.Schema{
+							Type:     schema.TypeList,
+							Required: true,
+							MaxItems: 1,
+							Elem:     &schema.Resource{},
+						},
+					},
+					"required_non_empty_block.child": {
+						New: &schema.Schema{Type: schema.TypeString, Optional: true},
+					},
+					"parent": {
+						New: &schema.Schema{
+							Type:     schema.TypeList,
+							Optional: true,
+							MaxItems: 1,
+							Elem:     &schema.Resource{},
+						},
+					},
+					"parent.required_nested_empty_block": {
+						New: emptyMax1(false, true, false, false),
+					},
+				},
+			},
+		}
+
+		got, err := DetectExhaustiveMissingTests(schemaDiff, nil, nil, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		info := got["google_example_resource"]
+		if info == nil {
+			t.Fatalf("expected google_example_resource in results")
+		}
+
+		assertExempt := func(name string, tr TransitionResult, wantCode string) {
+			t.Helper()
+			if tr.Status != StatusExempt || tr.ExemptCode != wantCode {
+				t.Errorf("%s = %+v, want EXEMPT (%s)", name, tr, wantCode)
+			}
+		}
+		assertMissing := func(name string, tr TransitionResult) {
+			t.Helper()
+			if tr.Status != StatusMissing {
+				t.Errorf("%s = %+v, want MISSING", name, tr)
+			}
+		}
+
+		assertExempt("required_empty_block.Modify", info.Fields["required_empty_block"].Modify, "empty_block")
+		assertExempt("required_empty_block.Unset", info.Fields["required_empty_block"].Unset, "required")
+		assertExempt("required_computed_only_empty_block.Modify", info.Fields["required_computed_only_empty_block"].Modify, "empty_block")
+		assertExempt("parent.required_nested_empty_block.Modify", info.Fields["parent.required_nested_empty_block"].Modify, "empty_block")
+		assertExempt("parent.required_nested_empty_block.Unset", info.Fields["parent.required_nested_empty_block"].Unset, "required_in_parent")
+		assertExempt("forcenew_empty_block.Modify", info.Fields["forcenew_empty_block"].Modify, "force_new")
+
+		assertMissing("optional_empty_block.Modify", info.Fields["optional_empty_block"].Modify)
+		assertMissing("opt_computed_empty_block.Modify", info.Fields["opt_computed_empty_block"].Modify)
+		assertExempt("opt_computed_empty_block.Unset", info.Fields["opt_computed_empty_block"].Unset, "optional_computed")
+		assertMissing("computed_only_empty_block.Modify", info.Fields["computed_only_empty_block"].Modify)
+		assertMissing("unlimited_empty_block.Modify", info.Fields["unlimited_empty_block"].Modify)
+		assertMissing("required_unlimited_empty_block.Modify", info.Fields["required_unlimited_empty_block"].Modify)
+		assertMissing("required_non_empty_block.Modify", info.Fields["required_non_empty_block"].Modify)
+	})
+
+	t.Run("nested optional empty block SET -> UNSET vs SET -> UNSET -> re-SET", func(t *testing.T) {
+		// Mirrors google_pubsub_subscription.push_config.pubsub_wrapper.
+		pushConfigSchema := &schema.Schema{
+			Type:     schema.TypeList,
+			Optional: true,
+			MaxItems: 1,
+			Elem: &schema.Resource{
+				Schema: map[string]*schema.Schema{
+					"push_endpoint":  {Type: schema.TypeString, Required: true},
+					"pubsub_wrapper": emptyMax1(true, false, false, false),
+				},
+			},
+		}
+		schemaDiff := diff.SchemaDiff{
+			"google_pubsub_subscription": {
+				FlattenedSchema: diff.FlattenedSchemaRaw{
+					New: map[string]*schema.Schema{
+						"name":                       {Type: schema.TypeString, Required: true, ForceNew: true},
+						"push_config":                pushConfigSchema,
+						"push_config.push_endpoint":  {Type: schema.TypeString, Required: true},
+						"push_config.pubsub_wrapper": emptyMax1(true, false, false, false),
+					},
+				},
+				Fields: map[string]diff.FieldDiff{
+					"push_config.pubsub_wrapper": {
+						New: emptyMax1(true, false, false, false),
+					},
+				},
+			},
+		}
+
+		updatePlanCheck := reader.StepPlanChecks{
+			ResourceActions: map[string]string{"google_pubsub_subscription.example": "ResourceActionUpdate"},
+		}
+		stepWithWrapper := reader.Step{
+			reader.ResourceBlock: {
+				"google_pubsub_subscription": {
+					"example": {
+						"name":                       `"sub"`,
+						"push_config.push_endpoint":  `"https://example.com/push"`,
+						"push_config.pubsub_wrapper": "{}",
+					},
+				},
+			},
+		}
+		stepWithoutWrapper := reader.Step{
+			reader.ResourceBlock: {
+				"google_pubsub_subscription": {
+					"example": {
+						"name":                      `"sub"`,
+						"push_config.push_endpoint": `"https://example.com/push"`,
+					},
+				},
+			},
+		}
+		stepWithoutParent := reader.Step{
+			reader.ResourceBlock: {
+				"google_pubsub_subscription": {
+					"example": {
+						"name": `"sub"`,
+					},
+				},
+			},
+		}
+
+		// Case 1: SET -> UNSET only still leaves MODIFY missing.
+		setUnsetOnly := []*reader.Test{
+			{
+				Name:       "TestAccPubsubSubscription_pubsubWrapper",
+				Steps:      []reader.Step{stepWithWrapper, stepWithoutWrapper},
+				PlanChecks: []reader.StepPlanChecks{{}, updatePlanCheck},
+			},
+		}
+		gotSetUnset, err := DetectExhaustiveMissingTests(schemaDiff, nil, setUnsetOnly, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		info := gotSetUnset["google_pubsub_subscription"]
+		if info == nil {
+			t.Fatalf("expected push_config.pubsub_wrapper MODIFY to remain MISSING after SET -> UNSET only")
+		}
+		st := info.Fields["push_config.pubsub_wrapper"]
+		if st.Set.Status != StatusCovered || st.Unset.Status != StatusCovered || st.Modify.Status != StatusMissing {
+			t.Errorf("SET -> UNSET status = (Set:%+v, Modify:%+v, Unset:%+v), want Set/Unset COVERED and Modify MISSING", st.Set, st.Modify, st.Unset)
+		}
+
+		// Case 2: SET -> UNSET -> re-SET with ResourceActionUpdate covers SET, UNSET, and MODIFY.
+		fullLifecycle := []*reader.Test{
+			{
+				Name:       "TestAccPubsubSubscription_pubsubWrapper",
+				Steps:      []reader.Step{stepWithWrapper, stepWithoutWrapper, stepWithWrapper},
+				PlanChecks: []reader.StepPlanChecks{{}, updatePlanCheck, updatePlanCheck},
+			},
+		}
+		gotFull, err := DetectExhaustiveMissingTests(schemaDiff, nil, fullLifecycle, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(gotFull) != 0 {
+			t.Errorf("expected push_config.pubsub_wrapper to be fully covered by SET -> UNSET -> re-SET, got:\n%s", FormatExhaustiveMarkdown(gotFull))
+		}
+
+		// Case 3: Missing ResourceActionUpdate plancheck on step 2 -> 3 skips MODIFY and surfaces it.
+		unverifiedReSet := []*reader.Test{
+			{
+				Name:       "TestAccPubsubSubscription_pubsubWrapper",
+				Steps:      []reader.Step{stepWithWrapper, stepWithoutWrapper, stepWithWrapper},
+				PlanChecks: []reader.StepPlanChecks{{}, updatePlanCheck, {}},
+			},
+		}
+		gotUnverified, err := DetectExhaustiveMissingTests(schemaDiff, nil, unverifiedReSet, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		unverifiedInfo := gotUnverified["google_pubsub_subscription"]
+		if unverifiedInfo == nil || unverifiedInfo.Fields["push_config.pubsub_wrapper"].Modify.Status != StatusMissing {
+			t.Fatalf("expected MODIFY to remain MISSING without ResourceActionUpdate on step 3, got %+v", unverifiedInfo)
+		}
+		wantSkipped := []string{
+			"TestAccPubsubSubscription_pubsubWrapper (step 2 -> 3: missing plancheck.ResourceActionUpdate on google_pubsub_subscription.example)",
+		}
+		if diffStr := cmp.Diff(wantSkipped, unverifiedInfo.SkippedUpdateSteps); diffStr != "" {
+			t.Errorf("SkippedUpdateSteps mismatch (-want +got):\n%s", diffStr)
+		}
+
+		// Case 4: Adding multi-child parent from scratch (no push_config -> push_config with pubsub_wrapper)
+		// must NOT satisfy MODIFY for push_config.pubsub_wrapper.
+		parentAddedFromScratch := []*reader.Test{
+			{
+				Name:       "TestAccPubsubSubscription_parentAdded",
+				Steps:      []reader.Step{stepWithoutParent, stepWithWrapper, stepWithoutWrapper},
+				PlanChecks: []reader.StepPlanChecks{{}, updatePlanCheck, updatePlanCheck},
+			},
+		}
+		gotFromScratch, err := DetectExhaustiveMissingTests(schemaDiff, nil, parentAddedFromScratch, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		fromScratchInfo := gotFromScratch["google_pubsub_subscription"]
+		if fromScratchInfo == nil || fromScratchInfo.Fields["push_config.pubsub_wrapper"].Modify.Status != StatusMissing {
+			t.Errorf("expected MODIFY to remain MISSING when multi-child parent was absent in prev step, got %+v", fromScratchInfo)
+		}
+	})
+
+	t.Run("non-empty and unlimited blocks do not get absent -> present MODIFY", func(t *testing.T) {
+		schemaDiff := diff.SchemaDiff{
+			"google_example_resource": {
+				Fields: map[string]diff.FieldDiff{
+					"required_empty_block": {
+						New: emptyMax1(false, true, false, false),
+					},
+					"opt_computed_empty_block": {
+						New: emptyMax1(true, false, true, false),
+					},
+					"computed_only_empty_block": {
+						New: computedOnlyMax1(true, false),
+					},
+					"unlimited_empty_block": {
+						New: emptyUnlimited(true, false),
+					},
+					"non_empty_block": {
+						New: &schema.Schema{
+							Type:     schema.TypeList,
+							Optional: true,
+							MaxItems: 1,
+							Elem:     &schema.Resource{},
+						},
+					},
+					"non_empty_block.opt_child": {
+						New: &schema.Schema{Type: schema.TypeString, Optional: true},
+					},
+				},
+			},
+		}
+
+		tests := []*reader.Test{
+			{
+				Name: "TestAccExample_emptyBlockBoundaries",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_example_resource": {
+								"primary": {
+									"required_empty_block": "{}",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_example_resource": {
+								"primary": {
+									"required_empty_block":      "{}",
+									"opt_computed_empty_block":  "{}",
+									"computed_only_empty_block": "{}",
+									"unlimited_empty_block":     "{}",
+									"non_empty_block.opt_child": `"v1"`,
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_example_resource": {
+								"primary": {
+									"required_empty_block":     "{}",
+									"opt_computed_empty_block": "{}",
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+
+		got, err := DetectExhaustiveMissingTests(schemaDiff, nil, tests, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		info := got["google_example_resource"]
+		if info == nil {
+			t.Fatalf("expected unlimited_empty_block and non_empty_block to remain incomplete")
+		}
+		wantIncomplete := []string{"non_empty_block", "non_empty_block.opt_child", "unlimited_empty_block"}
+		if diffStr := cmp.Diff(wantIncomplete, info.IncompleteFields); diffStr != "" {
+			t.Errorf("IncompleteFields mismatch (-want +got):\n%s", diffStr)
+		}
+		if gotMod := info.Fields["opt_computed_empty_block"].Modify; gotMod.Status != StatusCovered || gotMod.CoveredBy != "TestAccExample_emptyBlockBoundaries (step 1 -> 2)" {
+			t.Errorf("opt_computed_empty_block.Modify = %+v, want COVERED (step 1 -> 2)", gotMod)
+		}
+		if gotMod := info.Fields["computed_only_empty_block"].Modify; gotMod.Status != StatusCovered || gotMod.CoveredBy != "TestAccExample_emptyBlockBoundaries (step 1 -> 2)" {
+			t.Errorf("computed_only_empty_block.Modify = %+v, want COVERED (step 1 -> 2)", gotMod)
+		}
+		if gotMod := info.Fields["unlimited_empty_block"].Modify; gotMod.Status != StatusMissing {
+			t.Errorf("unlimited_empty_block.Modify = %+v, want MISSING", gotMod)
+		}
+		if gotMod := info.Fields["non_empty_block"].Modify; gotMod.Status != StatusMissing {
+			t.Errorf("non_empty_block.Modify = %+v, want MISSING", gotMod)
+		}
+	})
 }

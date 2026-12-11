@@ -201,3 +201,11 @@ properties:
       - name: clusterTier
         type: String
         ignore_read: true
+  - name: rollbackSafeUpgrade
+    type: NestedObject
+    # rollback_safe_upgrade is an upgrade-only parameter cleared by GKE once the upgrade completes
+    ignore_read: true
+    properties:
+      - name: controlPlaneSoakDuration
+        type: String
+        ignore_read: true

@@ -35,6 +35,13 @@ async:
     base_url: '{{op_id}}'
 legacy_long_form_project: true
 api_resource_field: associations
+api_version:
+  ga: '2026-11-01'
+# base_url is the parent policy's self link, which
+# google_compute_region_network_firewall_policy also calls in tests without an API
+# version header in google-beta (it opts beta out of api_version). Remove once that
+# resource uses api_version in all providers.
+exclude_api_version_test: true
 samples:
   - name: region_network_firewall_policy_association
     primary_resource_id: default
@@ -48,11 +55,9 @@ samples:
           project_name: PROJECT_NAME
           region: REGION
   - name: region_network_firewall_policy_association_priority
-    min_version: beta
     primary_resource_id: association
     steps:
       - name: region_network_firewall_policy_association_priority
-        min_version: beta
         resource_id_vars:
           association_name: my-association
           network_name: my-network
@@ -93,7 +98,6 @@ properties:
       The short name of the firewall policy of the association.
     output: true
   - name: priority
-    min_version: beta
     description: |
       An integer indicating the priority of an association.
     type: Integer

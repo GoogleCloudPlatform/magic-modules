@@ -199,6 +199,7 @@ func flattenKMSKeysList(d *schema.ResourceData, config *transport_tpg.Config, ke
 		data["destroy_scheduled_duration"] = flattenKMSCryptoKeyDestroyScheduledDuration(key["destroyScheduledDuration"], d, config)
 		data["import_only"] = flattenKMSCryptoKeyImportOnly(key["importOnly"], d, config)
 		data["crypto_key_backend"] = flattenKMSCryptoKeyCryptoKeyBackend(key["cryptoKeyBackend"], d, config)
+		data["key_access_justifications_policy"] = flattenKMSCryptoKeyKeyAccessJustificationsPolicy(key["keyAccessJustificationsPolicy"], d, config)
 		keys = append(keys, data)
 	}
 

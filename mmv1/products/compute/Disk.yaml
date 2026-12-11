@@ -108,6 +108,24 @@ samples:
       - name: 'disk_features'
         resource_id_vars:
           disk_name: 'test-disk-features'
+  - name: 'disk_source_machine_image'
+    primary_resource_id: 'default'
+    min_version: 'beta'
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+      - member: 'serviceAccount:{project_number}-compute@developer.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+    steps:
+      - name: 'disk_source_machine_image'
+        resource_id_vars:
+          disk_name: 'my-disk'
+          vm_name: 'my-vm'
+          machine_image_name: 'my-machine-image'
+          disk_device_name: 'my-disk-device'
+          kms_key_name: 'projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key'
+        test_vars_overrides:
+          kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
 parameters:
   - name: 'zone'
     type: ResourceRef
@@ -315,6 +333,60 @@ properties:
       snapshot ID would identify the exact version of the snapshot that was
       used.
     output: true
+  - name: 'sourceMachineImage'
+    type: String
+    min_version: 'beta'
+    description: |
+      The source machine image used to create this disk. If the source machine image is
+      encrypted with a customer-managed encryption key, you must also specify the
+      `source_machine_image_encryption_key` block. When creating a disk from a machine image,
+      you must also specify the `source_machine_image_disk_device_name` field.
+      You can provide this as a partial or full URL to the resource. For example, the following
+      are valid values:
+
+      * `https://www.googleapis.com/compute/v1/projects/{project}/global/machineImages/{machineImage}`
+      * `projects/{project}/global/machineImages/{machineImage}`
+      * `global/machineImages/{machineImage}`
+    immutable: true
+    diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
+  - name: 'sourceMachineImageDiskDeviceName'
+    type: String
+    min_version: 'beta'
+    description: |
+      The device name of the disk in the source machine image to restore from. If
+      `source_machine_image` is set, this field is required. Otherwise, setting this
+      field is not allowed.
+    immutable: true
+  - name: 'sourceMachineImageEncryptionKey'
+    type: NestedObject
+    min_version: 'beta'
+    description: |
+      The customer-managed encryption key (CMEK) of the source machine image. Required if
+      the source machine image is protected by a customer-managed encryption key.
+    immutable: true
+    # The Compute API does not return sourceMachineImageEncryptionKey on GET responses.
+    ignore_read: true
+    properties:
+      - name: 'kmsKeyName'
+        type: String
+        description: |
+          The name of the encryption key that is stored in Google Cloud KMS.
+      - name: 'kmsKeyServiceAccount'
+        type: String
+        description: |
+          The service account used for the encryption request for the given KMS key.
+          If absent, the Compute Engine Service Agent service account is used.
+  - name: 'sourceMachineImageId'
+    type: String
+    min_version: 'beta'
+    description: |
+      The ID value of the machine image used to create this disk. This value
+      identifies the exact machine image that was used to create this persistent
+      disk. For example, if you created the persistent disk from a machine image
+      that was later deleted and recreated under the same name, the source
+      machine image ID would identify the exact version of the machine image that was
+      used.
+    output: true
   - name: 'sourceStorageObject'
     type: String
     description: |
@@ -485,7 +557,6 @@ properties:
       one at a time. Use
       [`google_compute_disk_resource_policy_attachment`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_disk_resource_policy_attachment)
       to allow for updating the resource policy attached to the disk.
-    min_version: 'beta'
     default_from_api: true
     custom_expand: 'templates/terraform/custom_expand/array_resourceref_with_validation.go.tmpl'
     item_type:

@@ -44,6 +44,8 @@ async:
     resource_inside_response: false
 collection_url_key: 'items'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
 samples:
   - name: 'global_network_endpoint_group'
@@ -91,3 +93,9 @@ properties:
     description: |
       The default port used if the port number is not specified in the
       network endpoint.
+  - name: 'generated_id'
+    type: Integer
+    api_name: 'id'
+    output: true
+    description: |
+      The uniquely generated identifier for the resource. This identifier is defined by the server.

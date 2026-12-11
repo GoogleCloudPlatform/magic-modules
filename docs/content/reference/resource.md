@@ -174,6 +174,11 @@ update_verb: 'PATCH'
 If true, the resource sets an `updateMask` query parameter listing modified
 fields when updating the resource. If false, it doesn't.
 
+If an API rejects a top-level nested object name in `updateMask` (for example,
+because it contains immutable or output-only subfields) and expects leaf paths
+instead, set [`update_mask_fields`]({{< ref "/reference/field#update_mask_fields" >}})
+on the top-level field rather than rewriting `updateMask` in custom code.
+
 Default: `false`
 
 Example:
@@ -251,7 +256,7 @@ async:
 
 ### `error_retry_predicates`
 
-An array of function names that determine whether an error is retryable.
+An array of function names that determine whether an error is retryable. Only add predicates with a narrow scope and clear justification—do not broadly retry ambiguous errors such as `13 / INTERNAL` or generic `404`s. See [Custom retry handling]({{< ref "/develop/custom-code#custom-retry-handling" >}}) for guidelines.
 
 ```yaml
 error_retry_predicates:
@@ -307,6 +312,77 @@ iam_policy:
   iam_conditions_request_type: :REQUEST_BODY
   min_version: beta
 ```
+
+## Data sources
+
+### `datasource_experimental`
+
+Generates a data source that reads one existing resource. The data source has the same name as
+the resource, for example `google_compute_backend_bucket`. This feature is experimental and
+[supports only some data sources](#datasource-limitations). For other data sources,
+[add a handwritten data source]({{< ref "/develop/add-handwritten-datasource" >}}) instead.
+
+Can contain two attributes:
+
+- `generate`: If true, generates the data source and its documentation. Default: `false`
+- `exclude_test`: If true, doesn't generate an acceptance test for the data source. Set this only
+  for data sources that [the generated test doesn't support](#datasource-test-limitations), and
+  cover them with a handwritten test instead. Default: `false`
+
+Example:
+
+```yaml
+datasource_experimental:
+  generate: true
+```
+
+#### Generation limitations {#datasource-limitations}
+
+Generation has the following limitations. If a data source needs something that generation
+doesn't support, write a handwritten data source instead.
+
+- **It only supports singular data sources for MMv1 resources.** The data source reads one
+  resource that's generated from MMv1 YAML, so it doesn't support handwritten resources or
+  resources with `exclude_resource: true`. It always has the same name as the resource. Plural
+  data sources and data sources that aren't backed by a resource need to be handwritten. IAM
+  policy data sources are generated through [`iam_policy`](#iam_policy).
+- **It only supports identifiers in the form that `id_format` uses.** Arguments are substituted
+  into the URL as given, so the data source doesn't accept a full resource path or self link
+  where `id_format` expects a short name.
+- **It doesn't support custom read behavior.** The data source reads the resource with the
+  resource's read code, including its custom code.
+- **It always uses the resource's schema and versions.** The data source has every resource
+  field and is available at the same versions (GA, beta, etc.) as the resource.
+- **It uses the resource's field descriptions.** Argument descriptions in the generated page come
+  from the resource YAML, including wording that only applies to the resource. Reword the field's
+  `description` so that it's accurate for both, or write a handwritten data source.
+- **It only generates a standard documentation page.** The page has one example, which is built
+  from the resource's first sample and references that sample's resource without including it. If
+  the resource has no samples, the example is empty. It doesn't include the resource's
+  [`docs`](#docs) note or warning, and it doesn't support notes of its own.
+
+#### Generated test limitations {#datasource-test-limitations}
+
+The generated test creates the resource from the first sample that generates tests at the version
+being generated (one without `exclude_test`), using that sample's first step. It then checks that
+the data source's state matches the resource's. For data sources that it doesn't support, set
+`exclude_test: true` and cover the data source with a handwritten test
+(`data_source_<resource>_test.go` in `mmv1/third_party/terraform/services/<product>/`). Don't use
+`exclude_test: true` to leave a data source untested. If there's no handwritten test, add one.
+
+- **It requires a sample that generates tests.** Without one, the generated test file has no
+  tests.
+- **It doesn't support `skip_test` or `skip_vcr`.** The test runs even if the sample sets them.
+- **It only supports helpers from the `acctest`, `envvar` and `tpgresource` packages.** If the
+  sample's `test_vars_overrides` call a helper from another package, such as
+  `servicenetworking.BootstrapSharedServiceNetworkingConnection`, the test doesn't compile.
+- **It requires the data source's state to match the resource's.** The test fails if a compared
+  field differs, for example when the data source reads a reference as a full URL but the
+  resource stores a relative path.
+- **It only compares some fields, from one sample.** It doesn't compare fields that are only URL
+  parameters, reference (`ResourceRef`) fields, or fields that the resource's import test ignores
+  (such as `ignore_read` fields and the step's `ignore_read_extra`). Keep the handwritten test if
+  it checks more.
 
 ## Resource behavior
 

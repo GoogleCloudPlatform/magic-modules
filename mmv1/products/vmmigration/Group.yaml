@@ -1,0 +1,116 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Group
+description: |
+  Group represents a collection of MigratingVms in Migrate to Virtual Machines.
+references:
+  guides:
+    'Managing migration groups': 'https://cloud.google.com/migrate/virtual-machines/docs/5.0/migrate/managing-groups'
+  api: 'https://cloud.google.com/migrate/virtual-machines/docs/5.0/reference/rest/v1/projects.locations.groups'
+base_url: projects/{{project}}/locations/{{location}}/groups
+self_link: projects/{{project}}/locations/{{location}}/groups/{{group_id}}
+create_url: projects/{{project}}/locations/{{location}}/groups?groupId={{group_id}}
+update_verb: PATCH
+update_mask: true
+import_format:
+  - projects/{{project}}/locations/{{location}}/groups/{{group_id}}
+generate_list_resource: true
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+async:
+  type: OpAsync
+  operation:
+    base_url: '{{op_id}}'
+  actions:
+    - create
+    - delete
+    - update
+  result:
+    resource_inside_response: true
+autogen_async: true
+samples:
+  - name: vmmigration_group_basic
+    primary_resource_id: default
+    resource_id_vars:
+      group_id: my-group
+    steps:
+      - name: vmmigration_group_basic
+  - name: vmmigration_group_full
+    primary_resource_id: default
+    resource_id_vars:
+      group_id: my-group-full
+    steps:
+      - name: vmmigration_group_full
+        vars:
+          display_name: Initial display name
+          description: Initial group description
+      - name: vmmigration_group_full
+        vars:
+          display_name: Updated display name
+          description: Updated group description
+      - name: vmmigration_group_full
+        vars:
+          display_name: null
+          description: null
+parameters:
+  - name: location
+    type: String
+    description: |
+      The location of the group.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: groupId
+    type: String
+    description: |
+      The ID of the group.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The full resource name of the group.
+    output: true
+  - name: createTime
+    type: Time
+    description: |
+      The create time timestamp.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      The update time timestamp.
+    output: true
+  - name: description
+    type: String
+    description: |
+      User-provided description of the group.
+  - name: displayName
+    type: String
+    description: |
+      Display name is a user defined name for this group which can be updated.
+  - name: migrationTargetType
+    type: Enum
+    description: |
+      The target type of this group.
+    immutable: true
+    default_from_api: true
+    enum_values:
+      - MIGRATION_TARGET_TYPE_GCE
+      - MIGRATION_TARGET_TYPE_DISKS

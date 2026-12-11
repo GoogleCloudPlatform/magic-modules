@@ -28,6 +28,8 @@ async:
     - 'delete'
 import_format:
   - 'projects/{{project}}/locations/{{location}}/spaces/{{space}}/applications/{{application_id}}'
+custom_code:
+  pre_update: 'templates/terraform/pre_update/design_center_application.go.tmpl'
 samples:
   - name: 'designcenter_application_basic'
     primary_resource_id: 'example'
@@ -79,6 +81,95 @@ samples:
           source_component: 'BootstrapDesignCenterConnectedSourceComponentURI(t)'
           destination_component: 'BootstrapDesignCenterConnectedDestinationComponentURI(t)'
           connection: 'BootstrapDesignCenterConnectedConnectionURI(t)'
+      - name: 'designcenter_application_unset'
+        resource_id_vars:
+          application_id: 'example-full-application'
+        vars:
+          project: 'my-project-name'
+          space: 'example-space'
+          application_template_revision_uri: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/revisions/r-1'
+          service_account: 'projects/my-project-name/serviceAccounts/deployer@my-project-name.iam.gserviceaccount.com'
+          source_component: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/components/source-component'
+          destination_component: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/components/destination-component'
+          connection: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/components/source-component/connections/example-connection'
+        test_vars_overrides:
+          project: 'BootstrapDesignCenterProject(t)'
+          space: 'BootstrapDesignCenterSpace(t)'
+          application_template_revision_uri: 'BootstrapDesignCenterConnectedApplicationTemplateRevisionURI(t)'
+          service_account: 'BootstrapDesignCenterApplicationServiceAccount(t)'
+          source_component: 'BootstrapDesignCenterConnectedSourceComponentURI(t)'
+          destination_component: 'BootstrapDesignCenterConnectedDestinationComponentURI(t)'
+          connection: 'BootstrapDesignCenterConnectedConnectionURI(t)'
+  - name: 'designcenter_application_shared_template'
+    primary_resource_id: 'example'
+    exclude_basic_doc: true
+    # Switching between shared template revisions triggers an asynchronous
+    # server-side outdated-revision check that updates update_time and
+    # recomputes system-populated roles_apis_config after apply.
+    ignore_read_extra:
+      - 'roles_apis_config'
+      - 'update_time'
+    steps:
+      - name: 'designcenter_application_shared_template'
+        resource_id_vars:
+          application_id: 'example-shared-application'
+          catalog_template_id: 'example-shared-catalog-template'
+          revision_1_id: 'example-rev-1'
+          revision_2_id: 'example-rev-2'
+          share_id: 'example-app-share'
+        vars:
+          project: 'my-project-name'
+          space: 'example-space'
+          catalog: 'example-catalog'
+          app_template_revision_1: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/revisions/r-1'
+          app_template_revision_2: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/revisions/r-2'
+        test_vars_overrides:
+          project: 'BootstrapDesignCenterProject(t)'
+          space: 'BootstrapDesignCenterSpace(t)'
+          catalog: 'BootstrapDesignCenterApplicationCatalog(t)'
+          app_template_revision_1: 'BootstrapDesignCenterSharedSourceAppTemplateRevision1URI(t)'
+          app_template_revision_2: 'BootstrapDesignCenterSharedSourceAppTemplateRevision2URI(t)'
+      - name: 'designcenter_application_shared_template_update'
+        resource_id_vars:
+          application_id: 'example-shared-application'
+          catalog_template_id: 'example-shared-catalog-template'
+          revision_1_id: 'example-rev-1'
+          revision_2_id: 'example-rev-2'
+          share_id: 'example-app-share'
+        vars:
+          project: 'my-project-name'
+          space: 'example-space'
+          catalog: 'example-catalog'
+          app_template_revision_1: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/revisions/r-1'
+          app_template_revision_2: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-template/revisions/r-2'
+        test_vars_overrides:
+          project: 'BootstrapDesignCenterProject(t)'
+          space: 'BootstrapDesignCenterSpace(t)'
+          catalog: 'BootstrapDesignCenterApplicationCatalog(t)'
+          app_template_revision_1: 'BootstrapDesignCenterSharedSourceAppTemplateRevision1URI(t)'
+          app_template_revision_2: 'BootstrapDesignCenterSharedSourceAppTemplateRevision2URI(t)'
+  - name: 'designcenter_application_composite'
+    primary_resource_id: 'example'
+    exclude_basic_doc: true
+    resource_id_vars:
+      application_id: 'example-composite-app'
+      apphub_application_id: 'example-comp-apphub'
+    vars:
+      project: 'my-project-name'
+      space: 'example-space'
+      application_template_revision_uri: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-composite-template/revisions/r-1'
+      component: 'projects/my-project-name/locations/us-central1/spaces/example-space/applicationTemplates/example-composite-template/components/example-component'
+    test_vars_overrides:
+      project: 'BootstrapDesignCenterProject(t)'
+      space: 'BootstrapDesignCenterSpace(t)'
+      application_template_revision_uri: 'BootstrapDesignCenterCompositeApplicationTemplateRevisionURI(t)'
+      component: 'BootstrapDesignCenterCompositeComponentURI(t)'
+    steps:
+      - name: 'designcenter_application_composite'
+      - name: 'designcenter_application_composite_update'
+      - name: 'designcenter_application_composite_unset'
+      - name: 'designcenter_application_composite_unset_owners'
+      - name: 'designcenter_application_composite_minimal'
 
 parameters:
   - name: 'location'
@@ -109,7 +200,21 @@ properties:
       - name: 'applicationTemplateRevision'
         type: String
         description: |
-          Application template revision URI.
+          Application template revision URI in the format
+          `projects/{project}/locations/{location}/spaces/{space}/applicationTemplates/{application_template}/revisions/{revision}`.
+          Only one of `application_template_revision` or
+          `shared_template_revision_uri` can be set.
+        conflicts:
+          - 'source.0.shared_template_revision_uri'
+      - name: 'sharedTemplateRevisionUri'
+        type: String
+        description: |
+          Shared template revision URI in the format
+          `projects/{project}/locations/{location}/spaces/{space}/sharedTemplates/{shared_template}/revisions/{revision}`.
+          Only one of `application_template_revision` or
+          `shared_template_revision_uri` can be set.
+        conflicts:
+          - 'source.0.application_template_revision'
   - name: 'scope'
     type: NestedObject
     required: true
@@ -188,6 +293,162 @@ properties:
           output: true
           description: |
             The deployment state of the component.
+        - name: 'applicationInfo'
+          type: NestedObject
+          default_from_api: true
+          description: |
+            The App Hub application associated with the component. Used for
+            components in `COMPOSITE` application templates. When unset, the API
+            populates this from the composite template or preserves an existing
+            component's `application_info` on update.
+          properties:
+            - name: 'apphubApplicationId'
+              type: String
+              required: true
+              immutable: true
+              description: |
+                The application ID of the App Hub application. The ID must be
+                1-63 characters long and should match the regular expression
+                `^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`. Cannot be changed for an
+                existing component after creation.
+            - name: 'displayName'
+              type: String
+              description: |
+                Display name for the App Hub application. Must be fewer than 64
+                characters.
+            - name: 'scope'
+              type: NestedObject
+              immutable: true
+              description: |
+                Scope of the App Hub application. Cannot be changed for an
+                existing component after creation.
+              properties:
+                - name: 'type'
+                  type: String
+                  required: true
+                  immutable: true
+                  description: |
+                    Scope type. Possible values include `REGIONAL`, `GLOBAL`,
+                    and `MULTI_REGIONAL`. See the [REST API documentation](https://cloud.google.com/application-design-center/docs/reference/rest/Shared.Types/Scope)
+                    for all possible values.
+            - name: 'attributes'
+              type: NestedObject
+              description: |
+                Attributes of the App Hub application.
+              properties:
+                - name: 'criticality'
+                  type: NestedObject
+                  description: |
+                    Criticality of the application.
+                  properties:
+                    - name: 'type'
+                      type: String
+                      required: true
+                      description: |
+                        Criticality type. Possible values include
+                        `MISSION_CRITICAL`, `HIGH`, `MEDIUM`, and `LOW`. See the
+                        [REST API documentation](https://cloud.google.com/application-design-center/docs/reference/rest/Shared.Types/Attributes)
+                        for all possible values.
+                - name: 'environment'
+                  type: NestedObject
+                  description: |
+                    Environment of the application.
+                  properties:
+                    - name: 'type'
+                      type: String
+                      required: true
+                      description: |
+                        Environment type. Possible values include `PRODUCTION`,
+                        `STAGING`, `TEST`, and `DEVELOPMENT`. See the
+                        [REST API documentation](https://cloud.google.com/application-design-center/docs/reference/rest/Shared.Types/Attributes)
+                        for all possible values.
+                - name: 'developerOwners'
+                  type: Array
+                  description: |
+                    Developer team that owns development and coding.
+                  item_type:
+                    type: NestedObject
+                    properties:
+                      - name: 'displayName'
+                        type: String
+                        description: |
+                          Contact's name.
+                      - name: 'email'
+                        type: String
+                        required: true
+                        description: |
+                          Email address of the contact.
+                      - name: 'channel'
+                        type: NestedObject
+                        description: |
+                          Communication channel of the contacts.
+                        properties:
+                          - name: 'uri'
+                            type: String
+                            required: true
+                            description: |
+                              URI of the channel.
+                - name: 'operatorOwners'
+                  type: Array
+                  description: |
+                    Operator team that ensures runtime and operations.
+                  item_type:
+                    type: NestedObject
+                    properties:
+                      - name: 'displayName'
+                        type: String
+                        description: |
+                          Contact's name.
+                      - name: 'email'
+                        type: String
+                        required: true
+                        description: |
+                          Email address of the contact.
+                      - name: 'channel'
+                        type: NestedObject
+                        description: |
+                          Communication channel of the contacts.
+                        properties:
+                          - name: 'uri'
+                            type: String
+                            required: true
+                            description: |
+                              URI of the channel.
+                - name: 'businessOwners'
+                  type: Array
+                  description: |
+                    Business team that ensures user needs are met and value is
+                    delivered.
+                  item_type:
+                    type: NestedObject
+                    properties:
+                      - name: 'displayName'
+                        type: String
+                        description: |
+                          Contact's name.
+                      - name: 'email'
+                        type: String
+                        required: true
+                        description: |
+                          Email address of the contact.
+                      - name: 'channel'
+                        type: NestedObject
+                        description: |
+                          Communication channel of the contacts.
+                        properties:
+                          - name: 'uri'
+                            type: String
+                            required: true
+                            description: |
+                              URI of the channel.
+            - name: 'deploymentRegion'
+              type: String
+              immutable: true
+              description: |
+                Deployment region for the component. If the scope is `REGIONAL`,
+                the App Hub application is created in this region, such as
+                `us-central1`. Cannot be changed for an existing component after
+                creation.
   - name: 'serviceAccount'
     type: String
     description: |
@@ -235,6 +496,16 @@ properties:
               required: true
               description: |
                 Email address of the contact.
+            - name: 'channel'
+              type: NestedObject
+              description: |
+                Communication channel of the contacts.
+              properties:
+                - name: 'uri'
+                  type: String
+                  required: true
+                  description: |
+                    URI of the channel.
       - name: 'operatorOwners'
         type: Array
         description: |
@@ -251,6 +522,16 @@ properties:
               required: true
               description: |
                 Email address of the contact.
+            - name: 'channel'
+              type: NestedObject
+              description: |
+                Communication channel of the contacts.
+              properties:
+                - name: 'uri'
+                  type: String
+                  required: true
+                  description: |
+                    URI of the channel.
       - name: 'businessOwners'
         type: Array
         description: |
@@ -267,6 +548,21 @@ properties:
               required: true
               description: |
                 Email address of the contact.
+            - name: 'channel'
+              type: NestedObject
+              description: |
+                Communication channel of the contacts.
+              properties:
+                - name: 'uri'
+                  type: String
+                  required: true
+                  description: |
+                    URI of the channel.
+  - name: 'importExistingResources'
+    type: Boolean
+    immutable: true
+    description: |
+      Whether to import existing resources into the application.
   - name: 'deploymentRegion'
     type: String
     immutable: true
@@ -428,6 +724,33 @@ properties:
                 output: true
                 description: |
                   Whether Application Design Center added the API.
+  - name: 'paramsUpdateStrategy'
+    type: String
+    ignore_read: true
+    description: |
+      Specifies how application parameters are updated when `source` changes.
+      If unset, existing parameter values are retained. Set to `REPLACE` to
+      replace existing parameter values with those from the new template
+      revision. This field is not returned by the API, so its value is not
+      imported.
+  - name: 'iacEngineConfig'
+    type: NestedObject
+    description: |
+      Configuration of the Infrastructure as Code (IaC) engine, such as
+      Terraform, and the engine version used to actuate IaC. Overrides the IaC
+      engine configuration of the application template.
+    properties:
+      - name: 'engine'
+        type: String
+        default_from_api: true
+        description: |
+          The IaC engine. Defaults to `TERRAFORM` if `version_constraint` is
+          set. Possible values include `TERRAFORM` and `OPENTOFU`.
+      - name: 'versionConstraint'
+        type: String
+        description: |
+          The version of the IaC engine, for example `1.5.7`. Only exact
+          Major.Minor.Patch versions are supported.
   - name: 'name'
     type: String
     output: true
@@ -438,6 +761,12 @@ properties:
     output: true
     description: |
       State of the application.
+  - name: 'type'
+    type: String
+    output: true
+    description: |
+      The type of the application. Possible values include `TERRAFORM_APP` and
+      `HELM_APP`.
   - name: 'deploymentMetadata'
     type: NestedObject
     output: true

@@ -74,7 +74,7 @@ var (
 )
 
 {{ range $s := $.Res.TestSamples }}
-func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *testing.T) {
+func {{ if $s.SequentialTestGroup }}{{ $s.SequentialTestFuncName $.Res.ProductMetadata.Name $.Res.Name }}{{ else }}TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}{{ end }}(t *testing.T) {
 	{{- if $s.SkipTest }}
 	t.Skip("{{$s.SkipTest}}")
 	{{- end }}
@@ -86,7 +86,9 @@ func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *tes
 	{{- if $s.SkipVcr }}
 	acctest.SkipIfVcr(t)
 	{{- end }}
+	{{- if not $s.SequentialTestGroup }}
 	t.Parallel()
+	{{- end }}
 
 	{{- if $s.BootstrapIam }}
 	resourcemanager.BootstrapIamMembers(t, []resourcemanager.IamMember{
@@ -98,7 +100,8 @@ func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *tes
 	{{- end}}
 	})
 	{{- end }}
-
+{{- if or (not $s.SequentialTestGroup) $s.SkipTest $s.SkipFunc $s.SkipVcr $s.BootstrapIam }}
+{{ end }}
 	randomSuffix := acctest.RandString(t, 10)
 
 	{{- range $i, $st := $s.TestSteps }}
@@ -116,9 +119,9 @@ func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *tes
 		"random_suffix": randomSuffix,
 	}
 	{{- end }}
-	{{- if $.Res.ApiVersion }}
+	{{- if $.Res.ApiVersionTestEnabled }}
 
-	acctest.AssertRequestApiVersion(t, "{{ $.Res.BaseUrl }}", "{{ $.Res.ApiVersion }}")
+	acctest.AssertRequestApiVersion(t, "{{ $.Res.BaseUrl }}", {{ lower $.Res.ProductMetadata.Name }}.{{ $.Res.ResourceName }}ApiVersion)
 	{{- end }}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -202,7 +205,7 @@ func testAccCheck{{ $.Res.ResourceName }}DestroyProducer(t *testing.T) func(s *t
 	{{- else }}
 
 		config := acctest.GoogleProviderConfig(t)
-		url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl({{ lower $.Res.ProductMetadata.Name }}.Product, config)+"{{$.Res.SelfLinkUri}}")
+		url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.{{ if $.Res.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}({{ lower $.Res.ProductMetadata.Name }}.Product, config)+"{{$.Res.SelfLinkUri}}")
 		if err != nil {
 			return err
 		}
@@ -231,7 +234,7 @@ func testAccCheck{{ $.Res.ResourceName }}DestroyProducer(t *testing.T) func(s *t
 			ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{- range $i, $p := $.Res.ErrorAbortPredicates }}{{ if $i }},{{ end }}{{ if not (contains $p ".") }}{{ lower $.Res.ProductMetadata.Name }}.{{ end }}{{ $p }}{{ end -}} },
 		{{- end }}
 		{{- if $.Res.ApiVersion }}
-			ApiVersion: "{{ $.Res.ApiVersion }}",
+			ApiVersion: {{ lower $.Res.ProductMetadata.Name }}.{{ $.Res.ResourceName }}ApiVersion,
 		{{- end }}
 		})
 		if err == nil {

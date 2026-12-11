@@ -237,11 +237,13 @@ for more information.
 * `enable_k8s_beta_apis` - (Optional) Configuration for Kubernetes Beta APIs.
     Structure is [documented below](#nested_enable_k8s_beta_apis).
 
-* `enable_tpu` - (Optional) Whether to enable Cloud TPU resources in this cluster.
+* `enable_tpu` - (Optional, Deprecated) Whether to enable Cloud TPU resources in this cluster.
     See the [official documentation](https://cloud.google.com/tpu/docs/kubernetes-engine-setup).
+    `enable_tpu` is deprecated and will be removed in a future major release. Configure TPUs using `google_container_node_pool` instead. See https://docs.cloud.google.com/kubernetes-engine/docs/how-to/tpus#terraform
 
-* `tpu_config` - (Optional, [Beta](../guides/provider_versions.html.markdown)) Configuration for Cloud TPU in this cluster.
+* `tpu_config` - (Optional, [Beta](../guides/provider_versions.html.markdown), Deprecated) Configuration for Cloud TPU in this cluster.
     Structure is [documented below](#nested_tpu_config).
+    `tpu_config` is deprecated and will be removed in a future major release. Configure TPUs using `google_container_node_pool` instead. See https://docs.cloud.google.com/kubernetes-engine/docs/how-to/tpus#terraform
 
 * `enable_legacy_abac` - (Optional) Whether the ABAC authorizer is enabled for this cluster.
     When enabled, identities in the system, including service accounts, nodes, and controllers,
@@ -357,8 +359,10 @@ region are guaranteed to support the same version.
 * `skip_node_pool_refresh` - (Optional) Whether to skip refreshing the GKE cluster's inline node pool list during read operations. Setting this to `true` prevents the provider from querying GKE API for node pools, resolving long plan times on clusters with a large number of node pools. **Warning:** When enabled, the cluster's `node_pool` attribute in the Terraform state will remain empty (`[]`), even if node pools exist externally. This flag cannot be set to `true` if you define inline `node_pool` blocks in your configuration; doing so will result in a validation error during plan.
 
 * `node_pool_auto_config` - (Optional) Node pool configs that apply to auto-provisioned node pools in
-    [autopilot](https://cloud.google.com/kubernetes-engine/docs/concepts/autopilot-overview#comparison) clusters and
-    [node auto-provisioning](https://cloud.google.com/kubernetes-engine/docs/how-to/node-auto-provisioning)-enabled clusters. Structure is [documented below](#nested_node_pool_auto_config).
+    [autopilot](https://cloud.google.com/kubernetes-engine/docs/concepts/autopilot-overview#comparison) clusters,
+    [node auto-provisioning](https://cloud.google.com/kubernetes-engine/docs/how-to/node-auto-provisioning)-enabled clusters, and
+    node pools auto-created by [ComputeClasses](https://cloud.google.com/kubernetes-engine/docs/concepts/node-auto-provisioning#workload-level-enablement)
+    in Standard clusters. Structure is [documented below](#nested_node_pool_auto_config).
 
 * `node_pool_defaults` - (Optional) Default NodePool settings for the entire cluster. These settings are overridden if specified on the specific NodePool object. Structure is [documented below](#nested_node_pool_defaults).
 
@@ -526,7 +530,10 @@ Fleet configuration for the cluster. Structure is [documented below](#nested_fle
   Configuration for [anonymous authentication restrictions](https://cloud.google.com/kubernetes-engine/docs/how-to/hardening-your-cluster#restrict-anon-access). Structure is [documented below](#anonymous_authentication_config).
 
 * `node_creation_config` - (Optional)
-  Configuration for [node creation config](https://clouddocs.devsite.corp.google.com/kubernetes-engine/security/control-plane-node-creation). Structure is [documented below](#node_creation_config).
+  Configuration for [node creation config](https://cloud.google.com/kubernetes-engine/security/control-plane-node-creation). Structure is [documented below](#node_creation_config).
+
+* `control_plane_egress` - (Optional)
+  Configuration for [restricting egress traffic from the API server](https://cloud.google.com/kubernetes-engine/networking/docs/restrict-egress-control-plane). Structure is [documented below](#nested_control_plane_egress).
 
 * `rbac_binding_config` - (Optional)
   RBACBindingConfig allows user to restrict ClusterRoleBindings an RoleBindings that can be created. Structure is [documented below](#nested_rbac_binding_config).
@@ -601,6 +608,9 @@ Fleet configuration for the cluster. Structure is [documented below](#nested_fle
 
 * `kalm_config` - (Optional, [Beta](../guides/provider_versions.html.markdown)).
     Configuration for the KALM addon, which manages the lifecycle of k8s. It is disabled by default; Set `enabled = true` to enable.
+
+* `wiz_sensor_config` - (Optional, [Beta](../guides/provider_versions.html.markdown)).
+    Configuration for the [Wiz Sensor addon](https://docs.cloud.google.com/kubernetes-engine/security/install-wiz-sensor-addon) (requires GKE `1.36.4-gke.1495000` or later). It is disabled by default; set `enabled = true` to enable and `enabled = false` to disable. Structure is [documented below](#nested_wiz_sensor_config).
 
 *  `config_connector_config` -  (Optional).
     The status of the ConfigConnector addon. It is disabled by default; Set `enabled = true` to enable.
@@ -729,6 +739,18 @@ addons_config {
     cluster. It is disabled by default. Set `disabled = false` to enable.
 
 * `auth` - (Optional) The authentication type between services in Istio. Available options include `AUTH_MUTUAL_TLS`.
+
+<a name="nested_wiz_sensor_config"></a>The `wiz_sensor_config` block supports:
+
+~> **Note:** Setting `registry_secret_uri`, `api_key_secret_uri`, or `proxy_secret_uri` requires both Workload Identity ([`workload_identity_config`](#nested_workload_identity_config)) and Secret Manager Sync ([`secret_sync_config`](#nested_secret_sync_config) with `enabled = true`) to be enabled on the cluster. `registry_secret_uri` and `api_key_secret_uri` must be specified together (both set or both omitted).
+
+* `enabled` - (Required) Whether the Wiz Sensor addon is enabled for this cluster. Set `enabled = true` to enable and `enabled = false` to disable.
+
+* `registry_secret_uri` - (Optional) The GCP Secret Manager URI for the Wiz registry secret. Must be set together with `api_key_secret_uri`. Format: `projects/{project_id}/secrets/{secret_name}/versions/{version}` or `projects/{project_id}/locations/{location_id}/secrets/{secret_name}/versions/{version}`.
+
+* `api_key_secret_uri` - (Optional) The GCP Secret Manager URI for the Wiz API key secret. Must be set together with `registry_secret_uri`. Format: `projects/{project_id}/secrets/{secret_name}/versions/{version}` or `projects/{project_id}/locations/{location_id}/secrets/{secret_name}/versions/{version}`.
+
+* `proxy_secret_uri` - (Optional) The GCP Secret Manager URI for the Wiz proxy configuration. Format: `projects/{project_id}/secrets/{secret_name}/versions/{version}` or `projects/{project_id}/locations/{location_id}/secrets/{secret_name}/versions/{version}`.
 
 <a name="nested_cluster_autoscaling"></a>The `cluster_autoscaling` block supports:
 
@@ -1062,7 +1084,14 @@ pick a specific range to use.
 
 * `stack_type` - (Optional) The IP Stack Type of the cluster.
 Default value is `IPV4`.
-Possible values are `IPV4` and `IPV4_IPV6`.
+Possible values are `IPV4` and `IPV4_IPV6`. In the beta provider, `IPV6` (single-stack IPv6) is also supported. Changing `stack_type` to or from `IPV6` forces recreation of the cluster.
+
+  Using `IPV6` requires:
+  * `datapath_provider = "ADVANCED_DATAPATH"`
+  * Cloud DNS (`dns_config`)
+  * `control_plane_endpoints_config.ip_endpoints_config.enabled = false`
+  * An `IPV6_ONLY` node `subnetwork`
+  * An internal IPv6 or dual-stack `private_cluster_config.private_endpoint_subnetwork`
 
 * `additional_pod_ranges_config` - (Optional) The configuration for additional pod secondary ranges at
 the cluster level. Used for Autopilot clusters and Standard clusters with which control of the
@@ -1135,7 +1164,9 @@ This block also contains several computed attributes, documented below.
     Kubernetes cluster master through HTTPS.
 
 * `gcp_public_cidrs_access_enabled` - (Optional) Whether Kubernetes master is
-    accessible via Google Compute Engine Public IPs.
+    accessible via Google Compute Engine Public IPs. If unset, GKE chooses the
+    default on cluster creation and preserves the current setting on existing
+    clusters; set `true` or `false` explicitly to change it.
 
 * `private_endpoint_enforcement_enabled` - (Optional) Whether authorized networks is enforced on the private endpoint or not.
 
@@ -1157,6 +1188,8 @@ The `master_authorized_networks_config.cidr_blocks` block supports:
 * `boot_disk` - (Optional) Configuration of the node pool boot disk. Structure is [documented below](#nested_boot_disk)
 
 * `confidential_nodes` - (Optional) Configuration for Confidential Nodes feature. Structure is [documented below](#nested_confidential_nodes).
+
+* `consolidation_delay` - (Optional) Duration after which the Cluster Autoscaler can scale down underutilized nodes in the node pool. Requires autoscaling to be enabled on the node pool. The default node pool created from the top-level `node_config` of `google_container_cluster` doesn't have autoscaling, so set this field in `node_pool` blocks or in `google_container_node_pool` instead. If not set, nodes are scaled down according to the cluster's autoscaling profile (see [`cluster_autoscaling.autoscaling_profile`](#nested_cluster_autoscaling)). The GKE API doesn't support unsetting this field, so removing it from the configuration leaves the current value unchanged. A duration in seconds with up to nine fractional digits, ending with 's'. Example: `"600s"`. See [`--consolidation-delay`](https://cloud.google.com/sdk/gcloud/reference/container/node-pools/update#--consolidation-delay) for the supported GKE versions.
 
 * `disk_size_gb` - (Optional) Size of the disk attached to each node, specified
     in GB. The smallest allowed disk size is 10GB. Defaults to 100GB. This is being migrated to `boot_disk.size_gb`, and must match if specified in both places.
@@ -1411,6 +1444,8 @@ sole_tenant_config {
 
 * `data_cache_count` (Optional) - Number of raw-block local NVMe SSD disks to be attached to the node utilized for GKE Data Cache. If zero, then GKE Data Cache will not be enabled in the nodes.
 
+* `ephemeral_capacity_gb` - (Optional) Number of gigabytes of local SSD capacity to use for ephemeral storage in mixed local SSD mode. The remaining capacity is available for raw block storage.
+
 <a name="nested_fast_socket"></a>The `fast_socket` block supports:
 
 * `enabled` (Required) - Whether or not the NCCL Fast Socket is enabled
@@ -1654,7 +1689,7 @@ The `control_plane_endpoints_config.dns_endpoint_config` block supports:
 
 * `endpoint` - (Output) The cluster's DNS endpoint.
 
-* `allow_external_traffic` - (Optional) Controls whether user traffic is allowed over this endpoint. Note that GCP-managed services may still use the endpoint even if this is false.
+* `allow_external_traffic` - (Optional) Controls whether user traffic is allowed over this endpoint. Note that GCP-managed services may still use the endpoint even if this is false. If unset, GKE chooses the default on cluster creation based on the cluster version and other settings, and preserves the current setting on existing clusters; set `true` or `false` explicitly to change it.
 
 * `enable_k8s_tokens_via_dns` - (Optional) Controls whether the k8s token auth is allowed via Dns.
 
@@ -1662,7 +1697,7 @@ The `control_plane_endpoints_config.dns_endpoint_config` block supports:
 
 The `control_plane_endpoints_config.ip_endpoints_config` block supports:
 
-* `enabled` - (Optional) Controls whether to allow direct IP access. Defaults to `true`.
+* `enabled` - (Optional) Controls whether to allow direct IP access. If unset (or if `ip_endpoints_config` is omitted), GKE chooses the default on cluster creation based on the cluster version and other settings (for example, newer GKE versions disable direct IP access by default unless IP-specific settings such as `master_authorized_networks_config` are configured), and preserves the current setting on existing clusters; set `true` or `false` explicitly to change it.
 
 <a name="nested_private_cluster_config"></a>The `private_cluster_config` block supports:
 
@@ -1835,6 +1870,10 @@ such as `"300ms"`. Valid time units are "ns", "us" (or "µs"), "ms", "s", "m",
   (`container_log_max_size` * `container_log_max_files`) cannot exceed 1% of the total storage of the node.
 
 * `container_log_max_files` - (Optional) Defines the maximum number of container log files that can be present for a container. The integer must be between 2 and 10, inclusive.
+
+* `container_log_max_workers` - (Optional) Defines the maximum number of concurrent workers to rotate container log files. The integer must be between 1 and 10, inclusive. Defaults to `1` if unspecified.
+
+* `container_log_monitor_interval` - (Optional) Specifies the interval at which the container logs are monitored for performing the log rotate operation. Specified as a duration in seconds terminated by `'s'`, such as `"10s"`, `"30s"`. The value must be between `"3s"` and `"300s"`, inclusive. Defaults to `"10s"` if unspecified.
 
 * `image_gc_low_threshold_percent` - (Optional) Defines the percent of disk usage before which image garbage collection is never run. Lowest disk usage to garbage collect to. The integer must be between 10 and 85, inclusive.
 
@@ -2165,6 +2204,11 @@ registry_hosts {
 <a name="node_creation_config"></a>The `node_creation_config` block supports:
 
 * `node_creation_mode` - (Required) Sets the node creation mode. Available options include `VIA_KUBELET` and `VIA_CONTROL_PLANE`.
+
+<a name="nested_control_plane_egress"></a>The `control_plane_egress` block supports:
+
+* `mode` - (Required) Sets the level of restriction for egress traffic from the API server. Available options include `VIA_CONTROL_PLANE` and `NONE`. GKE uses `VIA_CONTROL_PLANE` when `control_plane_egress` isn't set at cluster creation. Removing the block doesn't change the current setting; to lift the restriction, set `mode` to `VIA_CONTROL_PLANE`.
+  `NONE` disables the external IP addresses of the control plane VM instances and blocks direct egress traffic from the API server. It requires GKE version `1.35.1-gke.1396000` or later. With `NONE`, GKE rejects admission webhook configurations that use `clientConfig.url`, and the cluster can't use privately used public IP (PUPI) addresses.
 
 <a name="nested_rbac_binding_config"></a>The `rbac_binding_config` block supports:
 

@@ -1,0 +1,21 @@
+# `mmv1lint`
+
+Change-scoped lint checks for Magic Modules conventions. Invoked via `tools/template-check mmv1-lint` (run in CI `template-checks` and locally via `make check`), passing each modified or added file's `Before` and `After` contents so rules can parse and compare structure directly.
+
+## Layout
+
+- `lint.go` — public entry point (`ChangedFile`, `Finding`, `Rule`, `Pathspecs`, `CheckFiles`) and rule registry (`allRules`)
+- `<rule>.go` / `<rule>_test.go` — one self-contained file and unit test file per rule
+
+## Rules
+
+- `unspecified-enum` (`unspecified_enum.go`) — disallows adding `*_UNSPECIFIED` values under `enum_values` in `mmv1/products/*.yaml`.
+- `unjustified-skip` (`unjustified_skip_yaml.go`) — requires a justification comment for `skip_vcr: true` / `exclude_test: true` in `mmv1/products/*.yaml`.
+- `unguarded-beta-test` (`unguarded_beta_test_rule.go`) — rejects `google-beta` provider / `ProtoV5ProviderBetaFactories` references in plain `services/*_test.go` files (must use `*_test.go.tmpl` with a version guard).
+- `time-sleep-in-test` (`time_sleep_in_test_rule.go`) — rejects raw `time.Sleep(...)` in handwritten service tests and test-only template fragments (use `acctest.Sleep` / `acctest.SleepTestCheckFunc`).
+
+## Adding a rule
+
+1. Add `<rule>.go` defining a `Rule` value (name, git pathspecs, and `Check([]ChangedFile) ([]Finding, error)` function) and `<rule>_test.go` with unit tests.
+2. Register the rule in `allRules` in `lint.go` (`Pathspecs()` is derived automatically from registered rules).
+3. Document the rule in the list above.

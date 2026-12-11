@@ -111,6 +111,13 @@ properties:
     type: KeyValueLabels
     description: |
       User-defined labels for the EntryGroup.
+  - name: type
+    type: String
+    description: |
+      The type of this EntryGroup. The default value is an empty string.
+      Recognized values include:
+      * `context-set`: EntryGroup containing context set data assets.
+    immutable: true
   - name: transferStatus
     type: String
     description: |

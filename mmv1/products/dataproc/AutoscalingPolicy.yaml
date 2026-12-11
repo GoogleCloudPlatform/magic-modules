@@ -45,6 +45,32 @@ samples:
       - name: dataproc_autoscaling_policy_basic
         resource_id_vars:
           name: dataproc-policy
+  - name: dataproc_autoscaling_policy_spark_standalone
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: dataproc-policy
+    steps:
+      - name: dataproc_autoscaling_policy_spark_standalone
+        vars:
+          label_env: 'test'
+          graceful_decommission_timeout: '30s'
+          scale_up_factor: '0.5'
+          scale_down_factor: '0.5'
+          scale_up_min_worker_fraction: '0.1'
+          scale_down_min_worker_fraction: '0.1'
+          remove_only_idle_workers: 'true'
+      - name: dataproc_autoscaling_policy_spark_standalone
+        vars:
+          label_env: 'prod'
+          graceful_decommission_timeout: '60s'
+          scale_up_factor: '0.8'
+          scale_down_factor: '0.2'
+          scale_up_min_worker_fraction: '0.2'
+          scale_down_min_worker_fraction: '0.2'
+          remove_only_idle_workers: 'false'
+      - name: dataproc_autoscaling_policy_spark_standalone_unset
+      - name: dataproc_autoscaling_policy_spark_standalone_unset_config
   - name: dataproc_autoscaling_policy
     primary_resource_id: asp
     steps:
@@ -170,9 +196,11 @@ properties:
           Bounds: [2m, 1d]. Default: 2m.
       - name: yarnConfig
         type: NestedObject
-        required: true
         description: |
           YARN autoscaling configuration.
+        exactly_one_of:
+          - basic_algorithm.0.yarn_config
+          - basic_algorithm.0.spark_standalone_config
         properties:
           - name: gracefulDecommissionTimeout
             type: String
@@ -225,3 +253,83 @@ properties:
               means the autoscaler will scale down on any recommended change.
 
               Bounds: [0.0, 1.0]. Default: 0.0.
+      - name: sparkStandaloneConfig
+        type: NestedObject
+        description: |
+          Spark Standalone autoscaling configuration.
+        exactly_one_of:
+          - basic_algorithm.0.yarn_config
+          - basic_algorithm.0.spark_standalone_config
+        properties:
+          - name: gracefulDecommissionTimeout
+            type: String
+            required: true
+            description: |
+              Timeout for Spark graceful decommissioning of spark workers. Specifies the
+              duration to wait for spark worker to complete spark decommissioning tasks
+              before forcefully removing workers. Only applicable to downscaling operations.
+
+              Bounds: [0s, 1d].
+          - name: scaleUpFactor
+            type: Double
+            required: true
+            description: |
+              Fraction of required workers to add to Spark Standalone clusters.
+              A scale-up factor of 1.0 will result in scaling up so that there are no
+              more required workers for the Spark Job (more aggressive scaling).
+              A scale-up factor closer to 0 will result in a smaller magnitude of scaling up
+              (less aggressive scaling).
+
+              Bounds: [0.0, 1.0].
+          - name: scaleDownFactor
+            type: Double
+            required: true
+            description: |
+              Fraction of required executors to remove from Spark Standalone clusters.
+              A scale-down factor of 1.0 will result in scaling down so that there are no
+              more executors for the Spark Job (more aggressive scaling).
+              A scale-down factor closer to 0 will result in a smaller magnitude of scaling down
+              (less aggressive scaling).
+
+              Bounds: [0.0, 1.0].
+          - name: scaleUpMinWorkerFraction
+            type: Double
+            default_value: 0.0
+            description: |
+              Minimum scale-up threshold as a fraction of total cluster size before scaling
+              occurs. For example, in a 20-worker cluster, a threshold of 0.1 means the autoscaler
+              must recommend at least a 2-worker scale-up for the cluster to scale. A threshold of
+              0 means the autoscaler will scale up on any recommended change.
+
+              Bounds: [0.0, 1.0]. Default: 0.0.
+          - name: scaleDownMinWorkerFraction
+            type: Double
+            default_value: 0.0
+            description: |
+              Minimum scale-down threshold as a fraction of total cluster size before scaling occurs.
+              For example, in a 20-worker cluster, a threshold of 0.1 means the autoscaler must
+              recommend at least a 2 worker scale-down for the cluster to scale. A threshold of 0
+              means the autoscaler will scale down on any recommended change.
+
+              Bounds: [0.0, 1.0]. Default: 0.0.
+          - name: removeOnlyIdleWorkers
+            type: Boolean
+            description: |
+              Remove only idle workers when scaling down cluster.
+  - name: labels
+    type: KeyValueLabels
+    description: |
+      The labels to associate with this autoscaling policy.
+      Label **keys** must contain 1 to 63 characters, and must conform to
+      [RFC 1035](https://www.ietf.org/rfc/rfc1035.txt).
+      Label **values** may be empty, but, if present, must contain 1 to 63
+      characters, and must conform to [RFC 1035](https://www.ietf.org/rfc/rfc1035.txt).
+      No more than 32 labels can be associated with an autoscaling policy.
+  - name: clusterType
+    type: Enum
+    immutable: true
+    description: |
+      The type of the clusters for which this autoscaling policy is to be configured.
+    enum_values:
+      - STANDARD
+      - ZERO_SCALE

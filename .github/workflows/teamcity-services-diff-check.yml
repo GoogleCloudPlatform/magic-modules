@@ -1,6 +1,7 @@
 name: TeamCity Services Diff Check
 
-permissions: read-all
+permissions:
+  contents: read
 
 on:
   pull_request:
@@ -8,12 +9,15 @@ on:
       - '.github/workflows/teamcity-services-diff-check.yml'
       - 'mmv1/third_party/terraform/.teamcity/components/inputs/services_ga.kt'
       - 'mmv1/third_party/terraform/.teamcity/components/inputs/services_beta.kt'
-      - 'mmv1/products/**'
+      - 'mmv1/products/**/product.yaml'
+
+concurrency:
+  group: teamcity-services-diff-check-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   teamcity-services-diff-check:
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -23,7 +27,8 @@ jobs:
       - name: "Check for New Services"
         id: services
         run: |
-          newServices=$(($(git diff --name-only --diff-filter=A origin/main HEAD | grep -P "mmv1/products/.*/product.yaml" | wc -l)))
+          git fetch -- origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+          newServices=$(($(git diff --name-only --diff-filter=A "refs/remotes/origin/${GITHUB_BASE_REF}...HEAD" -- mmv1/products | grep -P "mmv1/products/.*/product.yaml" | wc -l)))
           echo "services=$newServices" >> "${GITHUB_OUTPUT}"
           if [ "$newServices" = "0" ];then
           echo "No new service found."
@@ -34,20 +39,12 @@ jobs:
         uses: ./.github/actions/build-downstream
         with:
           repo: 'terraform-provider-google'
-          token: '$GITHUB_TOKEN'
-        # The path where GA/Beta providers are generated is grabbed from the OUTPUT_PATH that's set in build_downstream.yaml
-        # export OUTPUT_PATH=$GOPATH/src/github.com/$UPSTREAM_OWNER/$GH_REPO
-        # OUTPUT_PATH changes after each generate (GA/beta)
-      - name: Set GOOGLE_REPO_PATH to path where GA provider was generated
-        run: echo "GOOGLE_REPO_PATH=${OUTPUT_PATH}" >> $GITHUB_ENV
       - name: TeamCity Google Beta Provider Generate
+        id: generate-beta
         if: steps.generate.outcome == 'success'
         uses: ./.github/actions/build-downstream
         with:
           repo: 'terraform-provider-google-beta'
-          token: '$GITHUB_TOKEN'
-      - name: Set GOOGLE_BETA_REPO_PATH to path where beta provider was generated
-        run: echo "GOOGLE_BETA_REPO_PATH=${OUTPUT_PATH}" >> $GITHUB_ENV
       - name: Checkout Repository
         if: steps.generate.outcome == 'success'
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -55,6 +52,9 @@ jobs:
           persist-credentials: false
       - name: Check that new services have been added to the TeamCity configuration code
         if: steps.generate.outcome == 'success'
+        env:
+          GOOGLE_REPO_PATH: ${{ steps.generate.outputs.output_path }}
+          GOOGLE_BETA_REPO_PATH: ${{ steps.generate-beta.outputs.output_path }}
         run: |
           # Create lists of service packages in providers. Need to cd into repos where go.mod is to do this command.
           cd ${GOOGLE_REPO_PATH}

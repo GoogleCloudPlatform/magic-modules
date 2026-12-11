@@ -1,11 +1,8 @@
 import (
-	"net/url"
-
 	rmClient "{{ $.ImportPath }}/services/resourcemanager/client"
 )
 
 var (
-	_ = url.Parse
 	_ = rmClient.NewClient
 )
 
@@ -59,5 +56,27 @@ func computeReservationProjectsDiffSuppress(k, old, new string, d *schema.Resour
 {{- else }}
 func computeReservationProjectMapDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
 	return false
+}
+{{- end }}
+
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+func computeReservationEnableEmergentMaintenanceForceNew(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	if d.Id() == "" || !d.HasChange("enable_emergent_maintenance") {
+		return nil
+	}
+	if dt, _ := d.Get("deployment_type").(string); dt == "" || dt == "DEPLOYMENT_TYPE_UNSPECIFIED" {
+		return d.ForceNew("enable_emergent_maintenance")
+	}
+	return nil
+}
+
+func computeReservationEarlyAccessMaintenanceForceNew(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	if d.Id() == "" || !d.HasChange("early_access_maintenance") {
+		return nil
+	}
+	if dt, _ := d.Get("deployment_type").(string); dt == "" || dt == "DEPLOYMENT_TYPE_UNSPECIFIED" {
+		return d.ForceNew("early_access_maintenance")
+	}
+	return nil
 }
 {{- end }}

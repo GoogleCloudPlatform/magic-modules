@@ -20,9 +20,10 @@ description: |
 references:
   guides:
     Official Documentation: https://cloud.google.com/compute/docs/machine-images
-  api: https://cloud.google.com/compute/docs/reference/rest/beta/machineImages
+  api: https://cloud.google.com/compute/docs/reference/rest/v1/machineImages
 base_url: projects/{{project}}/global/machineImages
-min_version: beta
+api_version:
+  ga: '2026-11-01'
 immutable: true
 has_self_link: true
 generate_list_resource: true
@@ -32,12 +33,15 @@ iam_policy:
   parent_resource_attribute: machine_image
   custom_import_state_id_funcs: ""
   iam_conditions_request_type: QUERY_PARAM
-  min_version: beta
 kind: compute#machineImage
 id_format: projects/{{project}}/global/machineImages/{{name}}
 async:
+  actions: ['create', 'delete', 'update']
+  type: 'OpAsync'
   operation:
     base_url: '{{op_id}}'
+  result:
+    resource_inside_response: false
 samples:
   - name: machine_image_basic
     primary_resource_id: image
@@ -75,21 +79,54 @@ samples:
         test_vars_overrides:
           'tag_key': '"tf-test-key-" + acctest.RandString(t, 10)'
           'tag_value': '"tf-test-value-" + acctest.RandString(t, 10)'
+  - name: machine_image_full
+    primary_resource_id: image
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+      - member: serviceAccount:{project_number}-compute@developer.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    resource_id_vars:
+      image_name: my-image
+      vm_name: my-vm
+      cmek_disk_name: my-cmek-disk
+      secondary_disk_name: my-secondary-disk
+    vars:
+      kms_key_name: projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key
+    test_vars_overrides:
+      kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
+    steps:
+      - name: machine_image_full
+      - name: machine_image_full_update
+      - name: machine_image_full_unset
+  - name: machine_image_included_disks
+    primary_resource_id: image
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    resource_id_vars:
+      image_name: my-image
+      vm_name: my-vm
+      cmek_region_disk_name: my-cmek-region-disk
+      secondary_disk_name: my-secondary-disk
+    vars:
+      kms_key_name: projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key
+    test_vars_overrides:
+      kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
+    steps:
+      - name: machine_image_included_disks
 properties:
   - name: name
     type: String
     required: true
     description: Name of the resource.
-    min_version: beta
   - name: description
     type: String
     description: A text description of the resource.
-    min_version: beta
   - name: sourceInstance
     type: ResourceRef
     required: true
     description: The source instance used to create the machine image. You can provide this as a partial or full URL to the resource.
-    min_version: beta
     resource: Instance
     imports: selfLink
     custom_expand: templates/terraform/custom_expand/resourceref_with_validation.go.tmpl
@@ -98,7 +135,6 @@ properties:
     description: |
       The regional or multi-regional Cloud Storage bucket location where the machine image is stored.
     output: true
-    min_version: beta
     item_type:
       type: String
   - name: guestFlush
@@ -106,7 +142,6 @@ properties:
     description: |
       Specify this to create an application consistent machine image by informing the OS to prepare for the snapshot process.
       Currently only supported on Windows instances using the Volume Shadow Copy Service (VSS).
-    min_version: beta
   - name: machineImageEncryptionKey
     type: NestedObject
     description: |
@@ -115,7 +150,6 @@ properties:
       After you encrypt a machine image with a customer-supplied key, you must
       provide the same key if you use the machine image later (e.g. to create a
       instance from the image)
-    min_version: beta
     immutable: true
     properties:
       - name: rawKey
@@ -123,7 +157,6 @@ properties:
         description: |
           Specifies a 256-bit customer-supplied encryption key, encoded in
           RFC 4648 base64 to either encrypt or decrypt this resource.
-        min_version: beta
         sensitive: true
       - name: sha256
         type: String
@@ -131,24 +164,20 @@ properties:
           The RFC 4648 base64 encoded SHA-256 hash of the
           customer-supplied encryption key that protects this resource.
         output: true
-        min_version: beta
       - name: kmsKeyName
         type: String
         description: |
           The name of the encryption key that is stored in Google Cloud KMS.
-        min_version: beta
         diff_suppress_func: tpgresource.CompareCryptoKeyVersions
       - name: kmsKeyServiceAccount
         type: String
         description: |
           The service account used for the encryption request for the given KMS key.
           If absent, the Compute Engine Service Agent service account is used.
-        min_version: beta
   - name: 'params'
     type: NestedObject
     ignore_read: true
     immutable: true
-    min_version: beta
     description: |
       Additional params passed with the request, but not persisted as part of resource payload.
     properties:
@@ -159,5 +188,80 @@ properties:
           same definition as resource manager tags. Keys must be in the format tagKeys/{tag_key_id},
           and values are in the format tagValues/456.
         api_name: resourceManagerTags
-        min_version: beta
         ignore_read: true
+      - name: 'excludedDisks'
+        type: Array
+        ignore_read: true
+        description: |
+          Specifies the list of disk device names that must be excluded from the
+          new machine image.
+        conflicts:
+          - 'params.0.included_disks'
+        item_type:
+          type: String
+      - name: 'includedDisks'
+        type: Array
+        ignore_read: true
+        description: |
+          Specifies the list of disk device names that must be included with the
+          new machine image.
+        conflicts:
+          - 'params.0.excluded_disks'
+        item_type:
+          type: String
+  - name: labels
+    type: KeyValueLabels
+    description: |
+      Labels to apply to this machine image. These can be later modified by
+      the setLabels method.
+    update_url: 'projects/{{project}}/global/machineImages/{{name}}/setLabels'
+    update_verb: 'POST'
+  - name: labelFingerprint
+    type: Fingerprint
+    description: |
+      The fingerprint used for optimistic locking of this resource. Used
+      internally during updates.
+    output: true
+    update_url: 'projects/{{project}}/global/machineImages/{{name}}/setLabels'
+    update_verb: 'POST'
+  - name: sourceDiskEncryptionKeys
+    type: Array
+    ignore_read: true
+    immutable: true
+    description: |
+      The customer-managed encryption key (CMEK) of the disks attached to the source instance.
+      Required if the source disk is protected by a customer-managed encryption key.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: sourceDisk
+          type: String
+          required: true
+          diff_suppress_func: tpgresource.CompareSelfLinkOrResourceName
+          description: |
+            URL of the disk attached to the source instance. This can be a full or
+            valid partial URL. For example, the following are valid values:
+
+            * https://www.googleapis.com/compute/v1/projects/{project}/zones/{zone}/disks/{disk}
+            * https://www.googleapis.com/compute/v1/projects/{project}/regions/{region}/disks/{disk}
+            * projects/{project}/zones/{zone}/disks/{disk}
+            * projects/{project}/regions/{region}/disks/{disk}
+            * zones/{zone}/disks/{disk}
+            * regions/{region}/disks/{disk}
+        - name: diskEncryptionKey
+          type: NestedObject
+          required: true
+          description: |
+            The encryption key of the source disk.
+          properties:
+            - name: kmsKeyName
+              type: String
+              required: true
+              diff_suppress_func: tpgresource.CompareCryptoKeyVersions
+              description: |
+                The name of the encryption key that is stored in Google Cloud KMS.
+            - name: kmsKeyServiceAccount
+              type: String
+              description: |
+                The service account used for the encryption request for the given KMS key.
+                If absent, the Compute Engine Service Agent service account is used.

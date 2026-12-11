@@ -21,147 +21,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
-  version-guard-check:
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          path: repo
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Merge base branch
-        if: github.event_name == 'pull_request'
-        run: |
-          cd repo 
-          git config user.name "modular-magician"
-          git config user.email "magic-modules@google.com"
-          git fetch origin ${GITHUB_BASE_REF} # Fetch the base branch
-          git merge --no-ff origin/${GITHUB_BASE_REF} # Merge with the base branch
-      - name: Set up Go
-        uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
-        with:
-          go-version: '1.26.10'
-          cache-dependency-path: |
-            repo/tools/template-check/go.sum
-      - name: Check for invalid version guards
-        run: |
-          cd repo/tools/template-check
-          tmpls=$(git diff --name-only --diff-filter=d origin/${GITHUB_BASE_REF} ../../*.tmpl | sed 's=^=../../=g')
-          tmpls=${tmpls//$'\n'/,}
-          echo $tmpls
-          if [[ -n "$tmpls" ]]; then
-            go run main.go version-guard --file-list $tmpls
-          fi
-  unused-template-check:
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          path: repo
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Merge base branch
-        if: github.event_name == 'pull_request'
-        id: pull_request
-        run: |
-          cd repo
-          git config user.name "modular-magician"
-          git config user.email "magic-modules@google.com"
-          git fetch origin ${GITHUB_BASE_REF} # Fetch the base branch
-          git merge --no-ff origin/${GITHUB_BASE_REF} # Merge with the base branch
-      - name: Set up Go
-        uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
-        with:
-          go-version: '1.26.10'
-          cache-dependency-path: |
-            repo/tools/template-check/go.sum
-      - name: Check new product templates are linked
-        id: new_templates
-        run: |
-          cd repo/tools/template-check
-          newtmplfiles=$(git diff --name-only --diff-filter=A origin/${GITHUB_BASE_REF} HEAD -- ../../mmv1 | grep .tmpl | sed 's=^=../../=g')
-          if [ ! -z "$newtmplfiles" ]; then
-            newtmplfiles=${newtmplfiles//$'\n'/,}
-            echo $newtmplfiles
-            go run main.go unused-tmpl --file-list $newtmplfiles
-          fi
-  disallow-legacy-apiary:
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          path: repo
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Merge base branch
-        if: github.event_name == 'pull_request'
-        id: pull_request
-        run: |
-          cd repo
-          git config user.name "modular-magician"
-          git config user.email "magic-modules@google.com"
-          git fetch origin ${GITHUB_BASE_REF} # Fetch the base branch
-          git merge --no-ff origin/${GITHUB_BASE_REF} # Merge with the base branch
-      - name: Set up Go
-        uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
-        with:
-          go-version: '1.26.10'
-          cache-dependency-path: |
-            repo/tools/template-check/go.sum
-      - name: Check for legacy Apiary usage
-        run: |
-          cd repo/tools/template-check
-          base_ref="${GITHUB_BASE_REF:-main}"
-          go run main.go disallow-legacy-apiary --base-ref "origin/${base_ref}"
-  lint-yaml:
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          path: repo
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Merge base branch
-        if: github.event_name == 'pull_request'
-        run: |
-          cd repo
-          git config user.name "modular-magician"
-          git config user.email "magic-modules@google.com"
-          git fetch origin ${GITHUB_BASE_REF}
-          git merge --no-ff origin/${GITHUB_BASE_REF}
-      - name: Find YAML files to lint
-        id: yaml_files
-        run: |
-          cd repo
-          if [ "${{ github.event_name }}" == "pull_request" ]; then
-            # For PRs, get only changed files
-            yamlfiles=$(git diff --name-only --diff-filter=d origin/${GITHUB_BASE_REF} -- mmv1/products)
-            if [ ! -z "$yamlfiles" ]; then
-              echo "yamlfiles=${yamlfiles//$'\n'/ }" >> $GITHUB_OUTPUT
-            fi
-          else
-            # For other events, get all YAML files
-            yamlfiles=$(find mmv1/products -name "*.yaml" -o -name "*.yml" | tr '\n' ' ')
-            if [ ! -z "$yamlfiles" ]; then
-              echo "yamlfiles=$yamlfiles" >> $GITHUB_OUTPUT
-            fi
-          fi      
-      - name: Install yamllint
-        if: ${{ !failure() && steps.yaml_files.outputs.yamlfiles != '' }}
-        run: pip install yamllint==1.32.0 pyyaml==6.0.1 pathspec==0.12.1 --no-deps
-      - name: Lint YAML files
-        if: ${{ !failure() && steps.yaml_files.outputs.yamlfiles != '' }}
-        run: |
-          cd repo
-          yamllint -c .yamllint ${STEPS_YAML_FILES_OUTPUTS_YAMLFILES}
-        env:
-          STEPS_YAML_FILES_OUTPUTS_YAMLFILES: ${{ steps.yaml_files.outputs.yamlfiles }}  
   unit-tests:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repository
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -169,26 +30,108 @@ jobs:
           path: repo
           fetch-depth: 0
           persist-credentials: false
-
       - name: Merge base branch
         if: github.event_name == 'pull_request'
         run: |
           cd repo
           git config user.name "modular-magician"
           git config user.email "magic-modules@google.com"
-          git fetch origin ${GITHUB_BASE_REF} # Fetch the base branch
-          git merge --no-ff origin/${GITHUB_BASE_REF} # Merge with the base branch
-      
+          git fetch -- origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}" # Fetch the base branch
+          git merge --no-ff --no-edit -- "refs/remotes/origin/${GITHUB_BASE_REF}" # Merge with the base branch
       - name: Set up Go
+        id: setup-go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
           go-version: '1.26.10'
           cache-dependency-path: |
             repo/mmv1/go.sum
-
-      - name: Run mmv1 unit tests
+            repo/tools/template-check/go.sum
+      - name: Resolve base ref
+        id: base-ref
+        if: ${{ !cancelled() && steps.setup-go.outcome == 'success' }}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           cd repo
-          cd mmv1
+          if [ "$EVENT_NAME" == "pull_request" ]; then
+            base_ref="refs/remotes/origin/${GITHUB_BASE_REF}"
+          elif [ "$EVENT_NAME" == "merge_group" ]; then
+            base_ref="${MERGE_GROUP_BASE_SHA}"
+          else
+            base_ref="${PUSH_BEFORE}"
+          fi
+          git rev-parse --verify --quiet "${base_ref}^{commit}" >/dev/null || base_ref="$(git merge-base refs/remotes/origin/main HEAD)"
+          echo "ref=${base_ref}" >> "$GITHUB_OUTPUT"
+      - name: Check for invalid version guards
+        if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}
+        env:
+          BASE_REF: ${{ steps.base-ref.outputs.ref }}
+        run: |
+          cd repo/tools/template-check
+          tmpls=$(git diff --name-only --diff-filter=d "$BASE_REF" HEAD -- '../../*.tmpl' | sed 's=^=../../=g')
+          tmpls=${tmpls//$'\n'/,}
+          echo "$tmpls"
+          if [[ -n "$tmpls" ]]; then
+            go run main.go version-guard --file-list "$tmpls"
+          fi
+      - name: Check new product templates are linked
+        if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}
+        env:
+          BASE_REF: ${{ steps.base-ref.outputs.ref }}
+        run: |
+          cd repo/tools/template-check
+          newtmplfiles=$(git diff --name-only --diff-filter=A "$BASE_REF" HEAD -- ../../mmv1 | { grep '\.tmpl$' || true; } | sed 's=^=../../=g')
+          if [[ -n "$newtmplfiles" ]]; then
+            newtmplfiles=${newtmplfiles//$'\n'/,}
+            echo "$newtmplfiles"
+            go run main.go unused-tmpl --file-list "$newtmplfiles"
+          fi
+      - name: Check for legacy Apiary usage
+        if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}
+        env:
+          BASE_REF: ${{ steps.base-ref.outputs.ref }}
+        run: |
+          cd repo/tools/template-check
+          go run main.go disallow-legacy-apiary --base-ref "$BASE_REF"
+      - name: Run mmv1-lint
+        if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}
+        env:
+          BASE_REF: ${{ steps.base-ref.outputs.ref }}
+        run: |
+          cd repo/tools/template-check
+          go run main.go mmv1-lint --base-ref "$BASE_REF"
+      - name: Find YAML files to lint
+        id: yaml_files
+        if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ steps.base-ref.outputs.ref }}
+        run: |
+          cd repo
+          if [ "$EVENT_NAME" == "pull_request" ] || [ "$EVENT_NAME" == "merge_group" ]; then
+            git diff --name-only --diff-filter=d "$BASE_REF" HEAD -- 'mmv1/products/*.yaml' 'mmv1/products/*.yml' > "$RUNNER_TEMP/yamlfiles.txt"
+          else
+            find mmv1/products \( -name "*.yaml" -o -name "*.yml" \) > "$RUNNER_TEMP/yamlfiles.txt"
+          fi
+          if [ -s "$RUNNER_TEMP/yamlfiles.txt" ]; then
+            echo "has_files=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install yamllint
+        id: install-yamllint
+        if: ${{ !cancelled() && steps.yaml_files.outcome == 'success' && steps.yaml_files.outputs.has_files == 'true' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/yamllint-venv"
+          "$RUNNER_TEMP/yamllint-venv/bin/pip" install --only-binary=:all: --no-deps yamllint==1.38.0 pyyaml==6.0.4 pathspec==1.1.1
+      - name: Lint YAML files
+        if: ${{ !cancelled() && steps.install-yamllint.outcome == 'success' }}
+        run: |
+          cd repo
+          xargs -d '\n' -r -P "$(nproc)" -n 25 "$RUNNER_TEMP/yamllint-venv/bin/yamllint" -c .yamllint < "$RUNNER_TEMP/yamlfiles.txt"
+      - name: Run mmv1 unit tests
+        if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}
+        run: |
+          cd repo/mmv1
           go test ./...
 

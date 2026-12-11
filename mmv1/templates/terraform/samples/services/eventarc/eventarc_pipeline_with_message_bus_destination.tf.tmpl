@@ -1,0 +1,12 @@
+resource "google_eventarc_pipeline" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.TestEnvVars "region"}}"
+  pipeline_id = "{{index $.ResourceIdVars "pipeline_name"}}"
+  destinations {
+    message_bus = google_eventarc_message_bus.primary.id
+  }
+}
+
+resource "google_eventarc_message_bus" "primary" {
+  location       = "{{index $.TestEnvVars "region"}}"
+  message_bus_id = "{{index $.ResourceIdVars "message_bus_id"}}"
+}

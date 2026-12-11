@@ -40,6 +40,18 @@ samples:
           control_id: control-id
           data_store_id: data-store-id
           engine_id: engine-id
+  - name: discoveryengine_control_interpolation_boost
+    primary_resource_id: basic
+    resource_id_vars:
+      control_id: control-id
+      data_store_id: data-store-id
+      engine_id: engine-id
+    steps:
+      - name: discoveryengine_control_interpolation_boost
+      - name: discoveryengine_control_interpolation_boost_update
+      - name: discoveryengine_control_interpolation_boost_unset_boost_amount
+      - name: discoveryengine_control_interpolation_boost_unset_attribute_value
+      - name: discoveryengine_control_interpolation_boost_unset_spec
 parameters:
   - name: location
     type: String
@@ -204,6 +216,7 @@ properties:
             type: NestedObject
             description: |
               The control points used to define the curve.
+            deprecation_message: '`control_point` is deprecated and will be removed in a future major release. Use `control_points` instead.'
             properties:
               - name: attributeValue
                 type: String
@@ -214,6 +227,29 @@ properties:
                 description: |
                   The value between -1 to 1 by which to boost the score if the attributeValue
                   evaluates to the value specified above.
+          - name: controlPoints
+            type: Array
+            description: |
+              The control points used to define the curve. The monotonic function
+              (defined through the interpolation_type above) passes through the
+              control points listed here.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: attributeValue
+                  type: String
+                  description: |
+                    Can be one of:
+                    1. The numerical field value.
+                    2. The duration spec for freshness:
+                    The value must be formatted as an XSD `dayTimeDuration` value (a
+                    restricted subset of an ISO 8601 duration value). The pattern for
+                    this is: `[nD][T[nH][nM][nS]]`.
+                - name: boostAmount
+                  type: Double
+                  description: |
+                    The value between -1 to 1 by which to boost the score if the
+                    attribute_value evaluates to the value specified above.
   - name: filterAction
     type: NestedObject
     description: |

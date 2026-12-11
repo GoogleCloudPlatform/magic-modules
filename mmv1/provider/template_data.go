@@ -268,7 +268,7 @@ func (td *TemplateData) GenerateSweeperFile(filePath string, resource api.Resour
 	templates := []string{
 		templatePath,
 	}
-	td.GenerateFile(filePath, templatePath, resource, false, templates...)
+	td.GenerateFile(filePath, templatePath, resource, true, templates...)
 }
 
 func (td *TemplateData) GenerateTGCResourceFile(templatePath, filePath string, resource api.Resource) {
@@ -387,4 +387,20 @@ type TestInput struct {
 	PAP_DESCRIPTION      string
 	CHRONICLE_ID         string
 	VMWAREENGINE_PROJECT string
+}
+
+type SequentialTestInput struct {
+	PackageName string
+	ImportPath  string
+	Groups      []SequentialTestGroup
+}
+
+type SequentialTestGroup struct {
+	TestFuncName string
+	Members      []SequentialTestMember
+}
+
+type SequentialTestMember struct {
+	SubtestName  string
+	TestFuncName string
 }

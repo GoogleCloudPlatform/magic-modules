@@ -77,14 +77,14 @@ func TestSignatureAlgorithmDiffSuppress(t *testing.T) {
 
 An **acceptance test** verifies that a resource can be created, updated, and destroyed successfully.
 
-> **Note:** All resources should have a "basic" test covering the minimal required fields. Additional tests should be added to cover all fields, with updatable fields being covered by an update step. Updatable fields are fields that can be updated without recreating the entire resource; that is, they are not marked `immutable` in MMv1 or `ForceNew` in handwritten code
+> **Note:** All resources should have a "basic" test covering the minimal required fields. Additional tests should be added to cover all fields, with updatable fields being covered by an update step. Updatable fields are fields that can be updated without recreating the entire resource; that is, they are not marked `immutable` in MMv1 or `ForceNew` in handwritten code. For full `SET`/`MODIFY`/`UNSET` coverage rules and `--exhaustive` validation patterns, see [Exhaustive acceptance testing]({{< ref "/test/exhaustive-testing" >}}).
 
 {{% tabs "add-acceptance-test" %}}
 {{< tab "MMv1" >}}
 
 ### Steps
 
-1. Add an entry to your `RESOURCE_NAME.yaml` file's `samples` list. Each sample can contain multiple steps. The first step will generate a `create` test, and any subsequent steps will generate `update` tests. For a comprehensive reference, see [MMv1 sample reference ↗]({{< ref "/reference/sample" >}}).
+1. Add an entry to your `RESOURCE_NAME.yaml` file's `samples` list. Each sample can contain multiple steps: the first step generates a `create` test, and subsequent steps generate in-place `update` tests (with `ResourceActionUpdate` plan checks and import/ResourceIdentity checks automatically). Prefer `samples` over handwritten tests for MMv1 resources. For a comprehensive reference, see [MMv1 sample reference ↗]({{< ref "/reference/sample" >}}).
 
    When defining variables for your steps, follow these guidelines:
    - **Use `resource_id_vars` for resource identifiers** (like names or IDs) that need to be unique. Values automatically receive a `tf-test` prefix and random suffix, unless they contain an underscore `_`, in which case they receive a `tf_test` prefix and random suffix. If a resource name doesn't support hyphens `-` or underscores `_`, use `test_vars_overrides` instead. For non-identifier variables, use `vars`.
@@ -201,7 +201,9 @@ An update test ensures that updatable fields can be changed without recreating t
    - Copy the 2 `TestStep` blocks and paste them immediately after, so that there are 4 total test steps.
    - Change the suffix of the first `Config` value to `_full` (or `_basic`).
    - Change the suffix of the second `Config` value to `_update`.
-   - Add `ConfigPlanChecks` to the update step of the test to ensure the resource is updated in-place.
+   - Add `ConfigPlanChecks` to **every** in-place update (and in-place unset) step to verify that Terraform actually plans an in-place update (`plancheck.ResourceActionUpdate`). Without a `PreApply` plan check, a step can silently pass by destroying and recreating the resource instead of updating it, or by planning a no-op when a field change didn't take effect.
+     - For other expected plan behaviors, use the corresponding `plancheck` helper (for example, `plancheck.ExpectResourceAction(..., plancheck.ResourceActionDestroyBeforeCreate)` or `plancheck.ResourceActionReplace` when explicitly testing `ForceNew` replacement, or `plancheck.ExpectEmptyPlan()` when verifying diff suppression).
+     - Note that MMv1 `samples` generate `ResourceActionUpdate` plan checks automatically for subsequent steps.
    - The resulting test function would look similar to this:
    ```go
    import "github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -518,6 +520,18 @@ resource "google_product_resource" "example" {
 `, context)
 }
 ```
+
+## Sleeping in tests {#sleeping-in-tests}
+
+When a handwritten Go acceptance test needs to wait (for example, inside `PreConfig`, a polling loop, or a `Check` function), use `acctest.Sleep(duration)` (or `acctest.SleepTestCheckFunc(duration)` as a `resource.TestCheckFunc`) instead of `time.Sleep(duration)`:
+
+```go
+acctest.Sleep(15 * time.Second)
+```
+
+`acctest.Sleep` is a no-op during VCR `REPLAYING` mode so PR tests don't burn wall-clock time sleeping between replayed HTTP interactions. Use `acctest.Sleep` consistently throughout handwritten tests—even in tests currently skipped in VCR—so all test sleeps remain VCR-safe.
+
+For waits inside Terraform HCL configurations (such as waiting for API enablement to propagate), use the `time_sleep` resource as shown in [Create test projects](#create-test-projects).
 
 ## Skip tests in VCR replaying mode {#skip-vcr}
 

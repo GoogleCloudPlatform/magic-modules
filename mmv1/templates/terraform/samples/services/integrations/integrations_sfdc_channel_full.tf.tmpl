@@ -1,0 +1,7 @@
+resource "google_integrations_sfdc_channel" "{{$.PrimaryResourceId}}" {
+  location      = "us-east4"
+  sfdc_instance = "{{index $.Vars "sfdc_instance"}}"
+  display_name  = "{{index $.ResourceIdVars "display_name"}}"
+  channel_topic = "{{index $.Vars "channel_topic"}}"
+  description   = "{{index $.Vars "description"}}"
+}

@@ -28,6 +28,8 @@ async:
   operation:
     base_url: '{{op_id}}'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   constants: templates/terraform/constants/interconnect.go.tmpl
   post_create: templates/terraform/post_create/labels.tmpl
@@ -39,10 +41,7 @@ samples:
       - name: compute_interconnect_basic
         resource_id_vars:
           customer_name: example_customer
-          deletion_protection: "true"
           interconnect_name: example-interconnect
-        test_vars_overrides:
-          deletion_protection: "false"
   - name: compute_interconnect_basic_test
     primary_resource_id: example-interconnect
     exclude_basic_doc: true
@@ -59,6 +58,11 @@ properties:
     type: Time
     description: |
       Creation timestamp in RFC3339 text format.
+    output: true
+  - name: selfLinkWithId
+    type: String
+    description: |
+      Server-defined URL for this resource with the resource id.
     output: true
   - name: name
     type: String
@@ -390,7 +394,8 @@ properties:
       - 'IF_MACSEC': Provisions the connection on hardware ports that support MACsec (Media Access Control Security). If not specified, the system may allocate non-MACsec capable ports if available.
       - 'IF_L2_FORWARDING': Provisions the connection for Layer 2 (L2) traffic forwarding. If not specified, the connection defaults to Layer 3 (L3) traffic forwarding.
       - 'IF_CROSS_SITE_NETWORK': Provisions the connection exclusively for Cross-Site Networking.
-            Note: 'MACSEC' is a legacy value for compatibility reasons. 'IF_MACSEC' should be used. Choosing 'MACSEC' can result in allocation of non-MACsec capable ports, if available.
+
+      Note: 'MACSEC' and 'CROSS_SITE_NETWORK' exist only for backwards compatibility and have no effect on the Compute API. 'IF_MACSEC' and 'IF_CROSS_SITE_NETWORK' should be used instead.
     immutable: true
     item_type:
       type: Enum
@@ -401,6 +406,7 @@ properties:
         - CROSS_SITE_NETWORK
         - IF_MACSEC
         - IF_L2_FORWARDING
+        - IF_CROSS_SITE_NETWORK
   - name: availableFeatures
     type: Array
     description: |
