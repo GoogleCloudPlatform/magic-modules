@@ -37,20 +37,80 @@ import_format:
 exclude_delete: true
 legacy_long_form_project: true
 include_in_tgc_next: true
-tgc_tests:
-  - name: TestAccEventarcGoogleChannelConfig/basic
-  - name: TestAccEventarcGoogleChannelConfig/cryptoKeyUpdate
-  - name: TestAccEventarcGoogleChannelConfig/labelsUpdate
-  - name: TestAccEventarcGoogleChannelConfig/longForm
 samples:
   - name: eventarc_google_channel_config_with_cmek
     primary_resource_id: primary
-    # All tests are handwritten to ensure they don't run in parallel.
+    # Docs-only CMEK example with placeholder KMS data sources;
+    # CMEK acceptance coverage is provided by the sequential samples below.
     exclude_test: true
     steps:
       - name: eventarc_google_channel_config_with_cmek
         test_env_vars:
           project_name: PROJECT_NAME
+  - name: basic
+    primary_resource_id: primary
+    sequential_test_group: GoogleChannelConfig
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-eventarc.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    steps:
+      - name: eventarc_google_channel_config_basic
+        test_env_vars:
+          region: REGION
+  - name: long_form
+    primary_resource_id: primary
+    sequential_test_group: GoogleChannelConfig
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-eventarc.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    steps:
+      - name: eventarc_google_channel_config_long_form
+        test_env_vars:
+          project_name: PROJECT_NAME
+          region: REGION
+        ignore_read_extra:
+          # Test passes legacy long-form project ("projects/<id>"); import normalizes project to short ID.
+          - project
+  - name: crypto_key_update
+    primary_resource_id: primary
+    sequential_test_group: GoogleChannelConfig
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-eventarc.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: eventarc_google_channel_config_crypto_key_update
+        vars:
+          crypto_key_name: some-key1
+        test_vars_overrides:
+          crypto_key_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", envvar.GetTestRegionFromEnv(), "tf-bootstrap-eventarc-google-channel-config-key1").CryptoKey.Name
+      - name: eventarc_google_channel_config_crypto_key_update
+        vars:
+          crypto_key_name: some-key2
+        test_vars_overrides:
+          crypto_key_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", envvar.GetTestRegionFromEnv(), "tf-bootstrap-eventarc-google-channel-config-key2").CryptoKey.Name
+      - name: eventarc_google_channel_config_crypto_key_update
+        vars:
+          crypto_key_name: ""
+  - name: labels_update
+    primary_resource_id: primary
+    sequential_test_group: GoogleChannelConfig
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-eventarc.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: eventarc_google_channel_config_labels_set
+      - name: eventarc_google_channel_config_labels_update
+      - name: eventarc_google_channel_config_labels_unset
 parameters:
   - name: location
     type: String
