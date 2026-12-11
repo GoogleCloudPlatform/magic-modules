@@ -1,0 +1,42 @@
+data "google_project" "project" {}
+
+resource "google_compute_instance" "target" {
+  name         = "{{index $.ResourceIdVars "instance_name"}}"
+  machine_type = "e2-micro"
+  zone         = "us-central1-a"
+
+  boot_disk {
+    initialize_params {
+      image = "debian-cloud/debian-12"
+    }
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_fault_injection_testing_experiment_template" "template" {
+  location               = "us-central1"
+  experiment_template_id = "{{index $.ResourceIdVars "experiment_template_id"}}"
+  duration               = "60s"
+
+  action {
+    gce_fail_compute {
+      instances {
+        instances = [
+          "projects/${data.google_project.project.project_id}/zones/${google_compute_instance.target.zone}/instances/${google_compute_instance.target.name}",
+        ]
+      }
+    }
+  }
+}
+
+resource "google_fault_injection_testing_experiment" "{{$.PrimaryResourceId}}" {
+  location                = "us-central1"
+  experiment_id           = "{{index $.ResourceIdVars "experiment_id"}}"
+  display_name            = "Auto-Started Experiment"
+  experiment_template     = google_fault_injection_testing_experiment_template.template.name
+  start_on_create_enabled = true
+  deletion_policy         = "FORCE"
+}

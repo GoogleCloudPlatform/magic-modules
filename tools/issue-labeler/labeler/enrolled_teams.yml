@@ -452,6 +452,9 @@ service/essentialcontacts:
 service/eventarc:
   resources:
   - google_eventarc_.*
+service/faulttesting:
+  resources:
+  - google_fault_injection_testing_.*
 service/filestore:
   resources:
   - google_filestore_.*

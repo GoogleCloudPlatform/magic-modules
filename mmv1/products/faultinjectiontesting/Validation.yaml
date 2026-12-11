@@ -1,0 +1,356 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Validation
+description: |
+  A `Validation` dry run of a fault injection action that checks which Google Cloud
+  resources would potentially be affected and verifies prerequisites before running
+  an experiment.
+references:
+  guides:
+    Fault Injection Testing overview: https://docs.cloud.google.com/fault-injection-testing/overview
+base_url: projects/{{project}}/locations/{{location}}/validations
+self_link: projects/{{project}}/locations/{{location}}/validations/{{validation_id}}
+create_url: projects/{{project}}/locations/{{location}}/validations?validationId={{validation_id}}
+delete_url: projects/{{project}}/locations/{{location}}/validations/{{validation_id}}?force=true
+immutable: true
+id_format: projects/{{project}}/locations/{{location}}/validations/{{validation_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/validations/{{validation_id}}
+  - '{{project}}/{{location}}/{{validation_id}}'
+  - '{{location}}/{{validation_id}}'
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+custom_code:
+  post_create: templates/terraform/post_create/fault_injection_testing_validation.go.tmpl
+  pre_delete: templates/terraform/pre_delete/fault_injection_testing_validation.go.tmpl
+samples:
+  - name: fault_injection_testing_validation_basic
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    steps:
+      - name: fault_injection_testing_validation_basic
+        resource_id_vars:
+          validation_id: validation
+          instance_name: fit-val-vm
+  - name: fault_injection_testing_validation_full
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    steps:
+      - name: fault_injection_testing_validation_full
+        resource_id_vars:
+          validation_id: validation
+  - name: fault_injection_testing_validation_l7_lb_abort
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    # Additional action-variant acceptance test; keep docs focused on basic and full examples.
+    exclude_basic_doc: true
+    steps:
+      - name: fault_injection_testing_validation_l7_lb_abort
+        resource_id_vars:
+          validation_id: val-l7-abort
+  - name: fault_injection_testing_validation_l7_lb_delay
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    # Additional action-variant acceptance test; keep docs focused on basic and full examples.
+    exclude_basic_doc: true
+    steps:
+      - name: fault_injection_testing_validation_l7_lb_delay
+        resource_id_vars:
+          validation_id: val-l7-delay
+  - name: fault_injection_testing_validation_gce_location
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    # Additional action-variant acceptance test; keep docs focused on basic and full examples.
+    exclude_basic_doc: true
+    steps:
+      - name: fault_injection_testing_validation_gce_location
+        resource_id_vars:
+          validation_id: val-gce-loc
+  - name: fault_injection_testing_validation_gce_mig
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    # Additional action-variant acceptance test; keep docs focused on basic and full examples.
+    exclude_basic_doc: true
+    steps:
+      - name: fault_injection_testing_validation_gce_mig
+        resource_id_vars:
+          validation_id: val-gce-mig
+  - name: fault_injection_testing_validation_gce_secure_tag
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    # Additional action-variant acceptance test; keep docs focused on basic and full examples.
+    exclude_basic_doc: true
+    steps:
+      - name: fault_injection_testing_validation_gce_secure_tag
+        resource_id_vars:
+          validation_id: val-gce-tag
+parameters:
+  - name: location
+    type: String
+    description: |
+      The location of the validation dry run, for example `us-central1`.
+    required: true
+    immutable: true
+    url_param_only: true
+  - name: validationId
+    type: String
+    description: |
+      The ID to use for the validation dry run, which becomes the final component
+      of the resource name. Must be 4-63 characters, start and end with a lowercase
+      letter or number, and contain only lowercase letters, numbers, and hyphens.
+    required: true
+    immutable: true
+    url_param_only: true
+properties:
+  - name: name
+    type: String
+    description: |
+      Unique identifier for the validation dry run.
+      Format: `projects/{project}/locations/{location}/validations/{validation}`
+    output: true
+  - name: displayName
+    type: String
+    description: |
+      A human-readable name of the validation dry run.
+    immutable: true
+  - name: description
+    type: String
+    description: |
+      Notes or details about the validation dry run. Maximum length is 2000 characters.
+    immutable: true
+  - name: action
+    type: NestedObject
+    description: |
+      The fault injection action being checked.
+    required: true
+    immutable: true
+    properties:
+      - name: cloudSqlFailover
+        type: NestedObject
+        description: |
+          Specifies a Cloud SQL failover action that causes a Cloud SQL primary instance
+          to fail over to another instance.
+        immutable: true
+        exactly_one_of:
+          - action.0.cloud_sql_failover
+          - action.0.l7_lb_http_fault
+          - action.0.gce_fail_compute
+        properties:
+          - name: instance
+            type: String
+            description: |
+              The identifying name of the Cloud SQL instance to fail over.
+              Format: `projects/{project}/instances/{instance}`
+            required: true
+            immutable: true
+      - name: l7LbHttpFault
+        type: NestedObject
+        description: |
+          Specifies injection of HTTP faults into a Layer 7 load balancer.
+        immutable: true
+        exactly_one_of:
+          - action.0.cloud_sql_failover
+          - action.0.l7_lb_http_fault
+          - action.0.gce_fail_compute
+        properties:
+          - name: forwardingRule
+            type: String
+            description: |
+              The identifying name of the forwarding rule resource where faults will be injected.
+              Format: `projects/{project}/regions/{region}/forwardingRules/{forwarding_rule}` or
+              `projects/{project}/global/forwardingRules/{forwarding_rule}`.
+            required: true
+            immutable: true
+          - name: backendService
+            type: String
+            description: |
+              The identifying name of the backend service to inject faults into.
+              Format: `projects/{project}/regions/{region}/backendServices/{backend_service}` or
+              `projects/{project}/global/backendServices/{backend_service}`.
+              If not specified, all backend services connected to `forwarding_rule` will be affected.
+            immutable: true
+          - name: abort
+            type: NestedObject
+            description: |
+              Returns an HTTP error status code for a percentage of requests.
+            immutable: true
+            exactly_one_of:
+              - action.0.l7_lb_http_fault.0.abort
+              - action.0.l7_lb_http_fault.0.delay
+            properties:
+              - name: statusCode
+                type: Integer
+                description: |
+                  HTTP status code to return. Must be in the range 500 to 599, inclusive.
+                required: true
+                immutable: true
+              - name: percentage
+                type: Integer
+                description: |
+                  Percentage of requests to abort, in the range 0 to 100, inclusive.
+                required: true
+                immutable: true
+                send_empty_value: true
+          - name: delay
+            type: NestedObject
+            description: |
+              Artificially delays HTTP responses for a percentage of requests.
+            immutable: true
+            exactly_one_of:
+              - action.0.l7_lb_http_fault.0.abort
+              - action.0.l7_lb_http_fault.0.delay
+            properties:
+              - name: percentage
+                type: Integer
+                description: |
+                  Percentage of requests to delay, in the range 0 to 100, inclusive.
+                required: true
+                immutable: true
+                send_empty_value: true
+              - name: delay
+                type: String
+                description: |
+                  Delay duration, specified as a duration in seconds ending in `s`
+                  (for example, `"5s"`). Must be greater than 0 and at most 10 seconds.
+                required: true
+                immutable: true
+                diff_suppress_func: 'tpgresource.DurationDiffSuppress'
+      - name: gceFailCompute
+        type: NestedObject
+        description: |
+          Specifies which Compute Engine instances to fail.
+        immutable: true
+        exactly_one_of:
+          - action.0.cloud_sql_failover
+          - action.0.l7_lb_http_fault
+          - action.0.gce_fail_compute
+        properties:
+          - name: secureTagValue
+            type: String
+            description: |
+              Specifies a group of non-MIG Compute Engine instances by secure tag.
+              Format: `{project}/{tag_key}/{tag_value}`.
+            immutable: true
+            exactly_one_of:
+              - action.0.gce_fail_compute.0.secure_tag_value
+              - action.0.gce_fail_compute.0.mig
+              - action.0.gce_fail_compute.0.location
+              - action.0.gce_fail_compute.0.instances
+          - name: mig
+            type: NestedObject
+            description: |
+              Specifies a Managed Instance Group (zonal or regional) to fail.
+            immutable: true
+            exactly_one_of:
+              - action.0.gce_fail_compute.0.secure_tag_value
+              - action.0.gce_fail_compute.0.mig
+              - action.0.gce_fail_compute.0.location
+              - action.0.gce_fail_compute.0.instances
+            properties:
+              - name: instanceGroupManager
+                type: String
+                description: |
+                  Specifies the manager of a managed instance group (zonal or regional).
+                  Format: `projects/{project}/zones/{zone}/instanceGroupManagers/{instance_group_manager}`
+                  or `projects/{project}/regions/{region}/instanceGroupManagers/{instance_group_manager}`.
+                required: true
+                immutable: true
+          - name: location
+            type: String
+            description: |
+              Specifies that an entire zone or region should be affected, for example
+              `us-central1-a` or `us-central1`. Must be the validation's region or a zone within it.
+            immutable: true
+            exactly_one_of:
+              - action.0.gce_fail_compute.0.secure_tag_value
+              - action.0.gce_fail_compute.0.mig
+              - action.0.gce_fail_compute.0.location
+              - action.0.gce_fail_compute.0.instances
+          - name: instances
+            type: NestedObject
+            description: |
+              Specifies a list of Compute Engine instances to fail by name.
+            immutable: true
+            exactly_one_of:
+              - action.0.gce_fail_compute.0.secure_tag_value
+              - action.0.gce_fail_compute.0.mig
+              - action.0.gce_fail_compute.0.location
+              - action.0.gce_fail_compute.0.instances
+            properties:
+              - name: instances
+                type: Array
+                description: |
+                  Specifies Compute Engine instances by resource name.
+                  Format: `projects/{project}/zones/{zone}/instances/{instance}`.
+                required: true
+                immutable: true
+                item_type:
+                  type: String
+  - name: state
+    type: String
+    description: |
+      The current state of the validation dry run (`PREPARING` or `COMPLETED`).
+    output: true
+  - name: createTime
+    type: String
+    description: |
+      The date and time when this validation dry run was started (RFC3339 UTC "Zulu" format).
+    output: true
+  - name: stopTime
+    type: String
+    description: |
+      The date and time when this validation dry run finished (RFC3339 UTC "Zulu" format).
+    output: true
+  - name: error
+    type: NestedObject
+    description: |
+      Details of any error encountered while preparing this validation. Empty if successful.
+    output: true
+    properties:
+      - name: code
+        type: Integer
+        description: |
+          The status code, which should be an enum value of `google.rpc.Code`.
+        output: true
+      - name: message
+        type: String
+        description: |
+          A developer-facing error message, which should be in English.
+        output: true
+      - name: details
+        type: Array
+        description: |
+          A list of messages that carry the error details.
+        output: true
+        custom_flatten: templates/terraform/custom_flatten/fault_injection_testing_error_details.go.tmpl
+        item_type:
+          type: KeyValuePairs
+  - name: tags
+    type: KeyValuePairs
+    description: |
+      Resource Manager tag keys and values directly bound to this resource.
+      For example:
+      `"123/environment": "production"`, `"123/costCenter": "marketing"`.
+    immutable: true
+    ignore_read: true
