@@ -960,6 +960,7 @@ properties:
       - name: 'agentCard'
         type: JsonValue
         min_version: 'beta'
+        diff_suppress_func: 'vertexAiReasoningEngineAgentCardDiffSuppress'
         description: |-
           Optional. The A2A Agent Card for the agent (if available).
       - name: 'buildSpec'
