@@ -54,22 +54,18 @@ func checkTimeSleepInTest(files []ChangedFile) ([]Finding, error) {
 			continue
 		}
 
-		beforeCounts := make(map[string]int)
+		var beforeCalls []timeSleepCall
 		if len(bytes.TrimSpace(f.Before)) > 0 {
-			beforeCalls, err := findCalls(f.Path, f.Before)
+			beforeCalls, err = findCalls(f.Path, f.Before)
 			if err != nil {
 				return nil, fmt.Errorf("parse %s (before): %w", f.Path, err)
 			}
-			for _, c := range beforeCalls {
-				beforeCounts[c.enclosing]++
-			}
 		}
 
-		for _, c := range afterCalls {
-			if beforeCounts[c.enclosing] > 0 {
-				beforeCounts[c.enclosing]--
-				continue
-			}
+		for _, c := range filterAddedItems(beforeCalls, afterCalls, f.Before, f.After,
+			func(c timeSleepCall) string { return c.enclosing },
+			func(c timeSleepCall) int { return c.line },
+		) {
 			findings = append(findings, Finding{
 				Rule:    timeSleepInTestRuleName,
 				File:    f.Path,

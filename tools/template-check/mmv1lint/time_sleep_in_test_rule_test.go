@@ -143,6 +143,87 @@ _ = "time.Sleep(5 * time.Second)"
 				},
 			},
 		},
+		{
+			name: "new time.Sleep inserted above an existing one flags the new line",
+			files: []ChangedFile{
+				{
+					Path: "mmv1/third_party/terraform/services/foo/resource_foo_bar_test.go",
+					Before: []byte(`package foo_test
+
+import "time"
+
+func TestAccFoo(t *testing.T) {
+	setup()
+	time.Sleep(5 * time.Second)
+	verify()
+}
+`),
+					After: []byte(`package foo_test
+
+import "time"
+
+func TestAccFoo(t *testing.T) {
+	time.Sleep(10 * time.Second)
+	setup()
+	time.Sleep(5 * time.Second)
+	verify()
+}
+`),
+				},
+				{
+					Path: "mmv1/third_party/terraform/services/foo/resource_foo_same_test.go",
+					Before: []byte(`package foo_test
+
+import "time"
+
+func TestAccFooSame(t *testing.T) {
+	setup()
+	time.Sleep(5 * time.Second)
+	verify()
+}
+`),
+					After: []byte(`package foo_test
+
+import "time"
+
+func TestAccFooSame(t *testing.T) {
+	time.Sleep(5 * time.Second)
+	setup()
+	time.Sleep(5 * time.Second)
+	verify()
+}
+`),
+				},
+				{
+					Path:   "mmv1/templates/terraform/custom_check_destroy/foo.go.tmpl",
+					Before: []byte("setup()\ntime.Sleep(5 * time.Second)\n"),
+					After:  []byte("time.Sleep(10 * time.Second)\nsetup()\ntime.Sleep(5 * time.Second)\n"),
+				},
+			},
+			wantFindings: []Finding{
+				{
+					Rule:    "time-sleep-in-test",
+					File:    "mmv1/third_party/terraform/services/foo/resource_foo_bar_test.go",
+					LineNum: 6,
+					Line:    "\ttime.Sleep(10 * time.Second)",
+					Message: "use `acctest.Sleep` or `acctest.SleepTestCheckFunc` instead of `time.Sleep` so tests remain VCR-safe",
+				},
+				{
+					Rule:    "time-sleep-in-test",
+					File:    "mmv1/third_party/terraform/services/foo/resource_foo_same_test.go",
+					LineNum: 6,
+					Line:    "\ttime.Sleep(5 * time.Second)",
+					Message: "use `acctest.Sleep` or `acctest.SleepTestCheckFunc` instead of `time.Sleep` so tests remain VCR-safe",
+				},
+				{
+					Rule:    "time-sleep-in-test",
+					File:    "mmv1/templates/terraform/custom_check_destroy/foo.go.tmpl",
+					LineNum: 1,
+					Line:    "time.Sleep(10 * time.Second)",
+					Message: "use `acctest.Sleep` or `acctest.SleepTestCheckFunc` instead of `time.Sleep` so tests remain VCR-safe",
+				},
+			},
+		},
 	}
 
 	for _, tc := range tests {
