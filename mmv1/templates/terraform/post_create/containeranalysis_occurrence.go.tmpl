@@ -10,6 +10,6 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-// Preserve legacy id format when location is not set.
-id = strings.ReplaceAll(id, "/locations//", "/")
+// Preserve legacy id format for global occurrences.
+id = strings.ReplaceAll(id, "/locations/global/", "/")
 d.SetId(id)

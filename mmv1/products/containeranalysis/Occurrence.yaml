@@ -37,6 +37,8 @@ timeouts:
   update_minutes: 20
   delete_minutes: 20
 mutex: '{{note_name}}'
+schema_version: 1
+state_upgraders: true
 sweeper:
   url_substitutions:
     - location: us-central1
@@ -45,12 +47,8 @@ custom_code:
   encoder: templates/terraform/encoders/containeranalysis_occurrence.go.tmpl
   update_encoder: templates/terraform/update_encoder/containeranalysis_occurrence.go.tmpl
   decoder: templates/terraform/decoders/containeranalysis_occurrence.go.tmpl
-  pre_create: templates/terraform/pre_create/containeranalysis_occurrence.go.tmpl
   post_create: templates/terraform/post_create/containeranalysis_occurrence.go.tmpl
-  pre_read: templates/terraform/pre_create/containeranalysis_occurrence.go.tmpl
-  pre_update: templates/terraform/pre_create/containeranalysis_occurrence.go.tmpl
-  pre_delete: templates/terraform/pre_create/containeranalysis_occurrence.go.tmpl
-  post_import: templates/terraform/post_create/containeranalysis_occurrence.go.tmpl
+  post_import: templates/terraform/post_import/containeranalysis_occurrence.go.tmpl
 samples:
   - name: container_analysis_occurrence_kms
     primary_resource_id: occurrence
@@ -69,10 +67,10 @@ parameters:
     type: String
     description: |
       The location of the occurrence, for example `us-central1` or `global`.
-      If not specified, the global `projects/[PROJECT]/occurrences` endpoint is
-      used (and the resource `id` uses `projects/[PROJECT]/occurrences/[OCCURRENCE]`).
+      If not specified, `global` is used.
     url_param_only: true
     immutable: true
+    default_value: "global"
 properties:
   - name: name
     type: String

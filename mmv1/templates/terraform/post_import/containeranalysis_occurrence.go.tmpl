@@ -10,5 +10,13 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-// Use global projects/{project}/occurrences endpoint when location is not set.
-url = strings.ReplaceAll(url, "/locations//", "/")
+// Preserve legacy id format for global occurrences.
+id = strings.ReplaceAll(id, "/locations//", "/")
+id = strings.ReplaceAll(id, "/locations/global/", "/")
+d.SetId(id)
+if d.Get("location") == "" {
+	// Happens when imported with legacy import format.
+	if err := d.Set("location", "global"); err != nil {
+		return nil, fmt.Errorf("Error setting location: %s", err)
+	}
+}

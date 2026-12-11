@@ -1,11 +1,13 @@
 package containeranalysis_test
 
 import (
+	"context"
 	"crypto/sha512"
 	"encoding/base64"
 	"fmt"
 	"io/ioutil"
 	"maps"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -452,6 +454,18 @@ func TestAccContainerAnalysisOccurrence_locationGlobal(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
+				ResourceName: "google_container_analysis_occurrence.occurrence",
+				ImportState:  true,
+				ImportStateIdFunc: func(s *terraform.State) (string, error) {
+					rs, ok := s.RootModule().Resources["google_container_analysis_occurrence.occurrence"]
+					if !ok {
+						return "", fmt.Errorf("resource not found in state")
+					}
+					return fmt.Sprintf("projects/%s/locations/global/occurrences/%s", rs.Primary.Attributes["project"], rs.Primary.Attributes["name"]), nil
+				},
+				ImportStateVerify: true,
+			},
+			{
 				ResourceName:       "google_container_analysis_occurrence.occurrence",
 				ImportState:        true,
 				ExpectNonEmptyPlan: true,
@@ -513,6 +527,16 @@ func TestAccContainerAnalysisOccurrence_defaultLocation(t *testing.T) {
 				ImportStateKind:    resource.ImportBlockWithResourceIdentity,
 			},
 			{
+				// Adding explicit location = "global" to an existing occurrence
+				// created without location must be a no-op (no ForceNew).
+				Config: testAccContainerAnalysisOccurrence_defaultLocationWithExplicitGlobal(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectEmptyPlan(),
+					},
+				},
+			},
+			{
 				Config: testAccContainerAnalysisOccurrence_defaultLocation(contextUpdated),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
@@ -527,6 +551,49 @@ func TestAccContainerAnalysisOccurrence_defaultLocation(t *testing.T) {
 			},
 		},
 	})
+}
+
+func TestContainerAnalysisOccurrenceStateUpgradeV0(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		rawState map[string]interface{}
+		expected map[string]interface{}
+	}{
+		"sets default global location on v0 state": {
+			rawState: map[string]interface{}{
+				"id":              "projects/my-project/occurrences/12345",
+				"name":            "12345",
+				"project":         "my-project",
+				"note_name":       "projects/my-project/notes/my-note",
+				"resource_uri":    "https://gcr.io/my-project/image@sha256:123abc",
+				"remediation":     "some remediation",
+				"deletion_policy": "DELETE",
+			},
+			expected: map[string]interface{}{
+				"id":              "projects/my-project/occurrences/12345",
+				"name":            "12345",
+				"project":         "my-project",
+				"location":        "global",
+				"note_name":       "projects/my-project/notes/my-note",
+				"resource_uri":    "https://gcr.io/my-project/image@sha256:123abc",
+				"remediation":     "some remediation",
+				"deletion_policy": "DELETE",
+			},
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			actual, err := containeranalysis.ResourceContainerAnalysisOccurrenceUpgradeV0(context.Background(), tc.rawState, nil)
+			if err != nil {
+				t.Fatalf("unexpected error upgrading state: %v", err)
+			}
+			if !reflect.DeepEqual(actual, tc.expected) {
+				t.Errorf("upgraded state mismatch:\ngot:  %#v\nwant: %#v", actual, tc.expected)
+			}
+		})
+	}
 }
 
 func testAccContainerAnalysisOccurrence_regional(context map[string]interface{}) string {
@@ -621,6 +688,34 @@ resource "google_container_analysis_occurrence" "occurrence" {
 `, context)
 }
 
+func testAccContainerAnalysisOccurrence_defaultLocationWithExplicitGlobal(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_analysis_note" "note" {
+  name = "tf-test-default-note%{random_suffix}"
+  attestation_authority {
+    hint {
+      human_readable_name = "Default Attestor Note"
+    }
+  }
+}
+
+resource "google_container_analysis_occurrence" "occurrence" {
+  location     = "global"
+  resource_uri = "%{image_url}"
+  note_name    = google_container_analysis_note.note.id
+  remediation  = "%{remediation}"
+
+  attestation {
+    serialized_payload = "%{payload}"
+    signatures {
+      public_key_id = "%{public_key_id}"
+      signature     = "%{signature}"
+    }
+  }
+}
+`, context)
+}
+
 func testAccCheckContainerAnalysisOccurrenceDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
 		for name, rs := range s.RootModule().Resources {
@@ -636,7 +731,6 @@ func testAccCheckContainerAnalysisOccurrenceDestroyProducer(t *testing.T) func(s
 			if err != nil {
 				return err
 			}
-			url = strings.ReplaceAll(url, "/locations//", "/")
 
 			billingProject := ""
 			if config.BillingProject != "" {
