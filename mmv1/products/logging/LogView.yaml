@@ -56,7 +56,6 @@ samples:
     steps:
       - name: logging_log_view_basic
         resource_id_vars:
-          bucket_id: my-bucket
           log_view_name: my-view
         test_env_vars:
           project: PROJECT_NAME
@@ -65,8 +64,6 @@ samples:
     exclude_basic_doc: true
     steps:
       - name: logging_log_view_long_name
-        resource_id_vars:
-          bucket_id: my-bucket
         test_env_vars:
           project: PROJECT_NAME
 parameters:

@@ -182,18 +182,12 @@ resource "google_logging_metric" "logging_metric" {
 
 func testAccLoggingMetric_loggingBucket(suffix string, filter string, project_id string) string {
 	return fmt.Sprintf(`
-resource "google_logging_project_bucket_config" "logging_bucket" {
-  location  = "global"
-  project   = "%s"
-  bucket_id = "tf-test-bucket-%s"
-}
-
 resource "google_logging_metric" "logging_metric" {
   name        = "my-custom-metric-%s"
-  bucket_name = google_logging_project_bucket_config.logging_bucket.id
+  bucket_name = "projects/%s/locations/global/buckets/_Default"
   filter      = "%s"
 }
-`, project_id, suffix, suffix, filter)
+`, suffix, project_id, filter)
 }
 
 func testAccLoggingMetric_descriptionUpdated(suffix, description string) string {

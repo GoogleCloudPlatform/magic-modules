@@ -715,6 +715,9 @@ func TestAccLoggingBucketConfigProject_default(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		ExternalProviders: map[string]resource.ExternalProvider{
+			"time": {},
+		},
 		Steps: []resource.TestStep{
 			{
 				Config: testAccLoggingBucketConfigProject_default(context, 30),
@@ -755,12 +758,23 @@ resource "google_project_service" "logging_service" {
 	service = "logging.googleapis.com"
 }
 
+// Wait for project/API propagation so GET on _Default succeeds instead of falling through to create.
+resource "time_sleep" "wait_1_minute" {
+	create_duration = "1m"
+
+	depends_on = [
+		google_project_service.logging_service,
+	]
+}
+
 resource "google_logging_project_bucket_config" "default" {
 	project        = google_project_service.logging_service.project
 	location       = "global"
 	retention_days = %d
 	description    = "retention test %d days"
 	bucket_id      = "_Default"
+
+	depends_on = [time_sleep.wait_1_minute]
 }
 `, context), retention, retention)
 }
