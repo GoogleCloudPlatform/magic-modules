@@ -3,6 +3,9 @@ package provider
 import (
 	"bytes"
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"log"
 	"os"
 	"path/filepath"
@@ -319,89 +322,606 @@ func TestReplaceImportPathBytesGoMod(t *testing.T) {
 	}
 }
 
-func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
-	res := &api.Resource{
-		Name:     "Experiment",
-		BaseUrl:  "projects/{{project}}/locations/{{location}}/experiments",
-		SelfLink: "projects/{{project}}/locations/{{location}}/experiments/{{experiment_id}}",
-		Properties: []*api.Type{
-			{
-				Name:   "templateDisplayName",
-				Type:   "String",
-				Prefix: "ComputeExperiment_",
+// assertGeneratedPrefixCallsMatchDecls parses a generated Go file and verifies:
+//   - every unqualified expand*/flatten* call references a function declared in the same file,
+//   - every expected call site inside a specific enclosing function occurs at least minCount times,
+//   - none of the unwanted (default-prefixed) symbols are declared or called.
+func assertGeneratedPrefixCallsMatchDecls(
+	t *testing.T,
+	filePath string,
+	wantCallsByFunc map[string]map[string]int,
+	unwantedSymbols []string,
+) {
+	t.Helper()
+
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, filePath, nil, 0)
+	if err != nil {
+		src, _ := os.ReadFile(filePath)
+		t.Fatalf("parsing generated Go file %s: %v\n%s", filePath, err, string(src))
+	}
+
+	decls := make(map[string]bool)
+	callsByFunc := make(map[string]map[string]int)
+	allCalls := make(map[string]int)
+
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		fnName := fn.Name.Name
+		if strings.HasPrefix(fnName, "expand") || strings.HasPrefix(fnName, "flatten") {
+			decls[fnName] = true
+		}
+		if fn.Body == nil {
+			continue
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			ident, ok := call.Fun.(*ast.Ident)
+			if !ok {
+				return true
+			}
+			callee := ident.Name
+			if !strings.HasPrefix(callee, "expand") && !strings.HasPrefix(callee, "flatten") {
+				return true
+			}
+			if callsByFunc[fnName] == nil {
+				callsByFunc[fnName] = make(map[string]int)
+			}
+			callsByFunc[fnName][callee]++
+			allCalls[callee]++
+			return true
+		})
+	}
+
+	for fnName, callees := range callsByFunc {
+		for callee := range callees {
+			if !decls[callee] {
+				t.Errorf("function %s calls %s, which is not declared in %s", fnName, callee, filepath.Base(filePath))
+			}
+		}
+	}
+
+	for fnName, wantCallees := range wantCallsByFunc {
+		gotCallees := callsByFunc[fnName]
+		for callee, minCount := range wantCallees {
+			if !decls[callee] {
+				t.Errorf("expected helper %s to be declared in %s", callee, filepath.Base(filePath))
+			}
+			if got := gotCallees[callee]; got < minCount {
+				t.Errorf("function %s called %s %d time(s), want at least %d (observed calls in %s: %v)",
+					fnName, callee, got, minCount, fnName, gotCallees)
+			}
+		}
+	}
+
+	for _, unwanted := range unwantedSymbols {
+		if decls[unwanted] {
+			t.Errorf("generated file %s unexpectedly declared %s", filepath.Base(filePath), unwanted)
+		}
+		if count := allCalls[unwanted]; count > 0 {
+			t.Errorf("generated file %s unexpectedly called %s %d time(s)", filepath.Base(filePath), unwanted, count)
+		}
+	}
+}
+
+func makeCustomPrefixTestProperties() []*api.Type {
+	return []*api.Type{
+		{
+			Name:   "templateDisplayName",
+			Type:   "String",
+			Prefix: "ComputeExperiment_",
+		},
+		{
+			Name:   "outputId",
+			Type:   "String",
+			Output: true,
+			Prefix: "CustomOut_",
+		},
+		{
+			Name:           "defaultId",
+			Type:           "String",
+			DefaultFromApi: true,
+			Prefix:         "CustomDefault_",
+		},
+		{
+			Name:       "customUpdatedField",
+			Type:       "String",
+			UpdateUrl:  "projects/{{project}}/locations/{{location}}/experiments/{{output_id}}:setCustom",
+			UpdateVerb: "POST",
+			Prefix:     "CustomUpdate_",
+		},
+		{
+			Name:          "flattened",
+			Type:          "NestedObject",
+			FlattenObject: true,
+			Prefix:        "CustomFlat_",
+			Properties: []*api.Type{
+				{
+					Name: "flatLeaf",
+					Type: "String",
+				},
+				{
+					Name:   "flatOverrideLeaf",
+					Type:   "String",
+					Prefix: "CustomFlatLeaf_",
+				},
 			},
-			{
-				Name:   "config",
-				Type:   "NestedObject",
-				Prefix: "CustomConfig_",
+		},
+		{
+			Name:   "config",
+			Type:   "NestedObject",
+			Prefix: "CustomConfig_",
+			Properties: []*api.Type{
+				{
+					Name: "label",
+					Type: "String",
+				},
+				{
+					Name:   "overrideField",
+					Type:   "String",
+					Prefix: "NestedOverride_",
+				},
+				{
+					Name:          "nestedFlat",
+					Type:          "NestedObject",
+					FlattenObject: true,
+					Prefix:        "CustomNestedFlat_",
+					Properties: []*api.Type{
+						{
+							Name: "deepLeaf",
+							Type: "String",
+						},
+					},
+				},
+			},
+		},
+		{
+			Name:   "items",
+			Type:   "Array",
+			Prefix: "CustomItems_",
+			ItemType: &api.Type{
+				Type: "NestedObject",
 				Properties: []*api.Type{
 					{
-						Name: "label",
+						Name: "defaultItemField",
 						Type: "String",
 					},
 					{
-						Name:   "overrideField",
+						Name:   "customItemField",
 						Type:   "String",
-						Prefix: "NestedOverride_",
+						Prefix: "CustomArrayLeaf_",
+					},
+				},
+			},
+		},
+		{
+			Name:    "entries",
+			Type:    "Map",
+			KeyName: "entry_key",
+			Prefix:  "CustomEntries_",
+			ValueType: &api.Type{
+				Type: "NestedObject",
+				Properties: []*api.Type{
+					{
+						Name: "defaultMapField",
+						Type: "String",
+					},
+					{
+						Name:   "customMapField",
+						Type:   "String",
+						Prefix: "CustomMapLeaf_",
 					},
 				},
 			},
 		},
 	}
+}
+
+func makeCustomPrefixProduct(compiler string, res *api.Resource) *api.Product {
 	p := &api.Product{
 		Name:        "Compute",
+		ApiName:     "compute",
+		Compiler:    compiler,
 		Versions:    []*product.Version{{Name: "ga", BaseUrl: "https://compute.googleapis.com/compute/v1/"}},
 		Objects:     []*api.Resource{res},
 		PackagePath: "products/compute",
 	}
 	p.Version = p.Versions[0]
 	res.SetDefault(p)
+	return p
+}
 
-	outFile := filepath.Join(t.TempDir(), "resource_compute_experiment.go")
-	providerObj := NewTerraform(p, "ga", time.Now(), os.DirFS(".."))
-	providerObj.GenerateResourceFile(*res, outFile)
-
-	gotBytes, err := os.ReadFile(outFile)
-	if err != nil {
-		t.Fatalf("reading generated resource: %v", err)
-	}
-	got := string(gotBytes)
-
-	wantSubstrings := []string{
-		"expandComputeExperiment_TemplateDisplayName(",
-		"func expandComputeExperiment_TemplateDisplayName(",
-		"flattenComputeExperiment_TemplateDisplayName(",
-		"func flattenComputeExperiment_TemplateDisplayName(",
-		"expandCustomConfig_Config(",
-		"func expandCustomConfig_Config(",
-		"flattenCustomConfig_Config(",
-		"func flattenCustomConfig_Config(",
-		"expandCustomConfig_ConfigLabel(",
-		"func expandCustomConfig_ConfigLabel(",
-		"flattenCustomConfig_ConfigLabel(",
-		"func flattenCustomConfig_ConfigLabel(",
-		"expandNestedOverride_OverrideField(",
-		"func expandNestedOverride_OverrideField(",
-		"flattenNestedOverride_OverrideField(",
-		"func flattenNestedOverride_OverrideField(",
-	}
-	for _, want := range wantSubstrings {
-		if !strings.Contains(got, want) {
-			t.Errorf("generated resource missing expected symbol %q", want)
+func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
+	t.Run("terraform_resource_sync_and_nested_types", func(t *testing.T) {
+		res := &api.Resource{
+			Name:       "Experiment",
+			BaseUrl:    "projects/{{project}}/locations/{{location}}/experiments",
+			SelfLink:   "projects/{{project}}/locations/{{location}}/experiments/{{output_id}}/{{default_id}}",
+			IdFormat:   "projects/{{project}}/locations/{{location}}/experiments/{{output_id}}/{{default_id}}",
+			Properties: makeCustomPrefixTestProperties(),
 		}
-	}
+		p := makeCustomPrefixProduct("terraform-codegen", res)
 
-	unwantedSubstrings := []string{
-		"expandComputeExperimentTemplateDisplayName(",
-		"flattenComputeExperimentTemplateDisplayName(",
-		"expandComputeExperimentConfig(",
-		"flattenComputeExperimentConfig(",
-		"expandCustomConfig_ConfigOverrideField(",
-		"flattenCustomConfig_ConfigOverrideField(",
-	}
-	for _, unwanted := range unwantedSubstrings {
-		if strings.Contains(got, unwanted) {
-			t.Errorf("generated resource unexpectedly contains default-prefixed symbol %q", unwanted)
+		outFile := filepath.Join(t.TempDir(), "resource_compute_experiment.go")
+		providerObj := NewTerraform(p, "ga", time.Now(), os.DirFS(".."))
+		providerObj.GenerateResourceFile(*res, outFile)
+
+		assertGeneratedPrefixCallsMatchDecls(t, outFile,
+			map[string]map[string]int{
+				"resourceComputeExperimentCreate": {
+					"expandComputeExperiment_TemplateDisplayName": 1,
+					"expandCustomFlat_Flattened":                  1,
+					"expandCustomConfig_Config":                   1,
+					"expandCustomItems_Items":                     1,
+					"expandCustomEntries_Entries":                 1,
+				},
+				"resourceComputeExperimentUpdate": {
+					"expandComputeExperiment_TemplateDisplayName": 1,
+					"expandCustomFlat_Flattened":                  1,
+					"expandCustomUpdate_CustomUpdatedField":       1,
+				},
+				"resourceComputeExperimentPostCreateSetComputedFields": {
+					"flattenCustomOut_OutputId":      1,
+					"flattenCustomDefault_DefaultId": 1,
+				},
+				"ResourceComputeExperimentFlatten": {
+					"flattenComputeExperiment_TemplateDisplayName": 1,
+					"flattenCustomOut_OutputId":                    1,
+					"flattenCustomDefault_DefaultId":               1,
+					"flattenCustomFlat_Flattened":                  1,
+					"flattenCustomConfig_Config":                   1,
+					"flattenCustomItems_Items":                     1,
+					"flattenCustomEntries_Entries":                 1,
+				},
+				"expandCustomFlat_Flattened": {
+					"expandCustomFlat_FlattenedFlatLeaf":    1,
+					"expandCustomFlatLeaf_FlatOverrideLeaf": 1,
+				},
+				"flattenCustomFlat_Flattened": {
+					"flattenCustomFlat_FlattenedFlatLeaf":    1,
+					"flattenCustomFlatLeaf_FlatOverrideLeaf": 1,
+				},
+				"expandCustomConfig_Config": {
+					"expandCustomConfig_ConfigLabel":     1,
+					"expandNestedOverride_OverrideField": 1,
+					"expandCustomNestedFlat_NestedFlat":  1,
+				},
+				"flattenCustomConfig_Config": {
+					"flattenCustomConfig_ConfigLabel":     1,
+					"flattenNestedOverride_OverrideField": 1,
+					"flattenCustomNestedFlat_NestedFlat":  1,
+				},
+				"expandCustomNestedFlat_NestedFlat": {
+					"expandCustomNestedFlat_NestedFlatDeepLeaf": 1,
+				},
+				"flattenCustomNestedFlat_NestedFlat": {
+					"flattenCustomNestedFlat_NestedFlatDeepLeaf": 1,
+				},
+				"expandCustomItems_Items": {
+					"expandCustomItems_ItemsDefaultItemField": 1,
+					"expandCustomArrayLeaf_CustomItemField":   1,
+				},
+				"flattenCustomItems_Items": {
+					"flattenCustomItems_ItemsDefaultItemField": 1,
+					"flattenCustomArrayLeaf_CustomItemField":   1,
+				},
+				"expandCustomEntries_Entries": {
+					"expandCustomEntries_EntriesDefaultMapField": 1,
+					"expandCustomMapLeaf_CustomMapField":         1,
+				},
+				"flattenCustomEntries_Entries": {
+					"flattenCustomEntries_EntriesDefaultMapField": 1,
+					"flattenCustomMapLeaf_CustomMapField":         1,
+				},
+			},
+			[]string{
+				"expandComputeExperimentTemplateDisplayName",
+				"flattenComputeExperimentTemplateDisplayName",
+				"flattenComputeExperimentOutputId",
+				"flattenComputeExperimentDefaultId",
+				"expandComputeExperimentCustomUpdatedField",
+				"expandComputeExperimentFlattened",
+				"flattenComputeExperimentFlattened",
+				"expandCustomFlat_FlattenedFlatOverrideLeaf",
+				"flattenCustomFlat_FlattenedFlatOverrideLeaf",
+				"expandCustomConfig_ConfigNestedFlat",
+				"flattenCustomConfig_ConfigNestedFlat",
+				"expandComputeExperimentConfig",
+				"flattenComputeExperimentConfig",
+				"expandCustomConfig_ConfigOverrideField",
+				"flattenCustomConfig_ConfigOverrideField",
+				"expandCustomItems_ItemsCustomItemField",
+				"flattenCustomItems_ItemsCustomItemField",
+				"expandCustomEntries_EntriesCustomMapField",
+				"flattenCustomEntries_EntriesCustomMapField",
+			},
+		)
+	})
+
+	t.Run("terraform_resource_async_post_create_computed", func(t *testing.T) {
+		res := &api.Resource{
+			Name:     "AsyncExperiment",
+			BaseUrl:  "projects/{{project}}/locations/{{location}}/asyncExperiments",
+			SelfLink: "projects/{{project}}/locations/{{location}}/asyncExperiments/{{output_id}}/{{default_id}}",
+			IdFormat: "projects/{{project}}/locations/{{location}}/asyncExperiments/{{output_id}}/{{default_id}}",
+			Async: &api.Async{
+				Type:    "OpAsync",
+				Actions: []string{"create"},
+				Operation: &api.Operation{
+					OpAsyncOperation: api.OpAsyncOperation{BaseUrl: "{{op_id}}"},
+				},
+				OpAsync: api.OpAsync{
+					Result: api.OpAsyncResult{ResourceInsideResponse: true},
+				},
+			},
+			Properties: []*api.Type{
+				{
+					Name:   "outputId",
+					Type:   "String",
+					Output: true,
+					Prefix: "CustomAsyncOut_",
+				},
+				{
+					Name:           "defaultId",
+					Type:           "String",
+					DefaultFromApi: true,
+					Prefix:         "CustomAsyncDefault_",
+				},
+			},
 		}
-	}
+		p := makeCustomPrefixProduct("terraform-codegen", res)
+
+		outFile := filepath.Join(t.TempDir(), "resource_compute_async_experiment.go")
+		providerObj := NewTerraform(p, "ga", time.Now(), os.DirFS(".."))
+		providerObj.GenerateResourceFile(*res, outFile)
+
+		assertGeneratedPrefixCallsMatchDecls(t, outFile,
+			map[string]map[string]int{
+				"resourceComputeAsyncExperimentCreate": {
+					"flattenCustomAsyncOut_OutputId":      1,
+					"flattenCustomAsyncDefault_DefaultId": 1,
+				},
+			},
+			[]string{
+				"flattenComputeAsyncExperimentOutputId",
+				"flattenComputeAsyncExperimentDefaultId",
+			},
+		)
+	})
+
+	t.Run("terraform_nested_query", func(t *testing.T) {
+		res := &api.Resource{
+			Name:     "NestedItem",
+			BaseUrl:  "projects/{{project}}/locations/{{location}}/parents/{{parent}}",
+			SelfLink: "projects/{{project}}/locations/{{location}}/parents/{{parent}}",
+			IdFormat: "projects/{{project}}/locations/{{location}}/parents/{{parent}}/{{item_key}}",
+			Identity: []string{"itemKey"},
+			NestedQuery: &resource.NestedQuery{
+				Keys:          []string{"items"},
+				ModifyByPatch: true,
+			},
+			Properties: []*api.Type{
+				{
+					Name:   "itemKey",
+					Type:   "String",
+					Prefix: "CustomNestedId_",
+				},
+				{
+					Name:   "description",
+					Type:   "String",
+					Prefix: "CustomNestedDesc_",
+				},
+			},
+		}
+		p := makeCustomPrefixProduct("terraform-codegen", res)
+
+		outFile := filepath.Join(t.TempDir(), "resource_compute_nested_item.go")
+		providerObj := NewTerraform(p, "ga", time.Now(), os.DirFS(".."))
+		providerObj.GenerateResourceFile(*res, outFile)
+
+		assertGeneratedPrefixCallsMatchDecls(t, outFile,
+			map[string]map[string]int{
+				"resourceComputeNestedItemFindNestedObjectInList": {
+					"expandCustomNestedId_ItemKey":  1,
+					"flattenCustomNestedId_ItemKey": 2,
+				},
+				"resourceComputeNestedItemPatchUpdateEncoder": {
+					"expandCustomNestedId_ItemKey":  1,
+					"flattenCustomNestedId_ItemKey": 2,
+				},
+				"resourceComputeNestedItemCreate": {
+					"expandCustomNestedId_ItemKey":       1,
+					"expandCustomNestedDesc_Description": 1,
+				},
+				"ResourceComputeNestedItemFlatten": {
+					"flattenCustomNestedId_ItemKey":       1,
+					"flattenCustomNestedDesc_Description": 1,
+				},
+			},
+			[]string{
+				"expandNestedComputeNestedItemItemKey",
+				"flattenNestedComputeNestedItemItemKey",
+				"expandNestedComputeNestedItemDescription",
+				"flattenNestedComputeNestedItemDescription",
+			},
+		)
+	})
+
+	t.Run("tgc_legacy_resource_converter", func(t *testing.T) {
+		res := &api.Resource{
+			Name:       "Experiment",
+			BaseUrl:    "projects/{{project}}/locations/{{location}}/experiments",
+			SelfLink:   "projects/{{project}}/locations/{{location}}/experiments/{{output_id}}/{{default_id}}",
+			IdFormat:   "projects/{{project}}/locations/{{location}}/experiments/{{output_id}}/{{default_id}}",
+			Properties: makeCustomPrefixTestProperties(),
+		}
+		makeCustomPrefixProduct("terraformgoogleconversion-codegen", res)
+
+		outFile := filepath.Join(t.TempDir(), "compute_experiment.go")
+		NewTemplateData("", "ga", os.DirFS("..")).GenerateTGCResourceFile(
+			"templates/tgc/resource_converter.go.tmpl",
+			outFile,
+			*res,
+		)
+
+		assertGeneratedPrefixCallsMatchDecls(t, outFile,
+			map[string]map[string]int{
+				"GetComputeExperimentApiObject": {
+					"expandComputeExperiment_TemplateDisplayName": 1,
+					"expandCustomFlat_Flattened":                  1,
+					"expandCustomConfig_Config":                   1,
+					"expandCustomItems_Items":                     1,
+					"expandCustomEntries_Entries":                 1,
+				},
+				"expandCustomFlat_Flattened": {
+					"expandCustomFlat_FlattenedFlatLeaf":    1,
+					"expandCustomFlatLeaf_FlatOverrideLeaf": 1,
+				},
+				"expandCustomConfig_Config": {
+					"expandCustomConfig_ConfigLabel":     1,
+					"expandNestedOverride_OverrideField": 1,
+					"expandCustomNestedFlat_NestedFlat":  1,
+				},
+				"expandCustomItems_Items": {
+					"expandCustomItems_ItemsDefaultItemField": 1,
+					"expandCustomArrayLeaf_CustomItemField":   1,
+				},
+				"expandCustomEntries_Entries": {
+					"expandCustomEntries_EntriesDefaultMapField": 1,
+					"expandCustomMapLeaf_CustomMapField":         1,
+				},
+			},
+			[]string{
+				"expandComputeExperimentTemplateDisplayName",
+				"expandComputeExperimentFlattened",
+				"expandComputeExperimentConfig",
+				"expandCustomConfig_ConfigOverrideField",
+				"expandCustomItems_ItemsCustomItemField",
+				"expandCustomEntries_EntriesCustomMapField",
+			},
+		)
+	})
+
+	t.Run("tgc_next_tfplan2cai_resource_converter", func(t *testing.T) {
+		res := &api.Resource{
+			Name:       "Experiment",
+			BaseUrl:    "projects/{{project}}/locations/{{location}}/experiments",
+			SelfLink:   "projects/{{project}}/locations/{{location}}/experiments/{{output_id}}/{{default_id}}",
+			IdFormat:   "projects/{{project}}/locations/{{location}}/experiments/{{output_id}}/{{default_id}}",
+			Properties: makeCustomPrefixTestProperties(),
+		}
+		res.IncludeInTGCNext = true
+		makeCustomPrefixProduct("terraformgoogleconversionnext-codegen", res)
+
+		outFile := filepath.Join(t.TempDir(), "compute_experiment_tfplan2cai.go")
+		NewTemplateData("", "ga", os.DirFS("..")).GenerateTGCResourceFile(
+			"templates/tgc_next/tfplan2cai/resource_converter.go.tmpl",
+			outFile,
+			*res,
+		)
+
+		assertGeneratedPrefixCallsMatchDecls(t, outFile,
+			map[string]map[string]int{
+				"GetComputeExperimentCaiObject": {
+					"expandComputeExperiment_TemplateDisplayName": 1,
+					"expandCustomFlat_Flattened":                  1,
+					"expandCustomConfig_Config":                   1,
+					"expandCustomItems_Items":                     1,
+					"expandCustomEntries_Entries":                 1,
+				},
+				"expandCustomFlat_Flattened": {
+					"expandCustomFlat_FlattenedFlatLeaf":    1,
+					"expandCustomFlatLeaf_FlatOverrideLeaf": 1,
+				},
+				"expandCustomConfig_Config": {
+					"expandCustomConfig_ConfigLabel":     1,
+					"expandNestedOverride_OverrideField": 1,
+					"expandCustomNestedFlat_NestedFlat":  1,
+				},
+				"expandCustomItems_Items": {
+					"expandCustomItems_ItemsDefaultItemField": 1,
+					"expandCustomArrayLeaf_CustomItemField":   1,
+				},
+				"expandCustomEntries_Entries": {
+					"expandCustomEntries_EntriesDefaultMapField": 1,
+					"expandCustomMapLeaf_CustomMapField":         1,
+				},
+			},
+			[]string{
+				"expandComputeExperimentTemplateDisplayName",
+				"expandComputeExperimentFlattened",
+				"expandComputeExperimentConfig",
+				"expandCustomConfig_ConfigOverrideField",
+				"expandCustomItems_ItemsCustomItemField",
+				"expandCustomEntries_EntriesCustomMapField",
+			},
+		)
+	})
+
+	t.Run("tgc_next_cai2hcl_resource_converter", func(t *testing.T) {
+		res := &api.Resource{
+			Name:       "Experiment",
+			BaseUrl:    "projects/{{project}}/locations/{{location}}/experiments",
+			SelfLink:   "projects/{{project}}/locations/{{location}}/experiments/{{output_id}}/{{default_id}}",
+			IdFormat:   "projects/{{project}}/locations/{{location}}/experiments/{{output_id}}/{{default_id}}",
+			Properties: makeCustomPrefixTestProperties(),
+		}
+		res.IncludeInTGCNext = true
+		makeCustomPrefixProduct("terraformgoogleconversionnext-codegen", res)
+
+		outFile := filepath.Join(t.TempDir(), "compute_experiment_cai2hcl.go")
+		NewTemplateData("", "ga", os.DirFS("..")).GenerateTGCResourceFile(
+			"templates/tgc_next/cai2hcl/resource_converter.go.tmpl",
+			outFile,
+			*res,
+		)
+
+		assertGeneratedPrefixCallsMatchDecls(t, outFile,
+			map[string]map[string]int{
+				"convertResourceData": {
+					"flattenComputeExperiment_TemplateDisplayName": 1,
+					"flattenCustomFlat_Flattened":                  1,
+					"flattenCustomConfig_Config":                   1,
+					"flattenCustomItems_Items":                     1,
+					"flattenCustomEntries_Entries":                 1,
+				},
+				"flattenCustomFlat_Flattened": {
+					"flattenCustomFlat_FlattenedFlatLeaf":    1,
+					"flattenCustomFlatLeaf_FlatOverrideLeaf": 1,
+				},
+				"flattenCustomConfig_Config": {
+					"flattenCustomConfig_ConfigLabel":     1,
+					"flattenNestedOverride_OverrideField": 1,
+					"flattenCustomNestedFlat_NestedFlat":  1,
+				},
+				"flattenCustomNestedFlat_NestedFlat": {
+					"flattenCustomNestedFlat_NestedFlatDeepLeaf": 1,
+				},
+				"flattenCustomItems_Items": {
+					"flattenCustomItems_ItemsDefaultItemField": 1,
+					"flattenCustomArrayLeaf_CustomItemField":   1,
+				},
+				"flattenCustomEntries_Entries": {
+					"flattenCustomEntries_EntriesDefaultMapField": 1,
+					"flattenCustomMapLeaf_CustomMapField":         1,
+				},
+			},
+			[]string{
+				"flattenComputeExperimentTemplateDisplayName",
+				"flattenComputeExperimentFlattened",
+				"flattenCustomFlat_FlattenedFlatOverrideLeaf",
+				"flattenCustomConfig_ConfigNestedFlat",
+				"flattenComputeExperimentConfig",
+				"flattenCustomConfig_ConfigOverrideField",
+				"flattenCustomItems_ItemsCustomItemField",
+				"flattenCustomEntries_EntriesCustomMapField",
+			},
+		)
+	})
 }

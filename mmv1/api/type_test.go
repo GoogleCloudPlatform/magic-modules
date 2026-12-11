@@ -2683,6 +2683,82 @@ func TestTypeGetPrefix(t *testing.T) {
 		}
 	})
 
+	t.Run("array, map, and flattened object prefix propagation", func(t *testing.T) {
+		t.Parallel()
+
+		arrayDefaultChild := &Type{Name: "defaultItemField", Type: "String"}
+		arrayCustomChild := &Type{Name: "customItemField", Type: "String", Prefix: "CustomArrayLeaf_"}
+		arrayProp := &Type{
+			Name:   "items",
+			Type:   "Array",
+			Prefix: "CustomItems_",
+			ItemType: &Type{
+				Type:       "NestedObject",
+				Properties: []*Type{arrayDefaultChild, arrayCustomChild},
+			},
+		}
+
+		mapDefaultChild := &Type{Name: "defaultMapField", Type: "String"}
+		mapCustomChild := &Type{Name: "customMapField", Type: "String", Prefix: "CustomMapLeaf_"}
+		mapProp := &Type{
+			Name:    "entries",
+			Type:    "Map",
+			KeyName: "entry_key",
+			Prefix:  "CustomEntries_",
+			ValueType: &Type{
+				Type:       "NestedObject",
+				Properties: []*Type{mapDefaultChild, mapCustomChild},
+			},
+		}
+
+		deepFlatLeaf := &Type{Name: "deepLeaf", Type: "String"}
+		nestedFlat := &Type{
+			Name:          "nestedFlat",
+			Type:          "NestedObject",
+			FlattenObject: true,
+			Prefix:        "CustomNestedFlat_",
+			Properties:    []*Type{deepFlatLeaf},
+		}
+		flatDefaultLeaf := &Type{Name: "flatLeaf", Type: "String"}
+		topFlat := &Type{
+			Name:          "flattened",
+			Type:          "NestedObject",
+			FlattenObject: true,
+			Prefix:        "CustomFlat_",
+			Properties:    []*Type{flatDefaultLeaf, nestedFlat},
+		}
+
+		res := &Resource{
+			Name:       "Experiment",
+			Properties: []*Type{arrayProp, mapProp, topFlat},
+		}
+		res.SetDefault(makeProduct("terraform-codegen"))
+
+		cases := []struct {
+			name string
+			prop *Type
+			want string
+		}{
+			{"array", arrayProp, "CustomItems_"},
+			{"array item type", arrayProp.ItemType, "CustomItems_"},
+			{"array default child", arrayDefaultChild, "CustomItems_Items"},
+			{"array custom child", arrayCustomChild, "CustomArrayLeaf_"},
+			{"map", mapProp, "CustomEntries_"},
+			{"map value type", mapProp.ValueType, "CustomEntries_"},
+			{"map default child", mapDefaultChild, "CustomEntries_Entries"},
+			{"map custom child", mapCustomChild, "CustomMapLeaf_"},
+			{"top flattened object", topFlat, "CustomFlat_"},
+			{"flattened default leaf", flatDefaultLeaf, "CustomFlat_Flattened"},
+			{"nested flattened object", nestedFlat, "CustomNestedFlat_"},
+			{"deep flattened leaf", deepFlatLeaf, "CustomNestedFlat_NestedFlat"},
+		}
+		for _, tc := range cases {
+			if got := tc.prop.GetPrefix(); got != tc.want {
+				t.Errorf("%s GetPrefix() = %q, want %q", tc.name, got, tc.want)
+			}
+		}
+	})
+
 	t.Run("nested query prefix respects compiler and explicit override", func(t *testing.T) {
 		t.Parallel()
 
@@ -2702,16 +2778,22 @@ func TestTypeGetPrefix(t *testing.T) {
 			t.Errorf("tfCustom.GetPrefix() = %q, want %q", got, want)
 		}
 
-		tgcDefault := &Type{Name: "name", Type: "String"}
-		tgcRes := &Resource{
-			Name:        "Item",
-			NestedQuery: &resource.NestedQuery{Keys: []string{"items"}},
-			Properties:  []*Type{tgcDefault},
-		}
-		tgcRes.SetDefault(makeProduct("terraformgoogleconversion-codegen"))
+		for _, compiler := range []string{"terraformgoogleconversion-codegen", "terraformgoogleconversionnext-codegen"} {
+			tgcDefault := &Type{Name: "name", Type: "String"}
+			tgcCustom := &Type{Name: "displayName", Type: "String", Prefix: "CustomTgcNested_"}
+			tgcRes := &Resource{
+				Name:        "Item",
+				NestedQuery: &resource.NestedQuery{Keys: []string{"items"}},
+				Properties:  []*Type{tgcDefault, tgcCustom},
+			}
+			tgcRes.SetDefault(makeProduct(compiler))
 
-		if got, want := tgcDefault.GetPrefix(), "TestProductItem"; got != want {
-			t.Errorf("tgcDefault.GetPrefix() = %q, want %q", got, want)
+			if got, want := tgcDefault.GetPrefix(), "TestProductItem"; got != want {
+				t.Errorf("%s tgcDefault.GetPrefix() = %q, want %q", compiler, got, want)
+			}
+			if got, want := tgcCustom.GetPrefix(), "CustomTgcNested_"; got != want {
+				t.Errorf("%s tgcCustom.GetPrefix() = %q, want %q", compiler, got, want)
+			}
 		}
 	})
 }
