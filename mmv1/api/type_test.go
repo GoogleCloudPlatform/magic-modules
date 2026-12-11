@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
 )
 
 func TestTypeMinVersionObj(t *testing.T) {
@@ -2630,4 +2631,169 @@ func TestTypeValidateValueKeyApiName(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTypeGetPrefix(t *testing.T) {
+	t.Parallel()
+
+	makeProduct := func(compiler string) *Product {
+		p := &Product{
+			Name:     "TestProduct",
+			Compiler: compiler,
+			Versions: []*product.Version{{Name: "ga", BaseUrl: "https://example.com/v1/"}},
+		}
+		p.Version = p.Versions[0]
+		return p
+	}
+
+	t.Run("default and explicit prefix propagation", func(t *testing.T) {
+		t.Parallel()
+
+		defaultLeaf := &Type{Name: "leaf", Type: "String"}
+		customLeaf := &Type{Name: "customLeaf", Type: "String", Prefix: "CustomLeaf_"}
+		nestedObj := &Type{
+			Name:       "config",
+			Type:       "NestedObject",
+			Prefix:     "CustomTop_",
+			Properties: []*Type{defaultLeaf, customLeaf},
+		}
+		topDefault := &Type{Name: "plain", Type: "String"}
+		topCustom := &Type{Name: "templateDisplayName", Type: "String", Prefix: "TestProductExperiment_"}
+
+		res := &Resource{
+			Name:       "Experiment",
+			Properties: []*Type{topDefault, topCustom, nestedObj},
+		}
+		res.SetDefault(makeProduct("terraform-codegen"))
+
+		if got, want := topDefault.GetPrefix(), "TestProductExperiment"; got != want {
+			t.Errorf("topDefault.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := topCustom.GetPrefix(), "TestProductExperiment_"; got != want {
+			t.Errorf("topCustom.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := nestedObj.GetPrefix(), "CustomTop_"; got != want {
+			t.Errorf("nestedObj.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := defaultLeaf.GetPrefix(), "CustomTop_Config"; got != want {
+			t.Errorf("defaultLeaf.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := customLeaf.GetPrefix(), "CustomLeaf_"; got != want {
+			t.Errorf("customLeaf.GetPrefix() = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("array, map, and flattened object prefix propagation", func(t *testing.T) {
+		t.Parallel()
+
+		arrayDefaultChild := &Type{Name: "defaultItemField", Type: "String"}
+		arrayCustomChild := &Type{Name: "customItemField", Type: "String", Prefix: "CustomArrayLeaf_"}
+		arrayProp := &Type{
+			Name:   "items",
+			Type:   "Array",
+			Prefix: "CustomItems_",
+			ItemType: &Type{
+				Type:       "NestedObject",
+				Properties: []*Type{arrayDefaultChild, arrayCustomChild},
+			},
+		}
+
+		mapDefaultChild := &Type{Name: "defaultMapField", Type: "String"}
+		mapCustomChild := &Type{Name: "customMapField", Type: "String", Prefix: "CustomMapLeaf_"}
+		mapProp := &Type{
+			Name:    "entries",
+			Type:    "Map",
+			KeyName: "entry_key",
+			Prefix:  "CustomEntries_",
+			ValueType: &Type{
+				Type:       "NestedObject",
+				Properties: []*Type{mapDefaultChild, mapCustomChild},
+			},
+		}
+
+		deepFlatLeaf := &Type{Name: "deepLeaf", Type: "String"}
+		nestedFlat := &Type{
+			Name:          "nestedFlat",
+			Type:          "NestedObject",
+			FlattenObject: true,
+			Prefix:        "CustomNestedFlat_",
+			Properties:    []*Type{deepFlatLeaf},
+		}
+		flatDefaultLeaf := &Type{Name: "flatLeaf", Type: "String"}
+		topFlat := &Type{
+			Name:          "flattened",
+			Type:          "NestedObject",
+			FlattenObject: true,
+			Prefix:        "CustomFlat_",
+			Properties:    []*Type{flatDefaultLeaf, nestedFlat},
+		}
+
+		res := &Resource{
+			Name:       "Experiment",
+			Properties: []*Type{arrayProp, mapProp, topFlat},
+		}
+		res.SetDefault(makeProduct("terraform-codegen"))
+
+		cases := []struct {
+			name string
+			prop *Type
+			want string
+		}{
+			{"array", arrayProp, "CustomItems_"},
+			{"array item type", arrayProp.ItemType, "CustomItems_"},
+			{"array default child", arrayDefaultChild, "CustomItems_Items"},
+			{"array custom child", arrayCustomChild, "CustomArrayLeaf_"},
+			{"map", mapProp, "CustomEntries_"},
+			{"map value type", mapProp.ValueType, "CustomEntries_"},
+			{"map default child", mapDefaultChild, "CustomEntries_Entries"},
+			{"map custom child", mapCustomChild, "CustomMapLeaf_"},
+			{"top flattened object", topFlat, "CustomFlat_"},
+			{"flattened default leaf", flatDefaultLeaf, "CustomFlat_Flattened"},
+			{"nested flattened object", nestedFlat, "CustomNestedFlat_"},
+			{"deep flattened leaf", deepFlatLeaf, "CustomNestedFlat_NestedFlat"},
+		}
+		for _, tc := range cases {
+			if got := tc.prop.GetPrefix(); got != tc.want {
+				t.Errorf("%s GetPrefix() = %q, want %q", tc.name, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("nested query prefix respects compiler and explicit override", func(t *testing.T) {
+		t.Parallel()
+
+		tfDefault := &Type{Name: "name", Type: "String"}
+		tfCustom := &Type{Name: "displayName", Type: "String", Prefix: "CustomNested_"}
+		tfRes := &Resource{
+			Name:        "Item",
+			NestedQuery: &resource.NestedQuery{Keys: []string{"items"}},
+			Properties:  []*Type{tfDefault, tfCustom},
+		}
+		tfRes.SetDefault(makeProduct("terraform-codegen"))
+
+		if got, want := tfDefault.GetPrefix(), "NestedTestProductItem"; got != want {
+			t.Errorf("tfDefault.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := tfCustom.GetPrefix(), "CustomNested_"; got != want {
+			t.Errorf("tfCustom.GetPrefix() = %q, want %q", got, want)
+		}
+
+		for _, compiler := range []string{"terraformgoogleconversion-codegen", "terraformgoogleconversionnext-codegen"} {
+			tgcDefault := &Type{Name: "name", Type: "String"}
+			tgcCustom := &Type{Name: "displayName", Type: "String", Prefix: "CustomTgcNested_"}
+			tgcRes := &Resource{
+				Name:        "Item",
+				NestedQuery: &resource.NestedQuery{Keys: []string{"items"}},
+				Properties:  []*Type{tgcDefault, tgcCustom},
+			}
+			tgcRes.SetDefault(makeProduct(compiler))
+
+			if got, want := tgcDefault.GetPrefix(), "TestProductItem"; got != want {
+				t.Errorf("%s tgcDefault.GetPrefix() = %q, want %q", compiler, got, want)
+			}
+			if got, want := tgcCustom.GetPrefix(), "CustomTgcNested_"; got != want {
+				t.Errorf("%s tgcCustom.GetPrefix() = %q, want %q", compiler, got, want)
+			}
+		}
+	})
 }
