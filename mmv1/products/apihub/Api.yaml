@@ -15,7 +15,8 @@
 name: Api
 description: |-
   An API resource in API Hub represents an API in your organization, along with
-  its metadata, documentation, owner, and versions.
+  its metadata, documentation, owner, system-defined attributes, and
+  user-defined attributes.
 references:
   guides:
     Official Documentation: https://cloud.google.com/apigee/docs/apihub/what-is-api-hub
@@ -52,15 +53,28 @@ samples:
     primary_resource_id: default
     resource_id_vars:
       api_id: example-api-full
+      enum_attr_id: api-enum-attr
+      string_attr_id: api-string-attr
+      json_attr_id: api-json-attr
+      uri_attr_id: api-uri-attr
     vars:
       project: null
     test_vars_overrides:
-      project: BootstrapApihubInstanceProject(t)
+      project: BootstrapApihubApiProject(t)
     steps:
       - name: apihub_api_full
       - name: apihub_api_full_update
+        resource_id_vars:
+          string_attr_2_id: api-string-attr-2
       - name: apihub_api_full_unset
+        resource_id_vars:
+          string_attr_2_id: api-string-attr-2
+      - name: apihub_api_full_unset_attrs
+        resource_id_vars:
+          string_attr_2_id: api-string-attr-2
       - name: apihub_api_full_minimal
+        resource_id_vars:
+          string_attr_2_id: api-string-attr-2
 virtual_fields:
   - name: deletion_policy
     type: String
@@ -141,12 +155,391 @@ properties:
     type: String
     output: true
     description: The time at which the API resource was last updated.
+  - name: targetUser
+    type: NestedObject
+    description: |-
+      The target users for the API. This maps to the `system-target-user`
+      system-defined attribute.
+    properties:
+      - name: attribute
+        type: String
+        output: true
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The enum values for the attribute.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The allowed values.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value.
+                - name: displayName
+                  type: String
+                  output: true
+                  description: The display name of the allowed value.
+                - name: description
+                  type: String
+                  output: true
+                  description: The detailed description of the allowed value.
+                - name: immutable
+                  type: Boolean
+                  output: true
+                  description: Whether the allowed value is immutable.
+  - name: team
+    type: NestedObject
+    description: |-
+      The team owning the API. This maps to the `system-team` system-defined
+      attribute.
+    properties:
+      - name: attribute
+        type: String
+        output: true
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The enum values for the attribute.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The allowed values.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value.
+                - name: displayName
+                  type: String
+                  output: true
+                  description: The display name of the allowed value.
+                - name: description
+                  type: String
+                  output: true
+                  description: The detailed description of the allowed value.
+                - name: immutable
+                  type: Boolean
+                  output: true
+                  description: Whether the allowed value is immutable.
+  - name: businessUnit
+    type: NestedObject
+    description: |-
+      The business unit owning the API. This maps to the `system-business-unit`
+      system-defined attribute.
+    properties:
+      - name: attribute
+        type: String
+        output: true
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The enum values for the attribute.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The allowed values.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value.
+                - name: displayName
+                  type: String
+                  output: true
+                  description: The display name of the allowed value.
+                - name: description
+                  type: String
+                  output: true
+                  description: The detailed description of the allowed value.
+                - name: immutable
+                  type: Boolean
+                  output: true
+                  description: Whether the allowed value is immutable.
+  - name: maturityLevel
+    type: NestedObject
+    description: |-
+      The maturity level of the API. This maps to the `system-maturity-level`
+      system-defined attribute.
+    properties:
+      - name: attribute
+        type: String
+        output: true
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The enum values for the attribute.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The allowed values.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value.
+                - name: displayName
+                  type: String
+                  output: true
+                  description: The display name of the allowed value.
+                - name: description
+                  type: String
+                  output: true
+                  description: The detailed description of the allowed value.
+                - name: immutable
+                  type: Boolean
+                  output: true
+                  description: Whether the allowed value is immutable.
+  - name: apiStyle
+    type: NestedObject
+    description: |-
+      The style of the API. This maps to the `system-api-style` system-defined
+      attribute.
+    properties:
+      - name: attribute
+        type: String
+        output: true
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The enum values for the attribute.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The allowed values.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value.
+                - name: displayName
+                  type: String
+                  output: true
+                  description: The display name of the allowed value.
+                - name: description
+                  type: String
+                  output: true
+                  description: The detailed description of the allowed value.
+                - name: immutable
+                  type: Boolean
+                  output: true
+                  description: Whether the allowed value is immutable.
+  - name: serviceType
+    type: NestedObject
+    description: |-
+      The service type of the API. This maps to the `system-service-type`
+      system-defined attribute.
+    properties:
+      - name: attribute
+        type: String
+        output: true
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The enum values for the attribute.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The allowed values.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value.
+                - name: displayName
+                  type: String
+                  output: true
+                  description: The display name of the allowed value.
+                - name: description
+                  type: String
+                  output: true
+                  description: The detailed description of the allowed value.
+                - name: immutable
+                  type: Boolean
+                  output: true
+                  description: Whether the allowed value is immutable.
+  - name: attributes
+    type: Map
+    key_name: attribute
+    description: |-
+      The list of user-defined attributes associated with the API resource.
+      Each block's `attribute` key must be the full attribute resource name, in
+      the format `projects/{project}/locations/{location}/attributes/{attribute}`.
+      Exactly one of `enum_values`, `string_values`, `json_values`, or
+      `uri_values` must be set per attribute according to the attribute's
+      `data_type`.
+    value_type:
+      type: NestedObject
+      properties:
+        - name: enumValues
+          type: NestedObject
+          description: The enum values for the attribute.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The allowed values.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: id
+                    type: String
+                    required: true
+                    description: The ID of the allowed value.
+                  - name: displayName
+                    type: String
+                    output: true
+                    description: The display name of the allowed value.
+                  - name: description
+                    type: String
+                    output: true
+                    description: The detailed description of the allowed value.
+                  - name: immutable
+                    type: Boolean
+                    output: true
+                    description: Whether the allowed value is immutable.
+        - name: stringValues
+          type: NestedObject
+          description: The string values for the attribute.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The string values.
+              item_type:
+                type: String
+        - name: jsonValues
+          type: NestedObject
+          description: The JSON values for the attribute.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The JSON-encoded string values.
+              item_type:
+                type: String
+        - name: uriValues
+          type: NestedObject
+          description: The URI values for the attribute.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The URI values.
+              item_type:
+                type: String
   - name: selectedVersion
     type: String
     description: |-
       The selected version for the API resource, in the format
       `projects/{project}/locations/{location}/apis/{api}/versions/{version}`.
       This can be set only after the referenced version exists on the API.
+  - name: apiRequirements
+    type: NestedObject
+    description: |-
+      The API requirements doc attribute. This maps to the
+      `system-api-requirements` system-defined attribute.
+    properties:
+      - name: attribute
+        type: String
+        output: true
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+      - name: uriValues
+        type: NestedObject
+        required: true
+        description: The URI values for the attribute.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The URI values.
+            item_type:
+              type: String
+  - name: apiFunctionalRequirements
+    type: NestedObject
+    description: |-
+      The API functional requirements attribute. This maps to the
+      `system-api-functional-requirements` system-defined attribute.
+    properties:
+      - name: attribute
+        type: String
+        output: true
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+      - name: uriValues
+        type: NestedObject
+        required: true
+        description: The URI values for the attribute.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The URI values.
+            item_type:
+              type: String
+  - name: apiTechnicalRequirements
+    type: NestedObject
+    description: |-
+      The API technical requirements attribute. This maps to the
+      `system-api-technical-requirements` system-defined attribute.
+    properties:
+      - name: attribute
+        type: String
+        output: true
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+      - name: uriValues
+        type: NestedObject
+        required: true
+        description: The URI values for the attribute.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The URI values.
+            item_type:
+              type: String
   - name: fingerprint
     type: String
     default_from_api: true

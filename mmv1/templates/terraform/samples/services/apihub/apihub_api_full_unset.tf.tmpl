@@ -1,3 +1,66 @@
+resource "google_apihub_attribute" "enum_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "enum_attr_id"}}"
+  display_name = "API Enum Attribute"
+  scope        = "API"
+  data_type    = "ENUM"
+
+  allowed_values {
+    id           = "val-1"
+    display_name = "Value 1"
+  }
+
+  allowed_values {
+    id           = "val-2"
+    display_name = "Value 2"
+  }
+}
+
+resource "google_apihub_attribute" "string_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "string_attr_id"}}"
+  display_name = "API String Attribute"
+  scope        = "API"
+  data_type    = "STRING"
+
+  depends_on = [google_apihub_attribute.enum_attr]
+}
+
+resource "google_apihub_attribute" "string_attr_2" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "string_attr_2_id"}}"
+  display_name = "API String Attribute 2"
+  scope        = "API"
+  data_type    = "STRING"
+
+  depends_on = [google_apihub_attribute.uri_attr]
+}
+
+resource "google_apihub_attribute" "json_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "json_attr_id"}}"
+  display_name = "API JSON Attribute"
+  scope        = "API"
+  data_type    = "JSON"
+
+  depends_on = [google_apihub_attribute.string_attr]
+}
+
+resource "google_apihub_attribute" "uri_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "uri_attr_id"}}"
+  display_name = "API URI Attribute"
+  scope        = "API"
+  data_type    = "URI"
+
+  depends_on = [google_apihub_attribute.json_attr]
+}
+
 resource "google_apihub_api" "{{$.PrimaryResourceId}}" {
   project      = "{{index $.Vars "project"}}"
   location     = "us-central1"
@@ -6,5 +69,21 @@ resource "google_apihub_api" "{{$.PrimaryResourceId}}" {
 
   owner {
     email = "platform-team@example.com"
+  }
+
+  attributes {
+    attribute = google_apihub_attribute.enum_attr.name
+    enum_values {
+      values {
+        id = "val-2"
+      }
+    }
+  }
+
+  attributes {
+    attribute = google_apihub_attribute.string_attr_2.name
+    string_values {
+      values = ["string-val-2"]
+    }
   }
 }

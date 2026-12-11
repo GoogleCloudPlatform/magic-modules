@@ -22,8 +22,9 @@ const (
 )
 
 var (
-	bootstrapApihubMu    sync.Mutex
-	bootstrapApihubCache = make(map[string]string)
+	bootstrapApihubMu            sync.Mutex
+	bootstrapApihubCache         = make(map[string]string)
+	bootstrapApihubSysAttrsReady = make(map[string]bool)
 )
 
 func bootstrapApihubProjectID() string {
@@ -67,6 +68,89 @@ func BootstrapApihubInstanceProject(t *testing.T) string {
 
 	bootstrapApihubCache[bootstrapApihubProjectPrefix] = p.ProjectId
 	return p.ProjectId
+}
+
+// BootstrapApihubApiProject returns a project with an ACTIVE API Hub instance
+// and ensures that single-default-value system ENUM attributes used by API
+// update tests (`system-team`, `system-business-unit`) have at least two
+// allowed values available.
+func BootstrapApihubApiProject(t *testing.T) string {
+	t.Helper()
+
+	project := BootstrapApihubInstanceProject(t)
+	if os.Getenv("VCR_MODE") == "REPLAYING" || project == "" {
+		return project
+	}
+
+	config := transport_tpg.BootstrapConfig(t)
+	if config == nil {
+		return project
+	}
+
+	bootstrapApihubMu.Lock()
+	defer bootstrapApihubMu.Unlock()
+
+	if bootstrapApihubSysAttrsReady[project] {
+		return project
+	}
+
+	ensureApihubSystemAttributeAllowedValues(t, config, project, "system-team", []map[string]interface{}{
+		{"id": "example-team", "displayName": "Example Team", "description": "Example team allowed value"},
+		{"id": "example-team-2", "displayName": "Example Team 2", "description": "Second team allowed value for Terraform tests"},
+	})
+	ensureApihubSystemAttributeAllowedValues(t, config, project, "system-business-unit", []map[string]interface{}{
+		{"id": "example-business-unit", "displayName": "Example Business Unit", "description": "Example business unit allowed value"},
+		{"id": "example-business-unit-2", "displayName": "Example Business Unit 2", "description": "Second business unit allowed value for Terraform tests"},
+	})
+
+	bootstrapApihubSysAttrsReady[project] = true
+	return project
+}
+
+func ensureApihubSystemAttributeAllowedValues(t *testing.T, config *transport_tpg.Config, project, attributeID string, requiredValues []map[string]interface{}) {
+	t.Helper()
+
+	baseURL := transport_tpg.BaseUrl(apihub.Product, config)
+	attrURL := fmt.Sprintf("%sprojects/%s/locations/%s/attributes/%s", baseURL, project, bootstrapApihubLocation, attributeID)
+	res, err := apihubBootstrapRequest(config, project, "GET", attrURL, nil)
+	if err != nil {
+		t.Fatalf("Bootstrapping failed. Error getting API Hub system attribute %s in %s: %s", attributeID, project, err)
+	}
+
+	existingIDs := make(map[string]bool)
+	var updatedValues []interface{}
+	if rawVals, ok := res["allowedValues"].([]interface{}); ok {
+		for _, raw := range rawVals {
+			updatedValues = append(updatedValues, raw)
+			if m, ok := raw.(map[string]interface{}); ok {
+				if id, ok := m["id"].(string); ok {
+					existingIDs[id] = true
+				}
+			}
+		}
+	}
+
+	changed := false
+	for _, reqVal := range requiredValues {
+		id := reqVal["id"].(string)
+		if !existingIDs[id] {
+			updatedValues = append(updatedValues, reqVal)
+			existingIDs[id] = true
+			changed = true
+		}
+	}
+	if !changed {
+		return
+	}
+
+	patchURL := attrURL + "?updateMask=allowedValues"
+	log.Printf("[DEBUG] Updating API Hub system attribute %s in %s to ensure test allowed values", attributeID, project)
+	_, err = apihubBootstrapRequest(config, project, "PATCH", patchURL, map[string]interface{}{
+		"allowedValues": updatedValues,
+	})
+	if err != nil {
+		t.Fatalf("Bootstrapping failed. Error updating API Hub system attribute %s in %s: %s", attributeID, project, err)
+	}
 }
 
 func ensureApihubInstance(t *testing.T, config *transport_tpg.Config, project string) {
