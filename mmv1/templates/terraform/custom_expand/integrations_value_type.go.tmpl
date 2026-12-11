@@ -1,0 +1,78 @@
+{{/* The license inside this block applies to this file
+  Copyright 2026 Google LLC. All Rights Reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License. */ -}}
+func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
+	if v == nil {
+		return nil, nil
+	}
+	l := v.([]interface{})
+	if len(l) == 0 || l[0] == nil {
+		return nil, nil
+	}
+	original := l[0].(map[string]interface{})
+	transformed := make(map[string]interface{})
+
+	if val := original["string_value"]; val != nil && val.(string) != "" {
+		transformed["stringValue"] = val
+	}
+	if val := original["int_value"]; val != nil && val.(string) != "" {
+		transformed["intValue"] = val
+	}
+	if val := original["double_value"]; val != nil && val.(float64) != 0 {
+		transformed["doubleValue"] = val
+	}
+	if val := original["boolean_value"]; val != nil && val.(bool) {
+		transformed["booleanValue"] = true
+	}
+	if val := original["string_array"]; val != nil {
+		if arr := val.([]interface{}); len(arr) > 0 && arr[0] != nil {
+			m := arr[0].(map[string]interface{})
+			if vals := m["string_values"]; vals != nil && len(vals.([]interface{})) > 0 {
+				transformed["stringArray"] = map[string]interface{}{"stringValues": vals}
+			}
+		}
+	}
+	if val := original["int_array"]; val != nil {
+		if arr := val.([]interface{}); len(arr) > 0 && arr[0] != nil {
+			m := arr[0].(map[string]interface{})
+			if vals := m["int_values"]; vals != nil && len(vals.([]interface{})) > 0 {
+				transformed["intArray"] = map[string]interface{}{"intValues": vals}
+			}
+		}
+	}
+	if val := original["double_array"]; val != nil {
+		if arr := val.([]interface{}); len(arr) > 0 && arr[0] != nil {
+			m := arr[0].(map[string]interface{})
+			if vals := m["double_values"]; vals != nil && len(vals.([]interface{})) > 0 {
+				transformed["doubleArray"] = map[string]interface{}{"doubleValues": vals}
+			}
+		}
+	}
+	if val := original["boolean_array"]; val != nil {
+		if arr := val.([]interface{}); len(arr) > 0 && arr[0] != nil {
+			m := arr[0].(map[string]interface{})
+			if vals := m["boolean_values"]; vals != nil && len(vals.([]interface{})) > 0 {
+				transformed["booleanArray"] = map[string]interface{}{"booleanValues": vals}
+			}
+		}
+	}
+	if val := original["json_value"]; val != nil && val.(string) != "" {
+		transformed["jsonValue"] = val
+	}
+
+	// Explicit zero values (boolean_value = false, double_value = 0, string_value = "")
+	// are disambiguated via d.GetRawConfig() in the resource encoder (and via API masked
+	// placeholder types in the decoder for masked task parameters).
+	return transformed, nil
+}

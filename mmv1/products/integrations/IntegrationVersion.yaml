@@ -33,7 +33,10 @@ timeouts:
 # Parent {{integration}} URL parameter prevents automatic sweeper generation.
 exclude_sweeper: true
 custom_code:
+  constants: templates/terraform/constants/integrations_integration_version.go.tmpl
+  encoder: templates/terraform/encoders/integrations_integration_version.go.tmpl
   decoder: templates/terraform/decoders/integrations_integration_version.go.tmpl
+  post_create: templates/terraform/post_create/integrations_integration_version.go.tmpl
   test_check_destroy: templates/terraform/custom_check_destroy/integrations_integration_version.go.tmpl
 samples:
   - name: integrations_integration_version_basic
@@ -52,6 +55,92 @@ samples:
         include_step_doc: true
       - name: integrations_integration_version_update
       - name: integrations_integration_version_unset_nested
+      - name: integrations_integration_version_unset
+  - name: integrations_integration_version_parameters
+    primary_resource_id: parameters_example
+    # Exhaustive lifecycle test covering integration_parameters and integration_config_parameters value types.
+    exclude_basic_doc: true
+    resource_id_vars:
+      integration_name: example-int-params
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
+    steps:
+      - name: integrations_integration_version_parameters
+      - name: integrations_integration_version_parameters_update
+      - name: integrations_integration_version_parameters_unset_nested
+      - name: integrations_integration_version_parameters_unset_mid
+      - name: integrations_integration_version_parameters_unset_blocks
+      - name: integrations_integration_version_parameters_unset_mid_blocks
+      - name: integrations_integration_version_unset
+  - name: integrations_integration_version_graph
+    primary_resource_id: graph_example
+    # Exhaustive lifecycle test covering trigger_configs, task_configs, and error_catcher_configs.
+    exclude_basic_doc: true
+    resource_id_vars:
+      integration_name: example-int-graph
+      sa1_id: int-gr-sa1
+      sa2_id: int-gr-sa2
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
+    steps:
+      - name: integrations_integration_version_graph
+      - name: integrations_integration_version_graph_update
+      - name: integrations_integration_version_graph_unset_nested
+      - name: integrations_integration_version_graph_unset_mid
+      - name: integrations_integration_version_graph_unset_blocks
+      - name: integrations_integration_version_graph_unset_mid_blocks
+      - name: integrations_integration_version_unset_policies
+      - name: integrations_integration_version_unset
+  - name: integrations_integration_version_masked_param
+    primary_resource_id: masked_example
+    # Internal test exercising masked task parameter state preservation on create, masked-to-masked updates, and masked zero values.
+    exclude_basic_doc: true
+    resource_id_vars:
+      integration_name: example-int-masked
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
+    steps:
+      - name: integrations_integration_version_masked_param
+        # API returns redacted placeholders for masked task_configs parameters on import.
+        ignore_read_extra:
+          - task_configs.0.parameters.0.value
+          - task_configs.0.parameters.1.value
+          - task_configs.0.parameters.2.value
+          - task_configs.0.parameters.3.value
+      - name: integrations_integration_version_masked_param_update
+        ignore_read_extra:
+          - task_configs.0.parameters.0.value
+          - task_configs.0.parameters.1.value
+          - task_configs.0.parameters.2.value
+          - task_configs.0.parameters.3.value
+      - name: integrations_integration_version_masked_param_unmask
+        ignore_read_extra:
+          - task_configs.0.parameters.0.value
+          - task_configs.0.parameters.1.value
+          - task_configs.0.parameters.3.value
+      - name: integrations_integration_version_unset
+  - name: integrations_integration_version_task_order
+    primary_resource_id: task_order_example
+    # Internal test verifying non-lexicographical task_id ordering does not permadiff on read or update.
+    exclude_basic_doc: true
+    resource_id_vars:
+      integration_name: example-int-order
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
+    steps:
+      - name: integrations_integration_version_task_order
+        # Import returns task_configs in API lexicographical order since there is no prior state order.
+        exclude_import_test: true
+      - name: integrations_integration_version_task_order_update
+        exclude_import_test: true
       - name: integrations_integration_version_unset
 parameters:
   - name: location
@@ -168,3 +257,935 @@ properties:
         send_empty_value: true
         description: |
           Status of whether Cloud Logging is enabled or not for the integration version.
+  - name: triggerConfigs
+    type: Array
+    description: |
+      Trigger configurations for the integration version.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: label
+          type: String
+          description: |
+            The user created label for a particular trigger.
+        - name: description
+          type: String
+          description: |
+            User-provided description intended to give additional business context about the trigger.
+        - name: triggerType
+          type: String
+          required: true
+          description: |
+            Type of trigger. See the Application Integration API documentation for possible values
+            (for example, `API`, `CLOUD_SCHEDULER`, `CRON`, `CLOUD_PUBSUB`, `CLOUD_PUBSUB_EXTERNAL`,
+            `SFDC_CHANNEL`, `SFDC_CDC_CHANNEL`, `INTEGRATION_CONNECTOR_TRIGGER`, `PRIVATE_TRIGGER`,
+            `EVENTARC_TRIGGER`).
+        - name: triggerNumber
+          type: String
+          required: true
+          description: |
+            Required to uniquely identify a trigger within an integration.
+        - name: triggerId
+          type: String
+          description: |
+            The server-computed backend trigger ID derived from `trigger_type` and `properties`.
+          output: true
+        - name: trigger
+          type: String
+          description: |
+            Name of the trigger. This could be the name of a custom trigger or a system trigger.
+        - name: properties
+          type: KeyValuePairs
+          required: true
+          description: |
+            Configurable properties of the trigger, not to be confused with integration parameters.
+            For example, `"Trigger name"` is used to construct `trigger_id`.
+        - name: nextTasksExecutionPolicy
+          type: Enum
+          description: |
+            Dictates how next tasks will be executed.
+          enum_values:
+            - RUN_ALL_MATCH
+            - RUN_FIRST_MATCH
+        - name: errorCatcherId
+          type: String
+          description: |
+            Error catcher ID that will be invoked when an error occurs in this trigger.
+        - name: position
+          type: NestedObject
+          description: |
+            An integer coordinate for the trigger in the UI canvas.
+          properties:
+            - name: x
+              type: Integer
+              description: |
+                X coordinate.
+            - name: 'y'
+              type: Integer
+              description: |
+                Y coordinate.
+        - name: inputVariables
+          type: NestedObject
+          description: |
+            List of input variables for the API trigger. Only supported for `API` triggers.
+          properties:
+            - name: names
+              type: Array
+              description: |
+                List of variable names.
+              item_type:
+                type: String
+        - name: outputVariables
+          type: NestedObject
+          description: |
+            List of output variables for the API trigger. Only supported for `API` triggers.
+          properties:
+            - name: names
+              type: Array
+              description: |
+                List of variable names.
+              item_type:
+                type: String
+        - name: startTasks
+          type: Array
+          description: |
+            Set of tasks numbers from where the integration execution is started by this trigger.
+          item_type:
+            type: NestedObject
+            properties:
+              - name: taskId
+                type: String
+                required: true
+                description: |
+                  Task number of the next task.
+              - name: taskConfigId
+                type: String
+                description: |
+                  ID of the next task.
+              - name: displayName
+                type: String
+                description: |
+                  User-provided label that is attached to this edge in the UI.
+              - name: description
+                type: String
+                description: |
+                  Description of the next task.
+              - name: condition
+                type: String
+                description: |
+                  Standard filter expression for this task to become an eligible next task.
+        - name: alertConfig
+          type: Array
+          description: |
+            An alert threshold configuration for the integration.
+          item_type:
+            type: NestedObject
+            properties:
+              - name: displayName
+                type: String
+                description: |
+                  User-defined name for the alert. Name that will appear in product UI.
+              - name: onlyFinalAttempt
+                type: Boolean
+                description: |
+                  Only count final failed executions.
+              - name: metricType
+                type: String
+                description: |
+                  The type of metric. See the Application Integration API documentation for possible values
+                  (for example, `EVENT_ERROR_RATE`, `EVENT_WARNING_RATE`, `TASK_ERROR_RATE`,
+                  `TASK_WARNING_RATE`, `TASK_RATE`, `EVENT_RATE`, `EVENT_AVERAGE_DURATION`,
+                  `EVENT_PERCENTILE_DURATION`, `TASK_AVERAGE_DURATION`, `TASK_PERCENTILE_DURATION`).
+              - name: thresholdType
+                type: Enum
+                description: |
+                  The threshold type, whether lower (expected_min) or upper (expected_max).
+                enum_values:
+                  - EXPECTED_MIN
+                  - EXPECTED_MAX
+              - name: thresholdValue
+                type: NestedObject
+                description: |
+                  The metric value, above or below which the alert should be triggered.
+                properties:
+                  - name: absolute
+                    type: String
+                    description: |
+                      The absolute threshold value (int64 encoded as string).
+                  - name: percentage
+                    type: Integer
+                    description: |
+                      The percentage threshold value (0 to 100).
+              - name: durationThreshold
+                type: String
+                description: |
+                  Should be specified only for `*AVERAGE_DURATION` and `*PERCENTILE_DURATION` metrics.
+                  Specifies the metric duration threshold that must be exceeded for the alert to trigger,
+                  in protobuf Duration format (for example, `"60s"`).
+                default_from_api: true
+              - name: aggregationPeriod
+                type: String
+                description: |
+                  The period over which the metric value should be aggregated and evaluated.
+                  Format is `<integer><unit>`, where `<integer>` is a positive integer and `<unit>` is one of
+                  `s`, `m`, `h`, `d`, or `w` (second, minute, hour, day, week).
+                  For an `EXPECTED_MIN` threshold, this must be less than 24 hours.
+              - name: disableAlert
+                type: Boolean
+                description: |
+                  Set to false by default. When set to true, the metrics are not aggregated or pushed
+                  to Cloud Monitoring for this alert config.
+              - name: alertThreshold
+                type: Integer
+                description: |
+                  The number of contiguous aggregation periods that must violate the expected min or max
+                  threshold for the alert to be fired.
+        - name: cloudSchedulerConfig
+          type: NestedObject
+          description: |
+            Cloud Scheduler Trigger related metadata.
+          properties:
+            - name: serviceAccountEmail
+              type: String
+              required: true
+              description: |
+                Service account used by Cloud Scheduler to trigger the integration at scheduled time.
+            - name: cronTab
+              type: String
+              required: true
+              description: |
+                The cron tab of Cloud Scheduler trigger.
+            - name: location
+              type: String
+              required: true
+              description: |
+                The location where associated Cloud Scheduler job will be created.
+            - name: errorMessage
+              type: String
+              description: |
+                When the job was deleted from Cloud Scheduler UI, this error message is populated.
+              output: true
+  - name: taskConfigs
+    type: Array
+    description: |
+      Task configuration for the integration. It is optional, but the integration
+      does not do anything without `task_configs`.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: task
+          type: String
+          required: true
+          description: |
+            The name for the task.
+        - name: taskId
+          type: String
+          required: true
+          description: |
+            The identifier of this task within its parent event config, specified by the client.
+            This should be unique among all the tasks belonging to the same event config.
+        - name: displayName
+          type: String
+          description: |
+            User-provided label that is attached to this TaskConfig in the UI.
+        - name: description
+          type: String
+          description: |
+            User-provided description intended to give additional business context about the task.
+        - name: taskTemplate
+          type: String
+          description: |
+            Used to define task-template name if task is of type task-template.
+        - name: nextTasksExecutionPolicy
+          type: Enum
+          description: |
+            The policy dictating the execution of the next set of tasks for the current task.
+          enum_values:
+            - RUN_ALL_MATCH
+            - RUN_FIRST_MATCH
+        - name: taskExecutionStrategy
+          type: Enum
+          description: |
+            The policy dictating the execution strategy of this task.
+          default_from_api: true
+          enum_values:
+            - WHEN_ALL_SUCCEED
+            - WHEN_ANY_SUCCEED
+            - WHEN_ALL_TASKS_AND_CONDITIONS_SUCCEED
+        - name: externalTaskType
+          type: Enum
+          description: |
+            External task type of the task.
+          default_from_api: true
+          enum_values:
+            - NORMAL_TASK
+            - ERROR_TASK
+        - name: jsonValidationOption
+          type: Enum
+          description: |
+            If set, overrides the option configured in the Task implementation class.
+          enum_values:
+            - SKIP
+            - PRE_EXECUTION
+            - POST_EXECUTION
+            - PRE_POST_EXECUTION
+        - name: errorCatcherId
+          type: String
+          description: |
+            Error catcher ID that will be invoked when an error occurs in this task.
+        - name: position
+          type: NestedObject
+          description: |
+            An integer coordinate for the task in the UI canvas.
+          properties:
+            - name: x
+              type: Integer
+              description: |
+                X coordinate.
+            - name: 'y'
+              type: Integer
+              description: |
+                Y coordinate.
+        - name: parameters
+          type: Array
+          description: |
+            The customized parameters the user can pass to this task.
+          item_type:
+            type: NestedObject
+            properties:
+              - name: key
+                type: String
+                required: true
+                description: |
+                  Key is used to retrieve the corresponding parameter value.
+              - name: masked
+                type: Boolean
+                description: |
+                  True if this parameter should be masked in the logs. When set to true, the API
+                  returns a masked placeholder string for `value` on read.
+              - name: value
+                type: NestedObject
+                description: |
+                  The value for the parameter.
+                custom_expand: templates/terraform/custom_expand/integrations_value_type.go.tmpl
+                properties:
+                  - name: stringValue
+                    type: String
+                    description: |
+                      String value.
+                  - name: intValue
+                    type: String
+                    description: |
+                      Integer value (int64 encoded as string).
+                  - name: doubleValue
+                    type: Double
+                    description: |
+                      Double number value.
+                  - name: booleanValue
+                    type: Boolean
+                    description: |
+                      Boolean value.
+                  - name: stringArray
+                    type: NestedObject
+                    description: |
+                      String array value.
+                    properties:
+                      - name: stringValues
+                        type: Array
+                        required: true
+                        description: |
+                          List of string values.
+                        item_type:
+                          type: String
+                  - name: intArray
+                    type: NestedObject
+                    description: |
+                      Integer array value.
+                    properties:
+                      - name: intValues
+                        type: Array
+                        required: true
+                        description: |
+                          List of integer values (int64 encoded as strings).
+                        item_type:
+                          type: String
+                  - name: doubleArray
+                    type: NestedObject
+                    description: |
+                      Double number array value.
+                    properties:
+                      - name: doubleValues
+                        type: Array
+                        required: true
+                        description: |
+                          List of double values.
+                        item_type:
+                          type: Double
+                  - name: booleanArray
+                    type: NestedObject
+                    description: |
+                      Boolean array value.
+                    properties:
+                      - name: booleanValues
+                        type: Array
+                        required: true
+                        description: |
+                          List of boolean values.
+                        item_type:
+                          type: Boolean
+                  - name: jsonValue
+                    type: String
+                    description: |
+                      JSON value encoded as a string.
+                    state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+                    custom_flatten: templates/terraform/custom_flatten/integrations_normalize_json.go.tmpl
+                    validation:
+                      function: validation.StringIsJSON
+        - name: nextTasks
+          type: Array
+          description: |
+            The set of tasks that are next in line to be executed as per the execution graph
+            defined for the integration version.
+          item_type:
+            type: NestedObject
+            properties:
+              - name: taskId
+                type: String
+                required: true
+                description: |
+                  Task number of the next task.
+              - name: taskConfigId
+                type: String
+                description: |
+                  ID of the next task.
+              - name: displayName
+                type: String
+                description: |
+                  User-provided label that is attached to this edge in the UI.
+              - name: description
+                type: String
+                description: |
+                  Description of the next task.
+              - name: condition
+                type: String
+                description: |
+                  Standard filter expression for this task to become an eligible next task.
+        - name: successPolicy
+          type: NestedObject
+          description: |
+            Determines what action to take upon successful task completion.
+          properties:
+            - name: finalState
+              type: Enum
+              description: |
+                State to which the execution snapshot status should be set if the task succeeds.
+              enum_values:
+                - SUCCEEDED
+                - SUSPENDED
+        - name: conditionalFailurePolicies
+          type: NestedObject
+          description: |
+            The list of conditional failure policies that will be applied to the task in order.
+          properties:
+            - name: failurePolicies
+              type: Array
+              description: |
+                The list of failure policies that will be applied to the task in order.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: retryStrategy
+                    type: Enum
+                    description: |
+                      Defines what happens to the task upon failure.
+                    enum_values:
+                      - IGNORE
+                      - NONE
+                      - FATAL
+                      - FIXED_INTERVAL
+                      - LINEAR_BACKOFF
+                      - EXPONENTIAL_BACKOFF
+                      - RESTART_INTEGRATION_WITH_BACKOFF
+                  - name: maxRetries
+                    type: Integer
+                    description: |
+                      Required if `retry_strategy` is `FIXED_INTERVAL`, `LINEAR_BACKOFF`, or `EXPONENTIAL_BACKOFF`.
+                      Defines the number of times the task will be retried if failed.
+                  - name: intervalTime
+                    type: Time
+                    description: |
+                      Required if `retry_strategy` is `FIXED_INTERVAL`, `LINEAR_BACKOFF`, or `EXPONENTIAL_BACKOFF`.
+                      Defines the initial interval in RFC3339 timestamp format for backoff.
+                  - name: condition
+                    type: String
+                    description: |
+                      Standard filter expression evaluated before execution.
+            - name: defaultFailurePolicy
+              type: NestedObject
+              description: |
+                The default failure policy to be applied if no conditional failure policy matches.
+              properties:
+                - name: retryStrategy
+                  type: Enum
+                  description: |
+                    Defines what happens to the task upon failure.
+                  enum_values:
+                    - IGNORE
+                    - NONE
+                    - FATAL
+                    - FIXED_INTERVAL
+                    - LINEAR_BACKOFF
+                    - EXPONENTIAL_BACKOFF
+                    - RESTART_INTEGRATION_WITH_BACKOFF
+                - name: maxRetries
+                  type: Integer
+                  description: |
+                    Defines the number of times the task will be retried if failed.
+                - name: intervalTime
+                  type: Time
+                  description: |
+                    Defines the initial interval in RFC3339 timestamp format for backoff.
+                - name: condition
+                  type: String
+                  description: |
+                    Standard filter expression evaluated before execution.
+  - name: integrationParameters
+    type: Array
+    description: |
+      User-defined parameters that are expected to be passed to the integration when an event is triggered.
+      Server-managed system variables (such as `ExecutionMode`, `ErrorInfo`, `ExecutionId`, `IntegrationName`,
+      `Region`, `ProjectId`, and `X-AppInt-Credentials`) are managed automatically by the service and filtered out.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: key
+          type: String
+          required: true
+          description: |
+            Key is used to retrieve the corresponding parameter value. This should be unique for a given
+            fired event.
+        - name: dataType
+          type: String
+          required: true
+          description: |
+            Type of the parameter. See the Application Integration API documentation for possible values
+            (for example, `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`,
+            `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`, `PROTO_VALUE`, `PROTO_ARRAY`,
+            `NON_SERIALIZABLE_OBJECT`, `PROTO_ENUM`, `PROTO_ENUM_ARRAY`, `BYTES`, `BYTES_ARRAY`).
+        - name: defaultValue
+          type: NestedObject
+          description: |
+            Default values for the defined keys. Each value can be a string, integer, double, boolean,
+            array of primitives, or JSON value.
+          custom_expand: templates/terraform/custom_expand/integrations_value_type.go.tmpl
+          properties:
+            - name: stringValue
+              type: String
+              description: |
+                String value.
+            - name: intValue
+              type: String
+              description: |
+                Integer value (int64 encoded as string).
+            - name: doubleValue
+              type: Double
+              description: |
+                Double number value.
+            - name: booleanValue
+              type: Boolean
+              description: |
+                Boolean value.
+            - name: stringArray
+              type: NestedObject
+              description: |
+                String array value.
+              properties:
+                - name: stringValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of string values.
+                  item_type:
+                    type: String
+            - name: intArray
+              type: NestedObject
+              description: |
+                Integer array value.
+              properties:
+                - name: intValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of integer values (int64 encoded as strings).
+                  item_type:
+                    type: String
+            - name: doubleArray
+              type: NestedObject
+              description: |
+                Double number array value.
+              properties:
+                - name: doubleValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of double values.
+                  item_type:
+                    type: Double
+            - name: booleanArray
+              type: NestedObject
+              description: |
+                Boolean array value.
+              properties:
+                - name: booleanValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of boolean values.
+                  item_type:
+                    type: Boolean
+            - name: jsonValue
+              type: String
+              description: |
+                JSON value encoded as a string.
+              state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+              custom_flatten: templates/terraform/custom_flatten/integrations_normalize_json.go.tmpl
+              validation:
+                function: validation.StringIsJSON
+        - name: displayName
+          type: String
+          description: |
+            The server-computed display name (derived from `key`) used in the UI.
+          output: true
+        - name: isTransient
+          type: Boolean
+          description: |
+            Specifies whether this parameter is transient (only exists during execution).
+        - name: inputOutputType
+          type: Enum
+          description: |
+            Specifies the input/output type for the parameter.
+          enum_values:
+            - IN
+            - OUT
+            - IN_OUT
+        - name: producer
+          type: String
+          description: |
+            The identifier of the node (TaskConfig/TriggerConfig) in the integration that produces this variable.
+        - name: searchable
+          type: Boolean
+          description: |
+            Indicates whether this variable can be used as a search filter in execution logs.
+        - name: jsonSchema
+          type: String
+          description: |
+            This field is used to provide a JSON schema for `JSON_VALUE` parameters.
+          state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+          custom_flatten: templates/terraform/custom_flatten/integrations_normalize_json.go.tmpl
+          validation:
+            function: validation.StringIsJSON
+        - name: containsLargeData
+          type: Boolean
+          description: |
+            Indicates whether this variable contains large data and needs to be uploaded to Cloud Storage.
+        - name: masked
+          type: Boolean
+          description: |
+            True if this parameter should be masked in the logs.
+        - name: description
+          type: String
+          description: |
+            Description of the integration parameter.
+  - name: errorCatcherConfigs
+    type: Array
+    description: |
+      Error Catch Task configuration for the integration.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: description
+          type: String
+          description: |
+            User-provided description intended to give additional business context about the error catcher.
+        - name: errorCatcherId
+          type: String
+          required: true
+          description: |
+            An error catcher ID is string representation for the error catcher config.
+        - name: errorCatcherNumber
+          type: String
+          required: true
+          description: |
+            A number to uniquely identify each error catcher config within the integration on UI.
+        - name: label
+          type: String
+          description: |
+            The user created label for a particular error catcher.
+        - name: position
+          type: NestedObject
+          description: |
+            An integer coordinate for the error catcher in the UI canvas.
+          properties:
+            - name: x
+              type: Integer
+              description: |
+                X coordinate.
+            - name: 'y'
+              type: Integer
+              description: |
+                Y coordinate.
+        - name: startErrorTasks
+          type: Array
+          required: true
+          description: |
+            The set of start tasks that are to be executed for the error catch flow.
+          item_type:
+            type: NestedObject
+            properties:
+              - name: taskId
+                type: String
+                required: true
+                description: |
+                  Task number of the next task.
+              - name: taskConfigId
+                type: String
+                description: |
+                  ID of the next task.
+              - name: displayName
+                type: String
+                description: |
+                  User-provided label that is attached to this edge in the UI.
+              - name: description
+                type: String
+                description: |
+                  Description of the next task.
+              - name: condition
+                type: String
+                description: |
+                  Standard filter expression for this task to become an eligible next task.
+  - name: integrationConfigParameters
+    type: Array
+    description: |
+      Config parameters that are expected to be passed to the integration when an integration is published.
+      Config parameter keys must start with `` `CONFIG_ `` and end with `` ` ``.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: parameter
+          type: NestedObject
+          required: true
+          description: |
+            Metadata for the given config parameter.
+          properties:
+            - name: key
+              type: String
+              required: true
+              description: |
+                Key is used to retrieve the corresponding config parameter value. Must start with
+                `` `CONFIG_ `` and end with `` ` ``.
+            - name: dataType
+              type: String
+              required: true
+              description: |
+                Type of the config parameter. See the Application Integration API documentation for possible values.
+            - name: defaultValue
+              type: NestedObject
+              description: |
+                Default value for the config parameter.
+              custom_expand: templates/terraform/custom_expand/integrations_value_type.go.tmpl
+              properties:
+                - name: stringValue
+                  type: String
+                  description: |
+                    String value.
+                - name: intValue
+                  type: String
+                  description: |
+                    Integer value (int64 encoded as string).
+                - name: doubleValue
+                  type: Double
+                  description: |
+                    Double number value.
+                - name: booleanValue
+                  type: Boolean
+                  description: |
+                    Boolean value.
+                - name: stringArray
+                  type: NestedObject
+                  description: |
+                    String array value.
+                  properties:
+                    - name: stringValues
+                      type: Array
+                      required: true
+                      description: |
+                        List of string values.
+                      item_type:
+                        type: String
+                - name: intArray
+                  type: NestedObject
+                  description: |
+                    Integer array value.
+                  properties:
+                    - name: intValues
+                      type: Array
+                      required: true
+                      description: |
+                        List of integer values (int64 encoded as strings).
+                      item_type:
+                        type: String
+                - name: doubleArray
+                  type: NestedObject
+                  description: |
+                    Double number array value.
+                  properties:
+                    - name: doubleValues
+                      type: Array
+                      required: true
+                      description: |
+                        List of double values.
+                      item_type:
+                        type: Double
+                - name: booleanArray
+                  type: NestedObject
+                  description: |
+                    Boolean array value.
+                  properties:
+                    - name: booleanValues
+                      type: Array
+                      required: true
+                      description: |
+                        List of boolean values.
+                      item_type:
+                        type: Boolean
+                - name: jsonValue
+                  type: String
+                  description: |
+                    JSON value encoded as a string.
+                  state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+                  custom_flatten: templates/terraform/custom_flatten/integrations_normalize_json.go.tmpl
+                  validation:
+                    function: validation.StringIsJSON
+            - name: displayName
+              type: String
+              description: |
+                The server-computed display name (derived from `key`) used in the UI.
+              output: true
+            - name: isTransient
+              type: Boolean
+              description: |
+                Specifies whether this parameter is transient (only exists during execution).
+            - name: inputOutputType
+              type: Enum
+              description: |
+                Specifies the input/output type for the parameter.
+              enum_values:
+                - IN
+                - OUT
+                - IN_OUT
+            - name: producer
+              type: String
+              description: |
+                The identifier of the node (TaskConfig/TriggerConfig) in the integration that produces this variable.
+            - name: searchable
+              type: Boolean
+              description: |
+                Indicates whether this variable can be used as a search filter in execution logs.
+            - name: jsonSchema
+              type: String
+              description: |
+                This field is used to provide a JSON schema for `JSON_VALUE` parameters.
+              state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+              custom_flatten: templates/terraform/custom_flatten/integrations_normalize_json.go.tmpl
+              validation:
+                function: validation.StringIsJSON
+            - name: containsLargeData
+              type: Boolean
+              description: |
+                Indicates whether this variable contains large data and needs to be uploaded to Cloud Storage.
+            - name: masked
+              type: Boolean
+              description: |
+                True if this parameter should be masked in the logs.
+            - name: description
+              type: String
+              description: |
+                Description of the config parameter.
+        - name: value
+          type: NestedObject
+          description: |
+            Value for the config parameter passed to the integration.
+          custom_expand: templates/terraform/custom_expand/integrations_value_type.go.tmpl
+          properties:
+            - name: stringValue
+              type: String
+              description: |
+                String value.
+            - name: intValue
+              type: String
+              description: |
+                Integer value (int64 encoded as string).
+            - name: doubleValue
+              type: Double
+              description: |
+                Double number value.
+            - name: booleanValue
+              type: Boolean
+              description: |
+                Boolean value.
+            - name: stringArray
+              type: NestedObject
+              description: |
+                String array value.
+              properties:
+                - name: stringValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of string values.
+                  item_type:
+                    type: String
+            - name: intArray
+              type: NestedObject
+              description: |
+                Integer array value.
+              properties:
+                - name: intValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of integer values (int64 encoded as strings).
+                  item_type:
+                    type: String
+            - name: doubleArray
+              type: NestedObject
+              description: |
+                Double number array value.
+              properties:
+                - name: doubleValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of double values.
+                  item_type:
+                    type: Double
+            - name: booleanArray
+              type: NestedObject
+              description: |
+                Boolean array value.
+              properties:
+                - name: booleanValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of boolean values.
+                  item_type:
+                    type: Boolean
+            - name: jsonValue
+              type: String
+              description: |
+                JSON value encoded as a string.
+              state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+              custom_flatten: templates/terraform/custom_flatten/integrations_normalize_json.go.tmpl
+              validation:
+                function: validation.StringIsJSON
