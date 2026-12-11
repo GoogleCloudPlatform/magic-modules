@@ -153,7 +153,7 @@ properties:
     api_name: id
     type: String
     description: |
-      The user-specified ID of the DeployedModel. The ID must contain 1 to 10
+      The user-specified ID of the DeployedModel. The ID must contain only
       numeric characters and must be unique among the models deployed to the Endpoint.
     required: true
     validation:
