@@ -47,6 +47,16 @@ samples:
           chronicle_id: 'CHRONICLE_ID'
         ignore_read_extra:
           - 'deletion_protection'
+  - name: chronicle_environment_allowed_for_all_users
+    primary_resource_id: sample
+    steps:
+      - name: "chronicle_environment_allowed_for_all_users"
+        resource_id_vars:
+          display_name: 'my-environment-all-users'
+        test_env_vars:
+          chronicle_id: 'CHRONICLE_ID'
+        ignore_read_extra:
+          - 'deletion_protection'
 virtual_fields:
   - name: 'deletion_protection'
     type: Boolean
@@ -163,3 +173,12 @@ properties:
       The weight of the environment, enabling customers to control distribution
       of resources between the separate environments in a single instance of
       Chronicle SOAR.
+  - name: environmentAllowedForAllUsers
+    type: Boolean
+    immutable: true
+    # The Chronicle API omits environmentAllowedForAllUsers from responses
+    # because it is only evaluated on environment creation.
+    ignore_read: true
+    description: |-
+      If set to true, automatically assigns the new environment to all
+      existing users and API keys.
