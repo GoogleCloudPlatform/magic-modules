@@ -278,7 +278,7 @@ func testAccCheckLoggingOrganizationSink(sink *logging.LogSink, n string) resour
 
 		interceptChildren := false
 		if attributes["intercept_children"] != "" {
-			includeChildren, err = strconv.ParseBool(attributes["intercept_children"])
+			interceptChildren, err = strconv.ParseBool(attributes["intercept_children"])
 			if err != nil {
 				return err
 			}
@@ -312,6 +312,14 @@ func TestAccLoggingOrganizationSink_updateInterceptChildren(t *testing.T) {
 			},
 			{
 				Config: testAccLoggingOrganizationSink_intercept_updated(sinkName, orgId, false),
+			},
+			{
+				ResourceName:      "google_logging_organization_sink.intercept_update",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccLoggingOrganizationSink_intercept_updated(sinkName, orgId, true),
 			},
 			{
 				ResourceName:      "google_logging_organization_sink.intercept_update",
