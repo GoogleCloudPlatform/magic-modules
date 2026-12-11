@@ -1,0 +1,92 @@
+name: generate-downstream
+description: Clones and generates an allowlisted downstream repository into RUNNER_TEMP
+
+inputs:
+  repo:
+    description: 'Downstream repository name'
+    required: true
+
+outputs:
+  output_path:
+    description: 'Absolute path where the downstream repository was generated'
+    value: ${{ steps.generate.outputs.output_path }}
+  mod_hash:
+    description: 'SHA-256 hash of generated go.mod and go.sum when both exist'
+    value: ${{ steps.generate.outputs.mod_hash }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Generate downstream repository
+      id: generate
+      shell: bash
+      env:
+        BASE_BRANCH: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_ref || github.event.pull_request.base.ref || github.ref_name }}
+        INPUTS_REPO: ${{ inputs.repo }}
+      run: |
+        set -euo pipefail
+
+        case "${INPUTS_REPO}" in
+          terraform-provider-google)
+            UPSTREAM_OWNER="hashicorp"
+            export VERSION="ga"
+            ;;
+          terraform-provider-google-beta)
+            UPSTREAM_OWNER="hashicorp"
+            export VERSION="beta"
+            ;;
+          terraform-google-conversion)
+            UPSTREAM_OWNER="GoogleCloudPlatform"
+            ;;
+          docs-examples)
+            UPSTREAM_OWNER="terraform-google-modules"
+            ;;
+          *)
+            echo "Unsupported repo: ${INPUTS_REPO}" >&2
+            exit 1
+            ;;
+        esac
+
+        BASE_BRANCH="${BASE_BRANCH#refs/heads/}"
+        if [[ "$BASE_BRANCH" != "main" && ! "$BASE_BRANCH" =~ ^FEATURE-BRANCH-[0-9A-Za-z._-]+$ ]]; then
+          echo "Unsupported BASE_BRANCH: ${BASE_BRANCH}" >&2
+          exit 1
+        fi
+
+        if [ "${INPUTS_REPO}" = "docs-examples" ] && [ "$BASE_BRANCH" = "main" ]; then
+          BASE_BRANCH="master"
+        fi
+
+        # Set GOPATH to a directory the runner user has access to (required by scripts/doctor).
+        # Go still honors caller-provided GOMODCACHE/GOCACHE overrides when set in step env.
+        export GOPATH="${HOME}/go"
+        export OUTPUT_PATH="${RUNNER_TEMP:?RUNNER_TEMP must be set}/downstream/${INPUTS_REPO}"
+
+        rm -rf -- "$OUTPUT_PATH"
+        mkdir -p -- "$(dirname -- "$OUTPUT_PATH")"
+        git clone --depth 1 --branch "$BASE_BRANCH" -- "https://github.com/${UPSTREAM_OWNER}/${INPUTS_REPO}" "$OUTPUT_PATH"
+
+        case "${INPUTS_REPO}" in
+          terraform-provider-google|terraform-provider-google-beta)
+            make provider
+            ;;
+          terraform-google-conversion)
+            make clean-tgc
+            make tgc
+            ;;
+          docs-examples)
+            make tf-oics
+            ;;
+        esac
+
+        rm -rf -- "${OUTPUT_PATH}/.git"
+
+        mod_hash=""
+        if [ -f "${OUTPUT_PATH}/go.mod" ] && [ -f "${OUTPUT_PATH}/go.sum" ]; then
+          mod_hash="$(sha256sum -- "${OUTPUT_PATH}/go.mod" "${OUTPUT_PATH}/go.sum" | awk '{print $1}' | sha256sum | awk '{print $1}')"
+        fi
+
+        {
+          echo "output_path=${OUTPUT_PATH}"
+          echo "mod_hash=${mod_hash}"
+        } >> "$GITHUB_OUTPUT"
