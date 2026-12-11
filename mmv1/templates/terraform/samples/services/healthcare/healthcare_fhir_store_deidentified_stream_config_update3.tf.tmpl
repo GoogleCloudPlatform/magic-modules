@@ -8,18 +8,10 @@ resource "google_healthcare_fhir_store" "{{$.PrimaryResourceId}}" {
     deidentified_store_destination {
       store = google_healthcare_fhir_store.secondary_destination.id
       config {
-        dicom {
-          keep_list {
-            tags = ["PatientID"]
-          }
-        }
         fhir {
           field_metadata_list {
             action = "DO_NOT_TRANSFORM"
           }
-        }
-        image {
-          text_redaction_mode = "REDACT_NO_TEXT"
         }
       }
     }

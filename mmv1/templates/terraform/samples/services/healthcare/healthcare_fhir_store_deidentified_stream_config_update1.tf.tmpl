@@ -8,22 +8,11 @@ resource "google_healthcare_fhir_store" "{{$.PrimaryResourceId}}" {
     deidentified_store_destination {
       store = google_healthcare_fhir_store.secondary_destination.id
       config {
-        dicom {
-          skip_id_redaction = false
-          filter_profile    = "ATTRIBUTE_CONFIDENTIALITY_BASIC_PROFILE"
-        }
         fhir {
           default_keep_extensions = false
           field_metadata_list {
             paths  = ["Patient.address", "Patient.telecom"]
             action = "INSPECT_AND_TRANSFORM"
-          }
-        }
-        image {
-          text_redaction_mode = "REDACT_SENSITIVE_TEXT"
-          custom_regexes {
-            pattern       = "bar([a-z]+)(\\d+)"
-            group_indexes = [1, 2]
           }
         }
       }

@@ -7,13 +7,6 @@ resource "google_healthcare_fhir_store" "{{$.PrimaryResourceId}}" {
     resource_types = ["Observation"]
     deidentified_store_destination {
       store = google_healthcare_fhir_store.secondary_destination.id
-      config {
-        dicom {
-          remove_list {
-            tags = []
-          }
-        }
-      }
     }
   }
 }

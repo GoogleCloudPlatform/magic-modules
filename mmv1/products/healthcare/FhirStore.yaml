@@ -84,13 +84,6 @@ samples:
       - name: healthcare_fhir_store_deidentified_stream_config_update5
       - name: healthcare_fhir_store_deidentified_stream_config_update6
       - name: healthcare_fhir_store_deidentified_stream_config_update7
-      - name: healthcare_fhir_store_deidentified_stream_config_update8
-      - name: healthcare_fhir_store_deidentified_stream_config_update9
-      - name: healthcare_fhir_store_deidentified_stream_config_update10
-      - name: healthcare_fhir_store_deidentified_stream_config_update11
-      - name: healthcare_fhir_store_deidentified_stream_config_update12
-      - name: healthcare_fhir_store_deidentified_stream_config_update13
-      - name: healthcare_fhir_store_deidentified_stream_config_update14
   - name: healthcare_fhir_store_notification_config
     primary_resource_id: default
     exclude_basic_doc: true
@@ -371,9 +364,10 @@ properties:
       A list of streaming configs that configure the destinations of streaming export for every resource mutation in
       this FHIR store. Each store is allowed to have up to 10 streaming configs. After a new config is added, the next
       resource mutation is streamed to the new location in addition to the existing ones. When a location is removed
-      from the list, the server stops streaming to that location. Before adding a new config, you must add the required
-      bigquery.dataEditor role to your project's Cloud Healthcare Service Agent service account. Some lag (typically on
-      the order of dozens of seconds) is expected before the results show up in the streaming destination.
+      from the list, the server stops streaming to that location. Before adding a new BigQuery streaming config, you
+      must add the required bigquery.dataEditor role to your project's Cloud Healthcare Service Agent service account.
+      Some lag (typically on the order of dozens of seconds) is expected before the results show up in the streaming
+      destination.
     item_type:
       type: NestedObject
       properties:
@@ -450,7 +444,7 @@ properties:
         - name: deidentifiedStoreDestination
           type: NestedObject
           description: |
-            The destination FHIR store for de-identified resources.
+            The destination FHIR store for de-identified resources. Not supported for R5 stores.
             After this field is added, all subsequent creates, updates, and patches to the source store will be
             de-identified using the provided configuration and applied to the destination store. Resources deleted
             from the source store will be deleted from the destination store. Importing resources to the source store
@@ -472,63 +466,6 @@ properties:
               description: |
                 The configuration to use when de-identifying resources that are added to this store.
               properties:
-                - name: dicom
-                  type: NestedObject
-                  description: |
-                    Configures de-id of application/DICOM content.
-                  allow_empty_object: true
-                  send_empty_value: true
-                  properties:
-                    - name: skipIdRedaction
-                      type: Boolean
-                      description: |
-                        If true, skip replacing StudyInstanceUID, SeriesInstanceUID, SOPInstanceUID, and
-                        MediaStorageSOPInstanceUID and leave them untouched.
-                      send_empty_value: true
-                    - name: filterProfile
-                      type: Enum
-                      description: |
-                        Tag filtering profile that determines which tags to keep or remove.
-                        Mutually exclusive with `keep_list` and `remove_list`.
-                      enum_values:
-                        - MINIMAL_KEEP_LIST_PROFILE
-                        - ATTRIBUTE_CONFIDENTIALITY_BASIC_PROFILE
-                        - KEEP_ALL_PROFILE
-                        - DEIDENTIFY_TAG_CONTENTS
-                    - name: keepList
-                      type: NestedObject
-                      description: |
-                        List of tags to keep. Remove all other tags.
-                        Mutually exclusive with `remove_list` and `filter_profile`.
-                      allow_empty_object: true
-                      send_empty_value: true
-                      properties:
-                        - name: tags
-                          type: Array
-                          description: |
-                            Tags to be filtered. Tags must be DICOM Data Elements, File Meta Elements, or Directory
-                            Structuring Elements. They may be provided by "Keyword" or "Tag", for example "PatientID"
-                            or "00100010".
-                          send_empty_value: true
-                          item_type:
-                            type: String
-                    - name: removeList
-                      type: NestedObject
-                      description: |
-                        List of tags to remove. Keep all other tags.
-                        Mutually exclusive with `keep_list` and `filter_profile`.
-                      allow_empty_object: true
-                      send_empty_value: true
-                      properties:
-                        - name: tags
-                          type: Array
-                          description: |
-                            Tags to be filtered. Tags must be DICOM Data Elements, File Meta Elements, or Directory
-                            Structuring Elements. They may be provided by "Keyword" or "Tag", for example "PatientID"
-                            or "00100010".
-                          send_empty_value: true
-                          item_type:
-                            type: String
                 - name: fhir
                   type: NestedObject
                   description: |
@@ -567,37 +504,6 @@ properties:
                               - TRANSFORM
                               - INSPECT_AND_TRANSFORM
                               - DO_NOT_TRANSFORM
-                - name: image
-                  type: NestedObject
-                  description: |
-                    Configures de-identification of image pixels wherever they are found in the source dataset.
-                  properties:
-                    - name: textRedactionMode
-                      type: Enum
-                      description: |
-                        Determines how to redact text from image.
-                      enum_values:
-                        - REDACT_ALL_TEXT
-                        - REDACT_SENSITIVE_TEXT
-                        - REDACT_NO_TEXT
-                    - name: customRegexes
-                      type: Array
-                      description: |
-                        Custom regex patterns to redact from the image.
-                      item_type:
-                        type: NestedObject
-                        properties:
-                          - name: pattern
-                            type: String
-                            description: |
-                              The regular expression pattern to match.
-                            required: true
-                          - name: groupIndexes
-                            type: Array
-                            description: |
-                              The capturing group indexes to redact.
-                            item_type:
-                              type: Integer
   - name: defaultSearchHandlingStrict
     type: Boolean
     description: |
