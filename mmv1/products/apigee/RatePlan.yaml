@@ -1,0 +1,284 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: RatePlan
+description: |
+  A rate plan associated with an API product in an Apigee organization.
+  Using rate plans, API product owners can monetize their API products by
+  configuring billing frequency, setup fees, fixed recurring fees,
+  consumption-based charges, and revenue sharing with developer partners.
+references:
+  guides:
+    Managing rate plans for API products: https://cloud.google.com/apigee/docs/api-platform/monetization/manage-rate-plans
+  api: https://cloud.google.com/apigee/docs/reference/apis/apigee/rest/v1/organizations.apiproducts.rateplans
+docs:
+  note: |
+    Rate plans require the Monetization add-on to be enabled for the Apigee organization
+    (configured via `google_apigee_addons_config` with `monetization_config { enabled = true }`).
+    An API product can have multiple rate plans associated with it, but only one rate plan
+    can be active at any point in time.
+base_url: organizations/{{org_id}}/apiproducts/{{apiproduct}}/rateplans
+self_link: organizations/{{org_id}}/apiproducts/{{apiproduct}}/rateplans/{{name}}
+update_verb: PUT
+update_mask: false
+import_format:
+  - organizations/{{org_id}}/apiproducts/{{apiproduct}}/rateplans/{{name}}
+  - '{{org_id}}/{{apiproduct}}/{{name}}'
+# Child resource cleaned up when its parent Apigee API product/organization is deleted.
+exclude_sweeper: true
+error_retry_predicates:
+  - 'transport_tpg.IsApigeeRetryableError'
+samples:
+  - name: apigee_rate_plan_basic
+    primary_resource_id: apigee_rate_plan
+    # Apigee allows only one org per project, so CI tests need a dedicated google_project
+    # (covered by apigee_rate_plan_basic_test).
+    exclude_test: true
+    steps:
+      - name: apigee_rate_plan_basic
+        resource_id_vars:
+          instance_name: my-instance
+          product_name: my-product
+  - name: apigee_rate_plan_basic_test
+    primary_resource_id: apigee_rate_plan
+    # Provisions an isolated google_project, Apigee org with Monetization enabled, and API product;
+    # docs use apigee_rate_plan_basic.
+    exclude_basic_doc: true
+    external_providers: [time]
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    resource_id_vars:
+      product_name: my-product
+    steps:
+      - name: apigee_rate_plan_minimal_test
+        vars:
+          display_name: Initial Rate Plan
+      - name: apigee_rate_plan_full_test
+      - name: apigee_rate_plan_update_test
+      - name: apigee_rate_plan_unset_children_a_test
+      - name: apigee_rate_plan_unset_children_b_test
+      - name: apigee_rate_plan_minimal_test
+        vars:
+          display_name: Minimal Rate Plan
+parameters:
+  - name: org_id
+    type: String
+    description: |
+      The Apigee organization ID associated with the API product, without the `organizations/` prefix.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      Name of the rate plan.
+    output: true
+  - name: apiproduct
+    type: String
+    description: |
+      Name of the API product that the rate plan is associated with.
+    required: true
+    immutable: true
+  - name: displayName
+    type: String
+    description: |
+      Display name of the rate plan.
+    required: true
+  - name: description
+    type: String
+    description: |
+      Description of the rate plan.
+  - name: billingPeriod
+    type: Enum
+    description: |
+      Frequency at which the customer will be billed.
+      Required when `state` is `PUBLISHED`.
+      Note: `WEEKLY` is not currently supported by Apigee at runtime.
+    enum_values:
+      - WEEKLY
+      - MONTHLY
+  - name: currencyCode
+    type: String
+    description: |
+      Currency to be used for billing. Consists of a three-letter code as defined
+      by the ISO 4217 standard. Required when `state` is `PUBLISHED`.
+  - name: setupFee
+    type: NestedObject
+    description: |
+      Initial, one-time fee paid when purchasing the API product.
+    properties:
+      - name: currencyCode
+        type: String
+        description: |
+          The three-letter currency code defined in ISO 4217.
+          Must match the top-level `currency_code` when set.
+        required: true
+      - name: units
+        type: String
+        description: |
+          The whole units of the amount. For example if `currency_code` is `"USD"`,
+          then 1 unit is one US dollar.
+      - name: nanos
+        type: Integer
+        description: |
+          Number of nano (10^-9) units of the amount.
+          The value must be between -999,999,999 and +999,999,999 inclusive.
+          If `units` is positive, `nanos` must be positive or zero.
+          If `units` is zero, `nanos` can be positive, zero, or negative.
+          If `units` is negative, `nanos` must be negative or zero.
+          For example $-1.75 is represented as `units`="-1" and `nanos`=-750,000,000.
+  - name: fixedRecurringFee
+    type: NestedObject
+    description: |
+      Fixed amount that is charged at a defined interval and billed in advance
+      of use of the API product. The fee will be prorated for the first billing period.
+    properties:
+      - name: currencyCode
+        type: String
+        description: |
+          The three-letter currency code defined in ISO 4217.
+          Must match the top-level `currency_code` when set.
+        required: true
+      - name: units
+        type: String
+        description: |
+          The whole units of the amount. For example if `currency_code` is `"USD"`,
+          then 1 unit is one US dollar.
+      - name: nanos
+        type: Integer
+        description: |
+          Number of nano (10^-9) units of the amount.
+          The value must be between -999,999,999 and +999,999,999 inclusive.
+          If `units` is positive, `nanos` must be positive or zero.
+          If `units` is zero, `nanos` can be positive, zero, or negative.
+          If `units` is negative, `nanos` must be negative or zero.
+          For example $-1.75 is represented as `units`="-1" and `nanos`=-750,000,000.
+  - name: fixedFeeFrequency
+    type: Integer
+    description: |
+      Frequency at which the fixed fee is charged.
+  - name: consumptionPricingType
+    type: Enum
+    description: |
+      Pricing model used for consumption-based charges.
+      Note: `TIERED` and `STAIRSTEP` are not currently supported by Apigee at runtime.
+    enum_values:
+      - FIXED_PER_UNIT
+      - BANDED
+      - TIERED
+      - STAIRSTEP
+  - name: consumptionPricingRates
+    type: Array
+    description: |
+      API call volume ranges and the fees charged when the total number of API
+      calls is within a given range. The method used to calculate the final fee
+      depends on the selected pricing model.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: start
+          type: String
+          description: |
+            Starting value of the range. Omit for the initial range of values.
+        - name: end
+          type: String
+          description: |
+            Ending value of the range. Omit for the last range of values.
+        - name: fee
+          type: NestedObject
+          description: |
+            Fee to charge when total number of API calls falls within this range.
+          required: true
+          properties:
+            - name: currencyCode
+              type: String
+              description: |
+                The three-letter currency code defined in ISO 4217.
+                Must match the top-level `currency_code` when set.
+              required: true
+            - name: units
+              type: String
+              description: |
+                The whole units of the amount. For example if `currency_code` is `"USD"`,
+                then 1 unit is one US dollar.
+            - name: nanos
+              type: Integer
+              description: |
+                Number of nano (10^-9) units of the amount.
+                The value must be between -999,999,999 and +999,999,999 inclusive.
+                If `units` is positive, `nanos` must be positive or zero.
+                If `units` is zero, `nanos` can be positive, zero, or negative.
+                If `units` is negative, `nanos` must be negative or zero.
+                For example $-1.75 is represented as `units`="-1" and `nanos`=-750,000,000.
+  - name: revenueShareType
+    type: Enum
+    description: |
+      Method used to calculate the revenue that is shared with developers.
+      Note: `VOLUME_BANDED` is not currently supported by Apigee at runtime.
+    enum_values:
+      - FIXED
+      - VOLUME_BANDED
+  - name: revenueShareRates
+    type: Array
+    description: |
+      Details of the revenue sharing model.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: start
+          type: String
+          description: |
+            Starting value of the range. Omit for the initial range of values.
+        - name: end
+          type: String
+          description: |
+            Ending value of the range. Omit for the last range of values.
+        - name: sharePercentage
+          type: Double
+          description: |
+            Percentage of the revenue to be shared with the developer.
+            For example, to share 21 percent of the total revenue with the developer,
+            set this value to 21. Specify a decimal number with a maximum of two digits
+            following the decimal point.
+          required: true
+  - name: state
+    type: Enum
+    description: |
+      Current state of the rate plan (`DRAFT` or `PUBLISHED`).
+    required: true
+    enum_values:
+      - DRAFT
+      - PUBLISHED
+  - name: startTime
+    type: String
+    description: |
+      Time when the rate plan becomes active in milliseconds since epoch.
+      Required when `state` is `PUBLISHED`.
+  - name: endTime
+    type: String
+    description: |
+      Time when the rate plan will expire in milliseconds since epoch.
+      Omit to indicate that the rate plan should never expire.
+  - name: createdAt
+    type: String
+    description: |
+      Time that the rate plan was created in milliseconds since epoch.
+    output: true
+  - name: lastModifiedAt
+    type: String
+    description: |
+      Time the rate plan was last modified in milliseconds since epoch.
+    output: true

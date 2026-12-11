@@ -1,0 +1,78 @@
+data "google_client_config" "current" {}
+
+resource "google_apigee_organization" "apigee_org" {
+  analytics_region    = "us-central1"
+  project_id          = data.google_client_config.current.project
+  billing_type        = "EVALUATION"
+  disable_vpc_peering = true
+}
+
+resource "google_apigee_instance" "apigee_instance" {
+  name     = "{{index $.ResourceIdVars "instance_name"}}"
+  location = "us-central1"
+  org_id   = google_apigee_organization.apigee_org.id
+}
+
+resource "google_apigee_addons_config" "apigee_org_addons" {
+  org = google_apigee_organization.apigee_org.name
+
+  addons_config {
+    monetization_config {
+      enabled = true
+    }
+  }
+
+  depends_on = [
+    google_apigee_instance.apigee_instance,
+  ]
+}
+
+resource "google_apigee_api_product" "api_product" {
+  org_id        = google_apigee_organization.apigee_org.id
+  name          = "{{index $.ResourceIdVars "product_name"}}"
+  display_name  = "My Basic API Product"
+  approval_type = "auto"
+
+  depends_on = [
+    google_apigee_instance.apigee_instance,
+  ]
+}
+
+resource "google_apigee_rate_plan" "{{$.PrimaryResourceId}}" {
+  org_id         = google_apigee_organization.apigee_org.name
+  apiproduct     = google_apigee_api_product.api_product.name
+  display_name   = "My Rate Plan"
+  description    = "Monthly rate plan for API product"
+  billing_period = "MONTHLY"
+  currency_code  = "USD"
+  state          = "DRAFT"
+
+  setup_fee {
+    currency_code = "USD"
+    units         = "10"
+  }
+
+  fixed_recurring_fee {
+    currency_code = "USD"
+    units         = "25"
+  }
+
+  fixed_fee_frequency = 1
+
+  consumption_pricing_type = "FIXED_PER_UNIT"
+  consumption_pricing_rates {
+    fee {
+      currency_code = "USD"
+      nanos         = 500000000
+    }
+  }
+
+  revenue_share_type = "FIXED"
+  revenue_share_rates {
+    share_percentage = 2.5
+  }
+
+  depends_on = [
+    google_apigee_addons_config.apigee_org_addons,
+  ]
+}
