@@ -38,8 +38,12 @@ timeouts:
   delete_minutes: 20
 mutex: projects/{{project}}/locations/{{location}}/notes/{{note_id}}
 custom_code:
+  constants: templates/terraform/constants/containeranalysis_regional_note.go.tmpl
   encoder: templates/terraform/encoders/containeranalysis_regional_note_attestation_field_name.go.tmpl
   decoder: templates/terraform/decoders/containeranalysis_regional_note_attestation_field_name.go.tmpl
+  pre_update: templates/terraform/pre_update/containeranalysis_regional_note_attestation_field_name.go.tmpl
+custom_diff:
+  - containerAnalysisRegionalNoteKindCustomizeDiff
 samples:
   - name: container_analysis_regional_note_basic
     primary_resource_id: note
@@ -64,6 +68,7 @@ samples:
           related_note_names: '[google_container_analysis_regional_note.related.name]'
           related_url: https://example.com/initial
           related_url_label: initial-label
+          human_readable_name: Attestor Note
       - name: container_analysis_regional_note_update
         vars:
           short_description: updated short description
@@ -72,6 +77,7 @@ samples:
           related_note_names: '[google_container_analysis_regional_note.related_2.name]'
           related_url: https://example.com/updated
           related_url_label: updated-label
+          human_readable_name: Updated Attestor Note
       - name: container_analysis_regional_note_update
         vars:
           short_description: null
@@ -80,6 +86,7 @@ samples:
           related_note_names: null
           related_url: https://example.com/updated
           related_url_label: null
+          human_readable_name: Updated Attestor Note
       - name: container_analysis_regional_note_update_unset
   - name: container_analysis_regional_note_build
     primary_resource_id: note
@@ -96,68 +103,59 @@ samples:
         vars:
           format: spdx
           version: '2.3'
-  - name: container_analysis_regional_note_sbom_reference_omit_version
+  - name: container_analysis_regional_note_sbom_reference_update
     primary_resource_id: note
-    # Omission coverage for optional immutable sbom_reference.version.
+    # Multi-step in-place update and unset coverage for sbom_reference.
     exclude_basic_doc: true
     resource_id_vars:
-      note_id: regional-sbom-nv
+      note_id: regional-sbom-upd
     steps:
       - name: container_analysis_regional_note_sbom_reference
         vars:
           format: spdx
+          version: '2.3'
+      - name: container_analysis_regional_note_sbom_reference
+        vars:
+          format: cyclonedx
+          version: '1.5'
+      - name: container_analysis_regional_note_sbom_reference
+        vars:
+          format: cyclonedx
           version: null
-  - name: container_analysis_regional_note_sbom_reference_omit_format
-    primary_resource_id: note
-    # Omission coverage for optional immutable sbom_reference.format.
-    exclude_basic_doc: true
-    resource_id_vars:
-      note_id: regional-sbom-nf
-    steps:
       - name: container_analysis_regional_note_sbom_reference
         vars:
           format: null
-          version: '2.3'
+          version: '1.5'
   - name: container_analysis_regional_note_vulnerability_assessment
     primary_resource_id: note
     resource_id_vars:
       note_id: regional-vex-note
     steps:
       - name: container_analysis_regional_note_vulnerability_assessment
-  - name: container_analysis_regional_note_vulnerability_assessment_minimal
+  - name: container_analysis_regional_note_vulnerability_assessment_update
     primary_resource_id: note
-    # Minimal required-only coverage for immutable vulnerability_assessment.
+    # Multi-step in-place update and unset coverage for vulnerability_assessment.
     exclude_basic_doc: true
     resource_id_vars:
-      note_id: regional-vex-min
+      note_id: regional-vex-upd
     steps:
-      - name: container_analysis_regional_note_vulnerability_assessment_minimal
-  - name: container_analysis_regional_note_vulnerability_assessment_nested_omissions
-    primary_resource_id: note
-    # Nested optional-field omission coverage for immutable vulnerability_assessment.
-    exclude_basic_doc: true
-    resource_id_vars:
-      note_id: regional-vex-no1
-    steps:
+      - name: container_analysis_regional_note_vulnerability_assessment
+      - name: container_analysis_regional_note_vulnerability_assessment_update
       - name: container_analysis_regional_note_vulnerability_assessment_nested_omissions
-  - name: container_analysis_regional_note_vulnerability_assessment_nested_omissions_alt
-    primary_resource_id: note
-    # Alternate nested optional-field omission coverage for immutable vulnerability_assessment.
-    exclude_basic_doc: true
-    resource_id_vars:
-      note_id: regional-vex-no2
-    steps:
       - name: container_analysis_regional_note_vulnerability_assessment_nested_omissions_alt
+      - name: container_analysis_regional_note_vulnerability_assessment_minimal
 parameters:
   - name: location
     type: String
     description: |
       The location where the note is stored (for example, `us-central1`, `us`,
-      `eu`, or `asia`).
+      `eu`, or `asia`). Must be a regional location (not `global`).
     required: true
     immutable: true
     url_param_only: true
-  - name: noteId
+    validation:
+      function: 'verify.StringNotInSlice([]string{"global"}, true)'
+  - name: note_id
     type: String
     description: |
       The ID to use for this note.
@@ -229,7 +227,6 @@ properties:
       Note kind that represents a logical attestation "role" or "authority".
       For example, an organization might have one authority for "QA" and one
       for "build".
-    immutable: true
     exactly_one_of:
       - attestation
       - build
@@ -242,7 +239,6 @@ properties:
           This submessage provides human-readable hints about the purpose of
           the authority.
         required: true
-        immutable: true
         properties:
           - name: humanReadableName
             type: String
@@ -250,12 +246,10 @@ properties:
               The human readable name of this attestation authority, for
               example "qa".
             required: true
-            immutable: true
   - name: build
     type: NestedObject
     description: |
       A note describing build provenance for a verifiable build.
-    immutable: true
     exactly_one_of:
       - attestation
       - build
@@ -272,7 +266,6 @@ properties:
     type: NestedObject
     description: |
       A note describing an SBOM reference.
-    immutable: true
     exactly_one_of:
       - attestation
       - build
@@ -283,17 +276,14 @@ properties:
         type: String
         description: |
           The format that the SBOM takes (for example, `spdx` or `cyclonedx`).
-        immutable: true
       - name: version
         type: String
         description: |
           The version of the format that the SBOM takes (for example, `2.3`).
-        immutable: true
   - name: vulnerabilityAssessment
     type: NestedObject
     description: |
       A note describing a vulnerability assessment (VEX) for a product and CVE.
-    immutable: true
     exactly_one_of:
       - attestation
       - build
@@ -304,64 +294,53 @@ properties:
         type: String
         description: |
           The title of the note (for example, `Vex-Debian-11.4`).
-        immutable: true
       - name: shortDescription
         type: String
         description: |
           A one sentence description of this VEX document.
-        immutable: true
       - name: longDescription
         type: String
         description: |
           A detailed description of this VEX document.
-        immutable: true
       - name: languageCode
         type: String
         description: |
           Identifies the language used by this document, corresponding to
           IETF BCP 47 / RFC 5646.
-        immutable: true
       - name: publisher
         type: NestedObject
         description: |
           Publisher details of this note.
-        immutable: true
         properties:
           - name: name
             type: String
             description: |
               Name of the publisher (for example, `Google`).
-            immutable: true
           - name: issuingAuthority
             type: String
             description: |
               Provides information about the authority of the issuing party to
               release the document.
-            immutable: true
           - name: publisherNamespace
             type: String
             description: |
               A URL under control of the issuing party used as a globally
               unique identifier for that issuing party.
-            immutable: true
       - name: product
         type: NestedObject
         description: |
           The product affected by this VEX assessment.
         required: true
-        immutable: true
         properties:
           - name: name
             type: String
             description: |
               Name of the product.
-            immutable: true
           - name: id
             type: String
             description: |
               Token that identifies a product so that it can be referred to
               from other parts in the document.
-            immutable: true
           - name: genericUri
             type: String
             description: |
@@ -374,7 +353,6 @@ properties:
         description: |
           Represents a vulnerability assessment for the product.
         required: true
-        immutable: true
         properties:
           - name: vulnerabilityId
             type: String
@@ -387,18 +365,15 @@ properties:
             type: String
             description: |
               A one sentence description of this VEX assessment.
-            immutable: true
           - name: longDescription
             type: String
             description: |
               A detailed description of this VEX assessment.
-            immutable: true
           - name: relatedUris
             type: Array
             description: |
               A list of references associated with this vulnerability item and
               assessment.
-            immutable: true
             item_type:
               type: NestedObject
               properties:
@@ -407,17 +382,14 @@ properties:
                   description: |
                     Specific URL associated with the resource.
                   required: true
-                  immutable: true
                 - name: label
                   type: String
                   description: |
                     Label to describe usage of the URL.
-                  immutable: true
           - name: state
             type: Enum
             description: |
               Provides the state of this vulnerability assessment.
-            immutable: true
             enum_values:
               - AFFECTED
               - NOT_AFFECTED
@@ -427,7 +399,6 @@ properties:
             type: Array
             description: |
               Contains information about the impact of this vulnerability.
-            immutable: true
             item_type:
               type: String
           - name: justification
@@ -435,13 +406,11 @@ properties:
             description: |
               Provides the justification when the state of the assessment is
               `NOT_AFFECTED`.
-            immutable: true
             properties:
               - name: justificationType
                 type: Enum
                 description: |
                   The justification type for this vulnerability.
-                immutable: true
                 enum_values:
                   - COMPONENT_NOT_PRESENT
                   - VULNERABLE_CODE_NOT_PRESENT
@@ -452,12 +421,10 @@ properties:
                 type: String
                 description: |
                   Additional details on why this justification was chosen.
-                immutable: true
           - name: remediations
             type: Array
             description: |
               Specifies details on how to handle and fix a vulnerability.
-            immutable: true
             item_type:
               type: NestedObject
               properties:
@@ -465,7 +432,6 @@ properties:
                   type: Enum
                   description: |
                     The type of remediation that can be applied.
-                  immutable: true
                   enum_values:
                     - MITIGATION
                     - NO_FIX_PLANNED
@@ -477,21 +443,17 @@ properties:
                   description: |
                     Contains a comprehensive human-readable discussion of the
                     remediation.
-                  immutable: true
                 - name: remediationUri
                   type: NestedObject
                   description: |
                     Contains the URL where to obtain the remediation.
-                  immutable: true
                   properties:
                     - name: url
                       type: String
                       description: |
                         Specific URL associated with the resource.
                       required: true
-                      immutable: true
                     - name: label
                       type: String
                       description: |
                         Label to describe usage of the URL.
-                      immutable: true
