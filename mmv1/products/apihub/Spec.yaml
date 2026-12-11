@@ -53,9 +53,11 @@ samples:
       api: example-api
       version: example-version
     test_vars_overrides:
-      project: BootstrapApihubSpecProject(t)
+      project: BootstrapApihubInstanceProject(t)
       api: BootstrapApihubSpecApi(t)
       version: BootstrapApihubSpecVersion(t)
+    ignore_read_extra:
+      - update_time
     steps:
       - name: apihub_spec_source_uri
         vars:
@@ -86,9 +88,11 @@ samples:
       api: example-api
       version: example-version
     test_vars_overrides:
-      project: BootstrapApihubSpecProject(t)
+      project: BootstrapApihubInstanceProject(t)
       api: BootstrapApihubSpecApi(t)
       version: BootstrapApihubSpecVersion(t)
+    ignore_read_extra:
+      - update_time
     steps:
       - name: apihub_spec_contents
       - name: apihub_spec_contents_update
@@ -205,7 +209,8 @@ properties:
   - name: parsingMode
     type: Enum
     immutable: true
-    # parsingMode is INPUT_ONLY and omitted from GetSpec responses.
+    # parsingMode is INPUT_ONLY (not persisted by the API) and omitted from
+    # CreateSpec and GetSpec responses.
     ignore_read: true
     description: |-
       The parsing mode for OpenAPI specification parsing. When omitted, API Hub

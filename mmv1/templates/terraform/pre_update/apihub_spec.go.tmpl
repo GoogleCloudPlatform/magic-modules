@@ -19,8 +19,10 @@ if (hasContentsMask || hasSourceURIMask) && !hasSpecTypeMask {
 	maskUpdated = true
 }
 
-// parsingMode is immutable and ignored on read, so pass it in the request body
-// when re-parsing updated contents so the configured parsing mode is respected.
+// parsingMode is not persisted by the API; UpdateSpec reads it from the request
+// body when re-parsing updated contents (defaulting to RELAXED if omitted).
+// Because parsing_mode is immutable in the schema, generated update code omits
+// it from obj, so include it explicitly whenever contents is updated.
 if hasContentsMask {
 	if pm, ok := d.GetOk("parsing_mode"); ok {
 		obj["parsingMode"] = pm
