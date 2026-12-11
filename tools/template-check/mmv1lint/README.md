@@ -14,6 +14,7 @@ Change-scoped lint checks for Magic Modules conventions. Invoked via `tools/temp
 - `unguarded-beta-test` (`unguarded_beta_test_rule.go`) — rejects `google-beta` provider / `ProtoV5ProviderBetaFactories` references in plain `services/*_test.go` files (must use `*_test.go.tmpl` with a version guard).
 - `time-sleep-in-test` (`time_sleep_in_test_rule.go`) — rejects raw `time.Sleep(...)` in handwritten service tests and test-only template fragments (use `acctest.Sleep` / `acctest.SleepTestCheckFunc`).
 - `unjustified-skip` (`unjustified_skip_go.go`) — requires a justification comment for bare `t.Skip` / `t.Skipf` / `t.SkipNow` / `acctest.SkipIfVcr` calls in Go tests.
+- `default-logging-mutation` (`default_logging_mutation_rule.go`) — rejects mutating `_Default`/`_Required` via `google_logging_project_sink` or `google_logging_project_bucket_config` in tests and samples without an ephemeral `google_project`.
 
 ## Adding a rule
 
