@@ -23,7 +23,7 @@ func TestAccNetworkManagementNetworkMonitoringProvider(t *testing.T) {
 
 	for name, tc := range testCases {
 		tc := tc
-		acctest.RunVcrSubtest(t, name, func(t *testing.T) {
+		t.Run(t, name, func(t *testing.T) {
 			tc(t)
 		})
 	}
