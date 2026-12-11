@@ -1,0 +1,15 @@
+data "google_project" "project" {}
+
+resource "google_fault_injection_testing_experiment_template" "{{$.PrimaryResourceId}}" {
+  location               = "us-central1"
+  experiment_template_id = "{{index $.ResourceIdVars "experiment_template_id"}}"
+  display_name           = "{{index $.Vars "display_name"}}"
+  description            = "{{index $.Vars "description"}}"
+  duration               = "{{index $.Vars "duration"}}"
+
+  action {
+    cloud_sql_failover {
+      instance = "projects/${data.google_project.project.project_id}/instances/{{index $.Vars "instance_name"}}"
+    }
+  }
+}
