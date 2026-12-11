@@ -51,7 +51,9 @@ func testAccLoggingLogView_loggingLogViewBasicExampleUpdate(context map[string]i
 	return acctest.Nprintf(`
 resource "google_logging_log_view" "logging_log_view" {
   name        = "%{log_view_name}"
-  bucket      = "projects/%{project}/locations/global/buckets/_Default"
+  parent      = "projects/%{project}"
+  location    = "global"
+  bucket      = "_Default"
   description = "An updated logging view configured with Terraform"
   filter      = "SOURCE(\"projects/myproject\") AND resource.type = \"gce_instance\""
 }
