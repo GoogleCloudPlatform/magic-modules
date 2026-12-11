@@ -27,6 +27,15 @@ docs:
     All arguments including the `secret` value will be stored in the raw
     state as plain-text. [Read more about sensitive data in state](https://developer.hashicorp.com/terraform/language/manage-sensitive-data).
     On import, the `secret` value will not be retrieved.
+
+    To avoid persisting the `secret` in state at all, set
+    `persist_secret_in_state` to `false`. The secret is then only emitted to
+    the provider log (visible with `TF_LOG=WARN` or higher) during create and
+    is **not** written to state. Because it is not in state, the value cannot
+    be referenced from other resources (for example `.secret` will resolve to
+    an empty string on later plans), so the caller must capture the logged
+    value and persist it out-of-band. The HMAC API does not expose the secret
+    after create, so rotation requires recreating this resource.
 base_url: projects/{{project}}/hmacKeys
 # technically updatable, but implemented as custom update for new fingerprint support
 immutable: true
@@ -61,6 +70,18 @@ samples:
       - name: storage_hmac_key
         resource_id_vars:
           account_id: my-svc-acc
+virtual_fields:
+  - name: persist_secret_in_state
+    type: Boolean
+    immutable: true
+    default_value: true
+    description: |
+      If set to `false`, the server-generated `secret` value is not written to
+      Terraform state. The secret is instead emitted once in the provider log
+      during create (visible with `TF_LOG=WARN` or higher); the caller is
+      responsible for capturing it and persisting it out-of-band. The HMAC
+      API does not expose the secret after create, so rotation requires
+      recreating this resource. Defaults to `true` for backward compatibility.
 parameters:
 properties:
   - name: serviceAccountEmail
