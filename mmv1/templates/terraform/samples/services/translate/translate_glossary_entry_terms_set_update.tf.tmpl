@@ -1,0 +1,16 @@
+resource "google_translate_glossary_entry" "{{$.PrimaryResourceId}}" {
+  location    = "us-central1"
+  glossary    = "{{index $.Vars "glossary"}}"
+  description = "An updated equivalent term set glossary entry"
+
+  terms_set {
+    terms {
+      language_code = "en"
+      text          = "good afternoon{{index $.Vars "suffix"}}"
+    }
+    terms {
+      language_code = "fr"
+      text          = "bon apres-midi"
+    }
+  }
+}
