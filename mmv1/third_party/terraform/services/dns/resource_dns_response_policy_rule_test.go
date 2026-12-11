@@ -52,7 +52,7 @@ func TestAccDNSResponsePolicyRuleBehavior_update(t *testing.T) {
 		CheckDestroy:             testAccCheckDNSResponsePolicyRuleDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccDnsResponsePolicyRuleBehavior_unspecified(responsePolicyRuleSuffix, "network-1"),
+				Config: testAccDnsResponsePolicyRuleBehavior_byPass(responsePolicyRuleSuffix, "network-1"),
 			},
 			{
 				ResourceName:      "google_dns_response_policy_rule.example-response-policy-rule-behavior",
@@ -60,7 +60,7 @@ func TestAccDNSResponsePolicyRuleBehavior_update(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
-				Config: testAccDnsResponsePolicyRuleBehavior_byPass(responsePolicyRuleSuffix, "network-1"),
+				Config: testAccDnsResponsePolicyRuleBehavior_unspecified(responsePolicyRuleSuffix, "network-1"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_dns_response_policy_rule.example-response-policy-rule-behavior", plancheck.ResourceActionUpdate),
@@ -73,7 +73,7 @@ func TestAccDNSResponsePolicyRuleBehavior_update(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
-				Config: testAccDnsResponsePolicyRuleBehavior_unspecified(responsePolicyRuleSuffix, "network-1"),
+				Config: testAccDnsResponsePolicyRuleBehavior_byPass(responsePolicyRuleSuffix, "network-1"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_dns_response_policy_rule.example-response-policy-rule-behavior", plancheck.ResourceActionUpdate),
