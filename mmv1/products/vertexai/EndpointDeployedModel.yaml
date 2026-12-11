@@ -157,7 +157,7 @@ properties:
       numeric characters and must be unique among the models deployed to the Endpoint.
     required: true
     validation:
-      regex: '^[0-9]{1,10}$'
+      regex: '^[0-9]+$'
     immutable: true
   - name: model
     type: String
