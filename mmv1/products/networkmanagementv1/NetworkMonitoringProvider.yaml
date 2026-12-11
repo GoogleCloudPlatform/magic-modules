@@ -44,8 +44,12 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+autogen_async: true
+error_retry_predicates:
+  - 'IsNetworkMonitoringProviderActivatingError'
 exclude_identity_generation: true
 custom_code:
+  constants: 'templates/terraform/constants/network_management_network_monitoring_provider.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/network_management_network_monitoring_provider.go.tmpl'
   post_create: 'templates/terraform/post_create/network_management_network_monitoring_provider_wait.go.tmpl'
   post_delete: 'templates/terraform/post_delete/network_management_network_monitoring_provider_wait.go.tmpl'
