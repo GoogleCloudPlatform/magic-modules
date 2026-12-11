@@ -195,6 +195,33 @@ samples:
           reservation_name: 'my-reservation'
         test_env_vars:
           project: 'PROJECT_NAME'
+  - name: 'bigquery_job_query_table_definitions'
+    primary_resource_id: 'job'
+    steps:
+      - name: 'bigquery_job_query_table_definitions'
+        resource_id_vars:
+          job_id: 'job_query_td'
+          bucket_name: 'bq-td-schema'
+          deletion_protection: 'true'
+        test_vars_overrides:
+          'deletion_protection': 'false'
+        oics_vars_overrides:
+          'deletion_protection': 'false'
+        ignore_read_extra:
+          - 'etag'
+          - 'status.0.state'
+  - name: 'bigquery_job_query_table_definitions_parquet'
+    # Uses a local ./test-fixtures/ file and tests omitting the optional schema field.
+    exclude_basic_doc: true
+    primary_resource_id: 'job'
+    steps:
+      - name: 'bigquery_job_query_table_definitions_parquet'
+        resource_id_vars:
+          job_id: 'job_query_td_pq'
+          bucket_name: 'bq-td-parquet'
+        ignore_read_extra:
+          - 'etag'
+          - 'status.0.state'
 parameters:
 properties:
   - name: 'user_email'
@@ -460,6 +487,46 @@ properties:
                   description: |
                     The value of the property to set.
                   required: true
+          - name: 'tableDefinitions'
+            type: Map
+            description: |
+              You can specify external table definitions, which operate as ephemeral tables that can be queried.
+              These definitions are configured using a map, where `table_id` represents the table identifier,
+              and the other fields define the corresponding external data configuration.
+            key_name: 'table_id'
+            value_type:
+              type: NestedObject
+              properties:
+                - name: 'sourceUris'
+                  type: Array
+                  description: |
+                    The fully-qualified URIs that point to your data in Google Cloud.
+                    For Google Cloud Storage URIs: Each URI can contain one '\*' wildcard character
+                    and it must come after the 'bucket' name. Size limits related to load jobs apply
+                    to external data sources.
+                    For Google Cloud Bigtable URIs: Exactly one URI can be specified and it has to be
+                    a fully specified and valid HTTPS URL for a Google Cloud Bigtable table.
+                    For Google Cloud Datastore backups, exactly one URI can be specified. Also, the
+                    '\*' wildcard character is not allowed.
+                  required: true
+                  item_type:
+                    type: String
+                - name: 'sourceFormat'
+                  type: String
+                  description: |
+                    The data format. For CSV files, specify "CSV". For Google sheets, specify "GOOGLE_SHEETS".
+                    For newline-delimited JSON, specify "NEWLINE_DELIMITED_JSON". For Avro files, specify "AVRO".
+                    For Google Cloud Datastore backups, specify "DATASTORE_BACKUP". For Apache Iceberg tables,
+                    specify "ICEBERG". For ORC files, specify "ORC". For Parquet files, specify "PARQUET".
+                    For Google Cloud Bigtable, specify "BIGTABLE".
+                  required: true
+                - name: 'schema'
+                  type: JsonValue
+                  description: |
+                    The schema for the data, as a JSON-encoded `TableSchema` object (for example, `{"fields": [...]}`).
+                    Schema is required for CSV and JSON formats if autodetect is not on.
+                    Schema is disallowed for Google Cloud Bigtable, Cloud Datastore backups,
+                    Avro, ORC and Parquet formats.
       - name: 'load'
         type: NestedObject
         description: 'Configures a load job.'
