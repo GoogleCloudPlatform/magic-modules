@@ -35,13 +35,12 @@ timeouts:
   update_minutes: 20
   delete_minutes: 20
 include_in_tgc_next: true
-tgc_tests:
-  - name: TestAccAccessApprovalSettings/project
 custom_code:
   pre_create: templates/terraform/update_mask.go.tmpl
   post_create: templates/terraform/post_create/sleep_5_min.go.tmpl
   post_update: templates/terraform/post_create/sleep_5_min.go.tmpl
   custom_delete: templates/terraform/custom_delete/clear_project_access_approval_settings.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/skip_delete_during_test.go.tmpl
 samples:
   - name: project_access_approval_full
     primary_resource_id: project_access_approval
@@ -57,6 +56,21 @@ samples:
       - name: project_access_approval_active_key_version
         test_env_vars:
           project: PROJECT_NAME
+  - name: update
+    primary_resource_id: project_access_approval
+    sequential_test_group: Settings
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: access_approval_project_settings_basic
+      - name: access_approval_project_settings_update
+      - name: access_approval_project_settings_active_key_version
+        resource_id_vars:
+          key_ring_name: key-ring
+          crypto_key_name: crypto-key
+        test_env_vars:
+          location: REGION
 parameters:
   - name: project_id
     type: String
