@@ -1,0 +1,147 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: 'Conversation'
+description: |-
+  A Conversation persists a chat session between a user and one or more
+  DataAgents, as part of the Conversational Analytics API.
+references:
+  guides:
+    'Conversational Analytics API overview': 'https://cloud.google.com/gemini/data-agents/conversational-analytics-api/overview'
+  api: 'https://cloud.google.com/gemini/docs/conversational-analytics-api/reference/rest/v1/projects.locations.conversations'
+base_url: 'projects/{{project}}/locations/{{location}}/conversations'
+self_link: 'projects/{{project}}/locations/{{location}}/conversations/{{conversation_id}}'
+create_url: 'projects/{{project}}/locations/{{location}}/conversations?conversationId={{conversation_id}}'
+update_verb: 'PATCH'
+update_mask: true
+id_format: 'projects/{{project}}/locations/{{location}}/conversations/{{conversation_id}}'
+import_format:
+  - 'projects/{{project}}/locations/{{location}}/conversations/{{conversation_id}}'
+# CreateConversation, UpdateConversation, and DeleteConversation poll internally
+# and return the resource or Empty directly rather than a long-running operation.
+autogen_async: false
+sweeper:
+  # The generated sweeper uses the global base_url without per-location host rewriting,
+  # so only global conversations are swept here.
+  url_substitutions:
+    - location: 'global'
+custom_code:
+  pre_create: 'templates/terraform/pre_create/gemini_data_analytics_conversation_set_location.go.tmpl'
+  pre_read: 'templates/terraform/pre_create/gemini_data_analytics_conversation_set_location.go.tmpl'
+  pre_update: 'templates/terraform/pre_create/gemini_data_analytics_conversation_set_location.go.tmpl'
+  pre_delete: 'templates/terraform/pre_create/gemini_data_analytics_conversation_set_location.go.tmpl'
+  test_check_destroy: 'templates/terraform/test_check_destroy/gemini_data_analytics_conversation.go.tmpl'
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+samples:
+  - name: 'gemini_data_analytics_conversation_basic'
+    primary_resource_id: 'example'
+    steps:
+      - name: 'gemini_data_analytics_conversation_basic'
+        resource_id_vars:
+          conversation_id: 'conversation'
+          data_agent_id: 'data-agent'
+  - name: 'gemini_data_analytics_conversation_update'
+    primary_resource_id: 'example'
+    exclude_basic_doc: true
+    resource_id_vars:
+      conversation_id: 'conversation-update'
+      data_agent_id: 'data-agent-update'
+    steps:
+      - name: 'gemini_data_analytics_conversation_full'
+        vars:
+          title: 'Initial conversation title'
+          env_label: 'test'
+      - name: 'gemini_data_analytics_conversation_full'
+        vars:
+          title: 'Updated conversation title'
+          env_label: 'updated'
+      - name: 'gemini_data_analytics_conversation_basic'
+  - name: 'gemini_data_analytics_conversation_cmek'
+    primary_resource_id: 'example'
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@gcp-sa-cloudaicompanion.iam.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+    steps:
+      - name: 'gemini_data_analytics_conversation_cmek'
+        resource_id_vars:
+          conversation_id: 'conversation-cmek'
+          data_agent_id: 'data-agent-cmek'
+          kms_key_name: 'kms-key'
+        test_vars_overrides:
+          kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-east4").CryptoKey.Name'
+parameters:
+  - name: 'location'
+    type: String
+    description: |-
+      The location of the Conversation. Non-`global` locations route requests to
+      their corresponding regional or multi-regional endpoint; see the
+      [data residency guide](https://cloud.google.com/gemini/data-agents/conversational-analytics-api/data-residency)
+      for supported locations.
+    required: true
+    immutable: true
+    url_param_only: true
+  - name: 'conversationId'
+    type: String
+    description: |-
+      The ID to use for the Conversation, which becomes the final component of
+      the resource name. The allowed format is
+      `^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`.
+    required: true
+    immutable: true
+    url_param_only: true
+properties:
+  - name: 'name'
+    type: String
+    description: |-
+      Output only. Identifier. The unique resource name of a Conversation.
+      Format: `projects/{project}/locations/{location}/conversations/{conversation_id}`
+    output: true
+  - name: 'agents'
+    type: Array
+    description: |-
+      Agent(s) in the conversation. Currently, only one agent is supported.
+      Format: `projects/{project}/locations/{location}/dataAgents/{agent}`
+    required: true
+    immutable: true
+    item_type:
+      type: String
+  - name: 'title'
+    type: String
+    description: |-
+      The display name for the conversation (max 63 chars).
+  - name: 'labels'
+    type: KeyValueLabels
+    description: |-
+      Open-ended and user-defined labels that can be set by the client to tag a
+      conversation (e.g. to filter conversations for specific surfaces/products).
+  - name: 'kmsKey'
+    type: String
+    description: |-
+      Customer managed encryption key (CMEK) to use for encrypting the
+      Conversation resources. Format:
+      `projects/{project_id}/locations/{location}/keyRings/{key_ring_name}/cryptoKeys/{key_name}`.
+    immutable: true
+  - name: 'createTime'
+    type: String
+    description: |-
+      Output only. Creation timestamp.
+    output: true
+  - name: 'lastUsedTime'
+    type: String
+    description: |-
+      Output only. Timestamp of the last used conversation.
+    output: true

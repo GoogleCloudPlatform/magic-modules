@@ -1,0 +1,32 @@
+resource "google_gemini_data_analytics_data_agent" "agent" {
+  location      = "global"
+  data_agent_id = "{{index $.ResourceIdVars "data_agent_id"}}"
+  display_name  = "Example data agent"
+
+  data_analytics_agent {
+    published_context {
+      system_instruction = "Answer questions about the sample Shakespeare corpus."
+
+      datasource_references {
+        bq {
+          table_references {
+            project_id = "bigquery-public-data"
+            dataset_id = "samples"
+            table_id   = "shakespeare"
+          }
+        }
+      }
+    }
+  }
+}
+
+resource "google_gemini_data_analytics_conversation" "{{$.PrimaryResourceId}}" {
+  location        = "global"
+  conversation_id = "{{index $.ResourceIdVars "conversation_id"}}"
+  agents          = [google_gemini_data_analytics_data_agent.agent.name]
+  title           = "{{index $.Vars "title"}}"
+
+  labels = {
+    env = "{{index $.Vars "env_label"}}"
+  }
+}

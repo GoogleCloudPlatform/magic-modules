@@ -1,0 +1,3 @@
+if location, ok := d.GetOk("location"); ok {
+	url = RewriteLocationEndpoint(url, location.(string), config.UniverseDomain)
+}
