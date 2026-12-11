@@ -43,10 +43,13 @@ async:
   type: OpAsync
   operation:
     base_url: '{{op_id}}'
-  actions: [create, delete]
+  actions: [create, update, delete]
   result:
     resource_inside_response: true
+custom_diff:
+  - resourceVertexAIFeatureOnlineStoreFeatureviewServiceAgentTypeCustomDiff
 custom_code:
+  constants: templates/terraform/constants/vertex_ai_feature_online_store_featureview.go.tmpl
 samples:
   - name: vertex_ai_featureonlinestore_featureview
     primary_resource_id: featureview
@@ -243,3 +246,19 @@ properties:
         type: Integer
         description: |
           The number of dimensions of the input embedding.
+  - name: serviceAgentType
+    type: Enum
+    description: |
+      Service agent type used during data sync. By default, the Vertex AI Service Agent is used. When using an IAM Policy to isolate this FeatureView within a project, a separate service account should be provisioned by setting this field to `SERVICE_AGENT_TYPE_FEATURE_VIEW`. This will generate a separate service account to access the BigQuery source table.
+    # The API does not reliably return the updated serviceAgentType in GET responses
+    # (for example, GET can still return SERVICE_AGENT_TYPE_PROJECT after an in-place
+    # update to SERVICE_AGENT_TYPE_FEATURE_VIEW even though serviceAccountEmail is provisioned).
+    ignore_read: true
+    enum_values:
+      - SERVICE_AGENT_TYPE_PROJECT
+      - SERVICE_AGENT_TYPE_FEATURE_VIEW
+  - name: serviceAccountEmail
+    type: String
+    description: |
+      A Service Account unique to this FeatureView. The role bigquery.dataViewer should be granted to this service account to allow Vertex AI Feature Store to sync data to the online store.
+    output: true
