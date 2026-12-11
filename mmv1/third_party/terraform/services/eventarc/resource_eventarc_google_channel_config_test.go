@@ -21,6 +21,7 @@ func TestAccEventarcGoogleChannelConfig(t *testing.T) {
 		"basic":           testAccEventarcGoogleChannelConfig_basic,
 		"longForm":        testAccEventarcGoogleChannelConfig_longForm,
 		"cryptoKeyUpdate": testAccEventarcGoogleChannelConfig_cryptoKeyUpdate,
+		"labelsUpdate":    testAccEventarcGoogleChannelConfig_labelsUpdate,
 	}
 
 	for name, tc := range testCases {
@@ -201,6 +202,99 @@ resource "google_eventarc_google_channel_config" "primary" {
   location        = "%{region}"
   name            = "projects/%{project_name}/locations/%{region}/googleChannelConfig"
   crypto_key_name = ""
+}
+`, context)
+}
+
+func testAccEventarcGoogleChannelConfig_labelsUpdate(t *testing.T) {
+	region := envvar.GetTestRegionFromEnv()
+	context := map[string]interface{}{
+		"project_name": envvar.GetTestProjectFromEnv(),
+		"region":       region,
+	}
+	resourcemanager.BootstrapIamMembers(t, []resourcemanager.IamMember{
+		{
+			Member: "serviceAccount:service-{project_number}@gcp-sa-eventarc.iam.gserviceaccount.com",
+			Role:   "roles/cloudkms.cryptoKeyEncrypterDecrypter",
+		},
+	})
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccEventarcGoogleChannelConfig_setLabelsCfg(context),
+			},
+			{
+				ResourceName:            "google_eventarc_google_channel_config.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+			{
+				Config: testAccEventarcGoogleChannelConfig_updateLabelsCfg(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_eventarc_google_channel_config.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_eventarc_google_channel_config.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+			{
+				Config: testAccEventarcGoogleChannelConfig_unsetLabelsCfg(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_eventarc_google_channel_config.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_eventarc_google_channel_config.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+		},
+	})
+}
+
+func testAccEventarcGoogleChannelConfig_setLabelsCfg(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_eventarc_google_channel_config" "primary" {
+  location = "%{region}"
+  name     = "projects/%{project_name}/locations/%{region}/googleChannelConfig"
+  labels = {
+    foo  = "bar"
+    key1 = "val1"
+  }
+}
+`, context)
+}
+
+func testAccEventarcGoogleChannelConfig_updateLabelsCfg(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_eventarc_google_channel_config" "primary" {
+  location = "%{region}"
+  name     = "projects/%{project_name}/locations/%{region}/googleChannelConfig"
+  labels = {
+    foo  = "baz"
+    key2 = "val2"
+  }
+}
+`, context)
+}
+
+func testAccEventarcGoogleChannelConfig_unsetLabelsCfg(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_eventarc_google_channel_config" "primary" {
+  location = "%{region}"
+  name     = "projects/%{project_name}/locations/%{region}/googleChannelConfig"
 }
 `, context)
 }
