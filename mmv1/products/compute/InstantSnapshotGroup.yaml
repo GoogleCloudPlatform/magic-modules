@@ -1,0 +1,146 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: 'InstantSnapshotGroup'
+api_variant_patterns:
+  - 'projects/{project}/zones/{zone}/instantSnapshotGroups/{instantSnapshotGroup}'
+kind: 'compute#instantSnapshotGroup'
+description: |
+  Represents an InstantSnapshotGroup resource.
+
+  An instant snapshot group is a set of instant snapshots that represents a
+  point in time state of a consistency group.
+references:
+  guides:
+    'Official Documentation': 'https://cloud.google.com/compute/docs/disks/instant-snapshots'
+  api: 'https://cloud.google.com/compute/docs/reference/rest/v1/instantSnapshotGroups'
+docs:
+base_url: 'projects/{{project}}/zones/{{zone}}/instantSnapshotGroups'
+has_self_link: true
+immutable: true
+generate_list_resource: true
+async:
+  actions: ['create', 'delete']
+  type: 'OpAsync'
+  result:
+    resource_inside_response: false
+collection_url_key: 'items'
+iam_policy:
+  parent_resource_attribute: 'name'
+  iam_conditions_request_type: 'QUERY_PARAM'
+  allowed_iam_role: 'roles/compute.storageAdmin'
+  import_format:
+    - 'projects/{{project}}/zones/{{zone}}/instantSnapshotGroups/{{name}}'
+# Skipping generated sweeper because compute v1 instantSnapshotGroups does not support aggregatedList.
+exclude_sweeper: true
+include_in_tgc_next: true
+samples:
+  - name: 'instant_snapshot_group_basic'
+    primary_resource_id: 'default'
+    steps:
+      - name: 'instant_snapshot_group_basic'
+        resource_id_vars:
+          group_name: 'instant-snapshot-group'
+          disk_name: 'example-disk'
+          policy_name: 'consistency-group'
+  - name: 'instant_snapshot_group_full'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    steps:
+      - name: 'instant_snapshot_group_full'
+        resource_id_vars:
+          group_name: 'instant-snapshot-group'
+          disk_name: 'example-disk'
+          policy_name: 'consistency-group'
+parameters:
+  - name: 'zone'
+    type: ResourceRef
+    description: 'A reference to the zone where the instant snapshot group resides.'
+    default_from_api: true
+    required: false
+    immutable: true
+    custom_flatten: 'templates/terraform/custom_flatten/name_from_self_link.tmpl'
+    custom_expand: 'templates/terraform/custom_expand/resourceref_with_validation.go.tmpl'
+    resource: 'Zone'
+    imports: 'name'
+properties:
+  - name: 'name'
+    type: String
+    description: |
+      Name of the resource; provided by the client when the resource is
+      created. The name must be 1-63 characters long, and comply with
+      RFC1035. Specifically, the name must be 1-63 characters long and match
+      the regular expression `[a-z]([-a-z0-9]*[a-z0-9])?` which means the
+      first character must be a lowercase letter, and all following
+      characters must be a dash, lowercase letter, or digit, except the last
+      character, which cannot be a dash.
+    required: true
+    immutable: true
+  - name: 'description'
+    type: String
+    description: |
+      An optional description of this resource. Provide this property when you
+      create the resource.
+    required: false
+  - name: 'sourceConsistencyGroup'
+    type: ResourceRef
+    description: |
+      The source consistency group used to create this instant snapshot group.
+      You can provide this as a partial or full URL to the resource.
+    required: true
+    immutable: true
+    diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
+    custom_expand: 'templates/terraform/custom_expand/resourceref_with_validation.go.tmpl'
+    resource: 'ResourcePolicy'
+    imports: 'name'
+  - name: 'instantSnapshotGroupId'
+    type: String
+    api_name: 'id'
+    description: |
+      The unique identifier for the resource. This identifier is defined by the server.
+    output: true
+  - name: 'creationTimestamp'
+    type: Time
+    description: 'Creation timestamp in RFC3339 text format.'
+    output: true
+  - name: 'status'
+    type: String
+    description: 'The status of the instant snapshot group.'
+    output: true
+  - name: 'selfLinkWithId'
+    type: String
+    description: 'Server-defined URL for this resource with the resource id.'
+    output: true
+  - name: 'resourceStatus'
+    type: NestedObject
+    description: 'Resource status for the instant snapshot group.'
+    output: true
+    properties:
+      - name: 'consistencyMembershipResolutionTime'
+        type: String
+        description: 'The timestamp when the consistency group membership was resolved.'
+        output: true
+      - name: 'sourceInfo'
+        type: NestedObject
+        description: 'Information about the source consistency group.'
+        output: true
+        properties:
+          - name: 'consistencyGroup'
+            type: String
+            description: 'The URL of the source consistency group.'
+            output: true
+          - name: 'consistencyGroupId'
+            type: String
+            description: 'The unique ID of the source consistency group.'
+            output: true
