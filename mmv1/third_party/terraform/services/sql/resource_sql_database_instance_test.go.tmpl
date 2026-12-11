@@ -3323,6 +3323,52 @@ func TestAccSqlDatabaseInstance_Mysql_Edition_Upgrade(t *testing.T) {
 	})
 }
 
+func TestAccSqlDatabaseInstance_Mysql_Edition_Upgrade_withSettings(t *testing.T) {
+	t.Parallel()
+	enterpriseTier := "db-custom-2-13312"
+	enterprisePlusTier := "db-perf-optimized-N-2"
+	instanceName := "tf-test-enterprise-upgrade-" + acctest.RandString(t, 10)
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccSqlDatabaseInstanceDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testGoogleSqlDatabaseInstance_mysqlEditionUpgradeWithSettings(instanceName, enterpriseTier, "ENTERPRISE", false),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("google_sql_database_instance.instance", "settings.0.edition", "ENTERPRISE"),
+					resource.TestCheckResourceAttr("google_sql_database_instance.instance", "settings.0.insights_config.0.enhanced_query_insights_enabled", "false"),
+				),
+			},
+			{
+				ResourceName:            "google_sql_database_instance.instance",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				// Upgrade the edition and change other settings in the same apply. The settings that are
+				// set in the configuration must not be replaced by the ENTERPRISE_PLUS defaults.
+				Config: testGoogleSqlDatabaseInstance_mysqlEditionUpgradeWithSettings(instanceName, enterprisePlusTier, "ENTERPRISE_PLUS", true),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("google_sql_database_instance.instance", "settings.0.edition", "ENTERPRISE_PLUS"),
+					resource.TestCheckResourceAttr("google_sql_database_instance.instance", "settings.0.tier", enterprisePlusTier),
+					resource.TestCheckResourceAttr("google_sql_database_instance.instance", "settings.0.data_cache_config.0.data_cache_enabled", "false"),
+					resource.TestCheckResourceAttr("google_sql_database_instance.instance", "settings.0.insights_config.0.enhanced_query_insights_enabled", "true"),
+					resource.TestCheckResourceAttr("google_sql_database_instance.instance", "settings.0.backup_configuration.0.transaction_log_retention_days", "7"),
+					resource.TestCheckResourceAttr("google_sql_database_instance.instance", "settings.0.backup_configuration.0.backup_retention_settings.0.retained_backups", "10"),
+				),
+			},
+			{
+				ResourceName:            "google_sql_database_instance.instance",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+		},
+	})
+}
+
 func TestAccSqlDatabaseInstance_Postgres_Edition_Upgrade(t *testing.T) {
 	t.Parallel()
 	enterpriseTier := "db-custom-2-13312"
@@ -6559,6 +6605,40 @@ resource "google_sql_database_instance" "instance" {
     }
   }
 }`, instanceName, datacache)
+}
+
+func testGoogleSqlDatabaseInstance_mysqlEditionUpgradeWithSettings(instanceName, tier, edition string, enterprisePlusSettings bool) string {
+	dataCacheConfig := ""
+	if enterprisePlusSettings {
+		dataCacheConfig = `
+    data_cache_config {
+      data_cache_enabled = false
+    }`
+	}
+	return fmt.Sprintf(`
+resource "google_sql_database_instance" "instance" {
+  name                = "%s"
+  region              = "us-east1"
+  database_version    = "MYSQL_8_0"
+  deletion_protection = false
+  settings {
+    tier    = "%s"
+    edition = "%s"
+%s
+    backup_configuration {
+      enabled                        = true
+      binary_log_enabled             = true
+      transaction_log_retention_days = 7
+      backup_retention_settings {
+        retained_backups = 10
+      }
+    }
+    insights_config {
+      query_insights_enabled          = true
+      enhanced_query_insights_enabled = %t
+    }
+  }
+}`, instanceName, tier, edition, dataCacheConfig, enterprisePlusSettings)
 }
 
 func testGoogleSqlDatabaseInstance_sqlPostgresDataCacheConfig(instanceName, tier, edition string, datacache bool) string {

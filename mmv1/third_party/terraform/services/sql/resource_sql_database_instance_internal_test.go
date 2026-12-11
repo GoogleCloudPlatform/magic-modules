@@ -501,3 +501,90 @@ func TestBlueGreenDeployment_CompareConfiguredField_SensitiveRedaction(t *testin
 		}
 	}
 }
+
+func TestMergeConfiguredSqlDatabaseInstanceBlock(t *testing.T) {
+	settingsSchema := ResourceSqlDatabaseInstance().Schema["settings"].Elem.(*schema.Resource).Schema
+
+	// Settings returned by the API after the atomic edition update (ENTERPRISE_PLUS defaults).
+	current := []interface{}{map[string]interface{}{
+		"version":   42,
+		"edition":   "ENTERPRISE_PLUS",
+		"disk_type": "HYPERDISK_BALANCED",
+		"data_cache_config": []interface{}{map[string]interface{}{
+			"data_cache_enabled": true,
+		}},
+		"backup_configuration": []interface{}{map[string]interface{}{
+			"enabled":                        true,
+			"transaction_log_retention_days": 14,
+		}},
+	}}
+	// Planned settings.
+	planned := []interface{}{map[string]interface{}{
+		"version":   34,
+		"edition":   "ENTERPRISE_PLUS",
+		"disk_type": "PD_SSD",
+		"data_cache_config": []interface{}{map[string]interface{}{
+			"data_cache_enabled": false,
+		}},
+		"backup_configuration": []interface{}{map[string]interface{}{
+			"enabled":                        true,
+			"transaction_log_retention_days": 7,
+		}},
+	}}
+
+	rawSettings := cty.ObjectVal(map[string]cty.Value{
+		"version":   cty.NullVal(cty.Number),
+		"edition":   cty.StringVal("ENTERPRISE_PLUS"),
+		"disk_type": cty.NullVal(cty.String),
+		"data_cache_config": cty.ListVal([]cty.Value{cty.ObjectVal(map[string]cty.Value{
+			"data_cache_enabled": cty.False,
+		})}),
+		"backup_configuration": cty.ListVal([]cty.Value{cty.ObjectVal(map[string]cty.Value{
+			"enabled":                        cty.True,
+			"transaction_log_retention_days": cty.NullVal(cty.Number),
+		})}),
+	})
+
+	cases := map[string]struct {
+		rawConfig         cty.Value
+		wantDataCache     bool
+		wantRetentionDays int
+		wantVersion       int
+		wantDiskType      string
+	}{
+		"configured values keep their planned value, unset computed values use the API value": {
+			rawConfig:         cty.ListVal([]cty.Value{rawSettings}),
+			wantDataCache:     false,
+			wantRetentionDays: 14,
+			wantVersion:       42,
+			wantDiskType:      "HYPERDISK_BALANCED",
+		},
+		"settings not in the configuration use the API value": {
+			rawConfig:         cty.NullVal(cty.List(rawSettings.Type())),
+			wantDataCache:     true,
+			wantRetentionDays: 14,
+			wantVersion:       42,
+			wantDiskType:      "HYPERDISK_BALANCED",
+		},
+	}
+
+	for tn, tc := range cases {
+		t.Run(tn, func(t *testing.T) {
+			merged := mergeConfiguredSqlDatabaseInstanceBlock(settingsSchema, current, planned, tc.rawConfig).([]interface{})[0].(map[string]interface{})
+			if got := merged["version"].(int); got != tc.wantVersion {
+				t.Errorf("version = %d, want %d", got, tc.wantVersion)
+			}
+			if got := merged["disk_type"].(string); got != tc.wantDiskType {
+				t.Errorf("disk_type = %q, want %q", got, tc.wantDiskType)
+			}
+			dataCache := merged["data_cache_config"].([]interface{})[0].(map[string]interface{})
+			if got := dataCache["data_cache_enabled"].(bool); got != tc.wantDataCache {
+				t.Errorf("data_cache_enabled = %t, want %t", got, tc.wantDataCache)
+			}
+			backup := merged["backup_configuration"].([]interface{})[0].(map[string]interface{})
+			if got := backup["transaction_log_retention_days"].(int); got != tc.wantRetentionDays {
+				t.Errorf("transaction_log_retention_days = %d, want %d", got, tc.wantRetentionDays)
+			}
+		})
+	}
+}
