@@ -1,0 +1,12 @@
+resource "google_fault_injection_testing_experiment_template" "{{$.PrimaryResourceId}}" {
+  location               = "us-central1"
+  experiment_template_id = "{{index $.ResourceIdVars "experiment_template_id"}}"
+  display_name           = "GCE Fail Compute Template"
+  duration               = "3600s"
+
+  action {
+    gce_fail_compute {
+      location = "{{index $.Vars "target_location"}}"
+    }
+  }
+}
