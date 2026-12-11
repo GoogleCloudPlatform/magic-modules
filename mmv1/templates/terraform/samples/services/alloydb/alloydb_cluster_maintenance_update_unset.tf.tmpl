@@ -1,0 +1,25 @@
+resource "google_alloydb_cluster" "{{$.PrimaryResourceId}}" {
+  cluster_id = "{{index $.ResourceIdVars "alloydb_cluster_name"}}"
+  location   = "us-east1"
+  network_config {
+    network = google_compute_network.default.id
+  }
+
+  maintenance_update_policy {
+    maintenance_windows {
+      day = "WEDNESDAY"
+      start_time {
+        hours   = 12
+        minutes = 0
+        seconds = 0
+        nanos   = 0
+      }
+    }
+  }
+
+  deletion_protection = false
+}
+
+resource "google_compute_network" "default" {
+  name = "{{index $.ResourceIdVars "alloydb_cluster_name"}}"
+}
