@@ -97,7 +97,7 @@ samples:
       - name: integrations_integration_version_unset
   - name: integrations_integration_version_masked_param
     primary_resource_id: masked_example
-    # Internal test exercising masked task parameter state preservation on create and update.
+    # Internal test exercising masked task parameter state preservation on create, masked-to-masked updates, and masked zero values.
     exclude_basic_doc: true
     resource_id_vars:
       integration_name: example-int-masked
@@ -109,8 +109,38 @@ samples:
       - name: integrations_integration_version_masked_param
         # API returns redacted placeholders for masked task_configs parameters on import.
         ignore_read_extra:
-          - task_configs.0.parameters.0.value.0.string_value
+          - task_configs.0.parameters.0.value
+          - task_configs.0.parameters.1.value
+          - task_configs.0.parameters.2.value
+          - task_configs.0.parameters.3.value
       - name: integrations_integration_version_masked_param_update
+        ignore_read_extra:
+          - task_configs.0.parameters.0.value
+          - task_configs.0.parameters.1.value
+          - task_configs.0.parameters.2.value
+          - task_configs.0.parameters.3.value
+      - name: integrations_integration_version_masked_param_unmask
+        ignore_read_extra:
+          - task_configs.0.parameters.0.value
+          - task_configs.0.parameters.1.value
+          - task_configs.0.parameters.3.value
+      - name: integrations_integration_version_unset
+  - name: integrations_integration_version_task_order
+    primary_resource_id: task_order_example
+    # Internal test verifying non-lexicographical task_id ordering does not permadiff on read or update.
+    exclude_basic_doc: true
+    resource_id_vars:
+      integration_name: example-int-order
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
+    steps:
+      - name: integrations_integration_version_task_order
+        # Import returns task_configs in API lexicographical order since there is no prior state order.
+        exclude_import_test: true
+      - name: integrations_integration_version_task_order_update
+        exclude_import_test: true
       - name: integrations_integration_version_unset
 parameters:
   - name: location
@@ -327,11 +357,11 @@ properties:
                 type: String
                 required: true
                 description: |
-                  ID of the next task.
+                  Task number of the next task.
               - name: taskConfigId
                 type: String
                 description: |
-                  Task number of the next task.
+                  ID of the next task.
               - name: displayName
                 type: String
                 description: |
@@ -389,14 +419,17 @@ properties:
               - name: durationThreshold
                 type: String
                 description: |
-                  The alert condition must be continuously met for this duration before triggering,
+                  Should be specified only for `*AVERAGE_DURATION` and `*PERCENTILE_DURATION` metrics.
+                  Specifies the metric duration threshold that must be exceeded for the alert to trigger,
                   in protobuf Duration format (for example, `"60s"`).
                 default_from_api: true
               - name: aggregationPeriod
                 type: String
                 description: |
-                  The period over which the metric value should be aggregated and evaluated,
-                  in protobuf Duration format (for example, `"300s"`).
+                  The period over which the metric value should be aggregated and evaluated.
+                  Format is `<integer><unit>`, where `<integer>` is a positive integer and `<unit>` is one of
+                  `s`, `m`, `h`, `d`, or `w` (second, minute, hour, day, week).
+                  For an `EXPECTED_MIN` threshold, this must be less than 24 hours.
               - name: disableAlert
                 type: Boolean
                 description: |
@@ -405,7 +438,8 @@ properties:
               - name: alertThreshold
                 type: Integer
                 description: |
-                  The minimum number of occurrences required to trigger the alert.
+                  The number of contiguous aggregation periods that must violate the expected min or max
+                  threshold for the alert to be fired.
         - name: cloudSchedulerConfig
           type: NestedObject
           description: |
@@ -619,11 +653,11 @@ properties:
                 type: String
                 required: true
                 description: |
-                  ID of the next task.
+                  Task number of the next task.
               - name: taskConfigId
                 type: String
                 description: |
-                  Task number of the next task.
+                  ID of the next task.
               - name: displayName
                 type: String
                 description: |
@@ -912,11 +946,11 @@ properties:
                 type: String
                 required: true
                 description: |
-                  ID of the next task.
+                  Task number of the next task.
               - name: taskConfigId
                 type: String
                 description: |
-                  Task number of the next task.
+                  ID of the next task.
               - name: displayName
                 type: String
                 description: |

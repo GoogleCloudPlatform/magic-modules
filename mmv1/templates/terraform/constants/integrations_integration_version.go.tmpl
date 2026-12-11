@@ -88,4 +88,57 @@ func integrationsIntegrationVersionRawListElems(parent cty.Value, attr string) [
 	}
 	return listVal.AsValueSlice()
 }
+
+// integrationsIntegrationVersionRawTaskParamZeroValue looks up the configured (taskID, paramKey)
+// entry in rawCfg and returns any explicit zero-value scalar from its value block. The boolean
+// result reports whether the matching task parameter's value block was available and known in
+// rawCfg (so callers only fall back to API placeholder matching when raw config is unavailable).
+func integrationsIntegrationVersionRawTaskParamZeroValue(rawCfg cty.Value, taskID, paramKey string) (map[string]interface{}, bool) {
+	rawCfg = integrationsIntegrationVersionUnmarkCty(rawCfg)
+	if rawCfg.IsNull() || !rawCfg.IsKnown() || !rawCfg.Type().IsObjectType() {
+		return nil, false
+	}
+	for _, rawTask := range integrationsIntegrationVersionRawListElems(rawCfg, "task_configs") {
+		rt := integrationsIntegrationVersionUnmarkCty(rawTask)
+		if rt.IsNull() || !rt.IsKnown() || !rt.Type().IsObjectType() || !rt.Type().HasAttribute("task_id") {
+			continue
+		}
+		tid := integrationsIntegrationVersionUnmarkCty(rt.GetAttr("task_id"))
+		if tid.IsNull() || !tid.IsKnown() || tid.Type() != cty.String || tid.AsString() != taskID {
+			continue
+		}
+		for _, rawParam := range integrationsIntegrationVersionRawListElems(rt, "parameters") {
+			rp := integrationsIntegrationVersionUnmarkCty(rawParam)
+			if rp.IsNull() || !rp.IsKnown() || !rp.Type().IsObjectType() || !rp.Type().HasAttribute("key") || !rp.Type().HasAttribute("value") {
+				continue
+			}
+			pk := integrationsIntegrationVersionUnmarkCty(rp.GetAttr("key"))
+			if pk.IsNull() || !pk.IsKnown() || pk.Type() != cty.String || pk.AsString() != paramKey {
+				continue
+			}
+			valAttr := integrationsIntegrationVersionUnmarkCty(rp.GetAttr("value"))
+			if valAttr.IsNull() || !valAttr.IsKnown() || (!valAttr.Type().IsListType() && !valAttr.Type().IsTupleType()) {
+				return nil, false
+			}
+			elems := valAttr.AsValueSlice()
+			if len(elems) == 0 {
+				return nil, true
+			}
+			elem := integrationsIntegrationVersionUnmarkCty(elems[0])
+			if elem.IsNull() || !elem.IsKnown() || !elem.Type().IsObjectType() {
+				return nil, false
+			}
+			for _, attr := range []string{"boolean_value", "double_value", "string_value"} {
+				if elem.Type().HasAttribute(attr) {
+					av := integrationsIntegrationVersionUnmarkCty(elem.GetAttr(attr))
+					if !av.IsKnown() {
+						return nil, false
+					}
+				}
+			}
+			return integrationsIntegrationVersionExtractZeroValueType(valAttr), true
+		}
+	}
+	return nil, false
+}
 {{- end }}

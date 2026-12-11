@@ -1,7 +1,7 @@
 resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
   location    = "{{index $.Vars "location"}}"
   integration = "{{index $.ResourceIdVars "integration_name"}}"
-  description = "Unmasked task parameter update"
+  description = "Masked-to-masked task parameter update"
 
   task_configs {
     task         = "FieldMappingTask"
@@ -9,10 +9,34 @@ resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
     display_name = "masked_task"
 
     parameters {
-      key    = "secret_param"
-      masked = false
+      key    = "secret_bool_false"
+      masked = true
       value {
-        string_value = "my-plain-value"
+        boolean_value = true
+      }
+    }
+
+    parameters {
+      key    = "secret_double_zero"
+      masked = true
+      value {
+        double_value = 4.25
+      }
+    }
+
+    parameters {
+      key    = "secret_str"
+      masked = true
+      value {
+        string_value = "my-rotated-secret"
+      }
+    }
+
+    parameters {
+      key    = "secret_str_empty"
+      masked = true
+      value {
+        string_value = "now-non-empty"
       }
     }
   }
