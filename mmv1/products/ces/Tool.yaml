@@ -87,13 +87,22 @@ samples:
           app_id: 'app-id'
   - name: "ces_tool_widget_basic"
     primary_resource_id: "ces_tool_widget_basic"
+    resource_id_vars:
+      tool_display_name: 'ces_tool_widget_basic'
+      app_display_name: 'my-app'
+      tool_id: 'ces_tool_basic7'
+      app_id: 'app-id'
     steps:
       - name: "ces_tool_widget_basic"
-        resource_id_vars:
-          tool_display_name: 'ces_tool_widget_basic'
-          app_display_name: 'my-app'
-          tool_id: 'ces_tool_basic7'
-          app_id: 'app-id'
+      - name: "ces_tool_widget_service_directory"
+        config_path: "templates/terraform/samples/services/ces/ces_tool_widget_service_directory.tf.tmpl"
+        vars:
+          service_directory_service: "projects/example/locations/us/namespaces/namespace/services/service"
+      - name: "ces_tool_widget_service_directory_update"
+        config_path: "templates/terraform/samples/services/ces/ces_tool_widget_service_directory.tf.tmpl"
+        vars:
+          service_directory_service: "projects/example/locations/us/namespaces/namespace/services/service-updated"
+      - name: "ces_tool_widget_service_directory_unset"
 autogen_status: VG9vbA==
 parameters:
   - name: location
@@ -1374,6 +1383,12 @@ properties:
               The name of Service Directory service.
               Format: projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}
             required: true
+  - name: readOnly
+    type: Boolean
+    description: |-
+      Indicates whether the tool is read-only. If true, the tool cannot be
+      modified by the user.
+    output: true
   - name: updateTime
     type: String
     description: Timestamp when the tool was last updated.
@@ -1717,6 +1732,17 @@ properties:
                   The description of the Python function, parsed from the python code's
                   docstring.
                 output: true
+              - name: serviceDirectoryConfig
+                type: NestedObject
+                description: Optional. Service Directory configuration for the tool.
+                properties:
+                  - name: service
+                    type: String
+                    description: |-
+                      The name of [Service Directory](https://cloud.google.com/service-directory) service.
+                      Format: `projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}`.
+                      Location of the service directory must be the same as the location of the app.
+                    required: true
           - name: mode
             type: Enum
             description: Optional. The mode of the data mapping.
