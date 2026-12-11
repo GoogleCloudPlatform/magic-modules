@@ -5,7 +5,8 @@
     "name": "//cloudkms.googleapis.com/placeholder-foobar",
     "resource": {
       "data": {
-        "state": "ENABLED"
+        "state": "ENABLED",
+        "trustedWrappingEnabled": false
       },
       "discovery_name": "CryptoKeyVersion",
       "parent": "//cloudresourcemanager.googleapis.com/projects/foobar"

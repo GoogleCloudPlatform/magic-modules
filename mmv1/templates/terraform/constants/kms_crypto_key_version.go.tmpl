@@ -1,0 +1,16 @@
+var kmsCryptoKeyVersionNumericProjectRegex = regexp.MustCompile(`^projects/\d+/`)
+
+// kmsCryptoKeyVersionEkmConnectionBackendOverrideDiffSuppress suppresses diffs
+// when ekm_connection_backend_override differs only by project ID vs project
+// number, because the KMS API returns the project segment from the parent
+// crypto_key resource name.
+func kmsCryptoKeyVersionEkmConnectionBackendOverrideDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
+	if old == new {
+		return true
+	}
+	if kmsCryptoKeyVersionNumericProjectRegex.MatchString(old) && kmsCryptoKeyVersionNumericProjectRegex.MatchString(new) {
+		return false
+	}
+	return tpgresource.ProjectIDDiffSuppress(k, old, new, d) ||
+		tpgresource.ProjectNumberDiffSuppress(k, old, new, d)
+}

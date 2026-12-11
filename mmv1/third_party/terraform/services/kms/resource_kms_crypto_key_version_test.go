@@ -11,6 +11,7 @@ import (
 	_ "github.com/hashicorp/terraform-provider-google/google/services/secretmanager"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/querycheck"
 	"github.com/hashicorp/terraform-plugin-testing/querycheck/queryfilter"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
@@ -266,6 +267,7 @@ func TestAccKmsCryptoKeyVersion_externalProtectionLevelOptionsVpc(t *testing.T) 
 	keyRingName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
 	cryptoKeyName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
 	ekmConnectionName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
+	ekmConnectionOverrideName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
 	keyPath := "data.google_secret_manager_secret_version.key_path.secret_data"
 	updatedKeyPath := "data.google_secret_manager_secret_version.key_path_updated.secret_data"
 
@@ -274,7 +276,7 @@ func TestAccKmsCryptoKeyVersion_externalProtectionLevelOptionsVpc(t *testing.T) 
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpc(projectId, keyRingName, cryptoKeyName, ekmConnectionName, keyPath),
+				Config: testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpc(projectId, keyRingName, cryptoKeyName, ekmConnectionName, ekmConnectionOverrideName, keyPath),
 			},
 			{
 				ResourceName:            "google_kms_crypto_key_version.crypto_key_version",
@@ -283,10 +285,81 @@ func TestAccKmsCryptoKeyVersion_externalProtectionLevelOptionsVpc(t *testing.T) 
 				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 			{
-				Config: testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpc(projectId, keyRingName, cryptoKeyName, ekmConnectionName, updatedKeyPath),
+				Config: testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpcWithOverride(projectId, keyRingName, cryptoKeyName, ekmConnectionName, ekmConnectionOverrideName, keyPath),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_kms_crypto_key_version.crypto_key_version", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_kms_crypto_key_version.crypto_key_version",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+			{
+				Config: testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpcWithDefaultBackendOverride(projectId, keyRingName, cryptoKeyName, ekmConnectionName, ekmConnectionOverrideName, updatedKeyPath),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_kms_crypto_key_version.crypto_key_version", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_kms_crypto_key_version.crypto_key_version",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+			{
+				Config: testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpc(projectId, keyRingName, cryptoKeyName, ekmConnectionName, ekmConnectionOverrideName, updatedKeyPath),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_kms_crypto_key_version.crypto_key_version", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_kms_crypto_key_version.crypto_key_version",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+		},
+	})
+}
+
+// trusted_wrapping_enabled = true requires an HSM_SINGLE_TENANT key backed by
+// an active SingleTenantHsmInstance with key_portability_enabled = true.
+// Activating a SingleTenantHsmInstance requires dedicated single-tenant HSM
+// provisioning and out-of-band 2FA quorum key registration via
+// SingleTenantHsmInstanceProposal, so it cannot be provisioned in a
+// self-contained acceptance test.
+func TestAccKmsCryptoKeyVersion_trustedWrappingEnabled(t *testing.T) {
+	t.Parallel()
+
+	projectId := fmt.Sprintf("tf-test-%d", acctest.RandInt(t))
+	projectOrg := envvar.GetTestOrgFromEnv(t)
+	projectBillingAccount := envvar.GetTestBillingAccountFromEnv(t)
+	keyRingName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
+	cryptoKeyName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testGoogleKmsCryptoKeyVersion_trustedWrappingEnabled(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName),
+			},
+			{
+				ResourceName:            "google_kms_crypto_key_version.omitted",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+			{
+				ResourceName:            "google_kms_crypto_key_version.explicit_false",
 				ImportState:             true,
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
@@ -583,7 +656,7 @@ resource "google_kms_crypto_key_version" "crypto_key_version" {
 }
 
 // EkmConnection setup and creation is based off of resource_kms_ekm_connection_test.go
-func testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpc(projectId, keyRingName, cryptoKeyName, ekmConnectionName, keyPath string) string {
+func testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpcSetup(projectId, keyRingName, cryptoKeyName, ekmConnectionName, ekmConnectionOverrideName string) string {
 	return fmt.Sprintf(`
 data "google_project" "vpc-project" {
   project_id = "cloud-ekm-refekm-playground"
@@ -633,6 +706,23 @@ resource "google_kms_ekm_connection" "example-ekmconnection" {
   ]
 }
 
+resource "google_kms_ekm_connection" "example-ekmconnection-override" {
+  name                = "%s"
+  location            = "us-central1"
+  key_management_mode = "MANUAL"
+  service_resolvers {
+    service_directory_service = data.google_secret_manager_secret_version.servicedirectoryservice.secret_data
+    hostname                  = data.google_secret_manager_secret_version.hostname.secret_data
+    server_certificates {
+      raw_der = data.google_secret_manager_secret_version.raw_der.secret_data
+    }
+  }
+  depends_on = [
+    google_project_iam_member.add_pscAuthorizedService,
+    google_project_iam_member.add_sdviewer
+  ]
+}
+
 resource "google_kms_key_ring" "key_ring" {
 	project  = data.google_project.project.project_id
 	name     = "%s"
@@ -663,12 +753,80 @@ data "google_secret_manager_secret_version" "key_path_updated" {
   secret = "external-keypath-update-test"
   project = "315636579862"
 }
+`, projectId, ekmConnectionName, ekmConnectionOverrideName, keyRingName, cryptoKeyName)
+}
 
+func testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpc(projectId, keyRingName, cryptoKeyName, ekmConnectionName, ekmConnectionOverrideName, keyPath string) string {
+	return testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpcSetup(projectId, keyRingName, cryptoKeyName, ekmConnectionName, ekmConnectionOverrideName) + fmt.Sprintf(`
 resource "google_kms_crypto_key_version" "crypto_key_version" {
 	crypto_key = google_kms_crypto_key.crypto_key.id
 	external_protection_level_options {
 		ekm_connection_key_path = %s
 	}
 }
-`, projectId, ekmConnectionName, keyRingName, cryptoKeyName, keyPath)
+`, keyPath)
+}
+
+func testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpcWithOverride(projectId, keyRingName, cryptoKeyName, ekmConnectionName, ekmConnectionOverrideName, keyPath string) string {
+	return testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpcSetup(projectId, keyRingName, cryptoKeyName, ekmConnectionName, ekmConnectionOverrideName) + fmt.Sprintf(`
+resource "google_kms_crypto_key_version" "crypto_key_version" {
+	crypto_key = google_kms_crypto_key.crypto_key.id
+	external_protection_level_options {
+		ekm_connection_key_path         = %s
+		ekm_connection_backend_override = google_kms_ekm_connection.example-ekmconnection-override.id
+	}
+}
+`, keyPath)
+}
+
+func testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpcWithDefaultBackendOverride(projectId, keyRingName, cryptoKeyName, ekmConnectionName, ekmConnectionOverrideName, keyPath string) string {
+	return testGoogleKmsCryptoKeyVersion_externalProtectionLevelOptionsVpcSetup(projectId, keyRingName, cryptoKeyName, ekmConnectionName, ekmConnectionOverrideName) + fmt.Sprintf(`
+resource "google_kms_crypto_key_version" "crypto_key_version" {
+	crypto_key = google_kms_crypto_key.crypto_key.id
+	external_protection_level_options {
+		ekm_connection_key_path         = %s
+		ekm_connection_backend_override = google_kms_ekm_connection.example-ekmconnection.id
+	}
+}
+`, keyPath)
+}
+
+func testGoogleKmsCryptoKeyVersion_trustedWrappingEnabled(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName string) string {
+	return fmt.Sprintf(`
+resource "google_project" "acceptance" {
+	name            = "%s"
+	project_id      = "%s"
+	org_id          = "%s"
+	billing_account = "%s"
+	deletion_policy = "DELETE"
+}
+
+resource "google_project_service" "acceptance" {
+	project = google_project.acceptance.project_id
+	service = "cloudkms.googleapis.com"
+}
+
+resource "google_kms_key_ring" "key_ring" {
+	project  = google_project_service.acceptance.project
+	name     = "%s"
+	location = "us-central1"
+}
+
+resource "google_kms_crypto_key" "crypto_key" {
+	name     = "%s"
+	key_ring = google_kms_key_ring.key_ring.id
+	labels = {
+		key = "value"
+	}
+}
+
+resource "google_kms_crypto_key_version" "omitted" {
+	crypto_key = google_kms_crypto_key.crypto_key.id
+}
+
+resource "google_kms_crypto_key_version" "explicit_false" {
+	crypto_key               = google_kms_crypto_key.crypto_key.id
+	trusted_wrapping_enabled = false
+}
+`, projectId, projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName)
 }
