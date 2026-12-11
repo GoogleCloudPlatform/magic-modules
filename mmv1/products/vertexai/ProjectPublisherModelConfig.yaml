@@ -59,12 +59,12 @@ custom_code:
 samples:
   - name: vertex_ai_project_publisher_model_config_basic
     primary_resource_id: config
-    # The project config is a singleton; the full sample tests it.
-    exclude_test: true
+    sequential_test_group: ProjectPublisherModelConfig
     steps:
       - name: vertex_ai_project_publisher_model_config_basic
   - name: vertex_ai_project_publisher_model_config_full
     primary_resource_id: config
+    sequential_test_group: ProjectPublisherModelConfig
     steps:
       - name: vertex_ai_project_publisher_model_config_full
         resource_id_vars:
