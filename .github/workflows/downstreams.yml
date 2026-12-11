@@ -49,9 +49,12 @@ jobs:
     with:
       repo: 'terraform-provider-google-beta'
 
+  # Not a required merge-queue check; skipped on merge_group to save queue
+  # runners and avoid mid-run cancellation when the merge-queue branch is
+  # deleted after merge. Still runs on pull_request and push (which warms caches).
   terraform-google-conversion:
     name: terraform-google-conversion
-    if: ${{ github.event_name != 'delete' }}
+    if: ${{ github.event_name != 'delete' && github.event_name != 'merge_group' }}
     permissions:
       contents: read
     uses: ./.github/workflows/unit-test-tgc.yml

@@ -82,7 +82,7 @@ jobs:
 
       # Intentionally omit restore-keys on push so each commit builds into a
       # clean ~/.cache/go-build and saves a bounded single-commit cache for
-      # PR/merge_group runs instead of accumulating stale objects across pushes.
+      # PR runs instead of accumulating stale objects across pushes.
       - name: Cache Go build cache on push
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         if: github.event_name == 'push'
