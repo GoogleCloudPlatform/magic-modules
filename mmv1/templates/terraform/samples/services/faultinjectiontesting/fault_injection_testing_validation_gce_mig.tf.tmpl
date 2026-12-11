@@ -1,0 +1,14 @@
+data "google_project" "project" {}
+
+resource "google_fault_injection_testing_validation" "{{$.PrimaryResourceId}}" {
+  location      = "us-central1"
+  validation_id = "{{index $.ResourceIdVars "validation_id"}}"
+
+  action {
+    gce_fail_compute {
+      mig {
+        instance_group_manager = "projects/${data.google_project.project.project_id}/zones/us-central1-a/instanceGroupManagers/my-mig"
+      }
+    }
+  }
+}
