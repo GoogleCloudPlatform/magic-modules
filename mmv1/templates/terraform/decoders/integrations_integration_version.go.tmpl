@@ -28,4 +28,32 @@ if cld, ok := res["cloudLoggingDetails"].(map[string]interface{}); ok {
 	}
 }
 
+// The API automatically injects server-managed system variables into integrationParameters
+// on every create and update. Filter them out so user-defined parameters round-trip cleanly.
+systemIntegrationParams := map[string]bool{
+	"`ExecutionMode`":       true,
+	"`ErrorInfo`":           true,
+	"`ExecutionId`":         true,
+	"`IntegrationName`":     true,
+	"`Region`":              true,
+	"`ProjectId`":           true,
+	"`X-AppInt-Credentials`": true,
+}
+if rawParams, ok := res["integrationParameters"].([]interface{}); ok {
+	filtered := make([]interface{}, 0, len(rawParams))
+	for _, raw := range rawParams {
+		if m, ok := raw.(map[string]interface{}); ok {
+			if key, _ := m["key"].(string); systemIntegrationParams[key] {
+				continue
+			}
+		}
+		filtered = append(filtered, raw)
+	}
+	if len(filtered) == 0 {
+		delete(res, "integrationParameters")
+	} else {
+		res["integrationParameters"] = filtered
+	}
+}
+
 return res, nil

@@ -33,7 +33,10 @@ timeouts:
 # Parent {{integration}} URL parameter prevents automatic sweeper generation.
 exclude_sweeper: true
 custom_code:
+  constants: templates/terraform/constants/integrations_integration_version.go.tmpl
+  encoder: templates/terraform/encoders/integrations_integration_version.go.tmpl
   decoder: templates/terraform/decoders/integrations_integration_version.go.tmpl
+  post_create: templates/terraform/post_create/integrations_integration_version.go.tmpl
   test_check_destroy: templates/terraform/custom_check_destroy/integrations_integration_version.go.tmpl
 samples:
   - name: integrations_integration_version_basic
@@ -52,6 +55,24 @@ samples:
         include_step_doc: true
       - name: integrations_integration_version_update
       - name: integrations_integration_version_unset_nested
+      - name: integrations_integration_version_unset
+  - name: integrations_integration_version_parameters
+    primary_resource_id: parameters_example
+    # Exhaustive lifecycle test covering integration_parameters and integration_config_parameters value types.
+    exclude_basic_doc: true
+    resource_id_vars:
+      integration_name: example-int-params
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
+    steps:
+      - name: integrations_integration_version_parameters
+      - name: integrations_integration_version_parameters_update
+      - name: integrations_integration_version_parameters_unset_nested
+      - name: integrations_integration_version_parameters_unset_mid
+      - name: integrations_integration_version_parameters_unset_blocks
+      - name: integrations_integration_version_parameters_unset_mid_blocks
       - name: integrations_integration_version_unset
 parameters:
   - name: location
@@ -168,3 +189,376 @@ properties:
         send_empty_value: true
         description: |
           Status of whether Cloud Logging is enabled or not for the integration version.
+  - name: integrationParameters
+    type: Array
+    description: |
+      User-defined parameters that are expected to be passed to the integration when an event is triggered.
+      Server-managed system variables (such as `ExecutionMode`, `ErrorInfo`, `ExecutionId`, `IntegrationName`,
+      `Region`, `ProjectId`, and `X-AppInt-Credentials`) are managed automatically by the service and filtered out.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: key
+          type: String
+          required: true
+          description: |
+            Key is used to retrieve the corresponding parameter value. This should be unique for a given
+            fired event.
+        - name: dataType
+          type: String
+          required: true
+          description: |
+            Type of the parameter. See the Application Integration API documentation for possible values
+            (for example, `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`,
+            `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`, `PROTO_VALUE`, `PROTO_ARRAY`,
+            `NON_SERIALIZABLE_OBJECT`, `PROTO_ENUM`, `PROTO_ENUM_ARRAY`, `BYTES`, `BYTES_ARRAY`).
+        - name: defaultValue
+          type: NestedObject
+          description: |
+            Default values for the defined keys. Each value can be a string, integer, double, boolean,
+            array of primitives, or JSON value.
+          custom_expand: templates/terraform/custom_expand/integrations_value_type.go.tmpl
+          properties:
+            - name: stringValue
+              type: String
+              description: |
+                String value.
+            - name: intValue
+              type: String
+              description: |
+                Integer value (int64 encoded as string).
+            - name: doubleValue
+              type: Double
+              description: |
+                Double number value.
+            - name: booleanValue
+              type: Boolean
+              description: |
+                Boolean value.
+            - name: stringArray
+              type: NestedObject
+              description: |
+                String array value.
+              properties:
+                - name: stringValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of string values.
+                  item_type:
+                    type: String
+            - name: intArray
+              type: NestedObject
+              description: |
+                Integer array value.
+              properties:
+                - name: intValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of integer values (int64 encoded as strings).
+                  item_type:
+                    type: String
+            - name: doubleArray
+              type: NestedObject
+              description: |
+                Double number array value.
+              properties:
+                - name: doubleValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of double values.
+                  item_type:
+                    type: Double
+            - name: booleanArray
+              type: NestedObject
+              description: |
+                Boolean array value.
+              properties:
+                - name: booleanValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of boolean values.
+                  item_type:
+                    type: Boolean
+            - name: jsonValue
+              type: String
+              description: |
+                JSON value encoded as a string.
+              state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+              custom_flatten: templates/terraform/custom_flatten/integrations_normalize_json.go.tmpl
+              validation:
+                function: validation.StringIsJSON
+        - name: displayName
+          type: String
+          description: |
+            The server-computed display name (derived from `key`) used in the UI.
+          output: true
+        - name: isTransient
+          type: Boolean
+          description: |
+            Specifies whether this parameter is transient (only exists during execution).
+        - name: inputOutputType
+          type: Enum
+          description: |
+            Specifies the input/output type for the parameter.
+          enum_values:
+            - IN
+            - OUT
+            - IN_OUT
+        - name: producer
+          type: String
+          description: |
+            The identifier of the node (TaskConfig/TriggerConfig) in the integration that produces this variable.
+        - name: searchable
+          type: Boolean
+          description: |
+            Indicates whether this variable can be used as a search filter in execution logs.
+        - name: jsonSchema
+          type: String
+          description: |
+            This field is used to provide a JSON schema for `JSON_VALUE` parameters.
+          state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+          custom_flatten: templates/terraform/custom_flatten/integrations_normalize_json.go.tmpl
+          validation:
+            function: validation.StringIsJSON
+        - name: containsLargeData
+          type: Boolean
+          description: |
+            Indicates whether this variable contains large data and needs to be uploaded to Cloud Storage.
+        - name: masked
+          type: Boolean
+          description: |
+            True if this parameter should be masked in the logs.
+        - name: description
+          type: String
+          description: |
+            Description of the integration parameter.
+  - name: integrationConfigParameters
+    type: Array
+    description: |
+      Config parameters that are expected to be passed to the integration when an integration is published.
+      Config parameter keys must start with `` `CONFIG_ `` and end with `` ` ``.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: parameter
+          type: NestedObject
+          required: true
+          description: |
+            Metadata for the given config parameter.
+          properties:
+            - name: key
+              type: String
+              required: true
+              description: |
+                Key is used to retrieve the corresponding config parameter value. Must start with
+                `` `CONFIG_ `` and end with `` ` ``.
+            - name: dataType
+              type: String
+              required: true
+              description: |
+                Type of the config parameter. See the Application Integration API documentation for possible values.
+            - name: defaultValue
+              type: NestedObject
+              description: |
+                Default value for the config parameter.
+              custom_expand: templates/terraform/custom_expand/integrations_value_type.go.tmpl
+              properties:
+                - name: stringValue
+                  type: String
+                  description: |
+                    String value.
+                - name: intValue
+                  type: String
+                  description: |
+                    Integer value (int64 encoded as string).
+                - name: doubleValue
+                  type: Double
+                  description: |
+                    Double number value.
+                - name: booleanValue
+                  type: Boolean
+                  description: |
+                    Boolean value.
+                - name: stringArray
+                  type: NestedObject
+                  description: |
+                    String array value.
+                  properties:
+                    - name: stringValues
+                      type: Array
+                      required: true
+                      description: |
+                        List of string values.
+                      item_type:
+                        type: String
+                - name: intArray
+                  type: NestedObject
+                  description: |
+                    Integer array value.
+                  properties:
+                    - name: intValues
+                      type: Array
+                      required: true
+                      description: |
+                        List of integer values (int64 encoded as strings).
+                      item_type:
+                        type: String
+                - name: doubleArray
+                  type: NestedObject
+                  description: |
+                    Double number array value.
+                  properties:
+                    - name: doubleValues
+                      type: Array
+                      required: true
+                      description: |
+                        List of double values.
+                      item_type:
+                        type: Double
+                - name: booleanArray
+                  type: NestedObject
+                  description: |
+                    Boolean array value.
+                  properties:
+                    - name: booleanValues
+                      type: Array
+                      required: true
+                      description: |
+                        List of boolean values.
+                      item_type:
+                        type: Boolean
+                - name: jsonValue
+                  type: String
+                  description: |
+                    JSON value encoded as a string.
+                  state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+                  custom_flatten: templates/terraform/custom_flatten/integrations_normalize_json.go.tmpl
+                  validation:
+                    function: validation.StringIsJSON
+            - name: displayName
+              type: String
+              description: |
+                The server-computed display name (derived from `key`) used in the UI.
+              output: true
+            - name: isTransient
+              type: Boolean
+              description: |
+                Specifies whether this parameter is transient (only exists during execution).
+            - name: inputOutputType
+              type: Enum
+              description: |
+                Specifies the input/output type for the parameter.
+              enum_values:
+                - IN
+                - OUT
+                - IN_OUT
+            - name: producer
+              type: String
+              description: |
+                The identifier of the node (TaskConfig/TriggerConfig) in the integration that produces this variable.
+            - name: searchable
+              type: Boolean
+              description: |
+                Indicates whether this variable can be used as a search filter in execution logs.
+            - name: jsonSchema
+              type: String
+              description: |
+                This field is used to provide a JSON schema for `JSON_VALUE` parameters.
+              state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+              custom_flatten: templates/terraform/custom_flatten/integrations_normalize_json.go.tmpl
+              validation:
+                function: validation.StringIsJSON
+            - name: containsLargeData
+              type: Boolean
+              description: |
+                Indicates whether this variable contains large data and needs to be uploaded to Cloud Storage.
+            - name: masked
+              type: Boolean
+              description: |
+                True if this parameter should be masked in the logs.
+            - name: description
+              type: String
+              description: |
+                Description of the config parameter.
+        - name: value
+          type: NestedObject
+          description: |
+            Value for the config parameter passed to the integration.
+          custom_expand: templates/terraform/custom_expand/integrations_value_type.go.tmpl
+          properties:
+            - name: stringValue
+              type: String
+              description: |
+                String value.
+            - name: intValue
+              type: String
+              description: |
+                Integer value (int64 encoded as string).
+            - name: doubleValue
+              type: Double
+              description: |
+                Double number value.
+            - name: booleanValue
+              type: Boolean
+              description: |
+                Boolean value.
+            - name: stringArray
+              type: NestedObject
+              description: |
+                String array value.
+              properties:
+                - name: stringValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of string values.
+                  item_type:
+                    type: String
+            - name: intArray
+              type: NestedObject
+              description: |
+                Integer array value.
+              properties:
+                - name: intValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of integer values (int64 encoded as strings).
+                  item_type:
+                    type: String
+            - name: doubleArray
+              type: NestedObject
+              description: |
+                Double number array value.
+              properties:
+                - name: doubleValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of double values.
+                  item_type:
+                    type: Double
+            - name: booleanArray
+              type: NestedObject
+              description: |
+                Boolean array value.
+              properties:
+                - name: booleanValues
+                  type: Array
+                  required: true
+                  description: |
+                    List of boolean values.
+                  item_type:
+                    type: Boolean
+            - name: jsonValue
+              type: String
+              description: |
+                JSON value encoded as a string.
+              state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+              custom_flatten: templates/terraform/custom_flatten/integrations_normalize_json.go.tmpl
+              validation:
+                function: validation.StringIsJSON
