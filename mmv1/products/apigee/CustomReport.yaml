@@ -1,0 +1,195 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: CustomReport
+description: |
+  A `CustomReport` in Apigee provides custom analytics dashboards in addition
+  to the standard dashboards. A custom report contains specifications for
+  metrics, dimensions, and filters.
+references:
+  guides:
+    Create custom reports: https://cloud.google.com/apigee/docs/api-platform/analytics/create-custom-reports
+  api: https://cloud.google.com/apigee/docs/reference/apis/apigee/rest/v1/organizations.reports
+docs:
+base_url: '{{org_id}}/reports'
+self_link: '{{org_id}}/reports/{{name}}'
+update_verb: PUT
+update_mask: false
+import_format:
+  - '{{%org_id}}/reports/{{name}}'
+error_retry_predicates:
+  - 'transport_tpg.IsApigeeRetryableError'
+samples:
+  - name: apigee_custom_report_basic
+    primary_resource_id: apigee_custom_report
+    # Apigee allows only one org per project, so CI tests need a dedicated google_project
+    # (covered by apigee_custom_report_basic_test).
+    exclude_test: true
+    resource_id_vars:
+      display_name: my-custom-report
+    steps:
+      - name: apigee_custom_report_basic
+  - name: apigee_custom_report_full
+    primary_resource_id: apigee_custom_report
+    # Apigee allows only one org per project, so CI tests need a dedicated google_project
+    # (covered by apigee_custom_report_basic_test).
+    exclude_test: true
+    resource_id_vars:
+      display_name: my-custom-report-full
+    steps:
+      - name: apigee_custom_report_full
+  - name: apigee_custom_report_basic_test
+    primary_resource_id: apigee_custom_report
+    exclude_basic_doc: true
+    external_providers: [time]
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    resource_id_vars:
+      display_name: my-custom-report
+    steps:
+      - name: apigee_custom_report_basic_test
+      - name: apigee_custom_report_full_test
+      - name: apigee_custom_report_update_test
+      - name: apigee_custom_report_unset_rest_test
+      - name: apigee_custom_report_unset_value_name_test
+      - name: apigee_custom_report_unset_value_block_test
+parameters:
+  - name: org_id
+    type: String
+    description: |
+      The Apigee Organization associated with the Apigee custom report,
+      in the format `organizations/{{org_name}}`.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      Unique identifier for the report specified as a system-generated UUID.
+    output: true
+  - name: displayName
+    type: String
+    description: |
+      Display name for the custom report.
+    required: true
+  - name: metrics
+    type: Array
+    description: |
+      List of metrics for the report.
+    required: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: name
+          type: String
+          description: |
+            Name of the metric (for example, `message_count`, `total_response_time`, or `tps`).
+          required: true
+        - name: function
+          type: Enum
+          description: |
+            Aggregate function applied to the metric. Required for all metrics except `tps`,
+            for which `function` must be omitted.
+          enum_values:
+            - sum
+            - max
+            - min
+            - avg
+  - name: dimensions
+    type: Array
+    description: |
+      List of dimensions for the report (for example, `apiproxy` or `developer_app`).
+      Once set, this field can be updated in place to a new non-empty list,
+      but cannot be cleared without recreating the resource.
+    default_from_api: true
+    item_type:
+      type: String
+  - name: filter
+    type: String
+    description: |
+      Filter expression for the report (for example, `(response_status_code eq 200)`).
+  - name: chartType
+    type: String
+    description: |
+      Chart type for the report (for example, `line` or `column`).
+      Once set, this field can be updated in place to a new non-empty value,
+      but cannot be cleared without recreating the resource.
+    default_from_api: true
+  - name: timeUnit
+    type: Enum
+    description: |
+      Time unit of aggregation for the report.
+    enum_values:
+      - second
+      - minute
+      - hour
+      - day
+      - week
+      - month
+  - name: properties
+    type: Array
+    description: |
+      Report properties such as UI metadata.
+      Once set, this field can be updated in place to a new non-empty list,
+      but cannot be cleared without recreating the resource.
+    default_from_api: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: property
+          type: String
+          description: |
+            Name of the property.
+        - name: value
+          type: Array
+          description: |
+            Property values.
+          item_type:
+            type: NestedObject
+            properties:
+              - name: name
+                type: String
+                description: |
+                  API key of the attribute.
+              - name: value
+                type: String
+                description: |
+                  Value of the attribute.
+  - name: createdAt
+    type: String
+    description: |
+      Time the report was created as milliseconds since epoch.
+    output: true
+  - name: lastModifiedAt
+    type: String
+    description: |
+      Modified time of this entity as milliseconds since epoch.
+    output: true
+  - name: lastViewedAt
+    type: String
+    description: |
+      Last viewed time of this entity as milliseconds since epoch.
+    output: true
+  - name: organization
+    type: String
+    description: |
+      Organization name.
+    output: true
+  - name: environment
+    type: String
+    description: |
+      Environment name.
+    output: true
