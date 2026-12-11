@@ -1,0 +1,359 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Experiment
+description: |
+  Represents a single fault injection experiment where faults are deliberately introduced
+  to your Google Cloud resources based on an experiment template.
+references:
+  guides:
+    Fault Injection Testing overview: https://docs.cloud.google.com/fault-injection-testing/overview
+docs:
+  note: |
+    Deleting a `google_fault_injection_testing_experiment` that has not yet reached the `COMPLETED`
+    state fails unless `deletion_policy = "FORCE"` is set on the resource.
+base_url: projects/{{project}}/locations/{{location}}/experiments
+self_link: projects/{{project}}/locations/{{location}}/experiments/{{experiment_id}}
+create_url: projects/{{project}}/locations/{{location}}/experiments?experimentId={{experiment_id}}
+delete_url: projects/{{project}}/locations/{{location}}/experiments/{{experiment_id}}?force=true
+immutable: true
+# Uses handwritten sweeper in resource_fault_injection_testing_experiment_sweeper.go to stop non-COMPLETED experiments before deletion.
+exclude_sweeper: true
+deletion_policy_custom_docs: true
+id_format: projects/{{project}}/locations/{{location}}/experiments/{{experiment_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/experiments/{{experiment_id}}
+  - '{{project}}/{{location}}/{{experiment_id}}'
+  - '{{location}}/{{experiment_id}}'
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+custom_code:
+  post_create: templates/terraform/post_create/fault_injection_testing_experiment.go.tmpl
+  pre_delete: templates/terraform/pre_delete/fault_injection_testing_experiment.go.tmpl
+samples:
+  - name: fault_injection_testing_experiment_basic
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    ignore_read_extra:
+      - deletion_policy
+      - state
+      - state_update_time
+      - start_time
+      - stop_time
+      - end_reason
+    steps:
+      - name: fault_injection_testing_experiment_basic
+        resource_id_vars:
+          experiment_id: experiment
+          experiment_template_id: exp-template
+          instance_name: fit-exp-vm
+  - name: fault_injection_testing_experiment_full
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    resource_id_vars:
+      experiment_id: experiment
+      experiment_template_id: exp-template
+      instance_name: fit-exp-vm
+    ignore_read_extra:
+      - deletion_policy
+      - state
+      - state_update_time
+      - start_time
+      - stop_time
+      - end_reason
+    steps:
+      - name: fault_injection_testing_experiment_full
+        vars:
+          deletion_policy: null
+      - name: fault_injection_testing_experiment_full_force_delete
+        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_full.tf.tmpl
+        vars:
+          deletion_policy: FORCE
+  - name: fault_injection_testing_experiment_start_on_create
+    primary_resource_id: default
+    # The v1beta API endpoint is not yet available; skip in google-beta while keeping GA (v1) tests active.
+    skip_func: 'if strings.Contains(faultinjectiontesting.Product.BaseUrl, "/v1beta/") { t.Skip("Fault Testing v1beta API endpoint is not yet available") }'
+    # Additional start-on-create acceptance test; keep docs focused on basic and full examples.
+    exclude_basic_doc: true
+    ignore_read_extra:
+      - deletion_policy
+      - state
+      - state_update_time
+      - start_time
+      - stop_time
+      - end_reason
+    steps:
+      - name: fault_injection_testing_experiment_start_on_create
+        resource_id_vars:
+          experiment_id: exp-start
+          experiment_template_id: exp-start-tmpl
+          instance_name: fit-exp-start-vm
+virtual_fields:
+  - name: deletion_policy
+    description: |
+      The deletion policy for the experiment.
+      Setting `deletion_policy = "FORCE"` automatically stops an uncompleted experiment
+      and waits for it to reach `COMPLETED` before deleting it. By default (`DELETE`),
+      Terraform attempts to delete the experiment directly, which fails if it has not yet
+      reached the `COMPLETED` state.
+
+      When a `terraform destroy` or `terraform apply` would delete the resource,
+      the command will fail if this field is set to `PREVENT` in Terraform state.
+      When set to `ABANDON`, the command will remove the resource from Terraform
+      management without updating or deleting the resource in the API.
+
+      Possible values: `DELETE`, `FORCE`, `PREVENT`, `ABANDON`. Defaults to `DELETE`.
+    type: String
+    # excluded from generation due to Universal Deletion Policy
+    exclude: true
+parameters:
+  - name: location
+    type: String
+    description: |
+      The location of the experiment, for example `us-central1`. Must match the location
+      of the referenced `experiment_template`.
+    required: true
+    immutable: true
+    url_param_only: true
+  - name: experimentId
+    type: String
+    description: |
+      The ID to use for the experiment, which becomes the final component of the resource name.
+      Must be 4-63 characters, start and end with a lowercase letter or number, and contain
+      only lowercase letters, numbers, and hyphens.
+    required: true
+    immutable: true
+    url_param_only: true
+properties:
+  - name: name
+    type: String
+    description: |
+      Unique identifier for the experiment.
+      Format: `projects/{project}/locations/{location}/experiments/{experiment}`
+    output: true
+  - name: displayName
+    type: String
+    description: |
+      A human-readable name of the experiment.
+    immutable: true
+  - name: description
+    type: String
+    description: |
+      Notes or details to describe the purpose or context of the experiment.
+      Maximum length is 2000 characters.
+    immutable: true
+  - name: experimentTemplate
+    type: String
+    description: |
+      The unique identifier of the reusable experiment template used to configure the experiment.
+      Format: `projects/{project}/locations/{location}/experimentTemplates/{experiment_template}`
+    required: true
+    immutable: true
+  - name: templateDisplayName
+    type: String
+    description: |
+      The human-readable name of the experiment template used for the experiment.
+    output: true
+    prefix: FaultInjectionTestingExperiment_
+  - name: templateDescription
+    type: String
+    description: |
+      The description from the experiment template used for the experiment.
+    output: true
+    prefix: FaultInjectionTestingExperiment_
+  - name: templateDuration
+    type: String
+    description: |
+      The planned duration of the experiment, as defined in the experiment template.
+    output: true
+    prefix: FaultInjectionTestingExperiment_
+  - name: effectiveAction
+    type: NestedObject
+    description: |
+      The specific fault introduced during the experiment, copied from the experiment template.
+    output: true
+    properties:
+      - name: cloudSqlFailover
+        type: NestedObject
+        description: |
+          Specifies a Cloud SQL failover action.
+        output: true
+        properties:
+          - name: instance
+            type: String
+            description: |
+              The identifying name of the Cloud SQL instance to fail over.
+            output: true
+      - name: l7LbHttpFault
+        type: NestedObject
+        description: |
+          Specifies injection of HTTP faults into a Layer 7 load balancer.
+        output: true
+        properties:
+          - name: forwardingRule
+            type: String
+            description: |
+              The identifying name of the forwarding rule resource where faults are injected.
+            output: true
+          - name: backendService
+            type: String
+            description: |
+              The identifying name of the backend service where faults are injected.
+            output: true
+          - name: abort
+            type: NestedObject
+            description: |
+              Returns an HTTP error status code for a percentage of requests.
+            output: true
+            properties:
+              - name: statusCode
+                type: Integer
+                description: |
+                  HTTP status code to return.
+                output: true
+              - name: percentage
+                type: Integer
+                description: |
+                  Percentage of requests to abort.
+                output: true
+          - name: delay
+            type: NestedObject
+            description: |
+              Delays HTTP responses for a percentage of requests.
+            output: true
+            properties:
+              - name: percentage
+                type: Integer
+                description: |
+                  Percentage of requests to delay.
+                output: true
+              - name: delay
+                type: String
+                description: |
+                  Delay duration.
+                output: true
+      - name: gceFailCompute
+        type: NestedObject
+        description: |
+          Specifies which Compute Engine instances to fail.
+        output: true
+        properties:
+          - name: secureTagValue
+            type: String
+            description: |
+              Specifies a group of non-MIG Compute Engine instances by secure tag.
+            output: true
+          - name: mig
+            type: NestedObject
+            description: |
+              Specifies a Managed Instance Group to fail.
+            output: true
+            properties:
+              - name: instanceGroupManager
+                type: String
+                description: |
+                  Specifies the manager of a managed instance group.
+                output: true
+          - name: location
+            type: String
+            description: |
+              Specifies the zone or region affected.
+            output: true
+          - name: instances
+            type: NestedObject
+            description: |
+              Specifies a list of Compute Engine instances to fail by name.
+            output: true
+            properties:
+              - name: instances
+                type: Array
+                description: |
+                  Specifies Compute Engine instances by resource name.
+                output: true
+                item_type:
+                  type: String
+  - name: state
+    type: String
+    description: |
+      The current state of the experiment (for example, `PREPARING`, `PREPARED`, `INJECTING`,
+      `INJECTED`, `REVERTING`, or `COMPLETED`).
+    output: true
+  - name: endReason
+    type: String
+    description: |
+      Why the experiment stopped (`CANCELLED` or `COMPLETED`).
+    output: true
+  - name: createTime
+    type: String
+    description: |
+      The date and time when the experiment record was created.
+    output: true
+  - name: startTime
+    type: String
+    description: |
+      The date and time when fault injection began.
+    output: true
+  - name: stateUpdateTime
+    type: String
+    description: |
+      The date and time when the experiment's state was last updated.
+    output: true
+  - name: stopTime
+    type: String
+    description: |
+      The date and time when the experiment entered the `REVERTING` state.
+    output: true
+  - name: startOnCreateEnabled
+    type: Boolean
+    description: |
+      If true, the experiment will be started immediately after creation.
+    immutable: true
+    send_empty_value: true
+  - name: error
+    type: NestedObject
+    description: |
+      Details of any error encountered while preparing or injecting this experiment.
+      Empty if successful.
+    output: true
+    properties:
+      - name: code
+        type: Integer
+        description: |
+          The status code, which should be an enum value of `google.rpc.Code`.
+        output: true
+      - name: message
+        type: String
+        description: |
+          A developer-facing error message, which should be in English.
+        output: true
+      - name: details
+        type: Array
+        description: |
+          A list of messages that carry the error details.
+        output: true
+        custom_flatten: templates/terraform/custom_flatten/fault_injection_testing_error_details.go.tmpl
+        item_type:
+          type: KeyValuePairs
+  - name: tags
+    type: KeyValuePairs
+    description: |
+      Resource Manager tag keys and values directly bound to this resource.
+      For example:
+      `"123/environment": "production"`, `"123/costCenter": "marketing"`.
+    immutable: true
+    ignore_read: true
