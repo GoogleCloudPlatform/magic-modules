@@ -1,0 +1,557 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: TestCase
+api_variant_patterns:
+  - projects/{project}/locations/{location}/integrations/{integration}/versions/{version}/testCases/{test_case}
+description: |
+  The TestCase resource used to manage functional test cases for an Application Integration version.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/application-integration/docs/overview
+    Test cases: https://cloud.google.com/application-integration/docs/test-cases
+  api: https://cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.integrations.versions.testCases
+base_url: projects/{{project}}/locations/{{location}}/integrations/{{integration}}/versions/{{version}}/testCases
+self_link: projects/{{project}}/locations/{{location}}/integrations/{{integration}}/versions/{{version}}/testCases/{{test_case_id}}
+update_verb: PATCH
+update_mask: true
+import_format:
+  - projects/{{project}}/locations/{{location}}/integrations/{{integration}}/versions/{{version}}/testCases/{{test_case_id}}
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+custom_code:
+  constants: templates/terraform/constants/integrations_test_case.go.tmpl
+  encoder: templates/terraform/encoders/integrations_test_case.go.tmpl
+samples:
+  - name: integrations_test_case_basic
+    primary_resource_id: example
+    resource_id_vars:
+      test_case_name: example-case
+    vars:
+      location: us-east4
+      integration: my-integration
+      version: my-version
+    test_vars_overrides:
+      location: BootstrapIntegrationsVersion(t, "us-east4").Region
+      integration: BootstrapIntegrationsVersion(t, "us-east4").Integration
+      version: BootstrapIntegrationsVersion(t, "us-east4").Version
+    steps:
+      - name: integrations_test_case_basic
+  - name: integrations_test_case_core
+    primary_resource_id: example
+    # Covered by integrations_test_case_basic; exercises updates and unsets of core fields.
+    exclude_basic_doc: true
+    resource_id_vars:
+      test_case_name: example-case-core
+    vars:
+      location: us-east4
+      integration: my-integration
+      version: my-version
+    test_vars_overrides:
+      location: BootstrapIntegrationsVersion(t, "us-east4").Region
+      integration: BootstrapIntegrationsVersion(t, "us-east4").Integration
+      version: BootstrapIntegrationsVersion(t, "us-east4").Version
+    steps:
+      - name: integrations_test_case_core
+        vars:
+          display_name_suffix: -v1
+          description: Initial test case description
+          trigger_id: api_trigger/trigger1
+          database_persistence_policy: DATABASE_PERSISTENCE_DISABLED
+      - name: integrations_test_case_core
+        vars:
+          display_name_suffix: -v2
+          description: Updated test case description
+          trigger_id: api_trigger/trigger2
+          database_persistence_policy: DATABASE_PERSISTENCE_ASYNC
+      - name: integrations_test_case_core
+        vars:
+          display_name_suffix: -v2
+          description: null
+          trigger_id: api_trigger/trigger2
+          database_persistence_policy: null
+  - name: integrations_test_case_input_parameters
+    primary_resource_id: example
+    # Covered by integrations_test_case_basic; exercises test_input_parameters updates, zero values, and unsets.
+    exclude_basic_doc: true
+    resource_id_vars:
+      test_case_name: example-case-params
+    vars:
+      location: us-east4
+      integration: my-integration
+      version: my-version
+    test_vars_overrides:
+      location: BootstrapIntegrationsVersion(t, "us-east4").Region
+      integration: BootstrapIntegrationsVersion(t, "us-east4").Integration
+      version: BootstrapIntegrationsVersion(t, "us-east4").Version
+    steps:
+      - name: integrations_test_case_input_parameters
+      - name: integrations_test_case_input_parameters_update
+      - name: integrations_test_case_input_parameters_minimal
+        vars:
+          param_key: keep_str_param
+          string_value: only-str
+          int_value: null
+      - name: integrations_test_case_input_parameters_minimal
+        vars:
+          param_key: null
+          string_value: null
+          int_value: '99'
+      - name: integrations_test_case_input_parameters_unset
+      - name: integrations_test_case_basic
+parameters:
+  - name: location
+    type: String
+    description: |
+      The location of the integration version.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: integration
+    type: String
+    description: |
+      The name of the integration that owns the version.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: version
+    type: String
+    description: |
+      The ID of the integration version. The version must be in DRAFT state.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      Auto-generated primary key.
+    output: true
+  - name: testCaseId
+    api_name: name
+    type: String
+    description: |
+      The server-assigned ID of the test case (the last segment of `name`).
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+  - name: displayName
+    type: String
+    description: |
+      The display name of the test case.
+    required: true
+  - name: description
+    type: String
+    description: |
+      Description of the test case.
+  - name: triggerId
+    type: String
+    description: |
+      This defines the trigger ID in the workflow which is considered to be executed as the starting point of the test case.
+    required: true
+  - name: databasePersistencePolicy
+    type: Enum
+    description: |
+      Various policies for how to persist the test execution info including execution info, execution export info, execution metadata index and execution param index.
+    enum_values:
+      - DATABASE_PERSISTENCE_DISABLED
+      - DATABASE_PERSISTENCE_ASYNC
+  - name: creatorEmail
+    type: String
+    description: |
+      The creator's email address. Generated based on the credentials of the user making the call.
+    output: true
+  - name: createTime
+    type: Time
+    description: |
+      Auto-generated creation timestamp.
+
+      A timestamp in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits. Examples: "2014-10-02T15:01:23Z" and "2014-10-02T15:01:23.045123456Z".
+    output: true
+  - name: lastModifierEmail
+    type: String
+    description: |
+      The last modifier's email address. Generated based on the credentials of the user making the call.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Auto-generated last update timestamp.
+
+      A timestamp in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits. Examples: "2014-10-02T15:01:23Z" and "2014-10-02T15:01:23.045123456Z".
+    output: true
+  - name: lockHolderEmail
+    type: String
+    description: |
+      The edit lock holder's email address. Generated based on the credentials of the user making the call.
+    output: true
+  - name: triggerConfig
+    type: NestedObject
+    description: |
+      Auto-generated trigger configuration copied from the workflow for `trigger_id`.
+    output: true
+    properties:
+      - name: label
+        type: String
+        description: |
+          The user created label for a particular trigger.
+        output: true
+      - name: trigger
+        type: String
+        description: |
+          Name of the trigger. Example: "API Trigger", "Cloud Pub Sub Trigger".
+        output: true
+      - name: triggerType
+        type: String
+        description: |
+          Type of trigger.
+        output: true
+      - name: triggerNumber
+        type: String
+        description: |
+          A number to uniquely identify each trigger config within the integration on UI.
+        output: true
+      - name: triggerId
+        type: String
+        description: |
+          Auto-generated trigger ID.
+        output: true
+      - name: description
+        type: String
+        description: |
+          User-provided description intended to give additional business context about the trigger.
+        output: true
+      - name: properties
+        type: KeyValuePairs
+        description: |
+          Configurable properties of the trigger, not to be confused with integration parameters.
+        output: true
+      - name: startTasks
+        type: Array
+        description: |
+          Set of task numbers from where the integration execution is started by this trigger.
+        output: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: taskConfigId
+              type: String
+              description: |
+                ID of the next task.
+              output: true
+            - name: taskId
+              type: String
+              description: |
+                Task number of the next task.
+              output: true
+            - name: condition
+              type: String
+              description: |
+                Standard filter expression for this task to become an eligible next task.
+              output: true
+            - name: displayName
+              type: String
+              description: |
+                User-provided label that is attached to this edge in the UI.
+              output: true
+            - name: description
+              type: String
+              description: |
+                User-provided description intended to give additional business context about the task.
+              output: true
+      - name: alertConfig
+        type: Array
+        description: |
+          An alert threshold configuration for the trigger + client + integration tuple.
+        output: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: displayName
+              type: String
+              description: |
+                Name of the alert.
+              output: true
+            - name: metricType
+              type: String
+              description: |
+                The type of metric.
+              output: true
+            - name: thresholdType
+              type: String
+              description: |
+                The threshold type, whether lower (expected_min) or upper (expected_max), for which this alert is being configured.
+              output: true
+            - name: thresholdValue
+              type: NestedObject
+              description: |
+                The metric value, above or below which the alert should be triggered.
+              output: true
+              properties:
+                - name: percentage
+                  type: Integer
+                  description: |
+                    Percentage threshold.
+                  output: true
+                - name: absolute
+                  type: String
+                  description: |
+                    Absolute value threshold.
+                  output: true
+            - name: aggregationPeriod
+              type: String
+              description: |
+                The period over which the metric value should be aggregated and evaluated.
+              output: true
+            - name: alertThreshold
+              type: Integer
+              description: |
+                For how many contiguous aggregation periods should the expected min or max be violated for the alert to be fired.
+              output: true
+            - name: durationThreshold
+              type: String
+              description: |
+                Duration value threshold for `*AVERAGE_DURATION` and `*PERCENTILE_DURATION` metrics.
+              output: true
+            - name: onlyFinalAttempt
+              type: Boolean
+              description: |
+                For either events or tasks, depending on the type of alert, count only final attempts, not retries.
+              output: true
+            - name: disableAlert
+              type: Boolean
+              description: |
+                When set to true, the metrics are not aggregated or pushed to Cloud Monitoring for this integration alert.
+              output: true
+      - name: cloudSchedulerConfig
+        type: NestedObject
+        description: |
+          Cloud Scheduler Trigger related metadata.
+        output: true
+        properties:
+          - name: serviceAccountEmail
+            type: String
+            description: |
+              Service account used by Cloud Scheduler to trigger the integration at scheduled time.
+            output: true
+          - name: cronTab
+            type: String
+            description: |
+              The cron tab of cloud scheduler trigger.
+            output: true
+          - name: location
+            type: String
+            description: |
+              The location where associated cloud scheduler job will be created.
+            output: true
+          - name: errorMessage
+            type: String
+            description: |
+              When the job was deleted from the Cloud Scheduler UI, this error message is populated.
+            output: true
+      - name: nextTasksExecutionPolicy
+        type: String
+        description: |
+          Dictates how next tasks will be executed.
+        output: true
+      - name: errorCatcherId
+        type: String
+        description: |
+          Error catcher ID of the error catch flow which will be executed when execution error happens in the task.
+        output: true
+      - name: position
+        type: NestedObject
+        description: |
+          Informs the front-end application where to draw this trigger config on the UI.
+        output: true
+        properties:
+          - name: x
+            type: Integer
+            description: |
+              X axis of the coordinate.
+            output: true
+          - name: 'y'
+            type: Integer
+            description: |
+              Y axis of the coordinate.
+            output: true
+      - name: inputVariables
+        type: NestedObject
+        description: |
+          List of input variables for the API trigger.
+        output: true
+        properties:
+          - name: names
+            type: Array
+            description: |
+              List of variable names.
+            output: true
+            item_type:
+              type: String
+      - name: outputVariables
+        type: NestedObject
+        description: |
+          List of output variables for the API trigger.
+        output: true
+        properties:
+          - name: names
+            type: Array
+            description: |
+              List of variable names.
+            output: true
+            item_type:
+              type: String
+  - name: testInputParameters
+    type: Array
+    description: |
+      Parameters that are expected to be passed to the test case when the test case is triggered.
+      This gives the user the ability to provide default values. This should include all the output variables of the trigger as input variables.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: key
+          type: String
+          description: |
+            Key is used to retrieve the corresponding parameter value. This should be unique for a given fired event.
+            These parameters must be predefined in the integration definition.
+        - name: dataType
+          type: String
+          description: |
+            Type of the parameter.
+            Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`, `PROTO_VALUE`, `PROTO_ARRAY`, `NON_SERIALIZABLE_OBJECT`, `PROTO_ENUM`, `SERIALIZED_OBJECT_VALUE`, `PROTO_ENUM_ARRAY`, `BYTES`, `BYTES_ARRAY`.
+        - name: defaultValue
+          type: NestedObject
+          description: |
+            Default values for the defined keys. Each value can either be string, int, double, boolean, JSON, or an array of primitives.
+            Only one field may be set within `default_value`.
+          properties:
+            - name: stringValue
+              type: String
+              description: |
+                String value.
+            - name: intValue
+              type: String
+              description: |
+                Integer value, represented as a 64-bit integer string.
+            - name: doubleValue
+              type: Double
+              description: |
+                Double number value.
+            - name: booleanValue
+              type: Boolean
+              description: |
+                Boolean value.
+            - name: jsonValue
+              type: String
+              description: |
+                JSON value represented as a JSON-encoded string.
+              state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+              custom_flatten: templates/terraform/custom_flatten/integrations_test_case_json_string.go.tmpl
+              validation:
+                function: validation.StringIsJSON
+            - name: stringArray
+              type: NestedObject
+              description: |
+                String array value.
+              properties:
+                - name: stringValues
+                  type: Array
+                  description: |
+                    String array elements.
+                  required: true
+                  item_type:
+                    type: String
+            - name: intArray
+              type: NestedObject
+              description: |
+                Integer array value.
+              properties:
+                - name: intValues
+                  type: Array
+                  description: |
+                    Integer array elements, represented as 64-bit integer strings.
+                  required: true
+                  item_type:
+                    type: String
+            - name: doubleArray
+              type: NestedObject
+              description: |
+                Double number array value.
+              properties:
+                - name: doubleValues
+                  type: Array
+                  description: |
+                    Double number array elements.
+                  required: true
+                  item_type:
+                    type: Double
+            - name: booleanArray
+              type: NestedObject
+              description: |
+                Boolean array value.
+              properties:
+                - name: booleanValues
+                  type: Array
+                  description: |
+                    Boolean array elements.
+                  required: true
+                  item_type:
+                    type: Boolean
+        - name: searchable
+          type: Boolean
+          description: |
+            Searchable in the execution log or not.
+        - name: displayName
+          type: String
+          description: |
+            The name (without prefix) to be displayed in the UI for this parameter. E.g. if the key is "foo.bar.myName", then the name would be "myName".
+          output: true
+        - name: inputOutputType
+          type: Enum
+          description: |
+            Specifies the input/output type for the parameter.
+          enum_values:
+            - IN
+            - OUT
+            - IN_OUT
+        - name: isTransient
+          type: Boolean
+          description: |
+            Whether this parameter is a transient parameter.
+        - name: producer
+          type: String
+          description: |
+            The identifier of the node (TaskConfig/TriggerConfig) this parameter was produced by, if it is a transient param or a copy of an input param.
+            Formatted as `<type>_<id>` where `<type>` is `1` (Task) or `2` (Trigger) and `<id>` is the numeric node ID (e.g. `1_1`).
+        - name: jsonSchema
+          type: String
+          description: |
+            This schema will be used to validate runtime JSON-typed values of this parameter.
+          state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+          custom_flatten: templates/terraform/custom_flatten/integrations_test_case_json_string.go.tmpl
+          validation:
+            function: validation.StringIsJSON
+        - name: containsLargeData
+          type: Boolean
+          description: |
+            Indicates whether this variable contains large data and needs to be uploaded to Cloud Storage.
+        - name: masked
+          type: Boolean
+          description: |
+            True if this parameter should be masked in the logs.
+        - name: description
+          type: String
+          description: |
+            Description of the parameter.

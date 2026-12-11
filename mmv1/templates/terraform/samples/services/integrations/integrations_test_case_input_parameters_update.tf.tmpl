@@ -1,0 +1,103 @@
+resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
+  location     = "{{index $.Vars "location"}}"
+  integration  = "{{index $.Vars "integration"}}"
+  version      = "{{index $.Vars "version"}}"
+  display_name = "{{index $.ResourceIdVars "test_case_name"}}"
+  trigger_id   = "api_trigger/trigger1"
+
+  test_input_parameters {
+    key                 = "int_param_updated"
+    data_type           = "INT_VALUE"
+    searchable          = false
+    input_output_type   = "IN_OUT"
+    is_transient        = false
+    producer            = "2_1"
+    contains_large_data = false
+    masked              = false
+    description         = "Updated int parameter"
+    default_value {
+      int_value = "84"
+    }
+  }
+
+  test_input_parameters {
+    key       = "str_param_updated"
+    data_type = "STRING_VALUE"
+    default_value {
+      string_value = "updated"
+    }
+  }
+
+  test_input_parameters {
+    key       = "empty_str_param"
+    data_type = "STRING_VALUE"
+    default_value {
+      string_value = ""
+    }
+  }
+
+  test_input_parameters {
+    key       = "double_param_updated"
+    data_type = "DOUBLE_VALUE"
+    default_value {
+      double_value = 0
+    }
+  }
+
+  test_input_parameters {
+    key       = "bool_param_updated"
+    data_type = "BOOLEAN_VALUE"
+    default_value {
+      boolean_value = false
+    }
+  }
+
+  test_input_parameters {
+    key         = "json_param_updated"
+    data_type   = "JSON_VALUE"
+    json_schema = jsonencode({ type = "array" })
+    default_value {
+      json_value = jsonencode({ key = "value2" })
+    }
+  }
+
+  test_input_parameters {
+    key       = "string_array_param_updated"
+    data_type = "STRING_ARRAY"
+    default_value {
+      string_array {
+        string_values = ["c", "d"]
+      }
+    }
+  }
+
+  test_input_parameters {
+    key       = "int_array_param_updated"
+    data_type = "INT_ARRAY"
+    default_value {
+      int_array {
+        int_values = ["3", "4"]
+      }
+    }
+  }
+
+  test_input_parameters {
+    key       = "double_array_param_updated"
+    data_type = "DOUBLE_ARRAY"
+    default_value {
+      double_array {
+        double_values = [0, 4.5]
+      }
+    }
+  }
+
+  test_input_parameters {
+    key       = "boolean_array_param_updated"
+    data_type = "BOOLEAN_ARRAY"
+    default_value {
+      boolean_array {
+        boolean_values = [false, true]
+      }
+    }
+  }
+}
