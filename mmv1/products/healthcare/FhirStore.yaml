@@ -128,6 +128,7 @@ properties:
       - DSTU2
       - STU3
       - R4
+      - R5
   - name: version
     type: Enum
     description: |
@@ -139,6 +140,7 @@ properties:
       - DSTU2
       - STU3
       - R4
+      - R5
   - name: consentConfig
     type: NestedObject
     description: |
