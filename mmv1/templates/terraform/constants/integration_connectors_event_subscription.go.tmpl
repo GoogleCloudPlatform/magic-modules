@@ -11,13 +11,14 @@
 	limitations under the License.
 */ -}}
 {{- if not $.ProductMetadata.IsTgcCompiler }}
-// IsIntegrationConnectorsEventSubscriptionTransientError retries when creating
-// or updating an Integration Connectors EventSubscription fails with a transient
-// internal LRO error (code 13), which can occur immediately after the parent
-// connection transitions to ACTIVE while eventing infrastructure settles.
+// IsIntegrationConnectorsEventSubscriptionTransientError retries only when
+// creating an Integration Connectors EventSubscription fails with a transient
+// internal LRO error (code 13), which frequently occurs immediately after the
+// parent connection transitions to ACTIVE while eventing infrastructure settles.
+// Narrowed to Create LRO failures so Read/Update/Delete errors are never retried.
 func IsIntegrationConnectorsEventSubscriptionTransientError(err error) (bool, string) {
-	if err != nil && strings.Contains(err.Error(), "Error code 13, message: an internal error has occurred") {
-		return true, "Waiting for Integration Connectors EventSubscription transient internal error"
+	if err != nil && strings.Contains(err.Error(), "Error waiting for Creating EventSubscription: Error code 13, message: an internal error has occurred") {
+		return true, "Waiting for Integration Connectors EventSubscription transient internal error during creation"
 	}
 	return false, ""
 }

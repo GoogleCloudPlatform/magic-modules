@@ -12,6 +12,9 @@
   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   See the License for the specific language governing permissions and
   limitations under the License. */ -}}
+// Populate name so minimal creates (where all optional body fields are unset)
+// send a non-empty event_subscription body instead of `{}`, which the API
+// rejects with 400 "event_subscription is required".
 config := meta.(*transport_tpg.Config)
 name, err := tpgresource.ReplaceVars(d, config, "projects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}location{{"}}"}}/connections/{{"{{"}}parent_connection{{"}}"}}/eventSubscriptions/{{"{{"}}name{{"}}"}}")
 if err != nil {

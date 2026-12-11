@@ -27,8 +27,16 @@ create_url: projects/{{project}}/locations/{{location}}/connections/{{parent_con
 update_mask: true
 update_verb: PATCH
 mutex: projects/{{project}}/locations/{{location}}/connections/{{parent_connection}}
+timeouts:
+  insert_minutes: 5
+  update_minutes: 5
+  delete_minutes: 5
 async:
   operation:
+    timeouts:
+      insert_minutes: 5
+      update_minutes: 5
+      delete_minutes: 5
     base_url: '{{op_id}}'
   result:
     resource_inside_response: true
@@ -100,7 +108,7 @@ parameters:
     url_param_only: true
     required: true
     immutable: true
-  - name: parentConnection
+  - name: parent_connection
     type: String
     description: |
       Name of the parent Connection resource.
@@ -164,11 +172,13 @@ properties:
     immutable: true
     properties:
       - name: type
-        type: String
+        type: Enum
         description: |
           Type of the destination.
-          Possible values include: `ENDPOINT`, `PUBSUB`.
         immutable: true
+        enum_values:
+          - ENDPOINT
+          - PUBSUB
       - name: serviceAccount
         type: String
         description: |
