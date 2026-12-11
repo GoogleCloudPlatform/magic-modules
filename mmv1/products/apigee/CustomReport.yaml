@@ -28,6 +28,7 @@ update_verb: PUT
 update_mask: false
 import_format:
   - '{{%org_id}}/reports/{{name}}'
+  - '{{%org_id}}/{{name}}'
 error_retry_predicates:
   - 'transport_tpg.IsApigeeRetryableError'
 samples:
