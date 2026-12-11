@@ -1,0 +1,12 @@
+resource "google_dialogflow_document" "{{$.PrimaryResourceId}}" {
+  location        = "us-central1"
+  knowledge_base  = "{{index $.Vars "knowledge_base"}}"
+  display_name    = "{{index $.ResourceIdVars "display_name"}}-updated"
+  mime_type       = "text/plain"
+  knowledge_types = ["EXTRACTIVE_QA"]
+  raw_content     = base64encode("Dialogflow knowledge base document content.")
+  metadata = {
+    env  = "dev"
+    team = "support"
+  }
+}
