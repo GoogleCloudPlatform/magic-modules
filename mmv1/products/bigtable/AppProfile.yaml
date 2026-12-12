@@ -117,6 +117,7 @@ parameters:
     url_param_only: true
     immutable: true
     diff_suppress_func: tpgresource.CompareResourceNames
+    state_func: 'func(v interface{}) string { return tpgresource.GetResourceNameFromSelfLink(v.(string)) }'
   - name: ignoreWarnings
     type: Boolean
     description: If true, ignore safety checks when deleting/updating the app profile.

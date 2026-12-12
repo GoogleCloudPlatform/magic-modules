@@ -70,6 +70,7 @@ properties:
     immutable: true
     ignore_read: true
     diff_suppress_func: tpgresource.CompareResourceNames
+    state_func: 'func(v interface{}) string { return tpgresource.GetResourceNameFromSelfLink(v.(string)) }'
     # This has to be camelCase, even though it's snakeCase in proto definiation.
   - name: resourceNames
     type: Array

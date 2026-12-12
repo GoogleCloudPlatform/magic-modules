@@ -115,6 +115,7 @@ parameters:
     required: true
     ignore_read: true
     diff_suppress_func: 'tpgresource.CompareResourceNames'
+    state_func: 'func(v interface{}) string { return tpgresource.GetResourceNameFromSelfLink(v.(string)) }'
     resource: 'RegionNetworkEndpointGroup'
     imports: 'name'
 properties:

@@ -80,6 +80,7 @@ parameters:
     required: true
     immutable: true
     diff_suppress_func: folderPrefixSuppress
+    state_func: 'func(v interface{}) string { return strings.TrimPrefix(v.(string), "folders/") }'
 properties:
   - name: keyProject
     type: String

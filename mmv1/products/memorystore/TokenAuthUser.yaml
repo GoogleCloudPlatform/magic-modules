@@ -59,6 +59,7 @@ parameters:
     required: true
     url_param_only: true
     diff_suppress_func: tpgresource.CompareResourceNames
+    state_func: 'func(v interface{}) string { return tpgresource.GetResourceNameFromSelfLink(v.(string)) }'
   - name: userId
     type: String
     description: |

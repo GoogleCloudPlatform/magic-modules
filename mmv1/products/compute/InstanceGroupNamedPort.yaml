@@ -83,6 +83,7 @@ parameters:
     url_param_only: true
     required: true
     diff_suppress_func: 'tpgresource.CompareResourceNames'
+    state_func: 'func(v interface{}) string { return tpgresource.GetResourceNameFromSelfLink(v.(string)) }'
     resource: 'InstanceGroup'
     imports: 'name'
   - name: 'zone'
