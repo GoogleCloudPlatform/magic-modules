@@ -1,0 +1,66 @@
+data "google_project" "project" {}
+
+resource "google_vertex_ai_cached_content" "{{$.PrimaryResourceId}}" {
+  region       = "asia-northeast1"
+  display_name = "{{index $.ResourceIdVars "display_name"}}"
+  model        = "projects/${data.google_project.project.project_id}/locations/asia-northeast1/publishers/google/models/gemini-3.8-flash"
+
+  system_instruction = jsonencode({
+    parts = [
+      {
+        text = "You are a helpful assistant answering questions using the cached context."
+      }
+    ]
+  })
+
+  contents = jsonencode([
+    {
+      role = "user"
+      parts = [
+        {
+          text = join(" ", [for i in range(250) : "Token ${i}: Vertex AI explicit context caching stores prompt prefixes and system instructions for reuse across requests."])
+        }
+      ]
+    }
+  ])
+
+  tools = jsonencode([
+    {
+      functionDeclarations = [
+        {
+          name        = "get_weather"
+          description = "Get the current weather for a given location."
+          parameters = {
+            type = "OBJECT"
+            properties = {
+              location = {
+                type = "STRING"
+              }
+            }
+            required = ["location"]
+          }
+        }
+      ]
+    }
+  ])
+
+  tool_config = jsonencode({
+    functionCallingConfig = {
+      mode                 = "ANY"
+      allowedFunctionNames = ["get_weather"]
+    }
+    retrievalConfig = {
+      languageCode = "en-US"
+      latLng = {
+        latitude  = 37.422
+        longitude = -122.084
+      }
+    }
+  })
+
+  encryption_spec {
+    kms_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
+  }
+
+  expire_time = "{{index $.ResourceIdVars "expire_time_date"}}T{{index $.Vars "expire_time_clock"}}"
+}
