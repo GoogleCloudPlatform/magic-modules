@@ -241,7 +241,53 @@ func TestAccAgentIdentityAuthProvider_switchAuthProviderType(t *testing.T) {
 }
 
 // ============================================================================
-// 7. Terraform HCL Config Generators
+// 7. API Key Update Test (auth_provider_type_params unchanged)
+// ============================================================================
+
+func TestAccAgentIdentityAuthProvider_apiKeyUpdateWorkloadIds(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckAgentIdentityAuthProviderDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccAgentIdentityAuthProvider_apiKey(context),
+			},
+			{
+				ResourceName:      "google_agent_identity_auth_provider.default",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// api_key and workload_ids are input-only in the API; location and auth_provider_id are url_param_only.
+				ImportStateVerifyIgnore: []string{"auth_provider_type_params", "location", "auth_provider_id", "workload_ids"},
+			},
+			{
+				// Only workload_ids changes; the update must not send the unchanged api_key.
+				Config: testAccAgentIdentityAuthProvider_apiKeyUpdateWorkloadIds(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_agent_identity_auth_provider.default", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_agent_identity_auth_provider.default",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// api_key and workload_ids are input-only in the API; location and auth_provider_id are url_param_only.
+				ImportStateVerifyIgnore: []string{"auth_provider_type_params", "location", "auth_provider_id", "workload_ids"},
+			},
+		},
+	})
+}
+
+// ============================================================================
+// 8. Terraform HCL Config Generators
 // ============================================================================
 
 func testAccAgentIdentityAuthProvider_updateStep1(context map[string]interface{}) string {
@@ -492,6 +538,45 @@ func testAccAgentIdentityAuthProvider_switchTypeStep2(context map[string]interfa
         default_continue_uri = "https://example.com/callback"
         enable_pkce          = true
         token_url            = "https://auth.example.com/token"
+      }
+    }
+  }
+  `, context)
+}
+
+func testAccAgentIdentityAuthProvider_apiKey(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+  resource "google_agent_identity_auth_provider" "default" {
+    location         = "us-central1"
+    auth_provider_id = "tf-test-apikey-%{random_suffix}"
+    description      = "Test covering an API key update that leaves auth_provider_type_params unchanged"
+    workload_ids     = [
+      "principal://agents.global.org-123456.system.id.goog/resources/aiplatform/projects/12345/locations/us-central1/reasoningEngines/123",
+      "principal://agents.global.org-123456.system.id.goog/resources/aiplatform/projects/12345/locations/us-central1/reasoningEngines/456",
+    ]
+
+    auth_provider_type_params {
+      api_key {
+        api_key = "test-api-key-value"
+      }
+    }
+  }
+  `, context)
+}
+
+func testAccAgentIdentityAuthProvider_apiKeyUpdateWorkloadIds(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+  resource "google_agent_identity_auth_provider" "default" {
+    location         = "us-central1"
+    auth_provider_id = "tf-test-apikey-%{random_suffix}"
+    description      = "Test covering an API key update that leaves auth_provider_type_params unchanged"
+    workload_ids     = [
+      "principal://agents.global.org-123456.system.id.goog/resources/aiplatform/projects/12345/locations/us-central1/reasoningEngines/123",
+    ]
+
+    auth_provider_type_params {
+      api_key {
+        api_key = "test-api-key-value"
       }
     }
   }
