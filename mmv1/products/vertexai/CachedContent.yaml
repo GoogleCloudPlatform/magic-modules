@@ -52,9 +52,9 @@ samples:
         role: "roles/cloudkms.cryptoKeyEncrypterDecrypter"
     resource_id_vars:
       display_name: cached-content
-      kms_key_name: projects/my-project/locations/us-central1/keyRings/my-kr/cryptoKeys/my-key
+      kms_key_name: projects/my-project/locations/asia-northeast1/keyRings/my-kr/cryptoKeys/my-key
     test_vars_overrides:
-      kms_key_name: 'kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-re-key1").CryptoKey.Name'
+      kms_key_name: 'kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "asia-northeast1", "tf-bootstrap-cc-key1").CryptoKey.Name'
     steps:
       - name: vertex_ai_cached_content_full
         vars:

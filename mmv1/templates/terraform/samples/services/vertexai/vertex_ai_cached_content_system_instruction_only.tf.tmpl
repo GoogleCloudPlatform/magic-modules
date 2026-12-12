@@ -1,8 +1,8 @@
 data "google_project" "project" {}
 
 resource "google_vertex_ai_cached_content" "{{$.PrimaryResourceId}}" {
-  region = "us-central1"
-  model  = "projects/${data.google_project.project.project_id}/locations/us-central1/publishers/google/models/gemini-2.5-flash"
+  region = "asia-northeast1"
+  model  = "projects/${data.google_project.project.project_id}/locations/asia-northeast1/publishers/google/models/gemini-3.8-flash"
 
   system_instruction = jsonencode({
     parts = [
