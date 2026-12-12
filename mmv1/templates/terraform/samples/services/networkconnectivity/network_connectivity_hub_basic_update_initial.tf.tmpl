@@ -1,0 +1,9 @@
+resource "google_network_connectivity_hub" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "resource_name"}}"
+  description = "A sample hub"
+  project     = "{{index $.TestEnvVars "project_name"}}"
+
+  labels = {
+    label-one = "value-one"
+  }
+}

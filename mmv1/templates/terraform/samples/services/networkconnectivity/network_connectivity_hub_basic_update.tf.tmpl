@@ -1,0 +1,10 @@
+resource "google_network_connectivity_hub" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "resource_name"}}"
+  description = "An updated sample hub"
+  project     = "{{index $.TestEnvVars "project_name"}}"
+
+  labels = {
+    label-two = "value-one"
+  }
+  export_psc = true
+}
