@@ -113,19 +113,6 @@ func terraformEnv(dir string) []string {
 	return env
 }
 
-func execTerraform(dir string, args ...string) ([]byte, error) {
-	cmd := exec.Command("terraform", args...)
-	cmd.Env = terraformEnv(dir)
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("running %s: \nerror=%v \nstderr=%s \nstdout=%s", cmdToString(cmd), err, stderr.String(), stdout.String())
-	}
-	return stdout.Bytes(), nil
-}
-
 func saveFile(t *testing.T, dir, filename string, payload []byte) {
 	fullpath := filepath.Join(dir, filename)
 	if err := os.WriteFile(fullpath, payload, 0644); err != nil {
@@ -158,6 +145,19 @@ func tfvConvert(t *testing.T, dir, tfPlanFile string, offline bool, withProject 
 		t.Fatalf("Error converting %s: %s", tfPlanFile, err)
 	}
 	return got
+}
+
+func execTerraform(dir string, args ...string) ([]byte, error) {
+	cmd := exec.Command("terraform", args...)
+	cmd.Env = terraformEnv(dir)
+	cmd.Dir = dir
+	var stderr, stdout bytes.Buffer
+	cmd.Stderr, cmd.Stdout = &stderr, &stdout
+	err := cmd.Run()
+	if err != nil {
+		return nil, fmt.Errorf("running %s: \nerror=%v \nstderr=%s \nstdout=%s", cmdToString(cmd), err, stderr.String(), stdout.String())
+	}
+	return stdout.Bytes(), nil
 }
 
 // cmdToString clones the logic of https://golang.org/pkg/os/exec/#Cmd.String.
