@@ -32,6 +32,9 @@ iam_policy:
   import_format:
     - projects/{{project}}/locations/{{location}}/connections/{{connection_id}}
     - '{{connection_id}}'
+  list_resource:
+    member_iam_resource:
+      generate: true
 id_format: projects/{{project}}/locations/{{location}}/connections/{{connection_id}}
 import_format:
   - projects/{{project}}/locations/{{location}}/connections/{{connection_id}}
