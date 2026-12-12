@@ -111,6 +111,35 @@ samples:
           database_id: some-database
         test_env_vars:
           project_id: PROJECT_NAME
+  - name: eventarc_trigger_alternate_form
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    steps:
+      - name: eventarc_trigger_alternate_form
+        resource_id_vars:
+          topic_name: topic
+          service_name: eventarc-service
+          trigger_name: trigger
+        test_env_vars:
+          region: REGION
+          project_name: PROJECT_NAME
+        # Tests long-form name/location/project and short-form transport.pubsub.topic,
+        # which normalize to canonical API forms on import.
+        ignore_read_extra:
+          - name
+          - project
+          - transport.0.pubsub.0.topic
+  - name: eventarc_trigger_short_form_workflow
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    steps:
+      - name: eventarc_trigger_short_form_workflow
+        resource_id_vars:
+          trigger_name: name
+          workflow_name: eventarc-workflow
+        test_env_vars:
+          region: REGION
+          service_account: SERVICE_ACCT
 parameters:
   - name: location
     type: String
