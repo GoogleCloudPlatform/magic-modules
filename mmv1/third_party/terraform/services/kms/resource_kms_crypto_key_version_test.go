@@ -330,44 +330,6 @@ func TestAccKmsCryptoKeyVersion_externalProtectionLevelOptionsVpc(t *testing.T) 
 	})
 }
 
-// trusted_wrapping_enabled = true requires an HSM_SINGLE_TENANT key backed by
-// an active SingleTenantHsmInstance with key_portability_enabled = true.
-// Activating a SingleTenantHsmInstance requires dedicated single-tenant HSM
-// provisioning and out-of-band 2FA quorum key registration via
-// SingleTenantHsmInstanceProposal, so it cannot be provisioned in a
-// self-contained acceptance test.
-func TestAccKmsCryptoKeyVersion_trustedWrappingEnabled(t *testing.T) {
-	t.Parallel()
-
-	projectId := fmt.Sprintf("tf-test-%d", acctest.RandInt(t))
-	projectOrg := envvar.GetTestOrgFromEnv(t)
-	projectBillingAccount := envvar.GetTestBillingAccountFromEnv(t)
-	keyRingName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	cryptoKeyName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testGoogleKmsCryptoKeyVersion_trustedWrappingEnabled(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName),
-			},
-			{
-				ResourceName:            "google_kms_crypto_key_version.omitted",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
-			},
-			{
-				ResourceName:            "google_kms_crypto_key_version.explicit_false",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
-			},
-		},
-	})
-}
-
 func testGoogleKmsCryptoKeyVersion_basic(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName string) string {
 	return fmt.Sprintf(`
 resource "google_project" "acceptance" {
@@ -519,7 +481,8 @@ resource "google_kms_crypto_key" "crypto_key" {
 }
 
 resource "google_kms_crypto_key_version" "crypto_key_version" {
-	crypto_key = google_kms_crypto_key.crypto_key.id
+	crypto_key               = google_kms_crypto_key.crypto_key.id
+	trusted_wrapping_enabled = false
 }
 `, projectId, projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName)
 }
@@ -789,44 +752,4 @@ resource "google_kms_crypto_key_version" "crypto_key_version" {
 	}
 }
 `, keyPath)
-}
-
-func testGoogleKmsCryptoKeyVersion_trustedWrappingEnabled(projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName string) string {
-	return fmt.Sprintf(`
-resource "google_project" "acceptance" {
-	name            = "%s"
-	project_id      = "%s"
-	org_id          = "%s"
-	billing_account = "%s"
-	deletion_policy = "DELETE"
-}
-
-resource "google_project_service" "acceptance" {
-	project = google_project.acceptance.project_id
-	service = "cloudkms.googleapis.com"
-}
-
-resource "google_kms_key_ring" "key_ring" {
-	project  = google_project_service.acceptance.project
-	name     = "%s"
-	location = "us-central1"
-}
-
-resource "google_kms_crypto_key" "crypto_key" {
-	name     = "%s"
-	key_ring = google_kms_key_ring.key_ring.id
-	labels = {
-		key = "value"
-	}
-}
-
-resource "google_kms_crypto_key_version" "omitted" {
-	crypto_key = google_kms_crypto_key.crypto_key.id
-}
-
-resource "google_kms_crypto_key_version" "explicit_false" {
-	crypto_key               = google_kms_crypto_key.crypto_key.id
-	trusted_wrapping_enabled = false
-}
-`, projectId, projectId, projectOrg, projectBillingAccount, keyRingName, cryptoKeyName)
 }
