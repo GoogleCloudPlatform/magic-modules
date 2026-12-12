@@ -17,6 +17,7 @@ func TestCLI(t *testing.T) {
 		t.Skip("skipping integration test in short mode.")
 		return
 	}
+	t.Parallel()
 
 	// Test cases for each type of resource is defined here.
 	cases := []struct {
