@@ -1,0 +1,43 @@
+resource "google_monitoring_dashboard" "dashboard" {
+  dashboard_json = jsonencode({
+    displayName = "{{index $.ResourceIdVars "dashboard_name"}}"
+    gridLayout = {
+      widgets = [
+        {
+          blank = {}
+        }
+      ]
+    }
+  })
+}
+
+resource "google_cloud_scheduler_job" "job" {
+  name        = "{{index $.ResourceIdVars "job_name"}}"
+  region      = "us-central1"
+  description = "Schedule for observability report"
+  schedule    = "0 9 * * 1"
+  time_zone   = "UTC"
+
+  http_target {
+    http_method = "POST"
+    uri         = "https://example.com/"
+    body        = base64encode("{}")
+  }
+}
+
+resource "google_observability_report" "{{$.PrimaryResourceId}}" {
+  location         = "global"
+  report_id        = "{{index $.ResourceIdVars "report_id"}}"
+  dashboard        = google_monitoring_dashboard.dashboard.id
+  display_name     = "My Observability Report"
+  description      = "Weekly summary report for dashboard metrics"
+  report_type      = "PDF"
+  time_window      = "3600s"
+  scheduling_job   = google_cloud_scheduler_job.job.id
+  recipient_emails = ["alice@example.com", "bob@example.com"]
+
+  rendering_options {
+    legends_included            = true
+    collapsible_groups_expanded = true
+  }
+}
