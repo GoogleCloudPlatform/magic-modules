@@ -66,6 +66,32 @@ samples:
           network_name: 'basic-network'
           subnetwork_name: 'basic-subnetwork'
           instance_name: 'basic-instance'
+  - name: 'network_attachment_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: 'basic-network-attachment'
+      network_name: 'basic-network'
+      subnetwork_name_1: 'basic-subnetwork1-'
+      subnetwork_name_2: 'basic-subnetwork2-'
+      rejected_producer_project_1: 'prj-reject1-'
+      rejected_producer_project_2: 'prj-reject2-'
+      accepted_producer_project_1: 'prj-accept1-'
+      accepted_producer_project_2: 'prj-accept2-'
+    test_env_vars:
+      org_id: 'ORG_ID'
+      billing_account: 'BILLING_ACCT'
+    steps:
+      - name: 'network_attachment_update'
+        vars:
+          subnetwork: 'google_compute_subnetwork.net1.self_link'
+          accepted_producer_project: 'google_project.accepted_producer_project1.project_id'
+          rejected_producer_project: 'google_project.rejected_producer_project1.project_id'
+      - name: 'network_attachment_update'
+        vars:
+          subnetwork: 'google_compute_subnetwork.net2.self_link'
+          accepted_producer_project: 'google_project.accepted_producer_project2.project_id'
+          rejected_producer_project: 'google_project.rejected_producer_project2.project_id'
 sweeper:
   url_substitutions:
     - region: us-east1
