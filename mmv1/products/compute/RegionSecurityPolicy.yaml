@@ -39,11 +39,6 @@ async:
   result:
     resource_inside_response: false
 include_in_tgc_next: true
-tgc_tests:
-  - name: 'TestAccComputeRegionSecurityPolicy_regionSecurityPolicyWithRulesRateLimitOptions'
-    skip: 'data issue with this test'
-  - name: 'TestAccComputeRegionSecurityPolicy_regionSecurityPolicyUserDefinedFieldsUpdate'
-    skip: 'data issue with this test'
 custom_code:
   constants: 'templates/terraform/constants/region_security_policy.go.tmpl'
 # excluding identity due to name value inconsistency
@@ -130,6 +125,126 @@ samples:
       - name: 'region_security_policy_without_expr_options'
         resource_id_vars:
           sec_policy_name: 'my-sec-policy-expr-options'
+  - name: 'region_security_policy_basic_update'
+    primary_resource_id: 'policy'
+    exclude_basic_doc: true
+    resource_id_vars:
+      sec_policy_name: 'my-sec-policy'
+    test_vars_overrides:
+      sec_policy_name: '"tf-test" + randomSuffix'
+    steps:
+      - name: 'region_security_policy_basic_update'
+        vars:
+          description: 'basic region security policy'
+          ddos_protection: 'STANDARD'
+      - name: 'region_security_policy_basic_update'
+        vars:
+          description: 'basic update region security policy'
+          ddos_protection: 'ADVANCED'
+  - name: 'region_security_policy_user_defined_fields_update'
+    primary_resource_id: 'policy'
+    exclude_basic_doc: true
+    tgc_skip_test: 'data issue with this test'
+    resource_id_vars:
+      sec_policy_name: 'my-sec-policy'
+    test_vars_overrides:
+      sec_policy_name: '"tf-test" + randomSuffix'
+    steps:
+      - name: 'region_security_policy_user_defined_fields_none'
+      - name: 'region_security_policy_user_defined_fields_one'
+      - name: 'region_security_policy_user_defined_fields_two'
+      - name: 'region_security_policy_user_defined_fields_none'
+  - name: 'region_security_policy_with_rules_basic_update'
+    primary_resource_id: 'policy'
+    exclude_basic_doc: true
+    resource_id_vars:
+      sec_policy_name: 'my-sec-policy'
+    test_vars_overrides:
+      sec_policy_name: '"tf-test" + randomSuffix'
+    steps:
+      - name: 'region_security_policy_with_rules_basic_create'
+      - name: 'region_security_policy_with_rules_basic_update'
+  - name: 'region_security_policy_with_rules_preconfigured_waf_config'
+    primary_resource_id: 'policy'
+    exclude_basic_doc: true
+    resource_id_vars:
+      sec_policy_name: 'my-sec-policy'
+    test_vars_overrides:
+      sec_policy_name: '"tf-test" + randomSuffix'
+    steps:
+      - name: 'region_security_policy_with_rules_preconfigured_waf_config_create'
+      - name: 'region_security_policy_with_rules_preconfigured_waf_config_update'
+  - name: 'region_security_policy_with_rules_rate_limit_options'
+    primary_resource_id: 'policy'
+    exclude_basic_doc: true
+    tgc_skip_test: 'data issue with this test'
+    resource_id_vars:
+      sec_policy_name: 'my-sec-policy'
+    test_vars_overrides:
+      sec_policy_name: '"tf-test" + randomSuffix'
+    steps:
+      - name: 'region_security_policy_with_rules_rate_limit_options_create'
+      - name: 'region_security_policy_with_rules_rate_limit_options_update'
+  - name: 'region_security_policy_with_rules_multiple_enforce_on_key_configs'
+    primary_resource_id: 'policy'
+    exclude_basic_doc: true
+    resource_id_vars:
+      sec_policy_name: 'my-sec-policy'
+    test_vars_overrides:
+      sec_policy_name: '"tf-test" + randomSuffix'
+    steps:
+      - name: 'region_security_policy_with_rules_multiple_enforce_on_key_configs_create'
+      - name: 'region_security_policy_with_rules_multiple_enforce_on_key_configs_update'
+      - name: 'region_security_policy_with_rules_multiple_enforce_on_key_configs_asn'
+  - name: 'region_security_policy_rule_ordering_with_multiple_rules'
+    primary_resource_id: 'policy'
+    exclude_basic_doc: true
+    resource_id_vars:
+      sec_policy_name: 'ordering'
+    steps:
+      - name: 'region_security_policy_rule_ordering_with_multiple_rules_create'
+      - name: 'region_security_policy_rule_ordering_with_multiple_rules_update'
+  - name: 'region_security_policy_with_rules_network_match'
+    primary_resource_id: 'policy'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    external_providers:
+      - 'time'
+    resource_id_vars:
+      project_id: 'ca-rules'
+      ddos_policy_name: 'ddos-enable'
+      edge_service_name: 'edge-service'
+      sec_policy_name: 'policy'
+    test_vars_overrides:
+      project_id: '"tf-test-ca-rules-" + randomSuffix'
+    test_env_vars:
+      org_id: 'ORG_ID'
+      billing_id: 'BILLING_ACCT'
+    steps:
+      - name: 'region_security_policy_with_rules_network_match_create'
+      - name: 'region_security_policy_with_rules_network_match_update'
+  - name: 'region_security_policy_with_advanced_options'
+    primary_resource_id: 'policy'
+    exclude_basic_doc: true
+    resource_id_vars:
+      sec_policy_name: 'my-sec-policy'
+    test_vars_overrides:
+      sec_policy_name: '"tf-test" + randomSuffix'
+    steps:
+      - name: 'region_security_policy_with_advanced_options'
+        vars:
+          json_parsing: 'STANDARD_WITH_GRAPHQL'
+          content_type: 'application/json'
+          log_level: 'VERBOSE'
+          user_ip_request_header: 'x-forwarded-for'
+          request_body_inspection_size: '8KB'
+      - name: 'region_security_policy_with_advanced_options'
+        vars:
+          json_parsing: 'STANDARD'
+          content_type: 'text/json'
+          log_level: 'NORMAL'
+          user_ip_request_header: 'x-real-ip'
+          request_body_inspection_size: '16KB'
 parameters:
   - name: 'region'
     type: ResourceRef

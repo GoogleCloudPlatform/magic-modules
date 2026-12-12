@@ -1,0 +1,9 @@
+resource "google_compute_region_security_policy" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "sec_policy_name"}}"
+  description = "{{index $.Vars "description"}}"
+  type        = "CLOUD_ARMOR_NETWORK"
+
+  ddos_protection_config {
+    ddos_protection = "{{index $.Vars "ddos_protection"}}"
+  }
+}
