@@ -42,20 +42,20 @@ samples:
     primary_resource_id: primary
     sequential_test_group: OrganizationSettings
     external_providers: [time]
+    resource_id_vars:
+      kms_key_name: example-key
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKeyInLocation(t, "us").CryptoKey.Name
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: observability_organization_settings_basic
-        resource_id_vars:
-          kms_key_name: example-key
-        test_vars_overrides:
-          kms_key_name: kms.BootstrapKMSKeyInLocation(t, "us").CryptoKey.Name
       - name: observability_organization_settings_basic_update
   - name: observability_organization_settings_basic_global
     primary_resource_id: primary_global
     sequential_test_group: OrganizationSettings
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: observability_organization_settings_basic_global
         vars:
@@ -63,6 +63,9 @@ samples:
       - name: observability_organization_settings_basic_global
         vars:
           default_storage_location: eu
+      - name: observability_organization_settings_basic_global
+        vars:
+          default_storage_location: us
 parameters:
   - name: location
     type: String
