@@ -48,6 +48,24 @@ samples:
     exclude_test: true
     steps:
       - name: apigee_space_basic
+  - name: apigee_space_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    external_providers: [time]
+    resource_id_vars:
+      project_id: project
+    test_vars_overrides:
+      project_id: '"tf-test" + randomSuffix'
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: apigee_space_update
+        vars:
+          display_name: Test Space
+      - name: apigee_space_update
+        vars:
+          display_name: Updated Test Space
 # This is a more verbose version of the above that creates all
 # the resources needed for the acceptance test.
 parameters:
