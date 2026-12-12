@@ -34,6 +34,16 @@ samples:
           dataset_id: dataset_id
           policy_id: policy_id
           table_id: table_id
+  - name: 'bigquery_row_access_policy_update'
+    primary_resource_id: 'example'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: dataset_id
+      policy_id: policy_id
+      table_id: table_id
+    steps:
+      - name: 'bigquery_row_access_policy_basic'
+      - name: 'bigquery_row_access_policy_update'
 properties:
   - name: rowAccessPolicyReference
     type: NestedObject
