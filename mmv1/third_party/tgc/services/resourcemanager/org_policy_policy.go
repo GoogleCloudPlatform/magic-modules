@@ -45,8 +45,17 @@ func GetV2OrgPoliciesApiObject(d tpgresource.TerraformResourceData, config *tran
 		return cai.V2OrgPolicies{}, err
 	}
 
+	name, _ := d.Get("name").(string)
+	if name != "" && !strings.Contains(name, "/") {
+		parent, _ := d.Get("parent").(string)
+		parent = strings.TrimRight(parent, "/")
+		if parent != "" {
+			name = fmt.Sprintf("%s/policies/%s", parent, name)
+		}
+	}
+
 	return cai.V2OrgPolicies{
-		Name:       d.Get("name").(string),
+		Name:       name,
 		PolicySpec: spec,
 	}, nil
 }
