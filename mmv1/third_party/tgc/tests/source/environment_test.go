@@ -1,6 +1,7 @@
 package test
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -38,7 +39,8 @@ func getTestProjectFromEnv() string {
 func getTestCredsFromEnv() string {
 	cwd, err := os.Getwd()
 	if err != nil {
-		log.Fatalf("cannot get current directory: %v", err)
+		fmt.Fprintf(os.Stderr, "cannot get current directory: %v\n", err)
+		os.Exit(1)
 	}
 
 	credentials := multiEnvSearch([]string{"TEST_CREDENTIALS", "GOOGLE_APPLICATION_CREDENTIALS"})

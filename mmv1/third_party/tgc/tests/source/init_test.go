@@ -2,7 +2,9 @@ package test
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -40,9 +42,18 @@ type testAsset struct {
 	Ancestry string `json:"ancestry_path"`
 }
 
-// init initializes the variables used for testing. As tests rely on
+func TestMain(m *testing.M) {
+	flag.Parse()
+	if !testing.Verbose() {
+		log.SetOutput(io.Discard)
+	}
+	initTestData()
+	os.Exit(m.Run())
+}
+
+// initTestData initializes the variables used for testing. As tests rely on
 // environment variables, the parsing of those are only done once.
-func init() {
+func initTestData() {
 	credentials := getTestCredsFromEnv()
 	project := getTestProjectFromEnv()
 	org := getTestOrgFromEnv(nil)
@@ -108,7 +119,9 @@ func generateTestFiles(t *testing.T, sourceDir string, targetDir string, selecto
 		if err := f.Close(); err != nil {
 			t.Fatalf("closing file %v: %v", path, err)
 		}
-		t.Logf("Successfully created file %v", path)
+		if testing.Verbose() {
+			t.Logf("Successfully created file %v", path)
+		}
 	}
 }
 
