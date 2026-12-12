@@ -141,6 +141,24 @@ samples:
         ignore_read_extra:
           - build_config.0.source.0.storage_source.0.object
           - build_config.0.source.0.storage_source.0.bucket
+  - name: cloudfunctions2_basic_auditlogs_update
+    primary_resource_id: function
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-pubsub.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    resource_id_vars:
+      bucket_name_source: gcf-source-bucket
+      bucket_name_auditlogs: gcf-auditlog-bucket
+      service_account: gcf-sa
+      function_name: gcf-function
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: cloudfunctions2_basic_auditlogs
+        exclude_import_test: true
+      - name: cloudfunctions2_basic_auditlogs_update
+        exclude_import_test: true
   - name: cloudfunctions2_basic_builder
     primary_resource_id: function
     external_providers: [random, time]
