@@ -49,6 +49,7 @@ async:
     resource_inside_response: false
 autogen_async: true
 custom_code:
+  post_create: templates/terraform/post_create/workstations_workstation.go.tmpl
 samples:
   - name: workstation_basic
     primary_resource_id: default
@@ -59,6 +60,19 @@ samples:
           workstation_config_name: workstation-config
           workstation_name: work-station
       - name: workstation_basic_update
+        resource_id_vars:
+          workstation_cluster_name: workstation-cluster
+          workstation_config_name: workstation-config
+          workstation_name: work-station
+  - name: workstation_persistent_directories
+    primary_resource_id: default
+    steps:
+      - name: workstation_persistent_directories
+        resource_id_vars:
+          workstation_cluster_name: workstation-cluster
+          workstation_config_name: workstation-config
+          workstation_name: work-station
+      - name: workstation_persistent_directories_update
         resource_id_vars:
           workstation_cluster_name: workstation-cluster
           workstation_config_name: workstation-config
@@ -140,3 +154,27 @@ properties:
       Full resource name of the source workstation from which the workstation's persistent
       directories will be cloned from during creation.
     immutable: true
+  - name: persistentDirectories
+    type: Array
+    description: |
+      Directories to persist across workstation sessions. Persistent directories are created
+      with the settings defined in the parent workstation configuration, and can be resized by
+      setting `size_gb`. A persistent directory can only be resized while the workstation is
+      stopped, and the new size takes effect the next time the workstation starts.
+    default_from_api: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: mountPath
+          type: String
+          description: |
+            The mount path of the persistent directory. Must match the mount path of a
+            persistent directory defined in the parent workstation configuration.
+          default_from_api: true
+          immutable: true
+        - name: sizeGb
+          type: Integer
+          description: |
+            Size of the persistent directory in GB. Must be at least the size defined in the
+            parent workstation configuration. The size can only be increased.
+          default_from_api: true
