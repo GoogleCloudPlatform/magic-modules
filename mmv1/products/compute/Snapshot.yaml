@@ -97,6 +97,20 @@ samples:
           snapshot_name: 'my-snapshot'
           disk_name: 'debian-disk'
           chain_name: 'snapshot-chain'
+  - name: 'snapshot_resource_manager_tags'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    steps:
+      - name: 'snapshot_resource_manager_tags'
+        resource_id_vars:
+          tag_key_short_name: 'key-'
+          tag_value_short_name: 'value-'
+          disk_name: 'disk-'
+          instant_snapshot_name: 'instant-snapshot-'
+          snapshot_name: 'snapshot-'
+        test_env_vars:
+          project_id: 'PROJECT_NAME'
+        exclude_import_test: true
 parameters:
   - name: 'zone'
     type: ResourceRef
