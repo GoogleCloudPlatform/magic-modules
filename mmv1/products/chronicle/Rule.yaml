@@ -57,6 +57,18 @@ samples:
         test_env_vars:
           chronicle_id: 'CHRONICLE_ID'
         exclude_import_test: true
+  - name: 'chronicle_rule_with_data_access_scope_update'
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      data_access_scope_id: scope-name
+    test_env_vars:
+      chronicle_id: 'CHRONICLE_ID'
+    steps:
+      - name: 'chronicle_rule_with_data_access_scope'
+        exclude_import_test: true
+      - name: 'chronicle_rule_with_data_access_scope_update'
+        exclude_import_test: true
 custom_code:
   constants: 'templates/terraform/constants/chronicle_rule.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/chronicle_rule.go.tmpl'
