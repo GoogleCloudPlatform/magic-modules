@@ -50,6 +50,16 @@ samples:
       - name: dialogflowcx_generative_settings_full
         resource_id_vars:
           agent_name: dialogflowcx-agent
+  - name: dialogflowcx_generative_settings_update
+    primary_resource_id: full_generative_settings
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent
+    test_vars_overrides:
+      agent_name: '"tf-test-" + randomSuffix + "update"'
+    steps:
+      - name: dialogflowcx_generative_settings_full
+      - name: dialogflowcx_generative_settings_update
 parameters:
   - name: parent
     type: String
