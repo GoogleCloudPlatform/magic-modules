@@ -99,6 +99,17 @@ samples:
         resource_id_vars:
           api_id: my-api
           config_id: my-config
+  - name: apigateway_api_config_basic_update
+    primary_resource_id: api_cfg
+    exclude_basic_doc: true
+    resource_id_vars:
+      api_id: my-api
+      config_id: my-config
+    steps:
+      - name: apigateway_api_config_basic
+        exclude_import_test: true
+      - name: apigateway_api_config_full
+        exclude_import_test: true
 parameters:
   - name: api
     type: String

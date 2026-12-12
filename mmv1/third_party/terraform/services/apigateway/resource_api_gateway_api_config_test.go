@@ -9,32 +9,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
-func TestAccApiGatewayApiConfig_apigatewayApiConfigBasicExampleUpdated(t *testing.T) {
-	t.Parallel()
-
-	randomSuffix := acctest.RandString(t, 10)
-
-	context := map[string]interface{}{
-		"api_id":        "tf-test-my-api" + randomSuffix,
-		"config_id":     "tf-test-my-config" + randomSuffix,
-		"random_suffix": randomSuffix,
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckApiGatewayApiConfigDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccApiGatewayApiConfig_apigatewayApiConfigBasicExample(context),
-			},
-			{
-				Config: testAccApiGatewayApiConfig_apigatewayApiConfigBasicExampleUpdated(context),
-			},
-		},
-	})
-}
-
 func TestAccApiGatewayApiConfig_generatedPrefix(t *testing.T) {
 	// Random generated id within resource
 	acctest.SkipIfVcr(t)
@@ -54,30 +28,6 @@ func TestAccApiGatewayApiConfig_generatedPrefix(t *testing.T) {
 			},
 		},
 	})
-}
-
-func testAccApiGatewayApiConfig_apigatewayApiConfigBasicExampleUpdated(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_api_gateway_api" "api_cfg" {
-  api_id = "%{api_id}"
-}
-
-resource "google_api_gateway_api_config" "api_cfg" {
-  api = google_api_gateway_api.api_cfg.api_id
-  api_config_id = "%{config_id}"
-  display_name = "MM Dev API Config"
-  labels = {
-    environment = "dev"
-  }
-
-  openapi_documents {
-    document {
-      path = "spec.yaml"
-      contents = filebase64("../../test-fixtures/openapi.yaml")
-    }
-  }
-}
-`, context)
 }
 
 func testAccApiGatewayApiConfig_generatedPrefix(context map[string]interface{}) string {
