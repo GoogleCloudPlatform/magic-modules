@@ -260,6 +260,23 @@ samples:
           max_seconds: null
       - name: 'vertex_ai_reasoning_engine_keep_alive_probe_empty'
       - name: 'vertex_ai_reasoning_engine_keep_alive_probe_unset'
+  - name: 'vertex_ai_reasoning_engine_api_parity'
+    primary_resource_id: 'primary'
+    min_version: beta
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@gcp-sa-aiplatform.iam.gserviceaccount.com"
+        role: "roles/cloudbuild.workerPoolUser"
+    steps:
+      - name: 'vertex_ai_reasoning_engine_api_parity'
+        min_version: beta
+        exclude_import_test: true # handwritten test omits import due to lifecycle.ignore_changes on agent_card and context_spec
+        resource_id_vars:
+          pool_name: 'pool'
+          display_name: 'reasoning-engine'
+        test_vars_overrides:
+          pool_name: '"tf-test-pool-" + randomSuffix'
+          display_name: '"tf-test-reasoning-engine-" + randomSuffix'
 custom_code:
   constants: 'templates/terraform/constants/vertex_ai_reasoning_engine.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/reasoning_engine_deletion_policy.go.tmpl'

@@ -1,0 +1,57 @@
+data "google_project" "project" {
+  provider = google-beta
+}
+
+resource "google_cloudbuild_worker_pool" "pool" {
+  provider = google-beta
+  name     = "{{index $.ResourceIdVars "pool_name"}}"
+  location = "us-central1"
+  worker_config {
+    disk_size_gb   = 100
+    machine_type   = "e2-standard-4"
+    no_external_ip = false
+  }
+}
+
+resource "google_vertex_ai_reasoning_engine" "{{$.PrimaryResourceId}}" {
+  provider     = google-beta
+  display_name = "{{index $.ResourceIdVars "display_name"}}"
+  description  = "Reasoning engine testing API parity fields"
+  region       = "us-central1"
+
+  context_spec {
+    example_store_config {
+      similarity_search_config {
+        embedding_model = "projects/${data.google_project.project.project_id}/locations/us-central1/publishers/google/models/text-embedding-005"
+      }
+    }
+  }
+  spec {
+    agent_card = jsonencode({
+      name        = "test-agent"
+      description = "a test agent card"
+    })
+    build_spec {
+      worker_pool = google_cloudbuild_worker_pool.pool.id
+    }
+    deployment_spec {
+      agent_server_mode                  = "EXPERIMENTAL"
+      dedicated_ingress_endpoint_enabled = false
+    }
+    source_code_spec {
+      inline_source {
+        source_archive = filebase64("./test-fixtures/agent_src.tar.gz")
+      }
+      image_spec {
+        build_args = {}
+      }
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [
+      spec[0].agent_card,
+      context_spec,
+    ]
+  }
+}
