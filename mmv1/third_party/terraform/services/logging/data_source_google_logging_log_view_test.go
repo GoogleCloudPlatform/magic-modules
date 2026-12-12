@@ -46,16 +46,9 @@ func TestAccDataSourceGoogleLoggingLogView_basic(t *testing.T) {
 
 func testAccDataSourceGoogleLoggingLogView_basic(context map[string]interface{}) string {
 	return acctest.Nprintf(`
-resource "google_logging_project_bucket_config" "logging_log_view" {
-    project        = "%{project}"
-    location       = "global"
-    retention_days = 30
-    bucket_id      = "_Default"
-}
-
 resource "google_logging_log_view" "logging_log_view" {
   name        = "%{log_view_name}"
-  bucket      = google_logging_project_bucket_config.logging_log_view.id
+  bucket      = "projects/%{project}/locations/global/buckets/_Default"
   description = "A logging view configured with Terraform"
   filter      = "SOURCE(\"projects/myproject\") AND resource.type = \"gce_instance\" AND LOG_ID(\"stdout\")"
 }
