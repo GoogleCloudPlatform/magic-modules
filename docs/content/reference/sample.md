@@ -27,6 +27,7 @@ These attributes are defined once for an entire sample.
 * `skip_func`: A custom function call to run to determine if tests should be skipped.
 * `region_override`: Overrides location/region identifiers specifically inside IAM assertion checks.
 * `external_providers`: A list of external providers (such as `random`, `time`) needed for the sample.
+* `sequential_test_group`: Optional `UpperCamelCase` grouping key (`^[A-Z][a-zA-Z0-9]*$`) that runs grouped samples in the same product sequentially as subtests under a single generated runner (`TestAcc<Product><Group>`). See [Sequential Test Groups](#sequential-test-groups).
 * `tgc_skip_test`: Skips generated conversion tests specifically running inside the TGC (Terraform Google Conversion) suite (value should be a ticket link reason).
 
 ### Inheritable Defaults (Sample-Level)
@@ -34,6 +35,24 @@ These attributes are defined once for an entire sample.
 You can also specify `config_path`, `resource_id_vars`, `vars`, `test_env_vars`, `test_vars_overrides`, `oics_vars_overrides`, and `ignore_read_extra` at the top `sample` level. Steps inherit these defaults and override any keys they specify (`ignore_read_extra` merges without duplicates).
 
 * Sample-inherited variables in `vars`, `resource_id_vars`, and `test_vars_overrides` that are not referenced by a particular step's rendered test HCL are automatically pruned from that step's generated `context` map (so multi-step samples with different `.tf.tmpl` files do not fail per-step unused-variable checks). Sample validation still fails if a sample-level variable is unused across every loaded step.
+
+### Sequential Test Groups
+
+Use `sequential_test_group` when acceptance tests within the same product/service package (`services/<api_name>/`) mutate shared singletons or quotas and must not run concurrently with one another.
+
+* **Cross-resource grouping & generated files:** Any number of samples on the same resource or across multiple resources in the same product can share a `sequential_test_group` key. Grouped samples emit unexported non-parallel helper functions in each resource's `resource_<product>_<resource>_generated_test.go`, and MMv1 generates a product-level runner file `services/<api_name>/<product_snake>_generated_test.go`. Each group runner calls `t.Parallel()` and executes its member subtests sequentially via `acctest.RunVcrSubtest`, so distinct sequential groups and ungrouped samples remain independent and run concurrently.
+* **Naming behavior:**
+  * Group runner function: `TestAcc<Product><Group>` (for example, product `Example` with `sequential_test_group: SharedSingleton` generates `TestAccExampleSharedSingleton`).
+  * Subtest name: `<ResourceName>_<sampleNameCamel>Example` (full subtest path: `TestAcc<Product><Group>/<ResourceName>_<sampleNameCamel>Example`).
+  * Per-resource helper function: `testAcc<ProductName><ResourceName>_<sampleNameCamel>ExampleTest`.
+* **Validation rules:**
+  * `sequential_test_group` must match `^[A-Z][a-zA-Z0-9]*$` (`UpperCamelCase`).
+  * When `sequential_test_group` is set, the sample `name` must match `^[a-zA-Z][a-zA-Z0-9_]*$`.
+  * Product-level validation rejects duplicate subtest names within a group and duplicate helper function names across groups in the same product (identical sample `name` values across different resources in the same group are allowed because `<ResourceName>` prefixes each subtest).
+* **Attribute interactions:**
+  * `exclude_test`: Takes precedence over `sequential_test_group`. When `exclude_test: true` is set on a grouped sample, no helper function or runner entry is generated for that sample (and groups with no remaining active members are omitted), while `sequential_test_group` and sample `name` format validation still apply.
+  * `min_version`: Group membership respects resource, sample, and step `min_version` filtering for each target provider build. Samples excluded at the target version (or left with zero active steps) are omitted from that build's group, and groups with no active members are omitted (along with the runner file if no groups remain).
+  * `skip_test`, `skip_func`, `skip_vcr`, `external_providers`, and `bootstrap_iam`: Preserved inside each member sample's helper function in `resource_<product>_<resource>_generated_test.go`, so skipping one sample skips only that subtest while the rest of the group still runs.
 
 ---
 
@@ -92,4 +111,22 @@ samples:
       - name: service_resource_update # Matches templates/terraform/samples/services/{{product}}/service_resource_update.tf.tmpl
         vars:
           description: "An updated description" # This value updates the description field
+```
+
+### Cross-Resource Sequential Test Group
+
+Two resources in the same product (`mmv1/products/example/Parent.yaml` and `mmv1/products/example/Child.yaml`) can share a `sequential_test_group` key so their tests run sequentially under `TestAccExampleSharedSingleton`:
+
+```yaml
+# mmv1/products/example/Parent.yaml
+samples:
+  - name: basic
+    primary_resource_id: example
+    sequential_test_group: SharedSingleton # Subtest: Parent_basicExample
+
+# mmv1/products/example/Child.yaml
+samples:
+  - name: basic
+    primary_resource_id: example
+    sequential_test_group: SharedSingleton # Subtest: Child_basicExample
 ```

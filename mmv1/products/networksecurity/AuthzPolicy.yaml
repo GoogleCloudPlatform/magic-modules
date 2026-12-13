@@ -1241,6 +1241,7 @@ properties:
         custom_expand: templates/terraform/custom_expand/cloud_iap.tmpl
         properties:
           - name: enabled
+            api_name: '.'
             type: Boolean
             description: |
               Enable Cloud IAP at the AuthzPolicy level.

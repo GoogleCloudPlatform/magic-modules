@@ -1,0 +1,5 @@
+resource "google_observability_organization_settings" "primary" {
+  location                 = "us"
+  organization             = "{{index $.TestEnvVars "org_id"}}"
+  kms_key_name             = "" # Unset KMS key
+}

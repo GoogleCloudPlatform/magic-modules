@@ -59,7 +59,7 @@ import (
 {{if $.CustomCode.Constants -}} 
     {{- customTemplate $ $.CustomCode.Constants true -}}
 {{- end}}
-{{- if $.ApiVersion }}
+{{- if $.ApiVersions }}
 
 const {{ $.ResourceName }}ApiVersion = "{{ $.ApiVersion }}"
 {{- end }}
@@ -289,7 +289,7 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     obj := make(map[string]interface{})
 
 {{- range $prop := $.SettableProperties }}
-    {{ $prop.CamelizeProperty -}}Prop, err := expand{{ if $.NestedQuery -}}Nested{{ end }}{{ $.ResourceName -}}{{ camelize $prop.Name "upper" -}}({{ if $prop.FlattenObject }}nil{{ else if $prop.WriteOnly }}tpgresource.GetRawConfigAttributeAsString(d, "{{ underscore $prop.Name }}"){{ else }}d.Get("{{ underscore $prop.Name }}"){{ end }}, d, config)
+    {{ $prop.CamelizeProperty -}}Prop, err := expand{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}({{ if $prop.FlattenObject }}nil{{ else if $prop.WriteOnly }}tpgresource.GetRawConfigAttributeAsString(d, "{{ underscore $prop.Name }}"){{ else }}d.Get("{{ underscore $prop.Name }}"){{ end }}, d, config)
     if err != nil {
         return err
     {{- if $prop.SendEmptyValue -}}
@@ -319,7 +319,7 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     defer transport_tpg.MutexStore.Unlock(lockName)
 {{- end}}
 
-    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.CreateUri}}")
+    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.CreateUri}}")
     if err != nil {
         return err
     }
@@ -502,13 +502,13 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     {{-       $renderedIdFromName = "true" }}
     {{-     end }}
     {{-     if $prop.Output }}
-    if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper"  -}}(opRes["{{ $prop.ApiName -}}"], d, config)); err != nil {
+    if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(opRes["{{ $prop.ApiName -}}"], d, config)); err != nil {
         return err
     }
     {{-     else if $prop.DefaultFromApi }}
     // {{ underscore $prop.Name }} is set by API when unset
     if tpgresource.IsEmptyValue(reflect.ValueOf(d.Get("{{ underscore $prop.Name }}"))) {
-        if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper"  -}}(opRes["{{ $prop.ApiName -}}"], d, config)); err != nil {
+        if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(opRes["{{ $prop.ApiName -}}"], d, config)); err != nil {
             return fmt.Errorf(`Error setting computed identity field "{{ underscore $prop.Name }}": %s`, err)
         }
     }
@@ -627,7 +627,7 @@ func resource{{ $.ResourceName -}}PollRead(d *schema.ResourceData, meta interfac
     return func() (map[string]interface{}, error) {
         config := meta.(*transport_tpg.Config)
 
-        url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}")
+        url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.SelfLinkUri}}")
         if err != nil {
             return nil, err
         }
@@ -733,7 +733,7 @@ func resource{{ $.ResourceName -}}Read(d *schema.ResourceData, meta interface{})
         return err
     }
 
-    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}{{$.ReadQueryParams}}")
+    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.SelfLinkUri}}{{$.ReadQueryParams}}")
     if err != nil {
         return err
     }
@@ -992,7 +992,7 @@ func resource{{ $.ResourceName -}}Update(d *schema.ResourceData, meta interface{
     obj := make(map[string]interface{})
 {{-             range $prop := $.UpdateBodyProperties }}
     {{/* flattened $s won't have something stored in state so instead nil is passed to the next expander. */}}
-    {{- $prop.CamelizeProperty -}}Prop, err := expand{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper"  -}}({{ if $prop.FlattenObject }}nil{{ else if $prop.WriteOnly }}tpgresource.GetRawConfigAttributeAsString(d, "{{ underscore $prop.Name }}"){{else}}d.Get("{{underscore $prop.Name}}"){{ end }}, d, config)
+    {{- $prop.CamelizeProperty -}}Prop, err := expand{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}({{ if $prop.FlattenObject }}nil{{ else if $prop.WriteOnly }}tpgresource.GetRawConfigAttributeAsString(d, "{{ underscore $prop.Name }}"){{else}}d.Get("{{underscore $prop.Name}}"){{ end }}, d, config)
     if err != nil {
         return err
 {{-                 if $prop.SendEmptyValue -}}
@@ -1028,7 +1028,7 @@ func resource{{ $.ResourceName -}}Update(d *schema.ResourceData, meta interface{
     defer transport_tpg.MutexStore.Unlock(lockName)
 {{-             end}}
 
-    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{ $.UpdateUri }}")
+    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{ $.UpdateUri }}")
     if err != nil {
         return err
     }
@@ -1182,7 +1182,7 @@ if len(updateMask) > 0 {
 if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $group)) "\") || d.HasChange(\""}}") {
         obj := make(map[string]interface{})
 {{		            if $group.FingerprintName }}
-        getUrl, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}")
+        getUrl, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.SelfLinkUri}}")
         if err != nil {
             return err
         }
@@ -1234,7 +1234,7 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 
 {{                  end  }}{{/*if FingerprintName*/}}
 {{                  range $propsByKey := $.CustomUpdatePropertiesByKey $.AllUserProperties $group.UpdateUrl $group.UpdateId $group.FingerprintName $group.UpdateVerb }}
-        {{ $propsByKey.ApiName -}}Prop, err := expand{{ if $.NestedQuery -}}Nested{{ end }}{{ $.ResourceName -}}{{ camelize $propsByKey.Name "upper"  -}}({{ if $propsByKey.FlattenObject }}nil{{else}}d.Get("{{underscore $propsByKey.Name}}"){{ end }}, d, config)
+        {{ $propsByKey.ApiName -}}Prop, err := expand{{ $propsByKey.GetPrefix }}{{ $propsByKey.TitlelizeProperty }}({{ if $propsByKey.FlattenObject }}nil{{else}}d.Get("{{underscore $propsByKey.Name}}"){{ end }}, d, config)
         if err != nil {
             return err
 {{/*         There is some nuance in when we choose to send a value to an update function.
@@ -1280,7 +1280,7 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
         transport_tpg.MutexStore.Lock(lockName)
         defer transport_tpg.MutexStore.Unlock(lockName)
 {{-                 end}}
-        url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{ $group.UpdateUrl }}")
+        url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{ $group.UpdateUrl }}")
         if err != nil {
             return err
         }
@@ -1452,7 +1452,7 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
     transport_tpg.MutexStore.Lock(lockName)
     defer transport_tpg.MutexStore.Unlock(lockName)
     {{- end }}
-    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.DeleteUri}}")
+    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.DeleteUri}}")
     if err != nil {
         return err
     }
@@ -1730,13 +1730,13 @@ func resource{{ $.ResourceName -}}PostCreateSetComputedFields(d *schema.Resource
     {{-       $renderedIdFromName = "true" }}
     {{-     end }}
     {{-     if $prop.Output }}
-    if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper"  -}}(res["{{ $prop.ApiName -}}"], d, config)); err != nil {
+    if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(res["{{ $prop.ApiName -}}"], d, config)); err != nil {
         return fmt.Errorf(`Error setting computed identity field "{{ underscore $prop.Name }}": %s`, err)
     }
     {{-     else if $prop.DefaultFromApi }}
     // {{ underscore $prop.Name }} is set by API when unset
     if tpgresource.IsEmptyValue(reflect.ValueOf(d.Get("{{ underscore $prop.Name }}"))) {
-        if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper"  -}}(res["{{ $prop.ApiName -}}"], d, config)); err != nil {
+        if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(res["{{ $prop.ApiName -}}"], d, config)); err != nil {
             return fmt.Errorf(`Error setting computed identity field "{{ underscore $prop.Name }}": %s`, err)
         }
     }
@@ -1756,7 +1756,7 @@ var err error
 {{if $prop.FlattenObject -}}
 // Terraform must set the top level schema field, but since this object contains collapsed properties
 // it's difficult to know what the top level should be. Instead we just loop over the map returned from flatten.
-if flattenedProp := flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper"  -}}(res["{{ $prop.ApiName -}}"], d, config); flattenedProp != nil {
+if flattenedProp := flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(res["{{ $prop.ApiName -}}"], d, config); flattenedProp != nil {
     if gerr, ok := flattenedProp.(*googleapi.Error); ok {
         return fmt.Errorf("Error reading {{ $.Name -}}: %s", gerr)
     }
@@ -1770,7 +1770,7 @@ if flattenedProp := flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName
     }
 }
 {{- else -}}
-    if err = d.Set("{{ underscore $prop.Name -}}", flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper" -}}(res["{{ $prop.ApiName -}}"], d, config)); err != nil {
+    if err = d.Set("{{ underscore $prop.Name -}}", flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(res["{{ $prop.ApiName -}}"], d, config)); err != nil {
         return fmt.Errorf("Error reading {{ $.Name -}}: %s", err)
     }
 {{- end}}

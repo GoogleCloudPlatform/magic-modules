@@ -416,6 +416,11 @@ var ServicesListBeta = mapOf(
         "displayName" to "Dialogflowcx",
         "path" to "./google-beta/services/dialogflowcx"
     ),
+    "dialogflowv2" to mapOf(
+        "name" to "dialogflowv2",
+        "displayName" to "Dialogflowv2",
+        "path" to "./google-beta/services/dialogflowv2"
+    ),
     "discoveryengine" to mapOf(
         "name" to "discoveryengine",
         "displayName" to "Discoveryengine",
@@ -961,6 +966,11 @@ var ServicesListBeta = mapOf(
         "name" to "vertexaiaad",
         "displayName" to "Vertexaiaad",
         "path" to "./google-beta/services/vertexaiaad"
+    ),
+    "vmmigration" to mapOf(
+        "name" to "vmmigration",
+        "displayName" to "Vmmigration",
+        "path" to "./google-beta/services/vmmigration"
     ),
     "vmwareengine" to mapOf(
         "name" to "vmwareengine",

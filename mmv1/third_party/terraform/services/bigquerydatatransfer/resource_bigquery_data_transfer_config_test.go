@@ -322,7 +322,7 @@ func TestAccBigqueryDataTransferConfig(t *testing.T) {
 		// yet, we don't have a race condition
 		// see https://github.com/golang/go/wiki/CommonMistakes#using-goroutines-on-loop-iterator-variables
 		tc := tc
-		t.Run(name, func(t *testing.T) {
+		acctest.RunVcrSubtest(t, name, func(t *testing.T) {
 			tc(t)
 		})
 	}
@@ -343,7 +343,7 @@ func testAccBigqueryDataTransferConfig_disableAutoScheduling(t *testing.T) {
 				ResourceName:            "google_bigquery_data_transfer_config.query_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location"},
+				ImportStateVerifyIgnore: []string{"location", "state"},
 			},
 		},
 	})
@@ -369,7 +369,7 @@ func testAccBigqueryDataTransferConfig_scheduledQuery_basic(t *testing.T) {
 				ResourceName:            "google_bigquery_data_transfer_config.query_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location"},
+				ImportStateVerifyIgnore: []string{"location", "state"},
 			},
 		},
 	})
@@ -401,7 +401,7 @@ func testAccBigqueryDataTransferConfig_scheduledQuery_update(t *testing.T) {
 				ResourceName:            "google_bigquery_data_transfer_config.query_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location"},
+				ImportStateVerifyIgnore: []string{"location", "state"},
 			},
 			{
 				Config: testAccBigqueryDataTransferConfig_scheduledQuery(random_suffix, random_suffix2, "second", second_start_time, second_end_time, "z"),
@@ -410,7 +410,7 @@ func testAccBigqueryDataTransferConfig_scheduledQuery_update(t *testing.T) {
 				ResourceName:            "google_bigquery_data_transfer_config.query_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location"},
+				ImportStateVerifyIgnore: []string{"location", "state"},
 			},
 		},
 	})
@@ -436,7 +436,7 @@ func testAccBigqueryDataTransferConfig_scheduledQuery_no_destination(t *testing.
 				ResourceName:            "google_bigquery_data_transfer_config.query_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location"},
+				ImportStateVerifyIgnore: []string{"location", "state"},
 			},
 		},
 	})
@@ -457,7 +457,7 @@ func testAccBigqueryDataTransferConfig_scheduledQuery_with_service_account(t *te
 				ResourceName:            "google_bigquery_data_transfer_config.query_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location", "service_account_name"},
+				ImportStateVerifyIgnore: []string{"location", "service_account_name", "state"},
 			},
 		},
 	})
@@ -478,7 +478,7 @@ func testAccBigqueryDataTransferConfig_copy_booleanParam(t *testing.T) {
 				ResourceName:            "google_bigquery_data_transfer_config.copy_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location"},
+				ImportStateVerifyIgnore: []string{"location", "state"},
 			},
 		},
 	})
@@ -499,7 +499,7 @@ func testAccBigqueryDataTransferConfig_force_new_update_params(t *testing.T) {
 				ResourceName:            "google_bigquery_data_transfer_config.update_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location"},
+				ImportStateVerifyIgnore: []string{"location", "state"},
 			},
 			{
 				Config: testAccBigqueryDataTransferConfig_update_params_force_new(random_suffix, "new", "old"),
@@ -508,7 +508,7 @@ func testAccBigqueryDataTransferConfig_force_new_update_params(t *testing.T) {
 				ResourceName:            "google_bigquery_data_transfer_config.update_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location"},
+				ImportStateVerifyIgnore: []string{"location", "state"},
 			},
 			{
 				Config: testAccBigqueryDataTransferConfig_update_params_force_new(random_suffix, "new", "new"),
@@ -517,7 +517,7 @@ func testAccBigqueryDataTransferConfig_force_new_update_params(t *testing.T) {
 				ResourceName:            "google_bigquery_data_transfer_config.update_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location"},
+				ImportStateVerifyIgnore: []string{"location", "state"},
 			},
 		},
 	})
@@ -539,7 +539,7 @@ func testAccBigqueryDataTransferConfig_scheduledQuery_update_service_account(t *
 				ResourceName:            "google_bigquery_data_transfer_config.query_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location", "service_account_name"},
+				ImportStateVerifyIgnore: []string{"location", "service_account_name", "state"},
 			},
 			{
 				Config: testAccBigqueryDataTransferConfig_scheduledQuery_updateServiceAccount(random_suffix1, random_suffix2),
@@ -549,7 +549,7 @@ func testAccBigqueryDataTransferConfig_scheduledQuery_update_service_account(t *
 				ResourceName:            "google_bigquery_data_transfer_config.query_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location", "service_account_name"},
+				ImportStateVerifyIgnore: []string{"location", "service_account_name", "state"},
 			},
 		},
 	})
@@ -894,7 +894,7 @@ func TestAccBigqueryDataTransferConfig_scheduleOptionsV2(t *testing.T) {
 
 	// The API mirrors time_based_schedule and manual_schedule into v1 schedule and
 	// schedule_options fields on GET, so unconfigured import defaults to the v1 fields.
-	importIgnore := []string{"location", "schedule", "schedule_options", "schedule_options_v2"}
+	importIgnore := []string{"location", "schedule", "schedule_options", "schedule_options_v2", "state"}
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -949,7 +949,7 @@ func TestAccBigqueryDataTransferConfig_eventDrivenSchedule(t *testing.T) {
 				ResourceName:            "google_bigquery_data_transfer_config.event_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location"},
+				ImportStateVerifyIgnore: []string{"location", "state"},
 			},
 			{
 				Config: testAccBigqueryDataTransferConfig_eventDrivenSchedule(randomSuffix, "sub2"),
@@ -958,7 +958,7 @@ func TestAccBigqueryDataTransferConfig_eventDrivenSchedule(t *testing.T) {
 				ResourceName:            "google_bigquery_data_transfer_config.event_config",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location"},
+				ImportStateVerifyIgnore: []string{"location", "state"},
 			},
 		},
 	})

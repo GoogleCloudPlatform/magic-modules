@@ -536,6 +536,8 @@ properties:
           database locationUri. Maximum length of 1024 characters.
   - name: 'failoverReservationId'
     type: String
+    # failoverReservationId is only returned with datasetView=BASIC_REPLICA_METADATA_VIEW and is absent from CAI assets
+    is_missing_in_cai: true
     description: |
       The failover reservation associated with the dataset, in regionless format.
       For example, `{admin_project}.{failover_reservation}`.
@@ -545,6 +547,8 @@ properties:
     type: Array
     is_set: true
     default_from_api: true
+    # replicas is only returned with datasetView=BASIC_REPLICA_METADATA_VIEW and is absent from CAI assets
+    is_missing_in_cai: true
     set_hash_func: 'resourceBigqueryDatasetReplicasHash'
     custom_expand: 'templates/terraform/custom_expand/bigquery_dataset_replicas.go.tmpl'
     custom_flatten: 'templates/terraform/custom_flatten/bigquery_dataset_replicas.go.tmpl'

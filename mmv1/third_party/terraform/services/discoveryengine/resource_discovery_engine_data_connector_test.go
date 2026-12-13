@@ -417,10 +417,12 @@ func TestAccDiscoveryEngineDataConnector_sharepointPlaceholderEntity(t *testing.
 				),
 			},
 			{
-				ResourceName:            "google_discovery_engine_data_connector.sharepoint",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"auto_run_disabled", "collection_display_name", "collection_id", "incremental_sync_disabled", "location", "params", "state", "sync_mode", "update_time"},
+				ResourceName:      "google_discovery_engine_data_connector.sharepoint",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// GET omits write-only credentials and injects server-defaulted boolean params
+				// hydrated into json_params on import.
+				ImportStateVerifyIgnore: []string{"auto_run_disabled", "collection_display_name", "collection_id", "incremental_sync_disabled", "json_params", "location", "params", "state", "sync_mode", "update_time"},
 			},
 			{
 				Config: testAccDiscoveryEngineDataConnector_sharepointPlaceholderEntity(context),
@@ -465,4 +467,103 @@ resource "google_discovery_engine_data_connector" "sharepoint" {
   incremental_sync_disabled = true
 }
 `, context)
+}
+
+func TestAccDiscoveryEngineDataConnector_importHydrationAndDrift(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	var connectorURL string
+	var billingProject string
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDiscoveryEngineDataConnectorDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDiscoveryEngineDataConnector_discoveryengineDataconnectorOnedriveBasicExample_basic(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDiscoveryEngineDataConnectorParamsTenantId(t, "google_discovery_engine_data_connector.onedrive-basic", "tenant_id_1"),
+					func(s *terraform.State) error {
+						rs, ok := s.RootModule().Resources["google_discovery_engine_data_connector.onedrive-basic"]
+						if !ok {
+							return fmt.Errorf("resource not found: google_discovery_engine_data_connector.onedrive-basic")
+						}
+						config := acctest.GoogleProviderConfig(t)
+						u, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(discoveryengine.Product, config)+"projects/{{project}}/locations/{{location}}/collections/{{collection_id}}/dataConnector")
+						if err != nil {
+							return err
+						}
+						connectorURL = u
+						billingProject = config.BillingProject
+						return nil
+					},
+				),
+			},
+			{
+				ResourceName: "google_discovery_engine_data_connector.onedrive-basic",
+				ImportState:  true,
+				ImportStateCheck: func(states []*terraform.InstanceState) error {
+					if len(states) != 1 {
+						return fmt.Errorf("expected 1 imported state, got %d", len(states))
+					}
+					if got := states[0].Attributes["params.tenant_id"]; got != "tenant_id_1" {
+						return fmt.Errorf("expected imported params.tenant_id = %q, got %q", "tenant_id_1", got)
+					}
+					if got := states[0].Attributes["json_params"]; got != "" {
+						return fmt.Errorf("expected imported json_params to be empty, got %q", got)
+					}
+					return nil
+				},
+			},
+			{
+				PreConfig: func() {
+					config := acctest.GoogleProviderConfig(t)
+					patchURL, err := transport_tpg.AddQueryParams(connectorURL, map[string]string{"updateMask": "params"})
+					if err != nil {
+						t.Fatalf("failed to build patch URL: %v", err)
+					}
+					_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+						Config:    config,
+						Method:    "PATCH",
+						Project:   billingProject,
+						RawURL:    patchURL,
+						UserAgent: config.UserAgent,
+						Body: map[string]interface{}{
+							"params": map[string]string{
+								"auth_type":     "OAUTH",
+								"client_id":     "client_id_1",
+								"client_secret": "client_secret_1",
+								"tenant_id":     "tenant_id_drifted",
+							},
+						},
+					})
+					if err != nil {
+						t.Fatalf("failed to apply out-of-band drift to DataConnector: %v", err)
+					}
+				},
+				Config: testAccDiscoveryEngineDataConnector_discoveryengineDataconnectorOnedriveBasicExample_basic(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_discovery_engine_data_connector.onedrive-basic", plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue(
+							"google_discovery_engine_data_connector.onedrive-basic",
+							tfjsonpath.New("params"),
+							knownvalue.MapExact(map[string]knownvalue.Check{
+								"auth_type":     knownvalue.StringExact("OAUTH"),
+								"client_id":     knownvalue.StringExact("client_id_1"),
+								"client_secret": knownvalue.StringExact("client_secret_1"),
+								"tenant_id":     knownvalue.StringExact("tenant_id_1"),
+							}),
+						),
+					},
+				},
+				Check: testAccCheckDiscoveryEngineDataConnectorParamsTenantId(t, "google_discovery_engine_data_connector.onedrive-basic", "tenant_id_1"),
+			},
+		},
+	})
 }

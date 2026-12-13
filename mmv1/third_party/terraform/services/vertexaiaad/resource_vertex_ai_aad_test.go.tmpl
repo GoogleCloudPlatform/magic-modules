@@ -1,4 +1,3 @@
-{{- if ne $.TargetVersionName "ga" -}}
 package vertexaiaad_test
 
 import (
@@ -11,7 +10,9 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+{{- if ne $.TargetVersionName "ga" }}
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+{{- end }}
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	cloudkms "google.golang.org/api/cloudkms/v1"
 
@@ -33,8 +34,10 @@ import (
 // after the other within a single test suite.
 func TestAccVertexAiAad(t *testing.T) {
 	testCases := map[string]func(t *testing.T){
-		"scope":    testAccVertexAiAadAgentAnomalyDetectionScope_basicTest,
+		"scope": testAccVertexAiAadAgentAnomalyDetectionScope_basicTest,
+{{- if ne $.TargetVersionName "ga" }}
 		"detector": testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest,
+{{- end }}
 	}
 
 	// Run the subtests in a fixed (sorted) order. tools/test-reader only
@@ -88,7 +91,7 @@ func testAccVertexAiAadBootstrapProject(t *testing.T) string {
 		}
 	}
 	if granted {
-		time.Sleep(3 * time.Minute)
+		acctest.Sleep(3 * time.Minute)
 	}
 
 	// A scope's observability_buckets points at the project's Cloud Trace
@@ -203,7 +206,7 @@ func testAccVertexAiAadAgentAnomalyDetectionScope_basicTest(t *testing.T) {
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckVertexAiAadAgentAnomalyDetectionScopeDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -228,7 +231,6 @@ func testAccVertexAiAadAgentAnomalyDetectionScope_basicTest(t *testing.T) {
 func testAccVertexAiAadAgentAnomalyDetectionScope_basic(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_logging_project_bucket_config" "log_bucket" {
-  provider         = google-beta
   project          = data.google_project.project.project_id
   location         = "us"
   retention_days   = 30
@@ -237,7 +239,6 @@ resource "google_logging_project_bucket_config" "log_bucket" {
 }
 
 resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
-  provider                         = google-beta
   project                          = data.google_project.project.project_id
   region                           = "us"
   agent_anomaly_detection_scope_id = "tf-test-agent-anomaly-detection-scope%{random_suffix}"
@@ -255,12 +256,12 @@ resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
 }
 
 data "google_project" "project" {
-  provider   = google-beta
   project_id = "%{project}"
 }
 `, context)
 }
 
+{{- if ne $.TargetVersionName "ga" }}
 // The detector test covers SET, MODIFY and UNSET for every field, updates
 // that change only `enabled` (no PATCH, only :enable or :disable), and a
 // create with `enabled` omitted.
@@ -829,14 +830,17 @@ data "google_project" "project" {
 }
 `, context)
 }
+{{- end }}
 
 func testAccCheckVertexAiAadAgentAnomalyDetectionScopeDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return testAccCheckVertexAiAadDestroyProducer(t, "google_vertex_ai_agent_anomaly_detection_scope", "projects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}region{{"}}"}}/agentAnomalyDetectionScopes/{{"{{"}}agent_anomaly_detection_scope_id{{"}}"}}")
 }
 
+{{- if ne $.TargetVersionName "ga" }}
 func testAccCheckVertexAiAadAgentAnomalyDetectionDetectorDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return testAccCheckVertexAiAadDestroyProducer(t, "google_vertex_ai_agent_anomaly_detection_detector", "projects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}region{{"}}"}}/detectors/{{"{{"}}detector_id{{"}}"}}")
 }
+{{- end }}
 
 func testAccCheckVertexAiAadDestroyProducer(t *testing.T, resourceType, urlTemplate string) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
@@ -878,4 +882,3 @@ func testAccCheckVertexAiAadDestroyProducer(t *testing.T, resourceType, urlTempl
 		return nil
 	}
 }
-{{- end -}}

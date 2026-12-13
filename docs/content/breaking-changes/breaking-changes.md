@@ -63,6 +63,7 @@ For more information, see
 * <a name="field-optional-to-required"></a> Making an optional field required
 * <a name="no-new-required"></a> Adding a required field to a pre-existing resource at any level of nesting, unless it is being added at the same time as an optional ancestor
 * <a name="resource-schema-field-addition-of-exactly-one-of"></a>Adding an "ExactlyOneOf" constraint that causes one or more previously-optional fields to be required or conflict with each other
+* <a name="resource-schema-field-addition-of-conflicts-with"></a>Adding a `ConflictsWith` constraint between two pre-existing configurable fields
 * <a name="field-becoming-computed"></a> Making a settable field read-only
   * For MMv1 resources, adding `output: true` to an existing field.
   * For handwritten resources, adding `Computed: true` to a field that does not have `Optional: true` set.

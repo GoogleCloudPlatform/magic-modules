@@ -1,0 +1,17 @@
+resource "google_apihub_api" "{{$.PrimaryResourceId}}" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  api_id       = "{{index $.ResourceIdVars "api_id"}}"
+  display_name = "Example API Updated"
+  description  = "Updated API description"
+  fingerprint  = "fp-2-{{index $.ResourceIdVars "api_id"}}"
+
+  documentation {
+    external_uri = "https://example.com/docs/v2"
+  }
+
+  owner {
+    display_name = "Platform Team"
+    email        = "platform-team@example.com"
+  }
+}

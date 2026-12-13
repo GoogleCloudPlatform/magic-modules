@@ -102,7 +102,7 @@ func ensureApihubInstance(t *testing.T, config *transport_tpg.Config, project st
 		t.Fatalf("Bootstrapping failed. Error creating API Hub instance in %s: %s", project, err)
 	}
 
-	if err := apihub.ApihubOperationWaitTime(config, op, project, "Creating bootstrapped ApiHubInstance", config.UserAgent, bootstrapApihubInstanceWait); err != nil {
+	if err := apihub.ApihubOperationWaitTime(config, op, project, bootstrapApihubLocation, "Creating bootstrapped ApiHubInstance", config.UserAgent, bootstrapApihubInstanceWait); err != nil {
 		t.Fatalf("Bootstrapping failed. Error waiting for API Hub instance creation in %s: %s", project, err)
 	}
 	waitForApihubInstanceActive(t, config, project)

@@ -1,5 +1,4 @@
 package compute
-{{- if ne $.TargetVersionName "ga" }}
 
 import (
 	"fmt"
@@ -153,6 +152,7 @@ func resourceComputeInstanceFromMachineImageCreate(d *schema.ResourceData, meta 
 		return fmt.Errorf("Error creating metadata: %s", err)
 	}
 	instanceBody["metadata"] = metadataMap
+{{- if ne $.TargetVersionName "ga" }}
 
 	partnerMetadataMap, err := resourceInstancePartnerMetadata(d)
 	if err != nil {
@@ -165,6 +165,7 @@ func resourceComputeInstanceFromMachineImageCreate(d *schema.ResourceData, meta 
 		}
 		instanceBody["partnerMetadata"] = partnerMetadataConverted
 	}
+{{- end }}
 
 	sa := d.Get("service_account").([]interface{})
 	if len(sa) == 0 {
@@ -464,7 +465,3 @@ func init() {
 		Schema: ResourceComputeInstanceFromMachineImage(),
 	}.Register()
 }
-
-{{- else }}
-// Magic Modules doesn't let us remove files - blank out beta-only common-compile files for now.
-{{- end }}

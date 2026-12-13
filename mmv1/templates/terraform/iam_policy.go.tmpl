@@ -42,7 +42,7 @@ var (
     _ = schema.Noop
 )
 {{- /* Normal resources declare <ResourceName>ApiVersion in resource.go.tmpl; emit it here only when resource.go.tmpl is not generated (excluded parent resources and TGC). */}}
-{{- if and $.ApiVersion (or $.IsExcluded (contains $.ProductMetadata.Compiler "terraformgoogleconversion")) }}
+{{- if and $.ApiVersions (or $.IsExcluded (contains $.ProductMetadata.Compiler "terraformgoogleconversion")) }}
 
 const {{ $.ResourceName }}ApiVersion = "{{ $.ApiVersion }}"
 {{- end }}
@@ -371,7 +371,7 @@ func (u *{{ $.ResourceName }}IamUpdater) SetResourceIamPolicy(policy *cloudresou
 }
 
 func (u *{{ $.ResourceName }}IamUpdater) qualify{{ $.Name }}Url(methodIdentifier string) (string, error) {
-	urlTemplate := fmt.Sprintf(transport_tpg.BaseUrl(Product, u.Config)+"%s{{ $.IamPolicy.MethodNameSeparator }}%s", fmt.Sprintf("{{ $.IamResourceUriFormat }}", {{ $.IamResourceUriStringQualifiers }}), methodIdentifier)
+	urlTemplate := fmt.Sprintf(transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, u.Config)+"%s{{ $.IamPolicy.MethodNameSeparator }}%s", fmt.Sprintf("{{ $.IamResourceUriFormat }}", {{ $.IamResourceUriStringQualifiers }}), methodIdentifier)
   url, err := tpgresource.ReplaceVars(u.d, u.Config, urlTemplate)
   if err != nil {
       return "", err

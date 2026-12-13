@@ -4,21 +4,19 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/integrationconnectors"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/bigquery"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/dialogflowcx"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
 )
 
 func TestAccDialogflowCXTool_update(t *testing.T) {
 	t.Parallel()
 
 	context := map[string]interface{}{
-		"org_id":          envvar.GetTestOrgFromEnv(t),
-		"billing_account": envvar.GetTestBillingAccountFromEnv(t),
-		"random_suffix":   acctest.RandString(t, 10),
+		"random_suffix": acctest.RandString(t, 10),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -51,7 +49,38 @@ func TestAccDialogflowCXTool_update(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
+				Config: testAccDialogflowCXTool_full_service_account_auth(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dialogflow_cx_tool.my_tool", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_dialogflow_cx_tool.my_tool",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccDialogflowCXTool_full_service_account_auth_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dialogflow_cx_tool.my_tool", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_dialogflow_cx_tool.my_tool",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
 				Config: testAccDialogflowCXTool_full_bearer_token(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dialogflow_cx_tool.my_tool", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_dialogflow_cx_tool.my_tool",
@@ -236,6 +265,178 @@ func testAccDialogflowCXTool_full_service_agent_auth(context map[string]interfac
 	`, context)
 }
 
+func testAccDialogflowCXTool_full_service_account_auth(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+	resource "google_dialogflow_cx_agent" "agent_tool" {
+		display_name             = "tf-test-%{random_suffix}"
+		location                 = "global"
+		default_language_code    = "en"
+		time_zone                = "America/New_York"
+		description              = "ageng for tool test"
+	}
+
+	resource "google_service_account" "service_account_1" {
+		account_id   = "tf-test-dfcx-sa1-%{random_suffix}"
+		display_name = "tf-test-dfcx-sa1-%{random_suffix}"
+	}
+
+	resource "google_service_account" "service_account_2" {
+		account_id   = "tf-test-dfcx-sa2-%{random_suffix}"
+		display_name = "tf-test-dfcx-sa2-%{random_suffix}"
+	}
+
+	resource "google_dialogflow_cx_tool" "my_tool" {
+		parent       = google_dialogflow_cx_agent.agent_tool.id
+		display_name = "Example Open API Tool with service_account_auth_config"
+		description  = "Example Description"
+		open_api_spec {
+			authentication {
+				service_account_auth_config {
+					service_account = google_service_account.service_account_1.email
+				}
+			}
+			tls_config {
+				ca_certs {
+					display_name = "example ca cert name"
+					cert = base64encode("example cert")
+				}
+			}
+			service_directory_config {
+				service = "projects/-/locations/-/namespaces/-/services/-"
+			}
+			text_schema = <<EOF
+			{
+				"openapi": "3.0.0",
+				"info": {
+					"title": "Time API",
+					"version": "1.0.0",
+					"description": "A simple API to get the current time."
+				},
+				"servers": [
+					{
+						"url": "https://example.googleapis.com"
+					}
+				],
+				"paths": {
+					"/time": {
+						"get": {
+							"operationId": "getCurrentTime",
+							"summary": "Gets the current server time.",
+							"responses": {
+								"200": {
+									"description": "Successful response with the current time.",
+									"content": {
+										"application/json": {
+											"schema": {
+												"type": "object",
+												"properties": {
+													"currentTime": {
+														"type": "string",
+														"format": "date-time",
+														"description": "The current time in ISO 8601 format."
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+			EOF
+		}
+	}
+	`, context)
+}
+
+func testAccDialogflowCXTool_full_service_account_auth_update(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+	resource "google_dialogflow_cx_agent" "agent_tool" {
+		display_name             = "tf-test-%{random_suffix}"
+		location                 = "global"
+		default_language_code    = "en"
+		time_zone                = "America/New_York"
+		description              = "ageng for tool test"
+	}
+
+	resource "google_service_account" "service_account_1" {
+		account_id   = "tf-test-dfcx-sa1-%{random_suffix}"
+		display_name = "tf-test-dfcx-sa1-%{random_suffix}"
+	}
+
+	resource "google_service_account" "service_account_2" {
+		account_id   = "tf-test-dfcx-sa2-%{random_suffix}"
+		display_name = "tf-test-dfcx-sa2-%{random_suffix}"
+	}
+
+	resource "google_dialogflow_cx_tool" "my_tool" {
+		parent       = google_dialogflow_cx_agent.agent_tool.id
+		display_name = "Example Open API Tool with service_account_auth_config"
+		description  = "Example Description"
+		open_api_spec {
+			authentication {
+				service_account_auth_config {
+					service_account = google_service_account.service_account_2.email
+				}
+			}
+			tls_config {
+				ca_certs {
+					display_name = "example ca cert name"
+					cert = base64encode("example cert")
+				}
+			}
+			service_directory_config {
+				service = "projects/-/locations/-/namespaces/-/services/-"
+			}
+			text_schema = <<EOF
+			{
+				"openapi": "3.0.0",
+				"info": {
+					"title": "Time API",
+					"version": "1.0.0",
+					"description": "A simple API to get the current time."
+				},
+				"servers": [
+					{
+						"url": "https://example.googleapis.com"
+					}
+				],
+				"paths": {
+					"/time": {
+						"get": {
+							"operationId": "getCurrentTime",
+							"summary": "Gets the current server time.",
+							"responses": {
+								"200": {
+									"description": "Successful response with the current time.",
+									"content": {
+										"application/json": {
+											"schema": {
+												"type": "object",
+												"properties": {
+													"currentTime": {
+														"type": "string",
+														"format": "date-time",
+														"description": "The current time in ISO 8601 format."
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+			EOF
+		}
+	}
+	`, context)
+}
+
 func testAccDialogflowCXTool_full_bearer_token(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 	resource "google_dialogflow_cx_agent" "agent_tool" {
@@ -244,6 +445,16 @@ func testAccDialogflowCXTool_full_bearer_token(context map[string]interface{}) s
 		default_language_code    = "en"
 		time_zone                = "America/New_York"
 		description              = "ageng for tool test"
+	}
+
+	resource "google_service_account" "service_account_1" {
+		account_id   = "tf-test-dfcx-sa1-%{random_suffix}"
+		display_name = "tf-test-dfcx-sa1-%{random_suffix}"
+	}
+
+	resource "google_service_account" "service_account_2" {
+		account_id   = "tf-test-dfcx-sa2-%{random_suffix}"
+		display_name = "tf-test-dfcx-sa2-%{random_suffix}"
 	}
 
 	resource "google_dialogflow_cx_tool" "my_tool" {

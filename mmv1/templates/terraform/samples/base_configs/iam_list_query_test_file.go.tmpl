@@ -28,7 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"{{ $.ImportPath }}/acctest"
 	"{{ $.ImportPath }}/envvar"
-{{- if and $.ApiVersion $.IamPolicy.MemberListResource.ShouldGenerate }}
+{{- if and $.ApiVersionTestEnabled $.IamPolicy.MemberListResource.ShouldGenerate }}
 	"{{ $.ImportPath }}/services/{{ lower $.ProductMetadata.Name }}"
 {{- end }}
 )
@@ -68,7 +68,7 @@ func TestAcc{{ $.ResourceName }}IamMemberListQuery_generated(t *testing.T) {
 	"random_suffix": randomSuffix,
     "iam_member": "user:admin@hashicorptest.com",
 	}
-{{- if $.ApiVersion }}
+{{- if $.ApiVersionTestEnabled }}
 {{- $iamBaseUrl := $.IamPolicy.BaseUrl }}
 {{ if and $iamBaseUrl (or $.Exclude (not $.BaseUrl) (and (ne $iamBaseUrl $.BaseUrl) (not (hasPrefix $iamBaseUrl (printf "%s/" $.BaseUrl))))) }}
 	acctest.AssertRequestApiVersion(t, "{{ $iamBaseUrl }}", {{ lower $.ProductMetadata.Name }}.{{ $.ResourceName }}ApiVersion)

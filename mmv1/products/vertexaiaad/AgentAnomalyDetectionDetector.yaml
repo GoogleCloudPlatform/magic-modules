@@ -14,8 +14,8 @@
 ---
 name: 'AgentAnomalyDetectionDetector'
 min_version: 'beta'
-# Excluded from TGC, like AgentAnomalyDetectionScope: this beta-only product
-# is served only from regional (REP) endpoints.
+# Excluded from TGC, like AgentAnomalyDetectionScope: this product is served
+# only from regional (REP) endpoints.
 exclude_tgc: true
 description: |-
   A custom detector for Vertex AI Agent Anomaly Detection (AAD) that scans

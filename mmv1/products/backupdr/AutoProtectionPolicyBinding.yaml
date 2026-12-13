@@ -40,7 +40,8 @@ delete_verb: POST
 # The API has no Update method for bindings. Resource-level immutability is not set so
 # `scope` can use custom_diff to allow safe in-place state migration between
 # `projects/{number}` and `projects/{project_id}` for the same project (forcing
-# replacement whenever the project actually changes). All URL parameters remain immutable.
+# replacement whenever the project actually changes). All URL parameters and other
+# configurable API fields remain immutable.
 import_format:
   - projects/{{project}}/locations/{{location}}/autoProtectionPolicies/{{auto_protection_policy_id}}/bindings/{{auto_protection_policy_binding_id}}
 timeouts:
@@ -92,6 +93,21 @@ samples:
         # wait_for_delete is a client-side virtual field that resets to its default (false) on import.
         ignore_read_extra:
           - wait_for_delete
+  - name: backup_dr_auto_protection_policy_binding_full
+    primary_resource_id: my-binding
+    steps:
+      - name: backup_dr_auto_protection_policy_binding_full
+        resource_id_vars:
+          backup_vault_id: bv-app-binding-full
+          backup_plan_id: bp-app-binding-full
+          auto_protection_policy_id: app-binding-full
+          auto_protection_policy_binding_id: project-binding-full
+          # Unique label value, so that the policy doesn't protect any existing
+          # resources in the test project while it is bound.
+          label_value: silver
+        # wait_for_delete is a client-side virtual field that resets to its default (false) on import.
+        ignore_read_extra:
+          - wait_for_delete
 virtual_fields:
   - name: wait_for_delete
     type: Boolean
@@ -130,6 +146,11 @@ properties:
     description: |
       The resource name of the binding, in the format
       `projects/{project}/locations/{location}/autoProtectionPolicies/{auto_protection_policy_id}/bindings/{auto_protection_policy_binding_id}`.
+  - name: description
+    type: String
+    immutable: true
+    description: |
+      A description of the binding. The description must be at most 2048 characters.
   - name: scope
     type: String
     required: true

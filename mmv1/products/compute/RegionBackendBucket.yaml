@@ -66,6 +66,8 @@ sweeper:
     - region: "us-central1"
     - region: "us-east1"
     - region: "europe-west1"
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: 'region_backend_bucket_basic'
     primary_resource_id: 'image_backend'

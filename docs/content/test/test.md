@@ -201,7 +201,9 @@ An update test ensures that updatable fields can be changed without recreating t
    - Copy the 2 `TestStep` blocks and paste them immediately after, so that there are 4 total test steps.
    - Change the suffix of the first `Config` value to `_full` (or `_basic`).
    - Change the suffix of the second `Config` value to `_update`.
-   - Add `ConfigPlanChecks` to the update step of the test to ensure the resource is updated in-place.
+   - Add `ConfigPlanChecks` to **every** in-place update (and in-place unset) step to verify that Terraform actually plans an in-place update (`plancheck.ResourceActionUpdate`). Without a `PreApply` plan check, a step can silently pass by destroying and recreating the resource instead of updating it, or by planning a no-op when a field change didn't take effect.
+     - For other expected plan behaviors, use the corresponding `plancheck` helper (for example, `plancheck.ExpectResourceAction(..., plancheck.ResourceActionDestroyBeforeCreate)` or `plancheck.ResourceActionReplace` when explicitly testing `ForceNew` replacement, or `plancheck.ExpectEmptyPlan()` when verifying diff suppression).
+     - Note that MMv1 `samples` generate `ResourceActionUpdate` plan checks automatically for subsequent steps.
    - The resulting test function would look similar to this:
    ```go
    import "github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -518,6 +520,18 @@ resource "google_product_resource" "example" {
 `, context)
 }
 ```
+
+## Sleeping in tests {#sleeping-in-tests}
+
+When a handwritten Go acceptance test needs to wait (for example, inside `PreConfig`, a polling loop, or a `Check` function), use `acctest.Sleep(duration)` (or `acctest.SleepTestCheckFunc(duration)` as a `resource.TestCheckFunc`) instead of `time.Sleep(duration)`:
+
+```go
+acctest.Sleep(15 * time.Second)
+```
+
+`acctest.Sleep` is a no-op during VCR `REPLAYING` mode so PR tests don't burn wall-clock time sleeping between replayed HTTP interactions. Use `acctest.Sleep` consistently throughout handwritten tests—even in tests currently skipped in VCR—so all test sleeps remain VCR-safe.
+
+For waits inside Terraform HCL configurations (such as waiting for API enablement to propagate), use the `time_sleep` resource as shown in [Create test projects](#create-test-projects).
 
 ## Skip tests in VCR replaying mode {#skip-vcr}
 

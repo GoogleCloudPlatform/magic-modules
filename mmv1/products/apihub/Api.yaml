@@ -1,0 +1,194 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Api
+description: |-
+  An API resource in API Hub represents an API in your organization, along with
+  its metadata, documentation, owner, and versions.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/apigee/docs/apihub/what-is-api-hub
+    Manage APIs: https://cloud.google.com/apigee/docs/apihub/manage-apis
+  api: https://cloud.google.com/apigee/docs/reference/apis/apihub/rest/v1/projects.locations.apis
+docs:
+  note: |-
+    An API Hub instance (`google_apihub_api_hub_instance`) must already exist
+    in the project and location.
+base_url: projects/{{project}}/locations/{{location}}/apis
+self_link: projects/{{project}}/locations/{{location}}/apis/{{api_id}}
+create_url: projects/{{project}}/locations/{{location}}/apis?apiId={{api_id}}
+update_mask: true
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/apis/{{api_id}}
+sweeper:
+  query_string: "?force=true"
+deletion_policy_custom_docs: true
+custom_code:
+  pre_delete: templates/terraform/pre_delete/apihub_api.go.tmpl
+samples:
+  - name: apihub_api_basic
+    primary_resource_id: default
+    resource_id_vars:
+      api_id: example-api
+    vars:
+      project: null
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+    steps:
+      - name: apihub_api_basic
+  - name: apihub_api_full
+    primary_resource_id: default
+    resource_id_vars:
+      api_id: example-api-full
+    vars:
+      project: null
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+    steps:
+      - name: apihub_api_full
+      - name: apihub_api_full_update
+      - name: apihub_api_full_unset
+      - name: apihub_api_full_minimal
+virtual_fields:
+  - name: deletion_policy
+    type: String
+    # Excluded from schema generation due to Universal Deletion Policy; used for custom docs only.
+    exclude: true
+    description: |-
+      The deletion policy for the API resource. Defaults to `DELETE`.
+      Setting `FORCE` deletes the API along with all of its child versions.
+      Setting `DELETE` deletes the API only if it has no child versions.
+
+      When a `terraform destroy` or `terraform apply` would delete the resource,
+      the command will fail if this field is set to `PREVENT` in Terraform state.
+      When set to `ABANDON`, the command will remove the resource from Terraform
+      management without updating or deleting the resource in the API.
+parameters:
+  - name: location
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: The location of the API Hub instance, for example `us-central1`.
+  - name: apiId
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |-
+      The ID to use for the API resource, which becomes the final component of
+      the API's resource name. It must be unique within the API Hub instance,
+      4-500 characters long, and can contain uppercase and lowercase letters,
+      numbers, hyphens (`-`), and underscores (`_`).
+properties:
+  - name: name
+    type: String
+    output: true
+    description: |-
+      The resource name of the API, in the format
+      `projects/{project}/locations/{location}/apis/{api}`.
+  - name: displayName
+    type: String
+    required: true
+    description: The display name of the API resource.
+  - name: description
+    type: String
+    description: The description of the API resource.
+  - name: documentation
+    type: NestedObject
+    description: The documentation for the API resource.
+    properties:
+      - name: externalUri
+        type: String
+        required: true
+        description: The URI of the externally hosted documentation.
+  - name: owner
+    type: NestedObject
+    description: Owner details for the API resource.
+    properties:
+      - name: displayName
+        type: String
+        description: The name of the owner.
+      - name: email
+        type: String
+        required: true
+        description: The email of the owner.
+  - name: versions
+    type: Array
+    output: true
+    description: |-
+      The list of versions present in the API resource, in the format
+      `projects/{project}/locations/{location}/apis/{api}/versions/{version}`.
+    item_type:
+      type: String
+  - name: createTime
+    type: String
+    output: true
+    description: The time at which the API resource was created.
+  - name: updateTime
+    type: String
+    output: true
+    description: The time at which the API resource was last updated.
+  - name: selectedVersion
+    type: String
+    description: |-
+      The selected version for the API resource, in the format
+      `projects/{project}/locations/{location}/apis/{api}/versions/{version}`.
+      This can be set only after the referenced version exists on the API.
+  - name: fingerprint
+    type: String
+    default_from_api: true
+    description: |-
+      Fingerprint of the API resource. Must be unique across APIs in the API
+      Hub instance when set. Once set, `fingerprint` can be updated to a new
+      non-empty value, but cannot be cleared via update.
+  - name: sourceMetadata
+    type: Array
+    output: true
+    description: The list of sources and metadata from the sources of the API resource.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: pluginInstanceActionSource
+          type: NestedObject
+          output: true
+          description: The source of the resource when it is a plugin instance action.
+          properties:
+            - name: pluginInstance
+              type: String
+              output: true
+              description: |-
+                The resource name of the source plugin instance, in the format
+                `projects/{project}/locations/{location}/plugins/{plugin}/instances/{instance}`.
+            - name: actionId
+              type: String
+              output: true
+              description: The ID of the plugin instance action.
+        - name: sourceType
+          type: String
+          output: true
+          description: The type of the source, such as `PLUGIN`.
+        - name: originalResourceId
+          type: String
+          output: true
+          description: The unique identifier of the resource at the source.
+        - name: originalResourceCreateTime
+          type: String
+          output: true
+          description: The time at which the resource was created at the source.
+        - name: originalResourceUpdateTime
+          type: String
+          output: true
+          description: The time at which the resource was last updated at the source.

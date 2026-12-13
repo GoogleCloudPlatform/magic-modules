@@ -1,0 +1,4 @@
+resource "google_dialogflow_conversation_dataset" "{{.PrimaryResourceId}}" {
+  location     = "us-central1"
+  display_name = "{{index $.ResourceIdVars "dataset_name"}}"
+}

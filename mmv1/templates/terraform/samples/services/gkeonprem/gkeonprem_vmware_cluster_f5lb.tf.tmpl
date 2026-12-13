@@ -3,7 +3,7 @@ resource "google_gkeonprem_vmware_cluster" "{{$.PrimaryResourceId}}" {
   location = "us-west1"
   admin_cluster_membership = "projects/870316890899/locations/global/memberships/gkeonprem-terraform-test"
   description = "test cluster"
-  on_prem_version = "1.13.1-gke.35"
+  on_prem_version = "1.33.0-gke.35"
   annotations = {}
   network_config {
     service_address_cidr_blocks = ["10.96.0.0/12"]
@@ -46,10 +46,14 @@ resource "google_gkeonprem_vmware_cluster" "{{$.PrimaryResourceId}}" {
     dataplane_v2_enabled = true
     windows_dataplane_v2_enabled = true
     advanced_networking = true
+    forward_mode = "{{index $.Vars "forward_mode"}}"
   }
   vm_tracking_enabled = true
   enable_control_plane_v2 = true
   disable_bundled_ingress = true
+  binary_authorization {
+    evaluation_mode = "{{index $.Vars "evaluation_mode"}}"
+  }
   authorization {
     admin_users {
       username = "testuser@gmail.com"

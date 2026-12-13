@@ -17,10 +17,16 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"regexp"
 	"slices"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
+)
+
+var (
+	sequentialTestGroupRegexp  = regexp.MustCompile(`^[A-Z][a-zA-Z0-9]*$`)
+	sequentialSampleNameRegexp = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*$`)
 )
 
 type IamMember struct {
@@ -45,6 +51,13 @@ type Sample struct {
 
 	// Whether to skip generating tests for this resource
 	ExcludeTest bool `yaml:"exclude_test,omitempty"`
+
+	// Optional UpperCamelCase key grouping generated sample tests into a
+	// product-level sequential test runner (`TestAcc<Product><Group>`).
+	// Samples sharing the same key across one or more resources in the same product
+	// execute sequentially relative to one another; ungrouped samples and distinct
+	// groups continue to run in parallel.
+	SequentialTestGroup string `yaml:"sequential_test_group,omitempty"`
 
 	// Whether to EXCLUDE the first step from doc generation
 	ExcludeBasicDoc bool `yaml:"exclude_basic_doc,omitempty"`
@@ -114,6 +127,35 @@ func (s *Sample) TestSampleSlug(productName, resourceName string) string {
 	return ret
 }
 
+// SequentialGroupTestName returns the exported Go test function name for a
+// product-level sequential test group runner.
+func SequentialGroupTestName(productName, groupKey string) string {
+	return fmt.Sprintf("TestAcc%s%s", productName, groupKey)
+}
+
+// SequentialSubtestName returns the subtest map key for this sample within its
+// sequential test group runner.
+func (s *Sample) SequentialSubtestName(resourceName string) string {
+	return fmt.Sprintf("%s_%sExample", resourceName, google.Camelize(s.Name, "lower"))
+}
+
+// SequentialTestFuncName returns the unexported per-sample test helper function
+// name emitted in the resource's generated test file when this sample belongs
+// to a sequential test group.
+func (s *Sample) SequentialTestFuncName(productName, resourceName string) string {
+	return fmt.Sprintf("testAcc%sTest", s.TestSampleSlug(productName, resourceName))
+}
+
+// SequentialFullTestName returns the full `go test` subtest path
+// (`TestAcc<Product><Group>/<Resource>_<sample>Example`) for a
+// grouped sample, or "" if s.SequentialTestGroup is empty.
+func (s *Sample) SequentialFullTestName(productName, resourceName string) string {
+	if s.SequentialTestGroup == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s/%s", SequentialGroupTestName(productName, s.SequentialTestGroup), s.SequentialSubtestName(resourceName))
+}
+
 func (s *Sample) TestSteps() []*Step {
 	return google.Reject(s.Steps, func(st *Step) bool {
 		return st.MinVersion != "" && slices.Index(product.ORDER, s.TargetVersionName) < slices.Index(product.ORDER, st.MinVersion)
@@ -152,6 +194,14 @@ func (s *Sample) ResourceType(terraformName string) string {
 func (s *Sample) Validate(rName string) (es []error) {
 	if s.Name == "" {
 		es = append(es, fmt.Errorf("missing `name` for one sample in resource %s", rName))
+	}
+	if s.SequentialTestGroup != "" {
+		if !sequentialTestGroupRegexp.MatchString(s.SequentialTestGroup) {
+			es = append(es, fmt.Errorf("invalid `sequential_test_group` %q for sample %q of resource %q: must be UpperCamelCase matching %s", s.SequentialTestGroup, s.Name, rName, sequentialTestGroupRegexp.String()))
+		}
+		if s.Name != "" && !sequentialSampleNameRegexp.MatchString(s.Name) {
+			es = append(es, fmt.Errorf("invalid `name` %q for sample in `sequential_test_group` %q of resource %q: must match %s", s.Name, s.SequentialTestGroup, rName, sequentialSampleNameRegexp.String()))
+		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(s.Vars)) {
 		if _, exists := s.ResourceIdVars[k]; exists {

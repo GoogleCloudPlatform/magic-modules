@@ -676,3 +676,29 @@ properties:
                   description: |
                     The name of the user, e.g. `my-gcp-id@gmail.com`.
                   required: true
+  - name: osEnvironmentConfig
+    type: NestedObject
+    description: |
+      OS environment related configurations.
+    allow_empty_object: true
+    properties:
+      - name: packageRepoExcluded
+        type: Boolean
+        description: |
+          Whether the package repo should not be included when initializing
+          bare metal machines.
+        required: true
+        send_empty_value: true
+  - name: binaryAuthorization
+    type: NestedObject
+    description: |
+      Binary Authorization related configurations.
+    properties:
+      - name: evaluationMode
+        type: Enum
+        description: |
+          Mode of operation for binauthz policy evaluation.
+        default_value: DISABLED
+        enum_values:
+          - DISABLED
+          - PROJECT_SINGLETON_POLICY_ENFORCE

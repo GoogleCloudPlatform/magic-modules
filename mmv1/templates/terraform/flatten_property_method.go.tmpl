@@ -36,7 +36,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
         {{- range $prop := $.UserProperties }}
             {{- if $prop.WriteOnly }}
             {{- else if $prop.FlattenObject }}
-    if {{ $prop.ApiName }} := flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}{{$prop.TitlelizeProperty}}(original["{{ $prop.ApiName }}"], d, config); {{ $prop.ApiName }} != nil {
+    if {{ $prop.ApiName }} := flatten{{$prop.GetPrefix}}{{$prop.TitlelizeProperty}}(original["{{ $prop.ApiName }}"], d, config); {{ $prop.ApiName }} != nil {
       obj := {{ $prop.ApiName }}.([]interface{})[0]
       for k, v := range obj.(map[string]interface{}) {
         transformed[k] = v
@@ -44,7 +44,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
     }
             {{- else }}
     transformed["{{ underscore $prop.Name }}"] =
-    flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}{{$prop.TitlelizeProperty}}(original["{{ $prop.ApiName }}"], d, config)
+    flatten{{$prop.GetPrefix}}{{$prop.TitlelizeProperty}}(original["{{ $prop.ApiName }}"], d, config)
             {{- end }}
         {{- end }}{{/* range $prop := $.UserProperties */}}
   return []interface{}{transformed}
@@ -77,7 +77,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
 
   {{- range $prop := $.ItemType.UserProperties }}
     {{- if not (or $prop.IgnoreRead $prop.WriteOnly) }}
-      "{{ underscore $prop.Name }}": flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}{{$prop.TitlelizeProperty}}(original["{{ $prop.ApiName }}"], d, config),
+      "{{ underscore $prop.Name }}": flatten{{$prop.GetPrefix}}{{$prop.TitlelizeProperty}}(original["{{ $prop.ApiName }}"], d, config),
     {{- end }}
   {{- end }}
     })
@@ -94,7 +94,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
     transformed = append(transformed, map[string]interface{}{
       "{{ $.KeyName }}": k,
     {{- range $prop := $.ValueType.UserProperties }}
-      "{{ underscore $prop.Name }}": flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}{{$prop.TitlelizeProperty}}(original["{{ $prop.ApiName }}"], d, config),
+      "{{ underscore $prop.Name }}": flatten{{$prop.GetPrefix}}{{$prop.TitlelizeProperty}}(original["{{ $prop.ApiName }}"], d, config),
     {{- end }}
     })
   }

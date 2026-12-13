@@ -669,6 +669,10 @@ func expandSchedulingTgc(v interface{}) (*compute.Scheduling, error) {
 	if v, ok := original["host_error_timeout_seconds"].(int); ok && v != 0 {
 		scheduling.HostErrorTimeoutSeconds = int64(v)
 	}
+	if v, ok := original["skip_guest_os_shutdown"].(bool); ok && v {
+		scheduling.SkipGuestOsShutdown = v
+		scheduling.ForceSendFields = append(scheduling.ForceSendFields, "SkipGuestOsShutdown")
+	}
 	if v, ok := original["termination_time"]; ok {
 		scheduling.TerminationTime = v.(string)
 	}

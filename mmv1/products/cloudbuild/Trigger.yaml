@@ -188,6 +188,77 @@ samples:
     primary_resource_id: 'dc-trigger-regular-push-branch'
     steps:
       - name: 'cloudbuild_trigger_developer_connect_push_branch'
+  - name: 'cloudbuild_trigger_build_source'
+    primary_resource_id: 'build-source-trigger'
+    # Multi-step exhaustive test fixture with placeholder resource paths; omit from public docs.
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloudbuild_trigger_name: 'build-source-trigger'
+    steps:
+      - name: 'cloudbuild_trigger_build_source_git'
+        vars:
+          url: 'https://github.com/myorg/myrepo.git'
+          dir: 'src'
+          revision: 'main'
+      - name: 'cloudbuild_trigger_build_source_git'
+        vars:
+          url: 'https://github.com/myorg/myrepo-updated.git'
+          dir: 'app'
+          revision: 'develop'
+      - name: 'cloudbuild_trigger_build_source_git'
+        vars:
+          url: 'https://github.com/myorg/myrepo-updated.git'
+          dir: null
+          revision: null
+      - name: 'cloudbuild_trigger_build_source_manifest'
+        vars:
+          bucket: 'mybucket'
+          object: 'manifest.json'
+          generation: '1'
+      - name: 'cloudbuild_trigger_build_source_manifest'
+        vars:
+          bucket: 'mybucket-updated'
+          object: 'manifest-updated.json'
+          generation: '2'
+      - name: 'cloudbuild_trigger_build_source_manifest'
+        vars:
+          bucket: 'mybucket-updated'
+          object: 'manifest-updated.json'
+          generation: null
+      - name: 'cloudbuild_trigger_build_source_connected_repo'
+        vars:
+          repository: 'projects/my-project/locations/us-central1/connections/my-conn/repositories/my-repo'
+          revision: 'main'
+          dir: 'src'
+      - name: 'cloudbuild_trigger_build_source_connected_repo'
+        vars:
+          repository: 'projects/my-project/locations/us-central1/connections/my-conn/repositories/my-repo-updated'
+          revision: 'develop'
+          dir: 'app'
+      - name: 'cloudbuild_trigger_build_source_connected_repo'
+        vars:
+          repository: 'projects/my-project/locations/us-central1/connections/my-conn/repositories/my-repo-updated'
+          revision: 'develop'
+          dir: null
+      - name: 'cloudbuild_trigger_build_source_dev_connect'
+        vars:
+          git_repository_link: 'projects/my-project/locations/us-central1/connections/my-conn/gitRepositoryLinks/my-link'
+          dir: 'src'
+          revision: 'main'
+      - name: 'cloudbuild_trigger_build_source_dev_connect'
+        vars:
+          git_repository_link: 'projects/my-project/locations/us-central1/connections/my-conn/gitRepositoryLinks/my-link-updated'
+          dir: 'app'
+          revision: 'develop'
+      - name: 'cloudbuild_trigger_build_source'
+        vars:
+          source_fetcher: 'GSUTIL'
+      - name: 'cloudbuild_trigger_build_source'
+        vars:
+          source_fetcher: 'GCS_FETCHER'
+      - name: 'cloudbuild_trigger_build_source'
+        vars:
+          source_fetcher: null
 parameters:
   - name: 'location'
     type: String
@@ -719,12 +790,19 @@ properties:
         description: |
           The location of the source files to build.
 
-          One of `storageSource` or `repoSource` must be provided.
+          One of `storage_source`, `repo_source`, `git_source`, `storage_source_manifest`,
+          `connected_repository`, or `developer_connect_config` must be provided.
         properties:
           - name: 'storageSource'
             type: NestedObject
             description: |
               Location of the source in an archive file in Google Cloud Storage.
+            conflicts:
+              - 'build.0.source.0.repo_source'
+              - 'build.0.source.0.git_source'
+              - 'build.0.source.0.storage_source_manifest'
+              - 'build.0.source.0.connected_repository'
+              - 'build.0.source.0.developer_connect_config'
             properties:
               - name: 'bucket'
                 type: String
@@ -742,10 +820,23 @@ properties:
                 description: |
                   Google Cloud Storage generation for the object.
                   If the generation is omitted, the latest generation will be used
+              - name: 'sourceFetcher'
+                type: Enum
+                description: |
+                  Option to specify the tool to fetch the source file for the build.
+                enum_values:
+                  - 'GSUTIL'
+                  - 'GCS_FETCHER'
           - name: 'repoSource'
             type: NestedObject
             description: |
               Location of the source in a Google Cloud Source Repository.
+            conflicts:
+              - 'build.0.source.0.storage_source'
+              - 'build.0.source.0.git_source'
+              - 'build.0.source.0.storage_source_manifest'
+              - 'build.0.source.0.connected_repository'
+              - 'build.0.source.0.developer_connect_config'
             properties:
               - name: 'projectId'
                 type: String
@@ -799,6 +890,118 @@ properties:
                   - 'build.0.source.0.repo_source.0.branch_name'
                   - 'build.0.source.0.repo_source.0.commit_sha'
                   - 'build.0.source.0.repo_source.0.tag_name'
+          - name: 'gitSource'
+            type: NestedObject
+            description: |
+              Location of the source in any accessible Git repository.
+            conflicts:
+              - 'build.0.source.0.storage_source'
+              - 'build.0.source.0.repo_source'
+              - 'build.0.source.0.storage_source_manifest'
+              - 'build.0.source.0.connected_repository'
+              - 'build.0.source.0.developer_connect_config'
+            properties:
+              - name: 'url'
+                type: String
+                description: |
+                  Location of the Git repo to build.
+                  This will be used as a `git remote`.
+                required: true
+              - name: 'dir'
+                type: String
+                description: |
+                  Directory, relative to the source root, in which to run the build.
+                  This must be a relative path. If a step's `dir` is specified and is an absolute path,
+                  this value is ignored for that step's execution.
+              - name: 'revision'
+                type: String
+                description: |
+                  The revision to fetch from the Git repository such as a branch, a tag, a commit SHA,
+                  or any Git ref. Cloud Build uses `git fetch` to fetch the revision from the Git
+                  repository; therefore make sure that the string you provide for `revision` is parsable
+                  by the command.
+          - name: 'storageSourceManifest'
+            type: NestedObject
+            description: |
+              Location of the source manifest in Cloud Storage.
+            conflicts:
+              - 'build.0.source.0.storage_source'
+              - 'build.0.source.0.repo_source'
+              - 'build.0.source.0.git_source'
+              - 'build.0.source.0.connected_repository'
+              - 'build.0.source.0.developer_connect_config'
+            properties:
+              - name: 'bucket'
+                type: String
+                description: |
+                  Cloud Storage bucket containing the source manifest.
+                required: true
+              - name: 'object'
+                type: String
+                description: |
+                  Cloud Storage object containing the source manifest.
+                  This object must be a JSON file.
+                required: true
+              - name: 'generation'
+                type: String
+                description: |
+                  Cloud Storage generation for the object.
+                  If the generation is omitted, the latest generation will be used.
+          - name: 'connectedRepository'
+            type: NestedObject
+            description: |
+              Location of the source in a 2nd-gen Google Cloud Build repository resource.
+            conflicts:
+              - 'build.0.source.0.storage_source'
+              - 'build.0.source.0.repo_source'
+              - 'build.0.source.0.git_source'
+              - 'build.0.source.0.storage_source_manifest'
+              - 'build.0.source.0.developer_connect_config'
+            properties:
+              - name: 'repository'
+                type: String
+                description: |
+                  Name of the Google Cloud Build repository, formatted as
+                  `projects/*/locations/*/connections/*/repositories/*`.
+                required: true
+              - name: 'dir'
+                type: String
+                description: |
+                  Directory, relative to the source root, in which to run the build.
+              - name: 'revision'
+                type: String
+                description: |
+                  The revision to fetch from the Git repository such as a branch, a tag, a commit SHA,
+                  or any Git ref.
+                required: true
+          - name: 'developerConnectConfig'
+            type: NestedObject
+            description: |
+              This config defines the location of a source through Developer Connect.
+            conflicts:
+              - 'build.0.source.0.storage_source'
+              - 'build.0.source.0.repo_source'
+              - 'build.0.source.0.git_source'
+              - 'build.0.source.0.storage_source_manifest'
+              - 'build.0.source.0.connected_repository'
+            properties:
+              - name: 'gitRepositoryLink'
+                type: String
+                description: |
+                  The Developer Connect Git repository link, formatted as
+                  `projects/*/locations/*/connections/*/gitRepositoryLinks/*`.
+                required: true
+              - name: 'dir'
+                type: String
+                description: |
+                  Directory, relative to the source root, in which to run the build.
+                required: true
+              - name: 'revision'
+                type: String
+                description: |
+                  The revision to fetch from the Git repository such as a branch, a tag, a commit SHA,
+                  or any Git ref.
+                required: true
       - name: 'tags'
         type: Array
         description: |

@@ -45,10 +45,30 @@ samples:
           server_id: 'sftp-int'
   - name: 'storage_ftp_server_external'
     primary_resource_id: 'external_server'
+    resource_id_vars:
+      server_id: 'sftp-ext'
     steps:
       - name: 'storage_ftp_server_external'
-        resource_id_vars:
-          server_id: 'sftp-ext'
+      - name: 'storage_ftp_server_external_logging_disabled'
+        config_path: 'templates/terraform/samples/services/storageftp/storage_ftp_server_external_logging.tf.tmpl'
+        vars:
+          enabled: 'false'
+          verbosity: null
+      - name: 'storage_ftp_server_external_logging_enabled'
+        config_path: 'templates/terraform/samples/services/storageftp/storage_ftp_server_external_logging.tf.tmpl'
+        vars:
+          enabled: 'true'
+          verbosity: null
+      - name: 'storage_ftp_server_external_logging_errors_only'
+        config_path: 'templates/terraform/samples/services/storageftp/storage_ftp_server_external_logging.tf.tmpl'
+        vars:
+          enabled: 'true'
+          verbosity: 'ERRORS_ONLY'
+      - name: 'storage_ftp_server_external_logging_unset_enabled'
+        config_path: 'templates/terraform/samples/services/storageftp/storage_ftp_server_external_logging.tf.tmpl'
+        vars:
+          enabled: null
+          verbosity: 'TRANSFERS_AND_AUTH_ONLY'
 parameters:
   - name: 'location'
     type: String
@@ -154,6 +174,27 @@ properties:
         description: |
           The public IP address of the external load balancer for the SFTP server.
         output: true
+  - name: 'loggingConfig'
+    type: NestedObject
+    allow_empty_object: true
+    default_from_api: true
+    description: |
+      Configuration for Cloud Logging on the Server.
+    properties:
+      - name: 'enabled'
+        type: Boolean
+        send_empty_value: true
+        description: |
+          Whether platform logging (ftp.googleapis.com/ftp_events) is enabled for this server. Defaults to false.
+      - name: 'verbosity'
+        type: Enum
+        default_from_api: true
+        description: |
+          The verbosity level of logs emitted when enabled is true. Defaults to ALL_EVENTS if unspecified when enabled is true.
+        enum_values:
+          - 'ALL_EVENTS'
+          - 'TRANSFERS_AND_AUTH_ONLY'
+          - 'ERRORS_ONLY'
   - name: 'serviceAgent'
     type: String
     description: |

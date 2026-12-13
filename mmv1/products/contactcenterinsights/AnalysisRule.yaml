@@ -51,6 +51,19 @@ samples:
       - name: contact_center_insights_analysis_rule_profile
         test_env_vars:
           project_number: PROJECT_NUMBER
+  - name: contact_center_insights_analysis_rule_generator
+    primary_resource_id: analysis_rule_generator
+    test_env_vars:
+      project_number: PROJECT_NUMBER
+    steps:
+      - name: contact_center_insights_analysis_rule_generator
+        vars:
+          generator_id: some_generator_id
+      - name: contact_center_insights_analysis_rule_generator_update
+        config_path: templates/terraform/samples/services/contactcenterinsights/contact_center_insights_analysis_rule_generator.tf.tmpl
+        vars:
+          generator_id: alt_generator_id
+      - name: contact_center_insights_analysis_rule_generator_unset
 parameters:
   - name: location
     type: String
@@ -152,6 +165,14 @@ properties:
             enum_values:
               - BASELINE_MODEL
               - BASELINE_MODEL_V2_0
+          - name: generator
+            type: String
+            description: |-
+              The resource name of the existing created generator. Format:
+              projects/{project}/locations/{location}/generators/{generator}
+            conflicts:
+              - annotator_selector.0.summarization_config.0.conversation_profile
+              - annotator_selector.0.summarization_config.0.summarization_model
       - name: qaConfig
         type: NestedObject
         description: Configuration for the QA feature.
