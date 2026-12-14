@@ -1,0 +1,64 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+
+func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	if v == nil {
+		return v
+	}
+	l, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	keys := make([]string, 0, len(l))
+	for k := range l {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	transformed := make([]interface{}, 0, len(keys))
+	for _, k := range keys {
+		original, ok := l[k].(map[string]interface{})
+		if !ok {
+			continue
+		}
+		var flattenedVal []interface{}
+		if valMap, ok := original["value"].(map[string]interface{}); ok && len(valMap) > 0 {
+			tv := map[string]interface{}{
+				"string_value":  valMap["stringValue"],
+				"int_value":     valMap["intValue"],
+				"double_value":  valMap["doubleValue"],
+				"boolean_value": valMap["booleanValue"],
+				"json_value":    valMap["jsonValue"],
+			}
+			if arr, ok := valMap["stringArray"].(map[string]interface{}); ok && len(arr) > 0 {
+				tv["string_array"] = []interface{}{map[string]interface{}{"string_values": arr["stringValues"]}}
+			}
+			if arr, ok := valMap["intArray"].(map[string]interface{}); ok && len(arr) > 0 {
+				tv["int_array"] = []interface{}{map[string]interface{}{"int_values": arr["intValues"]}}
+			}
+			if arr, ok := valMap["doubleArray"].(map[string]interface{}); ok && len(arr) > 0 {
+				tv["double_array"] = []interface{}{map[string]interface{}{"double_values": arr["doubleValues"]}}
+			}
+			if arr, ok := valMap["booleanArray"].(map[string]interface{}); ok && len(arr) > 0 {
+				tv["boolean_array"] = []interface{}{map[string]interface{}{"boolean_values": arr["booleanValues"]}}
+			}
+			flattenedVal = []interface{}{tv}
+		}
+		transformed = append(transformed, map[string]interface{}{
+			"name":   k,
+			"key":    original["key"],
+			"masked": original["masked"],
+			"value":  flattenedVal,
+		})
+	}
+	return transformed
+}
