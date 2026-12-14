@@ -52,6 +52,12 @@ samples:
           - password
         resource_id_vars:
           name: my-instance
+  - name: sql_source_representation_instance_password_wo
+    primary_resource_id: instance
+    steps:
+      - name: sql_source_representation_instance_password_wo
+        resource_id_vars:
+          name: my-instance
 properties:
   - name: name
     type: String
