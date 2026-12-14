@@ -25,7 +25,6 @@ references:
   guides:
     'Official Documentation': 'https://cloud.google.com/compute/docs/disks/instant-snapshots'
   api: 'https://cloud.google.com/compute/docs/reference/rest/v1/instantSnapshotGroups'
-docs:
 base_url: 'projects/{{project}}/zones/{{zone}}/instantSnapshotGroups'
 has_self_link: true
 immutable: true
@@ -45,6 +44,8 @@ iam_policy:
 # Skipping generated sweeper because compute v1 instantSnapshotGroups does not support aggregatedList.
 exclude_sweeper: true
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: 'instant_snapshot_group_basic'
     primary_resource_id: 'default'
@@ -69,7 +70,6 @@ parameters:
     description: 'A reference to the zone where the instant snapshot group resides.'
     default_from_api: true
     required: false
-    immutable: true
     custom_flatten: 'templates/terraform/custom_flatten/name_from_self_link.tmpl'
     custom_expand: 'templates/terraform/custom_expand/resourceref_with_validation.go.tmpl'
     resource: 'Zone'
@@ -86,7 +86,6 @@ properties:
       characters must be a dash, lowercase letter, or digit, except the last
       character, which cannot be a dash.
     required: true
-    immutable: true
   - name: 'description'
     type: String
     description: |
@@ -99,7 +98,6 @@ properties:
       The source consistency group used to create this instant snapshot group.
       You can provide this as a partial or full URL to the resource.
     required: true
-    immutable: true
     diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
     custom_expand: 'templates/terraform/custom_expand/resourceref_with_validation.go.tmpl'
     resource: 'ResourcePolicy'
