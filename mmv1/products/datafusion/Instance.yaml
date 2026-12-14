@@ -186,8 +186,9 @@ properties:
       Option to enable Stackdriver Monitoring.
   - name: enableRbac
     type: Boolean
+    default_from_api: true
     description: |
-      Option to enable granular role-based access control.
+      Option to enable granular role-based access control. Enabled by default on Cloud Data Fusion 6.11.2 and later.
   - name: labels
     type: KeyValueLabels
     description: |
