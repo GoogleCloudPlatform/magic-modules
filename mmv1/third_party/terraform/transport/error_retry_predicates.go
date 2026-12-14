@@ -344,6 +344,19 @@ func IsMonitoringConcurrentEditError(err error) (bool, string) {
 	return false, ""
 }
 
+// Cloud Storage refuses a change to a bucket's metadata, such as adding or
+// removing a notification config, when another change to that metadata lands
+// while it is in flight. Nothing is changed, and the error asks the caller to
+// try again.
+func IsStorageMetadataEditedError(err error) (bool, string) {
+	if gerr, ok := err.(*googleapi.Error); ok {
+		if gerr.Code == 409 && strings.Contains(gerr.Body, "was edited during the operation") {
+			return true, "Waiting for another change to the bucket's metadata to finish"
+		}
+	}
+	return false, ""
+}
+
 // Retry if Monitoring operation returns a 403
 func IsMonitoringPermissionError(err error) (bool, string) {
 	if gerr, ok := err.(*googleapi.Error); ok {
