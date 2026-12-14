@@ -1,0 +1,241 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+
+// integrationsTestCaseZeroValueAt inspects a ValueType block (at its .IndexInt(0)
+// path) in raw config and returns an explicit zero value (boolean_value = false,
+// double_value = 0, string_value = "") that the generated expander or state read
+// would otherwise drop.
+func integrationsTestCaseZeroValueAt(d *schema.ResourceData, valuePath cty.Path) map[string]interface{} {
+	for _, zero := range []struct {
+		attr, apiName string
+		value         interface{}
+	}{
+		{"boolean_value", "booleanValue", false},
+		{"double_value", "doubleValue", float64(0)},
+		{"string_value", "stringValue", ""},
+	} {
+		if val, diags := d.GetRawConfigAt(valuePath.Copy().GetAttr(zero.attr)); !diags.HasError() && val.IsKnown() && !val.IsNull() {
+			return map[string]interface{}{zero.apiName: zero.value}
+		}
+	}
+	return nil
+}
+
+// integrationsTestCaseStateValueToAPI converts a Terraform state EventParameter's
+// `value` block back into the API ValueType JSON object without calling generated
+// sibling expanders, preserving explicit zero values when raw cty config is available.
+func integrationsTestCaseStateValueToAPI(paramMap map[string]interface{}, d *schema.ResourceData, valuePath cty.Path) (map[string]interface{}, bool) {
+	valList, ok := paramMap["value"].([]interface{})
+	if !ok || len(valList) == 0 || valList[0] == nil {
+		return nil, false
+	}
+	original, ok := valList[0].(map[string]interface{})
+	if !ok {
+		return nil, false
+	}
+	transformed := make(map[string]interface{})
+	if val, ok := original["string_value"].(string); ok && val != "" {
+		transformed["stringValue"] = val
+	}
+	if val, ok := original["int_value"].(string); ok && val != "" {
+		transformed["intValue"] = val
+	}
+	if val, ok := original["double_value"].(float64); ok && val != 0 {
+		transformed["doubleValue"] = val
+	}
+	if val, ok := original["boolean_value"].(bool); ok && val {
+		transformed["booleanValue"] = true
+	}
+	if val, ok := original["json_value"].(string); ok && val != "" {
+		transformed["jsonValue"] = val
+	}
+	if arr, ok := original["string_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+		if arrMap, ok := arr[0].(map[string]interface{}); ok {
+			if vals, ok := arrMap["string_values"].([]interface{}); ok && len(vals) > 0 {
+				transformed["stringArray"] = map[string]interface{}{"stringValues": vals}
+			}
+		}
+	}
+	if arr, ok := original["int_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+		if arrMap, ok := arr[0].(map[string]interface{}); ok {
+			if vals, ok := arrMap["int_values"].([]interface{}); ok && len(vals) > 0 {
+				transformed["intArray"] = map[string]interface{}{"intValues": vals}
+			}
+		}
+	}
+	if arr, ok := original["double_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+		if arrMap, ok := arr[0].(map[string]interface{}); ok {
+			if vals, ok := arrMap["double_values"].([]interface{}); ok && len(vals) > 0 {
+				transformed["doubleArray"] = map[string]interface{}{"doubleValues": vals}
+			}
+		}
+	}
+	if arr, ok := original["boolean_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+		if arrMap, ok := arr[0].(map[string]interface{}); ok {
+			if vals, ok := arrMap["boolean_values"].([]interface{}); ok && len(vals) > 0 {
+				transformed["booleanArray"] = map[string]interface{}{"booleanValues": vals}
+			}
+		}
+	}
+	if len(transformed) == 0 {
+		if zv := integrationsTestCaseZeroValueAt(d, valuePath); zv != nil {
+			transformed = zv
+		}
+	}
+	return transformed, len(transformed) > 0
+}
+
+// restoreIntegrationsTestCaseMaskedTaskParams preserves configured values from
+// Terraform state for masked EventParameters in testTaskConfigs so the API's
+// redacted read placeholder does not produce permanent diffs.
+func restoreIntegrationsTestCaseMaskedTaskParams(d *schema.ResourceData, stateTaskConfigsRaw, apiTaskConfigsRaw []interface{}) {
+	if len(stateTaskConfigsRaw) == 0 || len(apiTaskConfigsRaw) == 0 {
+		return
+	}
+
+	stateTaskIdxByNum := make(map[string]int, len(stateTaskConfigsRaw))
+	for i, raw := range stateTaskConfigsRaw {
+		if m, ok := raw.(map[string]interface{}); ok {
+			if num, ok := m["task_number"].(string); ok && num != "" {
+				stateTaskIdxByNum[num] = i
+			}
+		}
+	}
+
+	for _, tcRaw := range apiTaskConfigsRaw {
+		tc, ok := tcRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		taskNum, _ := tc["taskNumber"].(string)
+		stateTaskIdx, ok := stateTaskIdxByNum[taskNum]
+		if !ok {
+			continue
+		}
+		stateTC, ok := stateTaskConfigsRaw[stateTaskIdx].(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		// Preserve masked parameter values in mockConfig.parameters.
+		if apiMC, ok := tc["mockConfig"].(map[string]interface{}); ok {
+			if apiParams, ok := apiMC["parameters"].([]interface{}); ok {
+				var stateParams []interface{}
+				if stateMCList, ok := stateTC["mock_config"].([]interface{}); ok && len(stateMCList) > 0 && stateMCList[0] != nil {
+					if stateMC, ok := stateMCList[0].(map[string]interface{}); ok {
+						stateParams, _ = stateMC["parameters"].([]interface{})
+					}
+				}
+				stateParamIdxByKey := make(map[string]int, len(stateParams))
+				for idx, spRaw := range stateParams {
+					if sp, ok := spRaw.(map[string]interface{}); ok {
+						if k, ok := sp["key"].(string); ok && k != "" {
+							stateParamIdxByKey[k] = idx
+						}
+					}
+				}
+				for i, apRaw := range apiParams {
+					ap, ok := apRaw.(map[string]interface{})
+					if !ok {
+						continue
+					}
+					if masked, _ := ap["masked"].(bool); !masked {
+						continue
+					}
+					matchedIdx := -1
+					if k, ok := ap["key"].(string); ok && k != "" {
+						if idx, exists := stateParamIdxByKey[k]; exists {
+							matchedIdx = idx
+						}
+					}
+					if matchedIdx < 0 && i < len(stateParams) {
+						matchedIdx = i
+					}
+					if matchedIdx >= 0 {
+						if matched, ok := stateParams[matchedIdx].(map[string]interface{}); ok {
+							valPath := cty.GetAttrPath("test_task_configs").IndexInt(stateTaskIdx).GetAttr("mock_config").IndexInt(0).GetAttr("parameters").IndexInt(matchedIdx).GetAttr("value").IndexInt(0)
+							if apiVal, hasVal := integrationsTestCaseStateValueToAPI(matched, d, valPath); hasVal {
+								ap["value"] = apiVal
+							} else {
+								delete(ap, "value")
+							}
+						}
+					}
+				}
+			}
+		}
+
+		// Preserve masked parameter values in assertions.parameter.
+		if apiAssertions, ok := tc["assertions"].([]interface{}); ok {
+			stateAssertions, _ := stateTC["assertions"].([]interface{})
+			extractStateAssertionParam := func(idx int) (map[string]interface{}, bool) {
+				if idx < 0 || idx >= len(stateAssertions) {
+					return nil, false
+				}
+				sa, ok := stateAssertions[idx].(map[string]interface{})
+				if !ok {
+					return nil, false
+				}
+				spList, ok := sa["parameter"].([]interface{})
+				if !ok || len(spList) == 0 || spList[0] == nil {
+					return nil, false
+				}
+				sp, ok := spList[0].(map[string]interface{})
+				return sp, ok
+			}
+			for i, aaRaw := range apiAssertions {
+				aa, ok := aaRaw.(map[string]interface{})
+				if !ok {
+					continue
+				}
+				ap, ok := aa["parameter"].(map[string]interface{})
+				if !ok {
+					continue
+				}
+				if masked, _ := ap["masked"].(bool); !masked {
+					continue
+				}
+				apKey, _ := ap["key"].(string)
+				matchedIdx := -1
+				if sp, ok := extractStateAssertionParam(i); ok {
+					spKey, _ := sp["key"].(string)
+					if spKey == apKey {
+						matchedIdx = i
+					}
+				}
+				if matchedIdx < 0 && apKey != "" {
+					for j := range stateAssertions {
+						if sp, ok := extractStateAssertionParam(j); ok {
+							if spKey, _ := sp["key"].(string); spKey == apKey {
+								matchedIdx = j
+								break
+							}
+						}
+					}
+				}
+				if matchedIdx >= 0 {
+					if matched, ok := extractStateAssertionParam(matchedIdx); ok {
+						valPath := cty.GetAttrPath("test_task_configs").IndexInt(stateTaskIdx).GetAttr("assertions").IndexInt(matchedIdx).GetAttr("parameter").IndexInt(0).GetAttr("value").IndexInt(0)
+						if apiVal, hasVal := integrationsTestCaseStateValueToAPI(matched, d, valPath); hasVal {
+							ap["value"] = apiVal
+						} else {
+							delete(ap, "value")
+						}
+					}
+				}
+			}
+		}
+	}
+}
+{{- end }}
