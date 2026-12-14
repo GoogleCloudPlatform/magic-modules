@@ -1,6 +1,26 @@
 resource "google_redis_instance" "{{$.PrimaryResourceId}}" {
-  name           = "{{index $.ResourceIdVars "memory_cache"}}"
-  region         = "northamerica-south1"
-  memory_size_gb = 1
-  auth_enabled = false
+  name             = "{{index $.ResourceIdVars "memory_cache"}}"
+  region           = "northamerica-south1"
+  memory_size_gb   = 1
+  auth_enabled     = {{index $.Vars "auth_enabled"}}
+  skip_auth_string = {{index $.Vars "skip_auth_string"}}
+}
+
+locals {
+  has_auth_string = google_redis_instance.{{$.PrimaryResourceId}}.auth_string != ""
+}
+
+output "has_auth_string" {
+  value     = tostring(local.has_auth_string)
+  sensitive = true
+
+  precondition {
+    condition     = google_redis_instance.{{$.PrimaryResourceId}}.auth_enabled == {{index $.Vars "auth_enabled"}}
+    error_message = "The instance AUTH setting does not match the configuration."
+  }
+
+  precondition {
+    condition     = local.has_auth_string == {{index $.Vars "expect_auth_string"}}
+    error_message = "Unexpected Redis AUTH string presence in state."
+  }
 }

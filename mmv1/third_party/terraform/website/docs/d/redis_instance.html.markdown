@@ -42,6 +42,10 @@ The following arguments are supported:
 * `region` - (Optional) The region in which the resource belongs. If it
     is not provided, the provider region is used.
 
+* `skip_auth_string` - (Optional) If true, the provider skips retrieving
+    the Redis AUTH string and leaves `auth_string` empty in state. Defaults
+    to false.
+
 ## Attributes Reference
 
 See [google_redis_instance](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/redis_instance) resource for details of the available attributes.
