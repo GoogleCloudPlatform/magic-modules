@@ -97,7 +97,7 @@ properties:
         type: String
         description: |
           The password for the replication user account.
-        sensitive: true
+        write_only: true
         custom_flatten: templates/terraform/custom_flatten/source_representation_instance_configuration_password.go.tmpl
       - name: dumpFilePath
         type: String
