@@ -1,0 +1,44 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+rawCfg := unmarkIntegrationsTestCaseCtyValue(d.GetRawConfig())
+hasRawCfg := !rawCfg.IsNull() && rawCfg.IsKnown() && rawCfg.Type().IsObjectType()
+
+// Disambiguate explicit zero-value oneof fields (boolean_value = false,
+// double_value = 0, string_value = "") in testInputParameters[].defaultValue.
+if inputParams, ok := obj["testInputParameters"].([]interface{}); ok {
+	rawInputParams := integrationsTestCaseRawListElems(rawCfg, "test_input_parameters")
+	for i, raw := range inputParams {
+		ip, ok := raw.(map[string]interface{})
+		if !ok || ip["defaultValue"] != nil {
+			continue
+		}
+		var zv map[string]interface{}
+		if i < len(rawInputParams) {
+			rp := unmarkIntegrationsTestCaseCtyValue(rawInputParams[i])
+			if !rp.IsNull() && rp.IsKnown() && rp.Type().IsObjectType() && rp.Type().HasAttribute("default_value") {
+				zv = extractIntegrationsTestCaseZeroValueType(rp.GetAttr("default_value"))
+			}
+		} else if !hasRawCfg {
+			if n, _ := d.Get(fmt.Sprintf("test_input_parameters.%d.default_value.#", i)).(int); n > 0 {
+				dt, _ := ip["dataType"].(string)
+				zv = integrationsTestCaseZeroValueByDataType(dt)
+			}
+		}
+		if zv != nil {
+			ip["defaultValue"] = zv
+		}
+	}
+}
+{{- end }}
+return obj, nil
