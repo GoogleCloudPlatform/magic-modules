@@ -2,14 +2,15 @@ package spanner_test
 
 import (
 	"fmt"
+	"regexp"
+	"testing"
+
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	"github.com/hashicorp/terraform-provider-google/google/services/kms"
 	"github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
-	"regexp"
-	"testing"
-
 	_ "github.com/hashicorp/terraform-provider-google/google/services/spanner"
 )
 
@@ -757,7 +758,6 @@ resource "google_spanner_database" "database" {
 }
 
 func TestAccSpannerDatabase_cmekReencryption(t *testing.T) {
-	t.Skip("Waiting for Spanner API to roll out CMEK re-encryption to production (b/448507616)")
 	t.Parallel()
 
 	// Grant the Spanner service account KMS permissions for the test project
@@ -768,9 +768,12 @@ func TestAccSpannerDatabase_cmekReencryption(t *testing.T) {
 		},
 	})
 
-	// Bootstrap two separate KMS keys to test transitioning between them
-	kmsKey1 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "europe-west1", "tf-test-cmek-reenc-key1-europe-west1")
-	kmsKey2 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "europe-west1", "tf-test-cmek-reenc-key2-europe-west1")
+	// Bootstrap two separate KMS keys in us-west2 (enabled globally in Spanner Wave 1) to test
+	// GMEK -> CMEK, CMEK -> CMEK, and CMEK -> GMEK. Use three separate databases on one instance
+	// so each database performs at most one encryption transition without overlapping with
+	// background data re-encryption.
+	kmsKey1 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-west2", "tf-test-cmek-reenc-key1-us-west2")
+	kmsKey2 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-west2", "tf-test-cmek-reenc-key2-us-west2")
 
 	context := map[string]interface{}{
 		"key_name_1":    kmsKey1.CryptoKey.Name,
@@ -783,69 +786,99 @@ func TestAccSpannerDatabase_cmekReencryption(t *testing.T) {
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckSpannerDatabaseDestroyProducer(t),
 		Steps: []resource.TestStep{
-			// Step 1: Create a database without an encryption_config (GMEK)
+			// Step 1: Provision one GMEK database and two CMEK (Key 1) databases
 			{
-				Config: testAccSpannerDatabase_gmek(context),
+				Config: testAccSpannerDatabase_cmekReencryption_step1(context),
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckNoResourceAttr("google_spanner_database.database", "encryption_config.0.kms_key_name"),
+					resource.TestCheckNoResourceAttr("google_spanner_database.gmek_to_cmek", "encryption_config.0.kms_key_name"),
+					resource.TestCheckResourceAttr("google_spanner_database.cmek_to_cmek", "encryption_config.0.kms_key_name", kmsKey1.CryptoKey.Name),
+					resource.TestCheckResourceAttr("google_spanner_database.cmek_to_gmek", "encryption_config.0.kms_key_name", kmsKey1.CryptoKey.Name),
 				),
 			},
-			// Step 2: Update database to use CMEK (Key 1)
 			{
-				Config: testAccSpannerDatabase_cmekReencryption_1(context),
+				ResourceName:            "google_spanner_database.gmek_to_cmek",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				ResourceName:            "google_spanner_database.cmek_to_cmek",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "encryption_config.0.kms_key_names"},
+			},
+			{
+				ResourceName:            "google_spanner_database.cmek_to_gmek",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "encryption_config.0.kms_key_names"},
+			},
+			// Step 2: Update all three databases in place (GMEK -> CMEK, CMEK -> CMEK, CMEK -> GMEK)
+			{
+				Config: testAccSpannerDatabase_cmekReencryption_step2(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_spanner_database.gmek_to_cmek", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction("google_spanner_database.cmek_to_cmek", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction("google_spanner_database.cmek_to_gmek", plancheck.ResourceActionUpdate),
+					},
+				},
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_spanner_database.database", "encryption_config.0.kms_key_name", kmsKey1.CryptoKey.Name),
+					resource.TestCheckResourceAttr("google_spanner_database.gmek_to_cmek", "encryption_config.0.kms_key_name", kmsKey1.CryptoKey.Name),
+					resource.TestCheckResourceAttr("google_spanner_database.cmek_to_cmek", "encryption_config.0.kms_key_name", kmsKey2.CryptoKey.Name),
+					resource.TestCheckNoResourceAttr("google_spanner_database.cmek_to_gmek", "encryption_config.0.kms_key_name"),
 				),
 			},
-			// Step 3: Update database to use a different CMEK (Key 2)
 			{
-				Config: testAccSpannerDatabase_cmekReencryption_2(context),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_spanner_database.database", "encryption_config.0.kms_key_name", kmsKey2.CryptoKey.Name),
-				),
+				ResourceName:            "google_spanner_database.gmek_to_cmek",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "encryption_config.0.kms_key_names"},
 			},
-			// Step 4: Revert database back to GMEK (remove encryption_config)
 			{
-				Config: testAccSpannerDatabase_gmek(context),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckNoResourceAttr("google_spanner_database.database", "encryption_config.0.kms_key_name"),
-				),
+				ResourceName:            "google_spanner_database.cmek_to_cmek",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "encryption_config.0.kms_key_names"},
+			},
+			{
+				ResourceName:            "google_spanner_database.cmek_to_gmek",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
 	})
 }
 
-// Configuration Template: No encryption_config (defaults to GMEK)
-func testAccSpannerDatabase_gmek(context map[string]interface{}) string {
+func testAccSpannerDatabase_cmekReencryption_step1(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_spanner_instance" "main" {
-  name         = "tf-test-%{random_suffix}"
-  display_name = "Terraform test"
-  config       = "regional-europe-west1"
-  num_nodes    = 1
+  name             = "tf-test-%{random_suffix}"
+  display_name     = "Terraform test"
+  config           = "regional-us-west2"
+  processing_units = 200
 }
 
-resource "google_spanner_database" "database" {
+resource "google_spanner_database" "gmek_to_cmek" {
   instance            = google_spanner_instance.main.name
-  name                = "tf-test-cmek-db%{random_suffix}"
+  name                = "tf-test-gc-%{random_suffix}"
   deletion_protection = false
 }
-`, context)
-}
 
-// Configuration Template: Uses KMS Key 1
-func testAccSpannerDatabase_cmekReencryption_1(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_spanner_instance" "main" {
-  name         = "tf-test-%{random_suffix}"
-  display_name = "Terraform test"
-  config       = "regional-europe-west1"
-  num_nodes    = 1
-}
-
-resource "google_spanner_database" "database" {
+resource "google_spanner_database" "cmek_to_cmek" {
   instance            = google_spanner_instance.main.name
-  name                = "tf-test-cmek-db%{random_suffix}"
+  name                = "tf-test-cc-%{random_suffix}"
+  deletion_protection = false
+
+  encryption_config {
+    kms_key_name = "%{key_name_1}"
+  }
+}
+
+resource "google_spanner_database" "cmek_to_gmek" {
+  instance            = google_spanner_instance.main.name
+  name                = "tf-test-cg-%{random_suffix}"
   deletion_protection = false
 
   encryption_config {
@@ -855,30 +888,45 @@ resource "google_spanner_database" "database" {
 `, context)
 }
 
-// Configuration Template: Uses KMS Key 2
-func testAccSpannerDatabase_cmekReencryption_2(context map[string]interface{}) string {
+func testAccSpannerDatabase_cmekReencryption_step2(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_spanner_instance" "main" {
-  name         = "tf-test-%{random_suffix}"
-  display_name = "Terraform test"
-  config       = "regional-europe-west1"
-  num_nodes    = 1
+  name             = "tf-test-%{random_suffix}"
+  display_name     = "Terraform test"
+  config           = "regional-us-west2"
+  processing_units = 200
 }
 
-resource "google_spanner_database" "database" {
+resource "google_spanner_database" "gmek_to_cmek" {
   instance            = google_spanner_instance.main.name
-  name                = "tf-test-cmek-db%{random_suffix}"
+  name                = "tf-test-gc-%{random_suffix}"
+  deletion_protection = false
+
+  encryption_config {
+    kms_key_name = "%{key_name_1}"
+  }
+}
+
+resource "google_spanner_database" "cmek_to_cmek" {
+  instance            = google_spanner_instance.main.name
+  name                = "tf-test-cc-%{random_suffix}"
   deletion_protection = false
 
   encryption_config {
     kms_key_name = "%{key_name_2}"
   }
 }
+
+resource "google_spanner_database" "cmek_to_gmek" {
+  instance            = google_spanner_instance.main.name
+  name                = "tf-test-cg-%{random_suffix}"
+  deletion_protection = false
+}
 `, context)
 }
 
 func TestAccSpannerDatabase_mrcmekReencryption(t *testing.T) {
-	t.Skip("Waiting for Spanner API to roll out CMEK re-encryption to production (b/448507616)")
+	acctest.SkipTestUntil(t, "2027-01-15") // Waiting for Spanner CMEK re-encryption multi-region nam3 rollout (b/585605076)
 	t.Parallel()
 
 	// Grant the Spanner service account KMS permissions
@@ -889,12 +937,12 @@ func TestAccSpannerDatabase_mrcmekReencryption(t *testing.T) {
 		},
 	})
 
-	// Bootstrap keys in multiple regions
-	kmsKey1 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-mr-cmek-reenc-key1")
-	kmsKey2 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east1", "tf-mr-cmek-reenc-key2")
-	kmsKey3 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east4", "tf-mr-cmek-reenc-key3")
-
-	kmsKey4 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east4", "tf-mr-cmek-reenc-key4")
+	// Bootstrap keys covering all 3 regions of nam3 (us-central1, us-east1, us-east4),
+	// plus a fourth key in us-east4 to test rotating a regional key in place.
+	kmsKey1 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-test-mr-cmek-reenc-key1")
+	kmsKey2 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east1", "tf-test-mr-cmek-reenc-key2")
+	kmsKey3 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east4", "tf-test-mr-cmek-reenc-key3")
+	kmsKey4 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east4", "tf-test-mr-cmek-reenc-key4")
 
 	context := map[string]interface{}{
 		"key_name_1":    kmsKey1.CryptoKey.Name,
@@ -909,19 +957,42 @@ func TestAccSpannerDatabase_mrcmekReencryption(t *testing.T) {
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckSpannerDatabaseDestroyProducer(t),
 		Steps: []resource.TestStep{
-			// Step 1: Provision with MR-CMEK (Keys 1, 2, & 3)
+			// Step 1: Provision with MR-CMEK (Keys 1, 2, & 3 covering nam3)
 			{
 				Config: testAccSpannerDatabase_mrcmekReencryption_1(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_spanner_database.database", "encryption_config.0.kms_key_names.#", "3"),
+					resource.TestCheckResourceAttr("google_spanner_database.database", "encryption_config.0.kms_key_names.0", kmsKey1.CryptoKey.Name),
+					resource.TestCheckResourceAttr("google_spanner_database.database", "encryption_config.0.kms_key_names.1", kmsKey2.CryptoKey.Name),
+					resource.TestCheckResourceAttr("google_spanner_database.database", "encryption_config.0.kms_key_names.2", kmsKey3.CryptoKey.Name),
 				),
 			},
-			// Step 2: Update MR-CMEK keys (Drop Key 1, Keep Key 2, Add Key 3)
+			{
+				ResourceName:            "google_spanner_database.database",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			// Step 2: Update MR-CMEK keys in place (Keep Keys 1 & 2, Rotate Key 3 -> Key 4 in us-east4)
 			{
 				Config: testAccSpannerDatabase_mrcmekReencryption_2(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_spanner_database.database", plancheck.ResourceActionUpdate),
+					},
+				},
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_spanner_database.database", "encryption_config.0.kms_key_names.#", "3"),
+					resource.TestCheckResourceAttr("google_spanner_database.database", "encryption_config.0.kms_key_names.0", kmsKey1.CryptoKey.Name),
+					resource.TestCheckResourceAttr("google_spanner_database.database", "encryption_config.0.kms_key_names.1", kmsKey2.CryptoKey.Name),
+					resource.TestCheckResourceAttr("google_spanner_database.database", "encryption_config.0.kms_key_names.2", kmsKey4.CryptoKey.Name),
 				),
+			},
+			{
+				ResourceName:            "google_spanner_database.database",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
 	})
@@ -945,7 +1016,7 @@ resource "google_spanner_database" "database" {
     kms_key_names = [
       "%{key_name_1}",
       "%{key_name_2}",
-	  "%{key_name_3}",
+      "%{key_name_3}",
     ]
   }
 }
@@ -970,7 +1041,7 @@ resource "google_spanner_database" "database" {
     kms_key_names = [
       "%{key_name_1}",
       "%{key_name_2}",
-	  "%{key_name_4}",
+      "%{key_name_4}",
     ]
   }
 }
