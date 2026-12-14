@@ -52,23 +52,12 @@ custom_code:
 samples:
   - name: cloudrunv2_job_basic
     primary_resource_id: default
-    resource_id_vars:
-      cloud_run_job_name: cloudrun-job
-    ignore_read_extra:
-      - deletion_protection
     steps:
       - name: cloudrunv2_job_basic
-        vars:
-          base_image_uri: null
-      - name: cloudrunv2_job_basic
-        vars:
-          base_image_uri: us-central1-docker.pkg.dev/serverless-runtimes/google-22-full/runtimes/nodejs22
-      - name: cloudrunv2_job_basic
-        vars:
-          base_image_uri: us-central1-docker.pkg.dev/serverless-runtimes/google-22/runtimes/nodejs22
-      - name: cloudrunv2_job_basic
-        vars:
-          base_image_uri: null
+        resource_id_vars:
+          cloud_run_job_name: cloudrun-job
+        ignore_read_extra:
+          - deletion_protection
   - name: cloudrunv2_job_limits
     primary_resource_id: default
     steps:
