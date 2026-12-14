@@ -25,6 +25,7 @@ docs:
 base_url: 'projects/{{project}}/global/interconnectGroups'
 self_link: 'projects/{{project}}/global/interconnectGroups/{{name}}'
 update_verb: 'PATCH'
+generate_list_resource: true
 timeouts:
   insert_minutes: 20
   update_minutes: 20
@@ -36,13 +37,15 @@ async:
     base_url: '{{op_id}}'
   result:
     resource_inside_response: false
-examples:
+api_version:
+  ga: '2026-11-01'
+samples:
   - name: 'interconnect_group_basic'
     primary_resource_id: 'example-interconnect-group'
-    vars:
-      interconnect_group_name: 'example-interconnect-group'
-    test_vars_overrides:
-      'deletion_protection': 'false'
+    steps:
+      - name: 'interconnect_group_basic'
+        resource_id_vars:
+          interconnect_group_name: 'example-interconnect-group'
 parameters:
 properties:
   - name: 'description'
@@ -179,15 +182,10 @@ properties:
         output: true
         properties:
           - name: 'supportedSla'
-            type: Enum
+            type: String
             description: |
               Which level of reliability this group is configured to
               support.
-            enum_values:
-              - 'PRODUCTION_CRITICAL'
-              - 'PRODUCTION_NON_CRITICAL'
-              - 'NO_SLA'
-              - 'UNSPECIFIED'
             output: true
           - name: 'intendedCapabilityBlockers'
             type: Array
@@ -200,18 +198,11 @@ properties:
               type: NestedObject
               properties:
                 - name: 'blockerType'
-                  type: Enum
+                  type: String
                   description: |
                     The category of an unmet SLA requirement. The Intended
                     SLA Blockers section below explains this field and how it relates to
                     other fields in intendedCapabilityBlockers.
-                  enum_values:
-                    - 'UNSPECIFIED'
-                    - 'NO_INTERCONNECTS'
-                    - 'INCOMPATIBLE_METROS'
-                    - 'NO_INTERCONNECTS_IN_METRO_AND_ZONE'
-                    - 'NOT_AVAILABLE'
-                    - 'OTHER'
                   output: true
                 - name: 'explanation'
                   type: String

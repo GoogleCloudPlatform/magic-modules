@@ -17,7 +17,45 @@ import jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep
 fun BuildSteps.configureGoEnv() {
     step(ScriptBuildStep {
         name = "Configure Go version using .go-version file"
-        scriptContent = "goenv install -s \$(goenv local) && goenv rehash"
+        scriptContent = """
+            #!/bin/bash
+            set -e
+
+            GO_VERSION=$(goenv local)
+            goenv install -s "${'$'}{GO_VERSION}"
+            goenv rehash
+
+            # Verify the goenv-installed Go toolchain itself (pinned via GOENV_VERSION and
+            # GOTOOLCHAIN=local) because `goenv install -s` skips reinstalling whenever the
+            # version's `bin/` directory exists, even after a truncated extraction:
+            #   1. `go version`: `go` binary is present and runnable
+            #   2. `go tool compile -V`: compiler binary under `pkg/tool` is intact
+            #   3. `go tool link -V`: linker binary under `pkg/tool` is intact
+            #   4. `go list -deps net/http testing unsafe`: stdlib `src/` packages are present
+            #      (explicit packages are required because `go list std` exits 0 with a warning
+            #      when `src/` is truncated)
+            # A non-zero exit code from any of these (e.g. `package ... is not in std`) signals
+            # a corrupted installation and triggers a clean reinstall.
+            verify_go_install() {
+                GOENV_VERSION="${'$'}{GO_VERSION}" GOTOOLCHAIN=local go version >/dev/null &&
+                GOENV_VERSION="${'$'}{GO_VERSION}" GOTOOLCHAIN=local go tool compile -V >/dev/null &&
+                GOENV_VERSION="${'$'}{GO_VERSION}" GOTOOLCHAIN=local go tool link -V >/dev/null &&
+                GOENV_VERSION="${'$'}{GO_VERSION}" GOTOOLCHAIN=local go list -deps net/http testing unsafe >/dev/null
+            }
+
+            if ! VERIFY_OUTPUT=$(verify_go_install 2>&1); then
+                echo "Detected corrupted Go ${'$'}{GO_VERSION} installation:"
+                echo "${'$'}{VERIFY_OUTPUT}"
+                echo "Reinstalling Go ${'$'}{GO_VERSION}..."
+                goenv uninstall -f "${'$'}{GO_VERSION}"
+                goenv install -f "${'$'}{GO_VERSION}"
+                goenv rehash
+                verify_go_install
+            fi
+        """.trimIndent()
+        // ${'$'} is required to allow creating a script in TeamCity that contains
+        // parts like ${GO_VERSION} without having Kotlin syntax issues. For more info see:
+        // https://youtrack.jetbrains.com/issue/KT-2425/Provide-a-way-for-escaping-the-dollar-sign-symbol-in-multiline-strings-and-string-templates
     })
 }
 
@@ -139,6 +177,11 @@ fun BuildSteps.saveArtifactsToGCS() {
             #!/bin/bash
             echo "Post-test step - storage artifacts(debug logs) to GCS"
 
+            if ! compgen -G "%teamcity.build.checkoutDir%/debug*" > /dev/null; then
+                echo "No debug artifacts found; skipping GCS upload"
+                exit 0
+            fi
+
             # Authenticate gcloud CLI
             echo "${'$'}{GOOGLE_CREDENTIALS_GCS}" > google-account.json
             chmod 600 google-account.json
@@ -146,7 +189,7 @@ fun BuildSteps.saveArtifactsToGCS() {
 
             # Get current date for nightly tests
             CURRENT_DATE=$(date +"%%Y-%%m-%%d") 
-            // "%%" is used to escape "%" see details at https://www.jetbrains.com/help/teamcity/9.0/defining-and-using-build-parameters-in-build-configuration.html#using-build-parameters-in-build-configuration-settings
+            # "%%" is used to escape "%" see details at https://www.jetbrains.com/help/teamcity/9.0/defining-and-using-build-parameters-in-build-configuration.html#using-build-parameters-in-build-configuration-settings
 
             # Detect Trigger Method 
             TRIGGERED_BY_USERNAME=%teamcity.build.triggeredBy.username%

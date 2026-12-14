@@ -36,6 +36,8 @@ import_format:
   - 'locations/global/firewallPolicies/{{name}}'
   - '{{name}}'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   post_create: 'templates/terraform/post_create/compute_firewall_policy.go.tmpl'
   post_delete: 'templates/terraform/constants/compute_firewall_policy_operation.go.tmpl'
@@ -44,13 +46,17 @@ custom_diff:
   - 'tpgresource.DefaultProviderProject'
 # excluding identity due to name value inconsistency
 exclude_identity_generation: true
-examples:
+samples:
   - name: 'firewall_policy'
     primary_resource_id: 'default'
-    vars:
-      policy_name: 'my-policy'
-    test_env_vars:
-      org_id: 'ORG_ID'
+    steps:
+      - name: 'firewall_policy'
+        resource_id_vars:
+          policy_name: 'my-policy'
+        test_env_vars:
+          org_id: 'ORG_ID'
+iam_policy:
+  parent_resource_attribute: 'name'
 parameters:
 properties:
   - name: 'creationTimestamp'

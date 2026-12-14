@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/filestore"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/netapp"
 	"github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
@@ -176,8 +177,8 @@ func TestAccVmwareengineDatastore_vmwareEngineDatastoreNetapp_update(t *testing.
 	})
 
 	context := map[string]interface{}{
-		"region":        envvar.GetTestRegionFromEnv(),
-		"zone":          envvar.GetTestZoneFromEnv(),
+		"region":        "us-east4",
+		"zone":          "us-east4-a",
 		"network_name":  servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "datastore-test", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog")),
 		"random_suffix": acctest.RandString(t, 10),
 	}
@@ -236,7 +237,7 @@ resource "google_netapp_storage_pool" "test_pool" {
 resource "google_netapp_volume" "test_volume" {
   location            = "%{region}"
   name                = "tf-test-netapp-volume%{random_suffix}"
-  capacity_gib        = "1024"
+  capacity_gib        = "100"
   share_name          = "share1"
   storage_pool        = google_netapp_storage_pool.test_pool.name
   protocols           = [ "NFSV3" ]

@@ -34,6 +34,8 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+schema_version: 1
+state_upgraders: true
 custom_code:
   constants: 'templates/terraform/constants/bigquery_data_transfer.go.tmpl'
   encoder: 'templates/terraform/encoders/bigquery_data_transfer.go.tmpl'
@@ -44,29 +46,61 @@ custom_diff:
   - 'sensitiveParamCustomizeDiff'
   - 'paramsCustomizeDiff'
 error_retry_predicates:
-
   - 'transport_tpg.IamMemberMissing'
-examples:
+samples:
   - name: 'bigquerydatatransfer_config_scheduled_query'
     primary_resource_id: 'query_config'
-    vars:
-      display_name: 'my-query'
-      dataset_id: 'my_dataset'
+    # Scheduled queries are covered by the handwritten TestAccBigqueryDataTransferConfig tests.
     exclude_test: true
-  - name: 'bigquerydatatransfer_config_cmek'
-    primary_resource_id: 'query_config_cmek'
-    vars:
-      dataset_id: 'example_dataset'
-      key_name: 'example-key'
-      keyring_name: 'example-keyring'
-      display_name: 'display-name'
-    exclude_test: true
-  - name: 'bigquerydatatransfer_config_salesforce'
-    primary_resource_id: 'salesforce_config'
-    vars:
-      display_name: 'my-salesforce-config'
-      dataset_id: 'my_dataset'
-    exclude_test: true
+    steps:
+      - name: 'bigquerydatatransfer_config_scheduled_query'
+        resource_id_vars:
+          display_name: 'my-query'
+          dataset_id: 'my_dataset'
+          key_name: 'example-key'
+          keyring_name: 'example-keyring'
+  - name: 'bigquerydatatransfer_config_schedule_options_v2'
+    primary_resource_id: 'event_driven_config'
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@gcp-sa-bigquerydatatransfer.iam.gserviceaccount.com'
+        role: 'roles/iam.serviceAccountTokenCreator'
+      - member: 'serviceAccount:service-{project_number}@gcp-sa-bigquerydatatransfer.iam.gserviceaccount.com'
+        role: 'roles/pubsub.subscriber'
+    steps:
+      - name: 'bigquerydatatransfer_config_schedule_options_v2'
+        ignore_read_extra:
+          - 'state'
+        resource_id_vars:
+          display_name: 'my-event-driven-config'
+          dataset_id: 'my_dataset'
+          bucket_name: 'my-bucket'
+          topic_name: 'my-topic'
+          subscription_name: 'my-subscription'
+      - name: 'bigquerydatatransfer_config_schedule_options_v2_update'
+        ignore_read_extra:
+          - 'state'
+        resource_id_vars:
+          display_name: 'my-event-driven-config'
+          dataset_id: 'my_dataset'
+          bucket_name: 'my-bucket'
+          topic_name: 'my-topic'
+          subscription_name: 'my-subscription'
+          updated_subscription_name: 'my-subscription-updated'
+  - name: 'bigquerydatatransfer_config_managed_table_type'
+    primary_resource_id: 'managed_table_config'
+    steps:
+      - name: 'bigquerydatatransfer_config_managed_table_type'
+        resource_id_vars:
+          display_name: 'my-managed-table-config'
+          dataset_id: 'my_dataset'
+          bucket_name: 'my-bucket'
+  - name: 'bigquerydatatransfer_config_metadata_destination'
+    primary_resource_id: 'metadata_config'
+    steps:
+      - name: 'bigquerydatatransfer_config_metadata_destination'
+        resource_id_vars:
+          display_name: 'my-metadata-config'
+          entry_group_id: 'my-entry-group'
 parameters:
   - name: 'location'
     type: String
@@ -104,6 +138,8 @@ properties:
     type: String
     description: |
       The BigQuery target dataset id.
+    conflicts:
+      - 'metadata_destination'
   - name: 'dataSourceId'
     type: String
     description: |
@@ -122,10 +158,14 @@ properties:
       https://cloud.google.com/appengine/docs/flexible/python/scheduling-jobs-with-cron-yaml#the_schedule_format
       NOTE: The minimum interval time between recurring transfers depends
       on the data source; refer to the documentation for your data source.
+    conflicts:
+      - 'schedule_options_v2'
   - name: 'scheduleOptions'
     type: NestedObject
     description: |
       Options customizing the data transfer schedule.
+    conflicts:
+      - 'schedule_options_v2'
     properties:
       - name: 'disableAutoScheduling'
         type: Boolean
@@ -162,6 +202,94 @@ properties:
           - 'schedule_options.0.disable_auto_scheduling'
           - 'schedule_options.0.start_time'
           - 'schedule_options.0.end_time'
+  - name: 'scheduleOptionsV2'
+    type: NestedObject
+    description: |
+      Options customizing different types of data transfer schedule.
+      This field supports existing time-based and manual transfer schedule. Also
+      supports Event-Driven transfer schedule. ScheduleOptionsV2 cannot be used
+      together with schedule_options/schedule.
+    conflicts:
+      - 'schedule'
+      - 'schedule_options'
+    properties:
+      - name: 'timeBasedSchedule'
+        type: NestedObject
+        description: |
+          Time based transfer schedule options. This is the default schedule option.
+        exactly_one_of:
+          - 'schedule_options_v2.0.time_based_schedule'
+          - 'schedule_options_v2.0.manual_schedule'
+          - 'schedule_options_v2.0.event_driven_schedule'
+        properties:
+          - name: 'schedule'
+            type: String
+            description: |
+              Data transfer schedule. If the data source does not support a custom
+              schedule, this should be empty. If it is empty, the default value for
+              the data source will be used. The specified times are in UTC. Examples
+              of valid format: 1st,3rd monday of month 15:30, every wed,fri of jan,
+              jun 13:15, and first sunday of quarter 00:00. See more explanation
+              about the format here:
+              https://cloud.google.com/appengine/docs/flexible/python/scheduling-jobs-with-cron-yaml#the_schedule_format
+              NOTE: The minimum interval time between recurring transfers depends
+              on the data source; refer to the documentation for your data source.
+            at_least_one_of:
+              - 'schedule_options_v2.0.time_based_schedule.0.schedule'
+              - 'schedule_options_v2.0.time_based_schedule.0.start_time'
+              - 'schedule_options_v2.0.time_based_schedule.0.end_time'
+          - name: 'startTime'
+            type: Time
+            description: |
+              Specifies time to start scheduling transfer runs. The first run will be
+              scheduled at or after the start time according to a recurrence pattern
+              defined in the schedule string. The start time can be changed at any
+              moment.
+            at_least_one_of:
+              - 'schedule_options_v2.0.time_based_schedule.0.schedule'
+              - 'schedule_options_v2.0.time_based_schedule.0.start_time'
+              - 'schedule_options_v2.0.time_based_schedule.0.end_time'
+          - name: 'endTime'
+            type: Time
+            description: |
+              Defines time to stop scheduling transfer runs. A transfer run cannot be
+              scheduled at or after the end time. The end time can be changed at any
+              moment.
+            at_least_one_of:
+              - 'schedule_options_v2.0.time_based_schedule.0.schedule'
+              - 'schedule_options_v2.0.time_based_schedule.0.start_time'
+              - 'schedule_options_v2.0.time_based_schedule.0.end_time'
+      - name: 'manualSchedule'
+        type: NestedObject
+        description: |
+          Manual transfer schedule. If set, the transfer run will not be
+          auto-scheduled by the system, unless the client invokes
+          StartManualTransferRuns. This is equivalent to
+          disable_auto_scheduling = true.
+        allow_empty_object: true
+        send_empty_value: true
+        exactly_one_of:
+          - 'schedule_options_v2.0.time_based_schedule'
+          - 'schedule_options_v2.0.manual_schedule'
+          - 'schedule_options_v2.0.event_driven_schedule'
+        properties: []
+      - name: 'eventDrivenSchedule'
+        type: NestedObject
+        description: |
+          Event-driven transfer schedule options. If set, the transfer will be
+          scheduled upon events arriving.
+        exactly_one_of:
+          - 'schedule_options_v2.0.time_based_schedule'
+          - 'schedule_options_v2.0.manual_schedule'
+          - 'schedule_options_v2.0.event_driven_schedule'
+        properties:
+          - name: 'pubsubSubscription'
+            type: String
+            description: |
+              Pub/Sub subscription name used to receive events. Only the
+              Google Cloud Storage data source supports this option. Format:
+              projects/{project}/subscriptions/{subscription}.
+            required: true
   - name: 'emailPreferences'
     type: NestedObject
     description: |
@@ -210,6 +338,55 @@ properties:
       **NOTE** : If you are attempting to update a parameter that cannot be updated (due to api limitations) [please force recreation of the resource](https://www.terraform.io/cli/state/taint#forcing-re-creation-of-resources).
     required: true
     custom_flatten: 'templates/terraform/custom_flatten/json_to_string_map.go.tmpl'
+  - name: 'paramConfig'
+    type: NestedObject
+    description: |
+      The config for values in `params`.
+    properties:
+      - name: 'secretManagerManagedParams'
+        type: Array
+        description: |
+          The list of parameters that are stored in Secret Manager. The value of a
+          parameter included in this list will be interpreted as a Secret Manager
+          key version resource name instead of a raw value. The raw value will be
+          retrieved from Secret Manager upon execution.
+        send_empty_value: true
+        item_type:
+          type: String
+  - name: 'managedTableType'
+    type: Enum
+    description: |
+      The classification of the destination table.
+    immutable: true
+    conflicts:
+      - 'metadata_destination'
+    enum_values:
+      - 'NATIVE'
+      - 'BIGLAKE'
+  - name: 'metadataDestination'
+    type: NestedObject
+    description: |
+      The metadata destination of the transfer config.
+    immutable: true
+    conflicts:
+      - 'destination_dataset_id'
+      - 'managed_table_type'
+    properties:
+      - name: 'dataplexConfiguration'
+        type: NestedObject
+        description: |
+          The Dataplex Universal Catalog configuration.
+        required: true
+        immutable: true
+        properties:
+          - name: 'entryGroup'
+            type: String
+            description: |
+              The Dataplex Universal Catalog entry group for importing the metadata.
+              entry_group has the format of
+              `projects/{project_id}/locations/{region}/entryGroups/{entry_group_id}`.
+            required: true
+            immutable: true
   - name: 'sensitiveParams'
     type: NestedObject
     description: |
@@ -222,30 +399,69 @@ properties:
       to a different credential configuration in the config will require an apply to update state.
     url_param_only: true
     properties:
-      - name: 'secretAccessKeyWoVersion'
-        type: Integer
-        url_param_only: true
-        required_with:
-          - 'sensitive_params.0.secretAccessKeyWo'
-        description: |
-          The version of the sensitive params - used to trigger updates of the write-only params. For more info see [updating write-only arguments](/docs/providers/google/guides/using_write_only_arguments.html#updating-write-only-arguments)
       - name: 'secretAccessKey'
         type: String
         description: |
           The Secret Access Key of the AWS account transferring data from.
         sensitive: true
-        at_least_one_of:
-          - 'sensitive_params.0.secretAccessKey'
-          - 'sensitive_params.0.secretAccessKeyWo'
-        conflicts:
-          - 'sensitive_params.0.secretAccessKeyWo'
-      - name: 'secretAccessKeyWo'  # Wo is convention for write-only properties
+        required: true
+        write_only: true
+  - name: 'updateTime'
+    type: Time
+    description: |
+      Data transfer modification time. Ignored by server on input.
+    output: true
+  - name: 'nextRunTime'
+    type: Time
+    description: |
+      Next time when data transfer will run.
+    output: true
+  - name: 'state'
+    type: String
+    description: |
+      State of the most recently updated transfer run.
+    output: true
+  - name: 'datasetRegion'
+    type: String
+    description: |
+      Region in which BigQuery dataset is located.
+    output: true
+  - name: 'ownerInfo'
+    type: NestedObject
+    description: |
+      Information about the user whose credentials are used to transfer data.
+      Populated only for `transferConfigs.get` requests. In case the user
+      information is not available, this field will not be populated.
+    output: true
+    properties:
+      - name: 'email'
         type: String
         description: |
-          The Secret Access Key of the AWS account transferring data from.
-        write_only_legacy: true
-        at_least_one_of:
-          - 'sensitive_params.0.secretAccessKeyWo'
-          - 'sensitive_params.0.secretAccessKey'
-        conflicts:
-          - 'sensitive_params.0.secretAccessKey'
+          E-mail address of the user.
+        output: true
+  - name: 'error'
+    type: NestedObject
+    description: |
+      Error code with detailed information about reason of the latest config failure.
+    output: true
+    properties:
+      - name: 'code'
+        type: Integer
+        description: |
+          The status code, which should be an enum value of google.rpc.Code.
+        output: true
+      - name: 'message'
+        type: String
+        description: |
+          A developer-facing error message, which should be in English. Any
+          user-facing error message should be localized and sent in the
+          google.rpc.Status.details field, or localized by the client.
+        output: true
+      - name: 'details'
+        type: Array
+        description: |
+          A list of messages that carry the error details. There is a common set of
+          message types for APIs to use.
+        output: true
+        item_type:
+          type: KeyValuePairs

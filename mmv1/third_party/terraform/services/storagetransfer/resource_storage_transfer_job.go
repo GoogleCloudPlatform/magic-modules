@@ -917,6 +917,11 @@ func azureBlobStorageDataSchema() *schema.Resource {
 				},
 				Description: ` Workload Identity Details used to authenticate API requests to Azure.`,
 			},
+			"private_network_service": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: `Service Directory Service used as the endpoint for transfers from a customer-managed VPC. Format: projects/{projectId}/locations/{location}/namespaces/{namespace}/services/{service}`,
+			},
 		},
 	}
 }
@@ -1303,7 +1308,7 @@ func resourceStorageTransferJobDelete(d *schema.ResourceData, meta interface{}) 
 
 	// Update transfer job with status set to DELETE
 	log.Printf("[DEBUG] Setting status to DELETE for: %v\n\n", transferJobName)
-	err = retry.Retry(1*time.Minute, func() *retry.RetryError {
+	err = tpgresource.Retry(1*time.Minute, config.SleepUnit, func() *retry.RetryError {
 		deleteCall := NewClient(config, userAgent).TransferJobs.Patch(transferJobName, updateRequest)
 		if config.UserProjectOverride {
 			deleteCall.Header().Add("X-Goog-User-Project", billingProject)
@@ -1782,6 +1787,7 @@ func expandAzureBlobStorageData(azureBlobStorageDatas []interface{}) *storagetra
 		AzureCredentials:        expandAzureCredentials(azureBlobStorageData["azure_credentials"].([]interface{})),
 		CredentialsSecret:       azureBlobStorageData["credentials_secret"].(string),
 		FederatedIdentityConfig: expandAzureFederatedIdentifyConfig(azureBlobStorageData["federated_identity_config"].([]interface{})),
+		PrivateNetworkService:   azureBlobStorageData["private_network_service"].(string),
 	}
 }
 
@@ -1793,6 +1799,7 @@ func flattenAzureBlobStorageData(azureBlobStorageData *storagetransfer.AzureBlob
 		"azure_credentials":         flattenAzureCredentials(d),
 		"federated_identity_config": flattenAzureFederatedIdentifyConfig(d),
 		"credentials_secret":        azureBlobStorageData.CredentialsSecret,
+		"private_network_service":   azureBlobStorageData.PrivateNetworkService,
 	}
 
 	return []map[string]interface{}{data}

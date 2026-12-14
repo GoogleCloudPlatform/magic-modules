@@ -293,9 +293,7 @@ func resourceLoggingProjectBucketConfigRead(d *schema.ResourceData, meta interfa
 	})
 	if err != nil {
 		log.Printf("[WARN] Unable to acquire logging bucket config at %s", d.Id())
-
-		d.SetId("")
-		return err
+		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Logging Bucket Config %s", d.Id()))
 	}
 
 	if err := d.Set("name", res["name"]); err != nil {
@@ -361,12 +359,15 @@ func resourceLoggingProjectBucketConfigUpdate(d *schema.ResourceData, meta inter
 			Body:      obj,
 			Timeout:   d.Timeout(schema.TimeoutUpdate),
 		})
+		if err != nil {
+			return err
+		}
 
 		var opRes map[string]interface{}
 		// Wait for the operation to complete
 		waitErr := LoggingOperationWaitTimeWithResponse(config, res, &opRes, "Updating Bucket with analytics", userAgent, d.Timeout(schema.TimeoutCreate))
 		if waitErr != nil {
-			return fmt.Errorf("Error updating Logging Bucket Config %q: %s", d.Id(), err)
+			return fmt.Errorf("Error updating Logging Bucket Config %q: %s", d.Id(), waitErr)
 		}
 	}
 

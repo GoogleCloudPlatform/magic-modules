@@ -20,6 +20,7 @@ references:
   api: https://cloud.google.com/transcoder/docs/reference/rest/v1/projects.locations.jobs
 base_url: projects/{{project}}/locations/{{location}}/jobs
 immutable: true
+generate_list_resource: true
 self_link: '{{name}}'
 create_url: projects/{{project}}/locations/{{location}}/jobs
 import_format:
@@ -27,51 +28,58 @@ import_format:
   - '{{name}}'
 custom_code:
   custom_import: templates/terraform/custom_import/self_link_as_name.tmpl
-examples:
+samples:
   - name: transcoder_job_basic
     primary_resource_id: default
-    ignore_read_extra:
-      - state
-      - end_time
-    vars:
-      bucket_name: transcoder-job
-      job_template_id: example-job-template
+    steps:
+      - name: transcoder_job_basic
+        ignore_read_extra:
+          - state
+          - end_time
+        resource_id_vars:
+          bucket_name: transcoder-job
+          job_template_id: example-job-template
   - name: transcoder_job_pubsub
     primary_resource_id: default
-    ignore_read_extra:
-      - state
-      - end_time
-    vars:
-      bucket_name: transcoder-job
-      job_template_id: example-job-template
-      pub_sub_topic_name: transcoder-notifications
+    steps:
+      - name: transcoder_job_pubsub
+        ignore_read_extra:
+          - state
+          - end_time
+        resource_id_vars:
+          bucket_name: transcoder-job
+          pub_sub_topic_name: transcoder-notifications
   - name: transcoder_job_encryptions
     primary_resource_id: default
     min_version: beta
-    ignore_read_extra:
-      - state
-      - end_time
-    vars:
-      bucket_name: transcoder-job
-      job_template_id: example-job-template
-      secret_manager_secret_id: transcoder-encryption-key
+    steps:
+      - name: transcoder_job_encryptions
+        min_version: beta
+        ignore_read_extra:
+          - state
+          - end_time
+        resource_id_vars:
+          bucket_name: transcoder-job
+          secret_manager_secret_id: transcoder-encryption-key
   - name: transcoder_job_overlays
     primary_resource_id: default
-    ignore_read_extra:
-      - state
-      - end_time
-    vars:
-      bucket_name: transcoder-job
-      job_template_id: example-job-template
+    steps:
+      - name: transcoder_job_overlays
+        ignore_read_extra:
+          - state
+          - end_time
+        resource_id_vars:
+          bucket_name: transcoder-job
   - name: transcoder_job_manifests
     primary_resource_id: default
-    ignore_read_extra:
-      - state
-      - start_time
-      - end_time
-    vars:
-      bucket_name: transcoder-job
-      job_template_id: example-job-template
+    steps:
+      - name: transcoder_job_manifests
+        ignore_read_extra:
+          - state
+          - start_time
+          - end_time
+        resource_id_vars:
+          bucket_name: transcoder-job
 parameters:
   - name: location
     type: String
@@ -102,16 +110,10 @@ properties:
       The time the transcoding finished.
     output: true
   - name: state
-    type: Enum
+    type: String
     description: |
       The current state of the job.
     output: true
-    enum_values:
-      - PROCESSING_STATE_UNSPECIFIED
-      - PENDING
-      - RUNNING
-      - SUCCEEDED
-      - FAILED
   - name: labels
     type: KeyValueLabels
     description: |
@@ -355,7 +357,6 @@ properties:
               default_from_api: true
             - name: type
               type: Enum
-              required: true
               description: |
                 Type of the manifest.
               enum_values:

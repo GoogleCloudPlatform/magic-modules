@@ -35,7 +35,6 @@ import (
     "strings"
     "time"
 
-    "github.com/hashicorp/errwrap"
     "github.com/hashicorp/go-cty/cty"
     "github.com/hashicorp/terraform-plugin-sdk/v2/diag"
     "github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
@@ -46,7 +45,9 @@ import (
     "github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
     "github.com/hashicorp/terraform-plugin-sdk/v2/helper/structure"
     "github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-
+    {{- if and $.IdentityUpgraders (not $.IsTgcCompiler) }}
+    "github.com/hashicorp/terraform-plugin-go/tftypes"
+    {{- end }}
     "{{ $.ImportPath }}/registry"
     "{{ $.ImportPath }}/tpgresource"
     transport_tpg "{{ $.ImportPath }}/transport"
@@ -58,6 +59,10 @@ import (
 {{if $.CustomCode.Constants -}} 
     {{- customTemplate $ $.CustomCode.Constants true -}}
 {{- end}}
+{{- if $.ApiVersions }}
+
+const {{ $.ResourceName }}ApiVersion = "{{ $.ApiVersion }}"
+{{- end }}
 
 var (
     _ = bytes.Clone
@@ -74,7 +79,6 @@ var (
     _ = strconv.Atoi
     _ = strings.Trim
     _ = time.Now
-    _ = errwrap.Wrap
     _ = cty.BoolVal
     _ = diag.Diagnostic{}
     _ = customdiff.All
@@ -117,11 +121,11 @@ func Resource{{ $.ResourceName -}}() *schema.Resource {
 {{- end}}
 
         Timeouts: &schema.ResourceTimeout {
-            Create: schema.DefaultTimeout({{ $.Timeouts.InsertMinutes -}} * time.Minute),
+            Create: schema.DefaultTimeout({{ $.GetTimeouts.InsertMinutes -}} * time.Minute),
 {{- if or (or $.Updatable $.RootLabels) $.VirtualFields }}
-            Update: schema.DefaultTimeout({{ $.Timeouts.UpdateMinutes -}} * time.Minute),
+            Update: schema.DefaultTimeout({{ $.GetTimeouts.UpdateMinutes -}} * time.Minute),
 {{- end}}
-            Delete: schema.DefaultTimeout({{ $.Timeouts.DeleteMinutes -}} * time.Minute),
+            Delete: schema.DefaultTimeout({{ $.GetTimeouts.DeleteMinutes -}} * time.Minute),
         },
 {{ if $.SchemaVersion }}
         SchemaVersion: {{ $.SchemaVersion -}},
@@ -141,7 +145,7 @@ func Resource{{ $.ResourceName -}}() *schema.Resource {
 {{-       end }}
         },
 {{- end }}
-{{- if or (and (or $.HasProject $.HasRegion $.HasZone) (not $.ExcludeDefaultCdiff)) $.CustomDiff }}
+{{- if or (and (or $.HasProject $.HasRegion $.HasZone) (not $.ExcludeDefaultCdiff)) $.CustomDiff $.UnorderedListProperties }}
         CustomizeDiff: customdiff.All(
 {{-   if $.UnorderedListProperties }}
 {{-     range $prop := $.UnorderedListProperties }}
@@ -285,7 +289,7 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     obj := make(map[string]interface{})
 
 {{- range $prop := $.SettableProperties }}
-    {{ $prop.CamelizeProperty -}}Prop, err := expand{{ if $.NestedQuery -}}Nested{{ end }}{{ $.ResourceName -}}{{ camelize $prop.Name "upper" -}}({{ if $prop.FlattenObject }}nil{{ else if $prop.WriteOnly }}tpgresource.GetRawConfigAttributeAsString(d, "{{ underscore $prop.Name }}"){{ else }}d.Get("{{ underscore $prop.Name }}"){{ end }}, d, config)
+    {{ $prop.CamelizeProperty -}}Prop, err := expand{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}({{ if $prop.FlattenObject }}nil{{ else if $prop.WriteOnly }}tpgresource.GetRawConfigAttributeAsString(d, "{{ underscore $prop.Name }}"){{ else }}d.Get("{{ underscore $prop.Name }}"){{ end }}, d, config)
     if err != nil {
         return err
     {{- if $prop.SendEmptyValue -}}
@@ -315,12 +319,12 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     defer transport_tpg.MutexStore.Unlock(lockName)
 {{- end}}
 
-    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.CreateUri}}")
+    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.CreateUri}}")
     if err != nil {
         return err
     }
-{{- if $.ProductMetadata.Version.RepEnabled }}
-    if strings.Contains(url, "{{"{{"}}location{{"}}"}}") {
+{{- if $.ProductMetadata.Version.HasRegionalUrl }}
+    if strings.Contains(url, "{{"{{"}}{{ $.ProductMetadata.Version.RegionalUrlVariable }}{{"}}"}}") {
 		return fmt.Errorf("failed to qualify endpoint for a resource with a regionalized endpoint %s", url)
     }
 {{- end }}
@@ -370,14 +374,20 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
 {{- if $.CustomCode.PreCreate }}
     {{ customTemplate $ $.CustomCode.PreCreate false -}}
 {{- end}}
+{{- if $.ErrorRetryOnAsync }}
+    var res map[string]interface{}
+    err = transport_tpg.Retry(transport_tpg.RetryOptions{
+        RetryFunc: func() error {
+            var err error
+{{- end}}
 {{- if $.RPCCreateMethod }}
-    res, err := transport_tpg.SendRequestRPC(transport_tpg.SendRequestOptions{
+    res, err {{if $.ErrorRetryOnAsync}}={{else}}:={{end}} transport_tpg.SendRequestRPC(transport_tpg.SendRequestOptions{
         Config: config,
         Product: "{{ $.ProductMetadata.Name -}}",
         RPCService: "{{ $.RPCService -}}",
         Method: "{{ $.RPCCreateMethod -}}",
 {{- else }}
-    res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+    res, err {{if $.ErrorRetryOnAsync}}={{else}}:={{end}} transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
         Config: config,
         Method: "{{ upper $.CreateVerb -}}",
 {{- end}}
@@ -393,12 +403,19 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
 {{- if $.ErrorAbortPredicates }}
         ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{ join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{- end}}
+{{- if $.ApiVersion }}
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end}}
     })
     if err != nil {
-{{- if and ($.CustomCode.PostCreateFailure) (not $.GetAsync) -}}
-        resource{{ $.ResourceName -}}PostCreateFailure(d, meta)
+{{- if $.CustomCode.PostCreateRequestFailure -}}
+        err = resource{{ $.ResourceName -}}PostCreateRequestFailure(d, meta, err)
+        if err != nil {
 {{- end}}
         return fmt.Errorf("Error creating {{ $.Name -}}: %s", err)
+{{- if $.CustomCode.PostCreateRequestFailure }}
+        }
+{{- end }}
     }
 {{- /* Set computed resource properties required for building the ID from create API response (as long as Create doesn't use an async operation) */}}
 {{- /* This is necessary so that the ID is set correctly (and so that the following Read can succeed.) */}}
@@ -422,19 +439,20 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
 {{if and $.GetAsync ($.GetAsync.Allow "Create") -}}
 {{  if ($.GetAsync.IsA "OpAsync") -}}
 {{    if and $.GetAsync.Result.ResourceInsideResponse $.HasPostCreateComputedFields -}}
-{{- if $.ProductMetadata.Version.RepEnabled }}
+{{- if $.ProductMetadata.Version.HasRegionalUrl }}
     // Derive location for use in REP endpoints
-    location := tpgresource.LocationFromId(d.Id())
+    endpointLocation := tpgresource.LocationFromId(d.Id())
 {{- end}}
     // Use the resource in the operation response to populate
     // identity fields and d.Id() before read
     var opRes map[string]interface{}
     err = {{ $.ClientNamePascal -}}OperationWaitTimeWithResponse(
-    config, res, &opRes, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }},{{if $.ProductMetadata.Version.RepEnabled }} location,{{ end -}}{{ end -}} "Creating {{ $.Name -}}", userAgent,
+    config, res, &opRes, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }},{{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Creating {{ $.Name -}}", userAgent,
         d.Timeout(schema.TimeoutCreate))
     if err != nil {
 {{if $.CustomCode.PostCreateFailure -}}
-        resource{{ $.ResourceName -}}PostCreateFailure(d, meta)
+        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+        if err != nil {
 {{- end}}
 {{-          if not $.TaintResourceOnFailedCreate -}}
         // The resource didn't actually create
@@ -442,6 +460,9 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
 
 {{           end -}}
         return fmt.Errorf("Error waiting to create {{ $.Name -}}: %s", err)
+{{- if $.CustomCode.PostCreateFailure }}
+        }
+{{- end }}
     }
 
 {{if $.CustomCode.Decoder -}}
@@ -481,13 +502,13 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     {{-       $renderedIdFromName = "true" }}
     {{-     end }}
     {{-     if $prop.Output }}
-    if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper"  -}}(opRes["{{ $prop.ApiName -}}"], d, config)); err != nil {
+    if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(opRes["{{ $prop.ApiName -}}"], d, config)); err != nil {
         return err
     }
     {{-     else if $prop.DefaultFromApi }}
     // {{ underscore $prop.Name }} is set by API when unset
     if tpgresource.IsEmptyValue(reflect.ValueOf(d.Get("{{ underscore $prop.Name }}"))) {
-        if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper"  -}}(opRes["{{ $prop.ApiName -}}"], d, config)); err != nil {
+        if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(opRes["{{ $prop.ApiName -}}"], d, config)); err != nil {
             return fmt.Errorf(`Error setting computed identity field "{{ underscore $prop.Name }}": %s`, err)
         }
     }
@@ -504,35 +525,54 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
     d.SetId(id)
 
 {{        else -}}
-{{- if $.ProductMetadata.Version.RepEnabled }}
+{{- if $.ProductMetadata.Version.HasRegionalUrl }}
     // Derive location for use in REP endpoints
-    location := tpgresource.LocationFromId(d.Id())
+    endpointLocation := tpgresource.LocationFromId(d.Id())
 {{- end}}
     err = {{ $.ClientNamePascal -}}OperationWaitTime(
-    config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.RepEnabled }} location,{{ end -}} "Creating {{ $.Name -}}", userAgent,
+    config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Creating {{ $.Name -}}", userAgent,
         d.Timeout(schema.TimeoutCreate))
 
     if err != nil {
 {{if $.CustomCode.PostCreateFailure -}}
-        resource{{ $.ResourceName -}}PostCreateFailure(d, meta)
+        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+        if err != nil {
 {{ end}}
 {{-          if not $.TaintResourceOnFailedCreate -}}
         // The resource didn't actually create
         d.SetId("")
 {{- end}}
         return fmt.Errorf("Error waiting to create {{ $.Name -}}: %s", err)
+{{- if $.CustomCode.PostCreateFailure }}
+        }
+{{- end }}
     }
 
 {{        end  -}}
 {{      end -}}{{/*if ($.GetAsync.IsA "OpAsync")*/}}
 {{    end -}}{{/*if and $.GetAsync ($.GetAsync.Allow "Create")*/}}
+{{- if $.ErrorRetryOnAsync }}
+            return nil
+        },
+        Timeout: d.Timeout(schema.TimeoutCreate),
+{{- if $.ErrorRetryPredicates }}
+        ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorRetryPredicates "," -}}{{"}"}},
+{{- end}}
+{{- if $.ErrorAbortPredicates }}
+        ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{ join $.ErrorAbortPredicates "," -}}{{"}"}},
+{{- end}}
+    })
+    if err != nil {
+        return err
+    }
+{{- end}}
 {{if $.CustomCode.PostCreate -}} 
     {{- customTemplate $ $.CustomCode.PostCreate false -}}
 {{- end}}
 
 {{if and ($.GetAsync) ($.GetAsync.Allow "Create") -}}
 {{if $.GetAsync.IsA "PollAsync" -}}
-    err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName -}}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncExistence -}}, "Creating {{ $.Name -}}", d.Timeout(schema.TimeoutCreate), {{ $.GetAsync.TargetOccurrences -}})
+    err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName -}}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncExistence -}}, "Creating {{ $.Name -}}", d.Timeout(schema.TimeoutCreate), {{ $.GetAsync.TargetOccurrences -}}, config.SleepUnit)
     if err != nil {
 {{- if $.GetAsync.SuppressError -}}
 
@@ -540,10 +580,14 @@ func resource{{ $.ResourceName -}}Create(d *schema.ResourceData, meta interface{
 
 {{-        else }}
 {{- if $.CustomCode.PostCreateFailure -}}
-        resource{{ $.ResourceName -}}PostCreateFailure(d, meta)
+        err = resource{{ $.ResourceName -}}PostCreateFailure(d, meta, err)
+        if err != nil {
 {{- end}}
         return fmt.Errorf("Error waiting to create {{ $.Name -}}: %s", err)
 {{- end}}
+{{- if and $.CustomCode.PostCreateFailure (not $.GetAsync.SuppressError) }}
+        }
+{{- end }}
     }
 {{- end}}
 {{- end}}
@@ -583,13 +627,13 @@ func resource{{ $.ResourceName -}}PollRead(d *schema.ResourceData, meta interfac
     return func() (map[string]interface{}, error) {
         config := meta.(*transport_tpg.Config)
 
-        url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}")
+        url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.SelfLinkUri}}")
         if err != nil {
             return nil, err
         }
-{{- if $.ProductMetadata.Version.RepEnabled }}
-        if strings.Contains(url, "{{"{{"}}location{{"}}"}}") {
-            return fmt.Errorf("failed to qualify endpoint for a resource with a regionalized endpoint %s", url)
+{{- if $.ProductMetadata.Version.HasRegionalUrl }}
+        if strings.Contains(url, "{{"{{"}}{{ $.ProductMetadata.Version.RegionalUrlVariable }}{{"}}"}}") {
+            return nil, fmt.Errorf("failed to qualify endpoint for a resource with a regionalized endpoint %s", url)
         }
 {{- end }}
 
@@ -643,6 +687,9 @@ func resource{{ $.ResourceName -}}PollRead(d *schema.ResourceData, meta interfac
 {{- if $.ErrorAbortPredicates }}
             ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{- end}}
+{{- if $.ApiVersion }}
+            ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end}}
         })
         if err != nil {
             return res, err
@@ -679,7 +726,6 @@ func resource{{ $.ResourceName -}}PollRead(d *schema.ResourceData, meta interfac
 func resource{{ $.ResourceName -}}Read(d *schema.ResourceData, meta interface{}) error {
 {{if $.ExcludeRead -}}
   // This resource could not be read from the API.
-  return nil
 {{  else  -}}
     config := meta.(*transport_tpg.Config)
     userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
@@ -687,12 +733,12 @@ func resource{{ $.ResourceName -}}Read(d *schema.ResourceData, meta interface{})
         return err
     }
 
-    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}{{$.ReadQueryParams}}")
+    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.SelfLinkUri}}{{$.ReadQueryParams}}")
     if err != nil {
         return err
     }
-{{- if $.ProductMetadata.Version.RepEnabled }}
-    if strings.Contains(url, "{{"{{"}}location{{"}}"}}") {
+{{- if $.ProductMetadata.Version.HasRegionalUrl }}
+    if strings.Contains(url, "{{"{{"}}{{ $.ProductMetadata.Version.RegionalUrlVariable }}{{"}}"}}") {
 		return fmt.Errorf("failed to qualify endpoint for a resource with a regionalized endpoint %s", url)
     }
 {{- end }}
@@ -747,6 +793,9 @@ func resource{{ $.ResourceName -}}Read(d *schema.ResourceData, meta interface{})
 {{- if $.ErrorAbortPredicates }}
         ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{- end}}
+{{- if $.ApiVersion }}
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end}}
     })
     if err != nil {
 {{- if $.ReadErrorTransform -}}
@@ -793,7 +842,7 @@ func resource{{ $.ResourceName -}}Read(d *schema.ResourceData, meta interface{})
 
   // Explicitly set virtual fields to default values if unset
 {{- range $prop := $.VirtualFields }}
-{{-      if not (eq $prop.DefaultValue nil) }}
+{{-      if and (not $prop.Exclude) (not (eq $prop.DefaultValue nil)) }}
     if _, ok := d.GetOkExists("{{ $prop.Name -}}"); !ok {
         if err := d.Set("{{ $prop.Name -}}", {{ $prop.GoLiteral $prop.DefaultValue -}}); err != nil {
             return fmt.Errorf("Error setting {{ $prop.Name -}}: %s", err)
@@ -943,7 +992,7 @@ func resource{{ $.ResourceName -}}Update(d *schema.ResourceData, meta interface{
     obj := make(map[string]interface{})
 {{-             range $prop := $.UpdateBodyProperties }}
     {{/* flattened $s won't have something stored in state so instead nil is passed to the next expander. */}}
-    {{- $prop.CamelizeProperty -}}Prop, err := expand{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper"  -}}({{ if $prop.FlattenObject }}nil{{ else if $prop.WriteOnly }}tpgresource.GetRawConfigAttributeAsString(d, "{{ underscore $prop.Name }}"){{else}}d.Get("{{underscore $prop.Name}}"){{ end }}, d, config)
+    {{- $prop.CamelizeProperty -}}Prop, err := expand{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}({{ if $prop.FlattenObject }}nil{{ else if $prop.WriteOnly }}tpgresource.GetRawConfigAttributeAsString(d, "{{ underscore $prop.Name }}"){{else}}d.Get("{{underscore $prop.Name}}"){{ end }}, d, config)
     if err != nil {
         return err
 {{-                 if $prop.SendEmptyValue -}}
@@ -979,12 +1028,12 @@ func resource{{ $.ResourceName -}}Update(d *schema.ResourceData, meta interface{
     defer transport_tpg.MutexStore.Unlock(lockName)
 {{-             end}}
 
-    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{ $.UpdateUri }}")
+    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{ $.UpdateUri }}")
     if err != nil {
         return err
     }
-{{- if $.ProductMetadata.Version.RepEnabled }}
-    if strings.Contains(url, "{{"{{"}}location{{"}}"}}") {
+{{- if $.ProductMetadata.Version.HasRegionalUrl }}
+    if strings.Contains(url, "{{"{{"}}{{ $.ProductMetadata.Version.RegionalUrlVariable }}{{"}}"}}") {
         return fmt.Errorf("failed to qualify endpoint for a resource with a regionalized endpoint %s", url)
     }
 {{- end }}
@@ -993,9 +1042,6 @@ func resource{{ $.ResourceName -}}Update(d *schema.ResourceData, meta interface{
 	headers := make(http.Header)
 {{-              if $.UpdateMask }}
 {{ customTemplate $ "templates/terraform/update_mask.go.tmpl" false -}}
-{{              end}}
-{{-             if $.CustomCode.PreUpdate -}}{{""}}
-    {{ customTemplate $ $.CustomCode.PreUpdate true -}}
 {{              end}}
 {{              if $.NestedQuery -}}
 {{                  if $.NestedQuery.ModifyByPatch -}}
@@ -1006,6 +1052,9 @@ func resource{{ $.ResourceName -}}Update(d *schema.ResourceData, meta interface{
     }
 {{-                 end}}
 {{-             end}}
+{{-             if $.CustomCode.PreUpdate -}}{{""}}
+    {{ customTemplate $ $.CustomCode.PreUpdate true -}}
+{{              end}}
 {{-              if $.SupportsIndirectUserProjectOverride -}}
     if parts := regexp.MustCompile(`projects\/([^\/]+)\/`).FindStringSubmatch(url); parts != nil {
         billingProject = parts[1]
@@ -1021,6 +1070,10 @@ func resource{{ $.ResourceName -}}Update(d *schema.ResourceData, meta interface{
 // if updateMask is empty we are not updating anything so skip the post
 if len(updateMask) > 0 {
 {{-             end}}
+{{- if $.ErrorRetryOnAsync }}
+    err = transport_tpg.Retry(transport_tpg.RetryOptions{
+        RetryFunc: func() error {
+{{- end}}
 {{- if $.RPCUpdateMethod }}
     res, err := transport_tpg.SendRequestRPC(transport_tpg.SendRequestOptions{
         Config: config,
@@ -1044,41 +1097,80 @@ if len(updateMask) > 0 {
 {{-             if $.ErrorAbortPredicates }}
         ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{-             end}}
+{{-             if $.ApiVersion }}
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{-             end}}
     })
 
     if err != nil {
+{{- if $.CustomCode.PostUpdateRequestFailure -}}
+        err = resource{{ $.ResourceName -}}PostUpdateRequestFailure(d, meta, err)
+        if err != nil {
+{{- end}}
         return fmt.Errorf("Error updating {{ $.Name }} %q: %s", d.Id(), err)
+{{- if $.CustomCode.PostUpdateRequestFailure }}
+        }
+{{- end }}
     } else {
         log.Printf("[DEBUG] Finished updating {{ $.Name }} %q: %#v", d.Id(), res)
     }
 
 {{              if and ($.GetAsync) ($.GetAsync.Allow "update") -}}
 {{                  if $.GetAsync.IsA "OpAsync" -}}
-{{- if $.ProductMetadata.Version.RepEnabled }}
+{{- if $.ProductMetadata.Version.HasRegionalUrl }}
     // Derive location for use in REP endpoints
-    location := tpgresource.LocationFromId(d.Id())
+    endpointLocation := tpgresource.LocationFromId(d.Id())
 {{- end}}
     err = {{ $.ClientNamePascal -}}OperationWaitTime(
-        config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.RepEnabled }} location,{{ end -}} "Updating {{ $.Name -}}", userAgent,
+        config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Updating {{ $.Name -}}", userAgent,
         d.Timeout(schema.TimeoutUpdate))
 
     if err != nil {
+{{- if $.CustomCode.PostUpdateFailure -}}
+        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+        if err != nil {
+{{- end}}
         return err
+{{- if $.CustomCode.PostUpdateFailure }}
+        }
+{{- end }}
     }
 {{-             if not $.FieldSpecificUpdateMethods }}
 {{""}}
 {{-             end}}
 {{-                  else if $.GetAsync.IsA "PollAsync" -}}
-    err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName -}}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncExistence -}}, "Updating {{ $.Name -}}", d.Timeout(schema.TimeoutUpdate), {{ $.GetAsync.TargetOccurrences -}})
+    err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName -}}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncExistence -}}, "Updating {{ $.Name -}}", d.Timeout(schema.TimeoutUpdate), {{ $.GetAsync.TargetOccurrences -}}, config.SleepUnit)
     if err != nil {
 {{                      if $.GetAsync.SuppressError -}}
         log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name -}} %q finished updating: %q", d.Id(), err)
 {{                      else -}}
+{{- if $.CustomCode.PostUpdateFailure -}}
+        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+        if err != nil {
+{{ end -}}
         return err
 {{-                     end}}
+{{- if and $.CustomCode.PostUpdateFailure (not $.GetAsync.SuppressError) }}
+        }
+{{- end }}
     }
 {{-                 end}}
 {{-             end}}
+{{- if $.ErrorRetryOnAsync }}
+            return nil
+        },
+        Timeout: d.Timeout(schema.TimeoutUpdate),
+{{- if $.ErrorRetryPredicates }}
+        ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorRetryPredicates "," -}}{{"}"}},
+{{- end}}
+{{- if $.ErrorAbortPredicates }}
+        ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
+{{- end}}
+    })
+    if err != nil {
+        return err
+    }
+{{- end}}
 {{-              if $.UpdateMask -}}
   }
 {{-             end}}
@@ -1090,12 +1182,12 @@ if len(updateMask) > 0 {
 if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $group)) "\") || d.HasChange(\""}}") {
         obj := make(map[string]interface{})
 {{		            if $group.FingerprintName }}
-        getUrl, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}")
+        getUrl, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.SelfLinkUri}}")
         if err != nil {
             return err
         }
-{{- if $.ProductMetadata.Version.RepEnabled }}
-        if strings.Contains(getUrl, "{{"{{"}}location{{"}}"}}") {
+{{- if $.ProductMetadata.Version.HasRegionalUrl }}
+        if strings.Contains(getUrl, "{{"{{"}}{{ $.ProductMetadata.Version.RegionalUrlVariable }}{{"}}"}}") {
             return fmt.Errorf("failed to qualify endpoint for a resource with a regionalized endpoint %s", getUrl)
         }
 {{- end }}
@@ -1130,6 +1222,9 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 {{		                if $.ErrorAbortPredicates -}}
         	ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorRetryPredicates "," -}}{{"}"}},
 {{-                     end}}
+{{-                     if $.ApiVersion }}
+            ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{-                     end}}
         })
         if err != nil {
             return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("{{ $.ResourceName }} %q", d.Id()))
@@ -1139,7 +1234,7 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 
 {{                  end  }}{{/*if FingerprintName*/}}
 {{                  range $propsByKey := $.CustomUpdatePropertiesByKey $.AllUserProperties $group.UpdateUrl $group.UpdateId $group.FingerprintName $group.UpdateVerb }}
-        {{ $propsByKey.ApiName -}}Prop, err := expand{{ if $.NestedQuery -}}Nested{{ end }}{{ $.ResourceName -}}{{ camelize $propsByKey.Name "upper"  -}}({{ if $propsByKey.FlattenObject }}nil{{else}}d.Get("{{underscore $propsByKey.Name}}"){{ end }}, d, config)
+        {{ $propsByKey.ApiName -}}Prop, err := expand{{ $propsByKey.GetPrefix }}{{ $propsByKey.TitlelizeProperty }}({{ if $propsByKey.FlattenObject }}nil{{else}}d.Get("{{underscore $propsByKey.Name}}"){{ end }}, d, config)
         if err != nil {
             return err
 {{/*         There is some nuance in when we choose to send a value to an update function.
@@ -1185,12 +1280,12 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
         transport_tpg.MutexStore.Lock(lockName)
         defer transport_tpg.MutexStore.Unlock(lockName)
 {{-                 end}}
-        url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{ $group.UpdateUrl }}")
+        url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{ $group.UpdateUrl }}")
         if err != nil {
             return err
         }
-{{- if $.ProductMetadata.Version.RepEnabled }}
-        if strings.Contains(url, "{{"{{"}}location{{"}}"}}") {
+{{- if $.ProductMetadata.Version.HasRegionalUrl }}
+        if strings.Contains(url, "{{"{{"}}{{ $.ProductMetadata.Version.RegionalUrlVariable }}{{"}}"}}") {
             return fmt.Errorf("failed to qualify endpoint for a resource with a regionalized endpoint %s", url)
         }
 {{- end }}
@@ -1232,34 +1327,58 @@ if d.HasChange("{{ join ($.PropertyNamesToStrings (index $CustomUpdateProps $gro
 {{-                 if $.ErrorAbortPredicates -}}
         	ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{  join $.ErrorAbortPredicates "," -}}{{"}"}},
 {{-                 end}}
+{{-                 if $.ApiVersion }}
+            ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{-                 end}}
 			Headers:   headers,
         })
         if err != nil {
+{{- if $.CustomCode.PostUpdateRequestFailure -}}
+            err = resource{{ $.ResourceName -}}PostUpdateRequestFailure(d, meta, err)
+            if err != nil {
+{{- end}}
             return fmt.Errorf("Error updating {{ $.Name }} %q: %s", d.Id(), err)
+{{- if $.CustomCode.PostUpdateRequestFailure }}
+            }
+{{- end }}
         } else {
         log.Printf("[DEBUG] Finished updating {{ $.Name }} %q: %#v", d.Id(), res)
     }
 
 {{                  if and ($.GetAsync) ($.GetAsync.Allow "update") -}}
 {{                      if $.GetAsync.IsA "OpAsync" -}}
-{{- if $.ProductMetadata.Version.RepEnabled }}
+{{- if $.ProductMetadata.Version.HasRegionalUrl }}
     // Derive location for use in REP endpoints
-    location := tpgresource.LocationFromId(d.Id())
+    endpointLocation := tpgresource.LocationFromId(d.Id())
 {{- end}}
 	    err = {{ $.ClientNamePascal -}}OperationWaitTime(
-	        config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.RepEnabled }} location,{{ end -}} "Updating {{ $.Name -}}", userAgent,
+	        config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Updating {{ $.Name -}}", userAgent,
 	        d.Timeout(schema.TimeoutUpdate))
 	    if err != nil {
+{{- if $.CustomCode.PostUpdateFailure -}}
+	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+	        if err != nil {
+{{- end}}
 	        return err
+{{- if $.CustomCode.PostUpdateFailure }}
+	        }
+{{- end }}
 	    }
 {{-                      else if $.GetAsync.IsA "PollAsync" -}}
-	    err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName -}}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncExistence -}}, "Updating {{ $.Name -}}", d.Timeout(schema.TimeoutUpdate), {{ $.GetAsync.TargetOccurrences -}})
+	    err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName -}}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncExistence -}}, "Updating {{ $.Name -}}", d.Timeout(schema.TimeoutUpdate), {{ $.GetAsync.TargetOccurrences -}}, config.SleepUnit)
 	    if err != nil {
 {{-                          if $.GetAsync.SuppressError -}}
 	        log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name -}} %q finished updating: %q", d.Id(), err)
 {{-                          else -}}
+{{- if $.CustomCode.PostUpdateFailure -}}
+	        err = resource{{ $.ResourceName -}}PostUpdateFailure(d, meta, err)
+	        if err != nil {
+{{ end -}}
 	        return err
 {{-                         end}}
+{{- if and $.CustomCode.PostUpdateFailure (not $.GetAsync.SuppressError) }}
+	        }
+{{- end }}
         }
 {{-                     end}}
 {{-                 end}}
@@ -1333,12 +1452,12 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
     transport_tpg.MutexStore.Lock(lockName)
     defer transport_tpg.MutexStore.Unlock(lockName)
     {{- end }}
-    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.DeleteUri}}")
+    url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.DeleteUri}}")
     if err != nil {
         return err
     }
-{{- if $.ProductMetadata.Version.RepEnabled }}
-    if strings.Contains(url, "{{"{{"}}location{{"}}"}}") {
+{{- if $.ProductMetadata.Version.HasRegionalUrl }}
+    if strings.Contains(url, "{{"{{"}}{{ $.ProductMetadata.Version.RegionalUrlVariable }}{{"}}"}}") {
 		return fmt.Errorf("failed to qualify endpoint for a resource with a regionalized endpoint %s", url)
     }
 {{- end }}
@@ -1398,31 +1517,55 @@ func resource{{ $.ResourceName }}Delete(d *schema.ResourceData, meta interface{}
         {{- if $.ErrorAbortPredicates }}
         ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{{"{"}}{{- join $.ErrorAbortPredicates "," -}}{{"}"}},
         {{- end }}
+        {{- if $.ApiVersion }}
+        ApiVersion: {{ $.ResourceName }}ApiVersion,
+        {{- end}}
     })
     if err != nil {
+{{- if $.CustomCode.PostDeleteRequestFailure -}}
+        err = resource{{ $.ResourceName -}}PostDeleteRequestFailure(d, meta, err)
+        if err != nil {
+{{- end}}
         return transport_tpg.HandleNotFoundError(err, d, "{{ $.Name }}")
+{{- if $.CustomCode.PostDeleteRequestFailure }}
+        }
+{{- end }}
     }
     {{ if and $.GetAsync ($.GetAsync.Allow "Delete") -}}
         {{ if $.GetAsync.IsA "PollAsync" }}
-    err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName }}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncAbsence }}, "Deleting {{ $.Name }}", d.Timeout(schema.TimeoutCreate), {{ $.Async.TargetOccurrences }})
+    err = transport_tpg.PollingWaitTime(resource{{ $.ResourceName }}PollRead(d, meta), {{ $.GetAsync.CheckResponseFuncAbsence }}, "Deleting {{ $.Name }}", d.Timeout(schema.TimeoutCreate), {{ $.Async.TargetOccurrences }}, config.SleepUnit)
     if err != nil {
             {{- if $.Async.SuppressError }}
         log.Printf("[ERROR] Unable to confirm eventually consistent {{ $.Name }} %q finished updating: %q", d.Id(), err)
             {{- else }}
+{{- if $.CustomCode.PostDeleteFailure -}}
+        err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
+        if err != nil {
+{{- end}}
         return fmt.Errorf("Error waiting to delete {{ $.Name }}: %s", err)
             {{- end }}
+{{- if and $.CustomCode.PostDeleteFailure (not $.Async.SuppressError) }}
+        }
+{{- end }}
     }
         {{- else }}
-{{- if $.ProductMetadata.Version.RepEnabled }}
+{{- if $.ProductMetadata.Version.HasRegionalUrl }}
     // Derive location for use in REP endpoints
-    location := tpgresource.LocationFromId(d.Id())
+    endpointLocation := tpgresource.LocationFromId(d.Id())
 {{- end}}
     err = {{ $.ClientNamePascal }}OperationWaitTime(
-        config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.RepEnabled }} location,{{ end -}} "Deleting {{ $.Name -}}", userAgent,
+        config, res, {{if or $.HasProject $.GetAsync.IncludeProject -}} {{if $.LegacyLongFormProject -}}tpgresource.GetResourceNameFromSelfLink(project){{ else }}project{{ end }}, {{ end -}}{{if $.ProductMetadata.Version.HasRegionalUrl }} endpointLocation,{{ end -}} "Deleting {{ $.Name -}}", userAgent,
         d.Timeout(schema.TimeoutDelete))
 
     if err != nil {
+{{- if $.CustomCode.PostDeleteFailure -}}
+        err = resource{{ $.ResourceName -}}PostDeleteFailure(d, meta, err)
+        if err != nil {
+{{- end}}
         return err
+{{- if $.CustomCode.PostDeleteFailure }}
+        }
+{{- end }}
     }
     {{- end }}
 {{- end }}
@@ -1460,7 +1603,7 @@ func resource{{ $.ResourceName }}Import(d *schema.ResourceData, meta interface{}
 
     // Explicitly set virtual fields to default values on import
             {{- range $vf := $.VirtualFields }}
-                {{- if not (eq $vf.DefaultValue nil) }}
+                {{- if and (not $vf.Exclude) (not (eq $vf.DefaultValue nil)) }}
     if err := d.Set("{{ $vf.Name }}", {{ $vf.GoLiteral $vf.DefaultValue }}); err != nil {
         return nil, fmt.Errorf("Error setting {{ $vf.Name }}: %s", err)
     }
@@ -1504,8 +1647,39 @@ func resource{{ $.ResourceName -}}Decoder(d *schema.ResourceData, meta interface
 }
 {{- end }}
 {{- if $.CustomCode.PostCreateFailure }}
-func resource{{ $.ResourceName -}}PostCreateFailure(d *schema.ResourceData, meta interface{}) {
-    {{- customTemplate $ $.CustomCode.PostCreateFailure false -}}
+func resource{{ $.ResourceName -}}PostCreateFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_create_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostCreateFailure false -}}
+}
+{{- end }}
+{{- if $.CustomCode.PostUpdateFailure }}
+func resource{{ $.ResourceName -}}PostUpdateFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_update_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostUpdateFailure false -}}
+}
+{{- end }}
+{{- if $.CustomCode.PostDeleteFailure }}
+func resource{{ $.ResourceName -}}PostDeleteFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_delete_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostDeleteFailure false -}}
+}
+{{- end }}
+{{- if $.CustomCode.PostCreateRequestFailure }}
+func resource{{ $.ResourceName -}}PostCreateRequestFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_create_request_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostCreateRequestFailure false -}}
+}
+{{- end }}
+{{- if $.CustomCode.PostUpdateRequestFailure }}
+func resource{{ $.ResourceName -}}PostUpdateRequestFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_update_request_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostUpdateRequestFailure false -}}
+}
+{{- end }}
+{{- if $.CustomCode.PostDeleteRequestFailure }}
+func resource{{ $.ResourceName -}}PostDeleteRequestFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_delete_request_failure hook: %v", err)
+    {{ customTemplate $ $.CustomCode.PostDeleteRequestFailure false -}}
 }
 {{- end }}
 {{- if and $.SchemaVersion $.StateUpgraders }}
@@ -1514,7 +1688,7 @@ func resource{{ $.ResourceName -}}PostCreateFailure(d *schema.ResourceData, meta
 {{- end }}
 
 {{- if and (and $.IdentitySchemaVersion $.IdentityUpgraders) (not $.ExcludeRead) }}
-    {{ $.CustomTemplate $.IdentityUpgraderFile false -}}
+    {{ customTemplate $ $.IdentityUpgraderFile false -}}
 {{- end }}
 
 {{- if and $.HasPostCreateComputedFields (or (or (not $.GetAsync) (not ($.GetAsync.Allow "Create"))) (and $.GetAsync (and ($.GetAsync.IsA "PollAsync") ($.GetAsync.Allow "Create"))))}}
@@ -1556,13 +1730,13 @@ func resource{{ $.ResourceName -}}PostCreateSetComputedFields(d *schema.Resource
     {{-       $renderedIdFromName = "true" }}
     {{-     end }}
     {{-     if $prop.Output }}
-    if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper"  -}}(res["{{ $prop.ApiName -}}"], d, config)); err != nil {
+    if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(res["{{ $prop.ApiName -}}"], d, config)); err != nil {
         return fmt.Errorf(`Error setting computed identity field "{{ underscore $prop.Name }}": %s`, err)
     }
     {{-     else if $prop.DefaultFromApi }}
     // {{ underscore $prop.Name }} is set by API when unset
     if tpgresource.IsEmptyValue(reflect.ValueOf(d.Get("{{ underscore $prop.Name }}"))) {
-        if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper"  -}}(res["{{ $prop.ApiName -}}"], d, config)); err != nil {
+        if err := d.Set("{{ underscore $prop.Name -}}", flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(res["{{ $prop.ApiName -}}"], d, config)); err != nil {
             return fmt.Errorf(`Error setting computed identity field "{{ underscore $prop.Name }}": %s`, err)
         }
     }
@@ -1582,7 +1756,7 @@ var err error
 {{if $prop.FlattenObject -}}
 // Terraform must set the top level schema field, but since this object contains collapsed properties
 // it's difficult to know what the top level should be. Instead we just loop over the map returned from flatten.
-if flattenedProp := flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper"  -}}(res["{{ $prop.ApiName -}}"], d, config); flattenedProp != nil {
+if flattenedProp := flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(res["{{ $prop.ApiName -}}"], d, config); flattenedProp != nil {
     if gerr, ok := flattenedProp.(*googleapi.Error); ok {
         return fmt.Errorf("Error reading {{ $.Name -}}: %s", gerr)
     }
@@ -1596,14 +1770,16 @@ if flattenedProp := flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName
     }
 }
 {{- else -}}
-    if err = d.Set("{{ underscore $prop.Name -}}", flatten{{ if $.NestedQuery -}}Nested{{end}}{{ $.ResourceName -}}{{ camelize $prop.Name "upper" -}}(res["{{ $prop.ApiName -}}"], d, config)); err != nil {
+    if err = d.Set("{{ underscore $prop.Name -}}", flatten{{ $prop.GetPrefix }}{{ $prop.TitlelizeProperty }}(res["{{ $prop.ApiName -}}"], d, config)); err != nil {
         return fmt.Errorf("Error reading {{ $.Name -}}: %s", err)
     }
 {{- end}}
 {{- end}}
 {{if $.HasSelfLink -}}
-    if err = d.Set("self_link", tpgresource.ConvertSelfLinkToV1(res["selfLink"].(string))); err != nil {
-        return fmt.Errorf("Error reading {{ $.Name -}}: %s", err)
+    if selfLink, ok := res["selfLink"].(string); ok && selfLink != "" {
+        if err = d.Set("self_link", tpgresource.ConvertSelfLinkToV1(selfLink)); err != nil {
+            return fmt.Errorf("Error reading {{ $.Name -}}: %s", err)
+        }
     }
 {{- end }}
     return nil

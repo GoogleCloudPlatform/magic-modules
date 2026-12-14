@@ -24,7 +24,10 @@ func TestAccDataSourceRegionNetworkEndpointGroup_basic(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDataSourceRegionNetworkEndpointGroup_basic(context),
-				Check:  acctest.CheckDataSourceStateMatchesResourceStateWithIgnores("data.google_compute_region_network_endpoint_group.cloudrun_neg", "google_compute_region_network_endpoint_group.cloudrun_neg", []string{"name", "region"}),
+				Check: resource.ComposeTestCheckFunc(
+					acctest.CheckDataSourceStateMatchesResourceStateWithIgnores("data.google_compute_region_network_endpoint_group.cloudrun_neg", "google_compute_region_network_endpoint_group.cloudrun_neg", []string{"name", "region"}),
+					resource.TestCheckResourceAttrSet("data.google_compute_region_network_endpoint_group.cloudrun_neg", "generated_id"),
+				),
 			},
 		},
 	})
@@ -33,7 +36,7 @@ func TestAccDataSourceRegionNetworkEndpointGroup_basic(t *testing.T) {
 func testAccDataSourceRegionNetworkEndpointGroup_basic(context map[string]interface{}) string {
 	return acctest.Nprintf(`
   resource "google_compute_region_network_endpoint_group" "cloudrun_neg" {
-    name                  = "cloud-run-rneg-%{random_suffix}"
+    name                  = "tf-test-cloud-run-rneg-%{random_suffix}"
     network_endpoint_type = "SERVERLESS"
     region                = "%{region}"
     project     = "%{project}"

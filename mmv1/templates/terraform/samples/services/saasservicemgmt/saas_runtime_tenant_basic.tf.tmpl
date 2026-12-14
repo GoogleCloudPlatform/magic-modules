@@ -1,0 +1,15 @@
+resource "google_saas_runtime_saas" "example_saas" {
+  saas_id  = "{{index $.ResourceIdVars "saas_name"}}"
+  location = "global"
+
+  locations {
+    name = "us-central1"
+  }
+}
+
+resource "google_saas_runtime_tenant" "{{$.PrimaryResourceId}}" {
+  location = "global"
+  tenant_id = "{{index $.ResourceIdVars "tenant_name"}}"
+  saas = google_saas_runtime_saas.example_saas.id
+  consumer_resource = "//compute.googleapis.com/projects/example-project/zones/us-central1-a/instances/example-instance"
+}

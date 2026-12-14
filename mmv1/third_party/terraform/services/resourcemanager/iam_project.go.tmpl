@@ -3,7 +3,6 @@ package resourcemanager
 import (
 	"fmt"
 
-	"github.com/hashicorp/errwrap"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	{{- if ne $.Compiler "terraformgoogleconversion-codegen"}}
 	"github.com/hashicorp/terraform-provider-google/google/registry"
@@ -13,6 +12,8 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 	"google.golang.org/api/cloudresourcemanager/v1"
+
+	"github.com/hashicorp/terraform-plugin-framework/list"
 )
 
 var IamProjectSchema = map[string]*schema.Schema{
@@ -58,6 +59,54 @@ func ProjectIamParentResourceIdentityParser(d *schema.ResourceData, identity *sc
 	return s, nil
 }
 
+func ProjectIamMemberResource() *schema.Resource {
+	return tpgiamresource.ResourceIamMember(
+		IamProjectSchema,
+		NewProjectIamUpdater,
+		ProjectIdParseFunc,
+		tpgiamresource.IamWithBatching,
+		tpgiamresource.IamWithParentResourceIdentity(ProjectIamParentResourceIdentityParser),
+		)
+	}
+
+func ProjectIamBindingResource() *schema.Resource {
+	return tpgiamresource.ResourceIamBinding(
+		IamProjectSchema,
+		NewProjectIamUpdater,
+		ProjectIdParseFunc,
+		tpgiamresource.IamWithBatching,
+		tpgiamresource.IamWithParentResourceIdentity(ProjectIamParentResourceIdentityParser),
+	)
+}
+
+// NewProjectIamBindingListResource returns the list implementation for google_project_iam_binding.
+func NewProjectIamBindingListResource() list.ListResource {
+	return tpgiamresource.NewIamBindingListResource(
+		"google_project_iam_binding",
+		ProjectIamBindingResource(),
+		NewProjectIamUpdater,
+		tpgiamresource.IamListCallConfig{
+			ParentResourceField: "project",
+			EnableRoleFilter:   true,
+			EnableMemberFilter: true,
+		},
+	)
+}
+
+// NewProjectIamMemberListResource returns the list implementation for google_project_iam_member.
+func NewProjectIamMemberListResource() list.ListResource {
+	return tpgiamresource.NewIamMemberListResource(
+		"google_project_iam_member",
+		ProjectIamMemberResource(),
+		NewProjectIamUpdater,
+		tpgiamresource.IamMemberListCallConfig{
+			ParentResourceField: "project",
+			EnableRoleFilter:   true,
+  			EnableMemberFilter: true,
+		},
+	)
+}
+
 func (u *ProjectIamUpdater) GetResourceIamPolicy() (*cloudresourcemanager.Policy, error) {
 	projectId := tpgresource.GetResourceNameFromSelfLink(u.resourceId)
 
@@ -74,7 +123,7 @@ func (u *ProjectIamUpdater) GetResourceIamPolicy() (*cloudresourcemanager.Policy
 		}).Do()
 
 	if err != nil {
-		return nil, errwrap.Wrapf(fmt.Sprintf("Error retrieving IAM policy for %s: {{"{{"}}err{{"}}"}}", u.DescribeResource()), err)
+		return nil, fmt.Errorf("Error retrieving IAM policy for %s: %w", u.DescribeResource(), err)
 	}
 
 	return p, nil
@@ -95,7 +144,7 @@ func (u *ProjectIamUpdater) SetResourceIamPolicy(policy *cloudresourcemanager.Po
 		}).Do()
 
 	if err != nil {
-		return errwrap.Wrapf(fmt.Sprintf("Error setting IAM policy for %s: {{"{{"}}err{{"}}"}}", u.DescribeResource()), err)
+		return fmt.Errorf("Error setting IAM policy for %s: %w", u.DescribeResource(), err)
 	}
 
 	return nil
@@ -121,6 +170,8 @@ func CompareProjectName(_, old, new string, _ *schema.ResourceData) bool {
 func getProjectIamPolicyMutexKey(pid string) string {
 	return fmt.Sprintf("iam-project-%s", pid)
 }
+
+
 {{- if ne $.Compiler "terraformgoogleconversion-codegen"}}
 
 func init() {
@@ -134,13 +185,23 @@ func init() {
 		Name:        "google_project_iam_member",
 		ProductName: "resourcemanager",
 		Type:        registry.SchemaTypeIAMResource,
-		Schema:      tpgiamresource.ResourceIamMember(IamProjectSchema, NewProjectIamUpdater, ProjectIdParseFunc, tpgiamresource.IamWithBatching, tpgiamresource.IamWithParentResourceIdentity(ProjectIamParentResourceIdentityParser)),
+		Schema:      ProjectIamMemberResource(),
+	}.Register()
+	registry.FrameworkListResource{
+		Name:        "google_project_iam_member",
+		ProductName: "resourcemanager",
+		Func: 		 NewProjectIamMemberListResource,
 	}.Register()
 	registry.Schema{
 		Name:        "google_project_iam_binding",
 		ProductName: "resourcemanager",
 		Type:        registry.SchemaTypeIAMResource,
-		Schema:      tpgiamresource.ResourceIamBinding(IamProjectSchema, NewProjectIamUpdater, ProjectIdParseFunc, tpgiamresource.IamWithBatching, tpgiamresource.IamWithParentResourceIdentity(ProjectIamParentResourceIdentityParser)),
+		Schema:      ProjectIamBindingResource(),
+	}.Register()
+	registry.FrameworkListResource{
+		Name:        "google_project_iam_binding",
+		ProductName: "resourcemanager",
+		Func: 		 NewProjectIamBindingListResource,
 	}.Register()
 	registry.Schema{
 		Name:        "google_project_iam_policy",

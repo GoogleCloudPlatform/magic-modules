@@ -30,6 +30,7 @@ references:
 docs:
 base_url: 'projects/{{project}}/global/httpsHealthChecks'
 has_self_link: true
+generate_list_resource: true
 timeouts:
   insert_minutes: 20
   update_minutes: 20
@@ -42,13 +43,17 @@ async:
   result:
     resource_inside_response: false
 collection_url_key: 'items'
+api_version:
+  ga: '2026-11-01'
 custom_code:
 include_in_tgc_next: true
-examples:
+samples:
   - name: 'https_health_check_basic'
     primary_resource_id: 'default'
-    vars:
-      https_health_check_name: 'authentication-health-check'
+    steps:
+      - name: 'https_health_check_basic'
+        resource_id_vars:
+          https_health_check_name: 'authentication-health-check'
 parameters:
 properties:
   - name: 'checkIntervalSec'

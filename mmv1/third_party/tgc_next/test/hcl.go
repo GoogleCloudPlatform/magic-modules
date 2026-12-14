@@ -3,6 +3,7 @@ package test
 import (
 	"fmt"
 	"log"
+	"reflect"
 	"sort"
 	"strings"
 
@@ -121,6 +122,48 @@ func flatten(data any, prefix string, result map[string]any) {
 	}
 }
 
+func getIdentifierSortKey(flattened map[string]any) string {
+	var idKeys []string
+	for k, val := range flattened {
+		if isZeroSortValue(val) {
+			continue
+		}
+		parts := strings.Split(k, ".")
+		lastPart := parts[len(parts)-1]
+
+		if lastPart == "name" || strings.HasSuffix(lastPart, "_name") ||
+			lastPart == "id" || strings.HasSuffix(lastPart, "_id") ||
+			lastPart == "key" || strings.HasSuffix(lastPart, "_key") {
+			idKeys = append(idKeys, k)
+		}
+	}
+
+	if len(idKeys) == 0 {
+		return ""
+	}
+
+	sort.Strings(idKeys)
+	var vals []string
+	for _, k := range idKeys {
+		vals = append(vals, fmt.Sprintf("%v", flattened[k]))
+	}
+	return strings.Join(vals, ";")
+}
+
+func isZeroSortValue(val any) bool {
+	if val == nil {
+		return true
+	}
+	rVal := reflect.ValueOf(val)
+	if !rVal.IsValid() || rVal.IsZero() {
+		return true
+	}
+	if rVal.Kind() == reflect.Map && rVal.Len() == 0 {
+		return true
+	}
+	return false
+}
+
 func flattenSlice(prefix string, v []any, result map[string]any) {
 	if len(v) == 0 && prefix != "" {
 		result[prefix] = struct{}{}
@@ -128,26 +171,45 @@ func flattenSlice(prefix string, v []any, result map[string]any) {
 	}
 
 	type sortableElement struct {
-		flatKeys  string
-		flattened map[string]any
+		sortKey         string
+		nonZeroFlatKeys string
+		flatKeys        string
+		flattened       map[string]any
 	}
 
 	sortable := make([]sortableElement, len(v))
 	for i, value := range v {
 		flattened := make(map[string]any)
 		flatten(value, "", flattened)
+
+		sortKey := getIdentifierSortKey(flattened)
+
 		keyVals := make([]string, 0, len(flattened))
+		nonZeroKeyVals := make([]string, 0, len(flattened))
 		for k, val := range flattened {
-			keyVals = append(keyVals, fmt.Sprintf("%s=%v", k, val))
+			entry := fmt.Sprintf("%s=%v", k, val)
+			keyVals = append(keyVals, entry)
+			if !isZeroSortValue(val) {
+				nonZeroKeyVals = append(nonZeroKeyVals, entry)
+			}
 		}
 		sort.Strings(keyVals)
+		sort.Strings(nonZeroKeyVals)
 		sortable[i] = sortableElement{
-			flatKeys:  strings.Join(keyVals, ";"),
-			flattened: flattened,
+			sortKey:         sortKey,
+			nonZeroFlatKeys: strings.Join(nonZeroKeyVals, ";"),
+			flatKeys:        strings.Join(keyVals, ";"),
+			flattened:       flattened,
 		}
 	}
 
 	sort.Slice(sortable, func(i, j int) bool {
+		if sortable[i].sortKey != sortable[j].sortKey {
+			return sortable[i].sortKey < sortable[j].sortKey
+		}
+		if sortable[i].nonZeroFlatKeys != sortable[j].nonZeroFlatKeys {
+			return sortable[i].nonZeroFlatKeys < sortable[j].nonZeroFlatKeys
+		}
 		return sortable[i].flatKeys < sortable[j].flatKeys
 	})
 

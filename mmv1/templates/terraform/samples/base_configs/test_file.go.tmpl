@@ -28,6 +28,7 @@ package {{ $.Res.PackageName }}_test
 import (
 	"fmt"
 	"log"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,8 +43,8 @@ import (
 	"{{ $.ImportPath }}/acctest"
 	"{{ $.ImportPath  }}/envvar"
 	"{{ $.ImportPath  }}/services/{{ lower $.Res.ProductMetadata.Name }}"
-{{- range $service, $alias := $.Res.TestServiceDependencies }}
-	{{ $alias }} "{{ $.ImportPath  }}/services/{{ $service }}"
+{{- range $pkg, $alias := $.Res.TestDependencies }}
+	{{ $alias }} "{{ $.ImportPath  }}/{{ $pkg }}"
 {{- end }}
 	"{{ $.ImportPath  }}/tpgresource"
 	transport_tpg "{{ $.ImportPath  }}/transport"
@@ -59,6 +60,7 @@ import (
 var (
 	_ = fmt.Sprintf
 	_ = log.Print
+	_ = regexp.MatchString
 	_ = strconv.Atoi
 	_ = strings.Trim
 	_ = time.Now
@@ -72,7 +74,7 @@ var (
 )
 
 {{ range $s := $.Res.TestSamples }}
-func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *testing.T) {
+func {{ if $s.SequentialTestGroup }}{{ $s.SequentialTestFuncName $.Res.ProductMetadata.Name $.Res.Name }}{{ else }}TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}{{ end }}(t *testing.T) {
 	{{- if $s.SkipTest }}
 	t.Skip("{{$s.SkipTest}}")
 	{{- end }}
@@ -84,7 +86,9 @@ func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *tes
 	{{- if $s.SkipVcr }}
 	acctest.SkipIfVcr(t)
 	{{- end }}
+	{{- if not $s.SequentialTestGroup }}
 	t.Parallel()
+	{{- end }}
 
 	{{- if $s.BootstrapIam }}
 	resourcemanager.BootstrapIamMembers(t, []resourcemanager.IamMember{
@@ -96,7 +100,8 @@ func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *tes
 	{{- end}}
 	})
 	{{- end }}
-
+{{- if or (not $s.SequentialTestGroup) $s.SkipTest $s.SkipFunc $s.SkipVcr $s.BootstrapIam }}
+{{ end }}
 	randomSuffix := acctest.RandString(t, 10)
 
 	{{- range $i, $st := $s.TestSteps }}
@@ -113,6 +118,10 @@ func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *tes
 		{{- end }}
 		"random_suffix": randomSuffix,
 	}
+	{{- end }}
+	{{- if $.Res.ApiVersionTestEnabled }}
+
+	acctest.AssertRequestApiVersion(t, "{{ $.Res.BaseUrl }}", {{ lower $.Res.ProductMetadata.Name }}.{{ $.Res.ResourceName }}ApiVersion)
 	{{- end }}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -157,8 +166,8 @@ func TestAcc{{ $s.TestSampleSlug $.Res.ProductMetadata.Name $.Res.Name }}(t *tes
 			},
 			{{- if not $.Res.ExcludeIdentityGeneration }}
 			{
-				ResourceName:       "{{ $.Res.TerraformName }}.{{ $s.PrimaryResourceId }}",
-				RefreshState:       true,
+				ResourceName:       "{{ $s.ResourceType $.Res.TerraformName }}.{{ $s.PrimaryResourceId }}",
+				ImportState:        true,
 				ExpectNonEmptyPlan: true,
 				ImportStateKind:    resource.ImportBlockWithResourceIdentity,
 			},
@@ -196,12 +205,12 @@ func testAccCheck{{ $.Res.ResourceName }}DestroyProducer(t *testing.T) func(s *t
 	{{- else }}
 
 		config := acctest.GoogleProviderConfig(t)
-		url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl({{ lower $.Res.ProductMetadata.Name }}.Product, config)+"{{$.Res.SelfLinkUri}}")
+		url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.{{ if $.Res.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}({{ lower $.Res.ProductMetadata.Name }}.Product, config)+"{{$.Res.SelfLinkUri}}")
 		if err != nil {
 			return err
 		}
-{{- if $.Res.ProductMetadata.Version.RepEnabled }}
-		if strings.Contains(url, "{{"{{"}}location{{"}}"}}") {
+{{- if $.Res.ProductMetadata.Version.HasRegionalUrl }}
+		if strings.Contains(url, "{{"{{"}}{{ $.Res.ProductMetadata.Version.RegionalUrlVariable }}{{"}}"}}") {
 			return fmt.Errorf("failed to qualify endpoint for a resource with a regionalized endpoint %s", url)
 		}
 {{- end }}
@@ -219,10 +228,13 @@ func testAccCheck{{ $.Res.ResourceName }}DestroyProducer(t *testing.T) func(s *t
 			RawURL: url,
 			UserAgent: config.UserAgent,
 		{{- if $.Res.ErrorRetryPredicates }}
-			ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{- join $.Res.ErrorRetryPredicates "," -}} },
+			ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{- range $i, $p := $.Res.ErrorRetryPredicates }}{{ if $i }},{{ end }}{{ if not (contains $p ".") }}{{ lower $.Res.ProductMetadata.Name }}.{{ end }}{{ $p }}{{ end -}} },
 		{{- end }}
 		{{- if $.Res.ErrorAbortPredicates }}
-			ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{- join $.Res.ErrorAbortPredicates "," -}} },
+			ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{- range $i, $p := $.Res.ErrorAbortPredicates }}{{ if $i }},{{ end }}{{ if not (contains $p ".") }}{{ lower $.Res.ProductMetadata.Name }}.{{ end }}{{ $p }}{{ end -}} },
+		{{- end }}
+		{{- if $.Res.ApiVersion }}
+			ApiVersion: {{ lower $.Res.ProductMetadata.Name }}.{{ $.Res.ResourceName }}ApiVersion,
 		{{- end }}
 		})
 		if err == nil {

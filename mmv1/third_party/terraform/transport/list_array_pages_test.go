@@ -1,0 +1,98 @@
+package transport
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+)
+
+func TestListItemAsMap(t *testing.T) {
+	t.Parallel()
+
+	got, err := listItemAsMap(map[string]interface{}{"name": "ts1", "port": 443})
+	if err != nil {
+		t.Fatalf("map item: %v", err)
+	}
+	if got["name"] != "ts1" {
+		t.Fatalf("map item name = %v", got["name"])
+	}
+
+	got, err = listItemAsMap("kvm1")
+	if err != nil {
+		t.Fatalf("string item: %v", err)
+	}
+	want := map[string]interface{}{"name": "kvm1"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("string item = %#v, want %#v", got, want)
+	}
+
+	if _, err := listItemAsMap(1); err == nil {
+		t.Fatal("expected error for int item")
+	}
+}
+
+func TestListPagesApiVersionHeader(t *testing.T) {
+	t.Parallel()
+
+	var gotHeader string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotHeader = r.Header.Get("X-Goog-Api-Version")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"items":[]}`))
+	}))
+	defer srv.Close()
+
+	res := &schema.Resource{Schema: map[string]*schema.Schema{}}
+	cfg := &Config{Client: srv.Client()}
+
+	err := ListPages(ListPagesOptions{
+		Config:     cfg,
+		TempData:   res.Data(nil),
+		Resource:   res,
+		ListURL:    srv.URL,
+		ApiVersion: "2026-11-01",
+		ItemName:   "items",
+		Flattener:  func(map[string]interface{}, *schema.ResourceData, *Config) error { return nil },
+		Callback:   func(*schema.ResourceData) error { return nil },
+	})
+	if err != nil {
+		t.Fatalf("ListPages returned error: %v", err)
+	}
+	if gotHeader != "2026-11-01" {
+		t.Errorf("ListPages X-Goog-Api-Version = %q, want %q", gotHeader, "2026-11-01")
+	}
+}
+
+func TestListArrayPagesApiVersionHeader(t *testing.T) {
+	t.Parallel()
+
+	var gotHeader string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotHeader = r.Header.Get("X-Goog-Api-Version")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	defer srv.Close()
+
+	res := &schema.Resource{Schema: map[string]*schema.Schema{}}
+	cfg := &Config{Client: srv.Client()}
+
+	err := ListArrayPages(ListArrayPagesOptions{
+		Config:     cfg,
+		TempData:   res.Data(nil),
+		Resource:   res,
+		ListURL:    srv.URL,
+		ApiVersion: "2026-11-01",
+		Flattener:  func(map[string]interface{}, *schema.ResourceData, *Config) error { return nil },
+		Callback:   func(*schema.ResourceData) error { return nil },
+	})
+	if err != nil {
+		t.Fatalf("ListArrayPages returned error: %v", err)
+	}
+	if gotHeader != "2026-11-01" {
+		t.Errorf("ListArrayPages X-Goog-Api-Version = %q, want %q", gotHeader, "2026-11-01")
+	}
+}

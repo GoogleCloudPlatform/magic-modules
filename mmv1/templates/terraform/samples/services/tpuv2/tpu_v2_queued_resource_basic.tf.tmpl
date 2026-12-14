@@ -1,0 +1,17 @@
+resource "google_tpu_v2_queued_resource" "{{$.PrimaryResourceId}}" {
+  name    = "{{index $.ResourceIdVars "qr_name"}}"
+  zone    = "us-central1-a"
+  project = "{{index $.TestEnvVars "project"}}"
+
+  tpu {
+    node_spec {
+      parent  = "projects/{{index $.TestEnvVars "project"}}/locations/us-central1-a"
+      node_id = "{{index $.ResourceIdVars "tpu_name"}}"
+      node {
+        runtime_version  = "v5e-ubuntu-2204"
+        accelerator_type = "v5litepod-4"
+        description      = "Text description of the TPU."
+      }
+    }
+  }
+}

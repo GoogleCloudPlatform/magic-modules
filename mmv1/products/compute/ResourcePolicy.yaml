@@ -35,72 +35,103 @@ async:
   operation:
     base_url: '{{op_id}}'
 include_in_tgc_next: true
-tgc_tests:
-  - name: 'TestAccComputeResourcePolicy_withTopologyMode'
-    skip: 'The test should not in GA provider'
 custom_code:
   constants: templates/terraform/constants/compute_resource_policy.go.tmpl
-examples:
+samples:
   - name: resource_policy_basic
     primary_resource_id: foo
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_basic
+        resource_id_vars:
+          name: gce-policy
+        vars:
+          start_time: "04:00"
   - name: resource_policy_hourly_format
     primary_resource_id: foo
-    exclude_docs: true
-    vars:
-      name: gce-policy
+    exclude_basic_doc: true
+    steps:
+      - name: resource_policy_hourly_format
+        config_path: templates/terraform/samples/services/compute/resource_policy_basic.tf.tmpl
+        resource_id_vars:
+          name: gce-policy
+        vars:
+          start_time: "4:00"
   - name: resource_policy_full
     primary_resource_id: bar
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_full
+        resource_id_vars:
+          name: gce-policy
   - name: resource_policy_placement_policy
     primary_resource_id: baz
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_placement_policy
+        resource_id_vars:
+          name: gce-policy
   - name: resource_policy_placement_policy_max_distance
     primary_resource_id: baz
     min_version: beta
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_placement_policy_max_distance
+        min_version: beta
+        resource_id_vars:
+          name: gce-policy
   - name: resource_policy_instance_schedule_policy
     primary_resource_id: hourly
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_instance_schedule_policy
+        resource_id_vars:
+          name: gce-policy
   - name: resource_policy_snapshot_schedule_chain_name
     primary_resource_id: hourly
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_snapshot_schedule_chain_name
+        resource_id_vars:
+          name: gce-policy
   - name: resource_policy_consistency_group
     primary_resource_id: cgroup
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_consistency_group
+        resource_id_vars:
+          name: gce-policy
   - name: resource_policy_workload_policy
     primary_resource_id: bar
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_workload_policy
+        resource_id_vars:
+          name: gce-policy
   - name: resource_policy_workload_policy_accelerator_topology
     primary_resource_id: bar
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_workload_policy_accelerator_topology
+        resource_id_vars:
+          name: gce-policy
   - name: resource_policy_workload_policy_accelerator_topology_mode
     primary_resource_id: bar
-    min_version: beta
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_workload_policy_accelerator_topology_mode
+        resource_id_vars:
+          name: gce-policy
   - name: resource_policy_workload_policy_max_topology_distance
     primary_resource_id: bar
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_workload_policy_max_topology_distance
+        resource_id_vars:
+          name: gce-policy
   - name: resource_policy_placement_policy_gpu_topology
     primary_resource_id: baz
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_placement_policy_gpu_topology
+        resource_id_vars:
+          name: gce-policy
   - name: resource_policy_placement_policy_tpu_topology
     primary_resource_id: baz
     min_version: beta
-    vars:
-      name: gce-policy
+    steps:
+      - name: resource_policy_placement_policy_tpu_topology
+        min_version: beta
+        resource_id_vars:
+          name: gce-policy
 parameters:
   - name: region
     type: ResourceRef
@@ -399,6 +430,7 @@ properties:
     custom_flatten: templates/terraform/custom_flatten/disk_consistency_group_policy.tmpl
     properties:
       - name: enabled
+        api_name: '.'
         type: Boolean
         required: true
         description: |
@@ -450,7 +482,6 @@ properties:
 
           If not specified, the default is AUTO_CONNECT.
           This field can be set only when the workload policy type is HIGH_THROUGHPUT and cannot be set if max topology distance is set.
-        min_version: beta
         enum_values:
           - AUTO_CONNECT
           - PROVISION_ONLY

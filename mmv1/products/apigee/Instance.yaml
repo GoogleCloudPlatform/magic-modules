@@ -48,77 +48,124 @@ error_retry_predicates:
   - 'transport_tpg.IsApigeeRetryableError'
 exclude_sweeper: true
 include_in_tgc_next: true
-examples:
+samples:
   - name: 'apigee_instance_basic'
-    vars:
-      instance_name: 'my-instance-name'
     exclude_test: true
+    steps:
+      - name: 'apigee_instance_basic'
+        resource_id_vars:
+          instance_name: 'my-instance-name'
+        vars:
+          prefix_length: 16
+          peering_cidr_range: null
+          ip_range: null
   # This is a more verbose version of the above that creates all
   # the resources needed for the acceptance test.
   - name: 'apigee_instance_basic_test'
     primary_resource_id: 'apigee_instance'
-    test_env_vars:
-      org_id: 'ORG_ID'
-      billing_account: 'BILLING_ACCT'
-    exclude_docs: true
+    exclude_basic_doc: true
     # Resource creation race
     skip_vcr: true
     external_providers: ["time"]
+    steps:
+      - name: 'apigee_instance_basic_test'
+        test_env_vars:
+          org_id: 'ORG_ID'
+          billing_account: 'BILLING_ACCT'
+        vars:
+          prefix_length: 16
+          peering_cidr_range: null
+          ip_range: null
   - name: 'apigee_instance_cidr_range'
-    vars:
-      instance_name: 'my-instance-name'
     exclude_test: true
+    steps:
+      - name: 'apigee_instance_cidr_range'
+        config_path: 'templates/terraform/samples/services/apigee/apigee_instance_basic.tf.tmpl'
+        resource_id_vars:
+          instance_name: 'my-instance-name'
+        vars:
+          prefix_length: 22
+          peering_cidr_range: 'SLASH_22'
+          ip_range: null
   # This is a more verbose version of the above that creates all
   # the resources needed for the acceptance test.
   - name: 'apigee_instance_cidr_range_test'
     primary_resource_id: 'apigee_instance'
-    test_env_vars:
-      org_id: 'ORG_ID'
-      billing_account: 'BILLING_ACCT'
-    exclude_docs: true
+    exclude_basic_doc: true
     # Resource creation race
     skip_vcr: true
     external_providers: ["time"]
+    steps:
+      - name: 'apigee_instance_cidr_range_test'
+        config_path: 'templates/terraform/samples/services/apigee/apigee_instance_basic_test.tf.tmpl'
+        test_env_vars:
+          org_id: 'ORG_ID'
+          billing_account: 'BILLING_ACCT'
+        vars:
+          prefix_length: 22
+          peering_cidr_range: 'SLASH_22'
+          ip_range: null
   - name: 'apigee_instance_ip_range'
-    vars:
-      instance_name: 'my-instance-name'
     exclude_test: true
+    steps:
+      - name: 'apigee_instance_ip_range'
+        config_path: 'templates/terraform/samples/services/apigee/apigee_instance_basic.tf.tmpl'
+        resource_id_vars:
+          instance_name: 'my-instance-name'
+        vars:
+          prefix_length: 22
+          peering_cidr_range: null
+          ip_range: '10.87.8.0/22'
   # This is a more verbose version of the above that creates all
   # the resources needed for the acceptance test.
   - name: 'apigee_instance_ip_range_test'
     primary_resource_id: 'apigee_instance'
-    test_env_vars:
-      org_id: 'ORG_ID'
-      billing_account: 'BILLING_ACCT'
-    exclude_docs: true
+    exclude_basic_doc: true
     # Resource creation race
     skip_vcr: true
     external_providers: ["time"]
+    steps:
+      - name: 'apigee_instance_ip_range_test'
+        config_path: 'templates/terraform/samples/services/apigee/apigee_instance_basic_test.tf.tmpl'
+        test_env_vars:
+          org_id: 'ORG_ID'
+          billing_account: 'BILLING_ACCT'
+        vars:
+          prefix_length: 21
+          peering_cidr_range: null
+          ip_range: '${google_compute_global_address.apigee_range.address}/22'
   - name: 'apigee_instance_full'
-    vars:
-      instance_name: 'my-instance-name'
     exclude_test: true
+    steps:
+      - name: 'apigee_instance_full'
+        resource_id_vars:
+          instance_name: 'my-instance-name'
   # This is a more verbose version of the above that creates all
   # the resources needed for the acceptance test.
   - name: 'apigee_instance_full_test'
     primary_resource_id: 'apigee_instance'
     min_version: 'beta'
-    test_env_vars:
-      org_id: 'ORG_ID'
-      billing_account: 'BILLING_ACCT'
-    exclude_docs: true
+    exclude_basic_doc: true
     # Resource creation race
     skip_vcr: true
     external_providers: ["time"]
+    steps:
+      - name: 'apigee_instance_full_test'
+        min_version: 'beta'
+        test_env_vars:
+          org_id: 'ORG_ID'
+          billing_account: 'BILLING_ACCT'
   - name: 'apigee_instance_service_attachment_basic_test'
     primary_resource_id: 'apigee_instance'
-    test_env_vars:
-      org_id: 'ORG_ID'
-      billing_account: 'BILLING_ACCT'
-    exclude_docs: true
+    exclude_basic_doc: true
     # Resource creation race
     skip_vcr: true
     external_providers: ["time"]
+    steps:
+      - name: 'apigee_instance_service_attachment_basic_test'
+        test_env_vars:
+          org_id: 'ORG_ID'
+          billing_account: 'BILLING_ACCT'
 parameters:
   - name: 'orgId'
     type: String

@@ -29,30 +29,39 @@ import_format:
   - '{{name}}'
 custom_code:
   encoder: templates/terraform/encoders/os_config_patch_deployment.go.tmpl
-  decoder: templates/terraform/decoders/os_config_patch_deployment.go.tmpl
   custom_import: templates/terraform/custom_import/self_link_as_name.tmpl
-examples:
+samples:
   - name: os_config_patch_deployment_basic
     primary_resource_id: patch
-    vars:
-      patch_deployment_id: patch-deploy
+    steps:
+      - name: os_config_patch_deployment_basic
+        resource_id_vars:
+          patch_deployment_id: patch-deploy
   - name: os_config_patch_deployment_daily
     primary_resource_id: patch
-    vars:
-      patch_deployment_id: patch-deploy
+    steps:
+      - name: os_config_patch_deployment_daily
+        resource_id_vars:
+          patch_deployment_id: patch-deploy
   - name: os_config_patch_deployment_daily_midnight
     primary_resource_id: patch
-    vars:
-      patch_deployment_id: patch-deploy
+    steps:
+      - name: os_config_patch_deployment_daily_midnight
+        resource_id_vars:
+          patch_deployment_id: patch-deploy
   - name: os_config_patch_deployment_instance
     primary_resource_id: patch
-    vars:
-      instance_name: patch-deploy-inst
-      patch_deployment_id: patch-deploy
+    steps:
+      - name: os_config_patch_deployment_instance
+        resource_id_vars:
+          instance_name: patch-deploy-inst
+          patch_deployment_id: patch-deploy
   - name: os_config_patch_deployment_full
     primary_resource_id: patch
-    vars:
-      patch_deployment_id: patch-deploy
+    steps:
+      - name: os_config_patch_deployment_full
+        resource_id_vars:
+          patch_deployment_id: patch-deploy
 parameters:
   - name: patchDeploymentId
     type: String
@@ -250,6 +259,7 @@ properties:
         type: NestedObject
         description: |
           Yum update settings. Use this setting to override the default yum patch rules.
+        allow_empty_object: true
         at_least_one_of:
           - patch_config.0.reboot_config
           - patch_config.0.apt
@@ -318,8 +328,12 @@ properties:
           - patch_config.0.pre_step
           - patch_config.0.post_step
           - patch_config.0.skip_unpatchable_vms
+        send_empty_value: true
+        custom_expand: templates/terraform/custom_expand/os_config_patch_deployment_goo.go.tmpl
+        custom_flatten: templates/terraform/custom_flatten/os_config_patch_deployment_goo.go.tmpl
         properties:
           - name: enabled
+            api_name: '.'
             type: Boolean
             required: true
             description: |

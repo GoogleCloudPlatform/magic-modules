@@ -34,7 +34,7 @@ func TestAccNetworkServicesLbEdgeExtension_networkServicesLbEdgeExtensionBasicUp
 				Config: testAccNetworkServicesWasmPlugin_artifactRegistryRepositorySetup(context),
 				Check: resource.ComposeTestCheckFunc(
 					// Upload the compiled plugin code to Artifact Registry
-					testAccCheckNetworkServicesWasmPlugin_uploadCompiledCode(
+					acctest.TestAccCheckNetworkServicesWasmPlugin_uploadCompiledCode(
 						t,
 						"google_artifact_registry_repository.test_repository",
 						"my-wasm-plugin",
@@ -42,7 +42,7 @@ func TestAccNetworkServicesLbEdgeExtension_networkServicesLbEdgeExtensionBasicUp
 						"test-fixtures/compiled-package/plugin.wasm",
 						"plugin.wasm",
 					),
-					testAccCheckNetworkServicesWasmPlugin_uploadCompiledCode(
+					acctest.TestAccCheckNetworkServicesWasmPlugin_uploadCompiledCode(
 						t,
 						"google_artifact_registry_repository.test_repository",
 						"my-wasm-plugin-2",
@@ -146,6 +146,7 @@ resource "google_network_services_lb_edge_extension" "default" {
       fail_open = false
       supported_events = ["REQUEST_HEADERS"]
       forward_headers  = ["custom-header"]
+      forward_attributes = ["request.host", "request.path"]
     }
   }
 
@@ -275,6 +276,7 @@ resource "google_network_services_lb_edge_extension" "default" {
       fail_open = false
       supported_events = ["REQUEST_HEADERS"]
       forward_headers  = ["custom-header"]
+      forward_attributes = ["request.host", "request.path", "request.scheme"]
     }
   }
 
@@ -291,6 +293,7 @@ resource "google_network_services_lb_edge_extension" "default" {
       fail_open = true
       supported_events = ["REQUEST_HEADERS"]
       forward_headers  = ["testing-header"]
+      forward_attributes = ["request.host"]
     }
   }
 

@@ -68,7 +68,7 @@ as a primary authentication method. You can set up ADC with your user credential
 [`gcloud auth application-default login`](https://cloud.google.com/sdk/gcloud/reference/auth/application-default).
 
 <!-- 
-TODO: quota project is not currently read from ADC file b/360405077#comment8
+TODO: quota project is not currently read from ADC file
 
 Google Cloud reads the quota project for requests will be read automatically
 from the `core/project` value. You can override this project by specifying the
@@ -355,10 +355,19 @@ instead.
 
 ---
 
+* `deletion_policy` - (Optional) The default deletion policy for provider resources. Defaults to `"DELETE"`.
+  This can be set to `"DELETE"`, `"PREVENT"`, or `"ABANDON"`.
+  Any resource-level `deletion_policy` configured on a resource takes precedence over this provider-level setting.
+
+---
+
 
 * `{{service}}_custom_endpoint` - (Optional) The endpoint for a service's APIs,
 such as `compute_custom_endpoint`. Defaults to the production GCP endpoint for
-the service. This can be used to configure the Google provider to communicate
+the service. For services with resources that use interface-based versioning
+endpoints, a dedicated `{{service}}_versioned_custom_endpoint` field (such as
+`compute_versioned_custom_endpoint`) is also available and takes precedence over
+`{{service}}_custom_endpoint` for those resources. This can be used to configure the Google provider to communicate
 with GCP-like APIs such as [the Cloud Functions emulator](https://github.com/googlearchive/cloud-functions-emulator).
 Values are expected to include the version of the service, such as
 `https://www.googleapis.com/compute/v1/`:

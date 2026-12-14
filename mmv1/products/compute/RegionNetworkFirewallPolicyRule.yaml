@@ -51,76 +51,73 @@ custom_code:
   update_encoder: 'templates/terraform/update_encoder/compute_region_network_firewall_policy_rule.go.tmpl'
 custom_diff:
   - 'tpgresource.DefaultProviderRegion'
-examples:
+samples:
   - name: 'region_network_firewall_policy_rule'
     primary_resource_id: 'primary'
-    vars:
-      address_group: 'address-group'
-      fw_policy: 'fw-policy'
-      network: 'network'
-      tag_key: 'tag-key'
-      tag_value: 'tag-value'
-    test_vars_overrides:
-      # for backward compatible
-      network: '"network" + randomSuffix'
-    test_env_vars:
-      org_id: 'ORG_ID'
-      project_name: 'PROJECT_NAME'
-      region: 'REGION'
-      service_acct: 'SERVICE_ACCT'
+    steps:
+      - name: 'region_network_firewall_policy_rule'
+        resource_id_vars:
+          address_group: 'address-group'
+          fw_policy: 'fw-policy'
+          network: 'network'
+          tag_key: 'tag-key'
+          tag_value: 'tag-value'
+        test_env_vars:
+          org_id: 'ORG_ID'
+          project_name: 'PROJECT_NAME'
+          region: 'REGION'
+          service_acct: 'SERVICE_ACCT'
   - name: 'region_network_firewall_policy_rule_network_scope_egress'
     primary_resource_id: 'primary'
-    vars:
-      fw_policy: 'fw-policy'
-    test_env_vars:
-      org_id: 'ORG_ID'
-      project_name: 'PROJECT_NAME'
-      region: 'REGION'
     min_version: beta
+    steps:
+      - name: 'region_network_firewall_policy_rule_network_scope_egress'
+        resource_id_vars:
+          fw_policy: 'fw-policy'
+        test_env_vars:
+          project_name: 'PROJECT_NAME'
+          region: 'REGION'
+        min_version: beta
   - name: 'region_network_firewall_policy_rule_network_scope_ingress'
     primary_resource_id: 'primary'
-    vars:
-      fw_policy: 'fw-policy'
-      network: 'network'
-    test_vars_overrides:
-      # for backward compatible
-      network: '"network" + randomSuffix'
-    test_env_vars:
-      org_id: 'ORG_ID'
-      project_name: 'PROJECT_NAME'
-      region: 'REGION'
     min_version: beta
+    steps:
+      - name: 'region_network_firewall_policy_rule_network_scope_ingress'
+        resource_id_vars:
+          fw_policy: 'fw-policy'
+          network: 'network'
+        test_env_vars:
+          project_name: 'PROJECT_NAME'
+          region: 'REGION'
+        min_version: beta
   - name: 'region_network_firewall_policy_rule_network_context_egress'
     primary_resource_id: 'primary'
-    vars:
-      fw_policy: 'fw-policy'
-    test_env_vars:
-      org_id: 'ORG_ID'
-      project_name: 'PROJECT_NAME'
-      region: 'REGION'
+    steps:
+      - name: 'region_network_firewall_policy_rule_network_context_egress'
+        resource_id_vars:
+          fw_policy: 'fw-policy'
+        test_env_vars:
+          project_name: 'PROJECT_NAME'
+          region: 'REGION'
   - name: 'region_network_firewall_policy_rule_network_context_ingress'
     primary_resource_id: 'primary'
-    vars:
-      fw_policy: 'fw-policy'
-      network: 'network'
-    test_vars_overrides:
-      # for backward compatible
-      network: '"network" + randomSuffix'
-    test_env_vars:
-      org_id: 'ORG_ID'
-      project_name: 'PROJECT_NAME'
-      region: 'REGION'
+    steps:
+      - name: 'region_network_firewall_policy_rule_network_context_ingress'
+        resource_id_vars:
+          fw_policy: 'fw-policy'
+        test_env_vars:
+          project_name: 'PROJECT_NAME'
+          region: 'REGION'
   - name: 'firewall_policy_rule_target_type_internal_managed_lb_instance_regional'
     primary_resource_id: 'internal_managed_lb_rule'
     min_version: "beta"
-    vars:
-      folder: 'folder'
-      fw_policy: 'fw-policy'
-    test_vars_overrides:
-      # for backward compatible
-      folder: '"folder" + randomSuffix'
-    test_env_vars:
-      org_id: 'ORG_ID'
+    steps:
+      - name: 'firewall_policy_rule_target_type_internal_managed_lb_instance_regional'
+        min_version: "beta"
+        resource_id_vars:
+          network_name: 'fw-policy-net'
+          fw_policy_name: 'simple-fw-policy'
+          fw_policy_association_name: 'fw-policy-assoc'
 parameters:
   - name: 'firewallPolicy'
     type: ResourceRef
@@ -229,8 +226,6 @@ properties:
           - 'INTRA_VPC'
           - 'NON_INTERNET'
           - 'VPC_NETWORKS'
-        conflicts:
-          - match.0.src_network_context
       - name: 'destNetworkContext'
         type: Enum
         default_from_api: true
@@ -242,8 +237,6 @@ properties:
           - 'INTRA_VPC'
           - 'NON_INTERNET'
           - 'VPC_NETWORKS'
-        conflicts:
-          - match.0.src_network_scope
       - name: 'layer4Configs'
         type: Array
         send_empty_value: true
@@ -280,13 +273,10 @@ properties:
                 Name of the secure tag, created with TagManager's TagValue API.
               diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
             - name: 'state'
-              type: Enum
+              type: String
               description: |
                 State of the secure tag, either EFFECTIVE or INEFFECTIVE. A secure tag is INEFFECTIVE when it is deleted or its network is deleted.
               output: true
-              enum_values:
-                - 'EFFECTIVE'
-                - 'INEFFECTIVE'
       - name: 'destAddressGroups'
         type: Array
         send_empty_value: true
@@ -404,13 +394,10 @@ properties:
             Name of the secure tag, created with TagManager's TagValue API.
           diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
         - name: 'state'
-          type: Enum
+          type: String
           description: |
             State of the secure tag, either EFFECTIVE or INEFFECTIVE. A secure tag is INEFFECTIVE when it is deleted or its network is deleted.
           output: true
-          enum_values:
-            - 'EFFECTIVE'
-            - 'INEFFECTIVE'
   - name: 'disabled'
     type: Boolean
     description: |

@@ -1,0 +1,1229 @@
+package assuredworkloadsv2_test
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
+
+	"github.com/hashicorp/terraform-provider-google/google/acctest"
+	"github.com/hashicorp/terraform-provider-google/google/envvar"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/assuredworkloadsv2"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
+	"github.com/hashicorp/terraform-provider-google/google/services/resourcemanagerv3"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
+)
+
+// testAccAssuredWorkloadsV2AllowedServices is the allowedServices parameter of
+// the builtin-enforce-service-usage-restrictions cloud control in revisions 60
+// and 62 of the builtin-us-data-boundary framework.
+const testAccAssuredWorkloadsV2AllowedServices = `["accessapproval.googleapis.com", "accesscontextintelligence.googleapis.com", "accesscontextmanager.googleapis.com", "aiplatform.googleapis.com", "alloydb.googleapis.com", "anthosconfigmanagement.googleapis.com", "anthosidentityservice.googleapis.com", "apigee.googleapis.com", "apphub.googleapis.com", "artifactregistry.googleapis.com", "assuredworkloads.googleapis.com", "auditmanager.googleapis.com", "backupdr.googleapis.com", "bigquery.googleapis.com", "bigqueryconnection.googleapis.com", "bigquerydatapolicy.googleapis.com", "bigquerydatatransfer.googleapis.com", "bigquerymigration.googleapis.com", "bigqueryreservation.googleapis.com", "bigquerystorage.googleapis.com", "bigtable.googleapis.com", "bigtableadmin.googleapis.com", "binaryauthorization.googleapis.com", "certificatemanager.googleapis.com", "chronicle.googleapis.com", "chronicleservicemanager.googleapis.com", "cloudasset.googleapis.com", "cloudbuild.googleapis.com", "clouddeploy.googleapis.com", "cloudfunctions.googleapis.com", "cloudkms.googleapis.com", "cloudresourcemanager.googleapis.com", "cloudscheduler.googleapis.com", "cloudsecuritycompliance.googleapis.com", "cloudtasks.googleapis.com", "cloudtrace.googleapis.com", "composer.googleapis.com", "compute.googleapis.com", "config.googleapis.com", "connectgateway.googleapis.com", "connectors.googleapis.com", "contactcenterinsights.googleapis.com", "container.googleapis.com", "containerfilesystem.googleapis.com", "containersecurity.googleapis.com", "containerthreatdetection.googleapis.com", "databasecenter.googleapis.com", "dataflow.googleapis.com", "dataform.googleapis.com", "datafusion.googleapis.com", "datalineage.googleapis.com", "datapipelines.googleapis.com", "dataplex.googleapis.com", "dataproc-control.googleapis.com", "dataproc.googleapis.com", "datastore.googleapis.com", "datastudio.googleapis.com", "dialogflow.googleapis.com", "discoveryengine.googleapis.com", "dlp.googleapis.com", "dns.googleapis.com", "documentai.googleapis.com", "domains.googleapis.com", "essentialcontacts.googleapis.com", "eventarc.googleapis.com", "file.googleapis.com", "firebaserules.googleapis.com", "firestore.googleapis.com", "gkebackup.googleapis.com", "gkeconnect.googleapis.com", "gkehub.googleapis.com", "iam.googleapis.com", "iap.googleapis.com", "logging.googleapis.com", "looker.googleapis.com", "managedkafka.googleapis.com", "mesh.googleapis.com", "meshca.googleapis.com", "meshconfig.googleapis.com", "modelarmor.googleapis.com", "monitoring.googleapis.com", "netapp.googleapis.com", "networkconnectivity.googleapis.com", "networksecurity.googleapis.com", "networkservices.googleapis.com", "notebooks.googleapis.com", "opsconfigmonitoring.googleapis.com", "orgpolicy.googleapis.com", "osconfig.googleapis.com", "oslogin.googleapis.com", "policytroubleshooter.googleapis.com", "privateca.googleapis.com", "privilegedaccessmanager.googleapis.com", "pubsub.googleapis.com", "redis.googleapis.com", "resourcesettings.googleapis.com", "run.googleapis.com", "secretmanager.googleapis.com", "securesourcemanager.googleapis.com", "securitycenter.googleapis.com", "securitycentermanagement.googleapis.com", "securityposture.googleapis.com", "servicedirectory.googleapis.com", "servicehealth.googleapis.com", "servicemanagement.googleapis.com", "servicenetworking.googleapis.com", "spanner.googleapis.com", "speech.googleapis.com", "sqladmin.googleapis.com", "stackdriver.googleapis.com", "storage.googleapis.com", "storagetransfer.googleapis.com", "texttospeech.googleapis.com", "trafficdirector.googleapis.com", "vision.googleapis.com", "vpcaccess.googleapis.com", "webrisk.googleapis.com", "websecurityscanner.googleapis.com", "workflowexecutions.googleapis.com", "workflows.googleapis.com", "workstations.googleapis.com"]`
+
+func testAccAssuredWorkloadsV2Context(t *testing.T) map[string]interface{} {
+	return map[string]interface{}{
+		"org_id":           envvar.GetTestOrgFromEnv(t),
+		"billing_account":  envvar.GetTestBillingAccountFromEnv(t),
+		"billing_project":  envvar.GetTestProjectFromEnv(),
+		"allowed_services": testAccAssuredWorkloadsV2AllowedServices,
+		"random_suffix":    acctest.RandString(t, 10),
+	}
+}
+
+// testAccCheckAssuredWorkloadsV2WorkloadDestroyWithProvisionedTargetsProducer
+// verifies workloads are destroyed and cleans up folders or projects
+// provisioned via new_folder_config or new_project_config, which the API does
+// not delete when the workload is deleted.
+func testAccCheckAssuredWorkloadsV2WorkloadDestroyWithProvisionedTargetsProducer(t *testing.T) func(s *terraform.State) error {
+	return func(s *terraform.State) error {
+		if err := testAccCheckAssuredWorkloadsV2WorkloadDestroyProducer(t)(s); err != nil {
+			return err
+		}
+
+		config := acctest.GoogleProviderConfig(t)
+		for name, rs := range s.RootModule().Resources {
+			if rs.Type != "google_assured_workloads_v2_workload" || strings.HasPrefix(name, "data.") {
+				continue
+			}
+
+			target := rs.Primary.Attributes["computed_target_resource"]
+			if rs.Primary.Attributes["resource_config.0.new_folder_config.#"] == "1" && strings.HasPrefix(target, "folders/") {
+				if _, err := resourcemanagerv3.NewClient(config, config.UserAgent).Folders.Delete(target).Do(); err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+					return fmt.Errorf("error deleting provisioned folder %s: %s", target, err)
+				}
+			} else if rs.Primary.Attributes["resource_config.0.new_project_config.#"] == "1" && strings.HasPrefix(target, "projects/") {
+				if _, err := resourcemanagerv3.NewClient(config, config.UserAgent).Projects.Delete(target).Do(); err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+					return fmt.Errorf("error deleting provisioned project %s: %s", target, err)
+				}
+			}
+		}
+		return nil
+	}
+}
+
+// Creates a workload in monitor mode on an existing project, upgrades the
+// framework revision in place, moves the workload to monitor and prevent mode,
+// and changes the Key Access Transparency choice.
+func TestAccAssuredWorkloadsV2Workload_update(t *testing.T) {
+	t.Parallel()
+
+	context := testAccAssuredWorkloadsV2Context(t)
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckAssuredWorkloadsV2WorkloadDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccAssuredWorkloadsV2Workload_existingProjectMonitorRev60(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_assured_workloads_v2_workload.workload", "framework.0.major_revision_id", "60"),
+					resource.TestCheckResourceAttr("google_assured_workloads_v2_workload.workload", "state", "ACTIVE"),
+					resource.TestCheckResourceAttrSet("google_assured_workloads_v2_workload.workload", "name"),
+					resource.TestCheckResourceAttrSet("google_assured_workloads_v2_workload.workload", "computed_target_resource"),
+					resource.TestCheckResourceAttrSet("google_assured_workloads_v2_workload.workload", "target_resource_display_name"),
+					resource.TestCheckResourceAttrSet("google_assured_workloads_v2_workload.workload", "create_time"),
+					resource.TestCheckResourceAttrSet("google_assured_workloads_v2_workload.workload", "update_time"),
+					resource.TestCheckResourceAttrSet("google_assured_workloads_v2_workload.workload", "etag"),
+				),
+			},
+			{
+				ResourceName:            "google_assured_workloads_v2_workload.workload",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"resource_config", "deletion_policy"},
+			},
+			{
+				Config: testAccAssuredWorkloadsV2Workload_existingProjectMonitorRev62(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_assured_workloads_v2_workload.workload", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("google_assured_workloads_v2_workload.workload", "framework.0.major_revision_id", "62"),
+			},
+			{
+				ResourceName:            "google_assured_workloads_v2_workload.workload",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"resource_config", "deletion_policy"},
+			},
+			{
+				Config: testAccAssuredWorkloadsV2Workload_existingProjectPreventive(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_assured_workloads_v2_workload.workload", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("google_assured_workloads_v2_workload.workload", "kaj_enrollment_type", "KEY_ACCESS_TRANSPARENCY_ENABLED"),
+			},
+			{
+				Config: testAccAssuredWorkloadsV2Workload_existingProjectPreventiveKatDisabled(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_assured_workloads_v2_workload.workload", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("google_assured_workloads_v2_workload.workload", "kaj_enrollment_type", "KEY_ACCESS_TRANSPARENCY_DISABLED"),
+			},
+			{
+				ResourceName:            "google_assured_workloads_v2_workload.workload",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"resource_config", "deletion_policy"},
+			},
+		},
+	})
+}
+
+// testAccCheckAssuredWorkloadsV2TargetResourceResolved verifies that the API
+// resolved the $TARGET_RESOURCE$ placeholder on
+// builtin-enforce-allowed-cmek-crypto-key-projects in Terraform state to match
+// computed_target_resource (so the test's post-apply plan check directly
+// exercises $TARGET_RESOURCE$ diff suppression).
+func testAccCheckAssuredWorkloadsV2TargetResourceResolved(resourceName, wantPrefix string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[resourceName]
+		if !ok {
+			return fmt.Errorf("resource not found: %s", resourceName)
+		}
+		target := rs.Primary.Attributes["computed_target_resource"]
+		if !strings.HasPrefix(target, wantPrefix) {
+			return fmt.Errorf("%s: computed_target_resource = %q, want prefix %q", resourceName, target, wantPrefix)
+		}
+		const cmekControlSuffix = "/cloudControls/builtin-enforce-allowed-cmek-crypto-key-projects"
+		for k, v := range rs.Primary.Attributes {
+			if strings.HasSuffix(k, ".cloud_control") && strings.HasSuffix(v, cmekControlSuffix) {
+				prefix := strings.TrimSuffix(k, ".cloud_control")
+				got := rs.Primary.Attributes[prefix+".parameters.0.parameter_value.0.string_list_value.0.values.0"]
+				want := "under:" + target
+				if got != want {
+					return fmt.Errorf("%s: allowedCmekCryptoKeyProjects[0] = %q, want %q", resourceName, got, want)
+				}
+				return nil
+			}
+		}
+		return fmt.Errorf("%s: cloud control ending in %q not found in state", resourceName, cmekControlSuffix)
+	}
+}
+
+// Covers existing_folder and new_project_config (using builtin-d32-nato with
+// the $TARGET_RESOURCE$ placeholder) and new_folder_config (with latest
+// framework revision) targets in a single test.
+func TestAccAssuredWorkloadsV2Workload_resourceConfigs(t *testing.T) {
+	t.Parallel()
+
+	context := testAccAssuredWorkloadsV2Context(t)
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckAssuredWorkloadsV2WorkloadDestroyWithProvisionedTargetsProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccAssuredWorkloadsV2Workload_resourceConfigs(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckAssuredWorkloadsV2TargetResourceResolved("google_assured_workloads_v2_workload.existing_folder", "folders/"),
+					resource.TestCheckResourceAttrSet("google_assured_workloads_v2_workload.new_folder", "framework.0.major_revision_id"),
+					resource.TestMatchResourceAttr("google_assured_workloads_v2_workload.new_folder", "computed_target_resource", regexp.MustCompile("^folders/")),
+					testAccCheckAssuredWorkloadsV2TargetResourceResolved("google_assured_workloads_v2_workload.new_project", "projects/"),
+				),
+			},
+			{
+				ResourceName:            "google_assured_workloads_v2_workload.existing_folder",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"resource_config", "deletion_policy"},
+			},
+			{
+				ResourceName:            "google_assured_workloads_v2_workload.new_folder",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"resource_config", "deletion_policy"},
+			},
+			{
+				ResourceName:            "google_assured_workloads_v2_workload.new_project",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"resource_config", "deletion_policy"},
+			},
+		},
+	})
+}
+
+func testAccAssuredWorkloadsV2Workload_existingProjectMonitorRev60(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+provider "google" {
+  user_project_override = true
+  billing_project       = "%{billing_project}"
+}
+
+resource "google_project" "target" {
+  project_id      = "tf-test-aw-%{random_suffix}"
+  name            = "tf-test-aw-%{random_suffix}"
+  org_id          = "%{org_id}"
+  billing_account = "%{billing_account}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_assured_workloads_v2_workload" "workload" {
+  organization = "%{org_id}"
+  location     = "us-east4"
+  workload_id  = "tf-test-%{random_suffix}"
+  description  = "Terraform test workload on an existing project"
+
+  resource_config {
+    existing_project = "projects/${google_project.target.number}"
+  }
+
+  framework {
+    framework         = "organizations/%{org_id}/locations/us-east4/frameworks/builtin-us-data-boundary"
+    major_revision_id = 60
+  }
+`+testAccAssuredWorkloadsV2MonitorRev60Controls+`
+}
+`, context)
+}
+
+func testAccAssuredWorkloadsV2Workload_existingProjectMonitorRev62(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+provider "google" {
+  user_project_override = true
+  billing_project       = "%{billing_project}"
+}
+
+resource "google_project" "target" {
+  project_id      = "tf-test-aw-%{random_suffix}"
+  name            = "tf-test-aw-%{random_suffix}"
+  org_id          = "%{org_id}"
+  billing_account = "%{billing_account}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_assured_workloads_v2_workload" "workload" {
+  organization = "%{org_id}"
+  location     = "us-east4"
+  workload_id  = "tf-test-%{random_suffix}"
+  description  = "Terraform test workload on an existing project"
+
+  resource_config {
+    existing_project = "projects/${google_project.target.number}"
+  }
+
+  framework {
+    framework         = "organizations/%{org_id}/locations/us-east4/frameworks/builtin-us-data-boundary"
+    major_revision_id = 62
+  }
+`+testAccAssuredWorkloadsV2MonitorRev62Controls+`
+}
+`, context)
+}
+
+func testAccAssuredWorkloadsV2Workload_existingProjectPreventive(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+provider "google" {
+  user_project_override = true
+  billing_project       = "%{billing_project}"
+}
+
+resource "google_project" "target" {
+  project_id      = "tf-test-aw-%{random_suffix}"
+  name            = "tf-test-aw-%{random_suffix}"
+  org_id          = "%{org_id}"
+  billing_account = "%{billing_account}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_assured_workloads_v2_workload" "workload" {
+  organization = "%{org_id}"
+  location     = "us-east4"
+  workload_id  = "tf-test-%{random_suffix}"
+  description  = "Terraform test workload on an existing project"
+
+  resource_config {
+    existing_project = "projects/${google_project.target.number}"
+  }
+
+  framework {
+    framework         = "organizations/%{org_id}/locations/us-east4/frameworks/builtin-us-data-boundary"
+    major_revision_id = 62
+  }
+`+testAccAssuredWorkloadsV2PreventiveRev62Controls+`
+}
+`, context)
+}
+
+func testAccAssuredWorkloadsV2Workload_existingProjectPreventiveKatDisabled(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+provider "google" {
+  user_project_override = true
+  billing_project       = "%{billing_project}"
+}
+
+resource "google_project" "target" {
+  project_id      = "tf-test-aw-%{random_suffix}"
+  name            = "tf-test-aw-%{random_suffix}"
+  org_id          = "%{org_id}"
+  billing_account = "%{billing_account}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_assured_workloads_v2_workload" "workload" {
+  organization        = "%{org_id}"
+  location            = "us-east4"
+  workload_id         = "tf-test-%{random_suffix}"
+  description         = "Terraform test workload on an existing project"
+  kaj_enrollment_type = "KEY_ACCESS_TRANSPARENCY_DISABLED"
+
+  resource_config {
+    existing_project = "projects/${google_project.target.number}"
+  }
+
+  framework {
+    framework         = "organizations/%{org_id}/locations/us-east4/frameworks/builtin-us-data-boundary"
+    major_revision_id = 62
+  }
+`+testAccAssuredWorkloadsV2PreventiveRev62Controls+`
+}
+`, context)
+}
+
+func testAccAssuredWorkloadsV2Workload_resourceConfigs(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+provider "google" {
+  user_project_override = true
+  billing_project       = "%{billing_project}"
+}
+
+resource "google_folder" "target" {
+  display_name        = "tf-test-aw-folder-%{random_suffix}"
+  parent              = "organizations/%{org_id}"
+  deletion_protection = false
+}
+
+resource "google_assured_workloads_v2_workload" "existing_folder" {
+  organization = "%{org_id}"
+  location     = "us-east4"
+  workload_id  = "tf-test-ef-%{random_suffix}"
+
+  resource_config {
+    existing_folder = google_folder.target.name
+  }
+
+  framework {
+    framework         = "organizations/%{org_id}/locations/us-east4/frameworks/builtin-d32-nato"
+    major_revision_id = 8
+  }
+`+testAccAssuredWorkloadsV2D32NatoMonitorRev8Controls+`
+}
+
+resource "google_assured_workloads_v2_workload" "new_folder" {
+  organization = "%{org_id}"
+  location     = "us-east4"
+  workload_id  = "tf-test-nf-%{random_suffix}"
+
+  resource_config {
+    new_folder_config {
+      parent       = "organizations/%{org_id}"
+      display_name = "tf-test-awf%{random_suffix}"
+    }
+  }
+
+  framework {
+    framework = "organizations/%{org_id}/locations/us-east4/frameworks/builtin-us-data-boundary"
+  }
+`+testAccAssuredWorkloadsV2MonitorRev62Controls+`
+}
+
+resource "google_assured_workloads_v2_workload" "new_project" {
+  organization = "%{org_id}"
+  location     = "us-east4"
+  workload_id  = "tf-test-np-%{random_suffix}"
+
+  resource_config {
+    new_project_config {
+      parent          = "organizations/%{org_id}"
+      display_name    = "tf-test-awp%{random_suffix}"
+      billing_account = "billingAccounts/%{billing_account}"
+    }
+  }
+
+  framework {
+    framework         = "organizations/%{org_id}/locations/us-east4/frameworks/builtin-d32-nato"
+    major_revision_id = 8
+  }
+`+testAccAssuredWorkloadsV2D32NatoMonitorRev8Controls+`
+}
+`, context)
+}
+
+const testAccAssuredWorkloadsV2D32NatoMonitorRev8Controls = `
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-dns-regulatory-settings"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-logging-regulatory-settings"
+    cloud_control_revision = 9
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "DATA_BOUNDARY_FOR_D32_NATO"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-logging-storage-locations"
+    cloud_control_revision = 5
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "cloudLoggingStorageLocations"
+      parameter_value {
+        string_list_value {
+          values = ["europe-west1", "northamerica-northeast1", "northamerica-northeast2", "europe-north1", "europe-west9", "europe-west3", "europe-west10", "europe-west8", "europe-west12", "europe-central2", "europe-southwest1", "europe-north2", "europe-west4", "europe-west2", "us-central1", "us-central2", "us-east1", "us-east4", "us-east5", "us-south1", "us-west1", "us-west2", "us-west3", "us-west4"]
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-monitoring-regulatory-settings"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-dataplex-regulatory-settings"
+    cloud_control_revision = 8
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "DATA_BOUNDARY_FOR_D32_NATO"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-compute-instance-data-access"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-global-cloud-armor"
+    cloud_control_revision = 4
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-global-load-balancing"
+    cloud_control_revision = 4
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-pubsub-subscription-transforms"
+    cloud_control_revision = 6
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-pubsub-topic-transforms"
+    cloud_control_revision = 6
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-spanner-multi-region"
+    cloud_control_revision = 4
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-enforce-allowed-cmek-crypto-key-projects"
+    cloud_control_revision = 1
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "allowedCmekCryptoKeyProjects"
+      parameter_value {
+        string_list_value {
+          values = ["under:$TARGET_RESOURCE$"]
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-enforce-service-usage-restrictions"
+    cloud_control_revision = 5
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "serviceUsage"
+      parameter_value {
+        oneof_value {
+          name = "allowedServices"
+          parameter_value {
+            string_list_value {
+              values = ["accesscontextintelligence.googleapis.com", "accesscontextmanager.googleapis.com", "aiplatform.googleapis.com", "alloydb.googleapis.com", "anthosidentityservice.googleapis.com", "artifactregistry.googleapis.com", "bigquery.googleapis.com", "bigqueryconnection.googleapis.com", "bigquerydatapolicy.googleapis.com", "bigquerymigration.googleapis.com", "bigqueryreservation.googleapis.com", "bigquerystorage.googleapis.com", "chronicle.googleapis.com", "chronicleservicemanager.googleapis.com", "cloudbuild.googleapis.com", "cloudidentity.googleapis.com", "cloudkms.googleapis.com", "cloudresourcemanager.googleapis.com", "cloudtasks.googleapis.com", "composer.googleapis.com", "compute.googleapis.com", "connectgateway.googleapis.com", "container.googleapis.com", "containersecurity.googleapis.com", "dataflow.googleapis.com", "datafusion.googleapis.com", "datalineage.googleapis.com", "datapipelines.googleapis.com", "dataplex.googleapis.com", "dataproc-control.googleapis.com", "dataproc.googleapis.com", "dlp.googleapis.com", "dns.googleapis.com", "eventarc.googleapis.com", "file.googleapis.com", "gkeconnect.googleapis.com", "gkehub.googleapis.com", "iam.googleapis.com", "iap.googleapis.com", "logging.googleapis.com", "mesh.googleapis.com", "meshca.googleapis.com", "meshconfig.googleapis.com", "monitoring.googleapis.com", "networkconnectivity.googleapis.com", "networksecurity.googleapis.com", "networkservices.googleapis.com", "policytroubleshooter.googleapis.com", "privateca.googleapis.com", "pubsub.googleapis.com", "redis.googleapis.com", "resourcesettings.googleapis.com", "run.googleapis.com", "secretmanager.googleapis.com", "servicedirectory.googleapis.com", "servicenetworking.googleapis.com", "spanner.googleapis.com", "speech.googleapis.com", "sqladmin.googleapis.com", "storage.googleapis.com", "trafficdirector.googleapis.com", "vision.googleapis.com", "workstations.googleapis.com"]
+            }
+          }
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-gce-zonal-dns-default"
+    cloud_control_revision = 4
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-gemini-enterprise-agent-platform-allow-all-compliant-apis"
+    cloud_control_revision = 3
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-gemini-enterprise-agent-platform-allow-il5-compliant-apis"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-iam-disable-service-account-key-creation"
+    cloud_control_revision = 4
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-prevent-default-network-creation"
+    cloud_control_revision = 3
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-prevent-default-service-accounts-auto-editor"
+    cloud_control_revision = 3
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-require-cmek"
+    cloud_control_revision = 36
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "services"
+      parameter_value {
+        string_list_value {
+          values = ["aiplatform.googleapis.com", "alloydb.googleapis.com", "apigee.googleapis.com", "artifactregistry.googleapis.com", "backupdr.googleapis.com", "bigquery.googleapis.com", "bigquerydatatransfer.googleapis.com", "bigtable.googleapis.com", "cloudfunctions.googleapis.com", "cloudtasks.googleapis.com", "composer.googleapis.com", "compute.googleapis.com", "contactcenterinsights.googleapis.com", "container.googleapis.com", "dataflow.googleapis.com", "dataform.googleapis.com", "datafusion.googleapis.com", "dataplex.googleapis.com", "dataproc.googleapis.com", "dialogflow.googleapis.com", "discoveryengine.googleapis.com", "documentai.googleapis.com", "eventarc.googleapis.com", "file.googleapis.com", "firestore.googleapis.com", "gkebackup.googleapis.com", "integrations.googleapis.com", "logging.googleapis.com", "looker.googleapis.com", "lustre.googleapis.com", "memorystore.googleapis.com", "netapp.googleapis.com", "notebooks.googleapis.com", "observability.googleapis.com", "pubsub.googleapis.com", "redis.googleapis.com", "run.googleapis.com", "secretmanager.googleapis.com", "securesourcemanager.googleapis.com", "securitycenter.googleapis.com", "spanner.googleapis.com", "speech.googleapis.com", "sqladmin.googleapis.com", "storage.googleapis.com", "storagetransfer.googleapis.com", "tpu.googleapis.com", "workstations.googleapis.com", "chronicleservicemanager.googleapis.com", "datamigration.googleapis.com", "datastream.googleapis.com", "datastudio.googleapis.com", "managedkafka.googleapis.com"]
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-restrict-cloudsql-diagnostic-access"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-restrict-kms-protection-levels"
+    cloud_control_revision = 4
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "allowedLevels"
+      parameter_value {
+        string_list_value {
+          values = ["SOFTWARE", "HSM", "EXTERNAL", "EXTERNAL_VPC"]
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-restrict-resource-locations"
+    cloud_control_revision = 9
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "locations"
+      parameter_value {
+        oneof_value {
+          name = "allowedLocations"
+          parameter_value {
+            string_list_value {
+              values = ["europe-west1", "northamerica-northeast1", "northamerica-northeast2", "europe-north1", "europe-west9", "europe-west3", "europe-west10", "europe-west8", "europe-west12", "europe-central2", "europe-southwest1", "europe-north2", "europe-west4", "europe-west2", "us-central1", "us-central2", "us-east1", "us-east4", "us-east5", "us-south1", "us-west1", "us-west2", "us-west3", "us-west4"]
+            }
+          }
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-restrict-tls-versions"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "deniedTlsVersions"
+      parameter_value {
+        string_list_value {
+          values = ["TLS_VERSION_1", "TLS_VERSION_1_1"]
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-sql-restrict-noncompliant-resource-creation"
+    cloud_control_revision = 3
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-storage-public-access-prevention"
+    cloud_control_revision = 3
+    enforcement_mode       = "DETECTIVE"
+  }`
+
+const testAccAssuredWorkloadsV2MonitorRev60Controls = `
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-apigee-regulatory-settings"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-backup-dr-regulatory-settings"
+    cloud_control_revision = 5
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-logging-regulatory-settings"
+    cloud_control_revision = 9
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-logging-storage-locations"
+    cloud_control_revision = 3
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "cloudLoggingStorageLocations"
+      parameter_value {
+        string_list_value {
+          values = ["us-central1", "us-central2", "us-east4", "us-east1", "us-west1", "us-west4", "us-west3", "us-west2", "us-south1", "us-east5"]
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-monitoring-regulatory-settings"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-dataplex-regulatory-settings"
+    cloud_control_revision = 8
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-global-cloud-armor"
+    cloud_control_revision = 4
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-pubsub-subscription-transforms"
+    cloud_control_revision = 6
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-pubsub-topic-transforms"
+    cloud_control_revision = 6
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-spanner-multi-region"
+    cloud_control_revision = 4
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-enable-spanner-advanced-service-controls"
+    cloud_control_revision = 1
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-enforce-service-usage-restrictions"
+    cloud_control_revision = 5
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "serviceUsage"
+      parameter_value {
+        oneof_value {
+          name = "allowedServices"
+          parameter_value {
+            string_list_value {
+              values = %{allowed_services}
+            }
+          }
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-firestore-disable-enhanced-text-search"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-gemini-enterprise-agent-platform-allow-all-compliant-apis"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-looker-regulatory-settings"
+    cloud_control_revision = 6
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-restrict-resource-locations"
+    cloud_control_revision = 9
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "locations"
+      parameter_value {
+        oneof_value {
+          name = "allowedLocations"
+          parameter_value {
+            string_list_value {
+              values = ["us-locations", "us-central1", "us-central2", "us-east4", "us-east1", "us-west1", "us-west4", "us-west3", "us-west2", "us-south1", "us-east5"]
+            }
+          }
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-restrict-tls-versions"
+    cloud_control_revision = 1
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "deniedTlsVersions"
+      parameter_value {
+        string_list_value {
+          values = ["TLS_VERSION_1", "TLS_VERSION_1_1"]
+        }
+      }
+    }
+  }`
+
+const testAccAssuredWorkloadsV2MonitorRev62Controls = `
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-apigee-regulatory-settings"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-backup-dr-regulatory-settings"
+    cloud_control_revision = 6
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-logging-regulatory-settings"
+    cloud_control_revision = 10
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-logging-storage-locations"
+    cloud_control_revision = 5
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "cloudLoggingStorageLocations"
+      parameter_value {
+        string_list_value {
+          values = ["us-central1", "us-central2", "us-east4", "us-east1", "us-west1", "us-west4", "us-west3", "us-west2", "us-south1", "us-east5"]
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-monitoring-regulatory-settings"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-dataplex-regulatory-settings"
+    cloud_control_revision = 10
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-global-cloud-armor"
+    cloud_control_revision = 4
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-pubsub-subscription-transforms"
+    cloud_control_revision = 6
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-pubsub-topic-transforms"
+    cloud_control_revision = 6
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-spanner-multi-region"
+    cloud_control_revision = 4
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-enable-spanner-advanced-service-controls"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-enforce-service-usage-restrictions"
+    cloud_control_revision = 5
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "serviceUsage"
+      parameter_value {
+        oneof_value {
+          name = "allowedServices"
+          parameter_value {
+            string_list_value {
+              values = %{allowed_services}
+            }
+          }
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-firestore-disable-enhanced-text-search"
+    cloud_control_revision = 3
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-gemini-enterprise-agent-platform-allow-all-compliant-apis"
+    cloud_control_revision = 3
+    enforcement_mode       = "DETECTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-looker-regulatory-settings"
+    cloud_control_revision = 7
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-restrict-resource-locations"
+    cloud_control_revision = 9
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "locations"
+      parameter_value {
+        oneof_value {
+          name = "allowedLocations"
+          parameter_value {
+            string_list_value {
+              values = ["us-locations", "us-central1", "us-central2", "us-east4", "us-east1", "us-west1", "us-west4", "us-west3", "us-west2", "us-south1", "us-east5"]
+            }
+          }
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-restrict-tls-versions"
+    cloud_control_revision = 2
+    enforcement_mode       = "DETECTIVE"
+    parameters {
+      name = "deniedTlsVersions"
+      parameter_value {
+        string_list_value {
+          values = ["TLS_VERSION_1", "TLS_VERSION_1_1"]
+        }
+      }
+    }
+  }`
+
+const testAccAssuredWorkloadsV2PreventiveRev62Controls = `
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-apigee-regulatory-settings"
+    cloud_control_revision = 2
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-backup-dr-regulatory-settings"
+    cloud_control_revision = 6
+    enforcement_mode       = "PREVENTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-big-query-regulatory-settings"
+    cloud_control_revision = 9
+    enforcement_mode       = "PREVENTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-databases-contextstore-regulatory-settings"
+    cloud_control_revision = 1
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-logging-regulatory-settings"
+    cloud_control_revision = 10
+    enforcement_mode       = "PREVENTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-logging-storage-locations"
+    cloud_control_revision = 5
+    enforcement_mode       = "PREVENTIVE"
+    parameters {
+      name = "cloudLoggingStorageLocations"
+      parameter_value {
+        string_list_value {
+          values = ["us-central1", "us-central2", "us-east4", "us-east1", "us-west1", "us-west4", "us-west3", "us-west2", "us-south1", "us-east5"]
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-cloud-monitoring-regulatory-settings"
+    cloud_control_revision = 2
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-dataplex-regulatory-settings"
+    cloud_control_revision = 10
+    enforcement_mode       = "PREVENTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-dataproc-regulatory-settings"
+    cloud_control_revision = 1
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-global-cloud-armor"
+    cloud_control_revision = 4
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-pubsub-subscription-transforms"
+    cloud_control_revision = 6
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-pubsub-topic-transforms"
+    cloud_control_revision = 6
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-disable-spanner-multi-region"
+    cloud_control_revision = 4
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-enable-axt"
+    cloud_control_revision = 1
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-enable-spanner-advanced-service-controls"
+    cloud_control_revision = 2
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-enforce-service-usage-restrictions"
+    cloud_control_revision = 5
+    enforcement_mode       = "PREVENTIVE"
+    parameters {
+      name = "serviceUsage"
+      parameter_value {
+        oneof_value {
+          name = "allowedServices"
+          parameter_value {
+            string_list_value {
+              values = %{allowed_services}
+            }
+          }
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-firestore-disable-enhanced-text-search"
+    cloud_control_revision = 3
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-gemini-enterprise-agent-platform-allow-all-compliant-apis"
+    cloud_control_revision = 3
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-gemini-enterprise-regulatory-settings"
+    cloud_control_revision = 4
+    enforcement_mode       = "PREVENTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-google-agent-platform-regulatory-settings"
+    cloud_control_revision = 1
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-looker-regulatory-settings"
+    cloud_control_revision = 7
+    enforcement_mode       = "PREVENTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-netapp-volumes-regulatory-settings"
+    cloud_control_revision = 1
+    enforcement_mode       = "PREVENTIVE"
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-restrict-resource-locations"
+    cloud_control_revision = 9
+    enforcement_mode       = "PREVENTIVE"
+    parameters {
+      name = "locations"
+      parameter_value {
+        oneof_value {
+          name = "allowedLocations"
+          parameter_value {
+            string_list_value {
+              values = ["us-locations", "us-central1", "us-central2", "us-east4", "us-east1", "us-west1", "us-west4", "us-west3", "us-west2", "us-south1", "us-east5"]
+            }
+          }
+        }
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-restrict-technical-support-services"
+    cloud_control_revision = 12
+    enforcement_mode       = "PREVENTIVE"
+    parameters {
+      name = "framework"
+      parameter_value {
+        string_value = "US_REGIONAL_DATA_BOUNDARY"
+      }
+    }
+  }
+
+  cloud_control_configs {
+    cloud_control          = "organizations/%{org_id}/locations/us-east4/cloudControls/builtin-restrict-tls-versions"
+    cloud_control_revision = 2
+    enforcement_mode       = "PREVENTIVE"
+    parameters {
+      name = "deniedTlsVersions"
+      parameter_value {
+        string_list_value {
+          values = ["TLS_VERSION_1", "TLS_VERSION_1_1"]
+        }
+      }
+    }
+  }`

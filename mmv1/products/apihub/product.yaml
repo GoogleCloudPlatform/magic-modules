@@ -13,9 +13,10 @@
 
 ---
 name: Apihub
-display_name: "API Hub"
+display_name: API Hub
 scopes:
   - https://www.googleapis.com/auth/cloud-platform
 versions:
   - base_url: https://apihub.googleapis.com/v1/
     name: ga
+    rep_url: https://apihub.{{location}}.rep.googleapis.com/v1/

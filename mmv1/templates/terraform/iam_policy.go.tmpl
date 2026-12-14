@@ -1,5 +1,5 @@
 {{/* The license inside this block applies to this file
-  Copyright 2024 Google LLC. All Rights Reserved.
+  Copyright 2026 Google LLC. All Rights Reserved.
 
   Licensed under the Apache License, Version 2.0 (the "License");
   you may not use this file except in compliance with the License.
@@ -25,7 +25,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/hashicorp/errwrap"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"google.golang.org/api/cloudresourcemanager/v1"
 
@@ -40,9 +39,13 @@ import (
 var (
     _ = regexp.Match
     _ = strings.Trim
-    _ = errwrap.Wrap
     _ = schema.Noop
 )
+{{- /* Normal resources declare <ResourceName>ApiVersion in resource.go.tmpl; emit it here only when resource.go.tmpl is not generated (excluded parent resources and TGC). */}}
+{{- if and $.ApiVersions (or $.IsExcluded (contains $.ProductMetadata.Compiler "terraformgoogleconversion")) }}
+
+const {{ $.ResourceName }}ApiVersion = "{{ $.ApiVersion }}"
+{{- end }}
 
 {{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 func init() {
@@ -50,14 +53,21 @@ func init() {
         Name: "{{ $.TerraformName }}_iam_binding",
         ProductName: "{{ $.ProductMetadata.Name }}",
         Type: registry.SchemaTypeIAMResource,
-        Schema: tpgiamresource.ResourceIamBinding({{ $.ResourceName }}IamSchema, {{ $.ResourceName }}IamUpdaterProducer, {{ $.ResourceName }}IdParseFunc{{ if $.IamPolicy.DeprecationMessage }}, tpgiamresource.IamWithDeprecationMessage("{{ $.IamPolicy.DeprecationMessage }}"){{- end }}),
+        Schema: tpgiamresource.ResourceIamBinding({{ $.ResourceName }}IamSchema, {{ $.ResourceName }}IamUpdaterProducer, {{ $.ResourceName }}IdParseFunc{{ if $.IamPolicy.DeprecationMessage }}, tpgiamresource.IamWithDeprecationMessage("{{ $.IamPolicy.DeprecationMessage }}"){{- end }}{{ if $.IamPolicy.MaxBackoffTimeoutSeconds }}, tpgiamresource.IamWithMaxBackoffSeconds({{ $.IamPolicy.MaxBackoffTimeoutSeconds }}){{- end }}),
     }.Register()
     registry.Schema{
         Name: "{{ $.TerraformName }}_iam_member",
         ProductName: "{{ $.ProductMetadata.Name }}",
         Type: registry.SchemaTypeIAMResource,
-        Schema: tpgiamresource.ResourceIamMember({{ $.ResourceName }}IamSchema, {{ $.ResourceName }}IamUpdaterProducer, {{ $.ResourceName }}IdParseFunc, tpgiamresource.IamWithParentResourceIdentity({{ $.ResourceName }}IamParentParentResourceIdentityParser){{ if $.IamPolicy.DeprecationMessage }}, tpgiamresource.IamWithDeprecationMessage("{{ $.IamPolicy.DeprecationMessage }}"){{- end }}),
+        Schema: New{{ $.ResourceName }}IamMemberResource(),
     }.Register()
+{{- if $.IamPolicy.MemberListResource.ShouldGenerate }}
+    registry.FrameworkListResource{
+        Name:        "{{ $.TerraformName }}_iam_member",
+        ProductName: "{{ $.ProductMetadata.Name }}",
+        Func:        New{{ $.ResourceName -}}IamMemberListResource,
+    }.Register()
+{{- end}}
     registry.Schema{
         Name: "{{ $.TerraformName }}_iam_policy",
         ProductName: "{{ $.ProductMetadata.Name }}",
@@ -72,6 +82,24 @@ func init() {
     }.Register()
 }
 {{- end }}
+
+// New{{ $.ResourceName }}IamMemberResource returns the {{ $.TerraformName }}_iam_member
+// managed resource. It is shared by the managed resource registration and the 
+// list resource, so both stay in sync.
+func New{{ $.ResourceName }}IamMemberResource() *schema.Resource {
+    return tpgiamresource.ResourceIamMember(
+        {{ $.ResourceName }}IamSchema,
+        {{ $.ResourceName }}IamUpdaterProducer,
+        {{ $.ResourceName }}IdParseFunc,
+        tpgiamresource.IamWithParentResourceIdentity({{ $.ResourceName }}IamParentParentResourceIdentityParser),
+		{{- if $.IamPolicy.DeprecationMessage }}
+		tpgiamresource.IamWithDeprecationMessage("{{ $.IamPolicy.DeprecationMessage }}"),
+		{{- end }}
+		{{- if $.IamPolicy.MaxBackoffTimeoutSeconds }}
+		tpgiamresource.IamWithMaxBackoffSeconds({{ $.IamPolicy.MaxBackoffTimeoutSeconds }}),
+		{{- end }}
+    )
+}
 
 var {{ $.ResourceName }}IamSchema = map[string]*schema.Schema{
 {{- range $i, $param := $.IamResourceParams }}
@@ -260,6 +288,9 @@ func (u *{{ $.ResourceName }}IamUpdater) GetResourceIamPolicy() (*cloudresourcem
 {{- if $.ErrorAbortPredicates }}
 		ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{ join $.ErrorAbortPredicates "," }} },
 {{- end }}
+{{- if $.ApiVersion }}
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 	})
 	if err != nil {
 		return nil, fmt.Errorf("Error retrieving IAM policy for %s: %w", u.DescribeResource(), err)
@@ -328,6 +359,9 @@ func (u *{{ $.ResourceName }}IamUpdater) SetResourceIamPolicy(policy *cloudresou
 {{- if $.ErrorAbortPredicates }}
 		ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{ join $.ErrorAbortPredicates "," }} },
 {{- end }}
+{{- if $.ApiVersion }}
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 	})
 	if err != nil {
 		return fmt.Errorf("Error setting IAM policy for %s: %w", u.DescribeResource(), err)
@@ -337,7 +371,7 @@ func (u *{{ $.ResourceName }}IamUpdater) SetResourceIamPolicy(policy *cloudresou
 }
 
 func (u *{{ $.ResourceName }}IamUpdater) qualify{{ $.Name }}Url(methodIdentifier string) (string, error) {
-	urlTemplate := fmt.Sprintf("{{"{{"}}{{ $.ProductMetadata.Name }}BasePath{{"}}"}}%s{{ $.IamPolicy.MethodNameSeparator }}%s", fmt.Sprintf("{{ $.IamResourceUriFormat }}", {{ $.IamResourceUriStringQualifiers }}), methodIdentifier)
+	urlTemplate := fmt.Sprintf(transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, u.Config)+"%s{{ $.IamPolicy.MethodNameSeparator }}%s", fmt.Sprintf("{{ $.IamResourceUriFormat }}", {{ $.IamResourceUriStringQualifiers }}), methodIdentifier)
   url, err := tpgresource.ReplaceVars(u.d, u.Config, urlTemplate)
   if err != nil {
       return "", err

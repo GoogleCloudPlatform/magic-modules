@@ -8,6 +8,7 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/databasemigrationservice"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/servicenetworking"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/sql"
 )
@@ -31,7 +32,7 @@ func TestAccDatabaseMigrationServiceMigrationJob_update(t *testing.T) {
 				ResourceName:            "google_database_migration_service_migration_job.mysqltomysql",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "location", "migration_job_id", "terraform_labels"},
+				ImportStateVerifyIgnore: []string{"labels", "location", "migration_job_id", "terraform_labels", "state", "desired_state", "stop_on_warnings"},
 			},
 			{
 				Config: testAccDatabaseMigrationServiceMigrationJob_update(context),
@@ -40,7 +41,7 @@ func TestAccDatabaseMigrationServiceMigrationJob_update(t *testing.T) {
 				ResourceName:            "google_database_migration_service_migration_job.mysqltomysql",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "location", "migration_job_id", "terraform_labels"},
+				ImportStateVerifyIgnore: []string{"labels", "location", "migration_job_id", "terraform_labels", "state", "desired_state", "stop_on_warnings"},
 			},
 		},
 	})
@@ -79,7 +80,7 @@ resource "google_sql_user" "source_sqldb_user" {
 resource "google_database_migration_service_connection_profile" "source_cp" {
   location              = "us-central1"
   connection_profile_id = "tf-test-source-cp%{random_suffix}"
-  display_name          = "tf-test-source-cp%{random_suffix}_display"
+  display_name          = "tf-test-source-cp%{random_suffix}-display"
   labels = {
     foo = "bar"
   }
@@ -113,7 +114,7 @@ resource "google_sql_database_instance" "destination_csql" {
 resource "google_database_migration_service_connection_profile" "destination_cp" {
   location              = "us-central1"
   connection_profile_id = "tf-test-destination-cp%{random_suffix}"
-  display_name          = "tf-test-destination-cp%{random_suffix}_display"
+  display_name          = "tf-test-destination-cp%{random_suffix}-display"
   labels = {
     foo = "bar"
   }
@@ -130,7 +131,7 @@ resource "google_compute_network" "default" {
 resource "google_database_migration_service_migration_job" "mysqltomysql" {
   location              = "us-central1"
   migration_job_id = "tf-test-my-migrationid%{random_suffix}"
-  display_name = "tf-test-my-migrationid%{random_suffix}_display"
+  display_name = "tf-test-my-migrationid%{random_suffix}-display"
   labels = {
     foo = "bar"
   }
@@ -187,7 +188,7 @@ resource "google_sql_user" "source_sqldb_user" {
 resource "google_database_migration_service_connection_profile" "source_cp" {
   location              = "us-central1"
   connection_profile_id = "tf-test-source-cp%{random_suffix}"
-  display_name          = "tf-test-source-cp%{random_suffix}_display"
+  display_name          = "tf-test-source-cp%{random_suffix}-display"
   labels = {
     foo = "bar"
   }
@@ -221,7 +222,7 @@ resource "google_sql_database_instance" "destination_csql" {
 resource "google_database_migration_service_connection_profile" "destination_cp" {
   location              = "us-central1"
   connection_profile_id = "tf-test-destination-cp%{random_suffix}"
-  display_name          = "tf-test-destination-cp%{random_suffix}_display"
+  display_name          = "tf-test-destination-cp%{random_suffix}-display"
   labels = {
     foo = "bar"
   }
@@ -238,7 +239,7 @@ resource "google_compute_network" "default" {
 resource "google_database_migration_service_migration_job" "mysqltomysql" {
   location              = "us-central1"
   migration_job_id = "tf-test-my-migrationid%{random_suffix}"
-  display_name = "tf-test-my-migrationid%{random_suffix}_display"
+  display_name = "tf-test-my-migrationid%{random_suffix}-display"
   labels = {
     foo = "bar"
   }
@@ -285,7 +286,7 @@ func TestAccDatabaseMigrationServiceMigrationJob_postgresQuickstart(t *testing.T
 				ResourceName:            "google_database_migration_service_migration_job.psql_to_psql",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "location", "migration_job_id", "terraform_labels", "state"},
+				ImportStateVerifyIgnore: []string{"labels", "location", "migration_job_id", "terraform_labels", "state", "desired_state", "stop_on_warnings"},
 			},
 		},
 	})
@@ -420,6 +421,8 @@ resource "google_database_migration_service_migration_job" "psql_to_psql" {
   source          = google_database_migration_service_connection_profile.source.name
   destination     = google_database_migration_service_connection_profile.dest.name
   type            = "CONTINUOUS"
+  desired_state    = "NOT_STARTED"
+  stop_on_warnings = false
 
   postgres_homogeneous_config {
     is_native_logical = true
@@ -428,7 +431,28 @@ resource "google_database_migration_service_migration_job" "psql_to_psql" {
 
   objects_config {
     source_objects_config {
-      objects_selection_type = "ALL_OBJECTS"
+      objects_selection_type = "SPECIFIED_OBJECTS"
+      object_configs {
+        object_identifier {
+          type     = "DATABASE"
+          database = "postgres"
+        }
+      }
+      excluded_object_configs {
+        object_identifier {
+          type     = "SCHEMA"
+          database = "postgres"
+          schema   = "public"
+        }
+      }
+      excluded_object_configs {
+        object_identifier {
+          type     = "TABLE"
+          database = "postgres"
+          schema   = "my_schema"
+          table    = "my_table"
+        }
+      }
     }
   }
 }

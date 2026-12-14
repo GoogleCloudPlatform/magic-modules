@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
@@ -29,6 +30,9 @@ func TestAccStorageTransferJob_basic(t *testing.T) {
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccStorageTransferJobDestroyProducer(t),
+		ExternalProviders: map[string]resource.ExternalProvider{
+			"time": {},
+		},
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageTransferJob_omitNotificationConfig(envvar.GetTestProjectFromEnv(), testDataSourceBucketName, testDataSinkName, testTransferJobDescription),
@@ -330,6 +334,9 @@ func TestAccStorageTransferJob_transferOptions(t *testing.T) {
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccStorageTransferJobDestroyProducer(t),
+		ExternalProviders: map[string]resource.ExternalProvider{
+			"time": {},
+		},
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageTransferJob_basic(envvar.GetTestProjectFromEnv(), testDataSourceBucketName, testDataSinkName, testTransferJobDescription, testPubSubTopicName),
@@ -383,6 +390,9 @@ func TestAccStorageTransferJob_eventStream(t *testing.T) {
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccStorageTransferJobDestroyProducer(t),
+		ExternalProviders: map[string]resource.ExternalProvider{
+			"time": {},
+		},
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageTransferJob_basic(envvar.GetTestProjectFromEnv(), testDataSourceBucketName, testDataSinkName, testTransferJobDescription, testPubSubTopicName),
@@ -432,6 +442,9 @@ func TestAccStorageTransferJob_objectConditions(t *testing.T) {
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccStorageTransferJobDestroyProducer(t),
+		ExternalProviders: map[string]resource.ExternalProvider{
+			"time": {},
+		},
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageTransferJob_basic(envvar.GetTestProjectFromEnv(), testDataSourceBucketName, testDataSinkName, testTransferJobDescription, testPubSubTopicName),
@@ -499,6 +512,9 @@ func TestAccStorageTransferJob_notificationConfig(t *testing.T) {
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccStorageTransferJobDestroyProducer(t),
+		ExternalProviders: map[string]resource.ExternalProvider{
+			"time": {},
+		},
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageTransferJob_basic(envvar.GetTestProjectFromEnv(), testDataSourceBucketName, testDataSinkName, testTransferJobDescription, testPubSubTopicName),
@@ -666,6 +682,52 @@ func TestAccStorageTransferJob_awsS3CompatibleDataSource(t *testing.T) {
 	})
 }
 
+func TestAccStorageTransferJob_azureBlobStorageDataSourcePrivateNetwork(t *testing.T) {
+	t.Skip("only works locally: requires a private cross-cloud interconnect between Azure and GCP that is not available in the test environment")
+	t.Parallel()
+
+	project := envvar.GetTestProjectFromEnv()
+	testDataSinkName := acctest.RandString(t, 10)
+	suffix := acctest.RandString(t, 10)
+	namespaceId := "tf-test-sts-azure-" + suffix
+	serviceIdA := "tf-test-sts-azure-svc-a-" + suffix
+	serviceIdB := "tf-test-sts-azure-svc-b-" + suffix
+	location := "us-central1"
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccStorageTransferJobDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccStorageTransferJob_azureBlobStorageDataSourcePrivateNetwork(project, testDataSinkName, namespaceId, serviceIdA, serviceIdB, location, "a"),
+			},
+			{
+				ResourceName:      "google_storage_transfer_job.transfer_job",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// azure_credentials is input-only on the API and not returned on Read.
+				ImportStateVerifyIgnore: []string{"transfer_spec.0.azure_blob_storage_data_source.0.azure_credentials"},
+			},
+			{
+				Config: testAccStorageTransferJob_azureBlobStorageDataSourcePrivateNetwork(project, testDataSinkName, namespaceId, serviceIdA, serviceIdB, location, "b"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						// private_network_service is mutable; switching it must update in-place, not recreate.
+						plancheck.ExpectResourceAction("google_storage_transfer_job.transfer_job", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_storage_transfer_job.transfer_job",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"transfer_spec.0.azure_blob_storage_data_source.0.azure_credentials"},
+			},
+		},
+	})
+}
+
 func TestAccStorageTransferJob_transferManifest(t *testing.T) {
 	t.Parallel()
 
@@ -813,9 +875,16 @@ resource "google_storage_transfer_job" "transfer_job" {
   }
 
   depends_on = [
+    time_sleep.wait_30_seconds,
+  ]
+}
+
+resource "time_sleep" "wait_30_seconds" {
+  depends_on = [
     google_storage_bucket_iam_member.data_source,
     google_storage_bucket_iam_member.data_sink,
   ]
+  create_duration = "30s"
 }
 `, project, dataSourceBucketName, project, dataSinkBucketName, project, transferJobDescription, project)
 }
@@ -983,9 +1052,16 @@ resource "google_storage_transfer_job" "transfer_job" {
   }
 
   depends_on = [
+    time_sleep.wait_30_seconds,
+  ]
+}
+
+resource "time_sleep" "wait_30_seconds" {
+  depends_on = [
     google_storage_bucket_iam_member.data_source,
     google_storage_bucket_iam_member.data_sink,
   ]
+  create_duration = "30s"
 }
 `, project, dataSourceBucketName, project, dataSinkBucketName, project, transferJobDescription, project)
 }
@@ -1090,10 +1166,17 @@ resource "google_storage_transfer_job" "transfer_job" {
   }
 
   depends_on = [
+    time_sleep.wait_30_seconds,
+  ]
+}
+
+resource "time_sleep" "wait_30_seconds" {
+  depends_on = [
     google_storage_bucket_iam_member.data_source,
     google_storage_bucket_iam_member.data_sink,
     google_pubsub_topic_iam_member.notification_config,
   ]
+  create_duration = "30s"
 }
 `, project, dataSourceBucketName, project, dataSinkBucketName, project, pubsubTopicName, transferJobDescription, project)
 }
@@ -2956,20 +3039,20 @@ resource "google_storage_transfer_job" "with_sa" {
 func testAccStorageTransferJob_withTransferManifest(project, dataSourceBucketName, dataSinkBucketName, transferJobDescription, manifestObjectName string) string {
 	return fmt.Sprintf(`
 data "google_storage_transfer_project_service_account" "default" {
-  project = "%[1]s"
+  project = "%s"
 }
 
 resource "google_storage_bucket" "data_source" {
-  project                      = "%[1]s"
-  name                         = "%[2]s"
+  project                      = "%s"
+  name                         = "%s"
   location                     = "US"
   force_destroy                = true
   uniform_bucket_level_access = true
 }
 
 resource "google_storage_bucket" "data_sink" {
-  project                      = "%[1]s"
-  name                         = "%[3]s"
+  project                      = "%s"
+  name                         = "%s"
   location                     = "US"
   force_destroy                = true
   uniform_bucket_level_access = true
@@ -2988,7 +3071,7 @@ resource "google_storage_bucket_iam_member" "sink_iam" {
 }
 
 resource "google_storage_bucket_object" "manifest"{
-  name    = "%[5]s"
+  name    = "%s"
   bucket  = google_storage_bucket.data_source.name
   content = "dummy-manifest-content"
   depends_on = [
@@ -2997,8 +3080,8 @@ resource "google_storage_bucket_object" "manifest"{
 }
 
 resource "google_storage_transfer_job" "transfer_job" {
-  description = "%[4]s"
-  project     = "%[1]s"
+  description = "%s"
+  project     = "%s"
 
   transfer_spec {
     transfer_manifest {
@@ -3032,26 +3115,125 @@ resource "google_storage_transfer_job" "transfer_job" {
   ]
 
 }
-`, project, dataSourceBucketName, dataSinkBucketName, transferJobDescription, manifestObjectName)
+`,
+		project,
+		project,
+		dataSourceBucketName,
+		project,
+		dataSinkBucketName,
+		manifestObjectName,
+		transferJobDescription,
+		project,
+	)
+}
+
+func testAccStorageTransferJob_azureBlobStorageDataSourcePrivateNetwork(project, dataSinkBucketName, namespaceId, serviceIdA, serviceIdB, location, which string) string {
+	pnsRef := "google_service_directory_service.sts_azure_a.id"
+	if which == "b" {
+		pnsRef = "google_service_directory_service.sts_azure_b.id"
+	}
+	return fmt.Sprintf(`
+data "google_storage_transfer_project_service_account" "default" {
+  project = "%s"
+}
+
+resource "google_storage_bucket" "data_sink" {
+  name          = "%s"
+  project       = "%s"
+  location      = "US"
+  force_destroy = true
+}
+
+resource "google_storage_bucket_iam_member" "data_sink" {
+  bucket = google_storage_bucket.data_sink.name
+  role   = "roles/storage.admin"
+  member = "serviceAccount:${data.google_storage_transfer_project_service_account.default.email}"
+}
+
+resource "google_service_directory_namespace" "sts_azure" {
+  project      = "%s"
+  namespace_id = "%s"
+  location     = "%s"
+}
+
+resource "google_service_directory_service" "sts_azure_a" {
+  service_id = "%s"
+  namespace  = google_service_directory_namespace.sts_azure.id
+}
+
+resource "google_service_directory_service" "sts_azure_b" {
+  service_id = "%s"
+  namespace  = google_service_directory_namespace.sts_azure.id
+}
+
+resource "google_storage_transfer_job" "transfer_job" {
+  description = "Azure source with private network service"
+  project     = "%s"
+
+  transfer_spec {
+    azure_blob_storage_data_source {
+      storage_account = "examplestorageaccount"
+      container       = "example-container"
+      path            = "foo/bar/"
+      azure_credentials {
+        sas_token = "fakesastoken"
+      }
+      private_network_service = %s
+    }
+    gcs_data_sink {
+      bucket_name = google_storage_bucket.data_sink.name
+      path        = "foo/bar/"
+    }
+  }
+
+  schedule {
+    schedule_start_date {
+      year  = 2024
+      month = 1
+      day   = 1
+    }
+    schedule_end_date {
+      year  = 2024
+      month = 1
+      day   = 1
+    }
+  }
+
+  depends_on = [
+    google_storage_bucket_iam_member.data_sink,
+  ]
+}
+`,
+		project,
+		dataSinkBucketName,
+		project,
+		project,
+		namespaceId,
+		location,
+		serviceIdA,
+		serviceIdB,
+		project,
+		pnsRef,
+	)
 }
 
 func testAccStorageTransferJob_withoutTransferManifest(project, dataSourceBucketName, dataSinkBucketName, transferJobDescription string) string {
 	return fmt.Sprintf(`
 data "google_storage_transfer_project_service_account" "default" {
-  project = "%[1]s"
+  project = "%s"
 }
 
 resource "google_storage_bucket" "data_source" {
-  project                      = "%[1]s"
-  name                         = "%[2]s"
+  project                      = "%s"
+  name                         = "%s"
   location                     = "US"
   force_destroy                = true
   uniform_bucket_level_access = true
 }
 
 resource "google_storage_bucket" "data_sink" {
-  project                      = "%[1]s"
-  name                         = "%[3]s"
+  project                      = "%s"
+  name                         = "%s"
   location                     = "US"
   force_destroy                = true
   uniform_bucket_level_access = true
@@ -3070,8 +3252,8 @@ resource "google_storage_bucket_iam_member" "sink_iam" {
 }
 
 resource "google_storage_transfer_job" "transfer_job" {
-  description = "%[4]s"
-  project     = "%[1]s"
+  description = "%s"
+  project     = "%s"
 
   transfer_spec {
     gcs_data_source {
@@ -3102,5 +3284,13 @@ resource "google_storage_transfer_job" "transfer_job" {
   ]
 
 }
-`, project, dataSourceBucketName, dataSinkBucketName, transferJobDescription)
+`,
+		project,
+		project,
+		dataSourceBucketName,
+		project,
+		dataSinkBucketName,
+		transferJobDescription,
+		project,
+	)
 }

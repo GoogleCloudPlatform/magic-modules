@@ -55,22 +55,26 @@ nested_query:
     - namedPorts
   is_list_of_ids: false
   modify_by_patch: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   encoder: 'templates/terraform/encoders/normalize_group.go.tmpl'
-examples:
+samples:
   - name: 'instance_group_named_port_gke'
     primary_resource_id: 'my_port'
-    vars:
-      network_name: 'container-network'
-      subnetwork_name: 'container-subnetwork'
-      gke_cluster_name: 'my-cluster'
-      deletion_protection: 'true'
-    test_vars_overrides:
-      'deletion_protection': 'false'
-    oics_vars_overrides:
-      'deletion_protection': 'false'
-      # Multiple fine-grained resources
     skip_vcr: true
+    steps:
+      - name: 'instance_group_named_port_gke'
+        resource_id_vars:
+          network_name: 'container-network'
+          subnetwork_name: 'container-subnetwork'
+          gke_cluster_name: 'my-cluster'
+          deletion_protection: 'true'
+        test_vars_overrides:
+          'deletion_protection': 'false'
+        oics_vars_overrides:
+          'deletion_protection': 'false'
+          # Multiple fine-grained resources
 parameters:
   - name: 'group'
     type: ResourceRef

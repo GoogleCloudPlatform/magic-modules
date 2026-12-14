@@ -1,0 +1,349 @@
+package saasruntime_test
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+
+	"github.com/hashicorp/terraform-provider-google/google/acctest"
+	"github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/saasruntime"
+)
+
+func TestAccSaasRuntimeRolloutKind_update(t *testing.T) {
+	t.Parallel()
+	resourcemanager.BootstrapIamMembers(t, []resourcemanager.IamMember{
+		{
+			Member: "serviceAccount:service-{project_number}@gcp-sa-saasservicemgmt.iam.gserviceaccount.com",
+			Role:   "roles/saasservicemgmt.serviceAgent",
+		},
+	})
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckSaasRuntimeRolloutKindDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccSaasRuntimeRolloutKind_basic(context),
+			},
+			{
+				ResourceName:            "google_saas_runtime_rollout_kind.example",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"annotations", "labels", "location", "rollout_kind_id", "terraform_labels"},
+			},
+			{
+				Config: testAccSaasRuntimeRolloutKind_pacing(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_saas_runtime_rollout_kind.example", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_saas_runtime_rollout_kind.example",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"annotations", "labels", "location", "rollout_kind_id", "terraform_labels"},
+			},
+			{
+				Config: testAccSaasRuntimeRolloutKind_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_saas_runtime_rollout_kind.example", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_saas_runtime_rollout_kind.example",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"annotations", "labels", "location", "rollout_kind_id", "terraform_labels"},
+			},
+			{
+				Config: testAccSaasRuntimeRolloutKind_pacingCountOnly(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_saas_runtime_rollout_kind.example", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_saas_runtime_rollout_kind.example",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"annotations", "labels", "location", "rollout_kind_id", "terraform_labels"},
+			},
+			{
+				Config: testAccSaasRuntimeRolloutKind_pacingPercentOnly(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_saas_runtime_rollout_kind.example", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_saas_runtime_rollout_kind.example",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"annotations", "labels", "location", "rollout_kind_id", "terraform_labels"},
+			},
+			{
+				Config: testAccSaasRuntimeRolloutKind_pacingCleared(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_saas_runtime_rollout_kind.example", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_saas_runtime_rollout_kind.example",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"annotations", "labels", "location", "rollout_kind_id", "terraform_labels"},
+			},
+		},
+	})
+}
+
+func testAccSaasRuntimeRolloutKind_basic(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_saas_runtime_saas" "example_saas" {
+  saas_id  = "tf-test-example-saas%{random_suffix}"
+  location = "global"
+
+  locations {
+    name = "us-central1"
+  }
+}
+
+resource "google_saas_runtime_unit_kind" "example_unitkind" {
+  location     = "global"
+  unit_kind_id = "tf-test-example-unitkind%{random_suffix}"
+  saas         = google_saas_runtime_saas.example_saas.id
+}
+
+resource "google_saas_runtime_rollout_kind" "example" {
+  location          = "global"
+  rollout_kind_id   = "tf-test-example-rolloutkind%{random_suffix}"
+  unit_kind         = google_saas_runtime_unit_kind.example_unitkind.id
+
+  rollout_orchestration_strategy = "Google.Cloud.Simple.OneLocationAtATime"
+  error_budget {
+    allowed_count = 1
+  }
+  update_unit_kind_strategy = "UPDATE_UNIT_KIND_STRATEGY_ON_START"
+  unit_filter = "unit.labels['key1'] == 'value1'"
+}
+`, context)
+}
+
+func testAccSaasRuntimeRolloutKind_pacing(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_saas_runtime_saas" "example_saas" {
+  saas_id  = "tf-test-example-saas%{random_suffix}"
+  location = "global"
+
+  locations {
+    name = "us-central1"
+  }
+}
+
+resource "google_saas_runtime_unit_kind" "example_unitkind" {
+  location     = "global"
+  unit_kind_id = "tf-test-example-unitkind%{random_suffix}"
+  saas         = google_saas_runtime_saas.example_saas.id
+}
+
+resource "google_saas_runtime_rollout_kind" "example" {
+  location          = "global"
+  rollout_kind_id   = "tf-test-example-rolloutkind%{random_suffix}"
+  unit_kind         = google_saas_runtime_unit_kind.example_unitkind.id
+
+  rollout_orchestration_strategy = "Google.Cloud.Simple.OneLocationAtATime"
+  error_budget {
+    allowed_count = 1
+  }
+  update_unit_kind_strategy = "UPDATE_UNIT_KIND_STRATEGY_ON_START"
+  unit_filter = "unit.labels['key1'] == 'value1'"
+  unit_update_pacing {
+    max_concurrent_operations_count = 2
+    max_concurrent_operations_percent {
+      value = "10.5"
+    }
+  }
+}
+`, context)
+}
+
+func testAccSaasRuntimeRolloutKind_update(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_saas_runtime_saas" "example_saas" {
+  saas_id  = "tf-test-example-saas%{random_suffix}"
+  location = "global"
+
+  locations {
+    name = "us-central1"
+  }
+}
+
+resource "google_saas_runtime_unit_kind" "example_unitkind" {
+  location     = "global"
+  unit_kind_id = "tf-test-example-unitkind%{random_suffix}"
+  saas         = google_saas_runtime_saas.example_saas.id
+}
+
+resource "google_saas_runtime_rollout_kind" "example" {
+  location          = "global"
+  rollout_kind_id   = "tf-test-example-rolloutkind%{random_suffix}"
+  unit_kind         = google_saas_runtime_unit_kind.example_unitkind.id
+
+  rollout_orchestration_strategy = "Google.Cloud.Simple.AllAtOnce"
+  error_budget {
+    allowed_percentage = 10
+  }
+  unit_filter = "unit.labels['key2'] == 'value2'"
+  update_unit_kind_strategy = "UPDATE_UNIT_KIND_STRATEGY_NEVER"
+  labels = {
+    updated = "true"
+  }
+  annotations = {
+    "annotation-one": "bar"
+  }
+  unit_update_pacing {
+    max_concurrent_operations_count = 5
+    max_concurrent_operations_percent {
+      value = "20.5"
+    }
+  }
+}
+`, context)
+}
+
+func testAccSaasRuntimeRolloutKind_pacingCountOnly(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_saas_runtime_saas" "example_saas" {
+  saas_id  = "tf-test-example-saas%{random_suffix}"
+  location = "global"
+
+  locations {
+    name = "us-central1"
+  }
+}
+
+resource "google_saas_runtime_unit_kind" "example_unitkind" {
+  location     = "global"
+  unit_kind_id = "tf-test-example-unitkind%{random_suffix}"
+  saas         = google_saas_runtime_saas.example_saas.id
+}
+
+resource "google_saas_runtime_rollout_kind" "example" {
+  location          = "global"
+  rollout_kind_id   = "tf-test-example-rolloutkind%{random_suffix}"
+  unit_kind         = google_saas_runtime_unit_kind.example_unitkind.id
+
+  rollout_orchestration_strategy = "Google.Cloud.Simple.AllAtOnce"
+  error_budget {
+    allowed_percentage = 10
+  }
+  unit_filter = "unit.labels['key2'] == 'value2'"
+  update_unit_kind_strategy = "UPDATE_UNIT_KIND_STRATEGY_NEVER"
+  labels = {
+    updated = "true"
+  }
+  annotations = {
+    "annotation-one": "bar"
+  }
+  unit_update_pacing {
+    max_concurrent_operations_count = 5
+  }
+}
+`, context)
+}
+
+func testAccSaasRuntimeRolloutKind_pacingPercentOnly(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_saas_runtime_saas" "example_saas" {
+  saas_id  = "tf-test-example-saas%{random_suffix}"
+  location = "global"
+
+  locations {
+    name = "us-central1"
+  }
+}
+
+resource "google_saas_runtime_unit_kind" "example_unitkind" {
+  location     = "global"
+  unit_kind_id = "tf-test-example-unitkind%{random_suffix}"
+  saas         = google_saas_runtime_saas.example_saas.id
+}
+
+resource "google_saas_runtime_rollout_kind" "example" {
+  location          = "global"
+  rollout_kind_id   = "tf-test-example-rolloutkind%{random_suffix}"
+  unit_kind         = google_saas_runtime_unit_kind.example_unitkind.id
+
+  rollout_orchestration_strategy = "Google.Cloud.Simple.AllAtOnce"
+  error_budget {
+    allowed_percentage = 10
+  }
+  unit_filter = "unit.labels['key2'] == 'value2'"
+  update_unit_kind_strategy = "UPDATE_UNIT_KIND_STRATEGY_NEVER"
+  labels = {
+    updated = "true"
+  }
+  annotations = {
+    "annotation-one": "bar"
+  }
+  unit_update_pacing {
+    max_concurrent_operations_percent {
+      value = "20.5"
+    }
+  }
+}
+`, context)
+}
+
+func testAccSaasRuntimeRolloutKind_pacingCleared(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_saas_runtime_saas" "example_saas" {
+  saas_id  = "tf-test-example-saas%{random_suffix}"
+  location = "global"
+
+  locations {
+    name = "us-central1"
+  }
+}
+
+resource "google_saas_runtime_unit_kind" "example_unitkind" {
+  location     = "global"
+  unit_kind_id = "tf-test-example-unitkind%{random_suffix}"
+  saas         = google_saas_runtime_saas.example_saas.id
+}
+
+resource "google_saas_runtime_rollout_kind" "example" {
+  location          = "global"
+  rollout_kind_id   = "tf-test-example-rolloutkind%{random_suffix}"
+  unit_kind         = google_saas_runtime_unit_kind.example_unitkind.id
+
+  rollout_orchestration_strategy = "Google.Cloud.Simple.AllAtOnce"
+  error_budget {
+    allowed_percentage = 10
+  }
+  unit_filter = "unit.labels['key2'] == 'value2'"
+  update_unit_kind_strategy = "UPDATE_UNIT_KIND_STRATEGY_NEVER"
+  labels = {
+    updated = "true"
+  }
+  annotations = {
+    "annotation-one": "bar"
+  }
+}
+`, context)
+}

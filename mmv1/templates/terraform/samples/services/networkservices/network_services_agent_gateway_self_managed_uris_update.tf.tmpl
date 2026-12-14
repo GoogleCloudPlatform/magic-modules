@@ -1,0 +1,39 @@
+resource "google_network_services_gateway" "default" {
+  name     = "{{index $.ResourceIdVars "gateway_name"}}"
+  location = "us-central1"
+  type     = "OPEN_MESH"
+  ports    = [443]
+  scope    = "{{index $.ResourceIdVars "gateway_scope"}}"
+}
+
+resource "google_network_services_gateway" "secondary" {
+  name     = "{{index $.ResourceIdVars "secondary_gateway_name"}}"
+  location = "us-central1"
+  type     = "OPEN_MESH"
+  ports    = [443]
+  scope    = "{{index $.ResourceIdVars "secondary_gateway_scope"}}"
+}
+
+resource "google_network_services_agent_gateway" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "name"}}"
+  location = "us-central1"
+
+  self_managed {
+    resource_uris = {{index $.Vars "resource_uris"}}
+  }
+
+  registries = [
+    "//agentregistry.googleapis.com/projects/{{index $.TestEnvVars "project"}}/locations/us-central1"
+  ]
+
+  depends_on = [
+    google_project_service.agent_registry,
+    google_network_services_gateway.default,
+    google_network_services_gateway.secondary,
+  ]
+}
+
+resource "google_project_service" "agent_registry" {
+  service            = "agentregistry.googleapis.com"
+  disable_on_destroy = false
+}

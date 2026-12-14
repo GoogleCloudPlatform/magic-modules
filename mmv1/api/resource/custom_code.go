@@ -81,10 +81,14 @@ type CustomCode struct {
 	// in the Create function directly without modification.
 	PostCreate string `yaml:"post_create,omitempty"`
 
-	// This code is run after the Create call fails before the error is
-	// returned. It's placed in the Create function directly without
-	// modification.
+	// This code is run after waiting for the Create operation of an async
+	// resource fails. It is wrapped in a function; returning nil ignores
+	// the error.
 	PostCreateFailure string `yaml:"post_create_failure,omitempty"`
+
+	// This code is run after the Create request fails. It is wrapped in a
+	// function; returning nil ignores the error.
+	PostCreateRequestFailure string `yaml:"post_create_request_failure,omitempty"`
 
 	// This code replaces the entire contents of the Create call. It
 	// should be used for resources that don't have normal creation
@@ -111,6 +115,15 @@ type CustomCode struct {
 	// false.
 	PostUpdate string `yaml:"post_update,omitempty"`
 
+	// This code is run after waiting for the Update operation of an async
+	// resource fails. It is wrapped in a function; returning nil ignores
+	// the error.
+	PostUpdateFailure string `yaml:"post_update_failure,omitempty"`
+
+	// This code is run after the Update request fails. It is wrapped in a
+	// function; returning nil ignores the error.
+	PostUpdateRequestFailure string `yaml:"post_update_request_failure,omitempty"`
+
 	// This code replaces the entire contents of the Update call. It
 	// should be used for resources that don't have normal update
 	// semantics that cannot be supported well by other MM features.
@@ -123,6 +136,15 @@ type CustomCode struct {
 
 	// This code is run just after the Delete call happens.
 	PostDelete string `yaml:"post_delete,omitempty"`
+
+	// This code is run after waiting for the Delete operation of an async
+	// resource fails. It is wrapped in a function; returning nil ignores
+	// the error.
+	PostDeleteFailure string `yaml:"post_delete_failure,omitempty"`
+
+	// This code is run after the Delete request fails. It is wrapped in a
+	// function; returning nil ignores the error.
+	PostDeleteRequestFailure string `yaml:"post_delete_request_failure,omitempty"`
 
 	// This code replaces the entire delete method.  Since the delete
 	// method's function header can't be changed, the template

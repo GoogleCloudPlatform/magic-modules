@@ -15,30 +15,39 @@
 name: UnitKind
 description: A UnitKind serves as a template or type definition for a group of Units. Units that belong to the same UnitKind are managed together, follow the same release model, and are typically updated together through rollouts.
 base_url: projects/{{project}}/locations/{{location}}/unitKinds
-update_mask: true
 self_link: projects/{{project}}/locations/{{location}}/unitKinds/{{unit_kind_id}}
 create_url: projects/{{project}}/locations/{{location}}/unitKinds?unitKindId={{unit_kind_id}}
+update_mask: true
 update_verb: PATCH
 id_format: projects/{{project}}/locations/{{location}}/unitKinds/{{unit_kind_id}}
 import_format:
   - projects/{{project}}/locations/{{location}}/unitKinds/{{unit_kind_id}}
-min_version: beta
-examples:
-  - name: saas_runtime_unit_kind_basic
-    primary_resource_id: "example"
-    min_version: 'beta'
-    vars:
-      saas_name: example-saas
-      cluster_unitkind_name: cluster-unitkind
-      app_unitkind_name: app-unitkind
-      release_name: example-release
-    test_env_vars:
-      project: 'PROJECT_NAME'
-    bootstrap_iam:
-      - member: "serviceAccount:service-{project_number}@gcp-sa-saasservicemgmt.iam.gserviceaccount.com"
-        role: "roles/saasservicemgmt.serviceAgent"
-autogen_async: false
 autogen_status: VW5pdEtpbmQ=
+autogen_async: false
+# DeleteUnitKind returns before the resource is removed (no long-running
+# operation); poll until GET returns 404 so destroy completes only once the
+# UnitKind is gone.
+async:
+  type: PollAsync
+  actions: [delete]
+  check_response_func_existence: transport_tpg.PollCheckForExistence
+  check_response_func_absence: transport_tpg.PollCheckForAbsence
+  suppress_error: false
+samples:
+  - name: saas_runtime_unit_kind_basic
+    primary_resource_id: example
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-saasservicemgmt.iam.gserviceaccount.com
+        role: roles/saasservicemgmt.serviceAgent
+    steps:
+      - name: saas_runtime_unit_kind_basic
+        resource_id_vars:
+          saas_name: example-saas
+          cluster_unitkind_name: cluster-unitkind
+          app_unitkind_name: app-unitkind
+          release_name: example-release
+        test_env_vars:
+          project: PROJECT_NAME
 parameters:
   - name: location
     type: String
@@ -61,6 +70,68 @@ properties:
       They are not queryable and should be preserved when modifying objects.
 
       More info: https://kubernetes.io/docs/user-guide/annotations
+  - name: appParams
+    type: NestedObject
+    description: |-
+      Parameters for creating an App Hub Application for the Units of this
+      UnitKind.
+    properties:
+      - name: group
+        type: String
+        description: |-
+          Grouping used to construct the name of the App Hub Application.
+          Multiple UnitKinds can specify the same group to use the same
+          Application across their respective Units. Corresponds to the
+          app_boundary_id in the ADC composite ApplicationTemplate. If empty,
+          the service creates no App Hub application.
+      - name: scope
+        type: NestedObject
+        description: |-
+          Corresponds to the scope in the ADC composite ApplicationTemplate.
+        properties:
+          - name: type
+            type: String
+            required: true
+            description: |-
+              Scope type.
+              Possible values:
+              TYPE_REGIONAL
+              TYPE_GLOBAL
+  - name: applicationTemplateComponent
+    type: NestedObject
+    description: |-
+      Reference to a component and revision in a composite Application Design
+      Center ApplicationTemplate.
+    properties:
+      - name: compositeRef
+        type: NestedObject
+        description: Reference to the composite ApplicationTemplate.
+        properties:
+          - name: applicationTemplate
+            type: String
+            required: true
+            description: |-
+              Reference to the ApplicationTemplate resource, in the format
+              `projects/{project}/locations/{location}/spaces/{space}/applicationTemplates/{applicationTemplate}`.
+          - name: revision
+            type: String
+            description: |-
+              Revision of the ApplicationTemplate, as a full resource name
+              prefixed by `application_template`.
+          - name: syncOperation
+            type: String
+            description: Reference to the ongoing import and replication operation. Opaque for external usage.
+            output: true
+      - name: component
+        type: String
+        description: |-
+          Name of the component in the composite ApplicationTemplate (the root
+          module ID, e.g. a composite component ID or `native-components`).
+      - name: revision
+        type: String
+        description: |-
+          Revision of the component. If the component does not have a revision,
+          this is the revision of the composite ApplicationTemplate.
   - name: createTime
     type: String
     description: The timestamp when the resource was created.
@@ -90,6 +161,27 @@ properties:
           description: The unit kind of the dependency.
           immutable: true
           required: true
+  - name: durationLimits
+    type: NestedObject
+    description: |-
+      Defines the default duration limits for UnitOperations
+      created from this UnitKind. These settings provide a baseline for
+      execution time constraints.
+    properties:
+      - name: unitOperationTimeout
+        type: String
+        description: |-
+          The maximum duration a UnitOperation is allowed to execute in the
+          RUNNING state.
+
+          - Minimum value: 60 seconds (1 minute)
+          - Maximum value: 604800 seconds (7 days)
+
+          If this field is not set, or if the provided value falls outside the
+          allowed range, the system will use a default timeout of 10800 seconds (3
+          hours).
+
+          A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.5s".
   - name: etag
     type: String
     description: |-

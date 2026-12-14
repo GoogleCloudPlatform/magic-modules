@@ -21,6 +21,16 @@ is not declared using the corresponding property.
 ### `type`
 Sets the expected data type of the field. All valid types are declared [here](https://github.com/GoogleCloudPlatform/magic-modules/blob/d7777055cb7618648725abd16d3b05e5c138fc56/mmv1/api/type.go#L673).
 
+### `description`
+Sets the human-readable description for the field in the provider schema and
+generated Registry documentation.
+
+Strip redundant API/proto field-behavior prefixes—such as `Optional.`,
+`Required.`, and `Output only.`—from the start of descriptions. MMv1
+automatically prepends `(Optional)`, `(Required)`, or `(Output)` based on the
+field's schema attributes, so keeping those prefixes produces duplicated text
+(for example, `(Optional) Optional. ...`).
+
 ### `min_version: beta`
 Marks the field (and any subfields) as beta-only. Ensure a beta version block
 is present in provider.yaml. Do not use if an ancestor field (or the overall
@@ -69,6 +79,41 @@ Example:
 
 ```yaml
 update_verb: 'POST'
+```
+
+### `update_mask_fields`
+Overrides the field path(s) added to the `updateMask` query parameter when this
+field changes on a resource with [`update_mask: true`]({{< ref "/reference/resource#update_mask" >}}).
+
+By default, MMv1 adds the top-level field's API name to `updateMask` whenever
+any subfield inside it changes. Some APIs reject a top-level mask on nested
+objects—for example, when the object contains immutable or `OUTPUT_ONLY`
+subfields, or when the API only accepts leaf paths in `updateMask`. Setting
+`update_mask_fields` lets you declare the mutable leaf paths directly in YAML
+and is preferred over writing a [`pre_update`]({{< ref "/develop/custom-code#pre_post_injection" >}})
+hook to rewrite `updateMask`.
+
+Notes and trade-offs:
+
+- Only supported on top-level fields (or fields directly inside a
+  `flatten_object: true` parent); setting `update_mask_fields` on nested fields
+  fails validation.
+- Whenever any part of the field changes, **all** listed paths are included in
+  `updateMask`. This force-sets those subfields on update, which is generally
+  fine when Terraform sends the full object values. Only fall back to a
+  `pre_update` hook if the API rejects unchanged leaf paths or requires
+  per-subfield change detection.
+
+Example:
+
+```yaml
+- name: 'cacheParameters'
+  type: NestedObject
+  update_mask_fields:
+    - 'cache_parameters.cache_config.cifs_change_notify_enabled'
+    - 'cache_parameters.cache_config.writeback_enabled'
+  properties:
+    ...
 ```
 
 ### `required`
@@ -120,25 +165,6 @@ write_only: true
 
 **Warning:** This field cannot be used in combination with `exactly_one_of` on multiple write-only fields. This is planned to be [fixed in the future](https://github.com/hashicorp/terraform-provider-google/issues/24327).
 
-### `write_only_legacy` (deprecated)
-If true, the field is considered "write-only", which means that its value will
-be obscured in Terraform output as well as not be stored in state. This field is meant to replace `sensitive` as it doesn't store the value in state.
-See [Ephemerality in Resources - Use Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral/write-only)
-for more information.
-
-Write-only fields are only supported in Terraform v1.11+. Because the provider supports earlier Terraform versions, write only fields must be paired with (mutually exclusive) `sensitive` fields covering the same functionality for compatibility with those older versions.
-This field cannot be used in conjunction with `immutable` or `sensitive`.
-
-**Note**: Due to write-only not being read from the API, it is not possible to update the field directly unless a sidecar field is used. (e.g. `password` as a write-only field and `password_wo_version` as an immutable field meant for updating).
-
-Example:
-
-```yaml
-write_only_legacy: true
-```
-
-**Deprecated**: This field is deprecated and will be removed in a future release.
-
 ### `ignore_read`
 If true, the provider sets the field's value in the resource state based only
 on the user's configuration. If false or unset, the provider sets the field's
@@ -156,9 +182,10 @@ ignore_read: true
 
 ### `default_value`
 Sets a client-side default value for the field. This should be used if the
-API has a default value that applies in all cases and is stable. Removing
-or changing a default value is a breaking change. If unset, the field defaults
-to an "empty" value (such as zero, false, or an empty string).
+API has a default value that applies in all cases and is stable. Changing a
+default value, or removing it without switching to `default_from_api: true`,
+is a breaking change. If unset, the field defaults to an "empty" value (such
+as zero, false, or an empty string).
 
 Example:
 
@@ -277,7 +304,7 @@ is preferred because it will allow the user to see a clearer diff when the field
 
 The function specified can be a
 [provider-specific function](https://github.com/hashicorp/terraform-provider-google-beta/blob/main/google-beta/tpgresource/common_diff_suppress.go)
-(for example, `tgpresource.CaseDiffSuppress`) or a function defined in resource-specific
+(for example, `tpgresource.CaseDiffSuppress`) or a function defined in resource-specific
 [custom code]({{<ref "/develop/custom-code#add-reusable-variables-and-functions" >}}).
 
 Example:
@@ -368,6 +395,14 @@ understand how the resource maps to the underlying API.
   api_name: otherFieldName
 ```
 
+Setting `api_name: '.'` on a nested property maps it to its parent's API field
+in generated resource metadata (`_generated_meta.yaml`), which is useful for
+synthetic child fields representing an empty API object (for example, an
+`enabled` boolean inside a nested block). Because `api_name` is also used during
+code generation, `api_name: '.'` is restricted to children of a `NestedObject`
+that sets both `custom_expand` and `custom_flatten`, and cannot be used with
+`flatten_object` on the property or its parent.
+
 ### `url_param_only`
 If true, the field is not sent in the resource body, and the provider does
 not read the field value from the API response. If unset or false, the field
@@ -381,8 +416,7 @@ url_param_only: true
 ## `Enum` properties
 
 ### `enum_values`
-Enum only. If the allowed values may change in the future, use a String field instead and link to API documentation
-stating the current allowed values in the String field's description. 
+Enum only. Use `Enum` when new values require new config or values change less than yearly (excluding external versions/catalogs); otherwise use `String` and link API docs in the description.
 See [Best practices: Validation]({{< ref "/best-practices/validation" >}}) for more information.
 
 Do not include UNSPECIFIED values in this list.
@@ -525,4 +559,26 @@ properties:
     type: String
     description: |
       MULTI_LINE_FIELD_DESCRIPTION
+```
+
+## `JsonValue`
+
+Represents an arbitrary JSON value in the REST API (such as `google.protobuf.Value`, `google.protobuf.Struct`, recursive JSON schemas, or untyped JSON objects/arrays) exposed in Terraform as a JSON-encoded string (`TypeString`).
+
+For configurable fields, `JsonValue` automatically:
+- Validates that the configured string is valid JSON (`validation.StringIsJSON`).
+- Normalizes the JSON string in Terraform state (`structure.NormalizeJsonString`) to avoid whitespace/formatting diffs.
+- Unmarshals the JSON string into a structured value when sending API requests, and marshals the API response back into a JSON string on read.
+
+For output-only (`output: true`) fields, `JsonValue` marshals the API response value into a JSON string on read.
+
+Only use `JsonValue` when the REST API sends and receives structured JSON on the wire. If the REST API field itself is a raw string containing JSON, use `type: String` instead.
+
+Example:
+
+```yaml
+- name: 'payload'
+  type: JsonValue
+  description: |
+    Arbitrary JSON payload passed to the service.
 ```

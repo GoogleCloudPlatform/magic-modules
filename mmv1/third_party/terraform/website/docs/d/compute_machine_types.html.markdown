@@ -104,9 +104,11 @@ The following attributes are exported:
 
 * `name` - The name of the machine type.
 
+* `architecture` - The architecture of the machine type, either `X86_64` or `ARM64` when reported by the API. May be empty for legacy machine types.
+
 * `description` - A textual description of the machine type.
 
-* `bundled_local_ssds` - ([Beta](../guides/provider_versions.html.markdown)) The configuration of bundled local SSD for the machine type. Structure is [documented below](#nested_bundled_local_ssds).
+* `bundled_local_ssds` - The configuration of bundled local SSD for the machine type. Structure is [documented below](#nested_bundled_local_ssds).
 
 * `deprecated` - The deprecation status associated with this machine type. Structure is [documented below](#nested_deprecated).
 
@@ -126,9 +128,9 @@ The following attributes are exported:
 
 <a name="nested_bundled_local_ssds"></a>The `bundled_local_ssds` block supports:
 
-* `default_interface` - ([Beta](../guides/provider_versions.html.markdown)) The default disk interface if the interface is not specified.
+* `default_interface` - The default disk interface if the interface is not specified.
 
-* `partition_count` - ([Beta](../guides/provider_versions.html.markdown)) The number of partitions.
+* `partition_count` - The number of partitions.
 
 <a name="nested_deprecated"></a>The `deprecated` block supports:
 

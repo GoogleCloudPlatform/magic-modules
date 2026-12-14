@@ -16,12 +16,11 @@ name: 'NetworkFirewallPolicyPacketMirroringRule'
 api_resource_type_kind: FirewallPolicy
 api_resource_field: 'packetMirroringRules'
 kind: 'compute#packetMirroringRule'
-min_version: 'beta'
 description: |
   Represents a packet mirroring rule that describes one or more match conditions along with the action to be taken when traffic matches this condition (mirror or do_not_mirror).
 references:
   guides:
-  api: 'https://cloud.google.com/compute/docs/reference/rest/beta/networkFirewallPolicies/addPacketMirroringRule'
+  api: 'https://cloud.google.com/compute/docs/reference/rest/v1/networkFirewallPolicies/addPacketMirroringRule'
 docs:
 id_format: 'projects/{{project}}/global/firewallPolicies/{{firewall_policy}}/packetMirroringRules/{{priority}}'
 base_url: 'projects/{{project}}/global/firewallPolicies/{{firewall_policy}}'
@@ -34,6 +33,8 @@ delete_verb: 'POST'
 legacy_long_form_project: true
 import_format:
   - 'projects/{{project}}/global/firewallPolicies/{{firewall_policy}}/packetMirroringRules/{{priority}}'
+generate_list_resource: true
+collection_url_key: 'packetMirroringRules'
 timeouts:
   insert_minutes: 20
   update_minutes: 20
@@ -45,21 +46,25 @@ async:
     base_url: '{{op_id}}'
   result:
     resource_inside_response: false
-examples:
+api_version:
+  ga: '2026-11-01'
+samples:
   - name: 'compute_network_firewall_policy_packet_mirroring_rule'
     primary_resource_id: 'primary'
-    vars:
-      fw_policy: 'fw-policy'
-      network_name: 'fw-network'
-      tag_key: 'tag-key'
-      tag_value: 'tag-value'
-      deployment_group_id: 'deployment-group'
-      endpoint_group_id: 'endpoint-group'
-      security_profile_name: 'sec-profile'
-      security_profile_group_name: 'sec-profile-group'
-    test_env_vars:
-      project_name: 'PROJECT_NAME'
-      org_id: 'ORG_ID'
+    steps:
+      - name: 'compute_network_firewall_policy_packet_mirroring_rule'
+        resource_id_vars:
+          fw_policy: 'fw-policy'
+          network_name: 'fw-network'
+          tag_key: 'tag-key'
+          tag_value: 'tag-value'
+          deployment_group_id: 'deployment-group'
+          endpoint_group_id: 'endpoint-group'
+          security_profile_name: 'sec-profile'
+          security_profile_group_name: 'sec-profile-group'
+        test_env_vars:
+          project_name: 'PROJECT_NAME'
+          org_id: 'ORG_ID'
 parameters:
   - name: 'firewallPolicy'
     type: ResourceRef
@@ -165,13 +170,10 @@ properties:
             Name of the secure tag, created with TagManager's TagValue API.
             diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
         - name: 'state'
-          type: Enum
+          type: String
           description: |
             State of the secure tag, either EFFECTIVE or INEFFECTIVE. A secure tag is INEFFECTIVE when it is deleted or its network is deleted.
           output: true
-          enum_values:
-            - 'EFFECTIVE'
-            - 'INEFFECTIVE'
   - name: 'tlsInspect'
     type: Boolean
     description: |

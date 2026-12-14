@@ -1,6 +1,7 @@
 package container
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/GoogleCloudPlatform/terraform-google-conversion/v7/pkg/tpgresource"
 
 	"github.com/GoogleCloudPlatform/terraform-google-conversion/v7/pkg/verify"
+	"github.com/hashicorp/go-cty/cty"
 	"google.golang.org/api/container/v1"
 )
 
@@ -191,6 +193,25 @@ func schemaContainerdConfig() *schema.Schema {
 					}},
 			},
 		}},
+	}
+}
+
+func schemaTaintConfig() *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeList,
+		Optional:    true,
+		MaxItems:    1,
+		Description: `Taint configuration for this node.`,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"architecture_taint_behavior": {
+					Type:         schema.TypeString,
+					Required:     true,
+					Description:  `Architecture taint behavior. Controls, how we apply taints based on the node architecture.`,
+					ValidateFunc: validation.StringInSlice([]string{"ARCHITECTURE_TAINT_BEHAVIOR_UNSPECIFIED", "NONE", "ARM"}, false),
+				},
+			},
+		},
 	}
 }
 
@@ -412,6 +433,13 @@ func schemaNodeConfig() *schema.Schema {
 								ValidateFunc: validation.IntAtLeast(0),
 								Description:  `Number of local SSDs to be utilized for GKE Data Cache. Uses NVMe interfaces.`,
 							},
+							"ephemeral_capacity_gb": {
+								Type:         schema.TypeInt,
+								Optional:     true,
+								ForceNew:     true,
+								ValidateFunc: validation.IntAtLeast(0),
+								Description:  `Number of gigabytes of local SSD capacity to use for ephemeral storage in mixed local SSD mode. The remaining capacity is available for raw block storage.`,
+							},
 						},
 					},
 				},
@@ -482,6 +510,13 @@ func schemaNodeConfig() *schema.Schema {
 					Optional:    true,
 					Computed:    true,
 					Description: `The name of a Google Compute Engine machine type.`,
+				},
+
+				"gpudirect_strategy": {
+					Type:        schema.TypeString,
+					Optional:    true,
+					ForceNew:    true,
+					Description: `GPUDirect RDMA strategy for the node pool.`,
 				},
 
 				"metadata": {
@@ -640,6 +675,8 @@ func schemaNodeConfig() *schema.Schema {
 					},
 				},
 
+				"taint_config": schemaTaintConfig(),
+
 				"effective_taints": {
 					Type:        schema.TypeList,
 					Computed:    true,
@@ -694,7 +731,7 @@ func schemaNodeConfig() *schema.Schema {
 								Type:         schema.TypeString,
 								Required:     true,
 								Description:  `Type of the sandbox to use for the node (e.g. 'gvisor')`,
-								ValidateFunc: validation.StringInSlice([]string{"gvisor"}, false),
+								ValidateFunc: validation.StringInSlice([]string{"gvisor", "microvm"}, false),
 							},
 						},
 					},
@@ -720,6 +757,21 @@ func schemaNodeConfig() *schema.Schema {
 								Optional:     true,
 								ValidateFunc: validation.StringInSlice([]string{"static", "none", ""}, false),
 								Description:  `Control the CPU management policy on the node.`,
+							},
+							"crash_loop_back_off": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								MaxItems:    1,
+								Description: `Contains configuration options to modify node-level parameters for container restart behavior.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"max_container_restart_period": {
+											Type:        schema.TypeString,
+											Optional:    true,
+											Description: `The maximum duration the backoff delay can accrue to for container restarts.`,
+										},
+									},
+								},
 							},
 							"memory_manager": {
 								Type:        schema.TypeList,
@@ -795,6 +847,17 @@ func schemaNodeConfig() *schema.Schema {
 								Optional:    true,
 								Description: `Defines the maximum number of container log files that can be present for a container.`,
 							},
+							"container_log_max_workers": {
+								Type:        schema.TypeInt,
+								Optional:    true,
+								Description: `Defines the maximum number of concurrent workers to rotate container log files.`,
+							},
+							"container_log_monitor_interval": {
+								Type:             schema.TypeString,
+								Optional:         true,
+								DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+								Description:      `Specifies the interval at which the container logs are monitored for performing the log rotate operation.`,
+							},
 							"image_gc_low_threshold_percent": {
 								Type:        schema.TypeInt,
 								Optional:    true,
@@ -830,6 +893,18 @@ func schemaNodeConfig() *schema.Schema {
 								Type:        schema.TypeInt,
 								Optional:    true,
 								Description: `Defines the maximum allowed grace period (in seconds) to use when terminating pods in response to a soft eviction threshold being met.`,
+							},
+							"shutdown_grace_period_seconds": {
+								Type:        schema.TypeInt,
+								Optional:    true,
+								Computed:    true,
+								Description: `Controls the total duration of time (in seconds) the node delays shutdown.`,
+							},
+							"shutdown_grace_period_critical_pods_seconds": {
+								Type:        schema.TypeInt,
+								Optional:    true,
+								Computed:    true,
+								Description: `Controls the portion of total grace period (in seconds) that is specifically reserved for terminating critical pods.`,
 							},
 							"eviction_soft": {
 								Type:        schema.TypeList,
@@ -1103,6 +1178,42 @@ func schemaNodeConfig() *schema.Schema {
 									},
 								},
 							},
+							"custom_node_init": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								MaxItems:    1,
+								Description: `The custom node init settings.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"init_script": {
+											Type:        schema.TypeList,
+											Optional:    true,
+											MaxItems:    1,
+											Description: `The init script configuration.`,
+											Elem: &schema.Resource{
+												Schema: map[string]*schema.Schema{
+													"gcs_uri": {
+														Type:        schema.TypeString,
+														Optional:    true,
+														Description: `The GCS URI of the init script.`,
+													},
+													"gcs_generation": {
+														Type:        schema.TypeInt,
+														Optional:    true,
+														Computed:    true,
+														Description: `The GCS generation of the init script.`,
+													},
+													"gcp_secret_manager_secret_uri": {
+														Type:        schema.TypeString,
+														Optional:    true,
+														Description: `The Secret Manager secret URI of the init script.`,
+													},
+												},
+											},
+										},
+									},
+								},
+							},
 						},
 					},
 				},
@@ -1293,6 +1404,13 @@ func schemaNodeConfig() *schema.Schema {
 					ForceNew:    true,
 					Description: `Enables Flex Start provisioning model for the node pool`,
 				},
+				"consolidation_delay": {
+					Type:             schema.TypeString,
+					Optional:         true,
+					Computed:         true,
+					DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+					Description:      `Duration after which the Cluster Autoscaler can scale down underutilized nodes in the node pool.`,
+				},
 			},
 		},
 	}
@@ -1433,7 +1551,7 @@ func expandNodeConfig(d tpgresource.TerraformResourceData, prefix string, v inte
 		// Defaults can't be set on a list/set in the schema, so set the default on create here.
 		OauthScopes: defaultOauthScopes,
 	}
-	if len(nodeConfigs) == 0 {
+	if len(nodeConfigs) == 0 || nodeConfigs[0] == nil {
 		return nc
 	}
 
@@ -1445,6 +1563,10 @@ func expandNodeConfig(d tpgresource.TerraformResourceData, prefix string, v inte
 
 	if v, ok := nodeConfig["machine_type"]; ok {
 		nc.MachineType = v.(string)
+	}
+
+	if v, ok := nodeConfig["gpudirect_strategy"]; ok {
+		nc.GpuDirectConfig = expandGpuDirectConfig(v)
 	}
 
 	if v, ok := nodeConfig["guest_accelerator"]; ok {
@@ -1520,6 +1642,9 @@ func expandNodeConfig(d tpgresource.TerraformResourceData, prefix string, v inte
 		dataCacheCount, ok := conf["data_cache_count"]
 		if ok {
 			nc.EphemeralStorageLocalSsdConfig.DataCacheCount = int64(dataCacheCount.(int))
+		}
+		if ephemeralCapacityGb, ok := conf["ephemeral_capacity_gb"]; ok {
+			nc.EphemeralStorageLocalSsdConfig.EphemeralCapacityGb = int64(ephemeralCapacityGb.(int))
 		}
 
 	}
@@ -1694,6 +1819,31 @@ func expandNodeConfig(d tpgresource.TerraformResourceData, prefix string, v inte
 
 	if v, ok := nodeConfig["kubelet_config"]; ok {
 		nc.KubeletConfig = expandKubeletConfig(v)
+
+		rawConfigNPRoot := d.GetRawConfig()
+		if !rawConfigNPRoot.IsNull() && rawConfigNPRoot.Type().IsObjectType() {
+			if prefix != "" {
+				parts := strings.Split(prefix, ".")
+				npIndex, err := strconv.Atoi(parts[1])
+				if err != nil {
+					panic(fmt.Errorf("unexpected format for node pool path prefix: %w. value: %v", err, prefix))
+				}
+				rawConfigNPRoot = rawConfigNPRoot.GetAttr("node_pool").Index(cty.NumberIntVal(int64(npIndex)))
+			}
+
+			if vNC := rawConfigNPRoot.GetAttr("node_config"); vNC.LengthInt() > 0 {
+				if vKC := vNC.Index(cty.NumberIntVal(0)).GetAttr("kubelet_config"); vKC.LengthInt() > 0 {
+					vSGP := vKC.Index(cty.NumberIntVal(0)).GetAttr("shutdown_grace_period_seconds")
+					if vSGP != cty.NullVal(cty.Number) && !vSGP.IsNull() {
+						nc.KubeletConfig.ForceSendFields = append(nc.KubeletConfig.ForceSendFields, "ShutdownGracePeriodSeconds")
+					}
+					vSGPC := vKC.Index(cty.NumberIntVal(0)).GetAttr("shutdown_grace_period_critical_pods_seconds")
+					if vSGPC != cty.NullVal(cty.Number) && !vSGPC.IsNull() {
+						nc.KubeletConfig.ForceSendFields = append(nc.KubeletConfig.ForceSendFields, "ShutdownGracePeriodCriticalPodsSeconds")
+					}
+				}
+			}
+		}
 	}
 
 	if v, ok := nodeConfig["linux_node_config"]; ok {
@@ -1721,6 +1871,10 @@ func expandNodeConfig(d tpgresource.TerraformResourceData, prefix string, v inte
 		nc.SoleTenantConfig = expandSoleTenantConfig(v)
 	}
 
+	if v, ok := nodeConfig["taint_config"]; ok {
+		nc.TaintConfig = expandTaintConfig(v)
+	}
+
 	if v, ok := nodeConfig["enable_confidential_storage"]; ok {
 		nc.EnableConfidentialStorage = v.(bool)
 	}
@@ -1737,6 +1891,10 @@ func expandNodeConfig(d tpgresource.TerraformResourceData, prefix string, v inte
 		nc.FlexStart = v.(bool)
 	}
 
+	if v, ok := nodeConfig["consolidation_delay"]; ok {
+		nc.ConsolidationDelay = v.(string)
+	}
+
 	if v, ok := nodeConfig["confidential_nodes"]; ok {
 		nc.ConfidentialNodes = expandConfidentialNodes(v)
 	}
@@ -1750,7 +1908,7 @@ func expandBootDiskConfig(v interface{}) *container.BootDisk {
 		return nil
 	}
 	ls := v.([]interface{})
-	if len(ls) == 0 {
+	if len(ls) == 0 || ls[0] == nil {
 		return nil
 	}
 	cfg := ls[0].(map[string]interface{})
@@ -1796,7 +1954,7 @@ func expandWorkloadMetadataConfig(v interface{}) *container.WorkloadMetadataConf
 		return nil
 	}
 	ls := v.([]interface{})
-	if len(ls) == 0 {
+	if len(ls) == 0 || ls[0] == nil {
 		return nil
 	}
 	wmc := &container.WorkloadMetadataConfig{}
@@ -1822,7 +1980,7 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 		return nil
 	}
 	ls := v.([]interface{})
-	if len(ls) == 0 {
+	if len(ls) == 0 || ls[0] == nil {
 		return nil
 	}
 	cfg := ls[0].(map[string]interface{})
@@ -1852,6 +2010,12 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 	if containerLogMaxFiles, ok := cfg["container_log_max_files"]; ok {
 		kConfig.ContainerLogMaxFiles = int64(containerLogMaxFiles.(int))
 	}
+	if containerLogMaxWorkers, ok := cfg["container_log_max_workers"]; ok {
+		kConfig.ContainerLogMaxWorkers = int64(containerLogMaxWorkers.(int))
+	}
+	if containerLogMonitorInterval, ok := cfg["container_log_monitor_interval"]; ok {
+		kConfig.ContainerLogMonitorInterval = containerLogMonitorInterval.(string)
+	}
 	if imageGcLowThresholdPercent, ok := cfg["image_gc_low_threshold_percent"]; ok {
 		kConfig.ImageGcLowThresholdPercent = int64(imageGcLowThresholdPercent.(int))
 	}
@@ -1877,7 +2041,15 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 	if evictionMaxPodGracePeriodSeconds, ok := cfg["eviction_max_pod_grace_period_seconds"]; ok {
 		kConfig.EvictionMaxPodGracePeriodSeconds = int64(evictionMaxPodGracePeriodSeconds.(int))
 	}
-	if v, ok := cfg["eviction_soft"]; ok && len(v.([]interface{})) > 0 {
+	if shutdownGracePeriodSeconds, ok := cfg["shutdown_grace_period_seconds"]; ok {
+		kConfig.ShutdownGracePeriodSeconds = int64(shutdownGracePeriodSeconds.(int))
+		kConfig.ForceSendFields = append(kConfig.ForceSendFields, "ShutdownGracePeriodSeconds")
+	}
+	if shutdownGracePeriodCriticalPodsSeconds, ok := cfg["shutdown_grace_period_critical_pods_seconds"]; ok {
+		kConfig.ShutdownGracePeriodCriticalPodsSeconds = int64(shutdownGracePeriodCriticalPodsSeconds.(int))
+		kConfig.ForceSendFields = append(kConfig.ForceSendFields, "ShutdownGracePeriodCriticalPodsSeconds")
+	}
+	if v, ok := cfg["eviction_soft"]; ok && len(v.([]interface{})) > 0 && v.([]interface{})[0] != nil {
 		es := v.([]interface{})[0].(map[string]interface{})
 		evictionSoft := &container.EvictionSignals{}
 		if val, ok := es["memory_available"]; ok {
@@ -1908,7 +2080,7 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 		kConfig.TopologyManager = expandTopologyManager(v)
 	}
 
-	if v, ok := cfg["eviction_soft_grace_period"]; ok && len(v.([]interface{})) > 0 {
+	if v, ok := cfg["eviction_soft_grace_period"]; ok && len(v.([]interface{})) > 0 && v.([]interface{})[0] != nil {
 		es := v.([]interface{})[0].(map[string]interface{})
 		periods := &container.EvictionGracePeriod{}
 		if val, ok := es["memory_available"]; ok {
@@ -1931,7 +2103,7 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 		}
 		kConfig.EvictionSoftGracePeriod = periods
 	}
-	if v, ok := cfg["eviction_minimum_reclaim"]; ok && len(v.([]interface{})) > 0 {
+	if v, ok := cfg["eviction_minimum_reclaim"]; ok && len(v.([]interface{})) > 0 && v.([]interface{})[0] != nil {
 		es := v.([]interface{})[0].(map[string]interface{})
 		reclaim := &container.EvictionMinimumReclaim{}
 		if val, ok := es["memory_available"]; ok {
@@ -1954,7 +2126,26 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 		}
 		kConfig.EvictionMinimumReclaim = reclaim
 	}
+	if val, ok := cfg["crash_loop_back_off"]; ok {
+		kConfig.CrashLoopBackOff = expandCrashLoopBackOffConfig(val)
+	}
 	return kConfig
+}
+
+func expandCrashLoopBackOffConfig(v interface{}) *container.CrashLoopBackOffConfig {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 || ls[0] == nil {
+		return nil
+	}
+	cfg := ls[0].(map[string]interface{})
+	config := &container.CrashLoopBackOffConfig{}
+	if maxContainerRestartPeriod, ok := cfg["max_container_restart_period"]; ok {
+		config.MaxContainerRestartPeriod = maxContainerRestartPeriod.(string)
+	}
+	return config
 }
 
 func expandTopologyManager(v interface{}) *container.TopologyManager {
@@ -2045,6 +2236,10 @@ func expandLinuxNodeConfig(v interface{}) *container.LinuxNodeConfig {
 
 	if v, ok := cfg["swap_config"]; ok {
 		linuxNodeConfig.SwapConfig = expandSwapConfig(v)
+	}
+
+	if v, ok := cfg["custom_node_init"]; ok {
+		linuxNodeConfig.CustomNodeInit = expandCustomNodeInit(v)
 	}
 
 	return linuxNodeConfig
@@ -2144,7 +2339,7 @@ func expandWindowsNodeConfig(v interface{}) *container.WindowsNodeConfig {
 		return nil
 	}
 	ls := v.([]interface{})
-	if len(ls) == 0 {
+	if len(ls) == 0 || ls[0] == nil {
 		return nil
 	}
 	cfg := ls[0].(map[string]interface{})
@@ -2245,6 +2440,27 @@ func expandContainerdConfig(v interface{}) *container.ContainerdConfig {
 	cc.WritableCgroups = expandWritableCgroups(cfg["writable_cgroups"])
 	cc.RegistryHosts = expandRegistryHosts(cfg["registry_hosts"])
 	return cc
+}
+
+func expandTaintConfig(v interface{}) *container.TaintConfig {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 {
+		return nil
+	}
+	if ls[0] == nil {
+		return &container.TaintConfig{}
+	}
+
+	cfg := ls[0].(map[string]interface{})
+
+	tc := &container.TaintConfig{}
+	if val, ok := cfg["architecture_taint_behavior"]; ok {
+		tc.ArchitectureTaintBehavior = val.(string)
+	}
+	return tc
 }
 
 func expandPrivateRegistryAccessConfig(v interface{}) *container.PrivateRegistryAccessConfig {
@@ -2456,7 +2672,7 @@ func expandSoleTenantConfig(v interface{}) *container.SoleTenantConfig {
 		return nil
 	}
 	ls := v.([]interface{})
-	if len(ls) == 0 {
+	if len(ls) == 0 || ls[0] == nil {
 		return nil
 	}
 	stConfig := &container.SoleTenantConfig{}
@@ -2521,6 +2737,7 @@ func flattenNodeConfig(v interface{}, _ interface{}) []map[string]interface{} {
 
 	transformed := map[string]interface{}{
 		"machine_type":                       c["machineType"],
+		"gpudirect_strategy":                 flattenGpuDirectConfig(c["gpuDirectConfig"]),
 		"containerd_config":                  flattenContainerdConfig(c["containerdConfig"]),
 		"disk_size_gb":                       c["diskSizeGb"],
 		"disk_type":                          c["diskType"],
@@ -2556,11 +2773,13 @@ func flattenNodeConfig(v interface{}, _ interface{}) []map[string]interface{} {
 		"advanced_machine_features":   flattenAdvancedMachineFeaturesConfig(c["advancedMachineFeatures"]),
 		"max_run_duration":            c["maxRunDuration"],
 		"flex_start":                  c["flexStart"],
+		"consolidation_delay":         c["consolidationDelay"],
 		"sole_tenant_config":          flattenSoleTenantConfig(c["soleTenantConfig"]),
 		"fast_socket":                 flattenFastSocket(c["fastSocket"]),
 		"resource_manager_tags":       flattenResourceManagerTags(c["resourceManagerTags"]),
 		"enable_confidential_storage": c["enableConfidentialStorage"],
 		"local_ssd_encryption_mode":   c["localSsdEncryptionMode"],
+		"taint_config":                flattenTaintConfig(c["taintConfig"]),
 	}
 
 	// Suppress Default Value
@@ -2627,8 +2846,13 @@ func flattenAdvancedMachineFeaturesConfig(v interface{}) []map[string]interface{
 		return nil
 	}
 
+	threadsPerCore := c["threadsPerCore"]
+	if threadsPerCore == nil {
+		threadsPerCore = 0
+	}
+
 	transformed := map[string]interface{}{
-		"threads_per_core":             c["threadsPerCore"],
+		"threads_per_core":             threadsPerCore,
 		"enable_nested_virtualization": c["enableNestedVirtualization"],
 		"performance_monitoring_unit":  c["performanceMonitoringUnit"],
 	}
@@ -2735,8 +2959,9 @@ func flattenEphemeralStorageLocalSsdConfig(v interface{}) []map[string]interface
 	}
 
 	transformed := map[string]interface{}{
-		"local_ssd_count":  localSsdCount,
-		"data_cache_count": c["dataCacheCount"],
+		"local_ssd_count":       localSsdCount,
+		"data_cache_count":      c["dataCacheCount"],
+		"ephemeral_capacity_gb": c["ephemeralCapacityGb"],
 	}
 
 	return []map[string]interface{}{transformed}
@@ -3012,26 +3237,47 @@ func flattenKubeletConfig(v interface{}) []map[string]interface{} {
 		return nil
 	}
 	transformed := map[string]interface{}{
-		"cpu_cfs_quota":                          c["cpuCfsQuota"],
-		"cpu_cfs_quota_period":                   c["cpuCfsQuotaPeriod"],
-		"cpu_manager_policy":                     c["cpuManagerPolicy"],
-		"memory_manager":                         flattenMemoryManager(c["memoryManager"]),
-		"topology_manager":                       flattenTopologyManager(c["topologyManager"]),
-		"insecure_kubelet_readonly_port_enabled": flattenInsecureKubeletReadonlyPortEnabled(v),
-		"pod_pids_limit":                         c["podPidsLimit"],
-		"container_log_max_size":                 c["containerLogMaxSize"],
-		"container_log_max_files":                c["containerLogMaxFiles"],
-		"image_gc_low_threshold_percent":         c["imageGcLowThresholdPercent"],
-		"image_gc_high_threshold_percent":        c["imageGcHighThresholdPercent"],
-		"image_minimum_gc_age":                   c["imageMinimumGcAge"],
-		"image_maximum_gc_age":                   c["imageMaximumGcAge"],
-		"allowed_unsafe_sysctls":                 c["allowedUnsafeSysctls"],
-		"single_process_oom_kill":                c["singleProcessOomKill"],
-		"max_parallel_image_pulls":               c["maxParallelImagePulls"],
-		"eviction_max_pod_grace_period_seconds":  c["evictionMaxPodGracePeriodSeconds"],
-		"eviction_soft":                          flattenEvictionSignals(c["evictionSoft"]),
-		"eviction_soft_grace_period":             flattenEvictionGracePeriod(c["evictionSoftGracePeriod"]),
-		"eviction_minimum_reclaim":               flattenEvictionMinimumReclaim(c["evictionMinimumReclaim"]),
+		"cpu_cfs_quota":                               c["cpuCfsQuota"],
+		"cpu_cfs_quota_period":                        c["cpuCfsQuotaPeriod"],
+		"cpu_manager_policy":                          c["cpuManagerPolicy"],
+		"memory_manager":                              flattenMemoryManager(c["memoryManager"]),
+		"topology_manager":                            flattenTopologyManager(c["topologyManager"]),
+		"insecure_kubelet_readonly_port_enabled":      flattenInsecureKubeletReadonlyPortEnabled(v),
+		"pod_pids_limit":                              c["podPidsLimit"],
+		"container_log_max_size":                      c["containerLogMaxSize"],
+		"container_log_max_files":                     c["containerLogMaxFiles"],
+		"container_log_max_workers":                   c["containerLogMaxWorkers"],
+		"container_log_monitor_interval":              c["containerLogMonitorInterval"],
+		"image_gc_low_threshold_percent":              c["imageGcLowThresholdPercent"],
+		"image_gc_high_threshold_percent":             c["imageGcHighThresholdPercent"],
+		"image_minimum_gc_age":                        c["imageMinimumGcAge"],
+		"image_maximum_gc_age":                        c["imageMaximumGcAge"],
+		"allowed_unsafe_sysctls":                      c["allowedUnsafeSysctls"],
+		"single_process_oom_kill":                     c["singleProcessOomKill"],
+		"max_parallel_image_pulls":                    c["maxParallelImagePulls"],
+		"eviction_max_pod_grace_period_seconds":       c["evictionMaxPodGracePeriodSeconds"],
+		"shutdown_grace_period_seconds":               c["shutdownGracePeriodSeconds"],
+		"shutdown_grace_period_critical_pods_seconds": c["shutdownGracePeriodCriticalPodsSeconds"],
+		"eviction_soft":                               flattenEvictionSignals(c["evictionSoft"]),
+		"eviction_soft_grace_period":                  flattenEvictionGracePeriod(c["evictionSoftGracePeriod"]),
+		"eviction_minimum_reclaim":                    flattenEvictionMinimumReclaim(c["evictionMinimumReclaim"]),
+		"crash_loop_back_off":                         flattenCrashLoopBackOffConfig(c["crashLoopBackOff"]),
+	}
+
+	return []map[string]interface{}{transformed}
+}
+
+func flattenCrashLoopBackOffConfig(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+
+	transformed := map[string]interface{}{
+		"max_container_restart_period": c["maxContainerRestartPeriod"],
 	}
 
 	return []map[string]interface{}{transformed}
@@ -3188,6 +3434,7 @@ func flattenLinuxNodeConfig(v interface{}) []map[string]interface{} {
 		"node_kernel_module_loading":   flattenNodeKernelModuleLoading(c["nodeKernelModuleLoading"]),
 		"swap_config":                  flattenSwapConfig(c["swapConfig"]),
 		"accurate_time_config":         flattenAccurateTimeConfig(c["accurateTimeConfig"]),
+		"custom_node_init":             flattenCustomNodeInit(c["customNodeInit"]),
 	}
 
 	return []map[string]interface{}{transformed}
@@ -3305,6 +3552,21 @@ func flattenNodeKernelModuleLoading(v interface{}) []map[string]interface{} {
 	r := make(map[string]interface{})
 	if val, ok := c["policy"]; ok {
 		r["policy"] = val
+	}
+	return []map[string]interface{}{r}
+}
+
+func flattenTaintConfig(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	r := map[string]interface{}{}
+	if c["architectureTaintBehavior"] != nil {
+		r["architecture_taint_behavior"] = c["architectureTaintBehavior"]
 	}
 	return []map[string]interface{}{r}
 }
@@ -3593,5 +3855,123 @@ func flattenFastSocket(v interface{}) []map[string]interface{} {
 		"enabled": enabled,
 	}
 
+	return []map[string]interface{}{transformed}
+}
+
+// GPUDirectConfig is currently directly stored as a GpuDirectStrategy string.
+func expandGpuDirectConfig(v interface{}) *container.GPUDirectConfig {
+	if v == nil || v.(string) == "" {
+		return nil
+	}
+
+	return &container.GPUDirectConfig{
+		GpuDirectStrategy: v.(string),
+	}
+}
+
+// GPUDirectConfig currently only has one field, flatten directly to string.
+func flattenGpuDirectConfig(v interface{}) string {
+	if v == nil {
+		return ""
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return ""
+	}
+
+	strategy, ok := c["gpuDirectStrategy"].(string)
+	if !ok {
+		return ""
+	}
+	return strategy
+}
+
+func expandCustomNodeInit(v interface{}) *container.CustomNodeInit {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 {
+		return nil
+	}
+	if ls[0] == nil {
+		return &container.CustomNodeInit{}
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	customNodeInit := &container.CustomNodeInit{}
+	if v, ok := cfg["init_script"]; ok {
+		customNodeInit.InitScript = expandInitScript(v)
+	}
+	return customNodeInit
+}
+
+func expandInitScript(v interface{}) *container.InitScript {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 {
+		return nil
+	}
+	if ls[0] == nil {
+		return &container.InitScript{}
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	initScript := &container.InitScript{}
+	if v, ok := cfg["gcs_uri"]; ok {
+		initScript.GcsUri = v.(string)
+	}
+	if v, ok := cfg["gcs_generation"]; ok {
+		initScript.GcsGeneration = int64(v.(int))
+	}
+	if v, ok := cfg["gcp_secret_manager_secret_uri"]; ok {
+		initScript.GcpSecretManagerSecretUri = v.(string)
+	}
+	return initScript
+}
+
+func flattenCustomNodeInit(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	transformed := map[string]interface{}{}
+	if is, ok := c["initScript"].(map[string]interface{}); ok {
+		transformed["init_script"] = flattenInitScript(is)
+	}
+	return []map[string]interface{}{transformed}
+}
+
+func flattenInitScript(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	transformed := map[string]interface{}{}
+	if val, ok := c["gcsUri"]; ok {
+		transformed["gcs_uri"] = val
+	}
+	if val, ok := c["gcsGeneration"]; ok {
+		var gen interface{} = val
+		if strGen, ok := val.(string); ok {
+			if intGen, err := strconv.Atoi(strGen); err == nil {
+				gen = intGen
+			}
+		} else if floatGen, ok := val.(float64); ok {
+			gen = int(floatGen)
+		}
+		transformed["gcs_generation"] = gen
+	}
+	if val, ok := c["gcpSecretManagerSecretUri"]; ok {
+		transformed["gcp_secret_manager_secret_uri"] = val
+	}
 	return []map[string]interface{}{transformed}
 }

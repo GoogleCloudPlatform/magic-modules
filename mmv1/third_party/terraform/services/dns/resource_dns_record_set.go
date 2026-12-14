@@ -96,11 +96,38 @@ func ResourceDnsRecordSet() *schema.Resource {
 		Importer: &schema.ResourceImporter{
 			State: resourceDnsRecordSetImportState,
 		},
-
 		CustomizeDiff: customdiff.All(
 			tpgresource.DefaultProviderDeletionPolicy("DELETE"),
 			tpgresource.DefaultProviderProject,
 		),
+
+		Identity: &schema.ResourceIdentity{
+			Version: 1,
+			SchemaFunc: func() map[string]*schema.Schema {
+				return map[string]*schema.Schema{
+					"project": {
+						Type:              schema.TypeString,
+						OptionalForImport: true,
+					},
+					"managed_zone": {
+						Type:              schema.TypeString,
+						RequiredForImport: true,
+					},
+					"name": {
+						Type:              schema.TypeString,
+						RequiredForImport: true,
+					},
+					"type": {
+						Type:              schema.TypeString,
+						RequiredForImport: true,
+					},
+				}
+			},
+		},
+
+		ResourceBehavior: schema.ResourceBehavior{
+			MutableIdentity: true,
+		},
 
 		Schema: map[string]*schema.Schema{
 			"managed_zone": {
@@ -417,6 +444,7 @@ func resourceDnsRecordSetCreate(d *schema.ResourceData, meta interface{}) error 
 		Change:      chg,
 		Project:     project,
 		ManagedZone: zone,
+		SleepUnit:   config.SleepUnit,
 	}
 	_, err = w.Conf().WaitForState()
 	if err != nil {
@@ -484,6 +512,14 @@ func resourceDnsRecordSetRead(d *schema.ResourceData, meta interface{}) error {
 
 	if err := tpgresource.DeletionPolicyReadDefault(d, config, "DELETE"); err != nil {
 		return err
+	}
+	if err := tpgresource.SetResourceIdentityAttributes(d, map[string]interface{}{
+		"project":      project,
+		"managed_zone": zone,
+		"name":         rrset.Name,
+		"type":         rrset.Type,
+	}); err != nil {
+		return fmt.Errorf("Error setting resource identity: %s", err)
 	}
 
 	return nil
@@ -572,6 +608,7 @@ func resourceDnsRecordSetDelete(d *schema.ResourceData, meta interface{}) error 
 		Change:      chg,
 		Project:     project,
 		ManagedZone: zone,
+		SleepUnit:   config.SleepUnit,
 	}
 	_, err = w.Conf().WaitForState()
 	if err != nil {
@@ -658,6 +695,7 @@ func resourceDnsRecordSetUpdate(d *schema.ResourceData, meta interface{}) error 
 		Change:      chg,
 		Project:     project,
 		ManagedZone: zone,
+		SleepUnit:   config.SleepUnit,
 	}
 	if _, err = w.Conf().WaitForState(); err != nil {
 		return fmt.Errorf("Error waiting for Google DNS change: %s", err)

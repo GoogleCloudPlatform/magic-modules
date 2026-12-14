@@ -1,0 +1,30 @@
+resource "google_secure_source_manager_instance" "instance" {
+    location = "us-central1"
+    instance_id = "{{index $.ResourceIdVars "instance_id"}}"
+
+    # Prevent accidental deletions.
+    deletion_policy = "{{index $.ResourceIdVars "deletion_policy"}}"
+}
+
+resource "google_secure_source_manager_repository" "repository" {
+    repository_id = "{{index $.ResourceIdVars "repository_id"}}"
+    instance = google_secure_source_manager_instance.instance.name
+    location = google_secure_source_manager_instance.instance.location
+
+    # Prevent accidental deletions.
+    deletion_policy = "{{index $.ResourceIdVars "deletion_policy"}}"
+}
+
+resource "google_secure_source_manager_branch_rule" "{{$.PrimaryResourceId}}" {
+    branch_rule_id = "{{index $.ResourceIdVars "branch_rule_id"}}"
+    location = google_secure_source_manager_repository.repository.location
+    repository_id = google_secure_source_manager_repository.repository.repository_id
+    include_pattern = "test"
+    minimum_approvals_count   = {{index $.Vars "minimum_approvals_count"}}
+    minimum_reviews_count     = {{index $.Vars "minimum_reviews_count"}}
+    require_comments_resolved = {{index $.Vars "require_comments_resolved"}}
+    require_linear_history    = {{index $.Vars "require_linear_history"}}
+    require_pull_request      = {{index $.Vars "require_pull_request"}}
+    disabled = {{index $.Vars "disabled"}}
+    allow_stale_reviews = {{index $.Vars "allow_stale_reviews"}}
+}

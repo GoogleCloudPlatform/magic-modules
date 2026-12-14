@@ -6,6 +6,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/alloydb"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	"github.com/hashicorp/terraform-provider-google/google/services/servicenetworking"
 )
 
@@ -33,7 +34,7 @@ func testAccAlloydbDatabaseClusterDatasourceConfig(context map[string]interface{
 	return acctest.Nprintf(`
 resource "google_alloydb_cluster" "default" {
   cluster_id = "tf-test-alloydb-cluster%{random_suffix}"
-  location   = "us-central1"
+  location   = "us-east1"
   network_config {
     network = data.google_compute_network.default.id
   }
@@ -50,7 +51,7 @@ data "google_compute_network" "default" {
 
 data "google_alloydb_cluster" "default" {
   cluster_id = google_alloydb_cluster.default.cluster_id
-  location = "us-central1"
+  location = "us-east1"
 }
 `, context)
 }

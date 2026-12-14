@@ -15,7 +15,6 @@
 name: RolloutKind
 description: A RolloutKind is a reusable configuration resource that defines the policies, strategies, and targeting for Rollout operations. It acts as a template for repeatable Rollouts, providing guardrails and ensuring that updates are executed in a consistent manner across a fleet of Units.
 base_url: projects/{{project}}/locations/{{location}}/rolloutKinds
-min_version: beta
 self_link: projects/{{project}}/locations/{{location}}/rolloutKinds/{{rollout_kind_id}}
 create_url: projects/{{project}}/locations/{{location}}/rolloutKinds?rolloutKindId={{rollout_kind_id}}
 update_mask: true
@@ -23,17 +22,27 @@ update_verb: PATCH
 import_format:
   - projects/{{project}}/locations/{{location}}/rolloutKinds/{{rollout_kind_id}}
 autogen_status: Um9sbG91dEtpbmQ=
-examples:
+# DeleteRolloutKind returns before the resource is removed (no long-running
+# operation); poll until GET returns 404 so destroy completes only once the
+# RolloutKind is gone.
+async:
+  type: PollAsync
+  actions: [delete]
+  check_response_func_existence: transport_tpg.PollCheckForExistence
+  check_response_func_absence: transport_tpg.PollCheckForAbsence
+  suppress_error: false
+samples:
   - name: saas_runtime_rollout_kind_basic
     primary_resource_id: example
     bootstrap_iam:
       - member: serviceAccount:service-{project_number}@gcp-sa-saasservicemgmt.iam.gserviceaccount.com
         role: roles/saasservicemgmt.serviceAgent
-    min_version: beta
-    vars:
-      rolloutkind_name: example-rolloutkind
-      saas_name: example-saas
-      unitkind_name: example-unitkind
+    steps:
+      - name: saas_runtime_rollout_kind_basic
+        resource_id_vars:
+          rolloutkind_name: example-rolloutkind
+          saas_name: example-saas
+          unitkind_name: example-unitkind
 parameters:
   - name: location
     type: String
@@ -123,6 +132,31 @@ properties:
       rollout kind will target the units of this unit kind. In other words, this
       defines the population of target units to be upgraded by rollouts.
     immutable: true
+  - name: unitUpdatePacing
+    type: NestedObject
+    description: |-
+      Settings for controlling the pacing of rollouts i.e. the number of
+      units to be rolled out in parallel in a region.
+    properties:
+      - name: maxConcurrentOperationsCount
+        type: Integer
+        description: |-
+          An absolute cap on concurrent units operations.
+          If both percent and count are provided, the system uses the MINIMUM
+          (most restrictive).
+      - name: maxConcurrentOperationsPercent
+        type: NestedObject
+        description: |-
+          The maximum percentage of total units in the scope that can be in-flight.
+          Example: 10.5 for 10.5%.
+          If both percent and count are provided, the system uses the MINIMUM
+          (most restrictive).
+        properties:
+          - name: value
+            type: String
+            required: true
+            description: |-
+              The decimal value, as a string.
   - name: updateTime
     type: String
     description: |-
@@ -135,9 +169,6 @@ properties:
     description: |-
       The config for updating the unit kind. By default, the unit kind will be
       updated on the rollout start.
-      Possible values:
-      UPDATE_UNIT_KIND_STRATEGY_ON_START
-      UPDATE_UNIT_KIND_STRATEGY_NEVER
     enum_values:
       - UPDATE_UNIT_KIND_STRATEGY_ON_START
       - UPDATE_UNIT_KIND_STRATEGY_NEVER

@@ -1,4 +1,4 @@
-# Copyright 2024 Google Inc.
+# Copyright 2026 Google Inc.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -32,7 +32,6 @@ base_url: 'projects/{{project}}/zones/{{zone}}/reservations'
 has_self_link: true
 update_url: 'projects/{{project}}/zones/{{zone}}/reservations/{{name}}'
 update_verb: 'PATCH'
-update_mask: true
 timeouts:
   insert_minutes: 20
   update_minutes: 20
@@ -48,11 +47,14 @@ collection_url_key: 'items'
 include_in_tgc_next: true
 cai_resource_kind: 'Reservation'
 custom_code:
+  decoder: templates/terraform/decoders/compute_reservation_share_settings_decoder.go.tmpl
   tgc_decoder: 'templates/tgc_next/decoders/reservation.go.tmpl'
   constants: 'templates/terraform/constants/reservation.go.tmpl'
-  update_encoder: 'templates/terraform/update_encoder/reservation.go.tmpl'
-  pre_update: 'templates/terraform/pre_update/shared_reservation_update.go.tmpl'
+  custom_update: 'templates/terraform/custom_update/compute_reservation_update.go.tmpl'
   post_read: templates/terraform/post_read/compute_reservetion.go.tmpl
+custom_diff:
+  - 'computeReservationEnableEmergentMaintenanceForceNew'
+  - 'computeReservationEarlyAccessMaintenanceForceNew'
 # excluding identity due to zone value inconsistency
 exclude_identity_generation: true
 sweeper:
@@ -60,47 +62,66 @@ sweeper:
     - zone: "us-central1-a"
     - zone: "us-west1-a"
     - zone: "us-central1-f"
-examples:
+    - zone: "us-central1-c"
+samples:
   - name: 'reservation_basic'
     primary_resource_id: 'gce_reservation'
-    vars:
-      reservation_name: 'gce-reservation'
+    steps:
+      - name: 'reservation_basic'
+        resource_id_vars:
+          reservation_name: 'gce-reservation'
   - name: 'reservation_basic_beta'
     primary_resource_id: 'gce_reservation'
-    vars:
-      reservation_name: 'gce-reservation'
     min_version: 'beta'
+    steps:
+      - name: 'reservation_basic_beta'
+        resource_id_vars:
+          reservation_name: 'gce-reservation'
+        min_version: 'beta'
+        ignore_read_extra:
+          - enable_emergent_maintenance
   - name: 'reservation_source_instance_template'
     primary_resource_id: 'gce_reservation_source_instance_template'
-    vars:
-      instance-template: 'instance-template'
-      reservation_name: 'gce-reservation-source-instance-template'
+    steps:
+      - name: 'reservation_source_instance_template'
+        resource_id_vars:
+          instance-template: 'instance-template'
+          reservation_name: 'gce-reservation-source-instance-template'
   - name: 'reservation_sharing_policy'
     primary_resource_id: 'gce_reservation_sharing_policy'
-    vars:
-      instance-template: 'instance-template'
-      reservation_name: 'gce-reservation-sharing-policy'
+    steps:
+      - name: 'reservation_sharing_policy'
+        resource_id_vars:
+          instance-template: 'instance-template'
+          reservation_name: 'gce-reservation-sharing-policy'
   - name: 'shared_reservation_basic'
     primary_resource_id: 'gce_reservation'
-    vars:
-      reservation_name: 'gce-shared-reservation'
-    test_env_vars:
-      project: 'PROJECT_NAME'
-      org_id: 'ORG_ID'
-      billing_account: 'BILLING_ACCT'
-    exclude_docs: true
+    exclude_basic_doc: true
     external_providers: ["time"]
+    steps:
+      - name: 'shared_reservation_basic'
+        resource_id_vars:
+          reservation_name: 'gce-shared-reservation'
+        test_env_vars:
+          org_id: 'ORG_ID'
+          billing_account: 'BILLING_ACCT'
+        ignore_read_extra:
+          - share_settings.0.project_map
   - name: 'shared_reservation_beta'
     primary_resource_id: 'gce_reservation'
-    vars:
-      reservation_name: 'gce-shared-reservation-beta'
-    test_env_vars:
-      project: 'PROJECT_NAME'
-      org_id: 'ORG_ID'
-      billing_account: 'BILLING_ACCT'
-    exclude_docs: true
+    exclude_basic_doc: true
     min_version: 'beta'
     external_providers: ["time"]
+    steps:
+      - name: 'shared_reservation_beta'
+        resource_id_vars:
+          reservation_name: 'gce-shared-reservation-beta'
+        test_env_vars:
+          org_id: 'ORG_ID'
+          billing_account: 'BILLING_ACCT'
+        min_version: 'beta'
+        ignore_read_extra:
+          - share_settings.0.projects
 virtual_fields:
   - name: 'block_names'
     type: Array
@@ -167,8 +188,8 @@ properties:
     type: NestedObject
     description: |
       The share setting for reservations.
-    ignore_read: true
     default_from_api: true
+    is_missing_in_cai: true
     properties:
       - name: 'shareType'
         type: Enum
@@ -184,6 +205,7 @@ properties:
         description: |
           A map of project number and project config. This is only valid when shareType's value is SPECIFIC_PROJECTS.
         key_name: 'id'
+        diff_suppress_func: 'computeReservationProjectMapDiffSuppress'
         value_type:
           type: NestedObject
           properties:
@@ -195,6 +217,7 @@ properties:
         type: Array
         description: |
           List of project IDs with which the reservation is shared.
+        diff_suppress_func: 'computeReservationProjectsDiffSuppress'
         item_type:
           type: String
         min_version: 'beta'
@@ -355,6 +378,8 @@ properties:
     description: |
       Sharing policy for reservations with Google Cloud managed services.
     default_from_api: true
+    update_mask_fields:
+      - 'reservationSharingPolicy.serviceShareType'
     properties:
       - name: 'serviceShareType'
         type: Enum
@@ -365,18 +390,36 @@ properties:
           - 'DISALLOW_ALL'
         default_from_api: true
         immutable: true
+  - name: 'deploymentType'
+    type: String
+    description: |
+      Specifies the deployment strategy for this reservation. Possible values include `DENSE` and `FLEXIBLE`.
+    output: true
+  - name: 'earlyAccessMaintenance'
+    type: Enum
+    description: |
+      Indicates the early access maintenance for the reservation. If this field is
+      absent or set to `NO_EARLY_ACCESS`, the reservation is not enrolled in early
+      access maintenance and the standard notice applies.
+
+      ~> **Note:** Compute Engine only allows updating `early_access_maintenance` in place on Hypercompute Cluster reservations (`deployment_type` set). On standard reservations (`deployment_type` unset), changing this field forces recreation of the reservation. To opt out after enrolling, set this field to `NO_EARLY_ACCESS`.
+    enum_values:
+      - 'NO_EARLY_ACCESS'
+      - 'WAVE1'
+      - 'WAVE2'
+    default_from_api: true
+    is_missing_in_cai: true
+    custom_flatten: 'templates/terraform/custom_flatten/compute_reservation_early_access_maintenance.go.tmpl'
+    tgc_ignore_terraform_custom_flatten: true
   - name: 'enableEmergentMaintenance'
     type: Boolean
     description: |
       Indicates if this group of VMs have emergent maintenance enabled.
-    immutable: true
-    ignore_read: true
-    min_version: 'beta'
-  - name: 'reservationBlockCount'
-    type: Integer
-    description: |
-      The number of reservation blocks associated with this reservation.
-    output: true
+
+      ~> **Note:** Compute Engine only allows updating `enable_emergent_maintenance` in place on Hypercompute Cluster reservations (`deployment_type = "DENSE"`). On standard reservations (`deployment_type` unset), changing this field forces recreation of the reservation.
+    is_missing_in_cai: true
+    custom_flatten: 'templates/terraform/custom_flatten/compute_reservation_enable_emergent_maintenance.go.tmpl'
+    tgc_ignore_terraform_custom_flatten: true
   - name: 'kind'
     type: String
     description: |
@@ -434,13 +477,10 @@ properties:
             output: true
             properties:
               - name: 'type'
-                type: Enum
+                type: String
                 description: |
                   Defines the type of maintenance.
                 output: true
-                enum_values:
-                  - 'SCHEDULED'
-                  - 'UNSCHEDULED'
               - name: 'canReschedule'
                 type: Boolean
                 description: |
@@ -462,14 +502,10 @@ properties:
                   The latest time for the planned maintenance window to start. This timestamp value is in RFC3339 text format.
                 output: true
               - name: 'maintenanceStatus'
-                type: Enum
+                type: String
                 description: |
                   Status of the maintenance.
                 output: true
-                enum_values:
-                  - 'PENDING'
-                  - 'ONGOING'
-                  - 'COMPLETED'
               - name: 'maintenanceOnShutdown'
                 type: Boolean
                 description: |
@@ -481,10 +517,7 @@ properties:
                   The reasons for the maintenance. Only valid for vms.
                 output: true
                 item_type:
-                  type: Enum
-                  enum_values:
-                    - 'UNKNOWN_REASON'
-                    - 'HOST_MAINTENANCE'
+                  type: String
           - name: 'maintenanceOngoingCount'
             type: Integer
             description: |
@@ -496,13 +529,10 @@ properties:
               Progress for ongoing maintenance for this group of VMs/hosts. Describes number of hosts in the block that have pending maintenance.
             output: true
           - name: 'schedulingType'
-            type: Enum
+            type: String
             description: |
               The type of maintenance for the reservation.
             output: true
-            enum_values:
-              - 'PERIODIC'
-              - 'AS_NEEDED'
           - name: 'subblockInfraMaintenanceOngoingCount'
             type: Integer
             description: |
@@ -535,14 +565,10 @@ properties:
         output: true
         properties:
           - name: 'healthStatus'
-            type: Enum
+            type: String
             description: |
               The health status of the reservation.
             output: true
-            enum_values:
-              - 'HEALTHY'
-              - 'DEGRADED'
-              - 'UNHEALTHY'
           - name: 'healthyBlockCount'
             type: Integer
             description: |
@@ -553,3 +579,18 @@ properties:
             description: |
               The number of reservation blocks that are degraded.
             output: true
+  - name: 'params'
+    type: NestedObject
+    ignore_read: true
+    immutable: true
+    description: |
+      Additional params passed with the request, but not persisted as part of resource payload
+    properties:
+      - name: 'resourceManagerTags'
+        type: KeyValuePairs
+        description: |
+          Resource manager tags to be bound to the reservation. Tag keys and values have the
+          same definition as resource manager tags. Keys must be in the format tagKeys/{tag_key_id},
+          and values are in the format tagValues/456.
+        api_name: resourceManagerTags
+        ignore_read: true

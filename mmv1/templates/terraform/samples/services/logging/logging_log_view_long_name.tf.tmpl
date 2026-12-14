@@ -1,0 +1,6 @@
+resource "google_logging_log_view" "{{$.PrimaryResourceId}}" {
+  name        = "projects/{{index $.TestEnvVars "project"}}/locations/global/buckets/_Default/views/tf-test-view%{random_suffix}"
+  bucket      = "projects/{{index $.TestEnvVars "project"}}/locations/global/buckets/_Default"
+  description = "A logging view configured with Terraform"
+  filter      = "SOURCE(\"projects/myproject\") AND resource.type = \"gce_instance\" AND LOG_ID(\"stdout\")"
+}

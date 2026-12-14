@@ -38,10 +38,13 @@ docs:
 base_url: 'projects/{{project}}/zones/{{zone}}/disks'
 has_self_link: true
 immutable: true
+generate_list_resource: true
 timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+# Sweeper skipped because pre_delete must detach the disk from any attached instances before deletion, and a handwritten sweeper is used instead.
+exclude_sweeper: true
 async:
   actions: ['create', 'delete', 'update']
   type: 'OpAsync'
@@ -70,20 +73,59 @@ custom_code:
 custom_diff:
   - 'customdiff.ForceNewIfChange("size", IsDiskShrinkage)'
   - 'hyperDiskIopsUpdateDiffSuppress'
-examples:
+  - 'kmsKeyUpdateCustomDiff("disk_encryption_key.0.kms_key_self_link", "disk_encryption_key.0.kms_key_service_account", "disk_encryption_key.0.sha256")'
+samples:
   - name: 'disk_basic'
     primary_resource_id: 'default'
-    vars:
-      disk_name: 'test-disk'
+    steps:
+      - name: 'disk_basic'
+        resource_id_vars:
+          disk_name: 'test-disk'
+  - name: 'disk_basic_wo'
+    primary_resource_id: 'default'
+    tgc_skip_test: write-only fields are not generated for TGC
+    steps:
+      - name: 'disk_basic_wo'
+        resource_id_vars:
+          disk_name: 'test-disk'
+  - name: 'disk_rsa_encrypted_key_wo'
+    primary_resource_id: 'default'
+    tgc_skip_test: write-only fields are not generated for TGC
+    steps:
+      - name: 'disk_rsa_encrypted_key_wo'
+        resource_id_vars:
+          disk_name: 'test-disk'
   - name: 'disk_async'
     primary_resource_id: 'secondary'
-    vars:
-      disk_name: 'async-test-disk'
-      secondary_disk_name: 'async-secondary-test-disk'
+    steps:
+      - name: 'disk_async'
+        resource_id_vars:
+          disk_name: 'async-test-disk'
+          secondary_disk_name: 'async-secondary-test-disk'
   - name: 'disk_features'
     primary_resource_id: 'default'
-    vars:
-      disk_name: 'test-disk-features'
+    steps:
+      - name: 'disk_features'
+        resource_id_vars:
+          disk_name: 'test-disk-features'
+  - name: 'disk_source_machine_image'
+    primary_resource_id: 'default'
+    min_version: 'beta'
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+      - member: 'serviceAccount:{project_number}-compute@developer.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+    steps:
+      - name: 'disk_source_machine_image'
+        resource_id_vars:
+          disk_name: 'my-disk'
+          vm_name: 'my-vm'
+          machine_image_name: 'my-machine-image'
+          disk_device_name: 'my-disk-device'
+          kms_key_name: 'projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key'
+        test_vars_overrides:
+          kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
 parameters:
   - name: 'zone'
     type: ResourceRef
@@ -191,14 +233,23 @@ properties:
       If you do not provide an encryption key when creating the disk, then
       the disk will be encrypted using an automatically generated key and
       you do not need to provide a key to use the disk later.
-    immutable: true
+
+      ~>**NOTE** `kms_key_self_link` can be added or changed in place.
+      Removing it, or changing it while `kms_key_service_account` is set,
+      fails at plan time. Other changes to this block recreate the disk.
+    # NOOP: makes the block updatable without generating an update call.
+    # The key is sent by custom_update; see kmsKeyUpdateCustomDiff.
+    update_url: 'projects/{{project}}/zones/{{zone}}/disks/{{name}}/updateKmsKey'
+    update_verb: 'NOOP'
     properties:
       - name: 'rawKey'
         type: String
         description: |
           Specifies a 256-bit customer-supplied encryption key, encoded in
           RFC 4648 base64 to either encrypt or decrypt this resource.
+        immutable: true
         sensitive: true
+        write_only: true
         is_missing_in_cai: true
       - name: 'rsaEncryptedKey'
         type: String
@@ -206,7 +257,9 @@ properties:
           Specifies an RFC 4648 base64 encoded, RSA-wrapped 2048-bit
           customer-supplied encryption key to either encrypt or decrypt
           this resource. You can provide either the rawKey or the rsaEncryptedKey.
+        immutable: true
         sensitive: true
+        write_only: true
         is_missing_in_cai: true
       - name: 'sha256'
         type: String
@@ -222,13 +275,18 @@ properties:
           (`service-{{PROJECT_NUMBER}}@compute-system.iam.gserviceaccount.com`) must have
           `roles/cloudkms.cryptoKeyEncrypterDecrypter` to use this feature.
           See https://cloud.google.com/compute/docs/disks/customer-managed-encryption#encrypt_a_new_persistent_disk_with_your_own_keys
+
+          Specify the key without a `/cryptoKeyVersions/` suffix.
         api_name: kmsKeyName
         diff_suppress_func: 'tpgresource.CompareSelfLinkRelativePaths'
+        validation:
+          function: 'verify.ValidateKmsKeyWithoutVersion'
       - name: 'kmsKeyServiceAccount'
         type: String
         description: |
           The service account used for the encryption request for the given KMS key.
           If absent, the Compute Engine Service Agent service account is used.
+        immutable: true
   - name: 'sourceSnapshotEncryptionKey'
     type: NestedObject
     description: |
@@ -273,6 +331,60 @@ properties:
       disk. For example, if you created the persistent disk from a snapshot
       that was later deleted and recreated under the same name, the source
       snapshot ID would identify the exact version of the snapshot that was
+      used.
+    output: true
+  - name: 'sourceMachineImage'
+    type: String
+    min_version: 'beta'
+    description: |
+      The source machine image used to create this disk. If the source machine image is
+      encrypted with a customer-managed encryption key, you must also specify the
+      `source_machine_image_encryption_key` block. When creating a disk from a machine image,
+      you must also specify the `source_machine_image_disk_device_name` field.
+      You can provide this as a partial or full URL to the resource. For example, the following
+      are valid values:
+
+      * `https://www.googleapis.com/compute/v1/projects/{project}/global/machineImages/{machineImage}`
+      * `projects/{project}/global/machineImages/{machineImage}`
+      * `global/machineImages/{machineImage}`
+    immutable: true
+    diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
+  - name: 'sourceMachineImageDiskDeviceName'
+    type: String
+    min_version: 'beta'
+    description: |
+      The device name of the disk in the source machine image to restore from. If
+      `source_machine_image` is set, this field is required. Otherwise, setting this
+      field is not allowed.
+    immutable: true
+  - name: 'sourceMachineImageEncryptionKey'
+    type: NestedObject
+    min_version: 'beta'
+    description: |
+      The customer-managed encryption key (CMEK) of the source machine image. Required if
+      the source machine image is protected by a customer-managed encryption key.
+    immutable: true
+    # The Compute API does not return sourceMachineImageEncryptionKey on GET responses.
+    ignore_read: true
+    properties:
+      - name: 'kmsKeyName'
+        type: String
+        description: |
+          The name of the encryption key that is stored in Google Cloud KMS.
+      - name: 'kmsKeyServiceAccount'
+        type: String
+        description: |
+          The service account used for the encryption request for the given KMS key.
+          If absent, the Compute Engine Service Agent service account is used.
+  - name: 'sourceMachineImageId'
+    type: String
+    min_version: 'beta'
+    description: |
+      The ID value of the machine image used to create this disk. This value
+      identifies the exact machine image that was used to create this persistent
+      disk. For example, if you created the persistent disk from a machine image
+      that was later deleted and recreated under the same name, the source
+      machine image ID would identify the exact version of the machine image that was
       used.
     output: true
   - name: 'sourceStorageObject'
@@ -445,15 +557,12 @@ properties:
       one at a time. Use
       [`google_compute_disk_resource_policy_attachment`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_disk_resource_policy_attachment)
       to allow for updating the resource policy attached to the disk.
-    min_version: 'beta'
     default_from_api: true
     custom_expand: 'templates/terraform/custom_expand/array_resourceref_with_validation.go.tmpl'
     item_type:
       name: 'resourcePolicy'
       type: ResourceRef
-      description:
-        'A resource policy applied to this disk for automatic snapshot
-        creations.'
+      description: 'A resource policy applied to this disk for automatic snapshot creations.'
       resource: 'ResourcePolicy'
       imports: 'selfLink'
   - name: 'enableConfidentialCompute'
@@ -506,7 +615,7 @@ properties:
     ignore_read: true
     immutable: true
     description: |
-     Additional params passed with the request, but not persisted as part of resource payload
+      Additional params passed with the request, but not persisted as part of resource payload
     properties:
       - name: 'resourceManagerTags'
         type: KeyValuePairs

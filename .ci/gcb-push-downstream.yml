@@ -6,7 +6,7 @@ steps:
     # and cloning the repo to the present directory.  We need to use
     # 'sh' to evaluate the '*' arguments, which otherwise would be
     # passed literally to 'rm'.
-    - name: 'alpine'
+    - name: 'alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6'
       args:
           - sh
           - -c
@@ -24,7 +24,7 @@ steps:
           - checkout
           - $COMMIT_SHA
 
-    - name: 'gcr.io/graphite-docker-images/build-environment'
+    - name: 'gcr.io/graphite-docker-images/go-plus'
       entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
       id: build-magician-binary
       waitFor: ["checkout"]
@@ -89,6 +89,7 @@ steps:
           - $COMMIT_SHA
 
     - name: 'gcr.io/graphite-docker-images/go-plus'
+      id: tpg-sync-branch
       waitFor: ["tpg-push"]
       secretEnv: ["GITHUB_TOKEN_CLASSIC"]
       entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
@@ -114,6 +115,7 @@ steps:
           - $COMMIT_SHA
 
     - name: 'gcr.io/graphite-docker-images/go-plus'
+      id: tpgb-sync-branch
       waitFor: ["tpgb-push"]
       secretEnv: ["GITHUB_TOKEN_CLASSIC"]
       entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
@@ -131,6 +133,7 @@ steps:
       waitFor: ["tpgb-push"]
       env:
         - BASE_BRANCH=$BRANCH_NAME
+        - GOPRIVATE=github.com/hashicorp/terraform-provider-google-beta
       args:
           - 'generate-downstream'
           - 'downstream'
@@ -139,6 +142,7 @@ steps:
           - $COMMIT_SHA
 
     - name: 'gcr.io/graphite-docker-images/go-plus'
+      id: tgc-sync-branch
       waitFor: ["tgc-push"]
       secretEnv: ["GITHUB_TOKEN_CLASSIC"]
       entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
@@ -164,6 +168,7 @@ steps:
           - $COMMIT_SHA
 
     - name: 'gcr.io/graphite-docker-images/go-plus'
+      id: tf-oics-sync-branch
       waitFor: ["tf-oics-push"]
       secretEnv: ["GITHUB_TOKEN_CLASSIC"]
       entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
@@ -185,11 +190,26 @@ steps:
         - $COMMIT_SHA
 
     - name: 'gcr.io/graphite-docker-images/go-plus'
+      entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
+      secretEnv: ["GITHUB_TOKEN_CLASSIC"]
+      id: label-merged-pr
+      waitFor: ["build-magician-binary"]
+      allowFailure: true
+      timeout: 180s
+      env:
+        - BASE_BRANCH=$BRANCH_NAME
+        - BUILD_ID=$BUILD_ID
+        - PROJECT_ID=$PROJECT_ID
+      args:
+        - "label-merged-pr"
+        - $COMMIT_SHA
+
+    - name: 'gcr.io/graphite-docker-images/go-plus'
       id: magician-delete-branches
-      waitFor: ["vcr-merge"]
+      waitFor: ["tpg-sync-branch", "tpgb-sync-branch", "tgc-sync-branch", "tf-oics-sync-branch", "vcr-merge", "label-merged-pr"]
       entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
       secretEnv:
-        - "GITHUB_TOKEN_CLASSIC"
+        - "GITHUB_TOKEN_DOWNSTREAMS"
       args:
         - "delete-branches"
         - $COMMIT_SHA
@@ -207,5 +227,7 @@ availableSecrets:
   secretManager:
     - versionName: projects/673497134629/secrets/github-classic--repo-workflow/versions/latest
       env: GITHUB_TOKEN_CLASSIC
+    - versionName: projects/673497134629/secrets/github-magician-token-generate-diffs-downstreams/versions/latest
+      env: GITHUB_TOKEN_DOWNSTREAMS
     - versionName: projects/673497134629/secrets/ci-test-project/versions/latest
       env: GOOGLE_PROJECT

@@ -1,13 +1,20 @@
 package ces_test
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/ces"
+	"github.com/hashicorp/terraform-provider-google/google/services/ces"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/secretmanager"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/storage"
+	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
 func TestAccCESApp_update(t *testing.T) {
@@ -23,6 +30,11 @@ func TestAccCESApp_update(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccCESApp_cesAppBasicExample_full(ctx),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_basic", "locked", "true"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_basic", "default_channel_profile.0.web_widget_config.0.security_settings.0.enable_public_access", "true"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_basic", "default_channel_profile.0.web_widget_config.0.security_settings.0.allowed_origins.0", "https://example.com"),
+				),
 			},
 			{
 				ResourceName:            "google_ces_app.ces_app_basic",
@@ -37,6 +49,12 @@ func TestAccCESApp_update(t *testing.T) {
 						plancheck.ExpectResourceAction("google_ces_app.ces_app_basic", plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_basic", "locked", "false"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_basic", "default_channel_profile.0.web_widget_config.0.security_settings.0.enable_public_access", "false"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_basic", "default_channel_profile.0.web_widget_config.0.security_settings.0.enable_origin_check", "true"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_basic", "default_channel_profile.0.web_widget_config.0.security_settings.0.enable_recaptcha", "true"),
+				),
 			},
 			{
 				ResourceName:            "google_ces_app.ces_app_basic",
@@ -53,7 +71,7 @@ func testAccCESApp_cesAppBasicExample_full(context map[string]interface{}) strin
 data "google_project" "project" {}
 
 resource "google_secret_manager_secret" "fake_private_key_secret" {
-  secret_id = "fake-pk-secret-app-tf%{random_suffix}"
+  secret_id = "tf-test-fake-pk-secret-app-tf%{random_suffix}"
 
   replication {
     auto{}
@@ -78,6 +96,7 @@ resource "google_ces_app" "ces_app_basic" {
   description = "Basic CES App example"
   display_name = "tf-test-my-app-%{random_suffix}"
   pinned = false
+  locked = true
   tool_execution_mode = "SEQUENTIAL"
 
   language_settings {
@@ -135,12 +154,18 @@ resource "google_ces_app" "ces_app_basic" {
 
     conversation_logging_settings {
       disable_conversation_logging = true
+      retention_window = "86400s"
+    }
+
+    metric_analysis_settings {
+      llm_metrics_opted_out = false
     }
   }
 
   model_settings {
-    model       = "gemini-3.0-flash-001"
-    temperature = 0.5
+    model          = "gemini-3.0-flash-001"
+    temperature    = 0.5
+    thinking_level = "LOW"
   }
 
   evaluation_metrics_thresholds {
@@ -148,11 +173,17 @@ resource "google_ces_app" "ces_app_basic" {
       turn_level_metrics_thresholds {
         semantic_similarity_success_threshold        = 3
         overall_tool_invocation_correctness_threshold = 1.0
+        semantic_similarity_channel                   = "TEXT"
       }
       expectation_level_metrics_thresholds {
         tool_invocation_parameter_correctness_threshold = 1.0
       }
+      tool_matching_settings {
+        extra_tool_call_behavior = "ALLOW"
+      }
     }
+    golden_hallucination_metric_behavior   = "ENABLED"
+    scenario_hallucination_metric_behavior = "ENABLED"
   }
 
   variable_declarations {
@@ -217,6 +248,12 @@ resource "google_ces_app" "ces_app_basic" {
       modality = "CHAT_ONLY"
       theme    = "LIGHT"
       web_widget_title = "Help Assistant"
+      security_settings {
+        enable_public_access = true
+        enable_origin_check  = false
+        enable_recaptcha     = false
+        allowed_origins      = ["https://example.com"]
+      }
     }
   }
 
@@ -234,6 +271,22 @@ resource "google_ces_app" "ces_app_basic" {
     private_key = google_secret_manager_secret_version.fake_secret_version.name
   }
 
+  vpc_sc_settings {
+    allowed_origins = ["https://example.com"]
+  }
+
+  error_handling_settings {
+    error_handling_strategy = "FALLBACK_RESPONSE"
+    fallback_response_config {
+      custom_fallback_messages = {
+        "en-US" = "An error occurred, please try again."
+      }
+      max_fallback_attempts = 3
+    }
+    end_session_config {
+      escalate_session = true
+    }
+  }
 
   # Root agent should not be specified when creating an app
 }
@@ -245,7 +298,7 @@ func testAccCESApp_cesAppBasicExample_update(context map[string]interface{}) str
 data "google_project" "project" {}
 
 resource "google_secret_manager_secret" "fake_private_key_secret" {
-  secret_id = "fake-pk-secret-app-tf%{random_suffix}"
+  secret_id = "tf-test-fake-pk-secret-app-tf%{random_suffix}"
 
   replication {
     auto{}
@@ -270,10 +323,11 @@ resource "google_ces_app" "ces_app_basic" {
   description = "Updated CES App example"
   display_name = "tf-test-my-app%{random_suffix}"
   pinned = true
+  locked = false
   tool_execution_mode = "PARALLEL"
 
   language_settings {
-    default_language_code    = "en-ES"
+    default_language_code    = "en-US"
     supported_language_codes = ["en-US", "fr-FR", "es-ES"]
     enable_multilingual_support = false
     fallback_action          = "escalate"
@@ -327,12 +381,18 @@ resource "google_ces_app" "ces_app_basic" {
 
     conversation_logging_settings {
       disable_conversation_logging = true
+      retention_window = "172800s"
+    }
+
+    metric_analysis_settings {
+      llm_metrics_opted_out = true
     }
   }
 
   model_settings {
-    model       = "gemini-3.0-flash-001"
-    temperature = 1.0
+    model          = "gemini-3.0-flash-001"
+    temperature    = 1.0
+    thinking_level = "HIGH"
   }
 
   evaluation_metrics_thresholds {
@@ -340,11 +400,17 @@ resource "google_ces_app" "ces_app_basic" {
       turn_level_metrics_thresholds {
         semantic_similarity_success_threshold        = 4
         overall_tool_invocation_correctness_threshold = 0.1
+        semantic_similarity_channel                   = "AUDIO"
       }
       expectation_level_metrics_thresholds {
         tool_invocation_parameter_correctness_threshold = 0.1
       }
+      tool_matching_settings {
+        extra_tool_call_behavior = "FAIL"
+      }
     }
+    golden_hallucination_metric_behavior   = "DISABLED"
+    scenario_hallucination_metric_behavior = "DISABLED"
   }
 
   variable_declarations {
@@ -409,6 +475,17 @@ resource "google_ces_app" "ces_app_basic" {
       modality = "CHAT_ONLY"
       theme    = "LIGHT"
       web_widget_title = "Help Assistant"
+      security_settings {
+        enable_public_access = false
+        enable_origin_check  = true
+        enable_recaptcha     = true
+        allowed_origins      = ["https://example.com", "https://example.org"]
+      }
+    }
+    whatsapp_config {
+      waba_id = "123456789012345"
+      phone_number_id = "987654321098765"
+      phone_number = "+15551234567"
     }
   }
 
@@ -425,7 +502,617 @@ resource "google_ces_app" "ces_app_basic" {
     private_key = google_secret_manager_secret_version.fake_secret_version.name
   }
 
+  vpc_sc_settings {
+    allowed_origins = ["https://example.com", "https://example.org:443"]
+  }
+
+  error_handling_settings {
+    error_handling_strategy = "END_SESSION"
+    fallback_response_config {
+      custom_fallback_messages = {
+        "en-US" = "Sorry, something went wrong."
+        "es-ES" = "Lo siento, algo salió mal."
+      }
+      max_fallback_attempts = 5
+    }
+    end_session_config {
+      escalate_session = false
+    }
+  }
+
   # Root agent should not be specified when creating an app
+}
+`, context)
+}
+
+func TestAccCESApp_synthesizeSpeechConfig(t *testing.T) {
+	t.Parallel()
+	ctx := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCESAppDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCESApp_synthesizeSpeechConfig_initial(ctx),
+			},
+			{
+				ResourceName:            "google_ces_app.ces_app_tts",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"app_id"},
+			},
+			{
+				Config: testAccCESApp_synthesizeSpeechConfig_update(ctx),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_ces_app.ces_app_tts", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_ces_app.ces_app_tts",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"app_id"},
+			},
+		},
+	})
+}
+
+func testAccCESApp_synthesizeSpeechConfig_initial(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_ces_app" "ces_app_tts" {
+  app_id       = "tf-test-app-tts-%{random_suffix}"
+  location     = "us"
+  description  = "CES App with Gemini TTS model and instruction"
+  display_name = "tf-test-my-app-tts-%{random_suffix}"
+
+  language_settings {
+    default_language_code       = "en-US"
+    supported_language_codes    = ["es-ES"]
+    enable_multilingual_support = true
+    fallback_action             = "escalate"
+  }
+
+  audio_processing_config {
+    synthesize_speech_configs {
+      language_code = "en-US"
+      voice         = "en-US-Standard-A"
+      speaking_rate = 1.0
+      model         = "gemini-3.1-flash-tts-preview"
+      instruction   = "Speak clearly in a professional tone."
+    }
+    synthesize_speech_configs {
+      language_code = "es-ES"
+      voice         = "es-ES-Standard-A"
+      speaking_rate = 0.95
+      model         = "gemini-3.1-flash-tts-preview"
+      instruction   = "Habla claramente."
+    }
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+}
+`, context)
+}
+
+func testAccCESApp_synthesizeSpeechConfig_update(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_ces_app" "ces_app_tts" {
+  app_id       = "tf-test-app-tts-%{random_suffix}"
+  location     = "us"
+  description  = "CES App with updated Gemini TTS model and instruction"
+  display_name = "tf-test-my-app-tts-%{random_suffix}"
+
+  language_settings {
+    default_language_code       = "en-US"
+    supported_language_codes    = ["es-ES"]
+    enable_multilingual_support = true
+    fallback_action             = "escalate"
+  }
+
+  audio_processing_config {
+    synthesize_speech_configs {
+      language_code = "en-US"
+      voice         = "en-US-Standard-A"
+      speaking_rate = 1.05
+      model         = "gemini-3.1-flash-tts-preview"
+      instruction   = "Speak in an updated friendly tone."
+    }
+    synthesize_speech_configs {
+      language_code = "es-ES"
+      voice         = "es-ES-Standard-A"
+      speaking_rate = 1.0
+      model         = "gemini-3.1-flash-tts-preview"
+      instruction   = "Habla con tono amigable."
+    }
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+}
+`, context)
+}
+
+func TestAccCESApp_customVoiceSamples(t *testing.T) {
+	t.Parallel()
+	randomSuffix := acctest.RandString(t, 10)
+	bucketName := "tf-test-ces-voice-" + randomSuffix
+	ctx := map[string]interface{}{
+		"random_suffix": randomSuffix,
+		"bucket_name":   bucketName,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCESAppDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCESApp_customVoiceSamples_initial(ctx),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.name", "sample_voice_1"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_sample_gcs_uri", "gs://"+bucketName+"/voice_sample.wav"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.consent_audio_gcs_uri", "gs://"+bucketName+"/consent_audio.wav"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_instruction", "Speak in a calm and helpful tone."),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_instruction_mode", "CUSTOM_INSTRUCTION"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.preview_text", "Hello, how can I help you today?"),
+					resource.TestCheckResourceAttr("google_ces_app_version.ces_app_voice_version", "snapshot.0.app.0.audio_processing_config.0.custom_voice_samples.0.name", "sample_voice_1"),
+					resource.TestCheckResourceAttr("google_ces_app_version.ces_app_voice_version", "snapshot.0.app.0.audio_processing_config.0.custom_voice_samples.0.voice_sample_gcs_uri", "gs://"+bucketName+"/voice_sample.wav"),
+					resource.TestCheckResourceAttr("google_ces_app_version.ces_app_voice_version", "snapshot.0.app.0.audio_processing_config.0.custom_voice_samples.0.consent_audio_gcs_uri", "gs://"+bucketName+"/consent_audio.wav"),
+					resource.TestCheckResourceAttr("google_ces_app_version.ces_app_voice_version", "snapshot.0.app.0.audio_processing_config.0.custom_voice_samples.0.voice_instruction", "Speak in a calm and helpful tone."),
+					resource.TestCheckResourceAttr("google_ces_app_version.ces_app_voice_version", "snapshot.0.app.0.audio_processing_config.0.custom_voice_samples.0.voice_instruction_mode", "CUSTOM_INSTRUCTION"),
+					resource.TestCheckResourceAttr("google_ces_app_version.ces_app_voice_version", "snapshot.0.app.0.audio_processing_config.0.custom_voice_samples.0.preview_text", "Hello, how can I help you today?"),
+				),
+			},
+			{
+				ResourceName:            "google_ces_app.ces_app_voice",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"app_id", "etag", "update_time"},
+			},
+			{
+				ResourceName:            "google_ces_app_version.ces_app_voice_version",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"app", "app_version_id", "location"},
+			},
+			{
+				Config: testAccCESApp_customVoiceSamples_update(ctx),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_ces_app.ces_app_voice", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.name", "sample_voice_2"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_sample_gcs_uri", "gs://"+bucketName+"/consent_audio.wav"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.consent_audio_gcs_uri", "gs://"+bucketName+"/voice_sample.wav"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_instruction", "Speak in a friendly and concise tone."),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_instruction_mode", "CUSTOM_INSTRUCTION"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.preview_text", "Hello, this is an updated preview."),
+				),
+			},
+			{
+				ResourceName:            "google_ces_app.ces_app_voice",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"app_id", "etag", "update_time"},
+			},
+			{
+				Config: testAccCESApp_customVoiceSamples_generateInstruction(ctx),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_ces_app.ces_app_voice", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.name", "sample_voice_2"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_sample_gcs_uri", "gs://"+bucketName+"/consent_audio.wav"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.consent_audio_gcs_uri", "gs://"+bucketName+"/voice_sample.wav"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_instruction_mode", "GENERATE_INSTRUCTION"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.preview_text", "Hello, this is a generated instruction preview."),
+					testAccWaitForCESAppGeneratedVoiceInstruction(t, "google_ces_app.ces_app_voice"),
+				),
+			},
+			{
+				RefreshState: true,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_instruction_mode", "GENERATE_INSTRUCTION"),
+					resource.TestCheckResourceAttrSet("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_instruction"),
+				),
+			},
+			{
+				ResourceName:            "google_ces_app.ces_app_voice",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"app_id", "etag", "update_time"},
+			},
+			{
+				Config: testAccCESApp_customVoiceSamples_noInstruction(ctx),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_ces_app.ces_app_voice", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.name", "sample_voice_2"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_sample_gcs_uri", "gs://"+bucketName+"/consent_audio.wav"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.consent_audio_gcs_uri", "gs://"+bucketName+"/voice_sample.wav"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_instruction", ""),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_instruction_mode", "NO_INSTRUCTION"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.preview_text", ""),
+				),
+			},
+			{
+				ResourceName:            "google_ces_app.ces_app_voice",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"app_id", "etag", "update_time"},
+			},
+			{
+				Config: testAccCESApp_customVoiceSamples_omittedMode(ctx),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_ces_app.ces_app_voice", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.name", "sample_voice_2"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_sample_gcs_uri", "gs://"+bucketName+"/consent_audio.wav"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.consent_audio_gcs_uri", "gs://"+bucketName+"/voice_sample.wav"),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_instruction", "Speak in a friendly and concise tone."),
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.0.voice_instruction_mode", ""),
+				),
+			},
+			{
+				ResourceName:            "google_ces_app.ces_app_voice",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"app_id", "etag", "update_time"},
+			},
+			{
+				Config: testAccCESApp_customVoiceSamples_empty(ctx),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_ces_app.ces_app_voice", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_ces_app.ces_app_voice", "audio_processing_config.0.custom_voice_samples.#", "0"),
+				),
+			},
+			{
+				ResourceName:            "google_ces_app.ces_app_voice",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"app_id", "etag", "update_time"},
+			},
+		},
+	})
+}
+
+func testAccCESApp_customVoiceSamples_base(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_project" "project" {}
+
+resource "google_storage_bucket" "voice_bucket" {
+  name                        = "%{bucket_name}"
+  location                    = "US"
+  force_destroy               = true
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_iam_member" "ces_sa_viewer" {
+  bucket = google_storage_bucket.voice_bucket.name
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:service-${data.google_project.project.number}@gcp-sa-ces.iam.gserviceaccount.com"
+}
+
+resource "google_storage_bucket_object" "voice_sample" {
+  name   = "voice_sample.wav"
+  bucket = google_storage_bucket.voice_bucket.name
+  source = "test-fixtures/voice_sample.wav"
+}
+
+resource "google_storage_bucket_object" "consent_audio" {
+  name   = "consent_audio.wav"
+  bucket = google_storage_bucket.voice_bucket.name
+  source = "test-fixtures/voice_sample.wav"
+}
+`, context)
+}
+
+func testAccCESApp_customVoiceSamples_initial(context map[string]interface{}) string {
+	return testAccCESApp_customVoiceSamples_base(context) + acctest.Nprintf(`
+resource "google_ces_app" "ces_app_voice" {
+  app_id       = "tf-test-app-voice-%{random_suffix}"
+  location     = "us"
+  description  = "CES App with custom voice samples"
+  display_name = "tf-test-my-app-voice-%{random_suffix}"
+
+  audio_processing_config {
+    inactivity_timeout = "300s"
+
+    custom_voice_samples {
+      name                   = "sample_voice_1"
+      voice_sample_gcs_uri   = "gs://${google_storage_bucket.voice_bucket.name}/${google_storage_bucket_object.voice_sample.name}"
+      consent_audio_gcs_uri  = "gs://${google_storage_bucket.voice_bucket.name}/${google_storage_bucket_object.consent_audio.name}"
+      voice_instruction      = "Speak in a calm and helpful tone."
+      voice_instruction_mode = "CUSTOM_INSTRUCTION"
+      preview_text           = "Hello, how can I help you today?"
+    }
+  }
+
+  model_settings {
+    model = "gemini-3.1-flash-live"
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+
+  depends_on = [google_storage_bucket_iam_member.ces_sa_viewer]
+}
+
+resource "google_ces_app_version" "ces_app_voice_version" {
+  location       = "us"
+  display_name   = "tf-test-app-voice-ver-%{random_suffix}"
+  app            = google_ces_app.ces_app_voice.name
+  app_version_id = "tf-test-app-voice-ver-%{random_suffix}"
+  description    = "App version snapshot with custom voice samples"
+}
+`, context)
+}
+
+func testAccCESApp_customVoiceSamples_update(context map[string]interface{}) string {
+	return testAccCESApp_customVoiceSamples_base(context) + acctest.Nprintf(`
+resource "google_ces_app" "ces_app_voice" {
+  app_id       = "tf-test-app-voice-%{random_suffix}"
+  location     = "us"
+  description  = "CES App with updated custom voice samples"
+  display_name = "tf-test-my-app-voice-%{random_suffix}"
+
+  audio_processing_config {
+    inactivity_timeout = "300s"
+
+    custom_voice_samples {
+      name                   = "sample_voice_2"
+      voice_sample_gcs_uri   = "gs://${google_storage_bucket.voice_bucket.name}/${google_storage_bucket_object.consent_audio.name}"
+      consent_audio_gcs_uri  = "gs://${google_storage_bucket.voice_bucket.name}/${google_storage_bucket_object.voice_sample.name}"
+      voice_instruction      = "Speak in a friendly and concise tone."
+      voice_instruction_mode = "CUSTOM_INSTRUCTION"
+      preview_text           = "Hello, this is an updated preview."
+    }
+  }
+
+  model_settings {
+    model = "gemini-3.1-flash-live"
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+
+  depends_on = [google_storage_bucket_iam_member.ces_sa_viewer]
+}
+
+resource "google_ces_app_version" "ces_app_voice_version" {
+  location       = "us"
+  display_name   = "tf-test-app-voice-ver-%{random_suffix}"
+  app            = google_ces_app.ces_app_voice.name
+  app_version_id = "tf-test-app-voice-ver-%{random_suffix}"
+  description    = "App version snapshot with custom voice samples"
+}
+`, context)
+}
+
+func testAccCESApp_customVoiceSamples_generateInstruction(context map[string]interface{}) string {
+	return testAccCESApp_customVoiceSamples_base(context) + acctest.Nprintf(`
+resource "google_ces_app" "ces_app_voice" {
+  app_id       = "tf-test-app-voice-%{random_suffix}"
+  location     = "us"
+  description  = "CES App with AI-generated voice instruction"
+  display_name = "tf-test-my-app-voice-%{random_suffix}"
+
+  audio_processing_config {
+    inactivity_timeout = "300s"
+
+    custom_voice_samples {
+      name                   = "sample_voice_2"
+      voice_sample_gcs_uri   = "gs://${google_storage_bucket.voice_bucket.name}/${google_storage_bucket_object.consent_audio.name}"
+      consent_audio_gcs_uri  = "gs://${google_storage_bucket.voice_bucket.name}/${google_storage_bucket_object.voice_sample.name}"
+      voice_instruction_mode = "GENERATE_INSTRUCTION"
+      preview_text           = "Hello, this is a generated instruction preview."
+    }
+  }
+
+  model_settings {
+    model = "gemini-3.1-flash-live"
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+
+  depends_on = [google_storage_bucket_iam_member.ces_sa_viewer]
+}
+
+resource "google_ces_app_version" "ces_app_voice_version" {
+  location       = "us"
+  display_name   = "tf-test-app-voice-ver-%{random_suffix}"
+  app            = google_ces_app.ces_app_voice.name
+  app_version_id = "tf-test-app-voice-ver-%{random_suffix}"
+  description    = "App version snapshot with custom voice samples"
+}
+`, context)
+}
+
+func testAccWaitForCESAppGeneratedVoiceInstruction(t *testing.T, resourceName string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[resourceName]
+		if !ok {
+			return fmt.Errorf("resource not found: %s", resourceName)
+		}
+
+		config := acctest.GoogleProviderConfig(t)
+		url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(ces.Product, config)+"projects/{{project}}/locations/{{location}}/apps/{{name}}")
+		if err != nil {
+			return err
+		}
+
+		billingProject := ""
+		if config.BillingProject != "" {
+			billingProject = config.BillingProject
+		}
+
+		deadline := time.Now().Add(60 * time.Second)
+		for {
+			res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+				Config:    config,
+				Method:    "GET",
+				Project:   billingProject,
+				RawURL:    url,
+				UserAgent: config.UserAgent,
+			})
+			if err != nil {
+				return err
+			}
+
+			if apc, ok := res["audioProcessingConfig"].(map[string]interface{}); ok {
+				if samples, ok := apc["customVoiceSamples"].([]interface{}); ok && len(samples) > 0 {
+					if sample, ok := samples[0].(map[string]interface{}); ok {
+						if instr, ok := sample["voiceInstruction"].(string); ok && instr != "" {
+							return nil
+						}
+					}
+				}
+			}
+
+			if time.Now().After(deadline) {
+				return fmt.Errorf("timed out waiting for async voiceInstruction hydration on %s", url)
+			}
+			time.Sleep(3 * time.Second)
+		}
+	}
+}
+
+func testAccCESApp_customVoiceSamples_noInstruction(context map[string]interface{}) string {
+	return testAccCESApp_customVoiceSamples_base(context) + acctest.Nprintf(`
+resource "google_ces_app" "ces_app_voice" {
+  app_id       = "tf-test-app-voice-%{random_suffix}"
+  location     = "us"
+  description  = "CES App with no voice instruction"
+  display_name = "tf-test-my-app-voice-%{random_suffix}"
+
+  audio_processing_config {
+    inactivity_timeout = "300s"
+
+    custom_voice_samples {
+      name                   = "sample_voice_2"
+      voice_sample_gcs_uri   = "gs://${google_storage_bucket.voice_bucket.name}/${google_storage_bucket_object.consent_audio.name}"
+      consent_audio_gcs_uri  = "gs://${google_storage_bucket.voice_bucket.name}/${google_storage_bucket_object.voice_sample.name}"
+      voice_instruction_mode = "NO_INSTRUCTION"
+    }
+  }
+
+  model_settings {
+    model = "gemini-3.1-flash-live"
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+
+  depends_on = [google_storage_bucket_iam_member.ces_sa_viewer]
+}
+
+resource "google_ces_app_version" "ces_app_voice_version" {
+  location       = "us"
+  display_name   = "tf-test-app-voice-ver-%{random_suffix}"
+  app            = google_ces_app.ces_app_voice.name
+  app_version_id = "tf-test-app-voice-ver-%{random_suffix}"
+  description    = "App version snapshot with custom voice samples"
+}
+`, context)
+}
+
+func testAccCESApp_customVoiceSamples_omittedMode(context map[string]interface{}) string {
+	return testAccCESApp_customVoiceSamples_base(context) + acctest.Nprintf(`
+resource "google_ces_app" "ces_app_voice" {
+  app_id       = "tf-test-app-voice-%{random_suffix}"
+  location     = "us"
+  description  = "CES App with omitted voice instruction mode"
+  display_name = "tf-test-my-app-voice-%{random_suffix}"
+
+  audio_processing_config {
+    inactivity_timeout = "300s"
+
+    custom_voice_samples {
+      name                  = "sample_voice_2"
+      voice_sample_gcs_uri  = "gs://${google_storage_bucket.voice_bucket.name}/${google_storage_bucket_object.consent_audio.name}"
+      consent_audio_gcs_uri = "gs://${google_storage_bucket.voice_bucket.name}/${google_storage_bucket_object.voice_sample.name}"
+      voice_instruction     = "Speak in a friendly and concise tone."
+    }
+  }
+
+  model_settings {
+    model = "gemini-3.1-flash-live"
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+
+  depends_on = [google_storage_bucket_iam_member.ces_sa_viewer]
+}
+
+resource "google_ces_app_version" "ces_app_voice_version" {
+  location       = "us"
+  display_name   = "tf-test-app-voice-ver-%{random_suffix}"
+  app            = google_ces_app.ces_app_voice.name
+  app_version_id = "tf-test-app-voice-ver-%{random_suffix}"
+  description    = "App version snapshot with custom voice samples"
+}
+`, context)
+}
+
+func testAccCESApp_customVoiceSamples_empty(context map[string]interface{}) string {
+	return testAccCESApp_customVoiceSamples_base(context) + acctest.Nprintf(`
+resource "google_ces_app" "ces_app_voice" {
+  app_id       = "tf-test-app-voice-%{random_suffix}"
+  location     = "us"
+  description  = "CES App with custom voice samples cleared"
+  display_name = "tf-test-my-app-voice-%{random_suffix}"
+
+  audio_processing_config {
+    inactivity_timeout = "300s"
+  }
+
+  model_settings {
+    model = "gemini-3.1-flash-live"
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+
+  depends_on = [google_storage_bucket_iam_member.ces_sa_viewer]
+}
+
+resource "google_ces_app_version" "ces_app_voice_version" {
+  location       = "us"
+  display_name   = "tf-test-app-voice-ver-%{random_suffix}"
+  app            = google_ces_app.ces_app_voice.name
+  app_version_id = "tf-test-app-voice-ver-%{random_suffix}"
+  description    = "App version snapshot with custom voice samples"
 }
 `, context)
 }

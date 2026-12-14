@@ -31,6 +31,21 @@ var ServicesListGa = mapOf(
         "displayName" to "Activedirectory",
         "path" to "./google/services/activedirectory"
     ),
+    "agentidentity" to mapOf(
+        "name" to "agentidentity",
+        "displayName" to "Agent Identity",
+        "path" to "./google/services/agentidentity"
+    ),
+    "agenticapplications" to mapOf(
+        "name" to "agenticapplications",
+        "displayName" to "Agentic Applications",
+        "path" to "./google/services/agenticapplications"
+    ),
+    "agentregistry" to mapOf(
+        "name" to "agentregistry",
+        "displayName" to "Agent Registry",
+        "path" to "./google/services/agentregistry"
+    ),
     "alloydb" to mapOf(
         "name" to "alloydb",
         "displayName" to "Alloydb",
@@ -76,6 +91,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Assuredworkloads",
         "path" to "./google/services/assuredworkloads"
     ),
+    "assuredworkloadsv2" to mapOf(
+        "name" to "assuredworkloadsv2",
+        "displayName" to "Assuredworkloadsv2",
+        "path" to "./google/services/assuredworkloadsv2"
+    ),
     "backupdr" to mapOf(
         "name" to "backupdr",
         "displayName" to "Backupdr",
@@ -90,6 +110,11 @@ var ServicesListGa = mapOf(
         "name" to "biglake",
         "displayName" to "Biglake",
         "path" to "./google/services/biglake"
+    ),
+    "biglakehive" to mapOf(
+        "name" to "biglakehive",
+        "displayName" to "BiglakeHive",
+        "path" to "./google/services/biglakehive"
     ),
     "biglakeiceberg" to mapOf(
         "name" to "biglakeiceberg",
@@ -236,6 +261,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Cloud Security Compliance",
         "path" to "./google/services/cloudsecuritycompliance"
     ),
+    "cloudsupport" to mapOf(
+        "name" to "cloudsupport",
+        "displayName" to "Cloudsupport",
+        "path" to "./google/services/cloudsupport"
+    ),
     "cloudtasks" to mapOf(
         "name" to "cloudtasks",
         "displayName" to "Cloudtasks",
@@ -366,6 +396,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Deploymentmanager",
         "path" to "./google/services/deploymentmanager"
     ),
+    "designcenter" to mapOf(
+        "name" to "designcenter",
+        "displayName" to "Designcenter",
+        "path" to "./google/services/designcenter"
+    ),
     "developerconnect" to mapOf(
         "name" to "developerconnect",
         "displayName" to "Developerconnect",
@@ -380,6 +415,11 @@ var ServicesListGa = mapOf(
         "name" to "dialogflowcx",
         "displayName" to "Dialogflowcx",
         "path" to "./google/services/dialogflowcx"
+    ),
+    "dialogflowv2" to mapOf(
+        "name" to "dialogflowv2",
+        "displayName" to "Dialogflowv2",
+        "path" to "./google/services/dialogflowv2"
     ),
     "discoveryengine" to mapOf(
         "name" to "discoveryengine",
@@ -426,16 +466,6 @@ var ServicesListGa = mapOf(
         "displayName" to "Filestore",
         "path" to "./google/services/filestore"
     ),
-    "firebase" to mapOf(
-        "name" to "firebase",
-        "displayName" to "Firebase",
-        "path" to "./google/services/firebase"
-    ),
-    "firebaseailogic" to mapOf(
-        "name" to "firebaseailogic",
-        "displayName" to "Firebase AI Logic",
-        "path" to "./google/services/firebaseailogic"
-    ),
     "firebaseappcheck" to mapOf(
         "name" to "firebaseappcheck",
         "displayName" to "Firebaseappcheck",
@@ -446,25 +476,10 @@ var ServicesListGa = mapOf(
         "displayName" to "Firebase App Hosting",
         "path" to "./google/services/firebaseapphosting"
     ),
-    "firebasedatabase" to mapOf(
-        "name" to "firebasedatabase",
-        "displayName" to "Firebasedatabase",
-        "path" to "./google/services/firebasedatabase"
-    ),
     "firebasedataconnect" to mapOf(
         "name" to "firebasedataconnect",
         "displayName" to "Firebasedataconnect",
         "path" to "./google/services/firebasedataconnect"
-    ),
-    "firebaseextensions" to mapOf(
-        "name" to "firebaseextensions",
-        "displayName" to "Firebaseextensions",
-        "path" to "./google/services/firebaseextensions"
-    ),
-    "firebasehosting" to mapOf(
-        "name" to "firebasehosting",
-        "displayName" to "Firebasehosting",
-        "path" to "./google/services/firebasehosting"
     ),
     "firebaseremoteconfig" to mapOf(
         "name" to "firebaseremoteconfig",
@@ -485,6 +500,11 @@ var ServicesListGa = mapOf(
         "name" to "gemini",
         "displayName" to "Gemini",
         "path" to "./google/services/gemini"
+    ),
+    "geminidataanalytics" to mapOf(
+        "name" to "geminidataanalytics",
+        "displayName" to "Gemini Data Analytics",
+        "path" to "./google/services/geminidataanalytics"
     ),
     "gkebackup" to mapOf(
         "name" to "gkebackup",
@@ -566,6 +586,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Kms",
         "path" to "./google/services/kms"
     ),
+    "licensemanager" to mapOf(
+        "name" to "licensemanager",
+        "displayName" to "License Manager",
+        "path" to "./google/services/licensemanager"
+    ),
     "logging" to mapOf(
         "name" to "logging",
         "displayName" to "Logging",
@@ -600,11 +625,6 @@ var ServicesListGa = mapOf(
         "name" to "migrationcenter",
         "displayName" to "Migrationcenter",
         "path" to "./google/services/migrationcenter"
-    ),
-    "mlengine" to mapOf(
-        "name" to "mlengine",
-        "displayName" to "Mlengine",
-        "path" to "./google/services/mlengine"
     ),
     "modelarmor" to mapOf(
         "name" to "modelarmor",
@@ -641,6 +661,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Networkmanagement",
         "path" to "./google/services/networkmanagement"
     ),
+    "networkmanagementv1" to mapOf(
+        "name" to "networkmanagementv1",
+        "displayName" to "Networkmanagementv1",
+        "path" to "./google/services/networkmanagementv1"
+    ),
     "networksecurity" to mapOf(
         "name" to "networksecurity",
         "displayName" to "Networksecurity",
@@ -650,11 +675,6 @@ var ServicesListGa = mapOf(
         "name" to "networkservices",
         "displayName" to "Networkservices",
         "path" to "./google/services/networkservices"
-    ),
-    "notebooks" to mapOf(
-        "name" to "notebooks",
-        "displayName" to "Notebooks",
-        "path" to "./google/services/notebooks"
     ),
     "observability" to mapOf(
         "name" to "observability",
@@ -745,11 +765,6 @@ var ServicesListGa = mapOf(
         "name" to "resourcemanagerv3",
         "displayName" to "Resourcemanagerv3",
         "path" to "./google/services/resourcemanagerv3"
-    ),
-    "runtimeconfig" to mapOf(
-        "name" to "runtimeconfig",
-        "displayName" to "Runtimeconfig",
-        "path" to "./google/services/runtimeconfig"
     ),
     "saasruntime" to mapOf(
         "name" to "saasruntime",
@@ -856,6 +871,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Storagecontrol",
         "path" to "./google/services/storagecontrol"
     ),
+    "storageftp" to mapOf(
+        "name" to "storageftp",
+        "displayName" to "Storageftp",
+        "path" to "./google/services/storageftp"
+    ),
     "storageinsights" to mapOf(
         "name" to "storageinsights",
         "displayName" to "Storageinsights",
@@ -895,6 +915,16 @@ var ServicesListGa = mapOf(
         "name" to "vertexai",
         "displayName" to "Vertexai",
         "path" to "./google/services/vertexai"
+    ),
+    "vertexaiaad" to mapOf(
+        "name" to "vertexaiaad",
+        "displayName" to "Vertexaiaad",
+        "path" to "./google/services/vertexaiaad"
+    ),
+    "vmmigration" to mapOf(
+        "name" to "vmmigration",
+        "displayName" to "Vmmigration",
+        "path" to "./google/services/vmmigration"
     ),
     "vmwareengine" to mapOf(
         "name" to "vmwareengine",

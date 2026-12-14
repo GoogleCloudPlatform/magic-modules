@@ -44,19 +44,25 @@ async:
 schema_version: 1
 state_upgraders: true
 autogen_async: true
-examples:
+samples:
   - name: network_services_mesh_basic
     primary_resource_id: default
-    vars:
-      resource_name: my-mesh
+    steps:
+      - name: network_services_mesh_basic
+        resource_id_vars:
+          resource_name: my-mesh
   - name: network_services_mesh_no_port
     primary_resource_id: default
-    vars:
-      resource_name: my-mesh-noport
+    steps:
+      - name: network_services_mesh_no_port
+        resource_id_vars:
+          resource_name: my-mesh-noport
   - name: network_services_mesh_location
     primary_resource_id: default
-    vars:
-      resource_name: my-mesh
+    steps:
+      - name: network_services_mesh_location
+        resource_id_vars:
+          resource_name: my-mesh
 parameters:
   - name: name
     type: String
@@ -95,6 +101,15 @@ properties:
       be redirected to this port regardless of its actual ip:port destination. If unset, a port
       '15001' is used as the interception port. This will is applicable only for sidecar proxy
       deployments.
+  - name: envoyHeaders
+    type: Enum
+    description: |
+      Determines if envoy will insert internal debug headers into upstream requests.
+      Other Envoy headers may still be injected.
+      By default, envoy will not insert any debug headers.
+    enum_values:
+      - NONE
+      - DEBUG_HEADERS
   - name: location
     type: String
     default_value: global

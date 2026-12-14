@@ -13,8 +13,9 @@
 
 ---
 name: 'RegionInstantSnapshot'
+api_resource_type_kind: InstantSnapshot
 api_variant_patterns:
-  - 'projects/{project}/regions/{region}/instantSnapshots/{regionInstantSnapshot}'
+  - 'projects/{project}/regions/{region}/instantSnapshots/{instantSnapshot}'
 kind: 'compute#instantSnapshot'
 description: |
   Represents an instant snapshot resource.
@@ -32,6 +33,7 @@ docs:
 base_url: 'projects/{{project}}/regions/{{region}}/instantSnapshots'
 has_self_link: true
 immutable: true
+generate_list_resource: true
 timeouts:
   insert_minutes: 20
   update_minutes: 20
@@ -53,12 +55,16 @@ sweeper:
     - region: "us-central1"
 include_in_tgc_next: true
 cai_resource_kind: InstantSnapshot
-examples:
+api_version:
+  ga: '2026-11-01'
+samples:
   - name: 'region_instant_snapshot_basic'
     primary_resource_id: 'default'
-    vars:
-      instance_name: 'instant-snapshot'
-      disk_name: 'example-disk'
+    steps:
+      - name: 'region_instant_snapshot_basic'
+        resource_id_vars:
+          instance_name: 'instant-snapshot'
+          disk_name: 'example-disk'
 parameters:
   - name: 'sourceDisk'
     type: ResourceRef
@@ -124,7 +130,7 @@ properties:
     ignore_read: true
     immutable: true
     description: |
-     Additional params passed with the request, but not persisted as part of resource payload
+      Additional params passed with the request, but not persisted as part of resource payload
     properties:
       - name: 'resourceManagerTags'
         type: KeyValuePairs

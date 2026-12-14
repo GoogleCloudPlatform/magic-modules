@@ -22,6 +22,9 @@ references:
 base_url: projects/{{project}}/locations/{{region}}/instances
 self_link: projects/{{project}}/locations/{{region}}/instances/{{name}}
 create_url: projects/{{project}}/locations/{{region}}/instances?instanceId={{name}}
+generate_list_resource: true
+# ListInstancesResponse returns the list under "resources", not "instances".
+collection_url_key: resources
 update_mask: true
 update_verb: PATCH
 async:
@@ -33,30 +36,31 @@ autogen_async: true
 include_in_tgc_next: true
 custom_code:
   pre_delete: templates/terraform/pre_delete/memcache_instance.go.tmpl
-examples:
+samples:
   - name: memcache_instance_basic
     primary_resource_id: instance
-    ignore_read_extra:
-      - deletion_protection
     exclude_test: true
-    vars:
-      address_name: address
-      instance_name: test-instance
-      network_name: test-network
-    test_vars_overrides:
-      # for backward compatible
-      address_name: '"address" + randomSuffix'
+    steps:
+      - name: memcache_instance_basic
+        ignore_read_extra:
+          - deletion_protection
+        resource_id_vars:
+          address_name: address
+          instance_name: test-instance
+          network_name: test-network
+        test_vars_overrides:
+          # for backward compatible
+          address_name: '"address" + randomSuffix'
   - name: memcache_instance_basic_test
     primary_resource_id: instance
-    exclude_docs: true
-    vars:
-      address_name: address
-      instance_name: test-instance
-      network_name: test-network
-    test_vars_overrides:
-      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "vpc-network-1")
-      # for backward compatible
-      address_name: '"address" + randomSuffix'
+    exclude_basic_doc: true
+    steps:
+      - name: memcache_instance_basic_test
+        resource_id_vars:
+          instance_name: test-instance
+          network_name: test-network
+        test_vars_overrides:
+          network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "vpc-network-1")
 virtual_fields:
   - name: deletion_protection
     type: Boolean
@@ -75,6 +79,8 @@ parameters:
       The region of the Memcache instance. If it is not provided, the provider region is used.
     immutable: true
     url_param_only: true
+    # region is a URL parameter not returned as a top-level field by the API
+    ignore_read: true
     default_from_api: true
 properties:
   - name: name

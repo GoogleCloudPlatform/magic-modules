@@ -16,8 +16,10 @@ var orgSettingsMu sync.Mutex
 
 func TestAccLoggingOrganizationSettings_update(t *testing.T) {
 	// google_logging_organization_settings is a singleton, and multiple tests mutate it.
-	orgSettingsMu.Lock()
-	t.Cleanup(orgSettingsMu.Unlock)
+	if !acctest.IsVcrReplaying() {
+		orgSettingsMu.Lock()
+		t.Cleanup(orgSettingsMu.Unlock)
+	}
 
 	context := map[string]interface{}{
 		"org_id":        envvar.GetTestOrgTargetFromEnv(t),
@@ -41,6 +43,15 @@ func TestAccLoggingOrganizationSettings_update(t *testing.T) {
 			},
 			{
 				Config: testAccLoggingOrganizationSettings_full(context),
+			},
+			{
+				ResourceName:            "google_logging_organization_settings.example",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"organization"},
+			},
+			{
+				Config: testAccLoggingOrganizationSettings_reset(context),
 			},
 			{
 				ResourceName:            "google_logging_organization_settings.example",
@@ -78,6 +89,28 @@ func testAccLoggingOrganizationSettings_onlyRequired(context map[string]interfac
 	return acctest.Nprintf(`
 resource "google_logging_organization_settings" "example" {
   organization = "%{org_id}"
+}
+`, context)
+}
+
+func testAccLoggingOrganizationSettings_reset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_logging_organization_settings" "example" {
+  disable_default_sink = false
+  kms_key_name         = ""
+  organization         = "%{org_id}"
+  storage_location     = ""
+  depends_on           = [ google_kms_crypto_key_iam_member.iam ]
+}
+
+data "google_logging_organization_settings" "settings" {
+  organization = "%{org_id}"
+}
+
+resource "google_kms_crypto_key_iam_member" "iam" {
+  crypto_key_id = "%{original_key}"
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = "serviceAccount:${data.google_logging_organization_settings.settings.kms_service_account_id}"
 }
 `, context)
 }

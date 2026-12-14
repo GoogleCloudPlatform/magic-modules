@@ -1,0 +1,120 @@
+package dataplex_test
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-provider-google/google/acctest"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/dataplex"
+)
+
+func TestAccDataplexDataProduct_update(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"data_product_id": "tf-test-dp-" + acctest.RandString(t, 10),
+		"random_suffix":   acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		Steps: []resource.TestStep{
+			{
+				// STEP 1: Initial Creation
+				Config: testAccDataplexDataProduct_basic(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataplex_data_product.example", "icon", "c29tZSBkYXRh"),
+					resource.TestCheckResourceAttr("google_dataplex_data_product.example", "access_groups.0.default_iam_role_config.0.role", "roles/bigquery.dataViewer"),
+				),
+			},
+			{
+				ResourceName:      "google_dataplex_data_product.example",
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"labels",
+					"terraform_labels",
+					"effective_labels",
+				},
+			},
+			{
+				// STEP 2: Update fields in-place
+				Config: testAccDataplexDataProduct_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataplex_data_product.example", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataplex_data_product.example", "icon", "dXBkYXRlZCBkYXRh"),
+					resource.TestCheckResourceAttr("google_dataplex_data_product.example", "access_groups.0.default_iam_role_config.0.role", "roles/bigquery.dataEditor"),
+				),
+			},
+			{
+				ResourceName:      "google_dataplex_data_product.example",
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"labels",
+					"terraform_labels",
+					"effective_labels",
+				},
+			},
+		},
+	})
+}
+
+func testAccDataplexDataProduct_basic(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataplex_data_product" "example" {
+  location        = "us-central1"
+  data_product_id = "%{data_product_id}"
+  display_name    = "initial display name"
+  owner_emails    = ["terraform-test@google.com"]
+  icon            = "c29tZSBkYXRh"
+
+  access_groups {
+    id           = "analyst"
+    group_id     = "analyst"
+    display_name = "Data Analyst"
+    principal {
+      google_group = "tf-test-analysts-%{random_suffix}@example.com"
+    }
+    default_iam_role_config {
+      role = "roles/bigquery.dataViewer"
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataplexDataProduct_update(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataplex_data_product" "example" {
+  location        = "us-central1"
+  data_product_id = "%{data_product_id}"
+  display_name    = "updated display name"
+  description     = "updated description"
+  owner_emails    = ["updated-owner@google.com"]
+  icon            = "dXBkYXRlZCBkYXRh"
+
+  access_groups {
+    id           = "analyst"
+    group_id     = "analyst"
+    display_name = "Data Analyst"
+    principal {
+      google_group = "tf-test-analysts-%{random_suffix}@example.com"
+    }
+    default_iam_role_config {
+      role = "roles/bigquery.dataEditor"
+    }
+  }
+
+  labels = {
+    env = "test"
+  }
+}
+`, context)
+}

@@ -1,0 +1,6 @@
+resource "google_apihub_api" "{{$.PrimaryResourceId}}" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  api_id       = "{{index $.ResourceIdVars "api_id"}}"
+  display_name = "Example API Updated"
+}

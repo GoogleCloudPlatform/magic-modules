@@ -29,6 +29,8 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+# Sweeper skipped because pre_delete must wait for attachment provisioning to finish before deletion.
+exclude_sweeper: true
 async:
   actions: ['create', 'delete', 'update']
   type: 'OpAsync'
@@ -41,35 +43,56 @@ custom_code:
   constants: 'templates/terraform/constants/interconnect_attachment.go.tmpl'
   post_create: 'templates/terraform/post_create/interconnect_attachment.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/interconnect_attachment.go.tmpl'
+custom_diff:
+  - 'computeInterconnectAttachmentInterconnectForceNew'
 include_in_tgc_next: true
-examples:
+samples:
   - name: 'interconnect_attachment_basic'
     primary_resource_id: 'on_prem'
-    vars:
-      interconnect_attachment_name: 'on-prem-attachment'
-      router_name: 'router-1'
-      network_name: 'network-1'
+    steps:
+      - name: 'interconnect_attachment_basic'
+        resource_id_vars:
+          interconnect_attachment_name: 'on-prem-attachment'
+          router_name: 'router-1'
+          network_name: 'network-1'
   - name: 'interconnect_attachment_dedicated'
     primary_resource_id: 'on_prem'
-    vars:
+    exclude_basic_doc: true
+    resource_id_vars:
       interconnect_name: 'interconenct-1'
       interconnect_attachment_name: 'on-prem-attachment'
       router_name: 'router-1'
       network_name: 'network-1'
-    exclude_docs: true
+    steps:
+      # Reference the Interconnect by its name-based URL.
+      - name: 'interconnect_attachment_dedicated'
+        vars:
+          interconnect: 'google_compute_interconnect.foobar.id'
+      # Switch to the ID-based URL in place.
+      - name: 'interconnect_attachment_dedicated'
+        vars:
+          interconnect: 'google_compute_interconnect.foobar.self_link_with_id'
+      # Switch back to the name-based URL in place.
+      - name: 'interconnect_attachment_dedicated'
+        vars:
+          interconnect: 'google_compute_interconnect.foobar.id'
   - name: 'compute_interconnect_attachment_ipsec_encryption'
     primary_resource_id: 'ipsec-encrypted-interconnect-attachment'
-    vars:
-      interconnect_attachment_name: 'test-interconnect-attachment'
-      address_name: 'test-address'
-      router_name: 'test-router'
-      network_name: 'test-network'
+    steps:
+      - name: 'compute_interconnect_attachment_ipsec_encryption'
+        resource_id_vars:
+          interconnect_attachment_name: 'test-interconnect-attachment'
+          address_name: 'test-address'
+          router_name: 'test-router'
+          network_name: 'test-network'
   - name: 'compute_interconnect_attachment_custom_ranges'
     primary_resource_id: 'custom-ranges-interconnect-attachment'
-    vars:
-      interconnect_attachment_name: 'test-custom-ranges-interconnect-attachment'
-      router_name: 'test-router'
-      network_name: 'test-network'
+    steps:
+      - name: 'compute_interconnect_attachment_custom_ranges'
+        resource_id_vars:
+          interconnect_attachment_name: 'test-custom-ranges-interconnect-attachment'
+          router_name: 'test-router'
+          network_name: 'test-network'
 parameters:
   - name: 'region'
     type: ResourceRef
@@ -106,7 +129,15 @@ properties:
       URL of the underlying Interconnect object that this attachment's
       traffic will traverse through. Required if type is DEDICATED, must not
       be set if type is PARTNER.
-    immutable: true
+
+      For DEDICATED attachments, switching between the name-based URL
+      (`selfLink`) and the ID-based URL (`selfLinkWithId`) of the Interconnect
+      updates the attachment in place; the API rejects the update if the two
+      URLs reference different Interconnects. Other changes force replacement.
+    # Updated separately so that `interconnect` is only sent when it changes;
+    # the API only allows changing it for DEDICATED attachments.
+    update_url: 'projects/{{project}}/regions/{{region}}/interconnectAttachments/{{name}}'
+    update_verb: 'PATCH'
     diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
   - name: 'description'
     type: String
@@ -124,7 +155,7 @@ properties:
     ignore_read: true
     immutable: true
     description: |
-     Additional params passed with the request, but not persisted as part of resource payload
+      Additional params passed with the request, but not persisted as part of resource payload
     properties:
       - name: 'resourceManagerTags'
         type: KeyValuePairs
@@ -208,17 +239,10 @@ properties:
       - 'PARTNER_PROVIDER'
       - 'L2_DEDICATED'
   - name: 'state'
-    type: Enum
+    type: String
     description: |
       [Output Only] The current state of this attachment's functionality.
     output: true
-    enum_values:
-      - 'ACTIVE'
-      - 'DEFUNCT'
-      - 'PARTNER_REQUEST_RECEIVED'
-      - 'PENDING_CUSTOMER'
-      - 'PENDING_PARTNER'
-      - 'STATE_UNSPECIFIED'
   - name: 'googleReferenceId'
     type: String
     description: |
@@ -276,6 +300,9 @@ properties:
       using PARTNER type this will be managed upstream.
     immutable: true
     default_from_api: true
+    # This field is not returned in the CAI asset for L2_DEDICATED attachment types.
+    # This could be an API issue, as the field is not in the API response as well.
+    is_missing_in_cai: true
   - name: 'ipsecInternalAddresses'
     type: Array
     description: |
@@ -437,7 +464,7 @@ properties:
         item_type:
           type: NestedObject
           properties:
-            - name: 'vlanId'  # Represents the map key (VLAN tag)
+            - name: 'vlanId' # Represents the map key (VLAN tag)
               type: String
               description: 'The VLAN tag.'
             - name: 'name'

@@ -10,7 +10,9 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
+{{- if ne $.TargetVersionName "ga" }}
 	_ "github.com/hashicorp/terraform-provider-google/google/services/firebase"
+{{- end }}
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 )
 
@@ -251,6 +253,7 @@ func testAccFwProvider_access_token_authInUse(t *testing.T) {
 					// unset all relevant ENVs, so value passed in via
 					// context is the only usable input
 					t.Setenv("GOOGLE_OAUTH_ACCESS_TOKEN", "")
+					t.Setenv("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT", "")
 					for _, env := range envvar.CredsEnvVars {
 						t.Setenv(env, "")
 					}

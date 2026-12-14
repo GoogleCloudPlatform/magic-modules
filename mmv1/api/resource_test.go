@@ -8,8 +8,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
@@ -203,6 +205,72 @@ func TestResourceServiceVersion(t *testing.T) {
 
 			if got, want := tc.obj.ServiceVersion(), tc.expected; got != want {
 				t.Errorf("expected %q to be %q", got, want)
+			}
+		})
+	}
+}
+
+func TestProviderDefaultFieldsAreSynthesizedAndDeduplicated(t *testing.T) {
+	t.Parallel()
+
+	version := &product.Version{Name: "ga", BaseUrl: "https://example.googleapis.com/v1/"}
+
+	cases := []struct {
+		description  string
+		obj          api.Resource
+		listScope    bool
+		expectedName map[string]int
+	}{
+		{
+			description: "identity synthesizes project without duplication",
+			obj: api.Resource{
+				BaseUrl: "projects/{{project}}/foos",
+				Parameters: []*api.Type{
+					{Name: "project", Type: "String"},
+				},
+			},
+			expectedName: map[string]int{"project": 1},
+		},
+		{
+			description: "list scope synthesizes missing defaults and deduplicates",
+			obj: api.Resource{
+				BaseUrl: "projects/{{project}}/zones/{{zone}}/foos",
+				Parameters: []*api.Type{
+					{Name: "project", Type: "String"},
+					{Name: "zone", Type: "String", IgnoreRead: true, Exclude: true},
+				},
+				ProductMetadata: &api.Product{
+					Versions: []*product.Version{version},
+					Version:  version,
+				},
+			},
+			listScope:    true,
+			expectedName: map[string]int{"project": 1, "zone": 1},
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+
+			var got []*api.Type
+			if tc.listScope {
+				got = tc.obj.ListScopeProperties()
+			} else {
+				got = tc.obj.IdentityProperties()
+			}
+
+			counts := map[string]int{}
+			for _, p := range got {
+				counts[p.Name]++
+			}
+
+			for name, want := range tc.expectedName {
+				if gotCount := counts[name]; gotCount != want {
+					t.Fatalf("expected %s exactly %d time(s), got %d", name, want, gotCount)
+				}
 			}
 		})
 	}
@@ -473,11 +541,20 @@ func TestResourceAddExtraFields(t *testing.T) {
 				if !prop.WriteOnly {
 					t.Error("passwordWo field should have WriteOnly=true")
 				}
+				if prop.Required {
+					t.Error("passwordWo field should have Required=false")
+				}
+				if !prop.IgnoreRead {
+					t.Error("passwordWo field should have IgnoreRead=true")
+				}
 			}
 			if prop.Name == "passwordWoVersion" {
 				foundVersionField = true
 				if !prop.ClientSide {
 					t.Error("passwordWoVersion field should have ClientSide=true")
+				}
+				if prop.Required {
+					t.Error("passwordWoVersion field should have Required=false")
 				}
 			}
 		}
@@ -602,6 +679,34 @@ func TestResourceAddExtraFields(t *testing.T) {
 		expectedDiff := "tpgresource.SetMetadataLabelsDiff"
 		if !slices.Contains(resource.CustomDiff, expectedDiff) {
 			t.Errorf("Expected CustomDiff to contain %s", expectedDiff)
+		}
+	})
+
+	t.Run("KeyValueLabels and KeyValueAnnotations with metadata parent consolidates CustomDiff", func(t *testing.T) {
+		t.Parallel()
+
+		resource := createTestResource("testresource", "terraform")
+		parent := &api.Type{Name: "metadata"}
+
+		labelsType := &api.Type{
+			Name: "labels",
+			Type: "KeyValueLabels",
+		}
+		annotationsType := &api.Type{
+			Name: "annotations",
+			Type: "KeyValueAnnotations",
+		}
+
+		props := []*api.Type{labelsType, annotationsType}
+		resource.AddExtraFields(props, parent)
+
+		expectedDiff := "tpgresource.SetMetadataLabelsAndAnnotationsDiff"
+		if !slices.Contains(resource.CustomDiff, expectedDiff) {
+			t.Errorf("Expected CustomDiff to contain %s, got %v", expectedDiff, resource.CustomDiff)
+		}
+		if slices.Contains(resource.CustomDiff, "tpgresource.SetMetadataLabelsDiff") ||
+			slices.Contains(resource.CustomDiff, "tpgresource.SetMetadataAnnotationsDiff") {
+			t.Errorf("Expected individual metadata CustomDiffs to be replaced by consolidated CustomDiff, got %v", resource.CustomDiff)
 		}
 	})
 
@@ -755,9 +860,80 @@ func TestResourceAddExtraFields(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("WriteOnly inside FlattenObject generates correct constraint paths", func(t *testing.T) {
+		t.Parallel()
+
+		// Reproduces the SecretVersion case: secretData is write_only and nested
+		// under payload which has flatten_object: true. After AddExtraFields the
+		// generated companion fields (secretDataWo, secretDataWoVersion) must
+		// produce non-empty ConflictsWith / RequiredWith lists when
+		// GetPropertySchemaPathList is called, because GetPropertySchemaPath must
+		// search inside FlattenObject nested objects.
+		p := &api.Product{Name: "testproduct"}
+		p.SetCompiler("terraform")
+		resource := createTestResource("testresource", "terraform")
+
+		secretData := &api.Type{Name: "secretData", Type: "String", WriteOnly: true}
+		payload := &api.Type{Name: "payload", Type: "NestedObject", FlattenObject: true, Properties: []*api.Type{secretData}}
+
+		resource.Properties = []*api.Type{payload}
+
+		// SetDefault before AddExtraFields wires up ResourceMetadata on all
+		// pre-existing properties so that initializeConstraintGroups won't panic.
+		resource.SetDefault(p)
+		resource.Properties = resource.AddExtraFields(resource.PropertiesWithExcluded(), nil)
+		// SetDefault again to wire up ResourceMetadata on newly created companion fields.
+		resource.SetDefault(p)
+
+		// payload.Properties should now contain: secretData, secretDataWo, secretDataWoVersion
+		if len(payload.Properties) != 3 {
+			t.Fatalf("Expected 3 nested properties in payload after AddExtraFields, got %d", len(payload.Properties))
+		}
+
+		var woField, versionField *api.Type
+		for _, prop := range payload.Properties {
+			if prop.Name == "secretDataWo" {
+				woField = prop
+			}
+			if prop.Name == "secretDataWoVersion" {
+				versionField = prop
+			}
+		}
+		if woField == nil {
+			t.Fatal("Expected to find secretDataWo in payload.Properties")
+		}
+		if versionField == nil {
+			t.Fatal("Expected to find secretDataWoVersion in payload.Properties")
+		}
+
+		// secretDataWo must ConflictWith secretData (not empty).
+		conflicts := woField.GetPropertySchemaPathList(woField.Conflicting())
+		if len(conflicts) == 0 {
+			t.Error("secretDataWo.ConflictsWith should not be empty; GetPropertySchemaPath must find secretData inside FlattenObject payload")
+		} else if conflicts[0] != "secret_data" {
+			t.Errorf("secretDataWo.ConflictsWith[0] = %q, want %q", conflicts[0], "secret_data")
+		}
+
+		// secretDataWo must RequireWith secretDataWoVersion (not empty).
+		required := woField.GetPropertySchemaPathList(woField.RequiredWithList())
+		if len(required) == 0 {
+			t.Error("secretDataWo.RequiredWith should not be empty; GetPropertySchemaPath must find secretDataWoVersion inside FlattenObject payload")
+		} else if required[0] != "secret_data_wo_version" {
+			t.Errorf("secretDataWo.RequiredWith[0] = %q, want %q", required[0], "secret_data_wo_version")
+		}
+
+		// secretData must ConflictWith secretDataWo (not empty).
+		secretDataConflicts := secretData.GetPropertySchemaPathList(secretData.Conflicting())
+		if len(secretDataConflicts) == 0 {
+			t.Error("secretData.ConflictsWith should not be empty")
+		} else if secretDataConflicts[0] != "secret_data_wo" {
+			t.Errorf("secretData.ConflictsWith[0] = %q, want %q", secretDataConflicts[0], "secret_data_wo")
+		}
+	})
 }
 
-func TestSample_TestServiceDependencies(t *testing.T) {
+func TestResource_TestDependencies(t *testing.T) {
 	cases := []struct {
 		name     string
 		resource api.Resource
@@ -778,7 +954,7 @@ func TestSample_TestServiceDependencies(t *testing.T) {
 					},
 				},
 				Runtime: api.Runtime{
-					ResourcePrefixServiceMap: map[string]string{},
+					ResourcePrefixPkgMap: map[string]string{},
 				},
 			},
 			want: map[string]string{},
@@ -810,11 +986,11 @@ func TestSample_TestServiceDependencies(t *testing.T) {
 					},
 				},
 				Runtime: api.Runtime{
-					ResourcePrefixServiceMap: map[string]string{},
+					ResourcePrefixPkgMap: map[string]string{},
 				},
 			},
 			want: map[string]string{
-				"compute": "",
+				"services/compute": "",
 			},
 		},
 		{
@@ -842,13 +1018,13 @@ func TestSample_TestServiceDependencies(t *testing.T) {
 					},
 				},
 				Runtime: api.Runtime{
-					ResourcePrefixServiceMap: map[string]string{
-						"google_compute_": "compute",
+					ResourcePrefixPkgMap: map[string]string{
+						"google_compute_": "services/compute",
 					},
 				},
 			},
 			want: map[string]string{
-				"compute": "",
+				"services/compute": "",
 			},
 		},
 		{
@@ -868,7 +1044,7 @@ func TestSample_TestServiceDependencies(t *testing.T) {
 					},
 				},
 				Runtime: api.Runtime{
-					ResourcePrefixServiceMap: map[string]string{},
+					ResourcePrefixPkgMap: map[string]string{},
 				},
 			},
 			want: map[string]string{},
@@ -877,10 +1053,1158 @@ func TestSample_TestServiceDependencies(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := tc.resource.TestServiceDependencies()
+			got := tc.resource.TestDependencies()
 			if diff := cmp.Diff(tc.want, got); diff != "" {
-				t.Errorf("TestServiceDependencies() mismatch (-want +got:\n%s", diff)
+				t.Errorf("TestDependencies() mismatch (-want +got:\n%s", diff)
 			}
 		})
 	}
+}
+
+// TestIdentityPropertiesFlattenObject ensures that identifiers nested under a
+// property marked with flatten_object (e.g. datasetReference.datasetId ->
+// dataset_id) are collapsed and included in the identity schema. Without this,
+// importing by resource identity panics because the identifier is missing from
+// the generated identity schema.
+func TestIdentityPropertiesFlattenObject(t *testing.T) {
+	t.Parallel()
+
+	res := &api.Resource{
+		Name:            "Dataset",
+		BaseUrl:         "projects/{{project}}/datasets",
+		ImportFormat:    []string{"projects/{{project}}/datasets/{{dataset_id}}"},
+		ProductMetadata: &api.Product{Name: "BigQuery"},
+	}
+	res.Properties = []*api.Type{
+		{
+			Name:             "datasetReference",
+			Type:             "NestedObject",
+			FlattenObject:    true,
+			ResourceMetadata: res,
+			Properties: []*api.Type{
+				{
+					Name:     "datasetId",
+					Type:     "String",
+					Required: true,
+				},
+			},
+		},
+	}
+
+	got := make([]string, 0)
+	for _, p := range res.IdentityProperties() {
+		got = append(got, p.Name)
+	}
+
+	if !slices.Contains(got, "datasetId") {
+		t.Errorf("expected IdentityProperties to include flattened identifier \"datasetId\", got %v", got)
+	}
+}
+
+func TestSamplePrimaryResourceId(t *testing.T) {
+	t.Parallel()
+
+	p := &api.Product{
+		Name: "test",
+		Versions: []*product.Version{
+			{
+				Name:    "ga",
+				BaseUrl: "ga_url",
+			},
+			{
+				Name:    "beta",
+				BaseUrl: "beta_url",
+			},
+		},
+	}
+
+	cases := []struct {
+		description string
+		resource    api.Resource
+		expected    string
+	}{
+		{
+			description: "empty samples returns empty string",
+			resource: api.Resource{
+				Samples:           []*resource.Sample{},
+				ProductMetadata:   p,
+				TargetVersionName: "ga",
+			},
+			expected: "",
+		},
+		{
+			description: "samples with higher min_version returns empty string",
+			resource: api.Resource{
+				Samples: []*resource.Sample{
+					{
+						PrimaryResourceId: "beta-res",
+						MinVersion:        "beta",
+					},
+				},
+				ProductMetadata:   p,
+				TargetVersionName: "ga",
+			},
+			expected: "",
+		},
+		{
+			description: "valid sample returns primary resource id",
+			resource: api.Resource{
+				Samples: []*resource.Sample{
+					{
+						PrimaryResourceId: "ga-res",
+					},
+				},
+				ProductMetadata:   p,
+				TargetVersionName: "ga",
+			},
+			expected: "ga-res",
+		},
+		{
+			description: "only the first sample should be used",
+			resource: api.Resource{
+				Samples: []*resource.Sample{
+					{
+						PrimaryResourceId: "first-res",
+						MinVersion:        "ga",
+					},
+					{
+						PrimaryResourceId: "second-res",
+						MinVersion:        "ga",
+					},
+				},
+				ProductMetadata:   p,
+				TargetVersionName: "ga",
+			},
+			expected: "first-res",
+		},
+		{
+			description: "excludetest should be honored using first non-excluded sample",
+			resource: api.Resource{
+				Samples: []*resource.Sample{
+					{
+						PrimaryResourceId: "excluded-res",
+						ExcludeTest:       true,
+					},
+					{
+						PrimaryResourceId: "included-res",
+						ExcludeTest:       false,
+					},
+				},
+				ProductMetadata:   p,
+				TargetVersionName: "ga",
+			},
+			expected: "included-res",
+		},
+		{
+			description: "fallback to first matching excluded sample when all are excluded",
+			resource: api.Resource{
+				Samples: []*resource.Sample{
+					{
+						PrimaryResourceId: "excluded-first",
+						ExcludeTest:       true,
+					},
+					{
+						PrimaryResourceId: "excluded-second",
+						ExcludeTest:       true,
+					},
+				},
+				ProductMetadata:   p,
+				TargetVersionName: "ga",
+			},
+			expected: "excluded-first",
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			if got := tc.resource.SamplePrimaryResourceId(); got != tc.expected {
+				t.Errorf("SamplePrimaryResourceId() = %q, want %q", got, tc.expected)
+			}
+		})
+	}
+}
+
+func TestResourceFirstRunnableTestConfig(t *testing.T) {
+	t.Parallel()
+	p := &api.Product{
+		Name: "test",
+		Versions: []*product.Version{
+			{Name: "ga", BaseUrl: "ga_url"},
+		},
+	}
+	step := func(name string) *resource.Step {
+		return &resource.Step{Name: name}
+	}
+
+	cases := []struct {
+		description string
+		resource    api.Resource
+		wantName    string
+	}{
+		{
+			description: "uses first sample without skip_test",
+			resource: api.Resource{
+				Samples: []*resource.Sample{
+					{Name: "skipped", SkipTest: "reason", Steps: []*resource.Step{step("skipped")}},
+					{Name: "runnable", Steps: []*resource.Step{step("runnable")}},
+				},
+				ProductMetadata:   p,
+				TargetVersionName: "ga",
+			},
+			wantName: "runnable",
+		},
+		{
+			description: "empty when every sample has skip_test",
+			resource: api.Resource{
+				Samples: []*resource.Sample{
+					{Name: "skipped", SkipTest: "reason", Steps: []*resource.Step{step("skipped")}},
+				},
+				ProductMetadata:   p,
+				TargetVersionName: "ga",
+			},
+			wantName: "",
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			got := tc.resource.FirstRunnableTestConfig()
+			if tc.wantName == "" {
+				if got.Sample != nil {
+					t.Errorf("got %q, want empty config", got.Sample.Name)
+				}
+				return
+			}
+			if got.Sample == nil || got.Sample.Name != tc.wantName {
+				t.Errorf("got %v, want %q", got.Sample, tc.wantName)
+			}
+		})
+	}
+}
+
+func TestResourceShouldGenerateSweepers(t *testing.T) {
+	t.Parallel()
+	p := &api.Product{
+		Name: "test",
+		Version: &product.Version{
+			Name:    "ga",
+			BaseUrl: "https://example.googleapis.com/v1/",
+		},
+	}
+
+	cases := []struct {
+		description string
+		resource    api.Resource
+		want        bool
+	}{
+		{
+			description: "standard resource with DELETE verb generates sweeper",
+			resource: api.Resource{
+				BaseUrl:         "projects/{{project}}/locations/{{location}}/widgets",
+				DeleteVerb:      "DELETE",
+				ProductMetadata: p,
+			},
+			want: true,
+		},
+		{
+			description: "resource with pre_delete still generates sweeper",
+			resource: api.Resource{
+				BaseUrl:    "projects/{{project}}/locations/{{location}}/widgets",
+				DeleteVerb: "DELETE",
+				CustomCode: resource.CustomCode{
+					PreDelete: "templates/terraform/pre_delete/some_pre_delete.go.tmpl",
+				},
+				ProductMetadata: p,
+			},
+			want: true,
+		},
+		{
+			description: "resource with non-DELETE delete_verb does not generate sweeper",
+			resource: api.Resource{
+				BaseUrl:         "projects/{{project}}/policy",
+				DeleteVerb:      "PUT",
+				ProductMetadata: p,
+			},
+			want: false,
+		},
+		{
+			description: "resource with exclude_sweeper does not generate sweeper",
+			resource: api.Resource{
+				BaseUrl:         "projects/{{project}}/locations/{{location}}/widgets",
+				DeleteVerb:      "DELETE",
+				ExcludeSweeper:  true,
+				ProductMetadata: p,
+			},
+			want: false,
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			if got := tc.resource.ShouldGenerateSweepers(); got != tc.want {
+				t.Errorf("ShouldGenerateSweepers() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestResourceApiVersion(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		description string
+		resource    api.Resource
+		want        string
+	}{
+		{
+			description: "empty ApiVersions returns empty string",
+			resource: api.Resource{
+				TargetVersionName: "ga",
+			},
+			want: "",
+		},
+		{
+			description: "exact match for ga",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"ga": "2026-11-01",
+				},
+				TargetVersionName: "ga",
+			},
+			want: "2026-11-01",
+		},
+		{
+			description: "empty TargetVersionName defaults to ga",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"ga": "2026-11-01",
+				},
+			},
+			want: "2026-11-01",
+		},
+		{
+			description: "beta falls back to ga when only ga is set",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"ga": "2026-11-01",
+				},
+				TargetVersionName: "beta",
+			},
+			want: "2026-11-01",
+		},
+		{
+			description: "nightly uses nightly when both ga and nightly are set",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"ga":      "2026-11-01",
+					"nightly": "2026-11-01-preview",
+				},
+				TargetVersionName: "nightly",
+			},
+			want: "2026-11-01-preview",
+		},
+		{
+			description: "beta falls back to ga when ga and nightly are set",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"ga":      "2026-11-01",
+					"nightly": "2026-11-01-preview",
+				},
+				TargetVersionName: "beta",
+			},
+			want: "2026-11-01",
+		},
+		{
+			description: "nightly falls back to beta when ga and beta are set",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"ga":   "2026-05-01",
+					"beta": "2026-11-01",
+				},
+				TargetVersionName: "nightly",
+			},
+			want: "2026-11-01",
+		},
+		{
+			description: "ga does not use higher version when only nightly is set",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"nightly": "2026-11-01-preview",
+				},
+				TargetVersionName: "ga",
+			},
+			want: "",
+		},
+		{
+			description: "empty beta override disables api_version in beta",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"ga":   "2026-11-01",
+					"beta": "",
+				},
+				TargetVersionName: "beta",
+			},
+			want: "",
+		},
+		{
+			description: "empty beta override cascades to nightly and private",
+			resource: api.Resource{
+				ApiVersions: map[string]string{
+					"ga":   "2026-11-01",
+					"beta": "",
+				},
+				TargetVersionName: "private",
+			},
+			want: "",
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			if got := tc.resource.ApiVersion(); got != tc.want {
+				t.Errorf("ApiVersion() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestResourceValidateApiVersions(t *testing.T) {
+	t.Parallel()
+
+	baseResource := func(apiVersions map[string]string) api.Resource {
+		return api.Resource{
+			Name:        "TestResource",
+			Description: "A test resource",
+			Exclude:     true,
+			CreateVerb:  "POST",
+			ReadVerb:    "GET",
+			DeleteVerb:  "DELETE",
+			UpdateVerb:  "PUT",
+			ApiVersions: apiVersions,
+		}
+	}
+
+	t.Run("valid provider versions pass validation", func(t *testing.T) {
+		t.Parallel()
+		r := baseResource(map[string]string{
+			"ga":      "2026-11-01",
+			"beta":    "2026-11-01-beta",
+			"nightly": "2026-11-01-preview",
+		})
+		if errs := r.Validate(); len(errs) != 0 {
+			t.Errorf("Validate() returned unexpected errors: %v", errs)
+		}
+	})
+
+	t.Run("invalid provider version fails validation", func(t *testing.T) {
+		t.Parallel()
+		r := baseResource(map[string]string{
+			"v1": "2026-11-01",
+		})
+		errs := r.Validate()
+		if len(errs) != 1 || !strings.Contains(errs[0].Error(), `invalid provider version "v1" in `+"`api_version`") {
+			t.Errorf("Validate() = %v, want error containing invalid provider version \"v1\"", errs)
+		}
+	})
+}
+
+func TestResourceValidatePostFailure(t *testing.T) {
+	t.Parallel()
+
+	opAsync := &api.Async{Type: "OpAsync", Actions: []string{"create", "update", "delete"}}
+	cases := []struct {
+		name         string
+		async        *api.Async
+		productAsync *api.Async
+		customCode   resource.CustomCode
+		wantErr      bool
+	}{
+		{name: "post_create_failure with async", async: opAsync, customCode: resource.CustomCode{PostCreateFailure: "x.tmpl"}},
+		{name: "post_update_failure with product-level async", productAsync: opAsync, customCode: resource.CustomCode{PostUpdateFailure: "x.tmpl"}},
+		{name: "post_delete_failure without async", customCode: resource.CustomCode{PostDeleteFailure: "x.tmpl"}, wantErr: true},
+		{name: "post_create_request_failure without async", customCode: resource.CustomCode{PostCreateRequestFailure: "x.tmpl"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := api.Resource{
+				Name:            "TestResource",
+				Description:     "A test resource",
+				Exclude:         true,
+				CreateVerb:      "POST",
+				ReadVerb:        "GET",
+				DeleteVerb:      "DELETE",
+				UpdateVerb:      "PUT",
+				Async:           tc.async,
+				ProductMetadata: &api.Product{Async: tc.productAsync},
+				CustomCode:      tc.customCode,
+			}
+			errs := r.Validate()
+			if gotErr := len(errs) == 1 && strings.Contains(errs[0].Error(), "use post_*_request_failure"); gotErr != tc.wantErr || !tc.wantErr && len(errs) != 0 {
+				t.Errorf("Validate() = %v, want error: %v", errs, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestResourceVersionedUrl(t *testing.T) {
+	t.Parallel()
+
+	prod := func(verName, verUrl, versionedUrl string) *api.Product {
+		return &api.Product{
+			Name:         "Compute",
+			VersionedUrl: versionedUrl,
+			Version: &product.Version{
+				Name:    verName,
+				BaseUrl: verUrl,
+			},
+		}
+	}
+
+	cases := []struct {
+		description string
+		resource    api.Resource
+		wantUseVer  bool
+		wantBaseUrl string
+		wantSelfUrl string
+		wantListUrl string
+		wantDelUrl  string
+	}{
+		{
+			description: "resource without api_version uses version BaseUrl in beta",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "beta",
+				ProductMetadata:   prod("beta", "https://compute.googleapis.com/compute/beta/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  false,
+			wantBaseUrl: "https://compute.googleapis.com/compute/beta/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with ga api_version uses VersionedUrl in ga",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "ga",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("ga", "https://compute.googleapis.com/compute/v1/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/v1/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with ga api_version uses VersionedUrl in beta",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "beta",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("beta", "https://compute.googleapis.com/compute/beta/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/v1/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with ga api_version uses VersionedUrl in nightly",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "nightly",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("nightly", "https://compute.googleapis.com/compute/alpha/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/v1/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with ga api_version uses VersionedUrl in private and internal",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "internal",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("internal", "https://compute.googleapis.com/compute/alpha/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/v1/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/v1/projects/{{project}}/global/addresses/{{name}}",
+		},
+		{
+			description: "resource with beta empty opt-out uses version BaseUrl in beta",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/urlMaps",
+				TargetVersionName: "beta",
+				ApiVersions:       map[string]string{"ga": "2026-11-01", "beta": ""},
+				ProductMetadata:   prod("beta", "https://compute.googleapis.com/compute/beta/", "https://compute.googleapis.com/compute/v1/"),
+			},
+			wantUseVer:  false,
+			wantBaseUrl: "https://compute.googleapis.com/compute/beta/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/urlMaps/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/urlMaps",
+			wantDelUrl:  "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/urlMaps/{{name}}",
+		},
+		{
+			description: "resource with api_version falls back to version BaseUrl when product VersionedUrl is unset",
+			resource: api.Resource{
+				BaseUrl:           "projects/{{project}}/global/addresses",
+				TargetVersionName: "beta",
+				ApiVersions:       map[string]string{"ga": "2026-11-01"},
+				ProductMetadata:   prod("beta", "https://compute.googleapis.com/compute/beta/", ""),
+			},
+			wantUseVer:  true,
+			wantBaseUrl: "https://compute.googleapis.com/compute/beta/",
+			wantSelfUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses/{{name}}",
+			wantListUrl: "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses",
+			wantDelUrl:  "https://compute.googleapis.com/compute/beta/projects/{{project}}/global/addresses/{{name}}",
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			if got := tc.resource.UseVersionedUrl(); got != tc.wantUseVer {
+				t.Errorf("UseVersionedUrl() = %v, want %v", got, tc.wantUseVer)
+			}
+			if got := tc.resource.ProductBaseUrl(); got != tc.wantBaseUrl {
+				t.Errorf("ProductBaseUrl() = %q, want %q", got, tc.wantBaseUrl)
+			}
+			if got := tc.resource.SelfLinkUrl(); got != tc.wantSelfUrl {
+				t.Errorf("SelfLinkUrl() = %q, want %q", got, tc.wantSelfUrl)
+			}
+			if got := tc.resource.ListUrlTemplate(); got != tc.wantListUrl {
+				t.Errorf("ListUrlTemplate() = %q, want %q", got, tc.wantListUrl)
+			}
+			if got := tc.resource.DeleteUrlTemplate(); got != tc.wantDelUrl {
+				t.Errorf("DeleteUrlTemplate() = %q, want %q", got, tc.wantDelUrl)
+			}
+		})
+	}
+}
+
+func TestMergeApiVersions(t *testing.T) {
+	t.Parallel()
+
+	t.Run("merges override map into existing map", func(t *testing.T) {
+		t.Parallel()
+		base := &api.Resource{
+			Name: "UrlMap",
+			ApiVersions: map[string]string{
+				"ga": "2026-11-01",
+			},
+		}
+		override := api.Resource{
+			ApiVersions: map[string]string{
+				"nightly": "2026-11-01-preview",
+			},
+		}
+
+		api.Merge(reflect.ValueOf(base), reflect.ValueOf(override), "nightly")
+
+		want := map[string]string{
+			"ga":      "2026-11-01",
+			"nightly": "2026-11-01-preview",
+		}
+		if diff := cmp.Diff(want, base.ApiVersions); diff != "" {
+			t.Errorf("Merge() ApiVersions mismatch (-want +got):\n%s", diff)
+		}
+	})
+
+	t.Run("sets map when base map is nil", func(t *testing.T) {
+		t.Parallel()
+		base := &api.Resource{
+			Name: "UrlMap",
+		}
+		override := api.Resource{
+			ApiVersions: map[string]string{
+				"nightly": "2026-11-01-preview",
+			},
+		}
+
+		api.Merge(reflect.ValueOf(base), reflect.ValueOf(override), "nightly")
+
+		want := map[string]string{
+			"nightly": "2026-11-01-preview",
+		}
+		if diff := cmp.Diff(want, base.ApiVersions); diff != "" {
+			t.Errorf("Merge() ApiVersions mismatch (-want +got):\n%s", diff)
+		}
+	})
+}
+
+func TestResource_TestSampleSetUp_ContentAwareSlugDedup(t *testing.T) {
+	t.Parallel()
+
+	sysfs := fstest.MapFS{
+		"templates/terraform/samples/services/pubsub/shared.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`resource "google_pubsub_topic" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.Vars "label"}}"
+}
+`),
+		},
+		"templates/terraform/samples/services/pubsub/alt.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`resource "google_pubsub_topic" "{{$.PrimaryResourceId}}" {
+  name   = "static"
+  labels = { mode = "alt" }
+}
+`),
+		},
+	}
+
+	p := &api.Product{
+		Name: "Pubsub",
+		Versions: []*product.Version{
+			{Name: "ga"},
+			{Name: "beta"},
+		},
+	}
+	r := api.Resource{
+		Name:              "Topic",
+		ProductMetadata:   p,
+		SourceYamlFile:    "products/pubsub/Topic.yaml",
+		TargetVersionName: "ga",
+		Samples: []*resource.Sample{
+			{
+				Name:              "topic_docs_only",
+				PrimaryResourceId: "primary",
+				ExcludeTest:       true,
+				Steps: []*resource.Step{
+					{
+						Name:       "shared",
+						ConfigPath: "templates/terraform/samples/services/pubsub/shared.tf.tmpl",
+						Vars:       resource.StepVars{"label": "docs"},
+					},
+				},
+			},
+			{
+				Name:              "topic_update",
+				PrimaryResourceId: "primary",
+				Steps: []*resource.Step{
+					{
+						Name:       "shared",
+						ConfigPath: "templates/terraform/samples/services/pubsub/shared.tf.tmpl",
+						Vars:       resource.StepVars{"label": "v1"},
+					},
+					{
+						// Identical TestHCLText ("%{label}") -> reuses single NewConfigFunc & StepSlug
+						Name:       "shared",
+						ConfigPath: "templates/terraform/samples/services/pubsub/shared.tf.tmpl",
+						Vars:       resource.StepVars{"label": "v2"},
+					},
+					{
+						// Same step.Name ("shared") but distinct TestHCLText -> disambiguated slug
+						Name:       "shared",
+						ConfigPath: "templates/terraform/samples/services/pubsub/alt.tf.tmpl",
+					},
+				},
+			},
+		},
+	}
+
+	r.TestSampleSetUp(sysfs)
+
+	if len(r.Samples[0].NewConfigFuncs) != 0 {
+		t.Fatalf("ExcludeTest sample NewConfigFuncs len = %d, want 0", len(r.Samples[0].NewConfigFuncs))
+	}
+	if len(r.Samples[1].NewConfigFuncs) != 2 {
+		t.Fatalf("topic_update NewConfigFuncs len = %d, want 2", len(r.Samples[1].NewConfigFuncs))
+	}
+	if got := r.Samples[1].Steps[0].StepSlug; got != "shared" {
+		t.Errorf("step 0 StepSlug = %q, want %q", got, "shared")
+	}
+	if got := r.Samples[1].Steps[1].StepSlug; got != "shared" {
+		t.Errorf("step 1 StepSlug = %q, want %q (reused)", got, "shared")
+	}
+	if got := r.Samples[1].Steps[2].StepSlug; got != "topic_update_step3" {
+		t.Errorf("step 2 StepSlug = %q, want %q", got, "topic_update_step3")
+	}
+}
+
+func TestResource_FirstTestConfig_StepMinVersion(t *testing.T) {
+	t.Parallel()
+
+	p := &api.Product{
+		Name: "Pubsub",
+		Versions: []*product.Version{
+			{Name: "ga"},
+			{Name: "beta"},
+		},
+	}
+	betaOnlyStep := &resource.Step{Name: "beta_step", MinVersion: "beta"}
+	gaFallbackStep := &resource.Step{Name: "ga_step"}
+	secondSampleStep := &resource.Step{Name: "second_ga_step"}
+
+	r := api.Resource{
+		Name:              "Topic",
+		ProductMetadata:   p,
+		TargetVersionName: "ga",
+		Samples: []*resource.Sample{
+			{
+				Name:              "all_beta_steps",
+				TargetVersionName: "ga",
+				Steps:             []*resource.Step{{Name: "only_beta", MinVersion: "beta"}},
+			},
+			{
+				Name:              "mixed_steps",
+				TargetVersionName: "ga",
+				Steps:             []*resource.Step{betaOnlyStep, gaFallbackStep},
+			},
+			{
+				Name:              "second_sample",
+				TargetVersionName: "ga",
+				Steps:             []*resource.Step{secondSampleStep},
+			},
+		},
+	}
+
+	if got := r.FirstTestConfig().Step; got != gaFallbackStep {
+		t.Errorf("FirstTestConfig().Step = %+v, want gaFallbackStep", got)
+	}
+	if got := r.FirstRunnableTestConfig().Step; got != gaFallbackStep {
+		t.Errorf("FirstRunnableTestConfig().Step = %+v, want gaFallbackStep", got)
+	}
+	testSamples := r.TestSamples()
+	if len(testSamples) != 2 || testSamples[0].Name != "mixed_steps" {
+		t.Errorf("TestSamples() = %v, want 2 samples starting with mixed_steps", testSamples)
+	}
+}
+
+func TestResourceValidateInternalRefs(t *testing.T) {
+	// TODO: Remove this skip when the resource-level internal Google reference
+	// validation in Resource.Validate is re-enabled.
+	t.Skip("resource-level internal Google reference validation is temporarily disabled in Resource.Validate")
+	t.Parallel()
+
+	baseResource := func() api.Resource {
+		return api.Resource{
+			Name:        "TestResource",
+			Description: "A public resource description. See https://cloud.google.com/docs.",
+			Exclude:     true,
+			CreateVerb:  "POST",
+			ReadVerb:    "GET",
+			DeleteVerb:  "DELETE",
+			UpdateVerb:  "PUT",
+			References: resource.ReferenceLinks{
+				Api:    "https://cloud.google.com/service/docs/reference/rest",
+				Guides: map[string]string{"Official Documentation": "https://cloud.google.com/service/docs"},
+			},
+			Docs: resource.Docs{
+				Note: "Public note referencing https://go.dev/doc and https://beyondcorp.googleapis.com/v1/.",
+			},
+		}
+	}
+
+	cases := []struct {
+		name      string
+		mutate    func(*api.Resource)
+		wantError string
+	}{
+		{
+			name:   "valid public resource passes",
+			mutate: func(*api.Resource) {},
+		},
+		{
+			name:      "corp.google.com in description",
+			mutate:    func(r *api.Resource) { r.Description = "See https://corp.google.com/internal." },
+			wantError: `resource TestResource ` + "`description`" + ` must not contain internal Google reference "corp.google.com"`,
+		},
+		{
+			name:      "goto.google.com in references.api",
+			mutate:    func(r *api.Resource) { r.References.Api = "https://goto.google.com/api-ref" },
+			wantError: `resource TestResource ` + "`references.api`" + ` must not contain internal Google reference "goto.google.com"`,
+		},
+		{
+			name:      "corp.google.com in references.guides value",
+			mutate:    func(r *api.Resource) { r.References.Guides["Internal Guide"] = "https://g3doc.corp.google.com/guide" },
+			wantError: `resource TestResource ` + "`references.guides[\"Internal Guide\"]`" + ` must not contain internal Google reference "corp.google.com"`,
+		},
+		{
+			name:      "https://go/ in references.guides key",
+			mutate:    func(r *api.Resource) { r.References.Guides["See https://go/guide"] = "https://cloud.google.com/docs" },
+			wantError: `resource TestResource ` + "`references.guides[\"See https://go/guide\"]`" + ` must not contain internal Google reference "go/"`,
+		},
+		{
+			name:      "bare go/ link in description",
+			mutate:    func(r *api.Resource) { r.Description = "See go/cloud-ai-gcp-pool for details." },
+			wantError: `resource TestResource ` + "`description`" + ` must not contain internal Google reference "go/"`,
+		},
+		{
+			name:      "b/ bug link in docs.note",
+			mutate:    func(r *api.Resource) { r.Docs.Note = "Tracked in b/360405077." },
+			wantError: `resource TestResource ` + "`docs.note`" + ` must not contain internal Google reference "b/"`,
+		},
+		{
+			name:      "google3/ in docs.note",
+			mutate:    func(r *api.Resource) { r.Docs.Note = "See google3/cloud/foo/README.md" },
+			wantError: `resource TestResource ` + "`docs.note`" + ` must not contain internal Google reference "google3/"`,
+		},
+		{
+			name:      "//depot/ in docs.warning",
+			mutate:    func(r *api.Resource) { r.Docs.Warning = "See //depot/google3/cloud/foo.proto" },
+			wantError: `resource TestResource ` + "`docs.warning`" + ` must not contain internal Google reference "//depot/"`,
+		},
+		{
+			name:      "case-insensitive GOTO.GOOGLE.COM in deprecation_message",
+			mutate:    func(r *api.Resource) { r.DeprecationMessage = "See HTTPS://GOTO.GOOGLE.COM/sunset." },
+			wantError: `resource TestResource ` + "`deprecation_message`" + ` must not contain internal Google reference "goto.google.com"`,
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := baseResource()
+			tc.mutate(&r)
+
+			errs := r.Validate()
+			if tc.wantError == "" {
+				if len(errs) != 0 {
+					t.Fatalf("expected no errors, got: %v", errs)
+				}
+				return
+			}
+			for _, err := range errs {
+				if strings.Contains(err.Error(), tc.wantError) {
+					return
+				}
+			}
+			t.Fatalf("expected error containing %q, got: %v", tc.wantError, errs)
+		})
+	}
+}
+
+func TestResource_TestSampleSetUp_ZeroStepShorthandAndBetaValidateUnderGA(t *testing.T) {
+	t.Parallel()
+
+	sysfs := fstest.MapFS{
+		"templates/terraform/samples/services/pubsub/topic_basic.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`resource "google_pubsub_topic" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "topic_id"}}"
+}
+`),
+		},
+		"templates/iam_body.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`topic = google_pubsub_topic.primary.name`),
+		},
+	}
+
+	p := &api.Product{
+		Name:     "Pubsub",
+		Versions: []*product.Version{{Name: "ga"}, {Name: "beta"}},
+	}
+	r := api.Resource{
+		Name:              "Topic",
+		Description:       "desc",
+		Exclude:           true,
+		CreateVerb:        "POST",
+		ReadVerb:          "GET",
+		DeleteVerb:        "DELETE",
+		UpdateVerb:        "PUT",
+		ProductMetadata:   p,
+		SourceYamlFile:    "products/pubsub/Topic.yaml",
+		TargetVersionName: "ga",
+		IamPolicy: &resource.IamPolicy{
+			SampleConfigBody:   "templates/iam_body.tf.tmpl",
+			FetchIamPolicyVerb: "GET",
+			SetIamPolicyVerb:   "POST",
+		},
+		Samples: []*resource.Sample{
+			{
+				// 0-step shorthand on first sample must populate Steps[0] BEFORE FirstTestConfig()
+				Name:              "topic_basic",
+				PrimaryResourceId: "primary",
+				ResourceIdVars:    map[string]string{"topic_id": "my-topic"},
+			},
+			{
+				// Beta-only sample with unnamed step must still pass Validate() under TargetVersionName="ga"
+				Name:              "topic_beta",
+				PrimaryResourceId: "primary",
+				MinVersion:        "beta",
+				Steps:             []*resource.Step{{}},
+			},
+		},
+	}
+
+	r.TestSampleSetUp(sysfs)
+
+	if len(r.Samples[0].Steps) != 1 || r.Samples[0].Steps[0].Name != "topic_basic" {
+		t.Fatalf("0-step shorthand failed: got %+v", r.Samples[0].Steps)
+	}
+	if r.FirstTestConfig().Step != r.Samples[0].Steps[0] {
+		t.Errorf("FirstTestConfig().Step did not resolve to expanded 0-step sample")
+	}
+	if r.Samples[0].Steps[0].IamHCLText == "" {
+		t.Errorf("expected IamHCLText to be populated on expanded 0-step first sample")
+	}
+	if errs := r.Validate(); len(errs) != 0 {
+		t.Errorf("Validate() under GA returned unexpected errors: %v", errs)
+	}
+}
+
+func TestResourceValidateTimeouts(t *testing.T) {
+	baseResource := func(immutable bool) *api.Resource {
+		r := &api.Resource{
+			Name:        "Widget",
+			Description: "A widget.",
+			CreateVerb:  "POST",
+			ReadVerb:    "GET",
+			UpdateVerb:  "PATCH",
+			DeleteVerb:  "DELETE",
+			Immutable:   immutable,
+			Properties: []*api.Type{
+				{Name: "displayName", Type: "String"},
+			},
+		}
+		p := &api.Product{Name: "Test", Versions: []*product.Version{{Name: "ga"}}}
+		p.Version = p.Versions[0]
+		r.SetDefault(p)
+		return r
+	}
+
+	t.Run("missing update_minutes on updatable resource fails", func(t *testing.T) {
+		r := baseResource(false)
+		r.Timeouts = &api.Timeouts{InsertMinutes: 20, DeleteMinutes: 20}
+		errs := r.Validate()
+		if len(errs) == 0 || !strings.Contains(errs[0].Error(), "timeouts.update_minutes") {
+			t.Errorf("got %v, want timeouts.update_minutes error", errs)
+		}
+	})
+
+	t.Run("missing update_minutes on immutable resource passes", func(t *testing.T) {
+		r := baseResource(true)
+		r.Timeouts = &api.Timeouts{InsertMinutes: 60, DeleteMinutes: 20}
+		if errs := r.Validate(); len(errs) != 0 {
+			t.Errorf("unexpected errors: %v", errs)
+		}
+	})
+
+	t.Run("missing delete_minutes on async.operation.timeouts fails", func(t *testing.T) {
+		r := baseResource(true)
+		r.Async = &api.Async{
+			Type: "OpAsync",
+			Operation: &api.Operation{
+				Timeouts: &api.Timeouts{InsertMinutes: 120},
+			},
+		}
+		errs := r.Validate()
+		if len(errs) == 0 || !strings.Contains(errs[0].Error(), "async.operation.timeouts.delete_minutes") {
+			t.Errorf("got %v, want async.operation.timeouts.delete_minutes error", errs)
+		}
+	})
+}
+
+func TestResourceDatasourceFields(t *testing.T) {
+	t.Parallel()
+
+	p := &api.Product{
+		Name: "VertexAI",
+		Version: &product.Version{
+			Name:    "beta",
+			BaseUrl: "https://{{region}}-aiplatform.googleapis.com/v1beta1/",
+		},
+	}
+
+	cases := []struct {
+		name         string
+		resource     api.Resource
+		wantRequired []string
+		wantOptional []string
+	}{
+		{
+			name: "id_format and product/resource URL fields",
+			resource: api.Resource{
+				Name:            "ProjectPublisherModelConfig",
+				ProductMetadata: p,
+				BaseUrl:         "projects/{{project}}",
+				SelfLink:        "projects/{{project}}:fetchPublisherModelConfig",
+				IdFormat:        "projects/{{project}}",
+			},
+			wantRequired: []string{},
+			wantOptional: []string{"project", "region"},
+		},
+		{
+			name: "adds project and required fields from resource URLs when omitted from id_format",
+			resource: api.Resource{
+				Name:            "ShortId",
+				ProductMetadata: p,
+				BaseUrl:         "projects/{{project}}/locations/{{location}}/things",
+				SelfLink:        "projects/{{project}}/locations/{{location}}/things/{{thing_id}}",
+				IdFormat:        "{{name}}",
+			},
+			wantRequired: []string{"name", "location", "thing_id"},
+			wantOptional: []string{"region", "project"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if diff := cmp.Diff(tc.wantRequired, tc.resource.DatasourceRequiredFields(), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("DatasourceRequiredFields() mismatch (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tc.wantOptional, tc.resource.DatasourceOptionalFields(), cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("DatasourceOptionalFields() mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestResourceValidateListResource(t *testing.T) {
+	baseResource := func() *api.Resource {
+		r := &api.Resource{
+			Name:        "Widget",
+			Description: "A widget.",
+			CreateVerb:  "POST",
+			ReadVerb:    "GET",
+			UpdateVerb:  "PATCH",
+			DeleteVerb:  "DELETE",
+			Properties: []*api.Type{
+				{Name: "displayName", Type: "String"},
+			},
+			Timeouts: api.NewTimeouts(),
+		}
+		p := &api.Product{Name: "Test", Versions: []*product.Version{{Name: "ga"}}}
+		p.Version = p.Versions[0]
+		r.SetDefault(p)
+		return r
+	}
+
+	t.Run("generate_list_resource with exclude_identity_generation fails", func(t *testing.T) {
+		r := baseResource()
+		r.GenerateListResource = true
+		r.ExcludeIdentityGeneration = true
+		errs := r.Validate()
+		if len(errs) == 0 || !strings.Contains(errs[0].Error(), "exclude_identity_generation") {
+			t.Errorf("got %v, want exclude_identity_generation error", errs)
+		}
+	})
+
+	t.Run("generate_list_resource with exclude_read fails", func(t *testing.T) {
+		r := baseResource()
+		r.GenerateListResource = true
+		r.ExcludeRead = true
+		errs := r.Validate()
+		if len(errs) == 0 || !strings.Contains(errs[0].Error(), "exclude_read") {
+			t.Errorf("got %v, want exclude_read error", errs)
+		}
+	})
 }

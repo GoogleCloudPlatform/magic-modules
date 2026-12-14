@@ -77,18 +77,19 @@ func TestSignatureAlgorithmDiffSuppress(t *testing.T) {
 
 An **acceptance test** verifies that a resource can be created, updated, and destroyed successfully.
 
-> **Note:** All resources should have a "basic" test covering the minimal required fields. Additional tests should be added to cover all fields, with updatable fields being covered by an update step. Updatable fields are fields that can be updated without recreating the entire resource; that is, they are not marked `immutable` in MMv1 or `ForceNew` in handwritten code
+> **Note:** All resources should have a "basic" test covering the minimal required fields. Additional tests should be added to cover all fields, with updatable fields being covered by an update step. Updatable fields are fields that can be updated without recreating the entire resource; that is, they are not marked `immutable` in MMv1 or `ForceNew` in handwritten code. For full `SET`/`MODIFY`/`UNSET` coverage rules and `--exhaustive` validation patterns, see [Exhaustive acceptance testing]({{< ref "/test/exhaustive-testing" >}}).
 
 {{% tabs "add-acceptance-test" %}}
 {{< tab "MMv1" >}}
 
 ### Steps
 
-1. Add an entry to your `RESOURCE_NAME.yaml` file's `samples` list. Each sample can contain multiple steps. The first step will generate a `create` test, and any subsequent steps will generate `update` tests. For a comprehensive reference, see [MMv1 sample reference ↗]({{< ref "/reference/sample" >}}).
+1. Add an entry to your `RESOURCE_NAME.yaml` file's `samples` list. Each sample can contain multiple steps: the first step generates a `create` test, and subsequent steps generate in-place `update` tests (with `ResourceActionUpdate` plan checks and import/ResourceIdentity checks automatically). Prefer `samples` over handwritten tests for MMv1 resources. For a comprehensive reference, see [MMv1 sample reference ↗]({{< ref "/reference/sample" >}}).
 
    When defining variables for your steps, follow these guidelines:
    - **Use `resource_id_vars` for resource identifiers** (like names or IDs) that need to be unique. Values automatically receive a `tf-test` prefix and random suffix, unless they contain an underscore `_`, in which case they receive a `tf_test` prefix and random suffix. If a resource name doesn't support hyphens `-` or underscores `_`, use `test_vars_overrides` instead. For non-identifier variables, use `vars`.
    - **Use `vars` only for fields that vary between steps** (for example, to test the update functionality of specific fields).
+     - To unset a field in a step while reusing the same `.tf.tmpl` file, set its value to `null` (rendering `field = null` in generated tests and omitting the line in generated documentation and OiCS configs).
    - **Hardcode all other values** directly in the `.tf.tmpl` configuration file. Don't use `vars` for values that remain constant across all steps.
    ```yaml
    samples:
@@ -200,7 +201,9 @@ An update test ensures that updatable fields can be changed without recreating t
    - Copy the 2 `TestStep` blocks and paste them immediately after, so that there are 4 total test steps.
    - Change the suffix of the first `Config` value to `_full` (or `_basic`).
    - Change the suffix of the second `Config` value to `_update`.
-   - Add `ConfigPlanChecks` to the update step of the test to ensure the resource is updated in-place.
+   - Add `ConfigPlanChecks` to **every** in-place update (and in-place unset) step to verify that Terraform actually plans an in-place update (`plancheck.ResourceActionUpdate`). Without a `PreApply` plan check, a step can silently pass by destroying and recreating the resource instead of updating it, or by planning a no-op when a field change didn't take effect.
+     - For other expected plan behaviors, use the corresponding `plancheck` helper (for example, `plancheck.ExpectResourceAction(..., plancheck.ResourceActionDestroyBeforeCreate)` or `plancheck.ResourceActionReplace` when explicitly testing `ForceNew` replacement, or `plancheck.ExpectEmptyPlan()` when verifying diff suppression).
+     - Note that MMv1 `samples` generate `ResourceActionUpdate` plan checks automatically for subsequent steps.
    - The resulting test function would look similar to this:
    ```go
    import "github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -245,6 +248,7 @@ An update test ensures that updatable fields can be changed without recreating t
        ...
    }
    ```
+   - **Tip:** If the steps only differ by field presence, you can reuse a single `testAcc*` template function with `acctest.Nprintf` instead of duplicating the function. Pass `nil` in `context` to unset a field in a step (rendering `field = null` in the test config).
 6. Modify the test as needed.
    - Replace all occurrences of `github.com/hashicorp/terraform-provider-google-beta/google-beta` with `github.com/hashicorp/terraform-provider-google/google`
    - Modify the template function ending in `_update` so that updatable fields are changed or removed. This may require additions to the `context` map in the test function.
@@ -257,64 +261,6 @@ An update test ensures that updatable fields can be changed without recreating t
 
 {{< /tab >}}
 {{% /tabs %}}
-
-## Legacy: Examples-based Framework
-
-> [!WARNING]
-> The `examples` block is legacy and has been replaced by `samples`. This footprint is still supported for approximately 2 months to allow for transition. New tests should use the `samples` framework.
-
-Tests within the legacy `examples` generator are configured directly on the resource YAML. **Note that this legacy framework only supports generating create tests;** multi-step update tests must be configured via the new `samples` framework or handwritten manual testing procedures.
-
-### Steps
-
-1. Add an entry to your `RESOURCE_NAME.yaml` file's `examples`. The fields listed here are the most commonly-used. For a comprehensive reference, see [MMv1 resource reference: `examples` ↗]({{<ref "/reference/resource#examples" >}}).
-   ```yaml
-   examples:
-     # name must correspond to a configuration file that you'll create in the next step.
-     # The name should include the product name, resource name, and a basic description
-     # of the test. This will be used to generate the test name and the documentation
-     # header.
-     - name: "PRODUCT_RESOURCE_basic"
-       # primary_resource_id will be used for the Terraform resource id in the configuration file.
-       primary_resource_id: "example"
-       # vars contains key/value pairs of variables to inject into the configuration file.
-       # These can be referenced in the configuration file as a key inside `{{$.Vars}}`.
-       # All resource IDs (even for resources not under test) should be declared
-       # with variables that contain a `-` or `_`; this will ensure that, in tests,
-       # the resources are created with a `tf-test` prefix to allow automatic cleanup
-       # of dangling resources and a random suffix to avoid name collisions.
-       vars:
-         network_name: "example-network"
-       # test_vars_overrides contains key/value pairs of literal overrides for
-       # variables used in tests. This can be used to call functions to
-       # generate or determine a variable's value – for example, bootstrapping
-       # a shared network for your product to avoid test failures due to limits
-       # on the default network.
-       test_vars_overrides:
-         network_name: 'servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "PRODUCT-RESOURCE-network-config")'
-       # Set min_version: beta if the resource is not beta-only and any beta-only fields are being tested.
-       min_version: beta
-   ```
-
-2. Create a `.tf.tmpl` file in [`mmv1/templates/terraform/examples/`](https://github.com/GoogleCloudPlatform/magic-modules/tree/main/mmv1/templates/terraform/examples). The name of the file should match the name of the example created in the previous step. For example, `PRODUCT_RESOURCE_basic.tf.tmpl`.
-3. In that file, write the Terraform configuration for your test. This should include all of the required dependencies. For example, `google_compute_subnetwork` has a dependency on `google_compute_network`:
-   ```tf
-   resource "google_compute_subnetwork" "{{$.PrimaryResourceId}}" {
-     name          = "{{index $.Vars "subnetwork_name"}}"
-     ip_cidr_range = "10.1.0.0/16"
-     region        = "us-central1"
-     network       = google_compute_network.network.name
-   }
-
-   resource "google_compute_network" "network" {
-     name                    = "{{index $.Vars "network_name"}}"
-     auto_create_subnetworks = false
-   }
-   ```
-4. If the resource or the example is beta-only:
-   - Add `provider = google-beta` to every resource in the file.
-
-For instructions on how to migrate existing `examples` over to `samples`, see the [Test Template Migration Guide]({{< ref "/reference/update-test-changes" >}}).
 
 ## Bootstrap API resources {#bootstrapping}
 
@@ -537,7 +483,7 @@ func TestAccProductResourceName_update(t *testing.T) {
 }
 
 func testAccProductResourceName_update1(context map[string]interface{}) string {
-  return accest.Nprintf(`
+  return acctest.Nprintf(`
 // Set up a test project
 resource "google_project" "project" {
   project_id      = "tf-test%{random_suffix}"
@@ -548,6 +494,7 @@ resource "google_project" "project" {
 }
 
 // Enable APIs in a deterministic order to avoid inconsistent VCR recordings
+// (use depends_on in handwritten/test-only configs; use skip_vcr: true on user-facing doc samples)
 resource "google_project_service" "servicenetworking" {
   project = google_project.project.project_id
   service = "servicenetworking.googleapis.com"
@@ -573,6 +520,18 @@ resource "google_product_resource" "example" {
 `, context)
 }
 ```
+
+## Sleeping in tests {#sleeping-in-tests}
+
+When a handwritten Go acceptance test needs to wait (for example, inside `PreConfig`, a polling loop, or a `Check` function), use `acctest.Sleep(duration)` (or `acctest.SleepTestCheckFunc(duration)` as a `resource.TestCheckFunc`) instead of `time.Sleep(duration)`:
+
+```go
+acctest.Sleep(15 * time.Second)
+```
+
+`acctest.Sleep` is a no-op during VCR `REPLAYING` mode so PR tests don't burn wall-clock time sleeping between replayed HTTP interactions. Use `acctest.Sleep` consistently throughout handwritten tests—even in tests currently skipped in VCR—so all test sleeps remain VCR-safe.
+
+For waits inside Terraform HCL configurations (such as waiting for API enablement to propagate), use the `time_sleep` resource as shown in [Create test projects](#create-test-projects).
 
 ## Skip tests in VCR replaying mode {#skip-vcr}
 
@@ -651,7 +610,7 @@ func TestAccPubsubTopic_update(t *testing.T) {
 
 | Problem                                          | How to fix/Other info  | Skip in VCR replaying? |
 | ------------------------------------------------ | ---------------------- |------------- |
-| *Incorrect or insufficient data is present in VCR recordings to replay tests*.  Tests will fail with `Requested interaction not found` errors during REPLAYING mode | Make sure that you're not introducing randomness into the test, such as by unnecessarily using the random provider to set a resource's name.| If you cannot avoid this issue you should skip the test, but try to ensure that it cannot be fixed first.|
+| *Incorrect or insufficient data is present in VCR recordings to replay tests*.  Tests will fail with `Requested interaction not found` errors during REPLAYING mode | Make sure that you're not introducing randomness into the test (such as the `random` provider, `uuid()`, or `timestamp()`), or non-deterministic parallel request ordering (such as multiple `google_project_service` resources batched in varying `serviceIds` order in `services:batchEnable`, or concurrent `google_*_iam_member` / `google_*_iam_binding` read-modify-write loops on the same parent). In handwritten or test-only configs (`exclude_basic_doc: true`), enforce deterministic ordering with `depends_on`. In user-facing documentation samples, do **not** add test-only `depends_on` noise—set `skip_vcr: true` with a reason comment instead. | Skip in VCR for user-facing doc samples, or if non-determinism cannot be avoided in test-only configs. |
 *Bigtable acceptance tests aren't working in VCR mode*. `Requested interaction not found` errors are seen during Bigtable tests run in REPLAYING mode | Currently the provider uses a separate client than the rest of the provider to interact with the Bigtable API. As HTTP traffic to the Bigtable API doesn't go via the shared client it cannot be recorded in RECORDING mode.| Skip the test in VCR for Bigtable. |
 | *Using multiple provider aliases doesn't work in VCR*. You may have two instances of the google provider in the test config but one of them doesn't seem to be using its provider arguments - for example, using the wrong default project. | See this GitHub issue: https://github.com/hashicorp/terraform-provider-google/issues/20019 . The problem is that, due to how the VCR system works, one provider instance will be configured and the other will be forced to reuse the first instance's configuration, despite them being given different provider arguments. |  Skip the test in VCR is using aliases is unavoidable. |
 | *Using multiple versions of the google/google-beta provider in a single test isn't working in VCR*. Unexpected test failures may occur during tests in REPLAYING mode where `ExternalProviders` is used to pull in past versions of the google/google-beta provider. | When ExternalProviders is used to pulling in other versions of the provider, any HTTP traffic through the external provider will not be recorded. If the HTTP traffic produces an unexpected result or returns an API error then the test will fail in REPLAYING mode. | Skip the test in VCR when testing the current provider behaviour versus previous released versions. |

@@ -1,0 +1,30 @@
+data "google_project" "project" {
+}
+
+resource "google_kms_key_ring" "keyring" {
+  name     = "{{index $.ResourceIdVars "key_ring_name"}}"
+  location = "us-east1"
+}
+
+resource "google_kms_crypto_key" "example_key" {
+  name     = "{{index $.ResourceIdVars "crypto_key_name"}}"
+  key_ring = google_kms_key_ring.keyring.id
+}
+
+# Grant the Encrypter/Decrypter role to the Dataform service agent on the KMS key
+resource "google_kms_crypto_key_iam_member" "crypto_key_binding" {
+  crypto_key_id = google_kms_crypto_key.example_key.id
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = "serviceAccount:service-${data.google_project.project.number}@gcp-sa-dataform.iam.gserviceaccount.com"
+}
+
+# Config with KMS key provided
+resource "google_dataform_config" "{{$.PrimaryResourceId}}" {
+  region               = "us-east1"
+  default_kms_key_name = google_kms_crypto_key.example_key.id
+
+  # Ensure IAM binding is created before the Dataform Config
+  depends_on = [
+    google_kms_crypto_key_iam_member.crypto_key_binding
+  ]
+}

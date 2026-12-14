@@ -24,13 +24,9 @@ fields:
   - api_field: 'id'
     field: 'instance_group_manager_id'
   - api_field: 'instanceLifecyclePolicy.defaultActionOnFailure'
-{{- if ne $.TargetVersionName "ga" }}
   - api_field: 'instanceLifecyclePolicy.onFailedHealthCheck'
-{{- end }}
   - api_field: 'instanceLifecyclePolicy.forceUpdateOnRepair'
-{{- if ne $.TargetVersionName "ga" }}
   - api_field: 'instanceLifecyclePolicy.onRepair.allowChangingZone'
-{{- end }}
   - api_field: 'listManagedInstancesResults'
   - api_field: 'name'
   - api_field: 'namedPorts.name'
@@ -45,6 +41,9 @@ fields:
   - field: 'project'
   - api_field: 'resourcePolicies.workloadPolicy'
   - api_field: 'selfLink'
+{{- if ne $.TargetVersionName "ga" }}
+  - api_field: 'serviceAccount'
+{{- end }}
   - api_field: 'standbyPolicy.initialDelaySec'
   - api_field: 'standbyPolicy.mode'
   - field: 'stateful_disk.delete_rule'
@@ -79,6 +78,7 @@ fields:
   - api_field: 'updatePolicy.maxUnavailable.percent'
     field: 'update_policy.max_unavailable_percent'
 {{- if ne $.TargetVersionName "ga" }}
+  - api_field: 'updatePolicy.allowedActions'
   - api_field: 'updatePolicy.minReadySec'
 {{- end }}
   - api_field: 'updatePolicy.minimalAction'

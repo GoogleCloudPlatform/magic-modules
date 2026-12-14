@@ -45,16 +45,24 @@ nested_query:
     - resourcePolicies
   is_list_of_ids: true
   modify_by_patch: false
+api_version:
+  ga: '2026-11-01'
+# base_url is the parent disk's self link, which google_compute_disk also calls
+# in tests without an API version header. Remove once google_compute_disk uses
+# api_version.
+exclude_api_version_test: true
 custom_code:
   encoder: 'templates/terraform/encoders/compute_disk_resource_policies_attachment.go.tmpl'
   decoder: 'templates/terraform/decoders/compute_disk_resource_policies_attachment.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/compute_disk_resource_policies_attachment.go.tmpl'
-examples:
+samples:
   - name: 'disk_resource_policy_attachment_basic'
     primary_resource_id: 'attachment'
-    vars:
-      disk_name: 'my-disk'
-      policy_name: 'my-resource-policy'
+    steps:
+      - name: 'disk_resource_policy_attachment_basic'
+        resource_id_vars:
+          disk_name: 'my-disk'
+          policy_name: 'my-resource-policy'
 parameters:
   - name: 'disk'
     type: ResourceRef

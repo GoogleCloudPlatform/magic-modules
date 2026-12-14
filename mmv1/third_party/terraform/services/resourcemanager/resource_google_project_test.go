@@ -1,6 +1,7 @@
 package resourcemanager_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"reflect"
@@ -9,15 +10,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	"github.com/hashicorp/terraform-provider-google/google/services/cloudbilling"
 	"github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	rmClient "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager/client"
 	"github.com/hashicorp/terraform-provider-google/google/services/tags"
+	googleoauth "golang.org/x/oauth2/google"
 )
 
 var (
@@ -28,9 +30,17 @@ var (
 func TestAccProject_createWithoutOrg(t *testing.T) {
 	t.Parallel()
 
+	if envvar.GetTestImpersonateServiceAccountFromEnv() != "" {
+		t.Skip("Service accounts cannot create projects without a parent. Requires user credentials.")
+	}
 	creds := envvar.MultiEnvSearch(envvar.CredsEnvVars)
 	if strings.Contains(creds, "iam.gserviceaccount.com") {
 		t.Skip("Service accounts cannot create projects without a parent. Requires user credentials.")
+	}
+	if creds == "true" {
+		if defaultCreds, err := googleoauth.FindDefaultCredentials(context.Background()); err == nil && (len(defaultCreds.JSON) == 0 || strings.Contains(string(defaultCreds.JSON), "iam.gserviceaccount.com")) {
+			t.Skip("Service accounts cannot create projects without a parent. Requires user credentials.")
+		}
 	}
 
 	pid := fmt.Sprintf("%s-%d", TestPrefix, acctest.RandInt(t))
@@ -44,6 +54,44 @@ func TestAccProject_createWithoutOrg(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckGoogleProjectExists("google_project.acceptance", pid),
 				),
+			},
+		},
+	})
+}
+
+// Test that a Project resource can be imported using an identity block (Terraform 1.12+).
+func TestAccProject_importBlockWithResourceIdentity(t *testing.T) {
+	t.Parallel()
+	t.Skip("terraform_labels cannot be ignored during a resource identity import test")
+
+	org := envvar.GetTestOrgFromEnv(t)
+	pid := fmt.Sprintf("%s-%d", TestPrefix, acctest.RandInt(t))
+	acctest.VcrTest(t, resource.TestCase{
+		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
+			tfversion.SkipBelow(tfversion.Version1_12_0),
+		},
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccProject(pid, org),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckGoogleProjectExists("google_project.acceptance", pid),
+				),
+			},
+			{
+				// The import step config must use deletion_policy = "PREVENT" because
+				// DeletionPolicyReadDefault sets that value during import (it is a
+				// client-side field not stored in the GCP API). Using a mismatching
+				// value would cause a non-empty plan and fail the no-op import check.
+				ResourceName:    "google_project.acceptance",
+				ImportState:     true,
+				ImportStateKind: resource.ImportBlockWithResourceIdentity,
+				Config:          testAccProject_noAllowDestroy(pid, org),
+			},
+			{
+				// Reset deletion_policy to "DELETE" so the project can be cleaned up.
+				Config: testAccProject(pid, org),
 			},
 		},
 	})
@@ -363,12 +411,10 @@ func testAccCheckGoogleProjectHasLabels(t *testing.T, r, pid string, expected ma
 				}
 			}
 
-			spewConf := spew.NewDefaultConfig()
-			spewConf.SortKeys = true
 			return fmt.Errorf(
 				"Labels not equivalent. Difference is shown below. Top is actual, bottom is expected."+
-					"\n\n%s\n\n%s",
-				spewConf.Sdump(actual), spewConf.Sdump(expected),
+					"\n\n%#v\n\n%#v",
+				actual, expected,
 			)
 		}
 		return nil
@@ -395,10 +441,8 @@ func testAccCheckGoogleProjectHasNoLabels(t *testing.T, r, pid string) resource.
 			return err
 		}
 
-		spewConf := spew.NewDefaultConfig()
-		spewConf.SortKeys = true
 		if found.Labels != nil {
-			return fmt.Errorf("Labels should be empty. Actual \n%s", spewConf.Sdump(found.Labels))
+			return fmt.Errorf("Labels should be empty. Actual \n%#v", found.Labels)
 		}
 		return nil
 	}

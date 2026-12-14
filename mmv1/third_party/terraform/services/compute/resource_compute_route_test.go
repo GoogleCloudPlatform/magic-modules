@@ -27,11 +27,18 @@ func TestAccComputeRoute_defaultInternetGateway(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			{
+				ResourceName:      "google_compute_route.foobar_partial",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
 		},
 	})
 }
 
 func TestAccComputeRoute_hopInstance(t *testing.T) {
+	t.Parallel()
+
 	instanceName := "tf-test-" + acctest.RandString(t, 10)
 	zone := "us-central1-b"
 
@@ -53,6 +60,7 @@ func TestAccComputeRoute_hopInstance(t *testing.T) {
 }
 
 func TestAccComputeRoute_resourceManagerTags(t *testing.T) {
+	t.Parallel()
 
 	org := envvar.GetTestOrgFromEnv(t)
 
@@ -110,13 +118,21 @@ resource "google_compute_route" "foobar" {
   next_hop_gateway = "default-internet-gateway"
   priority         = 100
 }
-`, suffix)
+
+resource "google_compute_route" "foobar_partial" {
+  name             = "tf-test-route-partial-%s"
+  dest_range       = "0.0.0.0/0"
+  network          = "global/networks/default"
+  next_hop_gateway = "global/gateways/default-internet-gateway"
+  priority         = 100
+}
+`, suffix, suffix)
 }
 
 func testAccComputeRoute_hopInstance(instanceName, zone, suffix string) string {
 	return fmt.Sprintf(`
 data "google_compute_image" "my_image" {
-  family  = "debian-11"
+  family  = "debian-13"
   project = "debian-cloud"
 }
 

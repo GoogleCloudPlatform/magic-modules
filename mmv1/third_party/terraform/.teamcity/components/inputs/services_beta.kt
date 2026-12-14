@@ -31,6 +31,21 @@ var ServicesListBeta = mapOf(
         "displayName" to "Activedirectory",
         "path" to "./google-beta/services/activedirectory"
     ),
+    "agentidentity" to mapOf(
+        "name" to "agentidentity",
+        "displayName" to "Agent Identity",
+        "path" to "./google-beta/services/agentidentity"
+    ),
+    "agenticapplications" to mapOf(
+        "name" to "agenticapplications",
+        "displayName" to "Agentic Applications",
+        "path" to "./google-beta/services/agenticapplications"
+    ),
+    "agentregistry" to mapOf(
+        "name" to "agentregistry",
+        "displayName" to "Agent Registry",
+        "path" to "./google-beta/services/agentregistry"
+    ),
     "alloydb" to mapOf(
         "name" to "alloydb",
         "displayName" to "Alloydb",
@@ -76,6 +91,11 @@ var ServicesListBeta = mapOf(
         "displayName" to "Assuredworkloads",
         "path" to "./google-beta/services/assuredworkloads"
     ),
+    "assuredworkloadsv2" to mapOf(
+        "name" to "assuredworkloadsv2",
+        "displayName" to "Assuredworkloadsv2",
+        "path" to "./google-beta/services/assuredworkloadsv2"
+    ),
     "backupdr" to mapOf(
         "name" to "backupdr",
         "displayName" to "Backupdr",
@@ -90,6 +110,11 @@ var ServicesListBeta = mapOf(
         "name" to "biglake",
         "displayName" to "Biglake",
         "path" to "./google-beta/services/biglake"
+    ),
+    "biglakehive" to mapOf(
+        "name" to "biglakehive",
+        "displayName" to "BiglakeHive",
+        "path" to "./google-beta/services/biglakehive"
     ),
     "biglakeiceberg" to mapOf(
         "name" to "biglakeiceberg",
@@ -236,6 +261,11 @@ var ServicesListBeta = mapOf(
         "displayName" to "Cloud Security Compliance",
         "path" to "./google-beta/services/cloudsecuritycompliance"
     ),
+    "cloudsupport" to mapOf(
+        "name" to "cloudsupport",
+        "displayName" to "Cloudsupport",
+        "path" to "./google-beta/services/cloudsupport"
+    ),
     "cloudtasks" to mapOf(
         "name" to "cloudtasks",
         "displayName" to "Cloudtasks",
@@ -366,6 +396,11 @@ var ServicesListBeta = mapOf(
         "displayName" to "Deploymentmanager",
         "path" to "./google-beta/services/deploymentmanager"
     ),
+    "designcenter" to mapOf(
+        "name" to "designcenter",
+        "displayName" to "Designcenter",
+        "path" to "./google-beta/services/designcenter"
+    ),
     "developerconnect" to mapOf(
         "name" to "developerconnect",
         "displayName" to "Developerconnect",
@@ -380,6 +415,11 @@ var ServicesListBeta = mapOf(
         "name" to "dialogflowcx",
         "displayName" to "Dialogflowcx",
         "path" to "./google-beta/services/dialogflowcx"
+    ),
+    "dialogflowv2" to mapOf(
+        "name" to "dialogflowv2",
+        "displayName" to "Dialogflowv2",
+        "path" to "./google-beta/services/dialogflowv2"
     ),
     "discoveryengine" to mapOf(
         "name" to "discoveryengine",
@@ -491,6 +531,11 @@ var ServicesListBeta = mapOf(
         "displayName" to "Gemini",
         "path" to "./google-beta/services/gemini"
     ),
+    "geminidataanalytics" to mapOf(
+        "name" to "geminidataanalytics",
+        "displayName" to "Gemini Data Analytics",
+        "path" to "./google-beta/services/geminidataanalytics"
+    ),
     "gkebackup" to mapOf(
         "name" to "gkebackup",
         "displayName" to "Gkebackup",
@@ -571,6 +616,11 @@ var ServicesListBeta = mapOf(
         "displayName" to "Kms",
         "path" to "./google-beta/services/kms"
     ),
+    "licensemanager" to mapOf(
+        "name" to "licensemanager",
+        "displayName" to "License Manager",
+        "path" to "./google/services/licensemanager"
+    ),
     "logging" to mapOf(
         "name" to "logging",
         "displayName" to "Logging",
@@ -605,11 +655,6 @@ var ServicesListBeta = mapOf(
         "name" to "migrationcenter",
         "displayName" to "Migrationcenter",
         "path" to "./google-beta/services/migrationcenter"
-    ),
-    "mlengine" to mapOf(
-        "name" to "mlengine",
-        "displayName" to "Mlengine",
-        "path" to "./google-beta/services/mlengine"
     ),
     "modelarmor" to mapOf(
         "name" to "modelarmor",
@@ -646,6 +691,11 @@ var ServicesListBeta = mapOf(
         "displayName" to "Networkmanagement",
         "path" to "./google-beta/services/networkmanagement"
     ),
+    "networkmanagementv1" to mapOf(
+        "name" to "networkmanagementv1",
+        "displayName" to "Networkmanagementv1",
+        "path" to "./google-beta/services/networkmanagementv1"
+    ),
     "networksecurity" to mapOf(
         "name" to "networksecurity",
         "displayName" to "Networksecurity",
@@ -656,10 +706,10 @@ var ServicesListBeta = mapOf(
         "displayName" to "Networkservices",
         "path" to "./google-beta/services/networkservices"
     ),
-    "notebooks" to mapOf(
-        "name" to "notebooks",
-        "displayName" to "Notebooks",
-        "path" to "./google-beta/services/notebooks"
+    "networkservices2" to mapOf(
+        "name" to "networkservices2",
+        "displayName" to "Networkservices2",
+        "path" to "./google-beta/services/networkservices2"
     ),
     "observability" to mapOf(
         "name" to "observability",
@@ -826,6 +876,12 @@ var ServicesListBeta = mapOf(
         "displayName" to "Serviceusage",
         "path" to "./google-beta/services/serviceusage"
     ),
+     "serviceusagev2" to mapOf(
+         "name" to "serviceusagev2",
+         "displayName" to "ServiceUsageV2",
+         "path" to "./google-beta/services/serviceusagev2"
+     ),
+
     "siteverification" to mapOf(
         "name" to "siteverification",
         "displayName" to "Siteverification",
@@ -860,6 +916,11 @@ var ServicesListBeta = mapOf(
         "name" to "storagecontrol",
         "displayName" to "Storagecontrol",
         "path" to "./google-beta/services/storagecontrol"
+    ),
+    "storageftp" to mapOf(
+        "name" to "storageftp",
+        "displayName" to "Storageftp",
+        "path" to "./google-beta/services/storageftp"
     ),
     "storageinsights" to mapOf(
         "name" to "storageinsights",
@@ -900,6 +961,16 @@ var ServicesListBeta = mapOf(
         "name" to "vertexai",
         "displayName" to "Vertexai",
         "path" to "./google-beta/services/vertexai"
+    ),
+    "vertexaiaad" to mapOf(
+        "name" to "vertexaiaad",
+        "displayName" to "Vertexaiaad",
+        "path" to "./google-beta/services/vertexaiaad"
+    ),
+    "vmmigration" to mapOf(
+        "name" to "vmmigration",
+        "displayName" to "Vmmigration",
+        "path" to "./google-beta/services/vmmigration"
     ),
     "vmwareengine" to mapOf(
         "name" to "vmwareengine",

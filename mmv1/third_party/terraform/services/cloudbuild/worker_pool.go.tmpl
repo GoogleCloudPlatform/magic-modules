@@ -140,10 +140,12 @@ func (r *WorkerPoolPrivatePoolV1Config) HashCode() string {
 }
 
 type WorkerPoolPrivatePoolV1ConfigWorkerConfig struct {
-	empty                      bool    `json:"-"`
-	MachineType                *string `json:"machineType"`
-	DiskSizeGb                 *int64  `json:"diskSizeGb"`
-	EnableNestedVirtualization *bool   `json:"enableNestedVirtualization"`
+	empty                      bool     `json:"-"`
+	MachineType                *string  `json:"machineType"`
+	DiskSizeGb                 *int64   `json:"diskSizeGb"`
+	EnableNestedVirtualization *bool    `json:"enableNestedVirtualization"`
+	WorkerRelease              *string  `json:"workerRelease"`
+	RankedMachineSeries        []string `json:"rankedMachineSeries"`
 }
 
 type jsonWorkerPoolPrivatePoolV1ConfigWorkerConfig WorkerPoolPrivatePoolV1ConfigWorkerConfig
@@ -166,6 +168,10 @@ func (r *WorkerPoolPrivatePoolV1ConfigWorkerConfig) UnmarshalJSON(data []byte) e
 		r.DiskSizeGb = res.DiskSizeGb
 
 		r.EnableNestedVirtualization = res.EnableNestedVirtualization
+
+		r.WorkerRelease = res.WorkerRelease
+
+		r.RankedMachineSeries = res.RankedMachineSeries
 
 	}
 	return nil
@@ -296,11 +302,13 @@ func (r *WorkerPoolPrivatePoolV1ConfigPrivateServiceConnect) HashCode() string {
 }
 
 type WorkerPoolWorkerConfig struct {
-	empty                      bool    `json:"-"`
-	MachineType                *string `json:"machineType"`
-	DiskSizeGb                 *int64  `json:"diskSizeGb"`
-	EnableNestedVirtualization *bool   `json:"enableNestedVirtualization"`
-	NoExternalIP               *bool   `json:"noExternalIP"`
+	empty                      bool     `json:"-"`
+	MachineType                *string  `json:"machineType"`
+	DiskSizeGb                 *int64   `json:"diskSizeGb"`
+	EnableNestedVirtualization *bool    `json:"enableNestedVirtualization"`
+	NoExternalIP               *bool    `json:"noExternalIP"`
+	WorkerRelease              *string  `json:"workerRelease"`
+	RankedMachineSeries        []string `json:"rankedMachineSeries"`
 }
 
 type jsonWorkerPoolWorkerConfig WorkerPoolWorkerConfig
@@ -325,6 +333,10 @@ func (r *WorkerPoolWorkerConfig) UnmarshalJSON(data []byte) error {
 		r.EnableNestedVirtualization = res.EnableNestedVirtualization
 
 		r.NoExternalIP = res.NoExternalIP
+
+		r.WorkerRelease = res.WorkerRelease
+
+		r.RankedMachineSeries = res.RankedMachineSeries
 
 	}
 	return nil

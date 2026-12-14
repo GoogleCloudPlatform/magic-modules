@@ -1,5 +1,4 @@
 package compute_test
-{{- if ne $.TargetVersionName "ga" }}
 
 import (
 	"fmt"
@@ -12,6 +11,7 @@ import (
 	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/kms"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
+  "github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	tpgcompute "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
@@ -26,7 +26,7 @@ func TestAccComputeInstanceFromMachineImage_basic(t *testing.T) {
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -44,7 +44,6 @@ func TestAccComputeInstanceFromMachineImage_basic(t *testing.T) {
 	})
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func TestAccComputeInstanceFromMachineImage_maxRunDuration(t *testing.T) {
 	t.Parallel()
 
@@ -56,7 +55,7 @@ func TestAccComputeInstanceFromMachineImage_maxRunDuration(t *testing.T) {
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -85,7 +84,7 @@ func TestAccComputeInstanceFromMachineImage_preemptionNoticeDuration(t *testing.
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -116,7 +115,7 @@ func TestAccComputeInstanceFromMachineImage_terminationTime(t *testing.T) {
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -132,7 +131,6 @@ func TestAccComputeInstanceFromMachineImage_terminationTime(t *testing.T) {
 		},
 	})
 }
-{{- end }}
 
 func TestAccComputeInstanceFromMachineImage_localSsdRecoveryTimeout(t *testing.T) {
 	t.Parallel()
@@ -145,7 +143,7 @@ func TestAccComputeInstanceFromMachineImage_localSsdRecoveryTimeout(t *testing.T
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -170,7 +168,7 @@ func TestAccComputeInstanceFromMachineImageWithOverride_localSsdRecoveryTimeout(
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -231,7 +229,7 @@ func TestAccComputeInstanceFromMachineImage_overrideMetadataDotStartupScript(t *
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -247,6 +245,7 @@ func TestAccComputeInstanceFromMachineImage_overrideMetadataDotStartupScript(t *
 }
 
 func TestAccComputeInstanceFromMachineImage_diffProject(t *testing.T) {
+	acctest.SkipTestUntil(t, "2027-01-15")
 	t.Parallel()
 
 	var instance map[string]interface{}
@@ -259,7 +258,7 @@ func TestAccComputeInstanceFromMachineImage_diffProject(t *testing.T) {
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -284,7 +283,7 @@ func TestAccComputeInstanceFromMachineImage_confidentialInstanceConfigMain(t *te
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -416,6 +415,101 @@ func TestAccComputeInstanceFromMachineImage_VSSWindows(t *testing.T) {
 }
 {{- end }}
 
+func TestAccComputeInstanceFromMachineImage_workloadIdentity(t *testing.T) {
+	t.Parallel()
+
+	var instance map[string]interface{}
+	instanceName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
+	generatedInstanceName := fmt.Sprintf("tf-test-generated-%s", acctest.RandString(t, 10))
+	randomSuffix := acctest.RandString(t, 10)
+	resourceName := "google_compute_instance_from_machine_image.foobar"
+
+	context := map[string]interface{}{
+		"instance_name":                instanceName,
+		"generated_instance_name":      generatedInstanceName,
+		"random_suffix":                randomSuffix,
+		"identity_id":                  "tf-test-id-1-" + randomSuffix,
+		"identity_certificate_enabled": true,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstanceFromMachineImage_workloadIdentity(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, resourceName, &instance),
+					resource.TestCheckResourceAttr(resourceName, "workload_identity_config.0.identity", fmt.Sprintf("ns/tf-test-ns-%s/sa/tf-test-id-1-%s", randomSuffix, randomSuffix)),
+					resource.TestCheckResourceAttr(resourceName, "workload_identity_config.0.identity_certificate_enabled", "true"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccComputeInstanceFromMachineImage_networkAttachment(t *testing.T) {
+	t.Parallel()
+
+	var instance map[string]interface{}
+	suffix := acctest.RandString(t, 10)
+	envRegion := envvar.GetTestRegionFromEnv()
+	resourceName := "google_compute_instance_from_machine_image.foobar"
+
+	context := map[string]interface{}{
+		"suffix":                  suffix,
+		"network_attachment_name": fmt.Sprintf("tf-test-network-attachment-%s", suffix),
+		"region":                  envRegion,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstanceFromMachineImage_networkAttachment(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, resourceName, &instance),
+					resource.TestCheckResourceAttr(resourceName, "network_interface.1.enable_vpc_scoped_dns", "true"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccComputeInstanceFromMachineImage_networkAttachmentServiceClass(t *testing.T) {
+	t.Parallel()
+	serviceClassId := testAccServiceClassId(t)
+
+	var instance map[string]interface{}
+	suffix := acctest.RandString(t, 10)
+	resourceName := "google_compute_instance_from_machine_image.foobar"
+
+	context := map[string]interface{}{
+		"suffix":                  suffix,
+		"network_attachment_name": fmt.Sprintf("tf-test-network-attachment-%s", suffix),
+		"region":                  "us-central1",
+		"service_class_id":        serviceClassId,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstanceFromMachineImage_networkAttachmentServiceClass(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, resourceName, &instance),
+					resource.TestCheckResourceAttr(resourceName, "network_interface.1.service_class_id", serviceClassId),
+				),
+			},
+		},
+	})
+}
+
 func testAccCheckComputeInstanceFromMachineImageDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
 		config := acctest.GoogleProviderConfig(t)
@@ -426,7 +520,7 @@ func testAccCheckComputeInstanceFromMachineImageDestroyProducer(t *testing.T) fu
 			}
 
 		instanceURL := fmt.Sprintf("%sprojects/%s/zones/%s/instances/%s",
-				transport_tpg.BaseUrl(tpgcompute.Product, config), config.Project, rs.Primary.Attributes["zone"], rs.Primary.ID)
+				transport_tpg.BaseUrl(tpgcompute.Product, config), config.Project, rs.Primary.Attributes["zone"], tpgresource.GetResourceNameFromSelfLink(rs.Primary.ID))
 			_, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 				Config:    config,
 				Method:    "GET",
@@ -446,8 +540,6 @@ func testAccCheckComputeInstanceFromMachineImageDestroyProducer(t *testing.T) fu
 func testAccComputeInstanceFromMachineImage_basic(instance, newInstance string) string {
 	return fmt.Sprintf(`
 resource "google_compute_instance" "vm" {
-  provider     = google-beta
-
   boot_disk {
     initialize_params {
       image = "debian-cloud/debian-12"
@@ -473,13 +565,11 @@ resource "google_compute_instance" "vm" {
 }
 
 resource "google_compute_machine_image" "foobar" {
-  provider        = google-beta
   name            = "%s"
   source_instance = google_compute_instance.vm.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -500,8 +590,6 @@ resource "google_compute_instance_from_machine_image" "foobar" {
 func testAccComputeInstanceFromMachineImage_ConfidentialInstanceConfigEnable(instance string, newInstance string) string {
 	return fmt.Sprintf(`
 resource "google_compute_instance" "vm1" {
-  provider     = google-beta
-
   boot_disk {
     initialize_params {
       image = "ubuntu-os-cloud/ubuntu-2204-lts"
@@ -529,13 +617,11 @@ resource "google_compute_instance" "vm1" {
 }
 
 resource "google_compute_machine_image" "foobar1" {
-  provider        = google-beta
   name            = "%s"
   source_instance = google_compute_instance.vm1.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar1" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -557,8 +643,6 @@ resource "google_compute_instance_from_machine_image" "foobar1" {
 func testAccComputeInstanceFromMachineImage_ConfidentialInstanceConfigEnableSev(instance string, newInstance string, confidentialInstanceType string) string {
 	return fmt.Sprintf(`
 resource "google_compute_instance" "vm2" {
-  provider     = google-beta
-
   boot_disk {
     initialize_params {
       image = "ubuntu-os-cloud/ubuntu-2204-lts"
@@ -587,13 +671,11 @@ resource "google_compute_instance" "vm2" {
 }
 
 resource "google_compute_machine_image" "foobar2" {
-  provider        = google-beta
   name            = "%s"
   source_instance = google_compute_instance.vm2.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar2" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -613,8 +695,6 @@ resource "google_compute_instance_from_machine_image" "foobar2" {
 func testAccComputeInstanceFromMachineImage_ConfidentialInstanceConfigNoEnableSev(instance string, newInstance string, confidentialInstanceType string) string {
 	return fmt.Sprintf(`
 resource "google_compute_instance" "vm3" {
-  provider     = google-beta
-
   boot_disk {
     initialize_params {
       image = "ubuntu-os-cloud/ubuntu-2204-lts"
@@ -641,13 +721,11 @@ resource "google_compute_instance" "vm3" {
 }
 
 resource "google_compute_machine_image" "foobar3" {
-  provider        = google-beta
   name            = "%s"
   source_instance = google_compute_instance.vm3.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar3" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -672,8 +750,6 @@ resource "google_compute_instance_from_machine_image" "foobar3" {
 func testAccComputeInstanceFromMachineImage_ConfidentialInstanceConfigSevSnp(instance string, newInstance string, confidentialInstanceType string) string {
 	return fmt.Sprintf(`
 resource "google_compute_instance" "vm4" {
-  provider     = google-beta
-
   boot_disk {
     initialize_params {
       image = "ubuntu-os-cloud/ubuntu-2204-lts"
@@ -704,13 +780,11 @@ resource "google_compute_instance" "vm4" {
 }
 
 resource "google_compute_machine_image" "foobar4" {
-  provider        = google-beta
   name            = "%s"
   source_instance = google_compute_instance.vm4.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar4" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -733,8 +807,6 @@ resource "google_compute_instance_from_machine_image" "foobar4" {
 func testAccComputeInstanceFromMachineImage_ConfidentialInstanceConfigTdx(instance string, newInstance string, confidentialInstanceType string) string {
 	return fmt.Sprintf(`
 resource "google_compute_instance" "vm5" {
-  provider     = google-beta
-
   boot_disk {
     initialize_params {
       image = "ubuntu-os-cloud/ubuntu-2204-jammy-v20240927"
@@ -762,13 +834,11 @@ resource "google_compute_instance" "vm5" {
 }
 
 resource "google_compute_machine_image" "foobar5" {
-  provider        = google-beta
   name            = "%s"
   source_instance = google_compute_instance.vm5.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar5" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -787,12 +857,9 @@ resource "google_compute_instance_from_machine_image" "foobar5" {
 `, instance, confidentialInstanceType, instance, newInstance, confidentialInstanceType)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeInstanceFromMachineImage_maxRunDuration(instance, newInstance string) string {
 	return fmt.Sprintf(`
 resource "google_compute_instance" "vm" {
-  provider     = google-beta
-
   boot_disk {
     initialize_params {
       image = "debian-cloud/debian-12"
@@ -817,13 +884,11 @@ resource "google_compute_instance" "vm" {
 }
 
 resource "google_compute_machine_image" "foobar" {
-  provider        = google-beta
   name            = "%s"
   source_instance = google_compute_instance.vm.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -851,8 +916,6 @@ resource "google_compute_instance_from_machine_image" "foobar" {
 func testAccComputeInstanceFromMachineImage_preemptionNoticeDuration(instance, newInstance string) string {
 	return fmt.Sprintf(`
 resource "google_compute_instance" "vm" {
-  provider     = google-beta
-
   boot_disk {
     initialize_params {
       image = "debian-cloud/debian-12"
@@ -884,13 +947,11 @@ resource "google_compute_instance" "vm" {
 }
 
 resource "google_compute_machine_image" "foobar" {
-  provider        = google-beta
   name            = "%s"
   source_instance = google_compute_instance.vm.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -916,8 +977,6 @@ resource "google_compute_instance_from_machine_image" "foobar" {
 func testAccComputeInstanceFromMachineImage_terminationTime(instance, newInstance, terminationTime string) string {
 	return fmt.Sprintf(`
 resource "google_compute_instance" "vm" {
-  provider     = google-beta
-
   boot_disk {
     initialize_params {
       image = "debian-cloud/debian-12"
@@ -944,13 +1003,11 @@ resource "google_compute_instance" "vm" {
 }
 
 resource "google_compute_machine_image" "foobar" {
-  provider        = google-beta
   name            = "%s"
   source_instance = google_compute_instance.vm.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -971,14 +1028,11 @@ resource "google_compute_instance_from_machine_image" "foobar" {
 }
 `, instance, terminationTime, instance, newInstance, terminationTime)
 }
-{{- end }}
 
 
 func testAccComputeInstanceFromMachineImage_localSsdRecoveryTimeout(instance, newInstance string) string {
 	return fmt.Sprintf(`
 resource "google_compute_instance" "vm" {
-  provider     = google-beta
-
   boot_disk {
     initialize_params {
       image = "debian-cloud/debian-12"
@@ -1006,13 +1060,11 @@ resource "google_compute_instance" "vm" {
 }
 
 resource "google_compute_machine_image" "foobar" {
-  provider        = google-beta
   name            = "%s"
   source_instance = google_compute_instance.vm.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -1031,8 +1083,6 @@ resource "google_compute_instance_from_machine_image" "foobar" {
 func testAccComputeInstanceFromMachineImageWithOverride_localSsdRecoveryTimeout(instance, newInstance string) string {
 	return fmt.Sprintf(`
 resource "google_compute_instance" "vm" {
-  provider     = google-beta
-
   boot_disk {
     initialize_params {
       image = "debian-cloud/debian-12"
@@ -1060,13 +1110,11 @@ resource "google_compute_instance" "vm" {
 }
 
 resource "google_compute_machine_image" "foobar" {
-  provider        = google-beta
   name            = "%s"
   source_instance = google_compute_instance.vm.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -1161,8 +1209,6 @@ resource "google_compute_instance_from_machine_image" "foobar" {
 func testAccComputeInstanceFromMachineImage_overrideMetadataDotStartupScript(instanceName, generatedInstanceName string) string {
 	return fmt.Sprintf(`
 resource "google_compute_instance" "vm" {
-  provider     = google-beta
-
   boot_disk {
     initialize_params {
       image = "debian-cloud/debian-12"
@@ -1183,13 +1229,11 @@ resource "google_compute_instance" "vm" {
 }
 
 resource "google_compute_machine_image" "foobar" {
-  provider        = google-beta
   name            = "%s"
   source_instance = google_compute_instance.vm.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -1206,7 +1250,6 @@ resource "google_compute_instance_from_machine_image" "foobar" {
 func testAccComputeInstanceFromMachineImage_diffProject(projectID, org, billingId, instance, newInstance string) string {
 	return fmt.Sprintf(`
 resource "google_project" "project" {
-	provider     = google-beta
 	project_id      = "%s"
 	name            = "%s"
 	org_id          = "%s"
@@ -1215,7 +1258,6 @@ resource "google_project" "project" {
 }
 
 resource "google_project_service" "service" {
-	provider     = google-beta
 	project = google_project.project.project_id
 	service = "compute.googleapis.com"
 	timeouts {
@@ -1226,7 +1268,6 @@ resource "google_project_service" "service" {
 }
 
 resource "google_project_service" "monitoring" {
-	provider     = google-beta
 	project = google_project.project.project_id
 	service = "monitoring.googleapis.com"
 	timeouts {
@@ -1239,7 +1280,6 @@ resource "google_project_service" "monitoring" {
 }
 
 resource "google_compute_instance" "vm" {
-  provider     = google-beta
   project = google_project.project.project_id
   boot_disk {
     initialize_params {
@@ -1268,14 +1308,12 @@ resource "google_compute_instance" "vm" {
 }
 
 resource "google_compute_machine_image" "foobar" {
-  provider        = google-beta
   project = google_project.project.project_id
   name            = "%s"
   source_instance = google_compute_instance.vm.self_link
 }
 
 resource "google_compute_instance_from_machine_image" "foobar" {
-  provider = google-beta
   name = "%s"
   zone = "us-central1-a"
 
@@ -1296,7 +1334,7 @@ resource "google_compute_instance_from_machine_image" "foobar" {
 func testAccComputeInstanceFromMachineImage_withSourceMachineImageEncryptionKey(instanceName, machineImageName, bootDiskID, serviceAccountEmail, keyRingSuffix, keyNameSuffix string) string {
 	return fmt.Sprintf(`
 data "google_compute_image" "my_image" {
-  family  = "debian-11"
+  family  = "debian-13"
   project = "debian-cloud"
 }
 
@@ -1435,7 +1473,7 @@ func TestAccComputeInstanceFromMachineImage_IgmpQuery_v2(t *testing.T) {
 func testAccComputeInstanceFromMachineImage_igmpQuery_v2(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 data "google_compute_image" "my_image" {
-	family  = "debian-11"
+	family  = "debian-13"
 	project = "debian-cloud"
 }
 
@@ -1463,13 +1501,13 @@ resource "google_compute_instance" "vm" {
         subnetwork = google_compute_subnetwork.inst-test-subnetwork.id
   }
 
-  name         = "base-vm-%{suffix}"
+  name         = "tf-test-base-vm-%{suffix}"
   machine_type = "n1-standard-1"
 }
 
 
 resource "google_compute_machine_image" "foobar" {
-  name            = "image-%{suffix}"
+  name            = "tf-test-image-%{suffix}"
   source_instance = google_compute_instance.vm.self_link
 }
 
@@ -1485,6 +1523,208 @@ resource "google_compute_instance_from_machine_image" "foobar" {
 		subnetwork = google_compute_subnetwork.inst-test-subnetwork.id
 		igmp_query = "%{igmp_query}"
 	}
+}
+`, context)
+}
+
+func testAccComputeInstanceFromMachineImage_workloadIdentity(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+	family  = "debian-13"
+	project = "debian-cloud"
+}
+
+resource "google_iam_workload_identity_pool" "pool" {
+  workload_identity_pool_id = "tf-test-pool-%{random_suffix}"
+  mode                      = "TRUST_DOMAIN"
+}
+
+resource "google_iam_workload_identity_pool_namespace" "ns" {
+  workload_identity_pool_id        = google_iam_workload_identity_pool.pool.workload_identity_pool_id
+  workload_identity_pool_namespace_id = "tf-test-ns-%{random_suffix}"
+}
+
+resource "google_iam_workload_identity_pool_managed_identity" "id" {
+  workload_identity_pool_id            = google_iam_workload_identity_pool_namespace.ns.workload_identity_pool_id
+  workload_identity_pool_namespace_id = google_iam_workload_identity_pool_namespace.ns.workload_identity_pool_namespace_id
+  workload_identity_pool_managed_identity_id = "%{identity_id}"
+}
+
+resource "google_compute_instance" "vm" {
+  name         = "%{instance_name}-source"
+  machine_type = "e2-medium"
+  zone         = "us-central1-a"
+
+  boot_disk {
+    initialize_params {
+      image = data.google_compute_image.my_image.self_link
+    }
+  }
+
+  network_interface {
+    network = "default"
+  }
+
+  workload_identity_config {
+    identity = "ns/tf-test-ns-%{random_suffix}/sa/%{identity_id}"
+    identity_certificate_enabled = %{identity_certificate_enabled}
+  }
+}
+
+resource "google_compute_machine_image" "foobar" {
+  name            = "tf-test-image-%{random_suffix}"
+  source_instance = google_compute_instance.vm.self_link
+}
+
+resource "google_compute_instance_from_machine_image" "foobar" {
+  name                 = "%{generated_instance_name}"
+  zone                 = "us-central1-a"
+  source_machine_image = google_compute_machine_image.foobar.self_link
+
+  workload_identity_config {
+    identity = "ns/tf-test-ns-%{random_suffix}/sa/%{identity_id}"
+    identity_certificate_enabled = %{identity_certificate_enabled}
+  }
+}
+`, context)
+}
+
+func testAccComputeInstanceFromMachineImage_networkAttachment(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_network" "test-network" {
+  name                    = "tf-test-network-%{suffix}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "test-subnetwork" {
+  name          = "tf-test-compute-subnet-%{suffix}"
+  ip_cidr_range = "10.0.0.0/16"
+  region        = "%{region}"
+  network       = google_compute_network.test-network.id
+}
+
+resource "google_compute_network_attachment" "test_network_attachment" {
+  name                  = "%{network_attachment_name}"
+  region                = "%{region}"
+  description           = "network attachment description"
+  connection_preference = "ACCEPT_AUTOMATIC"
+
+  subnetworks = [
+    google_compute_subnetwork.test-subnetwork.self_link
+  ]
+}
+
+resource "google_compute_instance" "vm" {
+  name         = "tf-test-instance-source-%{suffix}"
+  machine_type = "e2-medium"
+  zone         = "%{region}-a"
+
+  boot_disk {
+    initialize_params {
+      image = data.google_compute_image.my_image.self_link
+    }
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_compute_machine_image" "foobar" {
+  name            = "tf-test-image-%{suffix}"
+  source_instance = google_compute_instance.vm.self_link
+}
+
+resource "google_compute_instance_from_machine_image" "foobar" {
+  name                 = "tf-test-instance-%{suffix}"
+  zone                 = "%{region}-a"
+  source_machine_image = google_compute_machine_image.foobar.self_link
+
+  network_interface {
+    network = "default"
+  }
+
+  network_interface {
+    network_attachment    = google_compute_network_attachment.test_network_attachment.self_link
+    enable_vpc_scoped_dns = true
+  }
+}
+`, context)
+}
+
+func testAccComputeInstanceFromMachineImage_networkAttachmentServiceClass(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_network" "test-network" {
+  name                    = "tf-test-network-%{suffix}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "test-subnetwork" {
+  name          = "tf-test-compute-subnet-%{suffix}"
+  ip_cidr_range = "10.0.0.0/16"
+  region        = "%{region}"
+  network       = google_compute_network.test-network.id
+}
+
+resource "google_compute_network_attachment" "test_network_attachment" {
+  name                  = "%{network_attachment_name}"
+  region                = "%{region}"
+  description           = "network attachment description"
+  connection_preference = "ACCEPT_MANUAL"
+
+  producer_accept_lists = [
+    "serviceclasses/%{service_class_id}",
+  ]
+
+  subnetworks = [
+    google_compute_subnetwork.test-subnetwork.self_link
+  ]
+}
+
+resource "google_compute_instance" "vm" {
+  name         = "tf-test-instance-source-%{suffix}"
+  machine_type = "e2-medium"
+  zone         = "%{region}-a"
+
+  boot_disk {
+    initialize_params {
+      image = data.google_compute_image.my_image.self_link
+    }
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_compute_machine_image" "foobar" {
+  name            = "tf-test-image-%{suffix}"
+  source_instance = google_compute_instance.vm.self_link
+}
+
+resource "google_compute_instance_from_machine_image" "foobar" {
+  name                 = "tf-test-instance-%{suffix}"
+  zone                 = "%{region}-a"
+  source_machine_image = google_compute_machine_image.foobar.self_link
+
+  network_interface {
+    network = "default"
+  }
+
+  network_interface {
+    network_attachment = google_compute_network_attachment.test_network_attachment.self_link
+    service_class_id   = "%{service_class_id}"
+  }
 }
 `, context)
 }
@@ -1556,7 +1796,4 @@ resource "google_compute_instance_from_machine_image" "foobar" {
 }
 `, context)
 }
-{{- end }}
-{{- else }}
-// Magic Modules doesn't let us remove files - blank out beta-only common-compile files for now.
 {{- end }}

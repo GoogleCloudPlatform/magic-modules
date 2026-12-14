@@ -6,6 +6,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 )
 
 func TestAccDataSourceGoogleComputeMachineTypes_basic(t *testing.T) {
@@ -20,8 +21,13 @@ func TestAccDataSourceGoogleComputeMachineTypes_basic(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					// We can't guarantee machine type availability in a given project and zone, so we'll check set-ness rather than correctness
 					resource.TestMatchResourceAttr("data.google_compute_machine_types.test", "machine_types.0.name", regexp.MustCompile(`^[a-z0-9-]+$`)),
+					resource.TestMatchResourceAttr("data.google_compute_machine_types.test", "machine_types.0.architecture", regexp.MustCompile(`^(X86_64|ARM64)$`)),
 					resource.TestMatchResourceAttr("data.google_compute_machine_types.test", "machine_types.0.guest_cpus", regexp.MustCompile(`^\d+$`)),
 					resource.TestMatchResourceAttr("data.google_compute_machine_types.test", "machine_types.0.memory_mb", regexp.MustCompile(`^\d+$`)),
+					resource.TestMatchTypeSetElemNestedAttrs("data.google_compute_machine_types.test", "machine_types.0.bundled_local_ssds.*", map[string]*regexp.Regexp{
+						"default_interface": regexp.MustCompile(`^NVME$`),
+						"partition_count":   regexp.MustCompile(`^[1-9][0-9]*$`),
+					}),
 					resource.TestMatchResourceAttr("data.google_compute_machine_types.test", "machine_types.0.maximum_persistent_disks", regexp.MustCompile(`^\d+$`)),
 					resource.TestMatchResourceAttr("data.google_compute_machine_types.test", "machine_types.0.maximum_persistent_disks_size_gb", regexp.MustCompile(`^\d+$`)),
 					resource.TestMatchResourceAttr("data.google_compute_machine_types.test", "machine_types.0.description", regexp.MustCompile(`.+`)),
@@ -37,7 +43,7 @@ const testAccComputeMachineTypes = `
 data "google_compute_zones" "available" {}
 
 data "google_compute_machine_types" "test" {
-	filter = "guest_cpus > 0"
+	filter = "architecture = \"X86_64\" AND bundledLocalSsds.defaultInterface = \"NVME\" AND bundledLocalSsds.partitionCount > 0"
 	zone   = data.google_compute_zones.available.names[0]
 }
 `

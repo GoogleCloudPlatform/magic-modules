@@ -111,12 +111,13 @@ func TestAccCloudbuildWorkerPool_basic(t *testing.T) {
 func testAccCloudbuildWorkerPool_basic(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_cloudbuild_worker_pool" "pool" {
-	name = "pool%{random_suffix}"
+	name = "tf-test-pool%{random_suffix}"
 	location = "europe-west1"
 	worker_config {
 		disk_size_gb = 100
 		machine_type = "e2-standard-8"
 		no_external_ip = true
+		ranked_machine_series = ["MACHINE_SERIES_E", "MACHINE_SERIES_N"]
 	}
 
 	// private_service_connect feature is not supported yet. b/394920388
@@ -131,13 +132,15 @@ resource "google_cloudbuild_worker_pool" "pool" {
 func testAccCloudbuildWorkerPool_updated(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_cloudbuild_worker_pool" "pool" {
-	name = "pool%{random_suffix}"
+	name = "tf-test-pool%{random_suffix}"
 	location = "europe-west1"
 	worker_config {
 		disk_size_gb = 101
 		machine_type = "c3-standard-4"
 		no_external_ip = false
 		enable_nested_virtualization = true
+		worker_release = "regular"
+		ranked_machine_series = ["MACHINE_SERIES_C", "MACHINE_SERIES_E"]
 	}
 
 	annotations = {
@@ -154,7 +157,7 @@ resource "random_uuid" "test" {
 }
 
 resource "google_cloudbuild_worker_pool" "pool" {
-  name = "pool%{random_suffix}"
+  name = "tf-test-pool%{random_suffix}"
   location = "europe-west1"
   worker_config {
   disk_size_gb = 101
@@ -173,7 +176,7 @@ resource "google_cloudbuild_worker_pool" "pool" {
 func testAccCloudbuildWorkerPool_noWorkerConfig(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_cloudbuild_worker_pool" "pool" {
-	name = "pool%{random_suffix}"
+	name = "tf-test-pool%{random_suffix}"
 	location = "europe-west1"
 }
 `, context)
@@ -213,7 +216,7 @@ data "google_compute_network" "network" {
 }
 
 resource "google_cloudbuild_worker_pool" "pool" {
-	name = "pool%{random_suffix}"
+	name = "tf-test-pool%{random_suffix}"
 	location = "europe-west1"
 	worker_config {
 		disk_size_gb = 101

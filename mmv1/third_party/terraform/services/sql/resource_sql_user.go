@@ -6,12 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-provider-google/google/registry"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 
-	"github.com/hashicorp/errwrap"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	sqladmin "google.golang.org/api/sqladmin/v1beta4"
@@ -26,6 +24,22 @@ func diffSuppressIamUserName(_, old, new string, d *schema.ResourceData) bool {
 		return true
 	}
 
+	// MySQL casts all hostnames to lowercase. For MySQL Cloud IAM Groups
+	// make sure comparison checks lowercase everything after the "@" symbol.
+	// Only MySQL has "%" populated for empty hostnames so we can use
+	// that to identify MySQL Cloud IAM Groups.
+	if strings.Contains(userType, "CLOUD_IAM_GROUP") && d.Get("host") == "%" {
+		splitName := strings.SplitN(new, "@", 2)
+		if len(splitName) == 2 {
+			groupUsername := splitName[0]
+			groupHostname := splitName[1]
+			groupName := groupUsername + "@" + strings.ToLower(groupHostname)
+			if old == groupName {
+				return true
+			}
+		}
+	}
+
 	return false
 }
 
@@ -38,8 +52,7 @@ func handleUserNotFoundError(err error, d *schema.ResourceData, resource string)
 		return nil
 	}
 
-	return errwrap.Wrapf(
-		fmt.Sprintf("Error when reading or editing %s: {{err}}", resource), err)
+	return fmt.Errorf("Error when reading or editing %s: %w", resource, err)
 }
 
 func ResourceSqlUser() *schema.Resource {
@@ -65,6 +78,30 @@ func ResourceSqlUser() *schema.Resource {
 
 		SchemaVersion: 1,
 		MigrateState:  resourceSqlUserMigrateState,
+
+		Identity: &schema.ResourceIdentity{
+			Version: 1,
+			SchemaFunc: func() map[string]*schema.Schema {
+				return map[string]*schema.Schema{
+					"project": {
+						Type:              schema.TypeString,
+						OptionalForImport: true,
+					},
+					"instance": {
+						Type:              schema.TypeString,
+						RequiredForImport: true,
+					},
+					"host": {
+						Type:              schema.TypeString,
+						OptionalForImport: true,
+					},
+					"name": {
+						Type:              schema.TypeString,
+						RequiredForImport: true,
+					},
+				}
+			},
+		},
 
 		Schema: map[string]*schema.Schema{
 			"host": {
@@ -215,6 +252,16 @@ func ResourceSqlUser() *schema.Resource {
 				ForceNew:    true,
 				Description: `The email address for MySQL IAM database users.`,
 			},
+			"dual_password_type": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `Dual password status for the user. Only populated as "DUAL_PASSWORD" when a dual password is active on MySQL 8.0+ instances.`,
+			},
+			"iam_status": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `Indicates if a group is active or inactive for IAM database authentication. Possible values: "IAM_STATUS_UNSPECIFIED", "INACTIVE", "ACTIVE".`,
+			},
 		},
 		UseJSONNumber: true,
 	}
@@ -273,8 +320,8 @@ func resourceSqlUserCreate(d *schema.ResourceData, meta interface{}) error {
 	var password string
 	if pw, ok := d.GetOk("password"); ok {
 		password = pw.(string)
-	} else if pwWo, _ := d.GetRawConfigAt(cty.GetAttrPath("password_wo")); !pwWo.IsNull() {
-		password = pwWo.AsString()
+	} else {
+		password = tpgresource.GetRawConfigAttributeAsString(d, "password_wo")
 	}
 	var databaseRoles []string
 	if roles, ok := d.GetOk("database_roles"); ok {
@@ -347,7 +394,84 @@ func resourceSqlUserCreate(d *schema.ResourceData, meta interface{}) error {
 			"into %s: %s", name, instance, err)
 	}
 
+	if err := tpgresource.SetResourceIdentityAttributes(d, map[string]interface{}{
+		"project":  project,
+		"instance": instance,
+		"host":     user.Host,
+		"name":     name,
+	}); err != nil {
+		return err
+	}
 	return resourceSqlUserRead(d, meta)
+}
+
+func flattenSqlUser(user *sqladmin.User, d *schema.ResourceData, project string) error {
+	if err := d.Set("host", user.Host); err != nil {
+		return fmt.Errorf("Error setting host: %s", err)
+	}
+	if err := d.Set("instance", user.Instance); err != nil {
+		return fmt.Errorf("Error setting instance: %s", err)
+	}
+	if err := d.Set("name", user.Name); err != nil {
+		return fmt.Errorf("Error setting name: %s", err)
+	}
+	if err := d.Set("type", user.Type); err != nil {
+		return fmt.Errorf("Error setting type: %s", err)
+	}
+	if err := d.Set("iam_email", user.IamEmail); err != nil {
+		return fmt.Errorf("Error setting iam_email: %s", err)
+	}
+	if err := d.Set("dual_password_type", user.DualPasswordType); err != nil {
+		return fmt.Errorf("Error setting dual_password_type: %s", err)
+	}
+	if err := d.Set("iam_status", user.IamStatus); err != nil {
+		return fmt.Errorf("Error setting iam_status: %s", err)
+	}
+	if err := d.Set("project", project); err != nil {
+		return fmt.Errorf("Error setting project: %s", err)
+	}
+	if err := d.Set("sql_server_user_details", flattenSqlServerUserDetails(user.SqlserverUserDetails)); err != nil {
+		return fmt.Errorf("Error setting sql server user details: %s", err)
+	}
+	if user.PasswordPolicy != nil {
+		passwordPolicy := flattenPasswordPolicy(user.PasswordPolicy)
+		if len(passwordPolicy.([]map[string]interface{})[0]) != 0 {
+			if err := d.Set("password_policy", passwordPolicy); err != nil {
+				return fmt.Errorf("Error setting password_policy: %s", err)
+			}
+		}
+	}
+
+	d.SetId(fmt.Sprintf("%s/%s/%s", user.Name, user.Host, user.Instance))
+
+	return nil
+}
+
+// findSqlUser matches a configured SQL user against the list returned by the Cloud SQL Admin API.
+func findSqlUser(databaseVersion, name, host string, users []*sqladmin.User) *sqladmin.User {
+	for _, currentUser := range users {
+		var username string
+		if !(strings.Contains(databaseVersion, "POSTGRES") || strings.Contains(databaseVersion, "SQLSERVER") || currentUser.Type == "CLOUD_IAM_GROUP" || currentUser.Type == "ENTRAID_USER") {
+			username = strings.Split(name, "@")[0]
+		} else if strings.Contains(databaseVersion, "MYSQL") && currentUser.Type == "CLOUD_IAM_GROUP" {
+			splitName := strings.SplitN(name, "@", 2)
+			if len(splitName) == 2 {
+				groupUsername := splitName[0]
+				groupHostname := splitName[1]
+				username = groupUsername + "@" + strings.ToLower(groupHostname)
+			}
+		} else {
+			username = name
+		}
+		if currentUser.Name == username {
+			// Host can only be empty for Postgres and SQL Server instances,
+			// so don't compare the host if the configured host is empty.
+			if host == "" || currentUser.Host == host {
+				return currentUser
+			}
+		}
+	}
+	return nil
 }
 
 func resourceSqlUserRead(d *schema.ResourceData, meta interface{}) error {
@@ -367,8 +491,17 @@ func resourceSqlUserRead(d *schema.ResourceData, meta interface{}) error {
 	host := d.Get("host").(string)
 	databaseInstance, err := NewClient(config, userAgent).Instances.Get(project, instance).Do()
 	if err != nil {
+		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("SQL User %q in instance %q", name, instance))
+	}
+	if err := tpgresource.SetResourceIdentityAttributes(d, map[string]interface{}{
+		"project":  project,
+		"instance": instance,
+		"host":     host,
+		"name":     name,
+	}); err != nil {
 		return err
 	}
+
 	if databaseInstance.Settings.ActivationPolicy != "ALWAYS" {
 		return nil
 	}
@@ -387,23 +520,7 @@ func resourceSqlUserRead(d *schema.ResourceData, meta interface{}) error {
 		return handleUserNotFoundError(err, d, fmt.Sprintf("SQL User %q in instance %q", name, instance))
 	}
 
-	var user *sqladmin.User
-	for _, currentUser := range users.Items {
-		var username string
-		if !(strings.Contains(databaseInstance.DatabaseVersion, "POSTGRES") || currentUser.Type == "CLOUD_IAM_GROUP") {
-			username = strings.Split(name, "@")[0]
-		} else {
-			username = name
-		}
-		if currentUser.Name == username {
-			// Host can only be empty for postgres instances,
-			// so don't compare the host if the API host is empty.
-			if host == "" || currentUser.Host == host {
-				user = currentUser
-				break
-			}
-		}
-	}
+	user := findSqlUser(databaseInstance.DatabaseVersion, name, host, users.Items)
 
 	if user == nil {
 		log.Printf("[WARN] Removing SQL User %q because it's gone", d.Get("name").(string))
@@ -412,37 +529,18 @@ func resourceSqlUserRead(d *schema.ResourceData, meta interface{}) error {
 		return nil
 	}
 
-	if err := d.Set("host", user.Host); err != nil {
-		return fmt.Errorf("Error setting host: %s", err)
-	}
-	if err := d.Set("instance", user.Instance); err != nil {
-		return fmt.Errorf("Error setting instance: %s", err)
-	}
-	if err := d.Set("name", user.Name); err != nil {
-		return fmt.Errorf("Error setting name: %s", err)
-	}
-	if err := d.Set("type", user.Type); err != nil {
-		return fmt.Errorf("Error setting type: %s", err)
-	}
-	if err := d.Set("iam_email", user.IamEmail); err != nil {
-		return fmt.Errorf("Error setting iam_email: %s", err)
-	}
-	if err := d.Set("project", project); err != nil {
-		return fmt.Errorf("Error setting project: %s", err)
-	}
-	if err := d.Set("sql_server_user_details", flattenSqlServerUserDetails(user.SqlserverUserDetails)); err != nil {
-		return fmt.Errorf("Error setting sql server user details: %s", err)
-	}
-	if user.PasswordPolicy != nil {
-		passwordPolicy := flattenPasswordPolicy(user.PasswordPolicy)
-		if len(passwordPolicy.([]map[string]interface{})[0]) != 0 {
-			if err := d.Set("password_policy", passwordPolicy); err != nil {
-				return fmt.Errorf("Error setting password_policy: %s", err)
-			}
-		}
+	if err := flattenSqlUser(user, d, project); err != nil {
+		return err
 	}
 
-	d.SetId(fmt.Sprintf("%s/%s/%s", user.Name, user.Host, user.Instance))
+	if err := tpgresource.SetResourceIdentityAttributes(d, map[string]interface{}{
+		"project":  project,
+		"instance": user.Instance,
+		"host":     user.Host,
+		"name":     user.Name,
+	}); err != nil {
+		return err
+	}
 
 	if err := tpgresource.DeletionPolicyReadDefault(d, config, "DELETE"); err != nil {
 		return err
@@ -522,8 +620,8 @@ func resourceSqlUserUpdate(d *schema.ResourceData, meta interface{}) error {
 		var password string
 		if pw, ok := d.GetOk("password"); ok {
 			password = pw.(string)
-		} else if pwWo, _ := d.GetRawConfigAt(cty.GetAttrPath("password_wo")); !pwWo.IsNull() {
-			password = pwWo.AsString()
+		} else {
+			password = tpgresource.GetRawConfigAttributeAsString(d, "password_wo")
 		}
 		var databaseRoles []string
 		if roles, ok := d.GetOk("database_roles"); ok {
@@ -570,6 +668,14 @@ func resourceSqlUserUpdate(d *schema.ResourceData, meta interface{}) error {
 				"in %s: %s", name, instance, err)
 		}
 
+		if err := tpgresource.SetResourceIdentityAttributes(d, map[string]interface{}{
+			"project":  project,
+			"instance": instance,
+			"host":     host,
+			"name":     name,
+		}); err != nil {
+			return err
+		}
 		return resourceSqlUserRead(d, meta)
 	}
 
@@ -629,8 +735,59 @@ func resourceSqlUserDelete(d *schema.ResourceData, meta interface{}) error {
 }
 
 func resourceSqlUserImporter(d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
-	parts := strings.Split(d.Id(), "/")
+	if d.Id() == "" {
+		// Import via identity block - identity attributes are already set
+		identity, err := d.Identity()
+		if err != nil {
+			return nil, fmt.Errorf("error getting identity: %s", err)
+		}
 
+		var projectStr string
+		if v, ok := identity.GetOk("project"); ok {
+			projectStr = v.(string)
+		}
+		if projectStr == "" {
+			projectStr = meta.(*transport_tpg.Config).Project
+		}
+		if err := d.Set("project", projectStr); err != nil {
+			return nil, fmt.Errorf("Error setting project: %s", err)
+		}
+
+		var instanceStr string
+		if v, ok := identity.GetOk("instance"); ok {
+			instanceStr = v.(string)
+		}
+		if err := d.Set("instance", instanceStr); err != nil {
+			return nil, fmt.Errorf("Error setting instance: %s", err)
+		}
+
+		var hostStr string
+		if v, ok := identity.GetOk("host"); ok {
+			hostStr = v.(string)
+		}
+		if hostStr != "" {
+			if err := d.Set("host", hostStr); err != nil {
+				return nil, fmt.Errorf("Error setting host: %s", err)
+			}
+		}
+
+		var nameStr string
+		if v, ok := identity.GetOk("name"); ok {
+			nameStr = v.(string)
+		}
+		if err := d.Set("name", nameStr); err != nil {
+			return nil, fmt.Errorf("Error setting name: %s", err)
+		}
+
+		if hostStr != "" {
+			d.SetId(fmt.Sprintf("%s/%s/%s/%s", projectStr, instanceStr, hostStr, nameStr))
+		} else {
+			d.SetId(fmt.Sprintf("%s/%s/%s", projectStr, instanceStr, nameStr))
+		}
+		return []*schema.ResourceData{d}, nil
+	}
+
+	parts := strings.Split(d.Id(), "/")
 	if len(parts) == 3 {
 		if err := d.Set("project", parts[0]); err != nil {
 			return nil, fmt.Errorf("Error setting project: %s", err)
@@ -667,6 +824,7 @@ func resourceSqlUserImporter(d *schema.ResourceData, meta interface{}) ([]*schem
 		if err := d.Set("name", parts[4]); err != nil {
 			return nil, fmt.Errorf("Error setting name: %s", err)
 		}
+
 	} else {
 		return nil, fmt.Errorf("Invalid specifier. Expecting {project}/{instance}/{name} for postgres instance and {project}/{instance}/{host}/{name} for MySQL instance")
 	}

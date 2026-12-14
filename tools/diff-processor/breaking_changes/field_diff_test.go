@@ -95,6 +95,108 @@ var FieldBecomingRequiredTestCases = []fieldTestCase{
 	},
 }
 
+func TestFieldBecomingForceNew(t *testing.T) {
+	for _, tc := range FieldBecomingForceNewTestCases {
+		tc.check(FieldBecomingForceNew, t)
+	}
+}
+
+var FieldBecomingForceNewTestCases = []fieldTestCase{
+	{
+		name: "control - remains updatable",
+		oldField: &schema.Schema{
+			Optional: true,
+			ForceNew: false,
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			ForceNew: false,
+		},
+		expectedViolation: false,
+	},
+	{
+		name: "remains ForceNew",
+		oldField: &schema.Schema{
+			Optional: true,
+			ForceNew: true,
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			ForceNew: true,
+		},
+		expectedViolation: false,
+	},
+	{
+		name: "ForceNew to updatable is backwards-compatible",
+		oldField: &schema.Schema{
+			Optional: true,
+			ForceNew: true,
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			ForceNew: false,
+		},
+		expectedViolation: false,
+	},
+	{
+		name: "updatable Optional to ForceNew is breaking",
+		oldField: &schema.Schema{
+			Optional: true,
+			ForceNew: false,
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			ForceNew: true,
+		},
+		expectedViolation: true,
+		messageRegex:      "Field `field` became ForceNew on `resource`",
+	},
+	{
+		name: "updatable Required to ForceNew is breaking",
+		oldField: &schema.Schema{
+			Required: true,
+			ForceNew: false,
+		},
+		newField: &schema.Schema{
+			Required: true,
+			ForceNew: true,
+		},
+		expectedViolation: true,
+		messageRegex:      "Field `field` became ForceNew on `resource`",
+	},
+	{
+		name: "Computed-only output field becoming Optional and ForceNew is not breaking",
+		oldField: &schema.Schema{
+			Computed: true,
+			ForceNew: false,
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			Computed: true,
+			ForceNew: true,
+		},
+		expectedViolation: false,
+	},
+	{
+		name:     "new field added as ForceNew",
+		oldField: nil,
+		newField: &schema.Schema{
+			Optional: true,
+			ForceNew: true,
+		},
+		expectedViolation: false,
+	},
+	{
+		name: "field removed",
+		oldField: &schema.Schema{
+			Optional: true,
+			ForceNew: false,
+		},
+		newField:          nil,
+		expectedViolation: false,
+	},
+}
+
 func TestFieldNewRequired(t *testing.T) {
 	for _, tc := range FieldNewRequiredTestCases {
 		tc.check(FieldNewRequired, t)
@@ -423,6 +525,103 @@ var FieldDefaultModificationTestCases = []fieldTestCase{
 		expectedViolation: true,
 		messageRegex:      " default value changed from `\"\"` to `<nil>` on",
 	},
+	{
+		name: "default removed and relaxed to optional + computed (default_from_api)",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  "foo",
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			Computed: true,
+		},
+		expectedViolation: false,
+	},
+	{
+		name: "falsey default removed and relaxed to optional + computed (default_from_api)",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  false,
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			Computed: true,
+		},
+		expectedViolation: false,
+	},
+	{
+		name: "empty string default removed and relaxed to optional + computed (default_from_api)",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  "",
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			Computed: true,
+		},
+		expectedViolation: false,
+	},
+	{
+		name: "default removed without computed (optional only)",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  "foo",
+		},
+		newField: &schema.Schema{
+			Optional: true,
+		},
+		expectedViolation: true,
+		messageRegex:      "default value changed from `foo` to `<nil>` on",
+	},
+	{
+		name: "default removed to computed only (output)",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  "foo",
+		},
+		newField: &schema.Schema{
+			Computed: true,
+		},
+		expectedViolation: true,
+	},
+	{
+		name: "default removed to required",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  "foo",
+		},
+		newField: &schema.Schema{
+			Required: true,
+		},
+		expectedViolation: true,
+	},
+	{
+		name: "default replaced with DefaultFunc on optional + computed",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  "foo",
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			Computed: true,
+			DefaultFunc: func() (interface{}, error) {
+				return "bar", nil
+			},
+		},
+		expectedViolation: true,
+	},
+	{
+		name: "optional + computed to optional with default",
+		oldField: &schema.Schema{
+			Optional: true,
+			Computed: true,
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			Default:  "foo",
+		},
+		expectedViolation: true,
+	},
 }
 
 func TestFieldBecomingComputedOnly(t *testing.T) {
@@ -510,6 +709,39 @@ var FieldBecomingComputedOnlyTestCases = []fieldTestCase{
 		},
 		newField:          nil,
 		expectedViolation: false,
+	},
+	{
+		name: "transition required -> computed under old computed-only ancestor",
+		oldField: &schema.Schema{
+			Required: true,
+		},
+		newField: &schema.Schema{
+			Computed: true,
+		},
+		resourceDiff:      fieldUnderOldComputedOnlyAncestorSchemaDiff,
+		expectedViolation: false,
+	},
+	{
+		name: "transition optional -> computed under old computed-only ancestor",
+		oldField: &schema.Schema{
+			Optional: true,
+		},
+		newField: &schema.Schema{
+			Computed: true,
+		},
+		resourceDiff:      fieldUnderOldComputedOnlyAncestorSchemaDiff,
+		expectedViolation: false,
+	},
+	{
+		name: "transition required -> computed without old computed-only ancestor",
+		oldField: &schema.Schema{
+			Required: true,
+		},
+		newField: &schema.Schema{
+			Computed: true,
+		},
+		resourceDiff:      existingResourceSchemaDiff,
+		expectedViolation: true,
 	},
 }
 

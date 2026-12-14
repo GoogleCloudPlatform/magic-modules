@@ -1,0 +1,182 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Report
+description: A Cloud Observability report configuration.
+references:
+  api: https://cloud.google.com/stackdriver/docs/reference/observability/api/rest
+base_url: projects/{{project}}/locations/{{location}}/reports
+self_link: projects/{{project}}/locations/{{location}}/reports/{{report_id}}
+create_url: projects/{{project}}/locations/{{location}}/reports?reportId={{report_id}}
+update_mask: true
+update_verb: PATCH
+id_format: projects/{{project}}/locations/{{location}}/reports/{{report_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/reports/{{report_id}}
+  - '{{project}}/{{location}}/{{report_id}}'
+  - '{{location}}/{{report_id}}'
+sweeper:
+  url_substitutions:
+    - location: global
+    - location: us-central1
+  ensure_value:
+    field: schedulingJob
+    value: ""
+async:
+  operation:
+    base_url: '{{op_id}}'
+  actions:
+    - create
+    - update
+    - delete
+  result:
+    resource_inside_response: true
+autogen_async: true
+custom_code:
+  pre_delete: templates/terraform/pre_delete/observability_report.go.tmpl
+samples:
+  - name: observability_report_basic
+    primary_resource_id: primary
+    resource_id_vars:
+      report_id: my-report
+      dashboard_name: my-dashboard
+      dashboard_updated_name: my-dashboard-updated
+      job_name: my-report-job
+      job_updated_name: my-report-job-updated
+    steps:
+      - name: observability_report_basic
+      - name: observability_report_full
+      - name: observability_report_update
+      - name: observability_report_unset_rendering_options_fields
+      - name: observability_report_unset
+  - name: observability_report_full
+    primary_resource_id: primary
+    resource_id_vars:
+      report_id: my-report
+      dashboard_name: my-dashboard
+      job_name: my-report-job
+    steps:
+      - name: observability_report_full
+parameters:
+  - name: location
+    type: String
+    description: |-
+      The location of the report. For example, `global` or a regional location such as `us-central1`.
+    immutable: true
+    url_param_only: true
+    required: true
+  - name: reportId
+    type: String
+    description: |-
+      A client-assigned identifier for the report.
+      The maximum length is 63 characters. Valid characters are `a-zA-Z0-9-._~%!$&'()*+,;=@`.
+    immutable: true
+    url_param_only: true
+    required: true
+properties:
+  - name: name
+    type: String
+    description: |-
+      The resource name of the report.
+      Format: `projects/{project}/locations/{location}/reports/{report}`.
+    output: true
+  - name: displayName
+    type: String
+    description: |-
+      The human readable name of the report. The maximum length is 63 characters.
+  - name: description
+    type: String
+    description: |-
+      A description of the report. Useful for documenting how the report is intended to be used.
+  - name: createTime
+    type: String
+    description: The timestamp when the report was created.
+    output: true
+  - name: updateTime
+    type: String
+    description: The timestamp when the report was last updated.
+    output: true
+  - name: latestRunTime
+    type: String
+    description: The timestamp when the report was last successfully run.
+    output: true
+  - name: reportType
+    type: String
+    description: |-
+      The type of the report.
+      Possible values are:
+      * `PNG` - Render the report to a PNG image.
+      * `PDF` - Render the report to a PDF document.
+      * `HTML` - Render the report as an HTML document.
+  - name: renderingOptions
+    type: NestedObject
+    description: Rendering options for the report.
+    allow_empty_object: true
+    send_empty_value: true
+    properties:
+      - name: legendsIncluded
+        type: Boolean
+        description: Whether legends are included on widgets.
+        send_empty_value: true
+      - name: collapsibleGroupsExpanded
+        type: Boolean
+        description: Whether widgets within a collapsible group are expanded by default.
+        send_empty_value: true
+  - name: schedulingJob
+    type: String
+    description: |-
+      The associated Cloud Scheduler job, if this is a scheduled report.
+      Format: `projects/{project}/locations/{location}/jobs/{job}`.
+  - name: etag
+    type: Fingerprint
+    description: |-
+      This checksum is computed by the server based on the value of other fields,
+      and may be sent on update and delete requests to ensure the client has an
+      up-to-date value before proceeding.
+    output: true
+  - name: dashboard
+    type: String
+    description: |-
+      The dashboard to render in the report. Note that dashboards are snapshotted
+      on report creation, so changes to the dashboard after report creation will
+      not be reflected in the report.
+      Format: `projects/{project}/dashboards/{dashboard}`.
+    required: true
+  - name: timeWindow
+    type: String
+    description: |-
+      The time window of the report data, ending at the time the report is
+      generated. If not specified, defaults to the last 7 days.
+      A duration in seconds with up to nine fractional digits, ending with `s`.
+      Example: `86400s`.
+    diff_suppress_func: tpgresource.DurationDiffSuppress
+  - name: recipientEmails
+    type: Array
+    description: The list of email addresses to receive the report.
+    item_type:
+      type: String
+  - name: creatorUsername
+    type: String
+    description: |-
+      The username of the user who created the report. This may be an email or a
+      formatted subject and identity pool identifier. This value may be empty if
+      the creating user was deleted, or if the username is otherwise unavailable.
+    output: true
+  - name: updaterUsername
+    type: String
+    description: |-
+      The username of the user who updated the report. This may be an email or a
+      formatted subject and identity pool identifier. This value may be empty if
+      the updating user was deleted, or if the username is otherwise unavailable.
+    output: true

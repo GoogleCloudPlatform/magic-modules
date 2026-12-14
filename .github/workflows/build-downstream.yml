@@ -1,5 +1,6 @@
 name: build
-permissions: read-all
+
+permissions: {}
 
 on:
   workflow_call:
@@ -11,79 +12,50 @@ on:
 
 jobs:
   generate-repository:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
     env:
-      BASE_BRANCH: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_ref || github.event.pull_request.base.ref || github.ref_name }}
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUNNER_IMAGE: ubuntu-24.04
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.2
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Go
+        id: setup-go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
-          go-version: '^1.26'
-          cache-dependency-path: |
-            mmv1/go.mod
-            tpgtools/go.mod
+          go-version: '1.26.10'
+          cache: false
 
-      - name: Build ${{ inputs.repo  }}
-        run: |
-          set -e
-          set -x
-          # Set GOPATH to a directory the runner user has access to
-          export GOPATH=~/go
-
-          # Clean up branch name if it starts with refs/heads/
-          if [[ $BASE_BRANCH == refs/heads/* ]]; then
-            BASE_BRANCH=${BASE_BRANCH#refs/heads/}
-          fi
-
-          function clone_repo() {
-            export OUTPUT_PATH=$GOPATH/src/github.com/$UPSTREAM_OWNER/$GH_REPO
-            GITHUB_PATH=https://x-access-token:$GITHUB_TOKEN@github.com/$UPSTREAM_OWNER/$GH_REPO
-            mkdir -p "$(dirname $OUTPUT_PATH)"
-            git clone --depth 1 $GITHUB_PATH $OUTPUT_PATH --branch $BASE_BRANCH
-          }
-
-          GH_REPO="${INPUTS_REPO}"
-          if [ "$GH_REPO" == "docs-examples" ] && [ "$BASE_BRANCH" == "main" ]; then
-              BASE_BRANCH="master"
-          fi
-
-          GITHUB_PATH=https://x-access-token:$GITHUB_TOKEN@github.com/$UPSTREAM_OWNER/$GH_REPO
-
-          if [[ "$GH_REPO" == terraform-provider-google* ]]; then
-            UPSTREAM_OWNER=hashicorp
-            clone_repo
-          if [ "$GH_REPO" == "terraform-provider-google" ]; then
-              export VERSION=ga
-            else
-              export VERSION=beta
-            fi
-            make provider
-          elif [ "$GH_REPO" == "terraform-google-conversion" ]; then
-            UPSTREAM_OWNER=GoogleCloudPlatform
-            clone_repo
-            make clean-tgc
-            make tgc
-          elif [ "$GH_REPO" == "docs-examples" ]; then
-            UPSTREAM_OWNER=terraform-google-modules
-            clone_repo
-            make tf-oics
-          else
-            echo "case not supported"
-            exit 1
-          fi
-
-          (current_dir=$(pwd) && cd $OUTPUT_PATH && zip -r -q "$current_dir/output.zip" . -x "*.git/*")
-        env:
-          INPUTS_REPO: ${{ inputs.repo  }}
-
-      - name: Upload built artifacts
-        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+      - name: Restore Go module cache
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        if: github.event_name != 'push'
         with:
-          name: artifact-${{ inputs.repo  }}
-          path: output.zip
+          path: ~/go/pkg/mod
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-mmv1--mod-${{ hashFiles('mmv1/go.sum') }}
+          restore-keys: |
+            ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-mmv1--mod-
+
+      - name: Cache Go module cache on push
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        if: github.event_name == 'push'
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-mmv1--mod-${{ hashFiles('mmv1/go.sum') }}
+
+      - name: Set up Terraform
+        if: startsWith(inputs.repo, 'terraform-provider-google')
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: '1.14.3'
+          terraform_wrapper: false
+
+      - name: Generate ${{ inputs.repo }}
+        uses: ./.github/actions/generate-downstream
+        with:
+          repo: '${{ inputs.repo }}'

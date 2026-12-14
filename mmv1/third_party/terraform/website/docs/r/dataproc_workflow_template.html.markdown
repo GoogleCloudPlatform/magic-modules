@@ -136,6 +136,51 @@ resource "google_dataproc_workflow_template" "example" {
 }
 ```
 
+## Example Usage - Dataproc Workflow Template Instance Flexibility Policy
+
+```hcl
+resource "google_dataproc_workflow_template" "template" {
+  name     = "template-flexible-vms"
+  location = "us-central1"
+  placement {
+    managed_cluster {
+      cluster_name = "my-flexible-cluster"
+      config {
+        software_config {
+          image_version = "2.0.35-debian10"
+        }
+        master_config {
+          num_instances = 1
+          machine_type  = "e2-standard-2"
+        }
+        worker_config {
+          num_instances = 2
+          instance_flexibility_policy {
+            instance_selection_list {
+              machine_types = ["e2-standard-2"]
+              rank          = 1
+            }
+          }
+        }
+        secondary_worker_config {
+          num_instances = 2
+          instance_flexibility_policy {
+            instance_selection_list {
+              machine_types = ["n1-standard-2"]
+              rank          = 1
+            }
+            provisioning_model_mix {
+              standard_capacity_base               = 1
+              standard_capacity_percent_above_base = 50
+            }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
 ## Argument Reference
 
 The following arguments are supported:
@@ -148,7 +193,8 @@ The following arguments are supported:
   (Required) The resource name of the workflow template, as described in https://docs.cloud.google.com/apis/design/resource_names. * For `projects.regions.workflowTemplates`, the resource name of the template has the following format: `projects/{project_id}/regions/{region}/workflowTemplates/{template_id}` * For `projects.locations.workflowTemplates`, the resource name of the template has the following format: `projects/{project_id}/locations/{location}/workflowTemplates/{template_id}`
 
 * `placement` -
-  (Required) WorkflowTemplate scheduling information.
+  (Required)
+  WorkflowTemplate scheduling information. Structure is [documented below](#nested_placement).
 
 * `jobs` -
   (Required) The Directed Acyclic Graph of Jobs to submit. Structure is [documented below](#nested_jobs)
@@ -179,6 +225,10 @@ When this this key is provided, the following workflow template job arguments, i
 - [PrestoJob](https://docs.cloud.google.com/dataproc/docs/reference/rest/v1/PrestoJob) scriptVariables and queryList.queries
 
 <a name="nested_jobs"></a>The `jobs` block supports:
+
+* `flink_job` -
+  (Optional)
+  Job is a Flink job. Structure is [documented below](#nested_flink_job).
 
 * `hadoop_job` -
   (Optional)
@@ -228,19 +278,23 @@ When this this key is provided, the following workflow template job arguments, i
   (Required)
   Required. The step id. The id must be unique among all jobs within the template. The step id is used as prefix for job id, as job `goog-dataproc-workflow-step-id` label, and in field from other steps. The id must contain only letters (a-z, A-Z), numbers (0-9), underscores (_), and hyphens (-). Cannot begin or end with underscore or hyphen. Must consist of between 3 and 50 characters.
 
+* `trino_job` -
+  (Optional)
+  Job is a Trino job. Structure is [documented below](#nested_trino_job).
 
-The `placement` block supports:
+
+<a name="nested_placement"></a>The `placement` block supports:
 
 * `cluster_selector` -
   (Optional)
-  A selector that chooses target cluster for jobs based on metadata. The selector is evaluated at the time each job is submitted.
+  A selector that chooses target cluster for jobs based on metadata. The selector is evaluated at the time each job is submitted. Structure is [documented below](#nested_cluster_selector).
 
 * `managed_cluster` -
   (Optional)
-  A cluster that is managed by the workflow.
+  A cluster that is managed by the workflow. Structure is [documented below](#nested_managed_cluster).
 
 
-The `config` block supports:
+<a name="nested_config"></a>The `config` block supports:
 
 * `autoscaling_config` -
   (Optional)
@@ -256,7 +310,7 @@ The `config` block supports:
 
 * `gce_cluster_config` -
   (Optional)
-  The shared Compute Engine config settings for all instances in a cluster.
+  The shared Compute Engine config settings for all instances in a cluster. Structure is [documented below](#nested_gce_cluster_config).
 
 * `gke_cluster_config` -
   (Optional)
@@ -272,7 +326,11 @@ The `config` block supports:
 
 * `master_config` -
   (Optional)
-  The Compute Engine config settings for additional worker instances in a cluster.
+  The Compute Engine config settings for additional worker instances in a cluster. Structure is [documented below](#nested_master_config).
+
+* `master_flexible_config` -
+  (Optional)
+  The Compute Engine flexible config settings for the master instance in a cluster. Structure is [documented below](#nested_master_flexible_config).
 
 * `metastore_config` -
   (Optional)
@@ -280,7 +338,11 @@ The `config` block supports:
 
 * `secondary_worker_config` -
   (Optional)
-  The Compute Engine config settings for additional worker instances in a cluster.
+  The Compute Engine config settings for additional worker instances in a cluster. Structure is [documented below](#nested_secondary_worker_config).
+
+* `secondary_worker_flexible_config` -
+  (Optional)
+  The Compute Engine flexible config settings for additional worker instances in a cluster. Structure is [documented below](#nested_secondary_worker_flexible_config).
 
 * `security_config` -
   (Optional)
@@ -300,7 +362,11 @@ The `config` block supports:
 
 * `worker_config` -
   (Optional)
-  The Compute Engine config settings for additional worker instances in a cluster.
+  The Compute Engine config settings for additional worker instances in a cluster. Structure is [documented below](#nested_worker_config).
+
+* `worker_flexible_config` -
+  (Optional)
+  The Compute Engine flexible config settings for worker instances in a cluster. Structure is [documented below](#nested_worker_flexible_config).
 
 - - -
 
@@ -325,6 +391,42 @@ The `config` block supports:
   Used to perform a consistent read-modify-write. This field should be left blank for a `CreateWorkflowTemplate` request. It is required for an `UpdateWorkflowTemplate` request, and must match the current server version. A typical update template flow would fetch the current template with a `GetWorkflowTemplate` request, which will return the current template with the `version` field filled in with the current server version. The user updates other fields in the template, then returns it as part of the `UpdateWorkflowTemplate` request.
 
 
+
+<a name="nested_flink_job"></a>The `flink_job` block supports:
+
+* `args` -
+  (Optional)
+  The arguments to pass to the driver. Do not include arguments, such as `--conf`, that can be set as job properties, since a collision may occur that causes an incorrect job submission.
+
+* `jar_file_uris` -
+  (Optional)
+  HCFS URIs of jar files to add to the CLASSPATHs of the Flink driver and tasks.
+
+* `logging_config` -
+  (Optional)
+  The runtime log config for job execution. Structure is [documented below](#nested_flink_job_logging_config).
+
+* `main_class` -
+  (Optional)
+  The name of the driver's main class. The jar file that contains the class must be in the default CLASSPATH or specified in `jar_file_uris`. One of `main_class` or `main_jar_file_uri` must be specified, and they are mutually exclusive.
+
+* `main_jar_file_uri` -
+  (Optional)
+  The HCFS URI of the jar file that contains the main class. One of `main_class` or `main_jar_file_uri` must be specified, and they are mutually exclusive.
+
+* `properties` -
+  (Optional)
+  A mapping of property names to values, used to configure Flink. Properties that conflict with values set by the Dataproc API might be overwritten. Can include properties set in `/etc/flink/conf/flink-defaults.conf` and classes in user code.
+
+* `savepoint_uri` -
+  (Optional)
+  HCFS URI of the savepoint, which contains the last saved progress for starting the current job.
+
+<a name="nested_flink_job_logging_config"></a>The `logging_config` block supports:
+
+* `driver_log_levels` -
+  (Optional)
+  The per-package log levels for the driver. This may include "root" package name to configure rootLogger. Examples: 'com.google = FATAL', 'root = INFO', 'org.apache = DEBUG'.
 
 The `hadoop_job` block supports:
 
@@ -642,6 +744,48 @@ The `query_list` block supports:
   (Required)
   Required. The queries to execute. You do not need to end a query expression with a semicolon. Multiple queries can be specified in one string by separating each with a semicolon. Here is an example of a Dataproc API snippet that uses a QueryList to specify a HiveJob: "hiveJob": { "queryList": { "queries": } }
 
+<a name="nested_trino_job"></a>The `trino_job` block supports:
+
+* `client_tags` -
+  (Optional)
+  Trino client tags to attach to this query.
+
+* `continue_on_failure` -
+  (Optional)
+  Whether to continue executing queries if a query fails. The default value is `false`. Setting to `true` can be useful when executing independent parallel queries.
+
+* `logging_config` -
+  (Optional)
+  The runtime log config for job execution. Structure is [documented below](#nested_trino_job_logging_config).
+
+* `output_format` -
+  (Optional)
+  The format in which query output will be displayed. See the Trino documentation for supported output formats.
+
+* `properties` -
+  (Optional)
+  A mapping of property names to values, used to set Trino session properties. Equivalent to using the `--session` flag in the Trino CLI.
+
+* `query_file_uri` -
+  (Optional)
+  The HCFS URI of the script that contains SQL queries.
+
+* `query_list` -
+  (Optional)
+  A list of queries. Structure is [documented below](#nested_trino_job_query_list).
+
+<a name="nested_trino_job_logging_config"></a>The `logging_config` block supports:
+
+* `driver_log_levels` -
+  (Optional)
+  The per-package log levels for the driver. This may include "root" package name to configure rootLogger. Examples: 'com.google = FATAL', 'root = INFO', 'org.apache = DEBUG'.
+
+<a name="nested_trino_job_query_list"></a>The `query_list` block supports:
+
+* `queries` -
+  (Required)
+  The queries to execute. You do not need to end a query expression with a semicolon. Multiple queries can be specified in one string by separating each with a semicolon.
+
 The `parameters` block supports:
 
 * `description` -
@@ -682,7 +826,7 @@ The `values` block supports:
   (Required)
   Required. List of allowed values for the parameter.
 
-The `cluster_selector` block supports:
+<a name="nested_cluster_selector"></a>The `cluster_selector` block supports:
 
 * `cluster_labels` -
   (Required)
@@ -692,7 +836,7 @@ The `cluster_selector` block supports:
   (Optional)
   The zone where workflow process executes. This parameter does not affect the selection of the cluster. If unspecified, the zone of the first cluster matching the selector is used.
 
-The `managed_cluster` block supports:
+<a name="nested_managed_cluster"></a>The `managed_cluster` block supports:
 
 * `cluster_name` -
   (Required)
@@ -700,21 +844,21 @@ The `managed_cluster` block supports:
 
 * `config` -
   (Required)
-  Required. The cluster configuration.
+  Required. The cluster configuration. Structure is [documented below](#nested_config).
 
 * `labels` -
   (Optional)
   The labels to associate with this cluster. Label keys must be between 1 and 63 characters long, and must conform to the following PCRE regular expression: {0,63} No more than 32 labels can be associated with a given cluster.
 
-The `master_config` block supports:
+<a name="nested_master_config"></a>The `master_config` block supports:
 
 * `accelerators` -
   (Optional)
-  The Compute Engine accelerator configuration for these instances.
+  The Compute Engine accelerator configuration for these instances. Structure is [documented below](#nested_accelerators).
 
 * `disk_config` -
   (Optional)
-  Disk option config settings.
+  Disk option config settings. Structure is [documented below](#nested_disk_config).
 
 * `image` -
   (Optional)
@@ -745,7 +889,147 @@ The `master_config` block supports:
 * `managed_group_config` -
   Output only. The config for Compute Engine Instance Group Manager that manages this group. This is only used for preemptible instance groups.
 
-The `accelerators` block supports:
+* `instance_flexibility_policy` -
+  (Optional)
+  Instance flexibility Policy allowing a mixture of VM shapes and provisioning models. Supported on `master_config`, `worker_config`, and `secondary_worker_config` (provisioning models are supported exclusively on `secondary_worker_config`). Structure is [documented below](#nested_instance_flexibility_policy).
+
+<a name="nested_secondary_worker_config"></a>The `secondary_worker_config` block supports:
+
+* `accelerators` -
+  (Optional)
+  The Compute Engine accelerator configuration for these instances. Structure is [documented below](#nested_accelerators).
+
+* `disk_config` -
+  (Optional)
+  Disk option config settings. Structure is [documented below](#nested_disk_config).
+
+* `image` -
+  (Optional)
+  The Compute Engine image resource used for cluster instances.
+
+* `machine_type` -
+  (Optional)
+  The Compute Engine machine type used for cluster instances.
+
+* `min_cpu_platform` -
+  (Optional)
+  The minimum CPU platform and architecture for the cluster.
+
+* `num_instances` -
+  (Optional)
+  The number of worker instances in the cluster.
+
+* `preemptibility` -
+  (Optional)
+  Specifies the preemptibility of the secondary worker group.
+
+* `instance_names` -
+  Output only. The list of instance names.
+
+* `is_preemptible` -
+  Output only. Specifies that this instance group contains preemptible instances.
+
+* `managed_group_config` -
+  Output only. The config for Compute Engine Instance Group Manager that manages this group.
+
+* `instance_flexibility_policy` -
+  (Optional)
+  Instance flexibility Policy allowing a mixture of VM shapes and provisioning models. Structure is [documented below](#nested_instance_flexibility_policy).
+
+<a name="nested_worker_config"></a>The `worker_config` block supports:
+
+* `accelerators` -
+  (Optional)
+  The Compute Engine accelerator configuration for these instances. Structure is [documented below](#nested_accelerators).
+
+* `disk_config` -
+  (Optional)
+  Disk option config settings. Structure is [documented below](#nested_disk_config).
+
+* `image` -
+  (Optional)
+  The Compute Engine image resource used for cluster instances.
+
+* `machine_type` -
+  (Optional)
+  The Compute Engine machine type used for cluster instances.
+
+* `min_cpu_platform` -
+  (Optional)
+  The minimum CPU platform and architecture for the cluster.
+
+* `num_instances` -
+  (Optional)
+  The number of worker instances in the cluster.
+
+* `instance_names` -
+  Output only. The list of instance names.
+
+* `is_preemptible` -
+  Output only. Specifies that this instance group contains preemptible instances.
+
+* `managed_group_config` -
+  Output only. The config for Compute Engine Instance Group Manager that manages this group.
+
+* `instance_flexibility_policy` -
+  (Optional)
+  Instance flexibility Policy allowing a mixture of VM shapes. Structure is [documented below](#nested_instance_flexibility_policy).
+
+<a name="nested_master_flexible_config"></a>The `master_flexible_config` block supports:
+
+* `boot_disk_size_gb` -
+  (Optional)
+  Size of the boot disk in GB for each instance in the instance group.
+
+* `core_count` -
+  (Optional)
+  The core count for each instance in the instance group.
+
+* `hardware_class` -
+  (Optional)
+  The hardware class of instances in the instance group. Possible values: `HARDWARE_CLASS_UNSPECIFIED`, `STANDARD`, `PERFORMANCE`.
+
+* `num_instances` -
+  (Optional)
+  Number of instances in the instance group.
+
+<a name="nested_secondary_worker_flexible_config"></a>The `secondary_worker_flexible_config` block supports:
+
+* `boot_disk_size_gb` -
+  (Optional)
+  Size of the boot disk in GB for each instance in the instance group.
+
+* `core_count` -
+  (Optional)
+  The core count for each instance in the instance group.
+
+* `hardware_class` -
+  (Optional)
+  The hardware class of instances in the instance group. Possible values: `HARDWARE_CLASS_UNSPECIFIED`, `STANDARD`, `PERFORMANCE`.
+
+* `num_instances` -
+  (Optional)
+  Number of instances in the instance group.
+
+<a name="nested_worker_flexible_config"></a>The `worker_flexible_config` block supports:
+
+* `boot_disk_size_gb` -
+  (Optional)
+  Size of the boot disk in GB for each instance in the instance group.
+
+* `core_count` -
+  (Optional)
+  The core count for each instance in the instance group.
+
+* `hardware_class` -
+  (Optional)
+  The hardware class of instances in the instance group. Possible values: `HARDWARE_CLASS_UNSPECIFIED`, `STANDARD`, `PERFORMANCE`.
+
+* `num_instances` -
+  (Optional)
+  Number of instances in the instance group.
+
+<a name="nested_accelerators"></a>The `accelerators` block supports:
 
 * `accelerator_count` -
   (Optional)
@@ -755,7 +1039,7 @@ The `accelerators` block supports:
   (Optional)
   Full URL, partial URI, or short name of the accelerator type resource to expose to this instance. See (https://docs.cloud.google.com/dataproc/docs/concepts/configuring-clusters/auto-zone#using_auto_zone_placement) feature, you must use the short name of the accelerator type resource, for example, `nvidia-tesla-k80`.
 
-The `disk_config` block supports:
+<a name="nested_disk_config"></a>The `disk_config` block supports:
 
 * `boot_disk_size_gb` -
   (Optional)
@@ -763,13 +1047,99 @@ The `disk_config` block supports:
 
 * `boot_disk_type` -
   (Optional)
-  Type of the boot disk (default is "pd-standard"). Valid values: "pd-ssd" (Persistent Disk Solid State Drive) or "pd-standard" (Persistent Disk Hard Disk Drive).
+  Type of the boot disk (default is "pd-standard"). Valid values: "pd-ssd" (Persistent Disk Solid State Drive), "pd-standard" (Persistent Disk Hard Disk Drive), or "hyperdisk-balanced".
 
 * `num_local_ssds` -
   (Optional)
-  Number of attached SSDs, from 0 to 4 (default is 0). If SSDs are not attached, the boot disk is used to store runtime logs and (https://hadoop.apache.org/docs/r1.2.1/hdfs_user_guide.html) data. If one or more SSDs are attached, this runtime bulk data is spread across them, and the boot disk contains only basic config and installed binaries.
+  Number of attached SSDs, from 0 to 8 (default is 0). If SSDs are not attached, the boot disk is used to store runtime logs and (https://hadoop.apache.org/docs/r1.2.1/hdfs_user_guide.html) data. If one or more SSDs are attached, this runtime bulk data is spread across them, and the boot disk contains only basic config and installed binaries.
 
-The `autoscaling_config` block supports:
+* `boot_disk_provisioned_iops` -
+  (Optional)
+  Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle. Values must be greater than or equal to 3000. Supported only if `boot_disk_type` is `hyperdisk-balanced`.
+
+* `boot_disk_provisioned_throughput` -
+  (Optional)
+  Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle. Values must be greater than or equal to 140. Supported only if `boot_disk_type` is `hyperdisk-balanced`.
+
+* `local_ssd_interface` -
+  (Optional)
+  Interface type of local SSDs (default is "scsi"). Valid values: "scsi" (Small Computer System Interface), "nvme" (Non-Volatile Memory Express).
+
+* `attached_disk_config` -
+  (Optional)
+  Optional. Attached disk configuration. Structure is [documented below](#nested_attached_disk_config).
+
+<a name="nested_attached_disk_config"></a>The `attached_disk_config` block supports:
+
+* `disk_size_gb` -
+  (Optional)
+  Size of the attached disk, specified in GB.
+
+* `disk_type` -
+  (Optional, Deprecated)
+  The disk type of the attached disk. Currently only supports Hyperdisks: `hyperdisk-balanced`, `hyperdisk-extreme`, `hyperdisk-ml`, `hyperdisk-throughput`. `disk_type` is deprecated and will be removed in a future major release. Use `type` instead.
+
+* `type` -
+  (Optional)
+  Attached disk type. Currently only supports Hyperdisks: `hyperdisk-balanced`, `hyperdisk-extreme`, `hyperdisk-ml`, `hyperdisk-throughput`.
+
+* `provisioned_iops` -
+  (Optional)
+  Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle.
+
+* `provisioned_throughput` -
+  (Optional)
+  Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle.
+
+<a name="nested_instance_flexibility_policy"></a>The `instance_flexibility_policy` block supports:
+
+* `instance_selection_list` -
+  (Optional)
+  List of instance selection options that the group will use when creating new VMs. Structure is [documented below](#nested_instance_selection_list).
+
+* `instance_selection_results` -
+  Output only. A list of instance selection results that were successfully allocated. Structure is [documented below](#nested_instance_selection_results).
+
+* `instance_machine_types` -
+  Output only. A map of instance names to their machine types.
+
+* `provisioning_model_mix` -
+  (Optional)
+  Strategy for provisioning model mix for secondary worker instances. Supported only for `secondary_worker_config`. Structure is [documented below](#nested_provisioning_model_mix).
+
+<a name="nested_instance_selection_list"></a>The `instance_selection_list` block supports:
+
+* `machine_types` -
+  (Optional)
+  Full machine-type names, e.g. `n1-standard-16`.
+
+* `rank` -
+  (Optional)
+  Preference of this instance selection. Lower number means higher preference. Dataproc will first try to create a VM based on the machine-type with priority rank and fallback to next rank based on availability. Machine types and instance selections with the same priority have the same preference.
+
+* `disk_config` -
+  (Optional)
+  Disk option for the instance group. Structure is [documented above](#nested_disk_config).
+
+<a name="nested_instance_selection_results"></a>The `instance_selection_results` block supports:
+
+* `machine_type` -
+  Output only. Full machine-type names, e.g. `n1-standard-16`.
+
+* `vm_count` -
+  Output only. Number of VM provisioned with the corresponding machine_type.
+
+<a name="nested_provisioning_model_mix"></a>The `provisioning_model_mix` block supports:
+
+* `standard_capacity_base` -
+  (Optional)
+  The base capacity that will always use Standard VMs to avoid risk of premature allocation.
+
+* `standard_capacity_percent_above_base` -
+  (Optional)
+  The percentage of target capacity that will use Standard VMs above standardCapacityBase.
+
+<a name="nested_autoscaling_config"></a>The `autoscaling_config` block supports:
 
 * `policy` -
   (Optional)
@@ -790,7 +1160,7 @@ The `endpoint_config` block supports:
 * `http_ports` -
   Output only. The map of port descriptions to URLs. Will only be populated if enable_http_port_access is true.
 
-The `gce_cluster_config` block supports:
+<a name="nested_gce_cluster_config"></a>The `gce_cluster_config` block supports:
 
 * `internal_ip_only` -
   (Optional)
@@ -799,6 +1169,10 @@ The `gce_cluster_config` block supports:
 * `metadata` -
   (Optional)
   The Compute Engine metadata entries to add to all instances (see [About VM metadata](https://docs.cloud.google.com/compute/docs/metadata/overview)).
+
+* `multi_zone_config` -
+  (Optional)
+  Multi-zone configuration for cluster instances. Structure is [documented below](#nested_multi_zone_config).
 
 * `network` -
   (Optional)
@@ -885,6 +1259,12 @@ cluster_config {
 * `enable_integrity_monitoring` -
   (Optional)
   Defines whether instances have [Integrity Monitoring](https://docs.cloud.google.com/compute/shielded-vm/docs/shielded-vm#integrity-monitoring) enabled.
+
+<a name="nested_multi_zone_config"></a>The `multi_zone_config` block supports:
+
+* `target_shape` -
+  (Optional)
+  Specifies the target shape of the cluster. Possible values: `TARGET_SHAPE_UNSPECIFIED`, `ANY`.
 
 The `gke_cluster_config` block supports:
 

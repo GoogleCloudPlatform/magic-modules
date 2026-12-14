@@ -244,6 +244,38 @@ func schemaGcfsConfig() *schema.Schema {
 	}
 }
 
+func schemaTaintConfig() *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeList,
+		Optional:    true,
+		MaxItems:    1,
+		Description: `Taint configuration for this node.`,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"architecture_taint_behavior": {
+					Type:         schema.TypeString,
+					Required:     true,
+					Description:  `Architecture taint behavior. Controls, how we apply taints based on the node architecture.`,
+					ValidateFunc: validation.StringInSlice([]string{"ARCHITECTURE_TAINT_BEHAVIOR_UNSPECIFIED", "NONE", "ARM"}, false),
+				},
+			},
+		},
+	}
+}
+
+func containerPerformanceMonitoringUnitDiffSuppress(_ string, old, new string, d *schema.ResourceData) bool {
+	// DiffSuppressFunc runs during planning, before IsNewResource is marked during apply.
+	// An empty ID identifies a resource that does not exist in state yet.
+	if d == nil || d.Id() == "" {
+		return false
+	}
+
+	// Existing resources may have recorded an empty value after the suppressor from
+	// https://github.com/GoogleCloudPlatform/magic-modules/pull/17887 omitted an
+	// explicitly configured STANDARD value during creation.
+	return (old == "" && new == "STANDARD") || (old == "STANDARD" && new == "")
+}
+
 func schemaNodeConfig() *schema.Schema {
 	return &schema.Schema{
 		Type:     schema.TypeList,
@@ -254,6 +286,7 @@ func schemaNodeConfig() *schema.Schema {
 		MaxItems: 1,
 		Elem: &schema.Resource{
 			Schema: map[string]*schema.Schema{
+				"taint_config":      schemaTaintConfig(),
 				"containerd_config": schemaContainerdConfig(),
 				"disk_size_gb": {
 					Type:         schema.TypeInt,
@@ -284,7 +317,6 @@ func schemaNodeConfig() *schema.Schema {
 					Type:     schema.TypeList,
 					Optional: true,
 					Computed: true,
-					ForceNew: true,
 					Description: `List of the type and count of accelerator cards attached to the instance.`,
 					Elem: &schema.Resource{
 						Schema: map[string]*schema.Schema{
@@ -306,14 +338,12 @@ func schemaNodeConfig() *schema.Schema {
 								MaxItems:     1,
 								Optional:     true,
 								Computed:     true,
-								ForceNew:     true,
 								Description:  `Configuration for auto installation of GPU driver.`,
 								Elem: &schema.Resource{
 									Schema: map[string]*schema.Schema{
 										"gpu_driver_version": {
 											Type:         schema.TypeString,
 											Required:     true,
-											ForceNew:     true,
 											Description:  `Mode for how the GPU driver is installed.`,
 											ValidateFunc: validation.StringInSlice([]string{"GPU_DRIVER_VERSION_UNSPECIFIED", "INSTALLATION_DISABLED", "DEFAULT", "LATEST"}, false),
 										},
@@ -330,20 +360,17 @@ func schemaNodeConfig() *schema.Schema {
 								Type:         schema.TypeList,
 								MaxItems:     1,
 								Optional:     true,
-								ForceNew:     true,
 								Description:  `Configuration for GPU sharing.`,
 								Elem: &schema.Resource{
 									Schema: map[string]*schema.Schema{
 										"gpu_sharing_strategy": {
 											Type:        schema.TypeString,
 											Required:    true,
-											ForceNew:    true,
 											Description: `The type of GPU sharing strategy to enable on the GPU node. Possible values are described in the API package (https://pkg.go.dev/google.golang.org/api/container/v1#GPUSharingConfig)`,
 										},
 										"max_shared_clients_per_gpu": {
 											Type:        schema.TypeInt,
 											Required:    true,
-											ForceNew:    true,
 											Description: `The maximum number of containers that can share a GPU.`,
 										},
 									},
@@ -359,6 +386,29 @@ func schemaNodeConfig() *schema.Schema {
 					Computed: true,
 					DiffSuppressFunc: tpgresource.CaseDiffSuppress,
 					Description: `The image type to use for this node. Note that for a given image type, the latest version of it will be used.`,
+				},
+
+				"node_image_config": {
+					Type:     schema.TypeList,
+					Optional: true,
+					Computed:    true,
+					Description: `The node image configuration to use for this node pool.`,
+					Elem: &schema.Resource{
+						Schema: map[string]*schema.Schema{
+							"image": {
+								Type:         schema.TypeString,
+								Optional:     true,
+								Computed:     true,
+								Description:  `The Operating System image for the node pool. This is a private feature, please contact your Google account team for allowlisting this feature.`,
+							},
+							"image_project": {
+								Type:         schema.TypeString,
+								Optional:     true,
+								Computed:     true,
+								Description:  `The GCP project storing the Operating System image for the node pool. This is a private feature, please contact your Google account team for allowlisting this feature.`,
+              },
+						},
+					},
 				},
 
 				"labels": {
@@ -432,6 +482,13 @@ func schemaNodeConfig() *schema.Schema {
                 ForceNew:     true,
                 ValidateFunc: validation.IntAtLeast(0),
                 Description:  `Number of local SSDs to be utilized for GKE Data Cache. Uses NVMe interfaces.`,
+              },
+              "ephemeral_capacity_gb": {
+                Type:         schema.TypeInt,
+                Optional:     true,
+                ForceNew:     true,
+                ValidateFunc: validation.IntAtLeast(0),
+                Description:  `Number of gigabytes of local SSD capacity to use for ephemeral storage in mixed local SSD mode. The remaining capacity is available for raw block storage.`,
               },
             },
           },
@@ -558,7 +615,7 @@ func schemaNodeConfig() *schema.Schema {
 								Required:     true,
 								ForceNew:     true,
 								Description:  `Corresponds to the type of reservation consumption.`,
-								ValidateFunc: validation.StringInSlice([]string{"UNSPECIFIED", "NO_RESERVATION", "ANY_RESERVATION", "SPECIFIC_RESERVATION"}, false),
+								ValidateFunc: validation.StringInSlice([]string{"UNSPECIFIED", "NO_RESERVATION", "ANY_RESERVATION", "SPECIFIC_RESERVATION", "ANY_RESERVATION_THEN_FAIL"}, false),
 							},
 							"key": {
 								Type:        schema.TypeString,
@@ -731,7 +788,7 @@ func schemaNodeConfig() *schema.Schema {
 							Required:     true,
 {{- end }}
 							Description:  `Type of the sandbox to use for the node (e.g. 'GVISOR').`,
-							ValidateFunc: validation.StringInSlice([]string{"GVISOR"}, false),
+							ValidateFunc: validation.StringInSlice([]string{"GVISOR", "MICROVM"}, false),
 						},
 					},
 				},
@@ -833,6 +890,17 @@ func schemaNodeConfig() *schema.Schema {
 								Optional:    true,
 								Description: `Defines the maximum number of container log files that can be present for a container.`,
 							},
+							"container_log_max_workers": {
+								Type:        schema.TypeInt,
+								Optional:    true,
+								Description: `Defines the maximum number of concurrent workers to rotate container log files.`,
+							},
+							"container_log_monitor_interval": {
+								Type:             schema.TypeString,
+								Optional:         true,
+								DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+								Description:      `Specifies the interval at which the container logs are monitored for performing the log rotate operation.`,
+							},
 							"image_gc_low_threshold_percent": {
 							        Type:        schema.TypeInt,
 								Optional:    true,
@@ -869,6 +937,18 @@ func schemaNodeConfig() *schema.Schema {
                                                                 Optional:    true,
                                                                 Description: `Defines the maximum allowed grace period (in seconds) to use when terminating pods in response to a soft eviction threshold being met.`,
                                                         },
+							"shutdown_grace_period_seconds": {
+								Type:        schema.TypeInt,
+								Optional:    true,
+								Computed:    true,
+								Description: `Controls the total duration of time (in seconds) the node delays shutdown.`,
+							},
+							"shutdown_grace_period_critical_pods_seconds": {
+								Type:        schema.TypeInt,
+								Optional:    true,
+								Computed:    true,
+								Description: `Controls the portion of total grace period (in seconds) that is specifically reserved for terminating critical pods.`,
+							},
 							"eviction_soft": {
 								Type:        schema.TypeList,
 								Optional:    true,
@@ -989,6 +1069,21 @@ func schemaNodeConfig() *schema.Schema {
                                                                         },
                                                                 },
                                                         },
+							"crash_loop_back_off": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								MaxItems:    1,
+								Description: `Contains configuration options to modify node-level parameters for container restart behavior.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"max_container_restart_period": {
+											Type: schema.TypeString,
+											Optional: true,
+											Description: `The maximum duration the backoff delay can accrue to for container restarts.`,
+										},
+									},
+								},
+							},
 						},
 					},
 				},
@@ -1166,6 +1261,42 @@ func schemaNodeConfig() *schema.Schema {
 									},
 								},
 							},
+							"custom_node_init": {
+								Type:             schema.TypeList,
+								Optional:         true,
+								MaxItems: 1,
+								Description:      `The custom node init settings.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"init_script": {
+											Type:             schema.TypeList,
+											Optional:         true,
+											MaxItems: 1,
+											Description:      `The init script configuration.`,
+											Elem: &schema.Resource{
+												Schema: map[string]*schema.Schema{
+													"gcs_uri": {
+														Type:        schema.TypeString,
+														Optional:    true,
+														Description: `The GCS URI of the init script.`,
+													},
+													"gcs_generation": {
+														Type:        schema.TypeInt,
+														Optional:    true,
+														Computed:    true,
+														Description: `The GCS generation of the init script.`,
+													},
+													"gcp_secret_manager_secret_uri": {
+														Type:        schema.TypeString,
+														Optional:    true,
+														Description: `The Secret Manager secret URI of the init script.`,
+													},
+												},
+											},
+										},
+									},
+								},
+							},
 						},
 					},
 				},
@@ -1215,10 +1346,11 @@ func schemaNodeConfig() *schema.Schema {
 								Description: `Whether the node should have nested virtualization enabled.`,
 							},
 							"performance_monitoring_unit": {
-								Type: schema.TypeString,
-								Optional: true,
-								ValidateFunc: verify.ValidateEnum([]string{"ARCHITECTURAL", "STANDARD", "ENHANCED"}),
-								Description: `Level of Performance Monitoring Unit (PMU) requested. If unset, no access to the PMU is assumed.`,
+								Type:             schema.TypeString,
+								Optional:         true,
+								ValidateFunc:     verify.ValidateEnum([]string{"ARCHITECTURAL", "STANDARD", "ENHANCED"}),
+								DiffSuppressFunc: containerPerformanceMonitoringUnitDiffSuppress,
+								Description:      `Level of Performance Monitoring Unit (PMU) requested. If unset, no access to the PMU is assumed. For existing node pools with no PMU, setting STANDARD may not produce a diff; recreate the node pool to apply it.`,
 							},
 						},
 					},
@@ -1269,6 +1401,7 @@ func schemaNodeConfig() *schema.Schema {
 						},
 					},
 				},
+{{ if ne $.TargetVersionName `ga` -}}
 				"host_maintenance_policy": {
 					Type:        schema.TypeList,
 					Optional:    true,
@@ -1281,12 +1414,42 @@ func schemaNodeConfig() *schema.Schema {
 								Type: schema.TypeString,
 								Required:     true,
 								ForceNew:     true,
-								Description:  `.`,
+								Description:  `Specifies the frequency of planned maintenance events. One of: "MAINTENANCE_INTERVAL_UNSPECIFIED", "AS_NEEDED", "PERIODIC".`,
 								ValidateFunc: validation.StringInSlice([]string{"MAINTENANCE_INTERVAL_UNSPECIFIED", "AS_NEEDED", "PERIODIC"}, false),
+							},
+							"opportunistic_maintenance_strategy": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								ForceNew:    true,
+								MaxItems:    1,
+								Description: `Strategy that will trigger maintenance on behalf of the customer.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"node_idle_time_window": {
+											Type:        schema.TypeString,
+											Required:    true,
+											ForceNew:    true,
+											Description: `The amount of time that a node can remain idle (no customer owned workloads running), before triggering maintenance.`,
+										},
+										"maintenance_availability_window": {
+											Type:        schema.TypeString,
+											Required:    true,
+											ForceNew:    true,
+											Description: `The window of time that opportunistic maintenance can run. Example: A setting of 14 days implies that opportunistic maintenance can only be ran in the 2 weeks leading up to the scheduled maintenance date. Setting 28 days allows opportunistic maintenance to run at any time in the scheduled maintenance window (all PERIODIC maintenance is set 28 days in advance).`,
+										},
+										"min_nodes_per_pool": {
+											Type:        schema.TypeInt,
+											Required:    true,
+											ForceNew:    true,
+											Description: `The minimum nodes required to be available in a pool. Blocks maintenance if it would cause the number of running nodes to dip below this value.`,
+										},
+									},
+								},
 							},
 						},
 					},
 				},
+{{- end }}
 				"confidential_nodes": {
 					Type:        schema.TypeList,
 					Optional:    true,
@@ -1355,6 +1518,15 @@ func schemaNodeConfig() *schema.Schema {
 					Optional:    true,
 					ForceNew:    true,
 					Description: `Enables Flex Start provisioning model for the node pool`,
+				},
+				"consolidation_delay": {
+					Type:     schema.TypeString,
+					Optional: true,
+					// The GKE API doesn't support unsetting this field, so a value removed
+					// from the configuration is kept as-is in state.
+					Computed:         true,
+					DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+					Description:      `Duration after which the Cluster Autoscaler can scale down underutilized nodes in the node pool. Requires autoscaling to be enabled on the node pool. If not set, nodes are scaled down according to the cluster's autoscaling profile. The GKE API doesn't support unsetting this field, so removing it from the configuration leaves the current value unchanged. A duration in seconds with up to nine fractional digits, ending with 's'. Example: "600s".`,
 				},
 			},
 		},
@@ -1491,17 +1663,55 @@ func expandNodeConfigDefaults(configured interface{}) *container.NodeConfigDefau
 	return nodeConfigDefaults
 }
 
+func expandGuestAccelerator(v interface{}) []*container.AcceleratorConfig {
+	accels := v.([]interface{})
+	guestAccelerators := make([]*container.AcceleratorConfig, 0, len(accels))
+	for _, raw := range accels {
+		data := raw.(map[string]interface{})
+		if data["count"].(int) == 0 {
+			continue
+		}
+		guestAcceleratorConfig := &container.AcceleratorConfig{
+			AcceleratorCount: int64(data["count"].(int)),
+			AcceleratorType:  data["type"].(string),
+			GpuPartitionSize: data["gpu_partition_size"].(string),
+		}
+
+		if v, ok := data["gpu_driver_installation_config"]; ok && len(v.([]interface{})) > 0 {
+			gpuDriverInstallationConfig := data["gpu_driver_installation_config"].([]interface{})[0].(map[string]interface{})
+			guestAcceleratorConfig.GpuDriverInstallationConfig = &container.GPUDriverInstallationConfig{
+				GpuDriverVersion: gpuDriverInstallationConfig["gpu_driver_version"].(string),
+			}
+		}
+
+		if v, ok := data["gpu_sharing_config"]; ok && len(v.([]interface{})) > 0 {
+			gpuSharingConfig := data["gpu_sharing_config"].([]interface{})[0].(map[string]interface{})
+			guestAcceleratorConfig.GpuSharingConfig = &container.GPUSharingConfig{
+				GpuSharingStrategy:     gpuSharingConfig["gpu_sharing_strategy"].(string),
+				MaxSharedClientsPerGpu: int64(gpuSharingConfig["max_shared_clients_per_gpu"].(int)),
+			}
+		}
+
+		guestAccelerators = append(guestAccelerators, guestAcceleratorConfig)
+	}
+	return guestAccelerators
+}
+
 func expandNodeConfig(d *schema.ResourceData, prefix string, v interface{}) *container.NodeConfig {
 	nodeConfigs := v.([]interface{})
 	nc := &container.NodeConfig{
 		// Defaults can't be set on a list/set in the schema, so set the default on create here.
 		OauthScopes: defaultOauthScopes,
 	}
-	if len(nodeConfigs) == 0 {
+	if len(nodeConfigs) == 0 || nodeConfigs[0] == nil {
 		return nc
 	}
 
 	nodeConfig := nodeConfigs[0].(map[string]interface{})
+
+	if v, ok := nodeConfig["taint_config"]; ok {
+		nc.TaintConfig = expandTaintConfig(v)
+	}
 
 	if v, ok := nodeConfig["containerd_config"]; ok {
 		nc.ContainerdConfig = expandContainerdConfig(v)
@@ -1516,37 +1726,7 @@ func expandNodeConfig(d *schema.ResourceData, prefix string, v interface{}) *con
 	}
 
 	if v, ok := nodeConfig["guest_accelerator"]; ok {
-		accels := v.([]interface{})
-		guestAccelerators := make([]*container.AcceleratorConfig, 0, len(accels))
-		for _, raw := range accels {
-			data := raw.(map[string]interface{})
-			if data["count"].(int) == 0 {
-				continue
-			}
-			guestAcceleratorConfig := &container.AcceleratorConfig{
-				AcceleratorCount: int64(data["count"].(int)),
-				AcceleratorType:  data["type"].(string),
-				GpuPartitionSize: data["gpu_partition_size"].(string),
-			}
-
-			if v, ok := data["gpu_driver_installation_config"]; ok && len(v.([]interface{})) > 0 {
-				gpuDriverInstallationConfig := data["gpu_driver_installation_config"].([]interface{})[0].(map[string]interface{})
-				guestAcceleratorConfig.GpuDriverInstallationConfig = &container.GPUDriverInstallationConfig{
-					GpuDriverVersion: gpuDriverInstallationConfig["gpu_driver_version"].(string),
-				}
-			}
-
-			if v, ok := data["gpu_sharing_config"]; ok && len(v.([]interface{})) > 0 {
-				gpuSharingConfig := data["gpu_sharing_config"].([]interface{})[0].(map[string]interface{})
-				guestAcceleratorConfig.GpuSharingConfig = &container.GPUSharingConfig{
-					GpuSharingStrategy: gpuSharingConfig["gpu_sharing_strategy"].(string),
-					MaxSharedClientsPerGpu: int64(gpuSharingConfig["max_shared_clients_per_gpu"].(int)),
-				}
-			}
-
-			guestAccelerators = append(guestAccelerators, guestAcceleratorConfig)
-		}
-		nc.Accelerators = guestAccelerators
+		nc.Accelerators = expandGuestAccelerator(v)
 	}
 
 	if v, ok := nodeConfig["disk_size_gb"]; ok {
@@ -1597,7 +1777,9 @@ func expandNodeConfig(d *schema.ResourceData, prefix string, v interface{}) *con
 		if ok {
 			nc.EphemeralStorageLocalSsdConfig.DataCacheCount = int64(dataCacheCount.(int))
 		}
-
+		if ephemeralCapacityGb, ok := conf["ephemeral_capacity_gb"]; ok {
+			nc.EphemeralStorageLocalSsdConfig.EphemeralCapacityGb = int64(ephemeralCapacityGb.(int))
+		}
 	}
 
 	if v, ok := nodeConfig["secondary_boot_disks"]; ok && len(v.([]interface{})) > 0 {
@@ -1785,34 +1967,50 @@ func expandNodeConfig(d *schema.ResourceData, prefix string, v interface{}) *con
 
 	if v, ok := nodeConfig["kubelet_config"]; ok {
 		nc.KubeletConfig = expandKubeletConfig(v)
+		if nc.KubeletConfig != nil {
+			// start cpu_cfs_quota fix https://github.com/hashicorp/terraform-provider-google/issues/15767
+			// this makes the field conditional on appearance in configuration. This allows the API `true` default
+			// to override null, where currently we force-send null as false, which is wrong.
+			rawConfigNPRoot := d.GetRawConfig()
+			// if we have a prefix, we're in `node_pool.N.` in GKE Cluster. Traverse the RawConfig object to reach that
+			// root, at which point local references work going forwards.
+			if prefix != "" {
+				parts := strings.Split(prefix, ".") // "node_pool.N." -> ["node_pool" "N", ""]
+				npIndex, err := strconv.Atoi(parts[1])
+				if err != nil { // no error return from expander
+				    panic(fmt.Errorf("unexpected format for node pool path prefix: %w. value: %v", err, prefix))
+				}
 
-		// start cpu_cfs_quota fix https://github.com/hashicorp/terraform-provider-google/issues/15767
-		// this makes the field conditional on appearance in configuration. This allows the API `true` default
-		// to override null, where currently we force-send null as false, which is wrong.
-		rawConfigNPRoot := d.GetRawConfig()
-		// if we have a prefix, we're in `node_pool.N.` in GKE Cluster. Traverse the RawConfig object to reach that
-		// root, at which point local references work going forwards.
-		if prefix != "" {
-			parts := strings.Split(prefix, ".") // "node_pool.N." -> ["node_pool" "N", ""]
-			npIndex, err := strconv.Atoi(parts[1])
-			if err != nil { // no error return from expander
-			    panic(fmt.Errorf("unexpected format for node pool path prefix: %w. value: %v", err, prefix))
+				rawConfigNPRoot = rawConfigNPRoot.GetAttr("node_pool").Index(cty.NumberIntVal(int64(npIndex)))
 			}
 
-			rawConfigNPRoot = rawConfigNPRoot.GetAttr("node_pool").Index(cty.NumberIntVal(int64(npIndex)))
-		}
-
-		if vNC := rawConfigNPRoot.GetAttr("node_config"); vNC.LengthInt() > 0 {
-			if vKC := vNC.Index(cty.NumberIntVal(0)).GetAttr("kubelet_config"); vKC.LengthInt() > 0 {
-				v := vKC.Index(cty.NumberIntVal(0)).GetAttr("cpu_cfs_quota");
-				if v == cty.NullVal(cty.Bool) {
-				    nc.KubeletConfig.CpuCfsQuota = true
-				} else if v.False() { // force-send explicit false to API
-					nc.KubeletConfig.ForceSendFields = append(nc.KubeletConfig.ForceSendFields, "CpuCfsQuota")
+			if vNC := rawConfigNPRoot.GetAttr("node_config"); vNC.LengthInt() > 0 {
+				if vKC := vNC.Index(cty.NumberIntVal(0)).GetAttr("kubelet_config"); vKC.LengthInt() > 0 {
+					v := vKC.Index(cty.NumberIntVal(0)).GetAttr("cpu_cfs_quota");
+					if v == cty.NullVal(cty.Bool) {
+					    nc.KubeletConfig.CpuCfsQuota = true
+					} else if v.False() { // force-send explicit false to API
+						nc.KubeletConfig.ForceSendFields = append(nc.KubeletConfig.ForceSendFields, "CpuCfsQuota")
+					}
 				}
 			}
+			// end cpu_cfs_quota fix
+
+			// start shutdown_grace_period ForceSendFields fix
+			if vNC := rawConfigNPRoot.GetAttr("node_config"); vNC.LengthInt() > 0 {
+				if vKC := vNC.Index(cty.NumberIntVal(0)).GetAttr("kubelet_config"); vKC.LengthInt() > 0 {
+					vSGP := vKC.Index(cty.NumberIntVal(0)).GetAttr("shutdown_grace_period_seconds")
+					if vSGP != cty.NullVal(cty.Number) && !vSGP.IsNull() {
+						nc.KubeletConfig.ForceSendFields = append(nc.KubeletConfig.ForceSendFields, "ShutdownGracePeriodSeconds")
+					}
+					vSGPC := vKC.Index(cty.NumberIntVal(0)).GetAttr("shutdown_grace_period_critical_pods_seconds")
+					if vSGPC != cty.NullVal(cty.Number) && !vSGPC.IsNull() {
+						nc.KubeletConfig.ForceSendFields = append(nc.KubeletConfig.ForceSendFields, "ShutdownGracePeriodCriticalPodsSeconds")
+					}
+				}
+			}
+			// end shutdown_grace_period ForceSendFields fix
 		}
-		// end cpu_cfs_quota fix
 	}
 
 	if v, ok := nodeConfig["linux_node_config"]; ok {
@@ -1825,6 +2023,10 @@ func expandNodeConfig(d *schema.ResourceData, prefix string, v interface{}) *con
 
 	if v, ok := nodeConfig["node_group"]; ok {
 		nc.NodeGroup = v.(string)
+	}
+
+	if v, ok := nodeConfig["node_image_config"]; ok {
+		nc.NodeImageConfig = expandNodeImageConfig(v)
 	}
 
 	if v, ok := nodeConfig["advanced_machine_features"]; ok && len(v.([]interface{})) > 0 {
@@ -1854,6 +2056,10 @@ func expandNodeConfig(d *schema.ResourceData, prefix string, v interface{}) *con
 
 	if v,ok := nodeConfig["flex_start"]; ok {
 		nc.FlexStart = v.(bool)
+	}
+
+	if v, ok := nodeConfig["consolidation_delay"]; ok {
+		nc.ConsolidationDelay = v.(string)
 	}
 
 	{{ if ne $.TargetVersionName `ga` -}}
@@ -1886,7 +2092,7 @@ func expandBootDiskConfig(v interface{}) *container.BootDisk {
 		return nil
 	}
 	ls := v.([]interface{})
-	if len(ls) == 0 {
+	if len(ls) == 0 || ls[0] == nil {
 		return nil
 	}
 	cfg := ls[0].(map[string]interface{})
@@ -1932,7 +2138,7 @@ func expandWorkloadMetadataConfig(v interface{}) *container.WorkloadMetadataConf
 		return nil
 	}
 	ls := v.([]interface{})
-	if len(ls) == 0 {
+	if len(ls) == 0 || ls[0] == nil {
 		return nil
 	}
 	wmc := &container.WorkloadMetadataConfig{}
@@ -1958,7 +2164,7 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 		return nil
 	}
 	ls := v.([]interface{})
-	if len(ls) == 0 {
+	if len(ls) == 0 || ls[0] == nil {
 		return nil
 	}
 	cfg := ls[0].(map[string]interface{})
@@ -1988,6 +2194,12 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 	if containerLogMaxFiles, ok := cfg["container_log_max_files"]; ok {
     	        kConfig.ContainerLogMaxFiles = int64(containerLogMaxFiles.(int))
         }
+	if containerLogMaxWorkers, ok := cfg["container_log_max_workers"]; ok {
+		kConfig.ContainerLogMaxWorkers = int64(containerLogMaxWorkers.(int))
+	}
+	if containerLogMonitorInterval, ok := cfg["container_log_monitor_interval"]; ok {
+		kConfig.ContainerLogMonitorInterval = containerLogMonitorInterval.(string)
+	}
 	if imageGcLowThresholdPercent, ok := cfg["image_gc_low_threshold_percent"]; ok {
     	        kConfig.ImageGcLowThresholdPercent = int64(imageGcLowThresholdPercent.(int))
 	}
@@ -2013,7 +2225,13 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 	if evictionMaxPodGracePeriodSeconds, ok := cfg["eviction_max_pod_grace_period_seconds"]; ok {
                 kConfig.EvictionMaxPodGracePeriodSeconds = int64(evictionMaxPodGracePeriodSeconds.(int))
         }
-	if v, ok := cfg["eviction_soft"]; ok && len(v.([]interface{})) > 0 {
+	if shutdownGracePeriodSeconds, ok := cfg["shutdown_grace_period_seconds"]; ok {
+		kConfig.ShutdownGracePeriodSeconds = int64(shutdownGracePeriodSeconds.(int))
+	}
+	if shutdownGracePeriodCriticalPodsSeconds, ok := cfg["shutdown_grace_period_critical_pods_seconds"]; ok {
+		kConfig.ShutdownGracePeriodCriticalPodsSeconds = int64(shutdownGracePeriodCriticalPodsSeconds.(int))
+	}
+	if v, ok := cfg["eviction_soft"]; ok && len(v.([]interface{})) > 0 && v.([]interface{})[0] != nil {
 		es := v.([]interface{})[0].(map[string]interface{})
 		evictionSoft := &container.EvictionSignals{}
 		if val, ok := es["memory_available"]; ok {
@@ -2044,7 +2262,7 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 		kConfig.TopologyManager = expandTopologyManager(v)
 	}
 
-	if v, ok := cfg["eviction_soft_grace_period"]; ok && len(v.([]interface{})) > 0 {
+	if v, ok := cfg["eviction_soft_grace_period"]; ok && len(v.([]interface{})) > 0 && v.([]interface{})[0] != nil {
                 es := v.([]interface{})[0].(map[string]interface{})
                 periods := &container.EvictionGracePeriod{}
                 if val, ok := es["memory_available"]; ok {
@@ -2067,7 +2285,7 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
                 }
                 kConfig.EvictionSoftGracePeriod = periods
         }
-	if v, ok := cfg["eviction_minimum_reclaim"]; ok && len(v.([]interface{})) > 0 {
+	if v, ok := cfg["eviction_minimum_reclaim"]; ok && len(v.([]interface{})) > 0 && v.([]interface{})[0] != nil {
                 es := v.([]interface{})[0].(map[string]interface{})
                 reclaim := &container.EvictionMinimumReclaim{}
                 if val, ok := es["memory_available"]; ok {
@@ -2090,6 +2308,14 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
                 }
                 kConfig.EvictionMinimumReclaim = reclaim
         }
+	if v, ok := cfg["crash_loop_back_off"]; ok && len(v.([]interface{})) > 0 && v.([]interface{})[0] != nil {
+		clb := v.([]interface{})[0].(map[string]interface{})
+		crashLoopBackOff := &container.CrashLoopBackOffConfig{}
+		if val, ok := clb["max_container_restart_period"]; ok {
+			crashLoopBackOff.MaxContainerRestartPeriod = val.(string)
+		}
+		kConfig.CrashLoopBackOff = crashLoopBackOff
+	}
 	return kConfig
 }
 
@@ -2187,6 +2413,10 @@ func expandLinuxNodeConfig(v interface{}) *container.LinuxNodeConfig {
 		linuxNodeConfig.AccurateTimeConfig = expandAccurateTimeConfig(v)
 	}
 
+	if v, ok := cfg["custom_node_init"]; ok {
+		linuxNodeConfig.CustomNodeInit = expandCustomNodeInit(v)
+	}
+
 	return linuxNodeConfig
 }
 
@@ -2195,7 +2425,7 @@ func expandWindowsNodeConfig(v interface{}) *container.WindowsNodeConfig {
 		return nil
 	}
 	ls := v.([]interface{})
-	if len(ls) == 0 {
+	if len(ls) == 0 || ls[0] == nil {
 		return nil
 	}
 	cfg := ls[0].(map[string]interface{})
@@ -2206,6 +2436,28 @@ func expandWindowsNodeConfig(v interface{}) *container.WindowsNodeConfig {
 	return &container.WindowsNodeConfig{
 		OsVersion: osversionRaw.(string),
 	}
+}
+
+func expandNodeImageConfig(v interface{}) *container.CustomImageConfig {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 || ls[0] == nil {
+		return nil
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	nodeImageConfig := &container.CustomImageConfig{}
+
+	if v, ok := cfg["image_project"]; ok {
+		nodeImageConfig.ImageProject = v.(string)
+	}
+
+	if v, ok := cfg["image"]; ok {
+		nodeImageConfig.Image = v.(string)
+	}
+	return nodeImageConfig
 }
 
 func expandSysctls(cfg map[string]interface{}) map[string]string {
@@ -2297,6 +2549,52 @@ func expandAccurateTimeConfig(v interface{}) *container.AccurateTimeConfig {
 	}
 
 	return accurateTimeConfig
+}
+
+func expandCustomNodeInit(v interface{}) *container.CustomNodeInit {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 {
+		return nil
+	}
+	if ls[0] == nil {
+		return &container.CustomNodeInit{}
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	customNodeInit := &container.CustomNodeInit{}
+	if v, ok := cfg["init_script"]; ok {
+		customNodeInit.InitScript = expandInitScript(v)
+	}
+	return customNodeInit
+}
+
+func expandInitScript(v interface{}) *container.InitScript {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 {
+		return nil
+	}
+	if ls[0] == nil {
+		return &container.InitScript{}
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	initScript := &container.InitScript{}
+	if v, ok := cfg["gcs_uri"]; ok {
+		initScript.GcsUri = v.(string)
+	}
+	if v, ok := cfg["gcs_generation"]; ok {
+		initScript.GcsGeneration = int64(v.(int))
+	}
+	if v, ok := cfg["gcp_secret_manager_secret_uri"]; ok {
+		initScript.GcpSecretManagerSecretUri = v.(string)
+	}
+	return initScript
 }
 
 func expandSwapConfig(v interface{}) *container.SwapConfig {
@@ -2668,7 +2966,7 @@ func expandSoleTenantConfig(v interface{}) *container.SoleTenantConfig {
 		return nil
 	}
 	ls := v.([]interface{})
-	if len(ls) == 0 {
+	if len(ls) == 0 || ls[0] == nil {
 		return nil
 	}
 	stConfig := &container.SoleTenantConfig{}
@@ -2691,8 +2989,7 @@ func expandSoleTenantConfig(v interface{}) *container.SoleTenantConfig {
 	return stConfig
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
-func expandHostMaintenancePolicy(v interface{}) *container.HostMaintenancePolicy {
+func expandTaintConfig(v interface{}) *container.TaintConfig {
 	if v == nil {
 		return nil
 	}
@@ -2700,13 +2997,64 @@ func expandHostMaintenancePolicy(v interface{}) *container.HostMaintenancePolicy
 	if len(ls) == 0 {
 		return nil
 	}
+	if ls[0] == nil {
+		return &container.TaintConfig{}
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	taintConfig := &container.TaintConfig{}
+
+	if v, ok := cfg["architecture_taint_behavior"]; ok {
+		taintConfig.ArchitectureTaintBehavior = v.(string)
+	}
+
+	return taintConfig
+}
+
+{{ if ne $.TargetVersionName `ga` -}}
+func expandHostMaintenancePolicy(v interface{}) *container.HostMaintenancePolicy {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 || ls[0] == nil {
+		return nil
+	}
 	cfg := ls[0].(map[string]interface{})
 	mPolicy := &container.HostMaintenancePolicy{}
 	if maintenanceInterval, ok := cfg["maintenance_interval"]; ok {
 		mPolicy.MaintenanceInterval = maintenanceInterval.(string)
 	}
+	if v, ok := cfg["opportunistic_maintenance_strategy"]; ok {
+		mPolicy.OpportunisticMaintenanceStrategy = expandOpportunisticMaintenanceStrategy(v)
+	}
 
 	return mPolicy
+}
+
+func expandOpportunisticMaintenanceStrategy(v interface{}) *container.OpportunisticMaintenanceStrategy {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 || ls[0] == nil {
+		return nil
+	}
+	cfg := ls[0].(map[string]interface{})
+	strategy := &container.OpportunisticMaintenanceStrategy{
+		ForceSendFields: []string{"MinNodesPerPool"},
+	}
+	if nodeIdleTimeWindow, ok := cfg["node_idle_time_window"]; ok {
+		strategy.NodeIdleTimeWindow = nodeIdleTimeWindow.(string)
+	}
+	if maintenanceAvailabilityWindow, ok := cfg["maintenance_availability_window"]; ok {
+		strategy.MaintenanceAvailabilityWindow = maintenanceAvailabilityWindow.(string)
+	}
+	if minNodesPerPool, ok := cfg["min_nodes_per_pool"]; ok {
+		strategy.MinNodesPerPool = int64(minNodesPerPool.(int))
+	}
+
+	return strategy
 }
 {{- end }}
 
@@ -2762,6 +3110,7 @@ func flattenNodeConfig(c *container.NodeConfig, v interface{}) []map[string]inte
 
 	config = append(config, map[string]interface{}{
 		"machine_type":             c.MachineType,
+		"taint_config":             flattenTaintConfig(c.TaintConfig),
 		"containerd_config":        flattenContainerdConfig(c.ContainerdConfig),
 		"disk_size_gb":             c.DiskSizeGb,
 		"disk_type":                c.DiskType,
@@ -2803,9 +3152,11 @@ func flattenNodeConfig(c *container.NodeConfig, v interface{}) []map[string]inte
 		"linux_node_config":        flattenLinuxNodeConfig(c.LinuxNodeConfig),
 		"windows_node_config":      flattenWindowsNodeConfig(c.WindowsNodeConfig),
 		"node_group":               c.NodeGroup,
+		"node_image_config":        flattenNodeImageConfig(c.NodeImageConfig),
 		"advanced_machine_features": flattenAdvancedMachineFeaturesConfig(c.AdvancedMachineFeatures),
 		"max_run_duration": 		 c.MaxRunDuration,
 		"flex_start":				 c.FlexStart,
+		"consolidation_delay":       c.ConsolidationDelay,
 		"sole_tenant_config":        flattenSoleTenantConfig(c.SoleTenantConfig),
 		"fast_socket":               flattenFastSocket(c.FastSocket),
 		"resource_manager_tags":     flattenResourceManagerTags(c.ResourceManagerTags),
@@ -2936,10 +3287,14 @@ func flattenLocalNvmeSsdBlockConfig(c *container.LocalNvmeSsdBlockConfig) []map[
 func flattenEphemeralStorageLocalSsdConfig(c *container.EphemeralStorageLocalSsdConfig) []map[string]interface{} {
 	result := []map[string]interface{}{}
 	if c != nil {
-		result = append(result, map[string]interface{}{
+		conf := map[string]interface{}{
 			"local_ssd_count": c.LocalSsdCount,
 			"data_cache_count": c.DataCacheCount,
-		})
+		}
+		if c.EphemeralCapacityGb > 0 {
+			conf["ephemeral_capacity_gb"] = c.EphemeralCapacityGb
+		}
+		result = append(result, conf)
 	}
 	return result
 }
@@ -3195,6 +3550,8 @@ func flattenKubeletConfig(c *container.NodeKubeletConfig) []map[string]interface
 			"pod_pids_limit":                         c.PodPidsLimit,
 			"container_log_max_size":                 c.ContainerLogMaxSize,
 			"container_log_max_files":                c.ContainerLogMaxFiles,
+			"container_log_max_workers":              c.ContainerLogMaxWorkers,
+			"container_log_monitor_interval":         c.ContainerLogMonitorInterval,
 			"image_gc_low_threshold_percent":         c.ImageGcLowThresholdPercent,
 			"image_gc_high_threshold_percent":        c.ImageGcHighThresholdPercent,
 			"image_minimum_gc_age":                   c.ImageMinimumGcAge,
@@ -3203,9 +3560,12 @@ func flattenKubeletConfig(c *container.NodeKubeletConfig) []map[string]interface
 			"single_process_oom_kill":                c.SingleProcessOomKill,
 			"max_parallel_image_pulls":               c.MaxParallelImagePulls,
 			"eviction_max_pod_grace_period_seconds":  c.EvictionMaxPodGracePeriodSeconds,
+			"shutdown_grace_period_seconds":          c.ShutdownGracePeriodSeconds,
+			"shutdown_grace_period_critical_pods_seconds": c.ShutdownGracePeriodCriticalPodsSeconds,
 			"eviction_soft":                          flattenEvictionSignals(c.EvictionSoft),
 			"eviction_soft_grace_period":             flattenEvictionGracePeriod(c.EvictionSoftGracePeriod),
 			"eviction_minimum_reclaim":               flattenEvictionMinimumReclaim(c.EvictionMinimumReclaim),
+			"crash_loop_back_off":                    flattenCrashLoopBackOffConfig(c.CrashLoopBackOff),
 		})
 	}
 	return result
@@ -3242,6 +3602,15 @@ func flattenNodePoolAutoConfigNodeKubeletConfig(c *container.NodeKubeletConfig) 
 	return result
 }
 
+func flattenCrashLoopBackOffConfig(c *container.CrashLoopBackOffConfig) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"max_container_restart_period": c.MaxContainerRestartPeriod,
+		})
+	}
+	return result
+}
 
 func flattenEvictionSignals(c *container.EvictionSignals) []map[string]interface{} {
         result := []map[string]interface{}{}
@@ -3300,6 +3669,7 @@ func flattenLinuxNodeConfig(c *container.LinuxNodeConfig) []map[string]interface
 			"node_kernel_module_loading":   flattenNodeKernelModuleLoading(c.NodeKernelModuleLoading),
 			"swap_config":                  flattenSwapConfig(c.SwapConfig),
 			"accurate_time_config":         flattenAccurateTimeConfig(c.AccurateTimeConfig),
+			"custom_node_init":             flattenCustomNodeInit(c.CustomNodeInit),
 		})
 	}
 	return result
@@ -3310,6 +3680,28 @@ func flattenAccurateTimeConfig(c *container.AccurateTimeConfig) []map[string]int
 	if c != nil {
 		result = append(result, map[string]interface{}{
 			"enable_ptp_kvm_time_sync": c.EnablePtpKvmTimeSync,
+		})
+	}
+	return result
+}
+
+func flattenCustomNodeInit(c *container.CustomNodeInit) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"init_script": flattenInitScript(c.InitScript),
+		})
+	}
+	return result
+}
+
+func flattenInitScript(c *container.InitScript) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"gcs_uri":                       c.GcsUri,
+			"gcs_generation":                c.GcsGeneration,
+			"gcp_secret_manager_secret_uri": c.GcpSecretManagerSecretUri,
 		})
 	}
 	return result
@@ -3381,6 +3773,17 @@ func flattenWindowsNodeConfig(c *container.WindowsNodeConfig) []map[string]inter
 	return result
 }
 
+func flattenNodeImageConfig(c *container.CustomImageConfig) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"image": c.Image,
+			"image_project": c.ImageProject,
+		})
+	}
+	return result
+}
+
 func flattenHugepagesConfig(c *container.HugepagesConfig) []map[string]interface{} {
 	result := []map[string]interface{}{}
 	if c != nil {
@@ -3400,6 +3803,17 @@ func flattenNodeKernelModuleLoading(c *container.NodeKernelModuleLoading) []map[
 		})
 	}
 	return result
+}
+
+func flattenTaintConfig(c *container.TaintConfig) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c == nil {
+		return result
+	}
+	r := map[string]interface{}{
+		"architecture_taint_behavior": c.ArchitectureTaintBehavior,
+	}
+	return append(result, r)
 }
 
 func flattenContainerdConfig(c *container.ContainerdConfig) []map[string]interface{} {
@@ -3609,7 +4023,21 @@ func flattenHostMaintenancePolicy(c *container.HostMaintenancePolicy) []map[stri
 	result := []map[string]interface{}{}
 	if c != nil {
 		result = append(result, map[string]interface{}{
-			"maintenance_interval": c.MaintenanceInterval,
+			"maintenance_interval":               c.MaintenanceInterval,
+			"opportunistic_maintenance_strategy": flattenOpportunisticMaintenanceStrategy(c.OpportunisticMaintenanceStrategy),
+		})
+	}
+
+	return result
+}
+
+func flattenOpportunisticMaintenanceStrategy(c *container.OpportunisticMaintenanceStrategy) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"node_idle_time_window":           c.NodeIdleTimeWindow,
+			"maintenance_availability_window": c.MaintenanceAvailabilityWindow,
+			"min_nodes_per_pool":              c.MinNodesPerPool,
 		})
 	}
 
@@ -3666,6 +4094,76 @@ func nodePoolNodeConfigUpdate(d *schema.ResourceData, config *transport_tpg.Conf
 				}
 
 				log.Printf("[INFO] Updated logging_variant for node pool %s", name)
+			}
+		}
+
+		if d.HasChange(prefix + "node_config.0.consolidation_delay") {
+			if v, ok := d.GetOk(prefix + "node_config.0.consolidation_delay"); ok {
+				req := &container.UpdateNodePoolRequest{
+					Name:               name,
+					ConsolidationDelay: v.(string),
+				}
+
+				updateF := func() error {
+					clusterNodePoolsUpdateCall := NewClient(config, userAgent).Projects.Locations.Clusters.NodePools.Update(nodePoolInfo.fullyQualifiedName(name), req)
+					if config.UserProjectOverride {
+						clusterNodePoolsUpdateCall.Header().Add("X-Goog-User-Project", nodePoolInfo.project)
+					}
+					op, err := clusterNodePoolsUpdateCall.Do()
+					if err != nil {
+						return err
+					}
+
+					// Wait until it's updated
+					return ContainerOperationWait(config, op,
+						nodePoolInfo.project,
+						nodePoolInfo.location,
+						"updating GKE node pool consolidation_delay", userAgent,
+						timeout)
+				}
+
+				if err := retryWhileIncompatibleOperation(timeout, npLockKey, updateF); err != nil {
+					return err
+				}
+
+				log.Printf("[INFO] Updated consolidation_delay for node pool %s", name)
+			}
+		}
+
+		if d.HasChange(prefix + "node_config.0.taint_config") {
+			if _, ok := d.GetOk(prefix + "node_config.0.taint_config"); ok {
+				req := &container.UpdateNodePoolRequest{
+					Name:        name,
+					TaintConfig: expandTaintConfig(d.Get(prefix + "node_config.0.taint_config")),
+				}
+				if req.TaintConfig == nil {
+					req.TaintConfig = &container.TaintConfig{}
+					req.ForceSendFields = []string{"TaintConfig"}
+				}
+
+				updateF := func() error {
+					clusterNodePoolsUpdateCall := NewClient(config, userAgent).Projects.Locations.Clusters.NodePools.Update(nodePoolInfo.fullyQualifiedName(name), req)
+					if config.UserProjectOverride {
+						clusterNodePoolsUpdateCall.Header().Add("X-Goog-User-Project", nodePoolInfo.project)
+					}
+					op, err := clusterNodePoolsUpdateCall.Do()
+					if err != nil {
+						return err
+					}
+
+					// Wait until it's updated
+					return ContainerOperationWait(config, op,
+						nodePoolInfo.project,
+						nodePoolInfo.location,
+						"updating GKE node pool taint_config", userAgent,
+						timeout)
+				}
+
+				if err := retryWhileIncompatibleOperation(timeout, npLockKey, updateF); err != nil {
+					return err
+				}
+
+				log.Printf("[INFO] Updated taint_config for node pool %s", name)
 			}
 		}
 
@@ -4042,7 +4540,8 @@ func nodePoolNodeConfigUpdate(d *schema.ResourceData, config *transport_tpg.Conf
 			log.Printf("[INFO] Updated labels for node pool %s", name)
 		}
 
-		if d.HasChange(prefix + "node_config.0.image_type") {
+    // The case updating both image_type and node_image_config will be handled in the node_image_config section.
+		if d.HasChange(prefix + "node_config.0.image_type") && !d.HasChange(prefix + "node_config.0.node_image_config") {
 			req := &container.UpdateClusterRequest{
 				Update: &container.ClusterUpdate{
 					DesiredNodePoolId: name,
@@ -4174,6 +4673,36 @@ func nodePoolNodeConfigUpdate(d *schema.ResourceData, config *transport_tpg.Conf
 			log.Printf("[INFO] Updated gvnic for node pool %s", name)
 		}
 
+		if d.HasChange(prefix + "node_config.0.guest_accelerator") {
+			req := &container.UpdateNodePoolRequest{
+				NodePoolId:   name,
+				Accelerators: expandGuestAccelerator(d.Get(prefix + "node_config.0.guest_accelerator")),
+			}
+			updateF := func() error {
+				clusterNodePoolsUpdateCall := NewClient(config, userAgent).Projects.Locations.Clusters.NodePools.Update(nodePoolInfo.fullyQualifiedName(name),req)
+				if config.UserProjectOverride {
+					clusterNodePoolsUpdateCall.Header().Add("X-Goog-User-Project", nodePoolInfo.project)
+				}
+				op, err := clusterNodePoolsUpdateCall.Do()
+				if err != nil {
+					return err
+				}
+
+				// Wait until it's updated
+				return ContainerOperationWait(config, op,
+					nodePoolInfo.project,
+					nodePoolInfo.location,
+					"updating GKE node pool guest_accelerator", userAgent,
+					timeout)
+			}
+
+			if err := retryWhileIncompatibleOperation(timeout, npLockKey, updateF); err != nil {
+				return err
+			}
+
+			log.Printf("[INFO] Updated guest_accelerator for node pool %s", name)
+		}
+
 		if d.HasChange(prefix + "node_config.0.kubelet_config") {
 			req := &container.UpdateNodePoolRequest{
 				NodePoolId: name,
@@ -4275,6 +4804,49 @@ func nodePoolNodeConfigUpdate(d *schema.ResourceData, config *transport_tpg.Conf
 			}
 
 			log.Printf("[INFO] Updated windows_node_config for node pool %s", name)
+		}
+		if d.HasChange(prefix + "node_config.0.node_image_config") {
+			req := &container.UpdateClusterRequest{
+				Update: &container.ClusterUpdate{
+					DesiredNodePoolId: name,
+				},
+			}
+			if imageConfig := expandNodeImageConfig(d.Get(prefix + "node_config.0.node_image_config")); imageConfig!=nil {
+			  req.Update.DesiredImage = imageConfig.Image
+			  req.Update.DesiredImageProject = imageConfig.ImageProject
+			}
+
+			if d.HasChange(prefix + "node_config.0.image_type") {
+				req.Update.DesiredImageType = d.Get(prefix + "node_config.0.image_type").(string)
+			} else {
+			  // If only updating the node_image_config (DesiredImage and/or DesiredImage) and
+			  // the image_type unspecified, then it is an use case of custom image feature, where
+			  // the DesiredImageType should be CUSTOM_CONTAINERD (go/gke-custom-image-builder-ug-edit)
+			  req.Update.DesiredImageType = "CUSTOM_CONTAINERD"
+			}
+
+			updateF := func() error {
+				clusterUpdateCall := NewClient(config, userAgent).Projects.Locations.Clusters.Update(nodePoolInfo.parent(), req)
+				if config.UserProjectOverride {
+					clusterUpdateCall.Header().Add("X-Goog-User-Project", nodePoolInfo.project)
+				}
+				op, err := clusterUpdateCall.Do()
+				if err != nil {
+					return err
+				}
+
+				// Wait until it's updated
+				return ContainerOperationWait(config, op,
+					nodePoolInfo.project,
+					nodePoolInfo.location, "updating GKE node pool", userAgent,
+					timeout)
+			}
+
+			if err := retryWhileIncompatibleOperation(timeout, npLockKey, updateF); err != nil {
+				return err
+			}
+
+			log.Printf("[INFO] Updated custom image config for node pool %s", name)
 		}
 		if d.HasChange(prefix + "node_config.0.fast_socket") {
 			req := &container.UpdateNodePoolRequest{

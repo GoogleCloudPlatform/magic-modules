@@ -47,6 +47,8 @@ func TestAccComputeAddress_addressId(t *testing.T) {
 }
 
 func TestAccComputeAddress_internal(t *testing.T) {
+	t.Parallel()
+
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
@@ -745,7 +747,7 @@ resource "google_compute_network" "default" {
 }
 
 resource "google_compute_subnetwork" "foo" {
-  name          = "subnetwork-test-%s"
+  name          = "tf-test-subnetwork-%s"
   ip_cidr_range = "10.0.0.0/16"
   region        = "us-east1"
   network       = google_compute_network.default.self_link
@@ -762,7 +764,7 @@ resource "google_compute_address" "internal_with_subnet" {
 // default subnetwork uses.
 resource "google_compute_address" "internal_with_subnet_and_address" {
   name         = "tf-test-address-internal-with-subnet-and-address-%s"
-  subnetwork   = google_compute_subnetwork.foo.self_link
+  subnetwork   = "regions/${google_compute_subnetwork.foo.region}/subnetworks/${google_compute_subnetwork.foo.name}"
   address_type = "INTERNAL"
   address      = "10.0.42.42"
   region       = "us-east1"
@@ -790,6 +792,8 @@ resource "google_compute_address" "foobar" {
 }
 
 func TestAccComputeAddress_internalIpv6(t *testing.T) {
+	t.Parallel()
+
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
@@ -815,7 +819,7 @@ resource "google_compute_network" "default" {
   auto_create_subnetworks  = false
 }
 resource "google_compute_subnetwork" "foo" {
-  name             = "subnetwork-test-%s"
+  name             = "tf-test-subnetwork-%s"
   ip_cidr_range    = "10.0.0.0/16"
   region           = "us-east1"
   network          = google_compute_network.default.self_link

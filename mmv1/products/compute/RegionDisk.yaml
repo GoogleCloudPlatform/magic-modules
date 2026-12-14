@@ -13,7 +13,6 @@
 
 ---
 name: 'RegionDisk'
-api_resource_type_kind: Disk
 kind: 'compute#disk'
 description: |
   Persistent disks are durable storage devices that function similarly to
@@ -38,12 +37,18 @@ references:
 docs:
 cai_resource_kind: 'RegionDisk'
 base_url: 'projects/{{project}}/regions/{{region}}/disks'
+api_version:
+  ga: '2026-11-01'
+  # Keep beta+ on legacy /compute/beta/ for alpha,beta-only interface and erase_windows_vss_signature.
+  beta: ''
 has_self_link: true
 immutable: true
 timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+# Sweeper skipped because pre_delete must detach the regional disk from any attached instances before deletion.
+exclude_sweeper: true
 async:
   actions: ['create', 'delete', 'update']
   type: 'OpAsync'
@@ -71,26 +76,70 @@ custom_code:
 custom_diff:
   - 'customdiff.ForceNewIfChange("size", IsDiskShrinkage)'
   - 'hyperDiskIopsUpdateDiffSuppress'
-examples:
+  - 'kmsKeyUpdateCustomDiff("disk_encryption_key.0.kms_key_name", "", "disk_encryption_key.0.sha256")'
+samples:
   - name: 'region_disk_basic'
     primary_resource_id: 'regiondisk'
-    vars:
-      region_disk_name: 'my-region-disk'
-      disk_name: 'my-disk'
-      snapshot_name: 'my-snapshot'
+    steps:
+      - name: 'region_disk_basic'
+        resource_id_vars:
+          region_disk_name: 'my-region-disk'
+          disk_name: 'my-disk'
+          snapshot_name: 'my-snapshot'
+  - name: 'region_disk_disk_encryption_key_wo'
+    primary_resource_id: 'regiondisk'
+    tgc_skip_test: write-only fields are not generated for TGC
+    steps:
+      - name: 'region_disk_disk_encryption_key_wo'
+        resource_id_vars:
+          region_disk_name: 'my-region-disk'
+          disk_name: 'my-disk'
+          snapshot_name: 'my-snapshot'
+  - name: 'region_disk_rsa_encrypted_key_wo'
+    primary_resource_id: 'regiondisk'
+    tgc_skip_test: write-only fields are not generated for TGC
+    steps:
+      - name: 'region_disk_rsa_encrypted_key_wo'
+        resource_id_vars:
+          region_disk_name: 'my-region-disk'
+          disk_name: 'my-disk'
+          snapshot_name: 'my-snapshot'
   - name: 'region_disk_async'
     primary_resource_id: 'primary'
-    vars:
-      region_disk_name: 'primary-region-disk'
-      secondary_region_disk_name: 'secondary-region-disk'
+    steps:
+      - name: 'region_disk_async'
+        resource_id_vars:
+          region_disk_name: 'primary-region-disk'
+          secondary_region_disk_name: 'secondary-region-disk'
   - name: 'region_disk_features'
     primary_resource_id: 'regiondisk'
-    vars:
-      region_disk_name: 'my-region-features-disk'
+    steps:
+      - name: 'region_disk_features'
+        resource_id_vars:
+          region_disk_name: 'my-region-features-disk'
   - name: 'region_disk_hyperdisk_balanced_ha_write_many'
     primary_resource_id: 'primary'
-    vars:
-      region_disk_name: 'my-region-hyperdisk'
+    steps:
+      - name: 'region_disk_hyperdisk_balanced_ha_write_many'
+        resource_id_vars:
+          region_disk_name: 'my-region-hyperdisk'
+  - name: 'region_disk_source_machine_image'
+    primary_resource_id: 'regiondisk'
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+      - member: 'serviceAccount:{project_number}-compute@developer.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+    steps:
+      - name: 'region_disk_source_machine_image'
+        resource_id_vars:
+          region_disk_name: 'my-region-disk'
+          vm_name: 'my-vm'
+          machine_image_name: 'my-machine-image'
+          disk_device_name: 'my-disk-device'
+          kms_key_name: 'projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key'
+        test_vars_overrides:
+          kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
 parameters:
   - name: 'region'
     type: ResourceRef
@@ -147,14 +196,22 @@ properties:
       If you do not provide an encryption key when creating the disk, then
       the disk will be encrypted using an automatically generated key and
       you do not need to provide a key to use the disk later.
-    immutable: true
+
+      ~>**NOTE** `kms_key_name` can be added or changed in place. Removing it
+      fails at plan time. Other changes to this block recreate the disk.
+    # NOOP: makes the block updatable without generating an update call.
+    # The key is sent by custom_update; see kmsKeyUpdateCustomDiff.
+    update_url: 'projects/{{project}}/regions/{{region}}/disks/{{name}}/updateKmsKey'
+    update_verb: 'NOOP'
     properties:
       - name: 'rawKey'
         type: String
         description: |
           Specifies a 256-bit customer-supplied encryption key, encoded in
           RFC 4648 base64 to either encrypt or decrypt this resource.
+        immutable: true
         sensitive: true
+        write_only: true
         is_missing_in_cai: true
       - name: 'rsaEncryptedKey'
         type: String
@@ -162,7 +219,9 @@ properties:
           Specifies an RFC 4648 base64 encoded, RSA-wrapped 2048-bit
           customer-supplied encryption key to either encrypt or decrypt
           this resource. You can provide either the rawKey or the rsaEncryptedKey.
+        immutable: true
         sensitive: true
+        write_only: true
         is_missing_in_cai: true
       - name: 'sha256'
         type: String
@@ -175,6 +234,10 @@ properties:
         type: String
         description: |
           The name of the encryption key that is stored in Google Cloud KMS.
+
+          Specify the key without a `/cryptoKeyVersions/` suffix.
+        validation:
+          function: 'verify.ValidateKmsKeyWithoutVersion'
   - name: 'sourceImageEncryptionKey'
     type: NestedObject
     description: |
@@ -230,6 +293,9 @@ properties:
       if the source snapshot is protected by a customer-supplied encryption
       key.
     immutable: true
+    # The Compute API uses sourceSnapshotEncryptionKey only at creation time to decrypt
+    # the source snapshot and does not return it in GET responses.
+    ignore_read: true
     properties:
       - name: 'rawKey'
         type: String
@@ -242,7 +308,6 @@ properties:
         type: String
         description: |
           The name of the encryption key that is stored in Google Cloud KMS.
-        min_version: 'beta'
       - name: 'sha256'
         type: String
         description: |
@@ -257,6 +322,60 @@ properties:
       disk. For example, if you created the persistent disk from a snapshot
       that was later deleted and recreated under the same name, the source
       snapshot ID would identify the exact version of the snapshot that was
+      used.
+    output: true
+  - name: 'sourceMachineImage'
+    type: String
+    # sourceMachineImage is not present in CAI asset
+    is_missing_in_cai: true
+    description: |
+      The source machine image used to create this disk. If the source machine image is
+      encrypted with a customer-managed encryption key, you must also specify the
+      `source_machine_image_encryption_key` block. When creating a disk from a machine image,
+      you must also specify the `source_machine_image_disk_device_name` field.
+      You can provide this as a partial or full URL to the resource. For example, the following
+      are valid values:
+
+      * `https://www.googleapis.com/compute/v1/projects/{project}/global/machineImages/{machineImage}`
+      * `projects/{project}/global/machineImages/{machineImage}`
+      * `global/machineImages/{machineImage}`
+    immutable: true
+    diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
+  - name: 'sourceMachineImageDiskDeviceName'
+    type: String
+    # sourceMachineImageDiskDeviceName is not present in CAI asset
+    is_missing_in_cai: true
+    description: |
+      The device name of the disk in the source machine image to restore from. If
+      `source_machine_image` is set, this field is required. Otherwise, setting this
+      field is not allowed.
+    immutable: true
+  - name: 'sourceMachineImageEncryptionKey'
+    type: NestedObject
+    description: |
+      The customer-managed encryption key (CMEK) of the source machine image. Required if
+      the source machine image is protected by a customer-managed encryption key.
+    immutable: true
+    # The Compute API does not return sourceMachineImageEncryptionKey on GET responses.
+    ignore_read: true
+    properties:
+      - name: 'kmsKeyName'
+        type: String
+        description: |
+          The name of the encryption key that is stored in Google Cloud KMS.
+      - name: 'kmsKeyServiceAccount'
+        type: String
+        description: |
+          The service account used for the encryption request for the given KMS key.
+          If absent, the Compute Engine Service Agent service account is used.
+  - name: 'sourceMachineImageId'
+    type: String
+    description: |
+      The ID value of the machine image used to create this disk. This value
+      identifies the exact machine image that was used to create this persistent
+      disk. For example, if you created the persistent disk from a machine image
+      that was later deleted and recreated under the same name, the source
+      machine image ID would identify the exact version of the machine image that was
       used.
     output: true
   - name: 'labelFingerprint'
@@ -433,12 +552,14 @@ properties:
             - 'VIRTIO_SCSI_MULTIQUEUE'
             - 'WINDOWS'
             - 'GVNIC'
+            - 'IDPF'
             - 'SEV_LIVE_MIGRATABLE'
             - 'SEV_SNP_CAPABLE'
             - 'SUSPEND_RESUME_COMPATIBLE'
             - 'TDX_CAPABLE'
             - 'SEV_LIVE_MIGRATABLE_V2'
             - 'SNP_SVSM_CAPABLE'
+            - 'SUSPEND_SAFE_FPR'
   - name: 'licenses'
     type: Array
     description: Any applicable license URI.

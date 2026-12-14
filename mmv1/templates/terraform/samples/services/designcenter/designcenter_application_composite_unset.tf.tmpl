@@ -1,0 +1,47 @@
+resource "google_design_center_application" "example" {
+  project           = "{{index $.Vars "project"}}"
+  location          = "us-central1"
+  space             = "{{index $.Vars "space"}}"
+  application_id    = "{{index $.ResourceIdVars "application_id"}}"
+  deployment_region = "us-central1"
+
+  source {
+    application_template_revision = "{{index $.Vars "application_template_revision_uri"}}"
+  }
+
+  scope {
+    type = "REGIONAL"
+  }
+
+  component_parameters {
+    component = "{{index $.Vars "component"}}"
+
+    parameters {
+      key   = "location"
+      value = jsonencode("us-central1")
+    }
+
+    application_info {
+      apphub_application_id = "{{index $.ResourceIdVars "apphub_application_id"}}"
+      deployment_region     = "us-central1"
+
+      scope {
+        type = "REGIONAL"
+      }
+
+      attributes {
+        developer_owners {
+          email = "updated-developer@example.com"
+        }
+
+        operator_owners {
+          email = "updated-operator@example.com"
+        }
+
+        business_owners {
+          email = "updated-business@example.com"
+        }
+      }
+    }
+  }
+}

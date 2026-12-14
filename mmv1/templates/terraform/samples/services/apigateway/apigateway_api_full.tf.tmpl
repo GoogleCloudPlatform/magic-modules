@@ -1,0 +1,7 @@
+resource "google_api_gateway_api" "{{$.PrimaryResourceId}}" {
+  api_id = "{{index $.ResourceIdVars "api_id"}}"
+  display_name = "MM Dev API"
+  labels = {
+    environment = "dev"
+  }
+}

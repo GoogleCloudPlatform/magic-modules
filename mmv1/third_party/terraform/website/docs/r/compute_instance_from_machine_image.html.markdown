@@ -4,9 +4,6 @@ description: |-
   Manages a VM instance resource within GCE.
 ---
 
-~> **Warning:** This resource is in beta, and should be used with the terraform-provider-google-beta provider.
-See [Provider Versions](../guides/provider_versions.html.markdown) for more details on beta resources.
-
 # google_compute_instance_from_machine_image
 
 Manages a VM instance resource within GCE. For more information see
@@ -23,7 +20,6 @@ This resource is specifically to create a compute instance from a given
 
 ```hcl
 resource "google_compute_instance_from_machine_image" "tpl" {
-  provider = google-beta
   name     = "instance-from-machine-image"
   zone     = "us-central1-a"
 
@@ -51,6 +47,10 @@ The following arguments are supported:
 
 * `zone` - (Optional) The zone that the machine should be created in. If not
   set, the provider zone is used.
+
+* `network_interface.enable_vpc_scoped_dns` - (Optional) If true, DNS resolution will be enabled over this interface. Only valid with `network_attachment`.
+
+* `network_interface.service_class_id` - (Optional) Producer Service's Service class Id for the region of this network interface. Can only be used with `network_attachment`. It is not possible to use on its own; however, `network_attachment` can be used without `service_class_id`.
 
 In addition to these, most* arguments from `google_compute_instance` are supported
 as a way to override the properties in the machine image. All exported attributes

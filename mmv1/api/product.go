@@ -18,13 +18,12 @@ import (
 	"log"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
-	"golang.org/x/exp/slices"
-	"gopkg.in/yaml.v3"
 )
 
 // Represents a product to be managed
@@ -54,6 +53,10 @@ type Product struct {
 	// The API versions of this product
 	Versions []*product.Version
 
+	// VersionedUrl is the base URL used for interface-based versioning (IBV)
+	// requests across all provider versions when a resource has api_version set.
+	VersionedUrl string `yaml:"versioned_url,omitempty"`
+
 	// The service name from CAI asset name, e.g. bigtable.googleapis.com.
 	CaiAssetService string `yaml:"cai_asset_service,omitempty"`
 
@@ -73,7 +76,8 @@ type Product struct {
 	ClientName string `yaml:"client_name,omitempty"`
 
 	// RepByDefault is if this product should default to REP endpoints if
-	// available. Changing this requires REP to be supported in *ALL* regions
+	// available. Changing this requires REP to be supported in *ALL* regions.
+	// Setting this is currently disallowed.
 	RepByDefault bool `yaml:"rep_by_default,omitempty"`
 
 	// The version of the product which is currently being generated.
@@ -89,11 +93,9 @@ type Product struct {
 	Runtime Runtime `yaml:"-"`
 }
 
-func (p *Product) UnmarshalYAML(value *yaml.Node) error {
+func (p *Product) UnmarshalYAML(unmarshal func(interface{}) error) error {
 	type productAlias Product
-	aliasObj := (*productAlias)(p)
-
-	if err := value.Decode(aliasObj); err != nil {
+	if err := unmarshal((*productAlias)(p)); err != nil {
 		return err
 	}
 
@@ -129,6 +131,70 @@ func (p *Product) Validate() {
 	for _, v := range p.Versions {
 		v.Validate(p.Name)
 	}
+
+	if p.VersionedUrl != "" {
+		if n := len(google.ExtractTemplateVariables(p.VersionedUrl)); n > 1 {
+			log.Fatalf("`versioned_url` %q for product %s must contain at most one template variable (e.g. {{location}} or {{region}}), found %d", p.VersionedUrl, p.Name, n)
+		}
+	}
+
+	if p.RepByDefault {
+		log.Fatalf("cannot set `rep_by_default` to true for product %s", p.Name)
+	}
+}
+
+// ValidateSequentialTestGroups checks product-wide naming and collision
+// invariants across all sequential_test_group samples in p.
+func (p *Product) ValidateSequentialTestGroups() (es []error) {
+	if p == nil || len(p.Objects) == 0 {
+		return nil
+	}
+
+	activeObjs := make([]*Resource, 0, len(p.Objects))
+	for _, obj := range p.Objects {
+		if obj == nil || obj.IsExcluded() {
+			continue
+		}
+		activeObjs = append(activeObjs, obj)
+	}
+	slices.SortStableFunc(activeObjs, func(a, b *Resource) int {
+		return strings.Compare(a.Name, b.Name)
+	})
+
+	seenSubtests := make(map[string]string) // groupKey + "\x00" + subtestName -> description
+	seenHelpers := make(map[string]string)  // helperFunc -> description with group
+
+	for _, obj := range activeObjs {
+		for _, s := range obj.Samples {
+			if s == nil || s.ExcludeTest || s.SequentialTestGroup == "" {
+				continue
+			}
+			key := s.SequentialTestGroup
+
+			desc := fmt.Sprintf("resource %s sample %q", obj.Name, s.Name)
+			subtestName := s.SequentialSubtestName(obj.Name)
+			subtestKey := key + "\x00" + subtestName
+			subtestCollided := false
+			if prev, exists := seenSubtests[subtestKey]; exists {
+				subtestCollided = true
+				es = append(es, fmt.Errorf("product %s: sequential_test_group %q has duplicate subtest name %q between %s and %s", p.Name, key, subtestName, prev, desc))
+			} else {
+				seenSubtests[subtestKey] = desc
+			}
+
+			helperFunc := s.SequentialTestFuncName(p.Name, obj.Name)
+			helperDesc := fmt.Sprintf("%s (group %q)", desc, key)
+			if prev, exists := seenHelpers[helperFunc]; exists {
+				if !subtestCollided {
+					es = append(es, fmt.Errorf("product %s: duplicate sequential helper function %q between %s and %s", p.Name, helperFunc, prev, helperDesc))
+				}
+			} else {
+				seenHelpers[helperFunc] = helperDesc
+			}
+		}
+	}
+
+	return es
 }
 
 // ====================
@@ -330,6 +396,15 @@ func Merge(self, otherObj reflect.Value, version string) {
 
 		if selfObj.Field(i).Kind() == reflect.Slice {
 			DeepMerge(selfObj.Field(i), otherObj.Field(i), version)
+		} else if selfObj.Field(i).Kind() == reflect.Map {
+			if selfObj.Field(i).IsNil() {
+				selfObj.Field(i).Set(otherObj.Field(i))
+			} else {
+				iter := otherObj.Field(i).MapRange()
+				for iter.Next() {
+					selfObj.Field(i).SetMapIndex(iter.Key(), iter.Value())
+				}
+			}
 		} else if selfObj.Field(i).Kind() == reflect.Pointer {
 			// merge the objects that are being pointed to, if both exist (namely, ItemTypes)
 			if reflect.Indirect(selfObj.Field(i)).IsValid() && reflect.Indirect(otherObj.Field(i)).IsValid() {

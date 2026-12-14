@@ -227,6 +227,7 @@ func buildProduct(filePath, output string, root *openapi3.T, header []byte) stri
 	apiVersion := &product.Version{}
 
 	apiVersion.BaseUrl = fmt.Sprintf("%s/%s/", server, version)
+	apiVersion.RepUrl = repUrl(root.Servers, version)
 	// TODO figure out how to tell the API version
 	apiVersion.Name = "ga"
 	apiProduct.Versions = []*product.Version{apiVersion}
@@ -264,6 +265,32 @@ func buildProduct(filePath, output string, root *openapi3.T, header []byte) stri
 		log.Fatalf("error closing product file %v", err)
 	}
 	return productPath
+}
+
+func repUrl(servers openapi3.Servers, version string) string {
+	for _, s := range servers {
+		if s == nil {
+			continue
+		}
+		if dep, ok := s.Extensions["x-google-deprecated"]; ok && anyToBool(dep) {
+			continue
+		}
+		if s.Description == "Regional Endpoint" || strings.Contains(s.URL, ".rep.") {
+			u := strings.TrimSuffix(s.URL, "/")
+			if loc, ok := s.Extensions["x-google-endpoint-location"].(string); ok && loc != "" {
+				if strings.Contains(u, "."+loc+".") {
+					u = strings.Replace(u, "."+loc+".", ".{{location}}.", 1)
+				} else {
+					u = strings.Replace(u, loc, "{{location}}", 1)
+				}
+			} else if !strings.Contains(u, "{{location}}") {
+				re := regexp.MustCompile(`\.[^.]+\.rep\.`)
+				u = re.ReplaceAllString(u, ".{{location}}.rep.")
+			}
+			return fmt.Sprintf("%s/%s/", u, version)
+		}
+	}
+	return ""
 }
 
 func baseUrl(resourcePath string) string {
@@ -394,12 +421,17 @@ func attachStandardFunctionality(resource api.Resource) api.Resource {
 	resource.IdFormat = resource.SelfLink
 	resource.ImportFormat = []string{resource.SelfLink}
 
-	example := r.Examples{}
-	example.Name = "name_of_example_file"
-	example.PrimaryResourceId = "example"
-	example.Vars = map[string]string{"resource_name": "test-resource"}
+	sample := r.Sample{}
+	sample.Name = "name_of_sample_file"
+	sample.PrimaryResourceId = "example"
 
-	resource.Examples = []*r.Examples{&example}
+	step := r.Step{}
+	step.Name = "name_of_sample_file"
+	step.Vars = map[string]string{"resource_name": "test-resource"}
+
+	sample.Steps = []*r.Step{&step}
+
+	resource.Samples = []*r.Sample{&sample}
 
 	resourceNameBytes := []byte(resource.Name)
 	// Write the status as an encoded string to flag when a YAML file has been
@@ -430,6 +462,10 @@ func parseOpenApi(resourcePath, resourceName string, op *openapi3.Operation) []a
 			description = "No description"
 		}
 		paramObj.Description = trimDescription(description)
+
+		if strings.HasPrefix(paramObj.Description, "Deprecated.") {
+			continue
+		}
 
 		if param.Value.Name == "requestId" || param.Value.Name == "validateOnly" || paramObj.Name == "" || paramObj.Name == "updateMask" {
 			continue
@@ -490,9 +526,7 @@ func WriteObject(name string, obj *openapi3.SchemaRef, objType openapi3.Types, u
 		if seenRefs[obj.Ref] {
 			var field api.Type
 			field.Name = name
-			field.Type = "String"
-			field.CustomExpand = "templates/terraform/custom_expand/json_schema.tmpl"
-			field.CustomFlatten = "templates/terraform/custom_flatten/json_schema.tmpl"
+			field.Type = "JsonValue"
 			field.Description = "Recursive field represented as JSON"
 			return field
 		}
@@ -509,9 +543,7 @@ func WriteObject(name string, obj *openapi3.SchemaRef, objType openapi3.Types, u
 		if seenPointers[obj.Value] {
 			var field api.Type
 			field.Name = name
-			field.Type = "String"
-			field.CustomExpand = "templates/terraform/custom_expand/json_schema.tmpl"
-			field.CustomFlatten = "templates/terraform/custom_flatten/json_schema.tmpl"
+			field.Type = "JsonValue"
 			field.Description = "Recursive field represented as JSON"
 			return field
 		}
@@ -679,5 +711,6 @@ func trimDescription(description string) string {
 	for _, line := range lines {
 		trimmedDescription = append(trimmedDescription, strings.Trim(line, " "))
 	}
+
 	return strings.Join(trimmedDescription, "\n")
 }

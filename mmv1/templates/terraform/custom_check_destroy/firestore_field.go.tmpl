@@ -4,7 +4,7 @@
 
 config := acctest.GoogleProviderConfig(t)
 
-url, err := tpgresource.ReplaceVarsForTest(config, rs, "{{"{{"}}FirestoreBasePath{{"}}"}}projects/{{"{{"}}project{{"}}"}}/databases/{{"{{"}}database{{"}}"}}/collectionGroups/{{"{{"}}collection{{"}}"}}/fields/{{"{{"}}field{{"}}"}}")
+url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(firestore.Product, config)+"projects/{{"{{"}}project{{"}}"}}/databases/{{"{{"}}database{{"}}"}}/collectionGroups/{{"{{"}}collection{{"}}"}}/fields/{{"{{"}}field{{"}}"}}")
 if err != nil {
   return err
 }
@@ -21,6 +21,10 @@ if err != nil {
 		// The acceptance test has provisioned the resources under test in a new project, and the destroy check is seeing the
 		// effects of the project not existing. This means the service isn't enabled, and that the resource is definitely destroyed.
 		// We do not return the error in this case - destroy was successful
+		return nil
+	}
+	if e.Code == 404 && regexp.MustCompile(`Project .* or database .* does not exist`).MatchString(e.Message) {
+		// The project or database does not exist, which means the resource is destroyed.
 		return nil
 	}
 

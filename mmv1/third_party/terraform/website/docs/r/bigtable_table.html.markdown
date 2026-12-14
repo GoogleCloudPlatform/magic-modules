@@ -91,7 +91,7 @@ The following arguments are supported:
 !> **Warning:** Modifying the `split_keys` of an existing table will cause Terraform
 to delete/recreate the entire `google_bigtable_table` resource.
 
-* `column_family` - (Optional) A group of columns within a table which share a common configuration. This can be specified multiple times. Structure is documented below.
+* `column_family` - (Optional) A group of columns within a table which share a common configuration. This can be specified multiple times. Structure is [documented below](#nested_column_family).
 
 * `project` - (Optional) The ID of the project in which the resource belongs. If it
     is not provided, the provider project is used.
@@ -100,7 +100,7 @@ to delete/recreate the entire `google_bigtable_table` resource.
 
 * `change_stream_retention` - (Optional) Duration to retain change stream data for the table. Set to 0 to disable. Must be between 1 and 7 days.
 
-* `automated_backup_policy` - (Optional) Defines an automated backup policy for a table, specified by Retention Period and Frequency. To _create_ a table with automated backup disabled, either omit the automated_backup_policy argument, or set both Retention Period and Frequency properties to "0". To disable automated backup on an _existing_ table that has automated backup enabled, set _both_ Retention Period and Frequency properties to "0". When updating an existing table, to modify the Retention Period or Frequency properties of the resource's automated backup policy, set the respective property to a non-zero value. If the automated_backup_policy argument is not provided in the configuration on update, the resource's automated backup policy will _not_ be modified.
+* `automated_backup_policy` - (Optional) Defines an automated backup policy for a table, specified by `retention_period` and `frequency`. To create a table with automated backup disabled, either omit the `automated_backup_policy` argument or set both `retention_period` and `frequency` to "0". To disable automated backup on an existing table that has automated backup enabled, set both `retention_period` and `frequency` to "0". When updating an existing table, change the `retention_period` or `frequency` by setting the respective property to a non-zero value. The policy also accepts an optional `locations` list to specify backup storage locations; if `locations` is omitted, the policy defaults to all clusters in the instance. If the `automated_backup_policy` argument is not provided on update, the resource's automated backup policy will not be modified. Structure is [documented below](#nested_automated_backup_policy).
   
 * `deletion_policy` - (Optional) Whether Terraform will be prevented from destroying the resource. Defaults to "DELETE".
     When a 'terraform destroy' or 'terraform apply' would delete the resource,
@@ -109,12 +109,38 @@ to delete/recreate the entire `google_bigtable_table` resource.
     management without updating or deleting the resource in the API.
     When set to "DELETE", deleting the resource is allowed.
 
+* `tiered_storage_config` - (Optional, [Beta](../guides/provider_versions.html.markdown)) Configuration to enable tiered storage on a table, specified by `infrequent_access`. Enabling this configuration stores infrequently accessed data in a separate, lower-cost storage tier. To create a table with the tiered storage feature disabled or to disable the tiered storage config on an existing table, omit the `tiered_storage_config` argument entirely. Structure is [documented below](#nested_tiered_storage_config).
+
+* `ignore_warnings` - (Optional, [Beta](../guides/provider_versions.html.markdown)) If set to `true`, safety checks are skipped when updating `tiered_storage_config`. This must be set to `true` to enable `tiered_storage_config` on an existing table. It is not required when creating a table, changing `include_if_older_than`, or removing `tiered_storage_config`. This is an option on the update request, not a property of the table, so the API does not store or return it.
+
 -----
 
-`column_family` supports the following arguments:
+<a name="nested_column_family"></a>The `column_family` block supports the following arguments:
 
 * `family` - (Optional) The name of the column family.
 * `type`   - (Optional) The type of the column family.
+
+-----
+
+<a name="nested_automated_backup_policy"></a>The `automated_backup_policy` block supports the following arguments:
+
+* `retention_period` - (Optional) How long the automated backups should be retained.
+
+* `frequency` - (Optional) How frequently automated backups should occur.
+
+* `locations` - (Optional) A list of Cloud Bigtable zones where automated backups are allowed to be created. If empty, automated backups will be created in all zones of the instance. Locations are in the format projects/{project}/locations/{zone}. This field can only be set for tables in Enterprise Plus instances.
+
+-----
+
+<a name="nested_tiered_storage_config"></a>The `tiered_storage_config` block supports the following arguments:
+
+* `infrequent_access` - (Required) Configuration of the infrequently accessed data. Structure is [documented below](#nested_tiered_storage_config_infrequent_access).
+
+-----
+
+<a name="nested_tiered_storage_config_infrequent_access"></a>The `infrequent_access` block supports the following arguments:
+
+* `include_if_older_than` - (Required) Configuration for the minimum duration to retain data in the standard storage tier. For the infrequent access tier, this value must be at least 30 days.
 
 ## Attributes Reference
 

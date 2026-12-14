@@ -30,6 +30,7 @@ docs:
 base_url: 'projects/{{project}}/global/networkEndpointGroups'
 has_self_link: true
 immutable: true
+generate_list_resource: true
 timeouts:
   insert_minutes: 20
   update_minutes: 20
@@ -43,16 +44,22 @@ async:
     resource_inside_response: false
 collection_url_key: 'items'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
-examples:
+samples:
   - name: 'global_network_endpoint_group'
     primary_resource_id: 'neg'
-    vars:
-      neg_name: 'my-lb-neg'
+    steps:
+      - name: 'global_network_endpoint_group'
+        resource_id_vars:
+          neg_name: 'my-lb-neg'
   - name: 'global_network_endpoint_group_ip_address'
     primary_resource_id: 'neg'
-    vars:
-      neg_name: 'my-lb-neg'
+    steps:
+      - name: 'global_network_endpoint_group_ip_address'
+        resource_id_vars:
+          neg_name: 'my-lb-neg'
 parameters:
 properties:
   - name: 'name'
@@ -86,3 +93,9 @@ properties:
     description: |
       The default port used if the port number is not specified in the
       network endpoint.
+  - name: 'generated_id'
+    type: Integer
+    api_name: 'id'
+    output: true
+    description: |
+      The uniquely generated identifier for the resource. This identifier is defined by the server.

@@ -26,9 +26,13 @@ func NewContainerClusterCai2hclConverter(provider *schema.Provider) models.Cai2h
 	}
 }
 
-func (c *ContainerClusterCai2hclConverter) Convert(asset caiasset.Asset) ([]*models.TerraformResourceBlock, error) {
+func (c *ContainerClusterCai2hclConverter) Convert(assets []caiasset.Asset, options *models.ResourceConverterOptions) ([]*models.TerraformResourceBlock, error) {
+	if len(assets) > 1 {
+		return nil, fmt.Errorf("multiple assets are not supported")
+	}
+
 	var blocks []*models.TerraformResourceBlock
-	block, err := c.convertResourceData(asset)
+	block, err := c.convertResourceData(assets[0], options)
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +40,7 @@ func (c *ContainerClusterCai2hclConverter) Convert(asset caiasset.Asset) ([]*mod
 	return blocks, nil
 }
 
-func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.Asset) (*models.TerraformResourceBlock, error) {
+func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.Asset, options *models.ResourceConverterOptions) (*models.TerraformResourceBlock, error) {
 	if asset.Resource == nil || asset.Resource.Data == nil {
 		return nil, fmt.Errorf("asset resource data is nil")
 	}
@@ -127,8 +131,10 @@ func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.As
 	hclData["node_config"] = flattenNodeConfig(asset.Resource.Data["nodeConfig"], nil)
 	hclData["description"] = asset.Resource.Data["description"]
 	hclData["security_posture_config"] = flattenSecurityPostureConfig(asset.Resource.Data["securityPostureConfig"])
-	hclData["enterprise_config"] = flattenEnterpriseConfig(asset.Resource.Data["enterpriseConfig"])
+	// enterprise_config is deprecated and will be removed in a future major release; do not convert
 	hclData["anonymous_authentication_config"] = flattenAnonymousAuthenticationConfig(asset.Resource.Data["anonymousAuthenticationConfig"])
+	hclData["node_creation_config"] = flattenNodeCreationConfig(asset.Resource.Data["nodeCreationConfig"])
+	hclData["control_plane_egress"] = flattenControlPlaneEgress(asset.Resource.Data["controlPlaneEgress"])
 	hclData["notification_config"] = flattenNotificationConfig(asset.Resource.Data["notificationConfig"])
 	hclData["binary_authorization"] = flattenBinaryAuthorization(asset.Resource.Data["binaryAuthorization"])
 	if !enableAutopilot {
@@ -139,6 +145,11 @@ func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.As
 		hclData["node_pool"], err = flattenContainerClusterNodePools(d, config, asset.Resource.Data["nodePools"])
 	}
 	hclData["node_pool_defaults"] = flattenNodePoolDefaults(asset.Resource.Data["nodePoolDefaults"])
+	if !enableAutopilot {
+		if dmpc, ok := asset.Resource.Data["defaultMaxPodsConstraint"].(map[string]interface{}); ok {
+			hclData["default_max_pods_per_node"] = dmpc["maxPodsPerNode"]
+		}
+	}
 	hclData["authenticator_groups_config"] = flattenAuthenticatorGroupsConfig(asset.Resource.Data["authenticatorGroupsConfig"])
 	hclData["control_plane_endpoints_config"] = flattenControlPlaneEndpointsConfig(asset.Resource.Data["controlPlaneEndpointsConfig"])
 
@@ -168,6 +179,9 @@ func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.As
 		}
 		hclData["private_ipv6_google_access"] = nc["privateIpv6GoogleAccess"]
 		hclData["datapath_provider"] = nc["datapathProvider"]
+		if dvc, ok := nc["dataplaneV2Config"].(map[string]interface{}); ok {
+			hclData["dataplane_optimization_mode"] = dvc["scalabilityMode"]
+		}
 		if v := nc["enableMultiNetworking"]; v != nil && v != false {
 			hclData["enable_multi_networking"] = v
 		}
@@ -197,10 +211,14 @@ func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.As
 
 	if ipAlloc, ok := asset.Resource.Data["ipAllocationPolicy"].(map[string]interface{}); !ok || ipAlloc == nil {
 		hclData["networking_mode"] = "ROUTES"
-	} else if useIpAliases, ok := ipAlloc["useIpAliases"].(bool); !ok || !useIpAliases {
-		hclData["networking_mode"] = "ROUTES"
 	} else {
-		hclData["networking_mode"] = "VPC_NATIVE"
+		useIpAliases, _ := ipAlloc["useIpAliases"].(bool)
+		stackType, _ := ipAlloc["stackType"].(string)
+		if !useIpAliases && stackType != "IPV6" {
+			hclData["networking_mode"] = "ROUTES"
+		} else {
+			hclData["networking_mode"] = "VPC_NATIVE"
+		}
 	}
 
 	hclData["maintenance_policy"] = flattenMaintenancePolicy(asset.Resource.Data["maintenancePolicy"])
@@ -219,6 +237,9 @@ func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.As
 	hclData["enable_k8s_beta_apis"] = flattenEnableK8sBetaApis(asset.Resource.Data["enableK8sBetaApis"])
 	hclData["logging_config"] = flattenContainerClusterLoggingConfig(asset.Resource.Data["loggingConfig"])
 	hclData["monitoring_config"] = flattenMonitoringConfig(asset.Resource.Data["monitoringConfig"])
+	hclData["managed_opentelemetry_config"] = flattenManagedOpenTelemetryConfig(asset.Resource.Data["managedOpentelemetryConfig"])
+	hclData["rollback_safe_upgrade"] = flattenRollbackSafeUpgrade(asset.Resource.Data["rollbackSafeUpgrade"])
+	hclData["schedule_upgrade_config"] = flattenScheduleUpgradeConfig(asset.Resource.Data["scheduleUpgradeConfig"])
 	hclData["node_pool_auto_config"] = flattenNodePoolAutoConfig(asset.Resource.Data["nodePoolAutoConfig"])
 	hclData["rbac_binding_config"] = flattenRBACBindingConfig(asset.Resource.Data["rbacBindingConfig"])
 
@@ -228,8 +249,14 @@ func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.As
 	}
 	// name is likely string, safe cast or fallback
 	name, _ := asset.Resource.Data["name"].(string)
+	var hclBlockName string
+	if options != nil && options.ResourceName != "" {
+		hclBlockName = options.ResourceName
+	} else {
+		hclBlockName = name
+	}
 	return &models.TerraformResourceBlock{
-		Labels: []string{c.name, name},
+		Labels: []string{c.name, hclBlockName},
 		Value:  ctyVal,
 	}, nil
 }
@@ -245,26 +272,6 @@ func flattenSecurityPostureConfig(v interface{}) []map[string]interface{} {
 	transformed := map[string]interface{}{
 		"mode":               spc["mode"],
 		"vulnerability_mode": spc["vulnerabilityMode"],
-	}
-
-	return []map[string]interface{}{transformed}
-}
-
-func flattenEnterpriseConfig(v interface{}) []map[string]interface{} {
-	if v == nil {
-		return nil
-	}
-	ec, ok := v.(map[string]interface{})
-	if !ok {
-		return nil
-	}
-	transformed := make(map[string]interface{})
-	if ec["desiredTier"] != nil {
-		transformed["desired_tier"] = ec["desiredTier"]
-	}
-
-	if len(transformed) == 0 {
-		return nil
 	}
 
 	return []map[string]interface{}{transformed}
@@ -635,6 +642,58 @@ func flattenClusterAddonsConfig(v interface{}, enableAutopilot bool) []map[strin
 		}
 	}
 
+	if val, ok := c["slurmOperatorConfig"].(map[string]interface{}); ok {
+		enabled := false
+		if v, ok := val["enabled"]; ok && v != nil {
+			enabled = v.(bool)
+		}
+
+		result["slurm_operator_config"] = []map[string]interface{}{
+			{
+				"enabled": enabled,
+			},
+		}
+	}
+
+	if val, ok := c["nodeReadinessConfig"].(map[string]interface{}); ok {
+		enabled := false
+		if v, ok := val["enabled"]; ok && v != nil {
+			enabled = v.(bool)
+		}
+
+		result["node_readiness_config"] = []map[string]interface{}{
+			{
+				"enabled": enabled,
+			},
+		}
+	}
+
+	if val, ok := c["highScaleCheckpointingConfig"].(map[string]interface{}); ok {
+		enabled := false
+		if v, ok := val["enabled"]; ok && v != nil {
+			enabled = v.(bool)
+		}
+
+		result["high_scale_checkpointing_config"] = []map[string]interface{}{
+			{
+				"enabled": enabled,
+			},
+		}
+	}
+
+	if val, ok := c["agentSandboxConfig"].(map[string]interface{}); ok {
+		enabled := false
+		if v, ok := val["enabled"]; ok && v != nil {
+			enabled = v.(bool)
+		}
+
+		result["agent_sandbox_config"] = []map[string]interface{}{
+			{
+				"enabled": enabled,
+			},
+		}
+	}
+
 	return []map[string]interface{}{result}
 }
 
@@ -771,8 +830,12 @@ func flattenVerticalPodAutoscaling(v interface{}) []map[string]interface{} {
 	if !ok {
 		return nil
 	}
+	enabled := c["enabled"]
+	if enabled == nil {
+		enabled = false
+	}
 	transformed := map[string]interface{}{
-		"enabled": c["enabled"],
+		"enabled": enabled,
 	}
 
 	return []map[string]interface{}{transformed}
@@ -951,8 +1014,9 @@ func flattenIPAllocationPolicy(v interface{}, d *schema.ResourceData, config *tr
 		return nil, nil // Should not happen if v is not nil and correct type is passed
 	}
 
-	useIpAliases, ok := p["useIpAliases"].(bool)
-	if !ok || !useIpAliases {
+	useIpAliases, _ := p["useIpAliases"].(bool)
+	stackType, _ := p["stackType"].(string)
+	if !useIpAliases && stackType != "IPV6" {
 		if d != nil {
 			if err := d.Set("networking_mode", "ROUTES"); err != nil {
 				return nil, fmt.Errorf("Error setting networking_mode: %s", err)
@@ -970,7 +1034,6 @@ func flattenIPAllocationPolicy(v interface{}, d *schema.ResourceData, config *tr
 	// handle older clusters that return JSON null
 	// corresponding to "STACK_TYPE_UNSPECIFIED" due to GKE declining to backfill
 	// equivalent to default_if_empty
-	stackType, _ := p["stackType"].(string)
 	if stackType == "" {
 		stackType = "IPV4"
 	}
@@ -1095,6 +1158,50 @@ func flattenMaintenancePolicy(v interface{}) []map[string]interface{} {
 
 			transformed["recurring_window"] = []map[string]interface{}{windowMap}
 		}
+
+		if recurringMaintenanceWindow, ok := window["recurringMaintenanceWindow"].(map[string]interface{}); ok && recurringMaintenanceWindow != nil {
+			windowMap := map[string]interface{}{}
+			windowMap["window_start_time"] = []map[string]interface{}{}
+			startTime, _ := recurringMaintenanceWindow["windowStartTime"].(map[string]interface{})
+			hours := interface{}(0)
+			minutes := interface{}(0)
+			seconds := interface{}(0)
+			if startTime != nil {
+				if startTime["hours"] != nil {
+					hours = startTime["hours"]
+				}
+				if startTime["minutes"] != nil {
+					minutes = startTime["minutes"]
+				}
+				if startTime["seconds"] != nil {
+					seconds = startTime["seconds"]
+				}
+			}
+			windowMap["window_start_time"] = []map[string]interface{}{
+				{
+					"hours":   hours,
+					"minutes": minutes,
+					"seconds": seconds,
+				},
+			}
+
+			delay, _ := recurringMaintenanceWindow["delayUntil"].(map[string]interface{})
+			if delay != nil {
+				windowMap["delay_until"] = []map[string]interface{}{
+					{
+						"year":  delay["year"],
+						"month": delay["month"],
+						"day":   delay["day"],
+					},
+				}
+			}
+
+			windowMap["window_duration"] = recurringMaintenanceWindow["windowDuration"]
+			windowMap["recurrence"] = recurringMaintenanceWindow["recurrence"]
+
+			transformed["recurring_maintenance_window"] = []map[string]interface{}{windowMap}
+		}
+
 	}
 
 	if disruptionBudget, ok := mp["disruptionBudget"].(map[string]interface{}); ok && disruptionBudget != nil {
@@ -1113,8 +1220,9 @@ func flattenMaintenancePolicy(v interface{}) []map[string]interface{} {
 	}
 
 	_, hasDaily := transformed["daily_maintenance_window"]
-	_, hasRecurring := transformed["recurring_window"]
-	if !hasDaily && !hasRecurring {
+	_, hasRecurringWindow := transformed["recurring_window"]
+	_, hasRecurringMaintenance := transformed["recurring_maintenance_window"]
+	if !hasDaily && !hasRecurringWindow && !hasRecurringMaintenance {
 		return nil
 	}
 
@@ -1923,4 +2031,93 @@ func flattenRBACBindingConfig(v interface{}) []map[string]interface{} {
 	}
 
 	return []map[string]interface{}{transformed}
+}
+
+func flattenNodeCreationConfig(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	ncc, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	mode, ok := ncc["nodeCreationMode"].(string)
+	if !ok || mode == "" || mode == "NODE_CREATION_MODE_UNSPECIFIED" {
+		return nil
+	}
+	transformed := map[string]interface{}{
+		"node_creation_mode": mode,
+	}
+	return []map[string]interface{}{transformed}
+}
+
+func flattenControlPlaneEgress(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	cpe, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	transformed := map[string]interface{}{
+		"mode": cpe["mode"],
+	}
+	return []map[string]interface{}{transformed}
+}
+
+func flattenManagedOpenTelemetryConfig(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	scope, ok := c["scope"].(string)
+	if !ok || scope == "" || scope == "SCOPE_UNSPECIFIED" {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"scope": scope,
+		},
+	}
+}
+
+func flattenRollbackSafeUpgrade(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	soakDuration, ok := c["controlPlaneSoakDuration"].(string)
+	if !ok || soakDuration == "" {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"control_plane_soak_duration": soakDuration,
+		},
+	}
+}
+
+func flattenScheduleUpgradeConfig(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	enabled := false
+	if val, ok := c["enabled"].(bool); ok {
+		enabled = val
+	}
+	return []map[string]interface{}{
+		{
+			"enabled": enabled,
+		},
+	}
 }

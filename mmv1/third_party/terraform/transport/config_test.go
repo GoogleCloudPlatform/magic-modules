@@ -1,22 +1,64 @@
 package transport_test
 
 import (
+	"bytes"
 	"context"
-	"io/ioutil"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
-	"github.com/hashicorp/terraform-provider-google/google/provider"
-	compute_tpg "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
-	googleoauth "golang.org/x/oauth2/google"
+	"golang.org/x/oauth2"
+	"google.golang.org/grpc"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 )
 
 const testOauthScope = "https://www.googleapis.com/auth/compute"
+
+var testHandleSDKDefaultsSchema = map[string]*schema.Schema{
+	"impersonate_service_account": {
+		Type:     schema.TypeString,
+		Optional: true,
+	},
+	"project": {
+		Type:     schema.TypeString,
+		Optional: true,
+	},
+	"billing_project": {
+		Type:     schema.TypeString,
+		Optional: true,
+	},
+	"region": {
+		Type:     schema.TypeString,
+		Optional: true,
+	},
+	"zone": {
+		Type:     schema.TypeString,
+		Optional: true,
+	},
+	"user_project_override": {
+		Type:     schema.TypeBool,
+		Optional: true,
+	},
+	"request_reason": {
+		Type:     schema.TypeString,
+		Optional: true,
+	},
+}
 
 func TestHandleSDKDefaults_BillingProject(t *testing.T) {
 	cases := map[string]struct {
@@ -51,9 +93,9 @@ func TestHandleSDKDefaults_BillingProject(t *testing.T) {
 		t.Run(tn, func(t *testing.T) {
 
 			// Arrange
-			// Create empty schema.ResourceData using the SDK Provider schema
+			// Create empty schema.ResourceData using the SDK Provider schema fields read by HandleSDKDefaults
 			emptyConfigMap := map[string]interface{}{}
-			d := schema.TestResourceDataRaw(t, provider.Provider().Schema, emptyConfigMap)
+			d := schema.TestResourceDataRaw(t, testHandleSDKDefaultsSchema, emptyConfigMap)
 
 			// Set config value(s)
 			if tc.ConfigValue != "" {
@@ -154,9 +196,9 @@ func TestHandleSDKDefaults_UserProjectOverride(t *testing.T) {
 	for tn, tc := range cases {
 		t.Run(tn, func(t *testing.T) {
 			// Arrange
-			// Create empty schema.ResourceData using the SDK Provider schema
+			// Create empty schema.ResourceData using the SDK Provider schema fields read by HandleSDKDefaults
 			emptyConfigMap := map[string]interface{}{}
-			d := schema.TestResourceDataRaw(t, provider.Provider().Schema, emptyConfigMap)
+			d := schema.TestResourceDataRaw(t, testHandleSDKDefaultsSchema, emptyConfigMap)
 
 			// Set config value(s)
 			if tc.SetViaConfig {
@@ -210,7 +252,7 @@ func TestConfigLoadAndValidate_accountFilePath(t *testing.T) {
 }
 
 func TestConfigLoadAndValidate_accountFileJSON(t *testing.T) {
-	contents, err := ioutil.ReadFile(transport_tpg.TestFakeCredentialsPath)
+	contents, err := os.ReadFile(transport_tpg.TestFakeCredentialsPath)
 	if err != nil {
 		t.Fatalf("error: %v", err)
 	}
@@ -238,19 +280,319 @@ func TestConfigLoadAndValidate_accountFileJSONInvalid(t *testing.T) {
 	}
 }
 
+func TestGetCredentials_doesNotLeakCredentialsInError(t *testing.T) {
+	// A service-account key whose "type" is corrupted: still valid JSON, so it
+	// reaches the credential load and fails to parse there. The returned error
+	// surfaces to the terminal and CI logs, so it must not echo the key material.
+	const secret = "MIISECRETKEYMATERIAL_DO_NOT_LEAK"
+	creds := fmt.Sprintf(`{"type":"service_acount","project_id":"my-proj","private_key_id":"abc","private_key":"-----BEGIN PRIVATE KEY-----\n%s\n-----END PRIVATE KEY-----\n","client_email":"sa@my-proj.iam.gserviceaccount.com","token_uri":"https://oauth2.googleapis.com/token"}`, secret)
+
+	config := &transport_tpg.Config{
+		Context:     context.Background(),
+		Credentials: creds,
+		Project:     "my-gce-project",
+		Region:      "us-central1",
+	}
+
+	_, err := config.GetCredentials([]string{testOauthScope}, false)
+	if err == nil {
+		t.Fatalf("expected an error loading invalid credentials, got nil")
+	}
+	if strings.Contains(err.Error(), secret) {
+		t.Fatalf("credentials leaked in error message: %s", err)
+	}
+}
+
+func makeTestServiceAccountJSON(t *testing.T, universeDomain string) string {
+	t.Helper()
+
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("failed to generate test rsa key: %v", err)
+	}
+	pkcs8, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatalf("failed to marshal test private key: %v", err)
+	}
+	pemBytes := pem.EncodeToMemory(&pem.Block{
+		Type:  "PRIVATE KEY",
+		Bytes: pkcs8,
+	})
+
+	payload := map[string]any{
+		"type":           "service_account",
+		"project_id":     "test-project",
+		"private_key_id": "test-key-id",
+		"private_key":    string(pemBytes),
+		"client_email":   "source@test-project.iam.gserviceaccount.com",
+		"client_id":      "1234567890",
+		"token_uri":      "https://oauth2.googleapis.com/token",
+	}
+	if universeDomain != "" {
+		payload["universe_domain"] = universeDomain
+	}
+
+	b, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatalf("failed to marshal test credentials: %v", err)
+	}
+	return string(b)
+}
+
+func TestGetCredentials_impersonationUniverseDomain(t *testing.T) {
+	tpcJSON := makeTestServiceAccountJSON(t, "tpc.example.goog")
+	gduJSON := makeTestServiceAccountJSON(t, "")
+
+	tpcFile := filepath.Join(t.TempDir(), "tpc-adc.json")
+	if err := os.WriteFile(tpcFile, []byte(tpcJSON), 0600); err != nil {
+		t.Fatalf("failed to write TPC ADC file: %v", err)
+	}
+	gduFile := filepath.Join(t.TempDir(), "gdu-adc.json")
+	if err := os.WriteFile(gduFile, []byte(gduJSON), 0600); err != nil {
+		t.Fatalf("failed to write GDU ADC file: %v", err)
+	}
+
+	cases := []struct {
+		name                  string
+		adcPath               string
+		credentials           string
+		configuredUniverse    string
+		expectedUniverse      string
+		checkTokenMismatchErr bool
+	}{
+		{
+			name:               "ADC TPC with impersonation and omitted universe domain",
+			adcPath:            tpcFile,
+			configuredUniverse: "",
+			expectedUniverse:   "tpc.example.goog",
+		},
+		{
+			name:                  "ADC TPC with impersonation and explicit googleapis.com",
+			adcPath:               tpcFile,
+			configuredUniverse:    "googleapis.com",
+			expectedUniverse:      "tpc.example.goog",
+			checkTokenMismatchErr: true,
+		},
+		{
+			name:               "ADC GDU with impersonation and explicit TPC universe domain",
+			adcPath:            gduFile,
+			configuredUniverse: "tpc.example.goog",
+			expectedUniverse:   "googleapis.com",
+		},
+		{
+			name:                  "explicit credentials TPC with impersonation and explicit googleapis.com",
+			credentials:           tpcJSON,
+			configuredUniverse:    "googleapis.com",
+			expectedUniverse:      "tpc.example.goog",
+			checkTokenMismatchErr: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.adcPath != "" {
+				t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", tc.adcPath)
+			}
+
+			config := &transport_tpg.Config{
+				Context:                   context.Background(),
+				Credentials:               tc.credentials,
+				UniverseDomain:            tc.configuredUniverse,
+				ImpersonateServiceAccount: "target@test-project.iam.gserviceaccount.com",
+			}
+
+			creds, err := config.GetCredentials(transport_tpg.DefaultClientScopes, false)
+			if err != nil {
+				t.Fatalf("GetCredentials returned unexpected error: %v", err)
+			}
+			if config.UniverseDomain != tc.expectedUniverse {
+				t.Fatalf("expected config.UniverseDomain=%q, got %q", tc.expectedUniverse, config.UniverseDomain)
+			}
+
+			if tc.checkTokenMismatchErr {
+				_, err := creds.TokenSource.Token()
+				if err == nil {
+					t.Fatalf("expected universe domain mismatch error from Token(), got nil")
+				}
+				if !strings.Contains(err.Error(), "does not match the universe domain found in the credentials") {
+					t.Fatalf("expected universe domain mismatch error from impersonate client, got: %v", err)
+				}
+			}
+		})
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+func TestConfigLoadAndValidate_externalCredentialsUniverseDomain(t *testing.T) {
+	const saEmail = "test-sa@my-proj.iam.gserviceaccount.com"
+	const testJWT = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+
+	cases := map[string]struct {
+		universeDomain string
+		wantSTSHost    string
+		wantIAMHost    string
+	}{
+		"default universe domain when unset": {
+			universeDomain: "",
+			wantSTSHost:    "sts.googleapis.com",
+			wantIAMHost:    "iamcredentials.googleapis.com",
+		},
+		"explicit googleapis.com universe domain": {
+			universeDomain: "googleapis.com",
+			wantSTSHost:    "sts.googleapis.com",
+			wantIAMHost:    "iamcredentials.googleapis.com",
+		},
+		"custom universe domain": {
+			universeDomain: "fakedomain.test",
+			wantSTSHost:    "sts.fakedomain.test",
+			wantIAMHost:    "iamcredentials.fakedomain.test",
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("TF_LOG", "")
+
+			type recordedReq struct {
+				url  string
+				host string
+				auth string
+			}
+			var recorded []recordedReq
+
+			mockClient := &http.Client{
+				Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+					recorded = append(recorded, recordedReq{
+						url:  req.URL.String(),
+						host: req.URL.Host,
+						auth: req.Header.Get("Authorization"),
+					})
+
+					switch {
+					case strings.HasPrefix(req.URL.Host, "sts."):
+						return &http.Response{
+							StatusCode: http.StatusOK,
+							Header:     http.Header{"Content-Type": []string{"application/json"}},
+							Body: io.NopCloser(strings.NewReader(
+								`{"access_token":"fake-sts-bearer-token","issued_token_type":"urn:ietf:params:oauth:token-type:access_token","token_type":"Bearer","expires_in":3600}`,
+							)),
+						}, nil
+					case strings.HasPrefix(req.URL.Host, "iamcredentials."):
+						expireTime := time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
+						return &http.Response{
+							StatusCode: http.StatusOK,
+							Header:     http.Header{"Content-Type": []string{"application/json"}},
+							Body: io.NopCloser(strings.NewReader(
+								`{"accessToken":"fake-impersonated-token","expireTime":"` + expireTime + `"}`,
+							)),
+						}, nil
+					default:
+						return nil, fmt.Errorf("unexpected outbound request to %s", req.URL.String())
+					}
+				}),
+			}
+
+			ctx := context.WithValue(context.Background(), oauth2.HTTPClient, mockClient)
+			config := &transport_tpg.Config{
+				UniverseDomain: tc.universeDomain,
+				ExternalCredentials: &transport_tpg.ExternalCredentials{
+					Audience:            "//iam.googleapis.com/projects/123456/locations/global/workloadIdentityPools/pool/providers/provider",
+					ServiceAccountEmail: saEmail,
+					IdentityToken:       testJWT,
+				},
+			}
+
+			if err := config.LoadAndValidate(ctx); err != nil {
+				t.Fatalf("LoadAndValidate failed: %v", err)
+			}
+
+			tok, err := config.TokenSource.Token()
+			if err != nil {
+				t.Fatalf("Token() failed: %v", err)
+			}
+			if tok.AccessToken != "fake-impersonated-token" {
+				t.Fatalf("unexpected access token: got %q, want %q", tok.AccessToken, "fake-impersonated-token")
+			}
+
+			if len(recorded) != 2 {
+				t.Fatalf("expected 2 requests (STS and IAMCredentials), got %d: %+v", len(recorded), recorded)
+			}
+
+			wantSTSURL := fmt.Sprintf("https://%s/v1/token", tc.wantSTSHost)
+			if recorded[0].url != wantSTSURL {
+				t.Errorf("STS request URL = %q, want %q", recorded[0].url, wantSTSURL)
+			}
+
+			wantIAMURL := fmt.Sprintf("https://%s/v1/projects/-/serviceAccounts/%s:generateAccessToken", tc.wantIAMHost, saEmail)
+			if recorded[1].url != wantIAMURL {
+				t.Errorf("IAMCredentials request URL = %q, want %q", recorded[1].url, wantIAMURL)
+			}
+			if recorded[1].auth != "Bearer fake-sts-bearer-token" {
+				t.Errorf("IAMCredentials Authorization header = %q, want %q", recorded[1].auth, "Bearer fake-sts-bearer-token")
+			}
+		})
+	}
+}
+
+func getTestAccessToken(t *testing.T, scopes []string, initialCredentialsOnly bool) string {
+	t.Helper()
+
+	cfg := &transport_tpg.Config{
+		Context:                   context.Background(),
+		Credentials:               envvar.GetTestCredsFromEnv(),
+		AccessToken:               envvar.GetTestAccessTokenFromEnv(),
+		ImpersonateServiceAccount: envvar.GetTestImpersonateServiceAccountFromEnv(),
+	}
+	creds, err := cfg.GetCredentials(scopes, initialCredentialsOnly)
+	if err != nil {
+		t.Fatalf("error loading test credentials: %s", err)
+	}
+	token, err := creds.TokenSource.Token()
+	if err != nil {
+		t.Fatalf("Unable to generate test access token: %s", err)
+	}
+	return token.AccessToken
+}
+
+func resolveTestImpersonateServiceAccount(t *testing.T) (target string, delegates []string, initialOnly bool) {
+	t.Helper()
+
+	explicitTarget := envvar.MultiEnvSearch([]string{"IMPERSONATE_SERVICE_ACCOUNT_ACCTEST"})
+	envTarget := envvar.GetTestImpersonateServiceAccountFromEnv()
+
+	if explicitTarget != "" {
+		if envTarget != "" && envTarget != explicitTarget {
+			delegates = []string{envTarget}
+		}
+		return explicitTarget, delegates, false
+	}
+	if envTarget != "" {
+		return envTarget, nil, true
+	}
+	t.Skip("One of IMPERSONATE_SERVICE_ACCOUNT_ACCTEST, GOOGLE_IMPERSONATE_SERVICE_ACCOUNT must be set")
+	return "", nil, false
+}
+
 func TestAccConfigLoadValidate_credentials(t *testing.T) {
 	if os.Getenv(envvar.TestEnvVar) == "" {
 		t.Skipf("Network access not allowed; use %s=1 to enable", envvar.TestEnvVar)
 	}
-	acctest.AccTestPreCheck(t)
+	envvar.AccTestPreCheck(t)
 
 	creds := envvar.GetTestCredsFromEnv()
 	proj := envvar.GetTestProjectFromEnv()
 
 	config := &transport_tpg.Config{
-		Credentials: creds,
-		Project:     proj,
-		Region:      "us-central1",
+		Credentials:               creds,
+		AccessToken:               envvar.GetTestAccessTokenFromEnv(),
+		ImpersonateServiceAccount: envvar.GetTestImpersonateServiceAccountFromEnv(),
+		Project:                   proj,
+		Region:                    "us-central1",
 	}
 
 	err := config.LoadAndValidate(context.Background())
@@ -258,7 +600,13 @@ func TestAccConfigLoadValidate_credentials(t *testing.T) {
 		t.Fatalf("error: %v", err)
 	}
 
-	_, err = compute_tpg.NewClient(config, config.UserAgent).Zones.Get(proj, "us-central1-a").Do()
+	_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   proj,
+		RawURL:    fmt.Sprintf("https://compute.googleapis.com/compute/v1/projects/%s/zones/us-central1-a", proj),
+		UserAgent: config.UserAgent,
+	})
 	if err != nil {
 		t.Fatalf("expected call with loaded config client to work, got error: %s", err)
 	}
@@ -268,14 +616,49 @@ func TestAccConfigLoadValidate_impersonated(t *testing.T) {
 	if os.Getenv(envvar.TestEnvVar) == "" {
 		t.Skipf("Network access not allowed; use %s=1 to enable", envvar.TestEnvVar)
 	}
-	acctest.AccTestPreCheck(t)
+	envvar.AccTestPreCheck(t)
 
-	serviceaccount := envvar.MultiEnvSearch([]string{"IMPERSONATE_SERVICE_ACCOUNT_ACCTEST"})
+	serviceaccount, delegates, _ := resolveTestImpersonateServiceAccount(t)
 	creds := envvar.GetTestCredsFromEnv()
 	proj := envvar.GetTestProjectFromEnv()
 
 	config := &transport_tpg.Config{
-		Credentials:               creds,
+		Credentials:                        creds,
+		ImpersonateServiceAccount:          serviceaccount,
+		ImpersonateServiceAccountDelegates: delegates,
+		Project:                            proj,
+		Region:                             "us-central1",
+	}
+
+	err := config.LoadAndValidate(context.Background())
+	if err != nil {
+		t.Fatalf("error: %v", err)
+	}
+
+	_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   proj,
+		RawURL:    fmt.Sprintf("https://compute.googleapis.com/compute/v1/projects/%s/zones/us-central1-a", proj),
+		UserAgent: config.UserAgent,
+	})
+	if err != nil {
+		t.Fatalf("expected API call with loaded config to work, got error: %s", err)
+	}
+}
+
+func TestAccConfigLoadValidate_accessTokenImpersonated(t *testing.T) {
+	if os.Getenv(envvar.TestEnvVar) == "" {
+		t.Skipf("Network access not allowed; use %s=1 to enable", envvar.TestEnvVar)
+	}
+	envvar.AccTestPreCheck(t)
+
+	proj := envvar.GetTestProjectFromEnv()
+	serviceaccount, _, initialOnly := resolveTestImpersonateServiceAccount(t)
+	token := getTestAccessToken(t, transport_tpg.DefaultClientScopes, initialOnly)
+
+	config := &transport_tpg.Config{
+		AccessToken:               token,
 		ImpersonateServiceAccount: serviceaccount,
 		Project:                   proj,
 		Region:                    "us-central1",
@@ -286,45 +669,13 @@ func TestAccConfigLoadValidate_impersonated(t *testing.T) {
 		t.Fatalf("error: %v", err)
 	}
 
-	_, err = compute_tpg.NewClient(config, config.UserAgent).Zones.Get(proj, "us-central1-a").Do()
-	if err != nil {
-		t.Fatalf("expected API call with loaded config to work, got error: %s", err)
-	}
-}
-
-func TestAccConfigLoadValidate_accessTokenImpersonated(t *testing.T) {
-	if os.Getenv(envvar.TestEnvVar) == "" {
-		t.Skipf("Network access not allowed; use %s=1 to enable", envvar.TestEnvVar)
-	}
-	acctest.AccTestPreCheck(t)
-
-	creds := envvar.GetTestCredsFromEnv()
-	proj := envvar.GetTestProjectFromEnv()
-	serviceaccount := envvar.MultiEnvSearch([]string{"IMPERSONATE_SERVICE_ACCOUNT_ACCTEST"})
-
-	c, err := googleoauth.CredentialsFromJSON(context.Background(), []byte(creds), transport_tpg.DefaultClientScopes...)
-	if err != nil {
-		t.Fatalf("invalid test credentials: %s", err)
-	}
-
-	token, err := c.TokenSource.Token()
-	if err != nil {
-		t.Fatalf("Unable to generate test access token: %s", err)
-	}
-
-	config := &transport_tpg.Config{
-		AccessToken:               token.AccessToken,
-		ImpersonateServiceAccount: serviceaccount,
-		Project:                   proj,
-		Region:                    "us-central1",
-	}
-
-	err = config.LoadAndValidate(context.Background())
-	if err != nil {
-		t.Fatalf("error: %v", err)
-	}
-
-	_, err = compute_tpg.NewClient(config, config.UserAgent).Zones.Get(proj, "us-central1-a").Do()
+	_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   proj,
+		RawURL:    fmt.Sprintf("https://compute.googleapis.com/compute/v1/projects/%s/zones/us-central1-a", proj),
+		UserAgent: config.UserAgent,
+	})
 	if err != nil {
 		t.Fatalf("expected API call with loaded config to work, got error: %s", err)
 	}
@@ -334,33 +685,35 @@ func TestAccConfigLoadValidate_accessToken(t *testing.T) {
 	if os.Getenv(envvar.TestEnvVar) == "" {
 		t.Skipf("Network access not allowed; use %s=1 to enable", envvar.TestEnvVar)
 	}
-	acctest.AccTestPreCheck(t)
+	envvar.AccTestPreCheck(t)
 
-	creds := envvar.GetTestCredsFromEnv()
 	proj := envvar.GetTestProjectFromEnv()
-
-	c, err := googleoauth.CredentialsFromJSON(context.Background(), []byte(creds), testOauthScope)
-	if err != nil {
-		t.Fatalf("invalid test credentials: %s", err)
+	scopes := []string{testOauthScope}
+	if envvar.GetTestImpersonateServiceAccountFromEnv() != "" {
+		// Config.GetCredentials applies scopes to source credentials too, and
+		// IAM Credentials API requires cloud-platform on the source token.
+		scopes = transport_tpg.DefaultClientScopes
 	}
-
-	token, err := c.TokenSource.Token()
-	if err != nil {
-		t.Fatalf("Unable to generate test access token: %s", err)
-	}
+	token := getTestAccessToken(t, scopes, false)
 
 	config := &transport_tpg.Config{
-		AccessToken: token.AccessToken,
+		AccessToken: token,
 		Project:     proj,
 		Region:      "us-central1",
 	}
 
-	err = config.LoadAndValidate(context.Background())
+	err := config.LoadAndValidate(context.Background())
 	if err != nil {
 		t.Fatalf("error: %v", err)
 	}
 
-	_, err = compute_tpg.NewClient(config, config.UserAgent).Zones.Get(proj, "us-central1-a").Do()
+	_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   proj,
+		RawURL:    fmt.Sprintf("https://compute.googleapis.com/compute/v1/projects/%s/zones/us-central1-a", proj),
+		UserAgent: config.UserAgent,
+	})
 	if err != nil {
 		t.Fatalf("expected API call with loaded config to work, got error: %s", err)
 	}
@@ -505,4 +858,81 @@ func TestGetRegionFromRegionSelfLink(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGRPCPayloadUnaryClientInterceptor(t *testing.T) {
+	t.Run("logs proto request and response when TF_LOG is DEBUG", func(t *testing.T) {
+		t.Setenv("TF_LOG", "DEBUG")
+		origOut := log.Writer()
+		var buf bytes.Buffer
+		log.SetOutput(&buf)
+		t.Cleanup(func() { log.SetOutput(origOut) })
+
+		req := wrapperspb.String("hello-req")
+		reply := wrapperspb.String("")
+		err := transport_tpg.PayloadUnaryClientInterceptor(context.Background(), "/test.Service/UnaryCall", req, reply, nil, func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, opts ...grpc.CallOption) error {
+			reply.(*wrapperspb.StringValue).Value = "hello-resp"
+			return nil
+		})
+		log.SetOutput(origOut)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		out := buf.String()
+		if !strings.Contains(out, `[DEBUG] gRPC request for /test.Service/UnaryCall: "hello-req"`) {
+			t.Fatalf("expected request payload in log output, got: %s", out)
+		}
+		if !strings.Contains(out, `[DEBUG] gRPC response for /test.Service/UnaryCall: "hello-resp"`) {
+			t.Fatalf("expected response payload in log output, got: %s", out)
+		}
+	})
+
+	t.Run("suppresses response log on invoker error", func(t *testing.T) {
+		t.Setenv("TF_LOG", "DEBUG")
+		origOut := log.Writer()
+		var buf bytes.Buffer
+		log.SetOutput(&buf)
+		t.Cleanup(func() { log.SetOutput(origOut) })
+
+		req := wrapperspb.String("fail-req")
+		reply := wrapperspb.String("ignored")
+		wantErr := errors.New("rpc failed")
+		err := transport_tpg.PayloadUnaryClientInterceptor(context.Background(), "/test.Service/FailCall", req, reply, nil, func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, opts ...grpc.CallOption) error {
+			return wantErr
+		})
+		log.SetOutput(origOut)
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("expected error %v, got %v", wantErr, err)
+		}
+
+		out := buf.String()
+		if !strings.Contains(out, `[DEBUG] gRPC request for /test.Service/FailCall: "fail-req"`) {
+			t.Fatalf("expected request payload in log output, got: %s", out)
+		}
+		if strings.Contains(out, "gRPC response") {
+			t.Fatalf("expected no response log on error, got: %s", out)
+		}
+	})
+
+	t.Run("suppresses logs when TF_LOG is not debug or trace", func(t *testing.T) {
+		t.Setenv("TF_LOG", "")
+		origOut := log.Writer()
+		var buf bytes.Buffer
+		log.SetOutput(&buf)
+		t.Cleanup(func() { log.SetOutput(origOut) })
+
+		req := wrapperspb.String("quiet-req")
+		reply := wrapperspb.String("quiet-resp")
+		err := transport_tpg.PayloadUnaryClientInterceptor(context.Background(), "/test.Service/QuietCall", req, reply, nil, func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, opts ...grpc.CallOption) error {
+			return nil
+		})
+		log.SetOutput(origOut)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if buf.Len() != 0 {
+			t.Fatalf("expected no log output when TF_LOG is unset, got: %s", buf.String())
+		}
+	})
 }

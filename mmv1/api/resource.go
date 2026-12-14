@@ -13,6 +13,7 @@
 package api
 
 import (
+	"encoding/base64"
 	"fmt"
 	"io/fs"
 	"log"
@@ -32,6 +33,31 @@ import (
 
 const RELATIVE_MAGICIAN_LOCATION = "mmv1/"
 const GITHUB_BASE_URL = "https://github.com/GoogleCloudPlatform/magic-modules/tree/main/" + RELATIVE_MAGICIAN_LOCATION
+
+// Regular expressions shared by Resource helpers. Compiled once at init rather
+// than per call, as these helpers are invoked from templates for every resource.
+var (
+	// {{name}} markers in id/url formats.
+	fieldMarkerRegexp = regexp.MustCompile(`\{\{(\w+)\}\}`)
+	// {{name}} or {{%name}} markers in IAM url/import formats.
+	iamFieldMarkerRegexp = regexp.MustCompile(`\{\{%?(\w+)\}\}`)
+	// {{ name }} markers, tolerating surrounding whitespace.
+	looseFieldMarkerRegexp = regexp.MustCompile(`{{\s*([^}]+)\s*}}`)
+	// "key": entries in an extra_schema_entry file.
+	schemaEntryKeyRegexp = regexp.MustCompile(`"([^"]+)"\s*:`)
+	// Internal-only Google URLs, shortlinks, and source paths disallowed in public docs.
+	internalRefPatterns = []struct {
+		label string
+		re    *regexp.Regexp
+	}{
+		{"corp.google.com", regexp.MustCompile(`(?i)(?:^|[^a-z0-9-])corp\.google\.com\b`)},
+		{"goto.google.com", regexp.MustCompile(`(?i)(?:^|[^a-z0-9-])goto\.google\.com\b`)},
+		{"go/", regexp.MustCompile(`(?i)(?:https?://go/|(?:^|[^a-z0-9_./:-])go/[a-z0-9][a-z0-9._-]*)`)},
+		{"b/", regexp.MustCompile(`(?i)(?:https?://b/[0-9]+|(?:^|[^a-z0-9_./:-])b/[0-9]{5,}\b)`)},
+		{"//depot/", regexp.MustCompile(`(?i)//depot/`)},
+		{"google3/", regexp.MustCompile(`(?i)\bgoogle3/`)},
+	}
+)
 
 type Resource struct {
 	Name string
@@ -252,6 +278,16 @@ type Resource struct {
 
 	GenerateListResource bool `yaml:"generate_list_resource,omitempty"`
 
+	// [Optional] A static filter string appended as a ?filter= query parameter when
+	// listing this resource. Useful when the list endpoint returns multiple resource
+	// types that share the same API URL (e.g. engines filtered by solutionType).
+	ListFilter string `yaml:"list_filter,omitempty"`
+
+	// [Optional] If true, the list API response is a bare JSON array instead of
+	// a wrapped object with a named key. Use ListArrayPages instead of ListPages
+	// when generating the list function.
+	ListResponseIsArray bool `yaml:"list_response_is_array,omitempty"`
+
 	// If true, skip sweeper generation for this resource
 	ExcludeSweeper bool `yaml:"exclude_sweeper,omitempty"`
 
@@ -264,10 +300,18 @@ type Resource struct {
 	Async *Async `yaml:"async,omitempty"`
 
 	// An array of function names that determine whether an error is retryable.
+	// Names without a package qualifier refer to exported functions in the
+	// resource's service package (for example, from custom_code.constants).
 	ErrorRetryPredicates []string `yaml:"error_retry_predicates,omitempty"`
 
 	// An array of function names that determine whether an error is not retryable.
+	// Names without a package qualifier refer to exported functions in the
+	// resource's service package (for example, from custom_code.constants).
 	ErrorAbortPredicates []string `yaml:"error_abort_predicates,omitempty"`
+
+	// If true, retries the Create and Update requests when the async operation
+	// fails with a retryable error matching ErrorRetryPredicates.
+	ErrorRetryOnAsync bool `yaml:"error_retry_on_async,omitempty"`
 
 	// Optional attributes for declaring a resource's current version and generating
 	// state_upgrader code to the output .go file from files stored at
@@ -368,6 +412,13 @@ type Resource struct {
 	constraintGroupRegistry     map[string]*[]string `yaml:"-"`
 	constraintGroupsInitialized bool                 `yaml:"-"`
 
+	// Shallow copy of the resource schema at the maximum version
+	// rather than the run version, used for cross-version validations.
+	// This will only account for the highest loaded overrides for the
+	// run; a run at nightly will not have loaded internal overrides
+	// so we can only reason about the merged public+nightly schemas.
+	maxVersionSchema *Resource `yaml:"-"`
+
 	// ====================
 	// TGC
 	// ====================
@@ -415,6 +466,17 @@ type Resource struct {
 
 	// Runtime contains information about the currently-running generation process.
 	Runtime Runtime `yaml:"-"`
+
+	// Map of provider version (e.g. ga, beta, nightly) to the MV API version
+	// string to be attached in all request headers.
+	ApiVersions map[string]string `yaml:"api_version,omitempty"`
+
+	// If true, generated tests don't assert that requests matching this
+	// resource's base_url carry its API version header. Set this (with a comment
+	// explaining why) when other resources in the tests send requests to the
+	// same URLs without that header, e.g. a parent resource that isn't using
+	// api_version yet.
+	ExcludeApiVersionTest bool `yaml:"exclude_api_version_test,omitempty"`
 }
 
 type TestConfig struct {
@@ -556,21 +618,47 @@ func (r *Resource) Validate() (es []error) {
 		es = append(es, fmt.Errorf("`is_list_of_ids: true` implies resource has exactly one `identity` property"))
 	}
 
-	// Ensures we have all properties defined
-	for _, i := range r.Identity {
-		hasIdentify := slices.ContainsFunc(r.AllUserProperties(), func(p *Type) bool {
-			return p.Name == i
-		})
-		if !hasIdentify {
-			es = append(es, fmt.Errorf("missing property/parameter for identity %s", i))
-		}
-	}
-
 	if r.Description == "" {
 		es = append(es, fmt.Errorf("missing `description` for resource %s", r.Name))
 	}
 
+	// TODO: Resource-level internal Google reference validation is temporarily
+	// disabled while an alternative approach is worked out. Re-enable together
+	// with TestResourceValidateInternalRefs.
+	// for _, f := range []struct{ name, val string }{
+	// 	{"description", r.Description},
+	// 	{"deprecation_message", r.DeprecationMessage},
+	// 	{"references.api", r.References.Api},
+	// 	{"docs.warning", r.Docs.Warning},
+	// 	{"docs.note", r.Docs.Note},
+	// 	{"docs.required_properties", r.Docs.RequiredProperties},
+	// 	{"docs.optional_properties", r.Docs.OptionalProperties},
+	// 	{"docs.write_only_properties", r.Docs.WriteOnlyProperties},
+	// 	{"docs.attributes", r.Docs.Attributes},
+	// } {
+	// 	if err := ValidateNoInternalRefs(f.val, "resource %s `%s`", r.Name, f.name); err != nil {
+	// 		es = append(es, err)
+	// 	}
+	// }
+	// for _, k := range slices.Sorted(maps.Keys(r.References.Guides)) {
+	// 	if err := ValidateNoInternalRefs(k, "resource %s `references.guides[%q]`", r.Name, k); err != nil {
+	// 		es = append(es, err)
+	// 	} else if err := ValidateNoInternalRefs(r.References.Guides[k], "resource %s `references.guides[%q]`", r.Name, k); err != nil {
+	// 		es = append(es, err)
+	// 	}
+	// }
+
 	if !r.Exclude {
+		// Ensures we have all properties defined
+		for _, i := range r.Identity {
+			hasIdentify := slices.ContainsFunc(r.AllUserProperties(), func(p *Type) bool {
+				return p.Name == i
+			})
+			if !hasIdentify {
+				es = append(es, fmt.Errorf("missing property/parameter for identity %s", i))
+			}
+		}
+
 		if len(r.Properties) == 0 {
 			es = append(es, fmt.Errorf("missing `properties` for resource %s", r.Name))
 		}
@@ -596,7 +684,13 @@ func (r *Resource) Validate() (es []error) {
 		es = append(es, fmt.Errorf("value on `update_verb` should be one of %#v", allowed))
 	}
 
-	for _, property := range r.AllProperties() {
+	for k := range r.ApiVersions {
+		if !slices.Contains(product.ORDER, k) {
+			es = append(es, fmt.Errorf("invalid provider version %q in `api_version` for resource %s; must be one of %v", k, r.Name, product.ORDER))
+		}
+	}
+
+	for _, property := range google.Concat(r.AllProperties(), r.VirtualFields) {
 		es = append(es, property.Validate(r.Name)...)
 	}
 
@@ -608,17 +702,49 @@ func (r *Resource) Validate() (es []error) {
 		es = append(es, r.NestedQuery.Validate(r.Name)...)
 	}
 
-	for _, example := range r.Examples {
-		if err := example.Validate(r.Name); err != nil {
-			es = append(es, err)
-		}
+	if r.Examples != nil {
+		es = append(es, fmt.Errorf("Examples weren't converted to samples on %s; this should never happen.", r.Name))
 	}
 
 	for _, sample := range r.Samples {
 		es = append(es, sample.Validate(r.Name)...)
 	}
 
+	if cc := r.CustomCode; (cc.PostCreateFailure != "" || cc.PostUpdateFailure != "" || cc.PostDeleteFailure != "") && r.GetAsync() == nil {
+		es = append(es, fmt.Errorf("resource %s: post_*_failure hooks only run when an async operation fails; use post_*_request_failure for resources without async", r.Name))
+	}
+
+	if !r.Exclude {
+		hasUpdate := r.Updatable() || r.RootLabels() || len(r.VirtualFields) > 0
+		es = append(es, r.Timeouts.Validate(r.Name, "timeouts", hasUpdate)...)
+		if async := r.GetAsync(); async != nil && async.Operation != nil && async.Operation.Timeouts != nil {
+			es = append(es, async.Operation.Timeouts.Validate(r.Name, "async.operation.timeouts", hasUpdate)...)
+		}
+	}
+
+	if !r.Exclude && r.GenerateListResource {
+		if r.ExcludeIdentityGeneration {
+			es = append(es, fmt.Errorf("resource %s: generate_list_resource requires identity support; remove exclude_identity_generation or disable generate_list_resource", r.Name))
+		}
+		if r.ExcludeRead {
+			es = append(es, fmt.Errorf("resource %s: generate_list_resource requires read support; remove exclude_read or disable generate_list_resource", r.Name))
+		}
+	}
+
 	return es
+}
+
+// ValidateNoInternalRefs rejects internal-only Google URLs, shortlinks, and source paths in public documentation text.
+func ValidateNoInternalRefs(text, contextFormat string, args ...any) error {
+	if text == "" {
+		return nil
+	}
+	for _, p := range internalRefPatterns {
+		if p.re.MatchString(text) {
+			return fmt.Errorf("%s must not contain internal Google reference %q; replace with a public link or move to a comment", fmt.Sprintf(contextFormat, args...), p.label)
+		}
+	}
+	return nil
 }
 
 // ====================
@@ -666,15 +792,58 @@ func (r Resource) ServiceVersion() string {
 	return extractVersionFromBaseUrl(r.BaseUrl)
 }
 
+// ApiVersion returns the MV API version for TargetVersionName, falling back
+// to the closest lower version in product.ORDER (matching VersionObjOrClosest).
+func (r Resource) ApiVersion() string {
+	if len(r.ApiVersions) == 0 {
+		return ""
+	}
+	name := r.TargetVersionName
+	if name == "" {
+		name = product.ORDER[0]
+	}
+	if v, ok := r.ApiVersions[name]; ok {
+		return v
+	}
+	for i := slices.Index(product.ORDER, name) - 1; i >= 0; i-- {
+		if v, ok := r.ApiVersions[product.ORDER[i]]; ok {
+			return v
+		}
+	}
+	return ""
+}
+
+// UseVersionedUrl reports whether this resource should send requests to the
+// product's VersionedUrl instead of the version-specific BaseUrl.
+func (r Resource) UseVersionedUrl() bool {
+	return r.ApiVersion() != ""
+}
+
+// ApiVersionTestEnabled reports whether generated tests should assert that
+// this resource's requests carry its API version header.
+func (r Resource) ApiVersionTestEnabled() bool {
+	return r.ApiVersion() != "" && !r.ExcludeApiVersionTest
+}
+
+// ProductBaseUrl returns the product base URL for this resource, using
+// VersionedUrl when UseVersionedUrl is true and the product defines one.
+func (r Resource) ProductBaseUrl() string {
+	if r.UseVersionedUrl() && r.ProductMetadata != nil && r.ProductMetadata.VersionedUrl != "" {
+		return r.ProductMetadata.VersionedUrl
+	}
+	return r.ProductMetadata.Version.BaseUrl
+}
+
 func extractVersionFromBaseUrl(baseUrl string) string {
 	parts := strings.Split(baseUrl, "/")
-	// starts with v...
-	if parts[0] != "" && parts[0][0] == 'v' {
-		return parts[0]
-	}
-	// starts with /v...
-	if parts[0] == "" && parts[1][0] == 'v' {
-		return parts[1]
+	// Do not check more than 3 parts
+	// This supports just enough for a prefix before the version
+	maxParts := min(3, len(parts))
+	for i := 0; i < maxParts-1; i++ {
+		part := parts[i]
+		if versionRegexp.MatchString(part) {
+			return part
+		}
 	}
 	return ""
 }
@@ -703,6 +872,98 @@ func (r Resource) AllNestedProperties(props []*Type) []*Type {
 	return nested
 }
 
+// resolvePropertySchemaPath resolves a Terraform field path (e.g. 'a_field',
+// 'parent_field.0.child_name') against the resource's user-facing properties,
+// returning the terminal *Type and the updated Terraform schema path with
+// flattened object segments removed. It returns (nil, "") if the property is
+// not included in the resource's properties or if an intermediate segment is an
+// unbounded Array.
+//
+// FYI: Fields that have been renamed should use the new name, however, flattened
+// fields still need to be included, ie:
+// flattenedField > newParent > renameMe should be passed to this function as
+// flattened_field.0.new_parent.0.im_renamed
+// TODO: Change format of input for
+// exactly_one_of/at_least_one_of/etc to use camelcase, MM properities and
+// convert to snake in this method
+func (r *Resource) resolvePropertySchemaPath(schemaPath string) (*Type, string) {
+	if r == nil {
+		return nil, ""
+	}
+	nestedProps := google.Concat(r.AllUserProperties(), r.UserVirtualFields())
+
+	pathSegments := strings.Split(schemaPath, ".0.")
+	var pathTkns []string
+	var lastProp *Type
+	for i, pname := range pathSegments {
+		camelPname := google.Camelize(pname, "lower")
+		prop := findPropByNameInFlattenedList(nestedProps, camelPname)
+
+		// if we couldn't find it, see if it was renamed at the top level
+		if prop == nil {
+			prop = findPropByNameInFlattenedList(nestedProps, schemaPath)
+		}
+
+		if prop == nil {
+			return nil, ""
+		}
+
+		// Terraform SDK rejects ExactlyOneOf/ConflictsWith/etc. paths that
+		// traverse an unbounded TypeList (TypeArray without MaxSize:1) as an
+		// intermediate segment. The terminal segment itself may be any type, so
+		// only apply this guard to non-final path tokens.
+		isIntermediate := i < len(pathSegments)-1
+		if isIntermediate && prop.IsA("Array") && (prop.MaxSize == nil || *prop.MaxSize != 1) {
+			return nil, ""
+		}
+
+		lastProp = prop
+		nestedProps = prop.NestedProperties()
+		if !prop.FlattenObject {
+			pathTkns = append(pathTkns, google.Underscore(pname))
+		}
+	}
+
+	if len(pathTkns) == 0 || pathTkns[len(pathTkns)-1] == "" {
+		return nil, ""
+	}
+
+	return lastProp, strings.Join(pathTkns[:], ".0.")
+}
+
+// findPropByNameInFlattenedList searches for a property by camelCase name in a
+// list of properties. It also searches recursively inside any FlattenObject
+// nested objects, since those appear as top-level fields in the Terraform schema.
+func findPropByNameInFlattenedList(props []*Type, name string) *Type {
+	for _, p := range props {
+		if p.Name == name {
+			return p
+		}
+		if p.FlattenObject {
+			if found := findPropByNameInFlattenedList(p.UserProperties(), name); found != nil {
+				return found
+			}
+		}
+	}
+	return nil
+}
+
+// appendSynthesizedProviderDefaultFields appends synthesized Type entries for "project", "zone", and "region"
+// when they appear in the given scope (a list of identifier names) but are not already present in props.
+func (r Resource) appendSynthesizedProviderDefaultFields(props []*Type, scope []string) []*Type {
+	found := map[string]bool{}
+	for _, p := range props {
+		found[google.Underscore(p.Name)] = true
+	}
+	hasField := map[string]bool{"project": r.HasProject(), "zone": r.HasZone(), "region": r.HasRegion()}
+	for _, field := range []string{"project", "zone", "region"} {
+		if slices.Contains(scope, field) && !found[field] && hasField[field] {
+			props = append(props, &Type{Name: field, Type: "string"})
+		}
+	}
+	return props
+}
+
 func (r Resource) IdentityProperties() []*Type {
 	props := make([]*Type, 0)
 	identities := r.Identity
@@ -710,20 +971,25 @@ func (r Resource) IdentityProperties() []*Type {
 		identities = nil
 	}
 	importFormat := r.ExtractIdentifiers(ImportIdFormats(r.ImportFormat, identities, r.BaseUrl)[0])
-	optionalValues := map[string]bool{"project": false, "zone": false, "region": false}
+	// Collapse any nested objects marked with flatten_object so that identifiers
+	// nested under them (e.g. datasetReference.datasetId -> dataset_id) are
+	// matched against the import format.
+	allProps := make([]*Type, 0)
 	for _, p := range r.AllProperties() {
-		if slices.Contains(importFormat, google.Underscore(p.Name)) {
-			props = append(props, p)
-			optionalValues[p.Name] = true
+		if p.FlattenObject {
+			allProps = google.Concat(allProps, p.RootProperties())
+		} else {
+			allProps = append(allProps, p)
 		}
 	}
 
-	hasField := map[string]bool{"project": r.HasProject(), "zone": r.HasZone(), "region": r.HasRegion()}
-	for _, field := range []string{"project", "zone", "region"} { // prevents duplicates
-		if slices.Contains(importFormat, field) && !optionalValues[field] && hasField[field] {
-			props = append(props, &Type{Name: field, Type: "string"})
+	for _, p := range allProps {
+		if slices.Contains(importFormat, google.Underscore(p.Name)) {
+			props = append(props, p)
 		}
 	}
+
+	props = r.appendSynthesizedProviderDefaultFields(props, importFormat)
 
 	if len(r.CustomCode.CustomIdentity) > 0 {
 		for _, fieldName := range r.CustomCode.CustomIdentity {
@@ -736,9 +1002,10 @@ func (r Resource) IdentityProperties() []*Type {
 
 func (r Resource) ListScopeProperties() []*Type {
 	scope := r.ExtractIdentifiers(r.CollectionUrl())
-	return google.Select(r.IdentityProperties(), func(p *Type) bool {
+	props := google.Select(r.AllUserProperties(), func(p *Type) bool {
 		return slices.Contains(scope, google.Underscore(p.Name))
 	})
+	return r.appendSynthesizedProviderDefaultFields(props, scope)
 }
 
 func (r Resource) ListResultDisplayNameKeyStrings() []string {
@@ -746,9 +1013,15 @@ func (r Resource) ListResultDisplayNameKeyStrings() []string {
 	if slices.ContainsFunc(r.RootProperties(), func(p *Type) bool { return p.Name == "display_name" }) {
 		keys = append(keys, "display_name")
 	}
-	markers := regexp.MustCompile(`\{\{(\w+)\}\}`).FindAllStringSubmatch(r.IdFormat, -1)
+	if slices.ContainsFunc(r.RootProperties(), func(p *Type) bool { return p.Name == "name" }) {
+		keys = append(keys, "name")
+	}
+	markers := fieldMarkerRegexp.FindAllStringSubmatch(r.IdFormat, -1)
 	if len(markers) > 0 {
-		keys = append(keys, markers[len(markers)-1][1])
+		tail := markers[len(markers)-1][1]
+		if !slices.Contains(keys, tail) {
+			keys = append(keys, tail)
+		}
 	}
 	return keys
 }
@@ -763,7 +1036,7 @@ func (r Resource) SensitiveProps() []*Type {
 func (r Resource) WriteOnlyProps() []*Type {
 	props := r.AllNestedProperties(r.RootProperties())
 	return google.Select(props, func(p *Type) bool {
-		return p.WriteOnlyLegacy || p.WriteOnly
+		return p.WriteOnly
 	})
 }
 
@@ -1039,7 +1312,11 @@ func (r *Resource) addLabelsFields(props []*Type, parent *Type, labels *Type) []
 			r.CustomDiff = append(r.CustomDiff, "tpgresource.SetLabelsDiff")
 		}
 	} else if parent.Name == "metadata" {
-		r.CustomDiff = append(r.CustomDiff, "tpgresource.SetMetadataLabelsDiff")
+		if idx := slices.Index(r.CustomDiff, "tpgresource.SetMetadataAnnotationsDiff"); idx != -1 {
+			r.CustomDiff[idx] = "tpgresource.SetMetadataLabelsAndAnnotationsDiff"
+		} else {
+			r.CustomDiff = append(r.CustomDiff, "tpgresource.SetMetadataLabelsDiff")
+		}
 	}
 
 	terraformLabelsField := buildTerraformLabelsField("labels", parent, labels)
@@ -1076,7 +1353,11 @@ func (r *Resource) addAnnotationsFields(props []*Type, parent *Type, annotations
 	if parent == nil {
 		r.CustomDiff = append(r.CustomDiff, "tpgresource.SetAnnotationsDiff")
 	} else if parent.Name == "metadata" {
-		r.CustomDiff = append(r.CustomDiff, "tpgresource.SetMetadataAnnotationsDiff")
+		if idx := slices.Index(r.CustomDiff, "tpgresource.SetMetadataLabelsDiff"); idx != -1 {
+			r.CustomDiff[idx] = "tpgresource.SetMetadataLabelsAndAnnotationsDiff"
+		} else {
+			r.CustomDiff = append(r.CustomDiff, "tpgresource.SetMetadataAnnotationsDiff")
+		}
 	}
 
 	effectiveAnnotationsField := buildEffectiveLabelsField("annotations", annotations)
@@ -1183,10 +1464,12 @@ func (r Resource) NotInVersion(version *product.Version) bool {
 	return version.CompareTo(r.MinVersionObj()) < 0
 }
 
-// Recurses through all nested properties and parameters and changes their
-// 'exclude' instance variable if the property is at a version below the
-// one that is passed in.
+// Recurses through all nested properties, parameters, and virtual fields and
+// changes their 'exclude' instance variable if the property is at a version
+// below the one that is passed in.
 func (r *Resource) ExcludeIfNotInVersion(version *product.Version) {
+	r.populateMaxVersionSchema() // set before filtering exclusions out of schema
+
 	if !r.Exclude {
 		r.Exclude = r.NotInVersion(version)
 	}
@@ -1202,6 +1485,44 @@ func (r *Resource) ExcludeIfNotInVersion(version *product.Version) {
 			p.ExcludeIfNotInVersion(version)
 		}
 	}
+
+	if r.VirtualFields != nil {
+		for _, p := range r.VirtualFields {
+			p.ExcludeIfNotInVersion(version)
+		}
+	}
+}
+
+func (r *Resource) populateMaxVersionSchema() {
+	if r.maxVersionSchema != nil {
+		return
+	}
+	maxSchemaResource := &Resource{
+		Name:            r.Name,
+		MinVersion:      r.MinVersion,
+		Exclude:         r.Exclude,
+		ProductMetadata: r.ProductMetadata,
+	}
+	if r.Properties != nil {
+		maxSchemaResource.Properties = make([]*Type, len(r.Properties))
+		for i, p := range r.Properties {
+			maxSchemaResource.Properties[i] = p.cloneForMaxSchema(maxSchemaResource, nil)
+		}
+	}
+	if r.Parameters != nil {
+		maxSchemaResource.Parameters = make([]*Type, len(r.Parameters))
+		for i, p := range r.Parameters {
+			maxSchemaResource.Parameters[i] = p.cloneForMaxSchema(maxSchemaResource, nil)
+		}
+	}
+	if r.VirtualFields != nil {
+		maxSchemaResource.VirtualFields = make([]*Type, len(r.VirtualFields))
+		for i, p := range r.VirtualFields {
+			maxSchemaResource.VirtualFields[i] = p.cloneForMaxSchema(maxSchemaResource, nil)
+		}
+	}
+
+	r.maxVersionSchema = maxSchemaResource
 }
 
 // ====================
@@ -1214,7 +1535,7 @@ func (r *Resource) ExcludeIfNotInVersion(version *product.Version) {
 // In newer resources there is much less standardisation in terms of value.
 // Generally for them though, it's the product.base_url + resource.name
 func (r Resource) SelfLinkUrl() string {
-	s := []string{r.ProductMetadata.Version.BaseUrl, r.SelfLinkUri()}
+	s := []string{r.ProductBaseUrl(), r.SelfLinkUri()}
 	return strings.Join(s, "")
 }
 
@@ -1232,7 +1553,7 @@ func (r Resource) SelfLinkUri() string {
 }
 
 func (r Resource) CollectionUrl() string {
-	s := []string{r.ProductMetadata.Version.BaseUrl, r.collectionUri()}
+	s := []string{r.ProductBaseUrl(), r.collectionUri()}
 	return strings.Join(s, "")
 }
 
@@ -1309,7 +1630,7 @@ func (r Resource) PackageName() string {
 // general defined timeouts, or default Timeouts
 func (r Resource) GetTimeouts() *Timeouts {
 	timeoutsFiltered := r.Timeouts
-	if timeoutsFiltered == nil {
+	if timeoutsFiltered == nil || timeoutsFiltered.IsZero() {
 		if async := r.GetAsync(); async != nil && async.Operation != nil {
 			timeoutsFiltered = async.Operation.Timeouts
 		}
@@ -1359,7 +1680,7 @@ func (r Resource) Updatable() bool {
 	if !r.Immutable {
 		return true
 	}
-	for _, p := range r.AllPropertiesInVersion() {
+	for _, p := range r.AllNestedProperties(r.RootProperties()) {
 		if p.UpdateUrl != "" {
 			return true
 		}
@@ -1383,6 +1704,21 @@ func (r Resource) TerraformName() string {
 		return r.LegacyName
 	}
 	return fmt.Sprintf("google_%s_%s", r.ProductMetadata.TerraformName(), google.Underscore(r.Name))
+}
+
+func (r Resource) AutogenVersion() int {
+	if r.AutogenStatus == "" {
+		return 0
+	}
+	decodedBytes, err := base64.StdEncoding.DecodeString(r.AutogenStatus)
+	if err != nil {
+		return 1
+	}
+	decoded := string(decodedBytes)
+	if strings.HasSuffix(decoded, "AutogenV2Agent") {
+		return 2
+	}
+	return 1
 }
 
 func (r Resource) ImportIdFormatsFromResource() []string {
@@ -1425,7 +1761,7 @@ func ImportIdFormats(importFormat, identity []string, baseUrl string) []string {
 	}
 
 	// short id: {{project}}/{{zone}}/{{name}}
-	fieldMarkers := regexp.MustCompile(`{{[[:word:]]+}}`).FindAllString(idFormats[0], -1)
+	fieldMarkers := fieldMarkerRegexp.FindAllString(idFormats[0], -1)
 	shortIdFormat := strings.Join(fieldMarkers, "/")
 
 	// short ids without fields with provider-level defaults:
@@ -1474,35 +1810,6 @@ func ImportIdFormats(importFormat, identity []string, baseUrl string) []string {
 		return i == ""
 	})
 	return uniq
-}
-
-// IgnoreReadPropertiesLegacy is the legacy version of IgnoreReadProperties for Examples
-// IgnoreReadProperties returns a sorted slice of property names (snake_case) that should be ignored when reading.
-// This is useful for downstream code that needs to iterate over these properties.
-func (r Resource) IgnoreReadPropertiesLegacy(e *resource.Examples) []string {
-	var props []string
-	for _, tp := range r.AllUserProperties() {
-		if tp.UrlParamOnly || tp.IsA("ResourceRef") {
-			props = append(props, google.Underscore(tp.Name))
-		}
-	}
-	props = append(props, e.IgnoreReadExtra...)
-	props = append(props, r.IgnoreReadLabelsFields(r.PropertiesWithExcluded())...)
-	props = append(props, ignoreReadFields(r.AllUserProperties())...)
-
-	slices.Sort(props)
-	return props
-}
-
-// IgnoreReadPropertiesToStringLegacy is the legacy version of IgnoreReadPropertiesToString for Examples
-// IgnoreReadPropertiesToString returns the ignore read properties as a Go-syntax string slice.
-// This is a wrapper around IgnoreReadProperties for backwards compatibility.
-func (r Resource) IgnoreReadPropertiesToStringLegacy(e *resource.Examples) string {
-	props := r.IgnoreReadPropertiesLegacy(e)
-	if len(props) > 0 {
-		return fmt.Sprintf("[]string{%s}", strings.Join(quoteStrings(props), ", "))
-	}
-	return ""
 }
 
 // IgnoreReadProperties returns a sorted slice of property names (snake_case) that should be ignored when reading.
@@ -1648,7 +1955,7 @@ func (r Resource) IamResourceUri() string {
 
 // For example: "projects/%s/schemas/%s"
 func (r Resource) IamResourceUriFormat() string {
-	return regexp.MustCompile(`\{\{%?(\w+)\}\}`).ReplaceAllString(r.IamResourceUri(), "%s")
+	return iamFieldMarkerRegexp.ReplaceAllString(r.IamResourceUri(), "%s")
 }
 
 // For example: the uri "projects/{{project}}/schemas/{{name}}"
@@ -1676,7 +1983,7 @@ func (r Resource) IamResourceUriStringQualifiers() string {
 // For example, for the url "projects/{{project}}/schemas/{{schema}}",
 // the identifiers are "project", "schema".
 func (r Resource) ExtractIdentifiers(url string) []string {
-	matches := regexp.MustCompile(`\{\{%?(\w+)\}\}`).FindAllStringSubmatch(url, -1)
+	matches := iamFieldMarkerRegexp.FindAllStringSubmatch(url, -1)
 	var result []string
 	for _, match := range matches {
 		result = append(result, match[1])
@@ -1757,7 +2064,7 @@ func (r Resource) IamSelfLinkIdentifiers() []string {
 func (r Resource) IamResourceProperties() []*Type {
 	urlProperties := make([]*Type, 0)
 	for _, param := range r.IamResourceParams() {
-		if param == "project" || param == "organization" {
+		if param == "project" {
 			continue
 		}
 
@@ -1796,19 +2103,6 @@ func (r Resource) IamAttributes() []string {
 	return attributes
 }
 
-// Since most resources define a "basic" config as their first example,
-// we can reuse that config to create a resource to test IAM resources with.
-func (r Resource) FirstTestExample() *resource.Examples {
-	examples := google.Reject(r.Examples, func(e *resource.Examples) bool {
-		return e.ExcludeTest
-	})
-	examples = google.Reject(examples, func(e *resource.Examples) bool {
-		return (r.ProductMetadata.VersionObjOrClosest(r.TargetVersionName).CompareTo(r.ProductMetadata.VersionObjOrClosest(e.MinVersion)) < 0)
-	})
-
-	return examples[0]
-}
-
 // Use the first valid config to create datasource and IAM resource test
 func (r Resource) FirstTestConfig() TestConfig {
 	for _, sample := range r.Samples {
@@ -1816,7 +2110,7 @@ func (r Resource) FirstTestConfig() TestConfig {
 			continue
 		}
 		for _, step := range sample.Steps {
-			if r.ProductMetadata.VersionObjOrClosest(r.TargetVersionName).CompareTo(r.ProductMetadata.VersionObjOrClosest(sample.MinVersion)) >= 0 {
+			if r.ProductMetadata.VersionObjOrClosest(r.TargetVersionName).CompareTo(r.ProductMetadata.VersionObjOrClosest(step.MinVersion)) >= 0 {
 				return TestConfig{
 					Sample: sample,
 					Step:   step,
@@ -1827,20 +2121,23 @@ func (r Resource) FirstTestConfig() TestConfig {
 	return TestConfig{}
 }
 
-func (r Resource) ExamplePrimaryResourceId() string {
-	examples := google.Reject(r.Examples, func(e *resource.Examples) bool {
-		return e.ExcludeTest
-	})
-	examples = google.Reject(examples, func(e *resource.Examples) bool {
-		return (r.ProductMetadata.VersionObjOrClosest(r.TargetVersionName).CompareTo(r.ProductMetadata.VersionObjOrClosest(e.MinVersion)) < 0)
-	})
-
-	if len(examples) == 0 {
-		examples = google.Reject(r.Examples, func(e *resource.Examples) bool {
-			return (r.ProductMetadata.VersionObjOrClosest(r.TargetVersionName).CompareTo(r.ProductMetadata.VersionObjOrClosest(e.MinVersion)) < 0)
-		})
+// FirstRunnableTestConfig is FirstTestConfig plus skip_test. List-query tests
+// use this so they do not apply a skipped sample as setup.
+func (r Resource) FirstRunnableTestConfig() TestConfig {
+	for _, sample := range r.Samples {
+		if sample.ExcludeTest || sample.SkipTest != "" || (r.ProductMetadata.VersionObjOrClosest(r.TargetVersionName).CompareTo(r.ProductMetadata.VersionObjOrClosest(sample.MinVersion)) < 0) {
+			continue
+		}
+		for _, step := range sample.Steps {
+			if r.ProductMetadata.VersionObjOrClosest(r.TargetVersionName).CompareTo(r.ProductMetadata.VersionObjOrClosest(step.MinVersion)) >= 0 {
+				return TestConfig{
+					Sample: sample,
+					Step:   step,
+				}
+			}
+		}
 	}
-	return examples[0].PrimaryResourceId
+	return TestConfig{}
 }
 
 func (r Resource) SamplePrimaryResourceId() string {
@@ -1855,6 +2152,9 @@ func (r Resource) SamplePrimaryResourceId() string {
 		samples = google.Reject(r.Samples, func(s *resource.Sample) bool {
 			return (r.ProductMetadata.VersionObjOrClosest(r.TargetVersionName).CompareTo(r.ProductMetadata.VersionObjOrClosest(s.MinVersion)) < 0)
 		})
+	}
+	if len(samples) == 0 {
+		return ""
 	}
 	return samples[0].PrimaryResourceId
 }
@@ -1887,50 +2187,14 @@ func (r Resource) IamImportFormatTemplate() string {
 func (r Resource) IamImportFormat() string {
 	importFormat := r.IamImportFormatTemplate()
 
-	importFormat = regexp.MustCompile(`\{\{%?(\w+)\}\}`).ReplaceAllString(importFormat, "%s")
-	return strings.ReplaceAll(importFormat, r.ProductMetadata.Version.BaseUrl, "")
+	importFormat = iamFieldMarkerRegexp.ReplaceAllString(importFormat, "%s")
+	return strings.ReplaceAll(importFormat, r.ProductBaseUrl(), "")
 }
 
 func (r Resource) IamImportParams() []string {
 	importFormat := r.IamImportFormatTemplate()
 
 	return r.ExtractIdentifiers(importFormat)
-}
-
-func (r Resource) IamImportQualifiersForTest() string {
-	params := r.IamImportParams()
-	var importQualifiers []string
-	for i, param := range params {
-		if param == "project" {
-			if i != len(params)-1 {
-				// If the last parameter is project then we want to create a new project to use for the test, so don't default from the environment
-				if r.IamPolicy.TestProjectName == "" {
-					importQualifiers = append(importQualifiers, "envvar.GetTestProjectFromEnv()")
-				} else {
-					importQualifiers = append(importQualifiers, `context["project_id"]`)
-				}
-			}
-		} else if param == "zone" && r.IamPolicy.SubstituteZoneValue {
-			importQualifiers = append(importQualifiers, "envvar.GetTestZoneFromEnv()")
-		} else if param == "region" || param == "location" {
-			example := r.FirstTestExample()
-			if example.RegionOverride == "" {
-				importQualifiers = append(importQualifiers, "envvar.GetTestRegionFromEnv()")
-			} else {
-				importQualifiers = append(importQualifiers, fmt.Sprintf("\"%s\"", example.RegionOverride))
-			}
-		} else if param == "universe_domain" {
-			importQualifiers = append(importQualifiers, "envvar.GetTestUniverseDomainFromEnv()")
-		} else {
-			break
-		}
-	}
-
-	if len(importQualifiers) == 0 {
-		return ""
-	}
-
-	return strings.Join(importQualifiers, ", ")
 }
 
 func (r Resource) IamImportQualifiersForTestSample() string {
@@ -2056,7 +2320,7 @@ func (r Resource) ListUrlTemplate() string {
 }
 
 func (r Resource) DeleteUrlTemplate() string {
-	return fmt.Sprintf("%s%s", r.ProductMetadata.Version.BaseUrl, r.DeleteUri())
+	return fmt.Sprintf("%s%s", r.ProductBaseUrl(), r.DeleteUri())
 }
 
 func (r Resource) LastNestedQueryKey() string {
@@ -2155,65 +2419,121 @@ func (r Resource) IsExcluded() bool {
 	return r.Exclude || r.ExcludeResource
 }
 
-func (r Resource) TestExamples() []*resource.Examples {
-	return google.Reject(google.Reject(r.Examples, func(e *resource.Examples) bool {
-		return e.ExcludeTest
-	}), func(e *resource.Examples) bool {
-		return e.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, e.MinVersion)
+func (r Resource) TestSamples() []*resource.Sample {
+	return google.Reject(r.Samples, func(s *resource.Sample) bool {
+		if s.ExcludeTest {
+			return true
+		}
+		if s.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, s.MinVersion) {
+			return true
+		}
+		return len(s.TestSteps()) == 0
 	})
 }
 
-func (r Resource) TestSamples() []*resource.Sample {
-	return google.Reject(google.Reject(r.Samples, func(s *resource.Sample) bool {
-		return s.ExcludeTest
-	}), func(s *resource.Sample) bool {
-		return s.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, s.MinVersion)
-	})
+func disambiguateStepSlug(sampleName, stepName string, activeIdx int, seenCamel map[string]string) string {
+	if activeIdx == 0 && sampleName != "" {
+		if _, taken := seenCamel[google.Camelize(sampleName, "lower")]; !taken {
+			return sampleName
+		}
+	}
+	base := stepName
+	if sampleName != "" && sampleName != stepName {
+		base = sampleName
+	}
+	candidate := fmt.Sprintf("%s_step%d", base, activeIdx+1)
+	if _, taken := seenCamel[google.Camelize(candidate, "lower")]; !taken {
+		return candidate
+	}
+	for n := 2; ; n++ {
+		c := fmt.Sprintf("%s_%d", candidate, n)
+		if _, taken := seenCamel[google.Camelize(c, "lower")]; !taken {
+			return c
+		}
+	}
 }
 
 func (r Resource) TestSampleSetUp(sysfs fs.FS) {
-	res := make(map[string]string)
 	for _, sample := range r.Samples {
 		sample.TargetVersionName = r.TargetVersionName
+		if len(sample.Steps) == 0 {
+			sample.Steps = []*resource.Step{{}}
+		}
+		for _, st := range sample.Steps {
+			if st.Name == "" {
+				st.Name = sample.Name
+			}
+		}
+	}
+	var firstStep *resource.Step
+	var iamSampleBody string
+	if r.IamPolicy != nil && !r.IamPolicy.Exclude && r.IamPolicy.SampleConfigBody != "" {
+		if b, err := fs.ReadFile(sysfs, r.IamPolicy.SampleConfigBody); err == nil {
+			firstStep = r.FirstTestConfig().Step
+			iamSampleBody = string(b)
+		}
+	}
+	seenHCLByCamelSlug := make(map[string]string)
+	slugByBaseAndHCL := make(map[string]string)
+	packageName := filepath.Base(filepath.Dir(r.SourceYamlFile))
+	for _, sample := range r.Samples {
+		sample.NewConfigFuncs = nil
 		if sample.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, sample.MinVersion) {
 			continue
 		}
+		activeIdx := 0
 		for _, step := range sample.Steps {
 			if step.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, step.MinVersion) {
 				continue
 			}
 			step.PrimaryResourceId = sample.PrimaryResourceId
-			packageName := filepath.Base(filepath.Dir(r.SourceYamlFile))
+			step.InheritFromSample(sample)
 			if step.ConfigPath == "" {
 				step.ConfigPath = fmt.Sprintf("templates/terraform/samples/services/%s/%s.tf.tmpl", packageName, step.Name)
 			}
 			step.SetHCLText(sysfs)
-			configName := step.Name
-			if _, ok := res[step.Name]; !ok {
-				res[configName] = sample.Name
-				sample.NewConfigFuncs = append(sample.NewConfigFuncs, step)
+			if step == firstStep {
+				step.IamHCLText = iamSampleBody
+			}
+			step.PruneUnusedInheritedVars()
+			if !sample.ExcludeTest {
+				camelBase := google.Camelize(step.Name, "lower")
+				dedupKey := camelBase + "\x00" + step.TestHCLText
+				if existingSlug, ok := slugByBaseAndHCL[dedupKey]; ok {
+					step.StepSlug = existingSlug
+				} else {
+					slug := step.Name
+					if _, taken := seenHCLByCamelSlug[google.Camelize(slug, "lower")]; taken {
+						slug = disambiguateStepSlug(sample.Name, step.Name, activeIdx, seenHCLByCamelSlug)
+					}
+					step.StepSlug = slug
+					seenHCLByCamelSlug[google.Camelize(slug, "lower")] = step.TestHCLText
+					slugByBaseAndHCL[dedupKey] = slug
+					sample.NewConfigFuncs = append(sample.NewConfigFuncs, step)
+				}
+				activeIdx++
 			}
 		}
 	}
 }
 
-// TestServiceDependencies returns a map of service names to import aliases that are required
+// TestDependencies returns a map of service names to import aliases that are required
 // by this resource's samples.
-func (r Resource) TestServiceDependencies() map[string]string {
+func (r Resource) TestDependencies() map[string]string {
 	deps := map[string]string{}
 	for _, s := range r.TestSamples() {
-		for service, alias := range s.TestServiceDependencies(r.Runtime.ResourcePrefixServiceMap) {
-			if depsAlias, ok := deps[service]; ok && alias != depsAlias {
+		for pkg, alias := range s.TestDependencies(r.Runtime.ResourcePrefixPkgMap) {
+			if depsAlias, ok := deps[pkg]; ok && alias != depsAlias {
 				if (alias == "_" && depsAlias == "") || (alias == "" && depsAlias == "_") {
-					deps[service] = ""
+					deps[pkg] = ""
 					continue
 				}
-				log.Fatalf("Conflicting aliases (%s vs %s) for service dependency %s for resource %s", depsAlias, alias, service, r.ApiName)
+				log.Fatalf("Conflicting aliases (%s vs %s) for pkg dependency %s for resource %s", depsAlias, alias, pkg, r.ApiName)
 			}
-			deps[service] = alias
+			deps[pkg] = alias
 		}
 	}
-	delete(deps, strings.ToLower(r.ProductMetadata.Name))
+	delete(deps, "services/"+strings.ToLower(r.ProductMetadata.Name))
 	return deps
 }
 
@@ -2485,7 +2805,7 @@ func (r Resource) CaiIamAssetNameTemplate(productBackendName string) string {
 
 func urlContainsOnlyAllowedKeys(templateURL string, allowedKeys []string) bool {
 	// Create regex to match anything between {{ and }}
-	re := regexp.MustCompile(`{{\s*([^}]+)\s*}}`)
+	re := looseFieldMarkerRegexp
 
 	// Find all matches in the template URL
 	matches := re.FindAllStringSubmatch(templateURL, -1)
@@ -2548,30 +2868,39 @@ func (r Resource) ShouldDatasourceSetAnnotations() bool {
 	return false
 }
 
-// DatasourceOptionalFields returns a list of fields from the resource's URI
-// that should be marked as "Required".
-func (r Resource) DatasourceRequiredFields() []string {
-	requiredFields := []string{}
+func isProviderDefaultField(field string) bool {
+	return field == "region" || field == "project" || field == "zone"
+}
 
-	for _, field := range r.ExtractIdentifiers(r.IdFormat) {
-		if field != "region" && field != "project" && field != "zone" {
-			requiredFields = append(requiredFields, field)
-		}
-	}
-	return requiredFields
+// DatasourceRequiredFields returns a list of fields from the resource's URI
+// and product/resource URLs that should be marked as "Required".
+func (r Resource) DatasourceRequiredFields() []string {
+	return google.Reject(r.datasourceUrlFields(), isProviderDefaultField)
 }
 
 // DatasourceOptionalFields returns a list of fields from the resource's URI
-// that should be marked as "Optional".
+// and product/resource URLs that should be marked as "Optional".
 func (r Resource) DatasourceOptionalFields() []string {
-	optionalFields := []string{}
+	return google.Select(r.datasourceUrlFields(), isProviderDefaultField)
+}
 
-	for _, field := range r.ExtractIdentifiers(r.IdFormat) {
-		if field == "region" || field == "project" || field == "zone" {
-			optionalFields = append(optionalFields, field)
+func (r Resource) datasourceUrlFields() []string {
+	var productBaseUrl string
+	if r.ProductMetadata != nil && r.ProductMetadata.Version != nil {
+		productBaseUrl = r.ProductBaseUrl()
+	}
+
+	seen := map[string]bool{}
+	var fields []string
+	for _, url := range []string{r.IdFormat, productBaseUrl, r.BaseUrl, r.SelfLinkUri()} {
+		for _, field := range r.ExtractIdentifiers(url) {
+			if !seen[field] {
+				seen[field] = true
+				fields = append(fields, field)
+			}
 		}
 	}
-	return optionalFields
+	return fields
 }
 
 func (r Resource) ShouldGenerateSweepers() bool {
@@ -2583,7 +2912,7 @@ func (r Resource) ShouldGenerateSweepers() bool {
 	if !urlContainsOnlyAllowedKeys(r.ListUrlTemplate(), allowedKeys) {
 		return false
 	}
-	if r.ExcludeSweeper || r.CustomCode.CustomDelete != "" || r.CustomCode.PreDelete != "" || r.CustomCode.PostDelete != "" || r.ExcludeDelete {
+	if r.ExcludeSweeper || r.CustomCode.CustomDelete != "" || r.CustomCode.PostDelete != "" || r.ExcludeDelete || (r.DeleteVerb != "" && strings.ToUpper(r.DeleteVerb) != "DELETE") {
 		return false
 	}
 	return true
@@ -2637,21 +2966,13 @@ func (r Resource) TGCTestIgnorePropertiesToStrings() []string {
 	for _, tp := range r.AllNestedProperties(r.RootProperties()) {
 		if tp.UrlParamOnly {
 			props = append(props, google.Underscore(tp.Name))
-		} else if tp.IsMissingInCai || tp.IgnoreRead || tp.ClientSide || tp.WriteOnlyLegacy {
+		} else if tp.IsMissingInCai || tp.IgnoreRead || tp.ClientSide {
 			props = append(props, strings.Join(tp.Lineage(), "."))
 		}
 	}
 
-	if r.Samples != nil && r.Examples != nil {
-		log.Fatalf("Both Samples and Examples block exist in %v", r.Name)
-	}
-
 	if r.Examples != nil {
-		for _, e := range r.Examples {
-			for _, p := range e.IgnoreReadExtra {
-				props = append(props, strings.ReplaceAll(p, ".0.", "."))
-			}
-		}
+		log.Fatalf("Examples block exists in %v", r.Name)
 	}
 
 	if r.Samples != nil {
@@ -2674,7 +2995,7 @@ func (r Resource) TGCTestIgnorePropertiesToStrings() []string {
 		if err != nil {
 			log.Printf("Warning: failed to read extra_schema_entry file %s: %v", r.CustomCode.ExtraSchemaEntry, err)
 		} else {
-			re := regexp.MustCompile(`"([^"]+)"\s*:`)
+			re := schemaEntryKeyRegexp
 			matches := re.FindAllStringSubmatch(string(b), -1)
 			for _, match := range matches {
 				if len(match) > 1 {

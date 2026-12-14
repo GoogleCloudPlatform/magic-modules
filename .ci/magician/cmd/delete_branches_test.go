@@ -1,43 +1,204 @@
 package cmd
 
 import (
+	"errors"
+	"os"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestFetchPRNumber(t *testing.T) {
-	mr := NewMockRunner()
-	gh := &mockGithub{
-		calledMethods: make(map[string][][]any),
-		commitMessage: "Add `additional_group_keys` attribute to `google_cloud_identity_group` resource (#9217) (#6504)\n\n* Add `additional_group_keys` attribute to `google_cloud_identity_group` resource\n\n* Update acceptance test to check for attribute\n\n* Fix test check\n\n* Add `output: true` to nested properties in output field\n[upstream:49d3741f9d4d810a0a4768363bb8498afa21c688]\n\nSigned-off-by: Modular Magician <magic-modules@google.com>",
+	sb := newSandbox(t)
+	sb.AllowPassthrough("git")
+	sb.RequireAllowlist()
+
+	commit := func(t *testing.T, msg string) string {
+		t.Helper()
+		sb.Runner.MustRun("git", []string{"commit", "--allow-empty", "-m", msg}, nil)
+		return strings.TrimSpace(sb.Runner.MustRun("git", []string{"rev-parse", "HEAD"}, nil))
 	}
 
-	// Call function with mocks
-	prNumber, err := fetchPRNumber("8c6e61bb62d52c950008340deafc1e2a2041898a", "main", mr, gh)
-	if err != nil {
-		t.Errorf("error fetching PR number: %s", err)
+	testCases := []struct {
+		name      string
+		commitMsg string
+		sha       string
+		wantPR    string
+		wantErr   bool
+	}{
+		{
+			name:      "standard squash PR",
+			commitMsg: "Add `additional_group_keys` attribute to `google_cloud_identity_group` resource (#9217)\n\n* Add `additional_group_keys` attribute to `google_cloud_identity_group` resource\n\n* Update acceptance test to check for attribute\n\n* Fix test check\n\n* Add `output: true` to nested properties in output field\n\nSigned-off-by: Modular Magician <magic-modules@google.com>",
+			wantPR:    "9217",
+		},
+		{
+			name:      "revert PR with nested PR number and second line without blank line",
+			commitMsg: "Revert \"Original change (#18442)\" (#18672)\nSecond line",
+			wantPR:    "18672",
+		},
+		{
+			name:      "trailing-number non-PR",
+			commitMsg: "Bump version to 2026",
+			wantErr:   true,
+		},
+		{
+			name:      "fixes issue reference without parens",
+			commitMsg: "Fixes #20600",
+			wantErr:   true,
+		},
+		{
+			name:      "direct revert without outer PR",
+			commitMsg: "Revert \"Original (#18442)\"",
+			wantErr:   true,
+		},
+		{
+			name:    "invalid SHA",
+			sha:     "0000000000000000000000000000000000000000",
+			wantErr: true,
+		},
 	}
 
-	if prNumber != "6504" {
-		t.Errorf("PR number is %s, expected 6504", prNumber)
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			sha := tc.sha
+			if sha == "" {
+				sha = commit(t, tc.commitMsg)
+			}
+			got, err := fetchPRNumber(sha, sb.Runner)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("fetchPRNumber(%q) = %q, nil; want error", sha, got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("fetchPRNumber(%q) unexpected error: %v", sha, err)
+			}
+			if got != tc.wantPR {
+				t.Errorf("fetchPRNumber(%q) = %q, want %q", sha, got, tc.wantPR)
+			}
+		})
+	}
+}
+
+func TestDeleteBranchesRunE(t *testing.T) {
+	testCases := []struct {
+		name        string
+		envVars     map[string]string
+		wantErrText string
+	}{
+		{
+			name:        "unset token fails fast",
+			envVars:     map[string]string{},
+			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable",
+		},
+		{
+			name: "only GITHUB_TOKEN_CLASSIC set fails fast",
+			envVars: map[string]string{
+				"GITHUB_TOKEN_CLASSIC": "classic-token",
+			},
+			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable",
+		},
+		{
+			name: "only GITHUB_TOKEN set fails fast",
+			envVars: map[string]string{
+				"GITHUB_TOKEN": "fallback-token",
+			},
+			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable",
+		},
+		{
+			name: "empty GITHUB_TOKEN_DOWNSTREAMS fails fast",
+			envVars: map[string]string{
+				"GITHUB_TOKEN_DOWNSTREAMS": "",
+			},
+			wantErrText: "did not provide GITHUB_TOKEN_DOWNSTREAMS environment variable",
+		},
+		{
+			name: "GITHUB_TOKEN_DOWNSTREAMS passes token validation",
+			envVars: map[string]string{
+				"GITHUB_TOKEN_DOWNSTREAMS": "test-token",
+			},
+			wantErrText: "error getting commit message:",
+		},
 	}
 
-	// Verify GitHub API was called
-	if calls, ok := gh.calledMethods["GetCommitMessage"]; !ok || len(calls) == 0 {
-		t.Errorf("Expected GetCommitMessage to be called")
-	} else {
-		args := calls[0]
-		if len(args) != 3 {
-			t.Errorf("Expected GetCommitMessage to be called with 3 arguments, got %d", len(args))
-		} else {
-			if args[0] != "hashicorp" {
-				t.Errorf("Expected owner to be 'hashicorp', got '%s'", args[0])
+	t.Chdir(t.TempDir())
+	t.Setenv("PATH", "")
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, k := range []string{"GITHUB_TOKEN_DOWNSTREAMS", "GITHUB_TOKEN", "GITHUB_TOKEN_CLASSIC"} {
+				t.Setenv(k, "")
+				os.Unsetenv(k)
 			}
-			if args[1] != "terraform-provider-google-beta" {
-				t.Errorf("Expected repo to be 'terraform-provider-google-beta', got '%s'", args[1])
+			for k, v := range tc.envVars {
+				t.Setenv(k, v)
 			}
-			if args[2] != "8c6e61bb62d52c950008340deafc1e2a2041898a" {
-				t.Errorf("Expected SHA to be '8c6e61bb62d52c950008340deafc1e2a2041898a', got '%s'", args[2])
+
+			err := deleteBranchesCmd.RunE(deleteBranchesCmd, []string{"deadbeef", "main"})
+			if err == nil || !strings.Contains(err.Error(), tc.wantErrText) {
+				t.Fatalf("deleteBranchesCmd.RunE() error = %v, want substring %q", err, tc.wantErrText)
 			}
+		})
+	}
+}
+
+func TestDeleteBranchWithRetry(t *testing.T) {
+	oldBackoffs := pushRetryBackoffs
+	pushRetryBackoffs = []time.Duration{0, 0, 0}
+	defer func() { pushRetryBackoffs = oldBackoffs }()
+
+	t.Run("succeeds first try", func(t *testing.T) {
+		rnr := &flakyPushRunner{MockRunner: NewMockRunner(), failures: 0}
+		if err := deleteBranchWithRetry(rnr, "https://example.com/repo", ":auto-pr-19408"); err != nil {
+			t.Fatalf("deleteBranchWithRetry() unexpected error: %v", err)
 		}
+		if rnr.pushCalls != 1 {
+			t.Errorf("got %d push calls, want 1", rnr.pushCalls)
+		}
+	})
+
+	t.Run("succeeds after transient failures", func(t *testing.T) {
+		rnr := &flakyPushRunner{MockRunner: NewMockRunner(), failures: 2}
+		if err := deleteBranchWithRetry(rnr, "https://example.com/repo", ":auto-pr-19408"); err != nil {
+			t.Fatalf("deleteBranchWithRetry() unexpected error: %v", err)
+		}
+		if rnr.pushCalls != 3 {
+			t.Errorf("got %d push calls, want 3", rnr.pushCalls)
+		}
+	})
+
+	t.Run("ignores remote ref does not exist without retrying", func(t *testing.T) {
+		rnr := &missingBranchPushRunner{MockRunner: NewMockRunner()}
+		if err := deleteBranchWithRetry(rnr, "https://example.com/repo", ":auto-pr-19408"); err != nil {
+			t.Fatalf("deleteBranchWithRetry() unexpected error: %v", err)
+		}
+		if rnr.pushCalls != 1 {
+			t.Errorf("got %d push calls, want 1", rnr.pushCalls)
+		}
+	})
+
+	t.Run("fails after exhausting retries", func(t *testing.T) {
+		rnr := &flakyPushRunner{MockRunner: NewMockRunner(), failures: 10}
+		err := deleteBranchWithRetry(rnr, "https://example.com/repo", ":auto-pr-19408")
+		if err == nil || !strings.Contains(err.Error(), "commit_refs") {
+			t.Fatalf("expected commit_refs error, got: %v", err)
+		}
+		if rnr.pushCalls != 4 {
+			t.Errorf("got %d push calls, want 4", rnr.pushCalls)
+		}
+	})
+}
+
+type missingBranchPushRunner struct {
+	MockRunner
+	pushCalls int
+}
+
+func (r *missingBranchPushRunner) Run(name string, args []string, env map[string]string) (string, error) {
+	if name == "git" && len(args) > 0 && args[0] == "push" {
+		r.pushCalls++
+		return "", errors.New("error: unable to delete 'auto-pr-19408': remote ref does not exist")
 	}
+	return r.MockRunner.Run(name, args, env)
 }

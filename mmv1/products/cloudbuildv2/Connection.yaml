@@ -43,17 +43,40 @@ legacy_long_form_project: true
 autogen_async: true
 exclude_tgc: true
 include_in_tgc_next: true
-examples:
+samples:
   - name: cloudbuildv2_connection
     primary_resource_id: my-connection
-    vars:
-      connection_name: tf-test-connection
+    steps:
+      - name: cloudbuildv2_connection
+        resource_id_vars:
+          connection_name: tf-test-connection
   - name: cloudbuildv2_connection_ghe
     primary_resource_id: ""
     exclude_test: true
+    steps:
+      - name: cloudbuildv2_connection_ghe
   - name: cloudbuildv2_connection_github
     primary_resource_id: ""
     exclude_test: true
+    steps:
+      - name: cloudbuildv2_connection_github
+  - name: cloudbuildv2_connection_ghe_api_key
+    primary_resource_id: my-connection
+    # Test-only sample covering api_key lifecycle; GHE setup is documented in cloudbuildv2_connection_ghe.
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-cloudbuild.iam.gserviceaccount.com
+        role: roles/secretmanager.admin
+    resource_id_vars:
+      connection_name: ghe-api-key-connection
+    steps:
+      - name: cloudbuildv2_connection_ghe_api_key
+        vars:
+          api_key: initial-api-key
+      - vars:
+          api_key: updated-api-key
+      - vars:
+          api_key: null
 parameters:
   - name: name
     type: String
@@ -114,6 +137,10 @@ properties:
         type: String
         required: true
         description: Required. The URI of the GitHub Enterprise host this connection is for.
+      - name: apiKey
+        type: String
+        description: API Key used for authentication of webhook events.
+        sensitive: true
       - name: appId
         type: Integer
         description: Id of the GitHub App created from the manifest.
@@ -322,15 +349,9 @@ properties:
     output: true
     properties:
       - name: stage
-        type: Enum
+        type: String
         description: Output only. Current step of the installation process.
         output: true
-        enum_values:
-          - STAGE_UNSPECIFIED
-          - PENDING_CREATE_APP
-          - PENDING_USER_OAUTH
-          - PENDING_INSTALL_APP
-          - COMPLETE
       - name: message
         type: String
         description: Output only. Message of what the user should do next to continue the installation. Empty string if the installation is already complete.

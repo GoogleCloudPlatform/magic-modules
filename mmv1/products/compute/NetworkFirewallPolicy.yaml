@@ -20,6 +20,7 @@ base_url: 'projects/{{project}}/global/firewallPolicies'
 self_link: 'projects/{{project}}/global/firewallPolicies/{{name}}'
 create_url: 'projects/{{project}}/global/firewallPolicies'
 update_verb: 'PATCH'
+generate_list_resource: true
 timeouts:
   insert_minutes: 20
   update_minutes: 20
@@ -32,13 +33,26 @@ async:
   result:
     resource_inside_response: false
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
 legacy_long_form_project: true
-examples:
+samples:
   - name: 'network_firewall_policy_full'
     primary_resource_id: 'policy'
-    vars:
+    resource_id_vars:
       policy_name: 'tf-test-policy'
+    steps:
+      - name: 'network_firewall_policy_full'
+        vars:
+          description: 'Terraform test'
+          policy_source: 'USER_DEFINED'
+      - name: 'network_firewall_policy_full'
+        vars:
+          description: 'Updated Terraform test'
+          policy_source: null
+iam_policy:
+  parent_resource_attribute: 'name'
 parameters:
 properties:
   - name: 'creationTimestamp'
@@ -66,8 +80,23 @@ properties:
       A policy can be associated with a network only if the network has the matching policyType in its network profile.
       Different policy types may support some of the Firewall Rules features.
     default_from_api: true
+    # policyType is not present in CAI asset
+    is_missing_in_cai: true
     enum_values:
       - 'VPC_POLICY'
+  - name: 'policySource'
+    type: Enum
+    immutable: true
+    description: |
+      Indicates the source of this Firewall Policy. This field is optional on creation and defaults to `USER_DEFINED`.
+      The `USER_DEFINED` value indicates a regular firewall policy.
+      The `SYSTEM` value indicates a system-level policy managed by an internal service like GKE. This `SYSTEM` value is reserved for internal services and cannot be set by users during policy creation. Policies with a `SYSTEM` source cannot be modified or deleted by users.
+    default_from_api: true
+    # policySource is not present in CAI asset
+    is_missing_in_cai: true
+    enum_values:
+      - 'USER_DEFINED'
+      - 'SYSTEM'
   - name: 'fingerprint'
     type: Fingerprint
     description: Fingerprint of the resource. This field is used internally during updates of this resource.
