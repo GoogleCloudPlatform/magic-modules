@@ -21,6 +21,19 @@ import projects.googleCloudRootProject
 
 class BuildConfigurationFeatureTests {
     @Test
+    fun vcrRequiresConfiguredPackagesAndModes() {
+        fun status(pkg: String, mode: String): Int {
+            val process = ProcessBuilder("bash", "-c", "VCR_PATH=\"${'$'}PWD/fixtures\"\n${builds.validateVcr}")
+            process.environment().putAll(mapOf("VCR_MODE" to mode, "TEST" to pkg, "TESTARGS" to ""))
+            return process.start().waitFor()
+        }
+        assertEquals(0, status("./google-beta/services/...", "REPLAYING"))
+        assertEquals(0, status("./google-beta/services/compute", "RECORDING"))
+        assertTrue(status("./google-beta/services/unknown_service", "RECORDING") != 0)
+        assertTrue(status("./google-beta/services/...", "unknown") != 0)
+    }
+
+    @Test
     fun validateSelectionsBeforeDispatch() {
         fun status(selector: String, parallel: String = "20", hours: String = "12"): Int {
             val process = ProcessBuilder("bash", "-c", "$validateTestInputs\n$checkSelection")
@@ -29,7 +42,7 @@ class BuildConfigurationFeatureTests {
             return process.start().waitFor()
         }
         assertEquals(0, status("TestAcc"))
-        assertEquals(0, status("TestAccFoo"))
+        assertEquals(0, status("TestAccFoo,TestAccBar"))
         for (input in listOf("", "TestAccFo", "TestAccFoo,TestAccMissing", "TestAccFoo,TestAccFoo", "TestAccFoo|TestAccBar")) {
             assertTrue(input, status(input) != 0)
         }

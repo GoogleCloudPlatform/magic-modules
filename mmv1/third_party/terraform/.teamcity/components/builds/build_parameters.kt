@@ -203,7 +203,7 @@ fun ParametrizedWithType.configureGoogleSpecificTestParameters(config: AccTestCo
     hiddenPasswordVariable("env.GOOGLE_CREDENTIALS", config.credentials, "The Google credentials for this test runner")
 }
 
-const val testSelectorPattern = "TestAcc[A-Za-z0-9_]*"
+const val testSelectorPattern = "TestAcc|TestAcc[A-Za-z0-9_]+(,TestAcc[A-Za-z0-9_]+)*"
 const val positiveNumberPattern = "[1-9][0-9]*"
 
 // ParametrizedWithType.acceptanceTestBuildParams sets build params that affect how commands to run
@@ -212,7 +212,7 @@ fun ParametrizedWithType.acceptanceTestBuildParams(parallelism: Int, prefix: Str
     hiddenVariable("env.TF_ACC", "1", "Set to a value to run the Acceptance Tests")
     hiddenVariable("env.TF_ACC_REFRESH_AFTER_APPLY", "1", "Set to a value to refresh the state after apply")
     text("PARALLELISM", parallelism.toString(), regex = positiveNumberPattern, validationMessage = "Enter a positive integer")
-    text("TEST_PREFIX", prefix, regex = testSelectorPattern, validationMessage = "Enter TestAcc or a TestAcc name")
+    text("TEST_PREFIX", prefix, regex = testSelectorPattern, validationMessage = "Enter TestAcc or comma-separated exact TestAcc names")
     text("TIMEOUT", timeout, regex = positiveNumberPattern, validationMessage = "Enter a positive whole number of hours")
     for (name in listOf("TEST_PREFIX", "PARALLELISM", "TIMEOUT")) {
         hiddenVariable("env.$name", "%$name%", "Input to the test runner")
@@ -269,10 +269,10 @@ fun BuildType.enableProjectSweep(){
 // ParametrizedWithType.vcrEnvironmentVariables sets environment variables that influence how VCR tests run
 // These values can be changed in custom builds, e.g. setting VCR_MODE=REPLAYING
 fun ParametrizedWithType.vcrEnvironmentVariables(config: AccTestConfiguration, providerName: String) {
-    text("env.VCR_MODE", "RECORDING")
-    text("env.VCR_PATH", "%system.teamcity.build.checkoutDir%/fixtures")
-    text("env.TEST", "./${providerName}/services/...")
-    text("env.TESTARGS", "-run=%TEST_PREFIX%")
+    select("env.VCR_MODE", "RECORDING", options = listOf("RECORDING", "REPLAYING"))
+    hiddenVariable("env.VCR_PATH", "%system.teamcity.build.checkoutDir%/fixtures", "Cassette directory")
+    val all = "./${providerName}/services/..."
+    select("env.TEST", all, options = listOf(all) + vcrServicePaths)
     hiddenVariable("env.GOOGLE_INFRA_PROJECT", config.infraProject, "The project that's linked to the GCS bucket storing VCR cassettes")
     hiddenVariable("env.VCR_BUCKET_NAME", config.vcrBucketName, "The name of the GCS bucket storing VCR cassettes")
 }
