@@ -12,14 +12,29 @@ import (
 const redundantBehaviorPrefixRuleName = "redundant-behavior-prefix"
 
 var (
-	// nonBannedBehaviorPrefixRe matches standalone non-banned leading status or
-	// behavior tags (such as "Identifier." or "Beta.") that may precede a
-	// banned prefix (for example, "Identifier. Output only. ...").
+	// nonBannedBehaviorPrefixRe matches standalone allowed leading tags that may
+	// precede a banned prefix (for example, "Identifier. Output only. ..."):
+	//   - Identifier
+	//   - Read only
+	//   - Write only
+	//   - Beta
 	nonBannedBehaviorPrefixRe = regexp.MustCompile(`(?i)^\s*(?:(?:identifier|read[\s_-]+only|write[\s_-]+only|beta)\s*[.:]|[\[\(]\s*(?:identifier|read[\s_-]+only|write[\s_-]+only|beta)\s*[\]\)](?:\s*[:.\-])?)(?:\s+|$)`)
 
-	// redundantBehaviorPrefixRe matches standalone leading API/proto field-behavior
-	// and status tags (AIP-203 behaviors except Identifier, plus Deprecated and
-	// Response only) that should not be written inline in descriptions.
+	// redundantBehaviorPrefixRe matches standalone leading field-behavior and
+	// status tags that must be omitted from descriptions:
+	//   - Optional
+	//   - Required
+	//   - Output only (and bare Output inside [...] or (...))
+	//   - Input only
+	//   - Immutable
+	//   - Non-empty default
+	//   - Unordered list
+	//   - Deprecated
+	//   - Response only
+	//
+	// Matches space/hyphen/underscore separators in bracketed ([...]),
+	// parenthesized ((...)), punctuated (. or :), and line-standalone forms.
+	// Identifier is intentionally allowed.
 	redundantBehaviorPrefixRe = regexp.MustCompile(`(?i)^\s*([\[\(]\s*(?:optional|required|output(?:[\s_-]+only)?|input[\s_-]+only|immutable|non[\s_-]+empty[\s_-]+default|unordered[\s_-]+list|deprecated|response[\s_-]+only)\s*[\]\)]|(?:optional|required|output[\s_-]+only|input[\s_-]+only|immutable|non[\s_-]+empty[\s_-]+default|unordered[\s_-]+list|deprecated|response[\s_-]+only)(?:\s*[.:]|[ \t]*(?:\r?\n|$)))`)
 )
 
