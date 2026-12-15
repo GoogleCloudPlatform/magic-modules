@@ -214,6 +214,11 @@ fun ParametrizedWithType.acceptanceTestBuildParams(parallelism: Int, prefix: Str
     text("PARALLELISM", parallelism.toString(), regex = positiveNumberPattern, validationMessage = "Enter a positive integer")
     text("TEST_PREFIX", prefix, regex = testSelectorPattern, validationMessage = "Enter TestAcc or a TestAcc name")
     text("TIMEOUT", timeout, regex = positiveNumberPattern, validationMessage = "Enter a positive whole number of hours")
+    hiddenVariable("env.TC_REVISION", "%system.build.vcs.number%", "Checked out revision")
+    hiddenVariable("env.TC_BRANCH", "%teamcity.build.branch%", "Build branch")
+    hiddenVariable("env.TC_TRIGGER_USER", "%teamcity.build.triggeredBy.username%", "Trigger user")
+    hiddenVariable("env.TC_PROJECT", "%teamcity.project.id%", "Project ID")
+    hiddenVariable("env.TC_BUILD_TYPE", "%system.teamcity.buildType.id%", "Build type ID")
     if (releaseDiffTest) {
         text("env.RELEASE_DIFF", "true")
     } else {
@@ -278,8 +283,9 @@ fun ParametrizedWithType.terraformLoggingParameters(config: AccTestConfiguration
     text("env.TF_LOG_SDK_FRAMEWORK", "INFO")
 
     // Set where logs are sent
-    text("PROVIDER_NAME", providerName)
-    text("env.TF_LOG_PATH_MASK", "%system.teamcity.build.checkoutDir%/debug-%PROVIDER_NAME%-%env.BUILD_NUMBER%-%teamcity.build.id%-%s.txt") // .txt extension used to make artifacts open in browser, instead of download
+    hiddenVariable("PROVIDER_NAME", providerName, "Provider for this configuration")
+    hiddenVariable("env.PROVIDER_NAME", "%PROVIDER_NAME%", "Provider for artifact names")
+    hiddenVariable("env.TF_LOG_PATH_MASK", "%system.teamcity.build.checkoutDir%/debug-%PROVIDER_NAME%-%env.BUILD_NUMBER%-%teamcity.build.id%-%s.txt", "Debug log destination")
 
     hiddenPasswordVariable("env.GOOGLE_CREDENTIALS_GCS", config.credentialsGCS, "The Google credentials for copying debug logs to the GCS bucket")
 }

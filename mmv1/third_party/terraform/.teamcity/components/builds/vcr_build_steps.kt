@@ -118,7 +118,7 @@ fun BuildSteps.runVcrTestRecordingSetup() {
             gsutil -m cp gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/* ${'$'}VCR_PATH
 
             # copy branch-specific cassettes over master. This might fail but that's ok if the folder doesnt exist
-            export BRANCH_NAME=%teamcity.build.branch%
+            export BRANCH_NAME="${'$'}TC_BRANCH"
             echo "Attempting to copy branch-specific files, if they exist: gs://${'$'}VCR_BUCKET_NAME/beta/${'$'}BRANCH_NAME/fixtures/*"
             gsutil -m cp gs://${'$'}VCR_BUCKET_NAME/beta/${'$'}BRANCH_NAME/fixtures/* ${'$'}VCR_PATH
 
@@ -170,7 +170,7 @@ fun BuildSteps.runVcrTestRecordingSaveCassettes() {
                 exit 1
             fi
 
-            export BRANCH_NAME=%teamcity.build.branch%
+            export BRANCH_NAME="${'$'}TC_BRANCH"
             if [ "${'$'}BRANCH_NAME" = "refs/heads/main" ]; then
                 echo "Using main branch, so copying files to fixures/ in root of Cloud Storage bucket"
 
