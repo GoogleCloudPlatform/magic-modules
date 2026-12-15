@@ -777,22 +777,18 @@ properties:
                   type: Integer
                   description: |
                     Hours of day in 24 hour format. Should be from 0 to 23.
-                  send_empty_value: true
                 - name: minutes
                   type: Integer
                   description: |
                     Minutes of hour of day. Must be from 0 to 59.
-                  send_empty_value: true
                 - name: seconds
                   type: Integer
                   description: |
                     Seconds of minutes of the time. Must be from 0 to 59.
-                  send_empty_value: true
                 - name: nanos
                   type: Integer
                   description: |
                     Fractions of seconds in nanoseconds. Must be from 0 to 999,999,999.
-                  send_empty_value: true
   - name: tags
     type: KeyValuePairs
     description: |
@@ -802,7 +798,7 @@ properties:
       and values are in the format `tagValues/{tag_value_id}` or `{tag_value_short_name}`.
       The field is ignored when empty. The field is immutable and causes resource
       replacement when mutated. To apply tags to an existing resource, see the
-      `google_tags_tag_binding` resource.
+      `google_tags_location_tag_binding` resource.
     immutable: true
     ignore_read: true
   - name: subscriptionType

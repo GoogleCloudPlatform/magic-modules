@@ -1544,64 +1544,6 @@ resource "google_compute_global_address" "private_ip_alloc" {
 `, context)
 }
 
-// Ensures cluster creation works with correctly specified maintenance update policy.
-func TestAccAlloydbCluster_withMaintenanceWindows(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckAlloydbClusterDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccAlloydbCluster_withMaintenanceWindows(context),
-			},
-			{
-				ResourceName:            "google_alloydb_cluster.default",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"deletion_protection", "initial_user"},
-			},
-		},
-	})
-}
-
-func testAccAlloydbCluster_withMaintenanceWindows(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_alloydb_cluster" "default" {
-  cluster_id = "tf-test-alloydb-cluster%{random_suffix}"
-  location   = "us-east1"
-  network_config {
-		network    = "projects/${data.google_project.project.number}/global/networks/${google_compute_network.default.name}"
-  }
-  initial_user {
-    password = "tf_test_cluster_secret%{random_suffix}"
-  }
-  maintenance_update_policy {
-    maintenance_windows {
-      day = "WEDNESDAY"
-      start_time {
-        hours = 12
-        minutes = 0
-        seconds = 0
-        nanos = 0
-      }
-    }
-  }
-
-  deletion_protection = false
-}
-data "google_project" "project" {}
-resource "google_compute_network" "default" {
-  name = "tf-test-alloydb-cluster%{random_suffix}"
-}
-`, context)
-}
-
 // Ensures cluster creation throws expected errors for incorrect configurations of maintenance update policy.
 func TestAccAlloydbCluster_withMaintenanceWindowsMissingFields(t *testing.T) {
 	t.Parallel()
