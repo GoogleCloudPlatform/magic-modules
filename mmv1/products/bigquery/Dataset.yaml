@@ -168,6 +168,19 @@ samples:
           # BigQuery dataset ids only allow letters, numbers and underscores, so
           # the sweepable tf_test prefix is set explicitly here.
           dataset_id: '"tf_test_dataset" + randomSuffix'
+  - name: 'bigquery_dataset_linked_dataset'
+    primary_resource_id: 'linked_dataset'
+    config_path: 'templates/terraform/samples/services/bigquery/bigquery_dataset_linked_dataset.tf.tmpl'
+    resource_id_vars:
+      source_dataset: 'source_dataset'
+      linked_dataset: 'linked_dataset'
+    steps:
+      - name: 'bigquery_dataset_linked_dataset'
+        vars:
+          description: 'A linked dataset'
+      - name: 'bigquery_dataset_linked_dataset_update'
+        vars:
+          description: 'An updated linked dataset'
 virtual_fields:
   - name: 'delete_contents_on_destroy'
     description: |
@@ -631,3 +644,86 @@ properties:
             The failover reservation resource name for the replica's region if this replica is
             used for disaster recovery (DR), in the format
             `projects/{project}/locations/{location}/reservations/{reservation}`.
+  - name: 'catalogSource'
+    type: String
+    output: true
+    description: |
+      The origin of the dataset. Possible values include `BIGLAKE` (dataset is backed by a
+      namespace stored natively in BigLake). If unset, the dataset is a native BigQuery dataset.
+  - name: 'linkedDatasetMetadata'
+    type: NestedObject
+    output: true
+    description: |
+      Metadata about the LinkedDataset. Filled out when the dataset type is `LINKED`.
+    properties:
+      - name: 'linkState'
+        type: String
+        output: true
+        description: |
+          Specifies whether Linked Dataset is currently in a linked state or not.
+          Possible values include `LINKED` and `UNLINKED`.
+          See the [API documentation](https://cloud.google.com/bigquery/docs/reference/rest/v2/datasets#LinkState)
+          for more information.
+  - name: 'linkedDatasetSource'
+    type: NestedObject
+    immutable: true
+    description: |
+      The source dataset reference when the dataset is of type `LINKED`. For all other dataset
+      types it is not set. This field cannot be updated once it is set.
+    properties:
+      - name: 'sourceDataset'
+        type: NestedObject
+        required: true
+        immutable: true
+        description: |
+          The source dataset reference.
+        properties:
+          - name: 'datasetId'
+            type: String
+            required: true
+            immutable: true
+            description: |
+              The ID of the source dataset, without the project name.
+          - name: 'projectId'
+            type: String
+            required: true
+            immutable: true
+            diff_suppress_func: 'tpgresource.CompareProjectNames'
+            description: |
+              The project ID or project number of the project containing the source dataset.
+              The BigQuery API always returns the project number in responses.
+  - name: 'restrictions'
+    type: NestedObject
+    output: true
+    description: |
+      Restriction config for all tables and dataset. If set, restrict certain accesses on the
+      dataset and all its tables based on the config. See
+      [Data egress](https://cloud.google.com/bigquery/docs/analytics-hub-introduction#data_egress)
+      for more details.
+    properties:
+      - name: 'type'
+        type: String
+        output: true
+        description: |
+          Specifies the type of dataset/table restriction. Possible values include
+          `RESTRICTED_DATA_EGRESS`.
+          See the [API documentation](https://cloud.google.com/bigquery/docs/reference/rest/v2/datasets#RestrictionType)
+          for more information.
+  - name: 'satisfiesPzi'
+    type: Boolean
+    output: true
+    description: |
+      Reserved for future use.
+  - name: 'satisfiesPzs'
+    type: Boolean
+    output: true
+    description: |
+      Reserved for future use.
+  - name: 'type'
+    type: String
+    output: true
+    description: |
+      The type of the dataset. Possible values include `DEFAULT`, `PUBLIC`, `LINKED`,
+      `EXTERNAL`, `BIGLAKE_ICEBERG`, and `BIGLAKE_HIVE`.
+      See the [API documentation](https://cloud.google.com/bigquery/docs/reference/rest/v2/datasets#resource:-dataset)
+      for more information.
