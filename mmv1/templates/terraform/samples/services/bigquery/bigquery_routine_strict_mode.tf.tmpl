@@ -1,0 +1,12 @@
+resource "google_bigquery_dataset" "test" {
+  dataset_id = "{{index $.ResourceIdVars "dataset_id"}}"
+}
+
+resource "google_bigquery_routine" "{{$.PrimaryResourceId}}" {
+  dataset_id      = google_bigquery_dataset.test.dataset_id
+  routine_id      = "{{index $.ResourceIdVars "routine_id"}}"
+  routine_type    = "PROCEDURE"
+  language        = "SQL"
+  definition_body = "SELECT 1;"
+  strict_mode     = {{index $.Vars "strict_mode"}}
+}
