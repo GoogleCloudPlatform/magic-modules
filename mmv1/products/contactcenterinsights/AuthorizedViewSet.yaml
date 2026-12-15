@@ -36,14 +36,20 @@ samples:
     primary_resource_id: default
     steps:
       - name: contact_center_insights_authorized_view_set_basic
-      - name: contact_center_insights_authorized_view_set_update
-      - name: contact_center_insights_authorized_view_set_update_display_name
+        vars:
+          display_name: null
+      - vars:
+          display_name: My Authorized View Set
+      - vars:
+          display_name: Updated Authorized View Set
+      - vars:
+          display_name: null
   - name: contact_center_insights_authorized_view_set_full
     primary_resource_id: full
+    resource_id_vars:
+      authorized_view_set_id: example-authorized-view-set
     steps:
       - name: contact_center_insights_authorized_view_set_full
-        resource_id_vars:
-          authorized_view_set_id: example-authorized-view-set
 parameters:
   - name: location
     type: String
