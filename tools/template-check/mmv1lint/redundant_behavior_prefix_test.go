@@ -1,10 +1,15 @@
 package mmv1lint
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 )
+
+func wantPrefixMsg(prefix string) string {
+	return fmt.Sprintf("strip redundant leading %q prefix from field `description` (see docs/content/reference/field.md)", prefix)
+}
 
 func TestRedundantBehaviorPrefix(t *testing.T) {
 	tests := []struct {
@@ -14,7 +19,7 @@ func TestRedundantBehaviorPrefix(t *testing.T) {
 		wantErr      bool
 	}{
 		{
-			name: "catches Optional, Required, Output only, and bracket/colon/paren variants",
+			name: "catches AIP-203 (except Identifier), Deprecated, Response only, and bracket/colon/paren variants",
 			files: []ChangedFile{
 				{
 					Path: "mmv1/products/foo/Bar.yaml",
@@ -44,98 +49,50 @@ properties:
     description: "(Output-only) Paren variant."
   - name: f12
     description: "Optional.Missing space after dot."
+  - name: f13
+    description: "Input only. The client secret."
+  - name: f14
+    description: "Immutable. The resource name."
+  - name: f15
+    description: "Non-empty default. Configures sampling rate."
+  - name: f16
+    description: "Unordered list. Items in arbitrary order."
+  - name: f17
+    description: "Deprecated. Use new_field instead."
+  - name: f18
+    description: "Response only. Creation timestamp."
+  - name: f19
+    description: "[Immutable] Bracketed immutable field."
+  - name: f20
+    description: "Input-only: Colon hyphenated variant."
 `),
 				},
 			},
 			wantFindings: []Finding{
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 4,
-					Line:    `    description: "Optional. A field."`,
-					Message: `strip redundant leading "Optional." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 6,
-					Line:    `    description: "Required. A required field."`,
-					Message: `strip redundant leading "Required." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 8,
-					Line:    `    description: "Output only. A computed field."`,
-					Message: `strip redundant leading "Output only." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 10,
-					Line:    `    description: "Output-only. Hyphenated output field."`,
-					Message: `strip redundant leading "Output-only." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 12,
-					Line:    `    description: "[Output only] Bracketed output field."`,
-					Message: `strip redundant leading "[Output only]" prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 14,
-					Line:    `    description: "[Output Only] Titlecase bracketed output field."`,
-					Message: `strip redundant leading "[Output Only]" prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 16,
-					Line:    `    description: "[Optional] Bracketed optional field."`,
-					Message: `strip redundant leading "[Optional]" prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 18,
-					Line:    `    description: "[Required] Bracketed required field."`,
-					Message: `strip redundant leading "[Required]" prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 20,
-					Line:    `    description: "Output only: Colon variant."`,
-					Message: `strip redundant leading "Output only:" prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 22,
-					Line:    `    description: "Optional: Colon variant."`,
-					Message: `strip redundant leading "Optional:" prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 24,
-					Line:    `    description: "(Output-only) Paren variant."`,
-					Message: `strip redundant leading "(Output-only)" prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 26,
-					Line:    `    description: "Optional.Missing space after dot."`,
-					Message: `strip redundant leading "Optional." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 4, Line: `    description: "Optional. A field."`, Message: wantPrefixMsg("Optional.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 6, Line: `    description: "Required. A required field."`, Message: wantPrefixMsg("Required.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 8, Line: `    description: "Output only. A computed field."`, Message: wantPrefixMsg("Output only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 10, Line: `    description: "Output-only. Hyphenated output field."`, Message: wantPrefixMsg("Output-only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 12, Line: `    description: "[Output only] Bracketed output field."`, Message: wantPrefixMsg("[Output only]")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 14, Line: `    description: "[Output Only] Titlecase bracketed output field."`, Message: wantPrefixMsg("[Output Only]")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 16, Line: `    description: "[Optional] Bracketed optional field."`, Message: wantPrefixMsg("[Optional]")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 18, Line: `    description: "[Required] Bracketed required field."`, Message: wantPrefixMsg("[Required]")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 20, Line: `    description: "Output only: Colon variant."`, Message: wantPrefixMsg("Output only:")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 22, Line: `    description: "Optional: Colon variant."`, Message: wantPrefixMsg("Optional:")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 24, Line: `    description: "(Output-only) Paren variant."`, Message: wantPrefixMsg("(Output-only)")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 26, Line: `    description: "Optional.Missing space after dot."`, Message: wantPrefixMsg("Optional.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 28, Line: `    description: "Input only. The client secret."`, Message: wantPrefixMsg("Input only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 30, Line: `    description: "Immutable. The resource name."`, Message: wantPrefixMsg("Immutable.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 32, Line: `    description: "Non-empty default. Configures sampling rate."`, Message: wantPrefixMsg("Non-empty default.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 34, Line: `    description: "Unordered list. Items in arbitrary order."`, Message: wantPrefixMsg("Unordered list.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 36, Line: `    description: "Deprecated. Use new_field instead."`, Message: wantPrefixMsg("Deprecated.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 38, Line: `    description: "Response only. Creation timestamp."`, Message: wantPrefixMsg("Response only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 40, Line: `    description: "[Immutable] Bracketed immutable field."`, Message: wantPrefixMsg("[Immutable]")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 42, Line: `    description: "Input-only: Colon hyphenated variant."`, Message: wantPrefixMsg("Input-only:")},
 			},
 		},
 		{
-			name: "allows normal prose, Immutable, Deprecated, conditional notes, and non-field descriptions",
+			name: "allows normal prose, Identifier, conditional notes, and non-field descriptions",
 			files: []ChangedFile{
 				{
 					Path: "mmv1/products/foo/Bar.yaml",
@@ -145,6 +102,8 @@ samples:
   - name: basic
     description: "Output only. Sample descriptions are not field descriptions."
 properties:
+  - name: identifier_ok
+    description: "Identifier. The resource name of the resource."
   - name: opt_prose
     description: "Optional label for the resource."
   - name: opt_comma_prose
@@ -157,12 +116,10 @@ properties:
     description: "Output configuration for asset feed destination."
   - name: out_only_prose
     description: "Output only fields for replication configuration."
+  - name: immutable_prose
+    description: "Immutable ranges cannot have their fields modified."
   - name: conditional_bracket
     description: "[Output only for type PARTNER. Not present for DEDICATED]. The opaque ID."
-  - name: immutable_only
-    description: "Immutable. The name of the resource."
-  - name: deprecated_only
-    description: "Deprecated. Use new_field instead."
   - name: deprecated_note
     description: "[Deprecated, please use commonRepository instead] Settings."
   - name: wrapped_folded
@@ -194,70 +151,31 @@ properties:
     description: >
       [Output only] Folded description.
   - name: stacked_single_line
-    description: "Deprecated. Output only. Endpoints clients can connect to."
+    description: "Identifier. Output only. The resource name."
   - name: stacked_multiline
     description: |
-      Immutable.
-      Optional. Stacked on second line.
+      Identifier.
+      Immutable. Stacked on second line.
+  - name: stacked_two_banned
+    description: "Deprecated. Output only. Endpoints clients can connect to."
   - name: next_line_plain
     description:
       Required. Next line plain.
   - name: quoted_multiline_stacked
-    description: "Deprecated.
+    description: "Identifier.
       Output only. Quoted multiline."
 `),
 				},
 			},
 			wantFindings: []Finding{
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 5,
-					Line:    "      Optional. Block pipe description.",
-					Message: `strip redundant leading "Optional." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 9,
-					Line:    "      Required",
-					Message: `strip redundant leading "Required" prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 13,
-					Line:    "      [Output only] Folded description.",
-					Message: `strip redundant leading "[Output only]" prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 15,
-					Line:    `    description: "Deprecated. Output only. Endpoints clients can connect to."`,
-					Message: `strip redundant leading "Output only." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 19,
-					Line:    "      Optional. Stacked on second line.",
-					Message: `strip redundant leading "Optional." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 22,
-					Line:    "      Required. Next line plain.",
-					Message: `strip redundant leading "Required." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 25,
-					Line:    `      Output only. Quoted multiline."`,
-					Message: `strip redundant leading "Output only." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 5, Line: "      Optional. Block pipe description.", Message: wantPrefixMsg("Optional.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 9, Line: "      Required", Message: wantPrefixMsg("Required")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 13, Line: "      [Output only] Folded description.", Message: wantPrefixMsg("[Output only]")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 15, Line: `    description: "Identifier. Output only. The resource name."`, Message: wantPrefixMsg("Output only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 19, Line: "      Immutable. Stacked on second line.", Message: wantPrefixMsg("Immutable.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 21, Line: `    description: "Deprecated. Output only. Endpoints clients can connect to."`, Message: wantPrefixMsg("Deprecated.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 24, Line: "      Required. Next line plain.", Message: wantPrefixMsg("Required.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 27, Line: `      Output only. Quoted multiline."`, Message: wantPrefixMsg("Output only.")},
 			},
 		},
 		{
@@ -290,20 +208,8 @@ properties:
 				},
 			},
 			wantFindings: []Finding{
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 4,
-					Line:    `    description: "Required. Newly added field."`,
-					Message: `strip redundant leading "Required." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 12,
-					Line:    `    description: "Optional. Newly prefixed description."`,
-					Message: `strip redundant leading "Optional." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 4, Line: `    description: "Required. Newly added field."`, Message: wantPrefixMsg("Required.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 12, Line: `    description: "Optional. Newly prefixed description."`, Message: wantPrefixMsg("Optional.")},
 			},
 		},
 		{
@@ -340,41 +246,11 @@ properties:
 				},
 			},
 			wantFindings: []Finding{
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 4,
-					Line:    `    description: "Optional. Virtual field."`,
-					Message: `strip redundant leading "Optional." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 9,
-					Line:    `    description: "Required. New param."`,
-					Message: `strip redundant leading "Required." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 14,
-					Line:    `        description: "Optional. Nested field."`,
-					Message: `strip redundant leading "Optional." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 17,
-					Line:    `      description: "Output only. Item description."`,
-					Message: `strip redundant leading "Output only." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
-				{
-					Rule:    "redundant-behavior-prefix",
-					File:    "mmv1/products/foo/Bar.yaml",
-					LineNum: 20,
-					Line:    `      description: "Optional. Value description."`,
-					Message: `strip redundant leading "Optional." prefix from field ` + "`description`" + ` (MMv1 auto-prepends field behavior in docs)`,
-				},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 4, Line: `    description: "Optional. Virtual field."`, Message: wantPrefixMsg("Optional.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 9, Line: `    description: "Required. New param."`, Message: wantPrefixMsg("Required.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 14, Line: `        description: "Optional. Nested field."`, Message: wantPrefixMsg("Optional.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 17, Line: `      description: "Output only. Item description."`, Message: wantPrefixMsg("Output only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 20, Line: `      description: "Optional. Value description."`, Message: wantPrefixMsg("Optional.")},
 			},
 		},
 		{

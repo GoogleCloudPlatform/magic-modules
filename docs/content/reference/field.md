@@ -26,10 +26,13 @@ Sets the human-readable description for the field in the provider schema and
 generated Registry documentation.
 
 Strip redundant API/proto field-behavior prefixes—such as `Optional.`,
-`Required.`, and `Output only.`—from the start of descriptions. MMv1
-automatically prepends `(Optional)`, `(Required)`, or `(Output)` based on the
-field's schema attributes, so keeping those prefixes produces duplicated text
-(for example, `(Optional) Optional. ...`).
+`Required.`, `Output only.`, `Response only.`, `Input only.`, `Immutable.`,
+`Non-empty default.`, `Unordered list.`, and `Deprecated.` (including bracketed
+and colon variants like `[Output only]` or `Optional:`)—from the start of
+descriptions (`Identifier.` is allowed). MMv1 automatically renders markers
+such as `(Optional)`, `(Required)`, `(Output)`, and `(Deprecated)` from the
+field's schema attributes, so keeping those prefixes produces duplicated or
+proto-specific text (for example, `(Optional) Optional. ...`).
 
 ### `min_version: beta`
 Marks the field (and any subfields) as beta-only. Ensure a beta version block

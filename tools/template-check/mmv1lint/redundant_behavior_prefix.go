@@ -13,14 +13,14 @@ const redundantBehaviorPrefixRuleName = "redundant-behavior-prefix"
 
 var (
 	// nonBannedBehaviorPrefixRe matches standalone non-banned leading status or
-	// behavior tags (such as "Deprecated." or "Immutable.") that may precede a
-	// redundant prefix (for example, "Deprecated. Output only. ...").
-	nonBannedBehaviorPrefixRe = regexp.MustCompile(`(?i)^\s*(?:(?:deprecated|immutable|input[\s_-]+only|read[\s_-]+only|write[\s_-]+only|beta)\s*[.:]|[\[\(]\s*(?:deprecated|immutable|input[\s_-]+only|read[\s_-]+only|write[\s_-]+only|beta)\s*[\]\)](?:\s*[:.\-])?)(?:\s+|$)`)
+	// behavior tags (such as "Identifier." or "Beta.") that may precede a
+	// banned prefix (for example, "Identifier. Output only. ...").
+	nonBannedBehaviorPrefixRe = regexp.MustCompile(`(?i)^\s*(?:(?:identifier|read[\s_-]+only|write[\s_-]+only|beta)\s*[.:]|[\[\(]\s*(?:identifier|read[\s_-]+only|write[\s_-]+only|beta)\s*[\]\)](?:\s*[:.\-])?)(?:\s+|$)`)
 
 	// redundantBehaviorPrefixRe matches standalone leading API/proto field-behavior
-	// tags (Optional, Required, Output only / Output-only) that MMv1 automatically
-	// prepends in generated documentation.
-	redundantBehaviorPrefixRe = regexp.MustCompile(`(?i)^\s*([\[\(]\s*(?:optional|required|output(?:[\s_-]+only)?)\s*[\]\)]|(?:optional|required|output(?:[\s_-]+only)?)(?:\s*[.:]|[ \t]*(?:\r?\n|$)))`)
+	// and status tags (AIP-203 behaviors except Identifier, plus Deprecated and
+	// Response only) that should not be written inline in descriptions.
+	redundantBehaviorPrefixRe = regexp.MustCompile(`(?i)^\s*([\[\(]\s*(?:optional|required|output(?:[\s_-]+only)?|input[\s_-]+only|immutable|non[\s_-]+empty[\s_-]+default|unordered[\s_-]+list|deprecated|response[\s_-]+only)\s*[\]\)]|(?:optional|required|output[\s_-]+only|input[\s_-]+only|immutable|non[\s_-]+empty[\s_-]+default|unordered[\s_-]+list|deprecated|response[\s_-]+only)(?:\s*[.:]|[ \t]*(?:\r?\n|$)))`)
 )
 
 var redundantBehaviorPrefixRule = Rule{
@@ -90,7 +90,7 @@ func checkRedundantBehaviorPrefix(files []ChangedFile) ([]Finding, error) {
 				File:    f.Path,
 				LineNum: e.line,
 				Line:    lineAt(f.After, e.line),
-				Message: fmt.Sprintf("strip redundant leading %q prefix from field `description` (MMv1 auto-prepends field behavior in docs)", e.prefix),
+				Message: fmt.Sprintf("strip redundant leading %q prefix from field `description` (see docs/content/reference/field.md)", e.prefix),
 			})
 		}
 	}
