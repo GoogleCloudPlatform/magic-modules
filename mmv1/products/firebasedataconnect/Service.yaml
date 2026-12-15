@@ -51,6 +51,7 @@ autogen_status: U2VydmljZQ==
 autogen_async: true
 include_in_tgc_next: true
 custom_code:
+  constants: templates/terraform/constants/firebasedataconnect_service.go.tmpl
   pre_delete: templates/terraform/pre_delete/firebasedataconnect_service.go.tmpl
 samples:
   - name: firebasedataconnect_service_basic
@@ -71,6 +72,45 @@ samples:
           project_id: PROJECT_NAME
         ignore_read_extra:
           - deletion_policy
+  - name: firebasedataconnect_service_schemas
+    primary_resource_id: default
+    resource_id_vars:
+      service_id: example-service
+      instance_a: fdc-instance-a
+      instance_b: fdc-instance-b
+      database_a: fdc_db_a
+      database_b: fdc_db_b
+    test_env_vars:
+      project_id: PROJECT_NAME
+    ignore_read_extra:
+      - deletion_policy
+    steps:
+      - name: firebasedataconnect_service_schemas
+      - name: firebasedataconnect_service_schemas_update
+        vars:
+          pg_schema: custom_schema
+          schema_validation: NONE
+          schema_migration: null
+      - name: firebasedataconnect_service_schemas_update
+        vars:
+          pg_schema: null
+          schema_validation: COMPATIBLE
+          schema_migration: null
+      - name: firebasedataconnect_service_schemas_update
+        vars:
+          pg_schema: null
+          schema_validation: null
+          schema_migration: null
+      - name: firebasedataconnect_service_schemas_update
+        vars:
+          pg_schema: null
+          schema_validation: STRICT
+          schema_migration: null
+      - name: firebasedataconnect_service_schemas_update
+        vars:
+          pg_schema: null
+          schema_validation: null
+          schema_migration: MIGRATE_COMPATIBLE
 virtual_fields:
   - name: deletion_policy
     type: String
@@ -155,3 +195,190 @@ properties:
     type: String
     description: Output only. System-assigned, unique identifier.
     output: true
+  - name: schemas
+    type: Array
+    description: |-
+      The list of schemas in this service. Only a single `main` schema with a
+      PostgreSQL datasource can be configured on the service.
+
+      Schemas returned on the service are a summary view: lifecycle metadata
+      (`create_time`, `update_time`, `uid`, `reconciling`, `etag`), `labels`,
+      `annotations`, and `display_name` are omitted from it.
+    default_from_api: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: name
+          type: String
+          description: |-
+            The relative resource name of the schema, in the format:
+            ```
+            projects/{project}/locations/{location}/services/{service}/schemas/{schema}
+            ```
+            Right now, the only supported schema is "main".
+          output: true
+        - name: createTime
+          type: String
+          description: |-
+            Create time stamp.
+            Note: Omitted from the summary view returned on the Service resource.
+          output: true
+        - name: updateTime
+          type: String
+          description: |-
+            Update time stamp.
+            Note: Omitted from the summary view returned on the Service resource.
+          output: true
+        - name: labels
+          type: KeyValuePairs
+          description: |-
+            Labels as key value pairs.
+            Note: Omitted from the summary view returned on the Service resource.
+          output: true
+        - name: annotations
+          type: KeyValuePairs
+          description: |-
+            Stores small amounts of arbitrary data.
+            Note: Omitted from the summary view returned on the Service resource.
+          output: true
+        - name: displayName
+          type: String
+          description: |-
+            Mutable human-readable name. 63 character limit.
+            Note: Omitted from the summary view returned on the Service resource.
+          output: true
+        - name: uid
+          type: String
+          description: |-
+            System-assigned, unique identifier.
+            Note: Omitted from the summary view returned on the Service resource.
+          output: true
+        - name: reconciling
+          type: Boolean
+          description: |-
+            A field that if true, indicates that the system is working to compile
+            and deploy the schema.
+            Note: Omitted from the summary view returned on the Service resource.
+          output: true
+        - name: etag
+          type: String
+          description: |-
+            This checksum is computed by the server based on the value of other
+            fields, and may be sent on update and delete requests to ensure the
+            client has an up-to-date value before proceeding.
+            Note: Omitted from the summary view returned on the Service resource.
+          output: true
+        - name: source
+          type: NestedObject
+          description: |-
+            The source files that comprise the application schema.
+          output: true
+          properties:
+            - name: files
+              type: Array
+              description: |-
+                The files that comprise the source set.
+              output: true
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: path
+                    type: String
+                    description: |-
+                      The file name including folder path, if applicable. The path should be
+                      relative to a local workspace (e.g. dataconnect/(schema|connector)/*.gql)
+                      and not an absolute path (e.g. /absolute/path/(schema|connector)/*.gql).
+                    output: true
+                  - name: content
+                    type: String
+                    description: |-
+                      The file's textual content.
+                    output: true
+        - name: datasources
+          type: Array
+          description: |-
+            The data sources linked in the schema.
+          required: true
+          item_type:
+            type: NestedObject
+            properties:
+              - name: postgresql
+                type: NestedObject
+                description: |-
+                  PostgreSQL configurations.
+                required: true
+                properties:
+                  - name: database
+                    type: String
+                    description: |-
+                      Name of the PostgreSQL database.
+                    required: true
+                  - name: ephemeral
+                    type: Boolean
+                    description: |-
+                      Ephemeral is true if this SQL Connect service is served from temporary
+                      in-memory emulation of Postgres.
+                    output: true
+                  - name: schema
+                    type: String
+                    description: |-
+                      User-configured PostgreSQL schema. Defaults to "public" if not specified.
+                  - name: schemaValidation
+                    type: Enum
+                    description: |-
+                      Configure how much PostgreSQL schema validation to perform against the
+                      live database before deploying the FDC schema.
+                      Mutually exclusive with `schema_migration`. If neither `schema_validation`
+                      nor `schema_migration` is specified, the server defaults `schema_migration`
+                      to `MIGRATE_COMPATIBLE`.
+                    enum_values:
+                      - 'NONE'
+                      - 'STRICT'
+                      - 'COMPATIBLE'
+                  - name: schemaMigration
+                    type: Enum
+                    description: |-
+                      Configure how to perform automatic PostgreSQL schema migration before
+                      deploying the FDC schema. This is an additive-only operation.
+                      Mutually exclusive with `schema_validation`. If neither `schema_validation`
+                      nor `schema_migration` is specified, the server defaults `schema_migration`
+                      to `MIGRATE_COMPATIBLE`.
+                    diff_suppress_func: 'firebasedataconnectServiceSchemaMigrationDiffSuppress'
+                    enum_values:
+                      - 'MIGRATE_COMPATIBLE'
+                  - name: cloudSql
+                    type: NestedObject
+                    description: |-
+                      Cloud SQL configurations.
+                    required: true
+                    properties:
+                      - name: instance
+                        type: String
+                        description: |-
+                          Name of the CloudSQL instance, in the format:
+                          ```
+                          projects/{project}/locations/{location}/instances/{instance}
+                          ```
+                        required: true
+                      - name: edition
+                        type: String
+                        description: |-
+                          The Cloud SQL instance edition.
+                        output: true
+              - name: httpGraphql
+                type: NestedObject
+                description: |-
+                  HTTP GraphQL server webhook configurations.
+                  Only populated on secondary schemas returned by the API.
+                output: true
+                properties:
+                  - name: uri
+                    type: String
+                    description: |-
+                      The endpoint of the HTTP GraphQL server.
+                    output: true
+                  - name: timeout
+                    type: String
+                    description: |-
+                      Timeout duration for the HTTP request.
+                    output: true
