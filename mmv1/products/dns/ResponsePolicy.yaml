@@ -30,6 +30,7 @@ timeouts:
 # Sweeper skipped because pre_delete must detach associated networks and GKE clusters via PATCH before the response policy can be deleted.
 exclude_sweeper: true
 custom_code:
+  pre_update: templates/terraform/pre_update/response_policy_labels.go.tmpl
   pre_delete: templates/terraform/pre_delete/response_policy_detach_network_gke.tmpl
 samples:
   - name: dns_response_policy_basic
@@ -46,6 +47,15 @@ samples:
           deletion_protection: "false"
         oics_vars_overrides:
           deletion_protection: "false"
+  - name: dns_response_policy_labels
+    primary_resource_id: example-response-policy
+    resource_id_vars:
+      response_policy_name: example-response-policy-labels
+      network_1_name: network-1
+    steps:
+      - name: dns_response_policy_labels
+      - name: dns_response_policy_labels_update
+      - name: dns_response_policy_labels_unset
 parameters:
 properties:
   - name: responsePolicyName
@@ -75,6 +85,11 @@ properties:
           required: true
           diff_suppress_func: tpgresource.CompareSelfLinkOrResourceName
           custom_expand: templates/terraform/custom_expand/network_full_url.tmpl
+        - name: kind
+          type: String
+          description: |
+            Identifies what kind of resource this is. Value: the fixed string `dns#responsePolicyNetwork`.
+          output: true
   - name: gkeClusters
     type: Array
     description: The list of Google Kubernetes Engine clusters that can see this zone.
@@ -88,3 +103,12 @@ properties:
             This should be specified in the format like
             `projects/*/locations/*/clusters/*`
           required: true
+        - name: kind
+          type: String
+          description: |
+            Identifies what kind of resource this is. Value: the fixed string `dns#responsePolicyGKECluster`.
+          output: true
+  - name: labels
+    type: KeyValueLabels
+    description: |
+      A set of key/value label pairs to assign to this ResponsePolicy.
