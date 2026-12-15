@@ -203,14 +203,17 @@ fun ParametrizedWithType.configureGoogleSpecificTestParameters(config: AccTestCo
     hiddenPasswordVariable("env.GOOGLE_CREDENTIALS", config.credentials, "The Google credentials for this test runner")
 }
 
+const val testSelectorPattern = "TestAcc[A-Za-z0-9_]*"
+const val positiveNumberPattern = "[1-9][0-9]*"
+
 // ParametrizedWithType.acceptanceTestBuildParams sets build params that affect how commands to run
 //  acceptance tests are templated
 fun ParametrizedWithType.acceptanceTestBuildParams(parallelism: Int, prefix: String, timeout: String, releaseDiffTest: Boolean) {
     hiddenVariable("env.TF_ACC", "1", "Set to a value to run the Acceptance Tests")
     hiddenVariable("env.TF_ACC_REFRESH_AFTER_APPLY", "1", "Set to a value to refresh the state after apply")
-    text("PARALLELISM", "%d".format(parallelism))
-    text("TEST_PREFIX", prefix)
-    text("TIMEOUT", timeout)
+    text("PARALLELISM", parallelism.toString(), regex = positiveNumberPattern, validationMessage = "Enter a positive integer")
+    text("TEST_PREFIX", prefix, regex = testSelectorPattern, validationMessage = "Enter TestAcc or a TestAcc name")
+    text("TIMEOUT", timeout, regex = positiveNumberPattern, validationMessage = "Enter a positive whole number of hours")
     if (releaseDiffTest) {
         text("env.RELEASE_DIFF", "true")
     } else {
