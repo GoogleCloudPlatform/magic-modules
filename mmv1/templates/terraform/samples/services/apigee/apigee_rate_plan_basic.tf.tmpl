@@ -39,7 +39,7 @@ resource "google_apigee_api_product" "api_product" {
 }
 
 resource "google_apigee_rate_plan" "{{$.PrimaryResourceId}}" {
-  org_id         = google_apigee_organization.apigee_org.name
+  org_id         = google_apigee_organization.apigee_org.id
   apiproduct     = google_apigee_api_product.api_product.name
   display_name   = "My Rate Plan"
   description    = "Monthly rate plan for API product"

@@ -28,13 +28,13 @@ docs:
     (configured via `google_apigee_addons_config` with `monetization_config { enabled = true }`).
     An API product can have multiple rate plans associated with it, but only one rate plan
     can be active at any point in time.
-base_url: organizations/{{org_id}}/apiproducts/{{apiproduct}}/rateplans
-self_link: organizations/{{org_id}}/apiproducts/{{apiproduct}}/rateplans/{{name}}
+base_url: '{{org_id}}/apiproducts/{{apiproduct}}/rateplans'
+self_link: '{{org_id}}/apiproducts/{{apiproduct}}/rateplans/{{name}}'
 update_verb: PUT
 update_mask: false
 import_format:
-  - organizations/{{org_id}}/apiproducts/{{apiproduct}}/rateplans/{{name}}
-  - '{{org_id}}/{{apiproduct}}/{{name}}'
+  - '{{%org_id}}/apiproducts/{{apiproduct}}/rateplans/{{name}}'
+  - '{{%org_id}}/{{apiproduct}}/{{name}}'
 # Child resource cleaned up when its parent Apigee API product/organization is deleted.
 exclude_sweeper: true
 error_retry_predicates:
@@ -62,21 +62,16 @@ samples:
     resource_id_vars:
       product_name: my-product
     steps:
-      - name: apigee_rate_plan_minimal_test
-        vars:
-          display_name: Initial Rate Plan
       - name: apigee_rate_plan_full_test
       - name: apigee_rate_plan_update_test
-      - name: apigee_rate_plan_unset_children_a_test
-      - name: apigee_rate_plan_unset_children_b_test
+      - name: apigee_rate_plan_unset_children_test
       - name: apigee_rate_plan_minimal_test
-        vars:
-          display_name: Minimal Rate Plan
 parameters:
   - name: org_id
     type: String
     description: |
-      The Apigee organization ID associated with the API product, without the `organizations/` prefix.
+      The Apigee organization associated with the API product,
+      in the format `organizations/{{org_name}}`.
     url_param_only: true
     required: true
     immutable: true
@@ -124,13 +119,14 @@ properties:
         type: String
         description: |
           The three-letter currency code defined in ISO 4217.
-          Must match the top-level `currency_code` when set.
+          Must match the top-level `currency_code` when the top-level `currency_code` is set.
         required: true
       - name: units
         type: String
         description: |
           The whole units of the amount. For example if `currency_code` is `"USD"`,
           then 1 unit is one US dollar.
+        diff_suppress_func: 'tpgresource.EmptyOrDefaultStringSuppress("0")'
       - name: nanos
         type: Integer
         description: |
@@ -150,13 +146,14 @@ properties:
         type: String
         description: |
           The three-letter currency code defined in ISO 4217.
-          Must match the top-level `currency_code` when set.
+          Must match the top-level `currency_code` when the top-level `currency_code` is set.
         required: true
       - name: units
         type: String
         description: |
           The whole units of the amount. For example if `currency_code` is `"USD"`,
           then 1 unit is one US dollar.
+        diff_suppress_func: 'tpgresource.EmptyOrDefaultStringSuppress("0")'
       - name: nanos
         type: Integer
         description: |
@@ -193,10 +190,12 @@ properties:
           type: String
           description: |
             Starting value of the range. Omit for the initial range of values.
+          diff_suppress_func: 'tpgresource.EmptyOrDefaultStringSuppress("0")'
         - name: end
           type: String
           description: |
             Ending value of the range. Omit for the last range of values.
+          diff_suppress_func: 'tpgresource.EmptyOrDefaultStringSuppress("0")'
         - name: fee
           type: NestedObject
           description: |
@@ -207,13 +206,14 @@ properties:
               type: String
               description: |
                 The three-letter currency code defined in ISO 4217.
-                Must match the top-level `currency_code` when set.
+                Must match the top-level `currency_code` when the top-level `currency_code` is set.
               required: true
             - name: units
               type: String
               description: |
                 The whole units of the amount. For example if `currency_code` is `"USD"`,
                 then 1 unit is one US dollar.
+              diff_suppress_func: 'tpgresource.EmptyOrDefaultStringSuppress("0")'
             - name: nanos
               type: Integer
               description: |
@@ -242,10 +242,12 @@ properties:
           type: String
           description: |
             Starting value of the range. Omit for the initial range of values.
+          diff_suppress_func: 'tpgresource.EmptyOrDefaultStringSuppress("0")'
         - name: end
           type: String
           description: |
             Ending value of the range. Omit for the last range of values.
+          diff_suppress_func: 'tpgresource.EmptyOrDefaultStringSuppress("0")'
         - name: sharePercentage
           type: Double
           description: |
@@ -257,7 +259,7 @@ properties:
   - name: state
     type: Enum
     description: |
-      Current state of the rate plan (`DRAFT` or `PUBLISHED`).
+      Current state of the rate plan.
     required: true
     enum_values:
       - DRAFT
@@ -267,11 +269,13 @@ properties:
     description: |
       Time when the rate plan becomes active in milliseconds since epoch.
       Required when `state` is `PUBLISHED`.
+    diff_suppress_func: 'tpgresource.EmptyOrDefaultStringSuppress("0")'
   - name: endTime
     type: String
     description: |
       Time when the rate plan will expire in milliseconds since epoch.
       Omit to indicate that the rate plan should never expire.
+    diff_suppress_func: 'tpgresource.EmptyOrDefaultStringSuppress("0")'
   - name: createdAt
     type: String
     description: |
