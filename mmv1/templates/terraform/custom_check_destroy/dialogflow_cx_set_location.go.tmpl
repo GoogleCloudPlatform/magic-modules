@@ -1,5 +1,5 @@
 config := acctest.GoogleProviderConfig(t)
-url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(dialogflowcx.Product, config)+"{{"{{"}}parent{{"}}"}}/experiments/{{"{{"}}name{{"}}"}}")
+url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(dialogflowcx.Product, config)+"{{ $.SelfLinkUri }}")
 if err != nil {
 	return err
 }
@@ -35,5 +35,5 @@ _, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 	UserAgent: config.UserAgent,
 })
 if err == nil {
-	return fmt.Errorf("DialogflowCXExperiment still exists at %s", url)
+	return fmt.Errorf("{{ $.ResourceName }} still exists at %s", url)
 }
