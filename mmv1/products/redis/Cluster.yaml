@@ -127,6 +127,7 @@ include_in_tgc_next: true
 custom_code:
   encoder: templates/terraform/encoders/redis_cluster.go.tmpl
   decoder: templates/terraform/decoders/redis_cluster.go.tmpl
+  pre_update: templates/terraform/pre_update/redis_cluster.go.tmpl
   tgc_ignore_terraform_decoder: true
 samples:
   - name: redis_cluster_ha_with_labels
@@ -259,6 +260,96 @@ samples:
           deletion_protection_enabled: "false"
         oics_vars_overrides:
           deletion_protection_enabled: "false"
+  - name: redis_cluster_automated_backup_config
+    primary_resource_id: cluster-abc
+    resource_id_vars:
+      cluster_name: abc-cluster
+    vars:
+      deletion_protection_enabled: "true"
+    test_vars_overrides:
+      deletion_protection_enabled: "false"
+    oics_vars_overrides:
+      deletion_protection_enabled: "false"
+    steps:
+      - name: redis_cluster_automated_backup_config
+        vars:
+          automated_backup_mode: ENABLED
+          start_time_hours: "20"
+          start_time_minutes: "0"
+          start_time_seconds: "0"
+          start_time_nanos: "0"
+      - name: redis_cluster_automated_backup_config
+        vars:
+          automated_backup_mode: ENABLED
+          start_time_hours: "21"
+          start_time_minutes: null
+          start_time_seconds: null
+          start_time_nanos: null
+      - name: redis_cluster_automated_backup_config_disabled
+        # API returns automatedBackupMode=DISABLED identically whether automated_backup_config was omitted or set to DISABLED, so import flattens to omitted.
+        exclude_import_test: true
+      - name: redis_cluster_automated_backup_config
+        vars:
+          automated_backup_mode: null
+          start_time_hours: "22"
+          start_time_minutes: null
+          start_time_seconds: null
+          start_time_nanos: null
+      - name: redis_cluster_automated_backup_config_without
+  - name: redis_cluster_rotate_server_certificate
+    primary_resource_id: cluster-rotate
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@cloud-redis.iam.gserviceaccount.com
+        role: roles/privateca.certificateRequester
+    resource_id_vars:
+      cluster_name: rot-cluster
+      policy_name: rot-policy
+      subnet_name: rot-subnet
+      network_name: rot-network
+      ca_pool_name: rot-ca-pool
+      ca_auth_id: rot-ca-auth
+    vars:
+      deletion_protection_enabled: "true"
+    test_vars_overrides:
+      deletion_protection_enabled: "false"
+    oics_vars_overrides:
+      deletion_protection_enabled: "false"
+    steps:
+      - name: redis_cluster_rotate_server_certificate
+        vars:
+          rotate_server_certificate: "false"
+      - name: redis_cluster_rotate_server_certificate
+        vars:
+          rotate_server_certificate: "true"
+      - name: redis_cluster_rotate_server_certificate
+        vars:
+          rotate_server_certificate: null
+  - name: redis_cluster_cluster_endpoints
+    primary_resource_id: cluster-endpoints
+    resource_id_vars:
+      cluster_name: endpoints-cluster
+      policy_name: endpoints-policy
+      subnet_name: endpoints-subnet
+      network_name: endpoints-network
+    vars:
+      deletion_protection_enabled: "true"
+    test_vars_overrides:
+      deletion_protection_enabled: "false"
+    oics_vars_overrides:
+      deletion_protection_enabled: "false"
+    steps:
+      - name: redis_cluster_cluster_endpoints
+        vars:
+          async_cluster_endpoints_deletion_enabled: "true"
+          simulate_maintenance_event: "false"
+      - name: redis_cluster_cluster_endpoints
+        vars:
+          async_cluster_endpoints_deletion_enabled: "false"
+          simulate_maintenance_event: "true"
+      - name: redis_cluster_cluster_endpoints
+        vars:
+          async_cluster_endpoints_deletion_enabled: null
+          simulate_maintenance_event: null
 parameters:
   - name: name
     type: String
@@ -343,10 +434,17 @@ properties:
     custom_flatten: templates/terraform/custom_flatten/redis_cluster_automated_backup_config.go.tmpl
     custom_expand: templates/terraform/custom_expand/redis_cluster_automated_backup_config.go.tmpl
     properties:
+      - name: automatedBackupMode
+        type: Enum
+        description: |
+          Optional. The automated backup mode. If the mode is disabled, the other fields will be ignored.
+        default_value: ENABLED
+        enum_values:
+          - DISABLED
+          - ENABLED
       - name: fixedFrequencySchedule
         type: NestedObject
         description: Trigger automated backups at a fixed frequency.
-        required: true
         properties:
           - name: startTime
             type: NestedObject
@@ -361,13 +459,32 @@ properties:
                   Hours of a day in 24 hour format. Must be greater than or equal to 0 and typically must be less than or equal to 23.
                   An API may choose to allow the value "24:00:00" for scenarios like business closing time.
                 required: true
+              - name: minutes
+                type: Integer
+                description: |
+                  Minutes of hour of day. Must be from 0 to 59.
+                validation:
+                  function: validation.IntBetween(0,59)
+              - name: seconds
+                type: Integer
+                description: |
+                  Seconds of minutes of the time. Must normally be from 0 to 59.
+                  An API may allow the value 60 if it allows leap-seconds.
+                validation:
+                  function: validation.IntBetween(0,60)
+              - name: nanos
+                type: Integer
+                description: |
+                  Fractions of seconds in nanoseconds. Must be from 0 to 999,999,999.
+                validation:
+                  function: validation.IntBetween(0,999999999)
       - name: retention
         type: String
         description: |
           How long to keep automated backups before the backups are deleted.
           The value should be between 1 day and 365 days. If not specified, the default value is 35 days.
           A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.5s".
-        required: true
+        default_from_api: true
   - name: authorizationMode
     type: Enum
     description: |
@@ -458,6 +575,8 @@ properties:
       Currently, only one PscConfig is supported.
     ignore_read: true
     is_missing_in_cai: true
+    conflicts:
+      - clusterEndpoints
     item_type:
       type: NestedObject
       properties:
@@ -934,3 +1053,69 @@ properties:
       The resource name of the server CA pool for an instance with SERVER_CA_MODE_CUSTOMER_MANAGED_CAS_CA
       as the server_ca_mode.
       Format: projects/{project}/locations/{region}/caPools/{caPoolId}
+  - name: asyncClusterEndpointsDeletionEnabled
+    type: Boolean
+    description: |
+      Optional. If true, cluster endpoints that are created and registered by customers can be deleted asynchronously.
+      That is, such a cluster endpoint can be de-registered before the forwarding rules in the cluster endpoint are deleted.
+    # Not returned in GET responses from the Redis Cluster API.
+    ignore_read: true
+  - name: clusterEndpoints
+    type: Array
+    description: |
+      Optional. A list of cluster endpoints for configuring auto-created Private Service Connect (PSC)
+      connections during cluster creation. Mutually exclusive with `psc_configs`.
+      For user-registered PSC connections, use the `google_redis_cluster_user_created_connections` resource.
+      This field is non-authoritative on read: only auto-created (`psc_auto_connection`) endpoints are
+      read (user-created `psc_connection` entries are ignored), API-expanded duplicate connection pairs
+      (discovery and port-mapping) are deduplicated per `(network, project_id)`, and when configured,
+      only the configured endpoints are tracked in state.
+    immutable: true
+    default_from_api: true
+    conflicts:
+      - pscConfigs
+    custom_flatten: templates/terraform/custom_flatten/redis_cluster_cluster_endpoints.go.tmpl
+    item_type:
+      type: NestedObject
+      properties:
+        - name: connections
+          type: Array
+          description: |
+            Required. A group of PSC connections. They are created in the same VPC network, one for each service attachment in the cluster.
+          required: true
+          immutable: true
+          item_type:
+            type: NestedObject
+            properties:
+              - name: pscAutoConnection
+                type: NestedObject
+                description: |
+                  Detailed information of a PSC connection that is created through service connectivity automation.
+                required: true
+                immutable: true
+                properties:
+                  - name: network
+                    type: String
+                    description: |
+                      Required. The consumer network where the IP address resides, in the form of
+                      projects/{project_id}/global/networks/{network_id}.
+                    required: true
+                    immutable: true
+                  - name: projectId
+                    type: String
+                    description: |
+                      Required. The consumer project_id where the forwarding rule is created from.
+                    required: true
+                    immutable: true
+  - name: rotateServerCertificate
+    type: Boolean
+    description: |
+      Optional. Input only. Rotate the server certificates.
+    # Input-only field not returned in GET responses from the Redis Cluster API.
+    ignore_read: true
+  - name: simulateMaintenanceEvent
+    type: Boolean
+    description: |
+      Optional. Input only. Simulate a maintenance event.
+    # Input-only field not returned in GET responses from the Redis Cluster API.
+    ignore_read: true

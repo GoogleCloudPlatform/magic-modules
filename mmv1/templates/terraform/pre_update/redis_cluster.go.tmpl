@@ -1,0 +1,24 @@
+filteredMask := make([]string, 0, len(updateMask))
+for _, m := range updateMask {
+	if m == "asyncClusterEndpointsDeletionEnabled" {
+		continue
+	}
+	if m == "simulateMaintenanceEvent" && !d.Get("simulate_maintenance_event").(bool) {
+		continue
+	}
+	if m == "rotateServerCertificate" && !d.Get("rotate_server_certificate").(bool) {
+		continue
+	}
+	filteredMask = append(filteredMask, m)
+}
+if len(filteredMask) != len(updateMask) {
+	updateMask = filteredMask
+	baseUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}region{{"}}"}}/clusters/{{"{{"}}name{{"}}"}}")
+	if err != nil {
+		return err
+	}
+	url, err = transport_tpg.AddQueryParams(baseUrl, map[string]string{"updateMask": strings.Join(updateMask, ",")})
+	if err != nil {
+		return err
+	}
+}
