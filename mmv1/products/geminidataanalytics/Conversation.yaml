@@ -88,7 +88,9 @@ parameters:
     type: String
     description: |-
       The location of the Conversation. Non-`global` locations route requests to
-      their corresponding regional or multi-regional endpoint; see the
+      their corresponding regional endpoint (`geminidataanalytics-<location>.googleapis.com`).
+      For locations served via regional endpoint policy (REP) endpoints, configure
+      `gemini_data_analytics_custom_endpoint` on the provider; see the
       [data residency guide](https://cloud.google.com/gemini/data-agents/conversational-analytics-api/data-residency)
       for supported locations.
     required: true
@@ -107,7 +109,7 @@ properties:
   - name: 'name'
     type: String
     description: |-
-      Output only. Identifier. The unique resource name of a Conversation.
+      The unique resource name of a Conversation.
       Format: `projects/{project}/locations/{location}/conversations/{conversation_id}`
     output: true
   - name: 'agents'
@@ -138,10 +140,10 @@ properties:
   - name: 'createTime'
     type: String
     description: |-
-      Output only. Creation timestamp.
+      Creation timestamp.
     output: true
   - name: 'lastUsedTime'
     type: String
     description: |-
-      Output only. Timestamp of the last used conversation.
+      Timestamp of the last used conversation.
     output: true
