@@ -1946,10 +1946,13 @@ func expandClouddeployDeliveryPipelineTaskArray(o interface{}) []DeliveryPipelin
 		return make([]DeliveryPipelineTask, 0)
 	}
 	objs := o.([]interface{})
+	if len(objs) == 0 || objs[0] == nil {
+		return make([]DeliveryPipelineTask, 0)
+	}
 	items := make([]DeliveryPipelineTask, 0, len(objs))
 	for _, item := range objs {
 		i := expandClouddeployDeliveryPipelineTask([]interface{}{item})
-		if i != nil {
+		if i != nil && !i.Empty() {
 			items = append(items, *i)
 		}
 	}
@@ -1974,11 +1977,11 @@ func flattenClouddeployDeliveryPipelineTaskArray(objs []DeliveryPipelineTask) []
 
 func expandClouddeployDeliveryPipelineTask(o interface{}) *DeliveryPipelineTask {
 	if o == nil {
-		return nil
+		return EmptyDeliveryPipelineTask
 	}
 	objArr := o.([]interface{})
 	if len(objArr) == 0 || objArr[0] == nil {
-		return nil
+		return EmptyDeliveryPipelineTask
 	}
 	obj := objArr[0].(map[string]interface{})
 	return &DeliveryPipelineTask{
@@ -1987,7 +1990,7 @@ func expandClouddeployDeliveryPipelineTask(o interface{}) *DeliveryPipelineTask 
 }
 
 func flattenClouddeployDeliveryPipelineTask(obj *DeliveryPipelineTask) interface{} {
-	if obj == nil {
+	if obj == nil || obj.Empty() {
 		return nil
 	}
 	transformed := map[string]interface{}{
@@ -1998,11 +2001,11 @@ func flattenClouddeployDeliveryPipelineTask(obj *DeliveryPipelineTask) interface
 
 func expandClouddeployDeliveryPipelineTaskContainer(o interface{}) *DeliveryPipelineContainer {
 	if o == nil {
-		return nil
+		return EmptyDeliveryPipelineContainer
 	}
 	objArr := o.([]interface{})
 	if len(objArr) == 0 || objArr[0] == nil {
-		return nil
+		return EmptyDeliveryPipelineContainer
 	}
 	obj := objArr[0].(map[string]interface{})
 	return &DeliveryPipelineContainer{
@@ -2014,7 +2017,7 @@ func expandClouddeployDeliveryPipelineTaskContainer(o interface{}) *DeliveryPipe
 }
 
 func flattenClouddeployDeliveryPipelineTaskContainer(obj *DeliveryPipelineContainer) interface{} {
-	if obj == nil {
+	if obj == nil || obj.Empty() {
 		return nil
 	}
 	transformed := map[string]interface{}{
@@ -2028,11 +2031,11 @@ func flattenClouddeployDeliveryPipelineTaskContainer(obj *DeliveryPipelineContai
 
 func expandClouddeployDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig(o interface{}) *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig {
 	if o == nil {
-		return nil
+		return EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig
 	}
 	objArr := o.([]interface{})
 	if len(objArr) == 0 || objArr[0] == nil {
-		return nil
+		return EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig
 	}
 	obj := objArr[0].(map[string]interface{})
 	return &DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig{
@@ -2041,7 +2044,7 @@ func expandClouddeployDeliveryPipelineSerialPipelineStagesStrategyStandardVerify
 }
 
 func flattenClouddeployDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig(obj *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig) interface{} {
-	if obj == nil {
+	if obj == nil || obj.Empty() {
 		return nil
 	}
 	transformed := map[string]interface{}{
