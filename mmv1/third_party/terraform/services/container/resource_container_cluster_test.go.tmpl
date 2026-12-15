@@ -22333,6 +22333,18 @@ resource "google_container_cluster" "primary" {
       "https://www.googleapis.com/auth/cloud-platform",
     ]
     linux_node_config {
+      additional_etc_hosts {
+        host = "app.local"
+        ip   = "10.0.0.10"
+      }
+      additional_etc_resolv_conf {
+        key   = "options"
+        value = ["ndots:2"]
+      }
+      additional_etc_systemd_resolved_conf {
+        key   = "DNS"
+        value = ["8.8.8.8"]
+      }
       disk_io_scheduler {
         node_system_io_scheduler        = "mq-deadline"
         node_attached_disk_io_scheduler = "bfq"
@@ -22340,6 +22352,7 @@ resource "google_container_cluster" "primary" {
       node_vfio_config {
         dma_entry_limit = 65535
       }
+      time_zone = "UTC"
     }
   }
 }
@@ -22363,6 +22376,18 @@ resource "google_container_cluster" "primary" {
       "https://www.googleapis.com/auth/cloud-platform",
     ]
     linux_node_config {
+      additional_etc_hosts {
+        host = "api.local"
+        ip   = "10.0.0.20"
+      }
+      additional_etc_resolv_conf {
+        key   = "search"
+        value = ["example.com"]
+      }
+      additional_etc_systemd_resolved_conf {
+        key   = "FallbackDNS"
+        value = ["8.8.4.4"]
+      }
       disk_io_scheduler {
         node_system_io_scheduler        = "kyber"
         node_attached_disk_io_scheduler = "none"
@@ -22370,6 +22395,7 @@ resource "google_container_cluster" "primary" {
       node_vfio_config {
         dma_entry_limit = 131072
       }
+      time_zone = "America/New_York"
     }
   }
 }
@@ -22393,9 +22419,16 @@ resource "google_container_cluster" "primary" {
       "https://www.googleapis.com/auth/cloud-platform",
     ]
     linux_node_config {
+      additional_etc_resolv_conf {
+        key = "search"
+      }
+      additional_etc_systemd_resolved_conf {
+        key = "FallbackDNS"
+      }
       disk_io_scheduler {
         node_attached_disk_io_scheduler = "none"
       }
+      time_zone = "America/New_York"
     }
   }
 }
@@ -22422,6 +22455,7 @@ resource "google_container_cluster" "primary" {
       disk_io_scheduler {
         node_system_io_scheduler = "kyber"
       }
+      time_zone = "America/New_York"
     }
   }
 }
@@ -22569,6 +22603,18 @@ resource "google_container_cluster" "primary" {
         "https://www.googleapis.com/auth/cloud-platform",
       ]
       linux_node_config {
+        additional_etc_hosts {
+          host = "app.local"
+          ip   = "10.0.0.10"
+        }
+        additional_etc_resolv_conf {
+          key   = "options"
+          value = ["ndots:2"]
+        }
+        additional_etc_systemd_resolved_conf {
+          key   = "DNS"
+          value = ["8.8.8.8"]
+        }
         disk_io_scheduler {
           node_system_io_scheduler        = "mq-deadline"
           node_attached_disk_io_scheduler = "bfq"
@@ -22576,6 +22622,7 @@ resource "google_container_cluster" "primary" {
         node_vfio_config {
           dma_entry_limit = 65535
         }
+        time_zone = "UTC"
       }
     }
   }
@@ -22602,6 +22649,18 @@ resource "google_container_cluster" "primary" {
         "https://www.googleapis.com/auth/cloud-platform",
       ]
       linux_node_config {
+        additional_etc_hosts {
+          host = "api.local"
+          ip   = "10.0.0.20"
+        }
+        additional_etc_resolv_conf {
+          key   = "search"
+          value = ["example.com"]
+        }
+        additional_etc_systemd_resolved_conf {
+          key   = "FallbackDNS"
+          value = ["8.8.4.4"]
+        }
         disk_io_scheduler {
           node_system_io_scheduler        = "kyber"
           node_attached_disk_io_scheduler = "none"
@@ -22609,6 +22668,7 @@ resource "google_container_cluster" "primary" {
         node_vfio_config {
           dma_entry_limit = 131072
         }
+        time_zone = "America/New_York"
       }
     }
   }
@@ -22635,9 +22695,16 @@ resource "google_container_cluster" "primary" {
         "https://www.googleapis.com/auth/cloud-platform",
       ]
       linux_node_config {
+        additional_etc_resolv_conf {
+          key = "search"
+        }
+        additional_etc_systemd_resolved_conf {
+          key = "FallbackDNS"
+        }
         disk_io_scheduler {
           node_attached_disk_io_scheduler = "none"
         }
+        time_zone = "America/New_York"
       }
     }
   }
@@ -22667,6 +22734,7 @@ resource "google_container_cluster" "primary" {
         disk_io_scheduler {
           node_system_io_scheduler = "kyber"
         }
+        time_zone = "America/New_York"
       }
     }
   }

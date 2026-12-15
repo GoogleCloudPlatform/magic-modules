@@ -1985,9 +1985,17 @@ linux_node_config {
 
 * `custom_node_init` - (Optional) Custom node init settings. Structure is [documented below](#nested_custom_node_init).
 
+* `additional_etc_hosts` - (Optional) Additional entries to be added to `/etc/hosts`. May be specified multiple times. Structure is [documented below](#nested_additional_etc_hosts).
+
+* `additional_etc_resolv_conf` - (Optional) Additional entries to be added to `/etc/resolv.conf`. May be specified multiple times. Structure is [documented below](#nested_additional_etc_resolv_conf).
+
+* `additional_etc_systemd_resolved_conf` - (Optional) Additional entries to be added to `/etc/systemd/resolved.conf`. May be specified multiple times. Structure is [documented below](#nested_additional_etc_systemd_resolved_conf).
+
 * `disk_io_scheduler` - (Optional) Controls the configuration for the disk IO scheduler. Structure is [documented below](#nested_disk_io_scheduler).
 
 * `node_vfio_config` - (Optional) Contains VFIO-related configurations for this node. Structure is [documented below](#nested_node_vfio_config).
+
+* `time_zone` - (Optional) Configures the IANA time zone of the node (for example, `UTC` or `America/New_York`). See the [NodeConfig REST reference](https://cloud.google.com/kubernetes-engine/docs/reference/rest/v1/NodeConfig) for details.
 
 * `transparent_hugepage_enabled` - (Optional) The Linux kernel transparent hugepage setting.
     Accepted values are:
@@ -2066,6 +2074,24 @@ linux_node_config {
 * `gcs_generation` - (Optional) The generation of the init script in Google Cloud Storage. If `gcs_uri` is used, `gcs_generation` is required.
 
 * `gcp_secret_manager_secret_uri` - (Optional) The Google Cloud Secret Manager secret version URI for storing the init script. Format: `projects/PROJECT_ID/secrets/SECRET_NAME/versions/VERSION`. The service account on the nodepool must have access to the secret version. Conflicts with `gcs_uri`.
+
+<a name="nested_additional_etc_hosts"></a>The `additional_etc_hosts` block supports:
+
+* `host` - (Required) The hostname of the host.
+
+* `ip` - (Required) The IPv4 or IPv6 address of the host.
+
+<a name="nested_additional_etc_resolv_conf"></a>The `additional_etc_resolv_conf` block supports:
+
+* `key` - (Required) The key of `resolv.conf`.
+
+* `value` - (Optional) A list of string values for the `resolv.conf` entry.
+
+<a name="nested_additional_etc_systemd_resolved_conf"></a>The `additional_etc_systemd_resolved_conf` block supports:
+
+* `key` - (Required) The key of `resolved.conf`.
+
+* `value` - (Optional) A list of string values for the `resolved.conf` entry.
 
 <a name="nested_disk_io_scheduler"></a>The `disk_io_scheduler` block supports:
 
