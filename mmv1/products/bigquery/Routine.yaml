@@ -45,21 +45,11 @@ custom_code:
 samples:
   - name: 'bigquery_routine_basic'
     primary_resource_id: 'sproc'
-    exclude_basic_doc: true
-    resource_id_vars:
-      dataset_id: 'dataset_id'
-      routine_id: 'routine_id'
     steps:
       - name: 'bigquery_routine_basic'
-        vars:
-          strict_mode: 'false'
-      - name: 'bigquery_routine_basic'
-        vars:
-          strict_mode: 'true'
-      - name: 'bigquery_routine_basic'
-        include_step_doc: true
-        vars:
-          strict_mode: null
+        resource_id_vars:
+          dataset_id: 'dataset_id'
+          routine_id: 'routine_id'
   - name: 'bigquery_routine_json'
     primary_resource_id: 'sproc'
     steps:
