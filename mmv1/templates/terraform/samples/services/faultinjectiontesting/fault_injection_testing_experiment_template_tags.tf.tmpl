@@ -1,0 +1,27 @@
+data "google_project" "project" {}
+
+data "google_tags_tag_key" "tag_key" {
+  parent     = data.google_project.project.id
+  short_name = "{{index $.ResourceIdVars "tag_key"}}"
+}
+
+data "google_tags_tag_value" "tag_value" {
+  parent     = data.google_tags_tag_key.tag_key.id
+  short_name = "{{index $.ResourceIdVars "tag_value"}}"
+}
+
+resource "google_fault_injection_testing_experiment_template" "{{$.PrimaryResourceId}}" {
+  location               = "us-central1"
+  experiment_template_id = "{{index $.ResourceIdVars "experiment_template_id"}}"
+  duration               = "3600s"
+
+  action {
+    cloud_sql_failover {
+      instance = "projects/${data.google_project.project.project_id}/instances/my-sql-instance"
+    }
+  }
+
+  tags = {
+    (data.google_tags_tag_key.tag_key.namespaced_name) = data.google_tags_tag_value.tag_value.short_name
+  }
+}
