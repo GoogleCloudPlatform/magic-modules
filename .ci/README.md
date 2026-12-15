@@ -26,10 +26,7 @@ Before enforcement, repository administrators should:
    organization-managed rulesets. Limit bypass to provider maintainers and
    required automation. Keep default-branch review requirements independent.
    Check release and sync branch operations before activation.
-2. Verify that TeamCity parent projects and agent pools do not inject GitHub
-   or CI control credentials into test processes. Isolate cloud tests from
-   reporters and approve the exact revision before granting test-only access.
-3. Verify a fork and a same-repository PR on the default-branch deployment.
+2. Verify a fork and a same-repository PR on the default-branch deployment.
    Confirm a superseded run cannot change labels or reviewers. Configure the
    downstream repositories separately; generation copies the shared TeamCity
    DSL to GA, not these GitHub workflows.

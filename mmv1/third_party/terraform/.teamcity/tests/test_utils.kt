@@ -64,7 +64,8 @@ fun testContextParameters(projectId: String = "TeamCityTests"): AllContextParame
         "region",
         "zone",
         "infraProject",
-        "vcrBucketName")
+        "vcrBucketName",
+        "credentialsGCS")
 }
 
 // getNestedProjectFromRoot allows you to retrieve a project that's 2 levels deep from the root project,

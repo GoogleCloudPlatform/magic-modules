@@ -79,6 +79,8 @@ class AllContextParameters(
     val infraProject: String,     // GOOGLE_INFRA_PROJECT
     val vcrBucketName: String,    // VCR_BUCKET_NAME
 
+    // GCS specific (for nightly + upstream MM logs)
+    val credentialsGCS: String,   // GOOGLE_CREDENTIALS_GCS
     )
 
 // AccTestConfiguration is used to easily pass values set via Context Parameters into build configurations.
@@ -104,6 +106,8 @@ class AccTestConfiguration(
     val infraProject: String,
     val vcrBucketName: String,
 
+    // GCS specific (for nightly + upstream MM logs)
+    val credentialsGCS: String,
     )
 
 fun getGaAcceptanceTestConfig(allConfig: AllContextParameters): AccTestConfiguration {
@@ -126,6 +130,7 @@ fun getGaAcceptanceTestConfig(allConfig: AllContextParameters): AccTestConfigura
         allConfig.zone,
         allConfig.infraProject,
         allConfig.vcrBucketName,
+        allConfig.credentialsGCS
     )
 }
 
@@ -149,6 +154,7 @@ fun getBetaAcceptanceTestConfig(allConfig: AllContextParameters): AccTestConfigu
         allConfig.zone,
         allConfig.infraProject,
         allConfig.vcrBucketName,
+        allConfig.credentialsGCS
     )
 }
 
@@ -172,6 +178,7 @@ fun getVcrAcceptanceTestConfig(allConfig: AllContextParameters): AccTestConfigur
         allConfig.zone,
         allConfig.infraProject,
         allConfig.vcrBucketName,
+        allConfig.credentialsGCS
     )
 }
 
@@ -204,11 +211,6 @@ fun ParametrizedWithType.acceptanceTestBuildParams(parallelism: Int, prefix: Str
     text("PARALLELISM", "%d".format(parallelism))
     text("TEST_PREFIX", prefix)
     text("TIMEOUT", timeout)
-    hiddenVariable("env.TC_TIMEOUT", "%TIMEOUT%", "Test timeout in hours")
-    hiddenVariable("env.TC_PARALLELISM", "%PARALLELISM%", "Test concurrency")
-    hiddenVariable("env.TC_TEST_PREFIX", "%TEST_PREFIX%", "Go test filter")
-    hiddenVariable("env.TC_REVISION", "%system.build.vcs.number%", "Git revision")
-    hiddenVariable("env.TC_TRIGGER", "%teamcity.build.triggeredBy.username%", "Trigger identity")
     if (releaseDiffTest) {
         text("env.RELEASE_DIFF", "true")
     } else {
@@ -221,8 +223,6 @@ fun ParametrizedWithType.acceptanceTestBuildParams(parallelism: Int, prefix: Str
 fun ParametrizedWithType.sweeperParameters(sweeperRegions: String, sweepRun: String) {
     text("SWEEPER_REGIONS", sweeperRegions)
     text("SWEEP_RUN", sweepRun)
-    hiddenVariable("env.TC_REGIONS", "%SWEEPER_REGIONS%", "Sweeper regions")
-    hiddenVariable("env.TC_SWEEP_RUN", "%SWEEP_RUN%", "Sweeper selection")
 }
 
 // ParametrizedWithType.terraformSkipSweeper sets an environment variable used to skip the sweeper for resources
@@ -259,7 +259,6 @@ fun BuildType.enableProjectSweep(){
 // These values can be changed in custom builds, e.g. setting VCR_MODE=REPLAYING
 fun ParametrizedWithType.vcrEnvironmentVariables(config: AccTestConfiguration, providerName: String) {
     text("env.VCR_MODE", "RECORDING")
-    hiddenVariable("env.TC_BRANCH", "%teamcity.build.branch%", "Cassette branch")
     text("env.VCR_PATH", "%system.teamcity.build.checkoutDir%/fixtures")
     text("env.TEST", "./${providerName}/services/...")
     text("env.TESTARGS", "-run=%TEST_PREFIX%")
@@ -269,7 +268,7 @@ fun ParametrizedWithType.vcrEnvironmentVariables(config: AccTestConfiguration, p
 
 // ParametrizedWithType.terraformLoggingParameters sets environment variables and build parameters that
 // affect which logs are shown and allows them to be saved
-fun ParametrizedWithType.terraformLoggingParameters(providerName: String) {
+fun ParametrizedWithType.terraformLoggingParameters(config: AccTestConfiguration, providerName: String) {
     // Set logging levels to match old projects
     text("env.TF_LOG", "DEBUG")
     text("env.TF_LOG_CORE", "WARN")
@@ -279,8 +278,7 @@ fun ParametrizedWithType.terraformLoggingParameters(providerName: String) {
     text("PROVIDER_NAME", providerName)
     text("env.TF_LOG_PATH_MASK", "%system.teamcity.build.checkoutDir%/debug-%PROVIDER_NAME%-%env.BUILD_NUMBER%-%teamcity.build.id%-%s.txt") // .txt extension used to make artifacts open in browser, instead of download
 
-    hiddenVariable("env.TC_PROVIDER", "%PROVIDER_NAME%", "Log provider")
-    hiddenVariable("env.TC_BUILD_TYPE", "%system.teamcity.buildType.id%", "Log build type")
+    hiddenPasswordVariable("env.GOOGLE_CREDENTIALS_GCS", config.credentialsGCS, "The Google credentials for copying debug logs to the GCS bucket")
 }
 
 fun ParametrizedWithType.readOnlySettings() {
@@ -308,7 +306,6 @@ fun ParametrizedWithType.terraformShouldPanicForSchemaErrors() {
 
 fun ParametrizedWithType.workingDirectory(path: String) {
     text("PACKAGE_PATH", path, "", "The path at which to run - automatically updated", ParameterDisplay.HIDDEN)
-    hiddenVariable("env.TC_PACKAGE", "%PACKAGE_PATH%", "Go package")
 }
 
 fun ParametrizedWithType.hiddenVariable(name: String, value: String, description: String) {

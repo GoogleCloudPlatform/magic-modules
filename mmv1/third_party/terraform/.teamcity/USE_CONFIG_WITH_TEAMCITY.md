@@ -66,15 +66,7 @@ The next step is provide some input values that the configuration needs to fully
 | credentialsGa | USE SECURE TOKENS TO ENTER THIS VALUE. Used to set the [GOOGLE_CREDENTIALS](https://github.com/GoogleCloudPlatform/magic-modules/blob/94a3f91d75ee823c521a0d8d3984a1493fa0926a/mmv1/third_party/terraform/envvar/envvar_utils.go#L15) environment variable in acceptance tests - GA nightly test project specific |
 | credentialsBeta | USE SECURE TOKENS TO ENTER THIS VALUE. Used to set the [GOOGLE_CREDENTIALS](https://github.com/GoogleCloudPlatform/magic-modules/blob/94a3f91d75ee823c521a0d8d3984a1493fa0926a/mmv1/third_party/terraform/envvar/envvar_utils.go#L15) environment variable in acceptance tests - Beta nightly test project specific |
 | credentialsVcr | USE SECURE TOKENS TO ENTER THIS VALUE. Used to set the [GOOGLE_CREDENTIALS](https://github.com/GoogleCloudPlatform/magic-modules/blob/94a3f91d75ee823c521a0d8d3984a1493fa0926a/mmv1/third_party/terraform/envvar/envvar_utils.go#L15) environment variable in acceptance tests - VCR test project specific |
-
-Acceptance builds publish `debug*` through TeamCity artifact storage. Remove the old
-`credentialsGCS` context parameter. Do not inherit GitHub or reporting tokens from
-parent projects or agents. If GCS mirroring or status reporting is required, use a
-separate trusted job on isolated agents with no source checkout. Consume completed
-build artifacts as data only; keep reporting credentials exclusively in that job.
-
-Terraform upgrades require a new Linux amd64 entry in `downloadTerraformBinary`
-from the release's official HashiCorp `SHA256SUMS` before changing the version.
+| credentialsGCS | USE SECURE TOKENS TO ENTER THIS VALUE. Used to upload debug logs to VCS |
 
 
 <br/>

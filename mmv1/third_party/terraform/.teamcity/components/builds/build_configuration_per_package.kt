@@ -74,7 +74,8 @@ class PackageDetails(private val packageName: String, private val displayName: S
                 } else {
                     runAcceptanceTests()
                 }
-                archiveArtifactsIfOverLimit()
+                saveArtifactsToGCS()
+                archiveArtifactsIfOverLimit() // Must be after push to GCS step, as this step impacts debug log files
             }
 
             features {
@@ -92,7 +93,7 @@ class PackageDetails(private val packageName: String, private val displayName: S
             params {
                 configureGoogleSpecificTestParameters(environmentVariables)
                 acceptanceTestBuildParams(parallelism, testPrefix, testTimeout, releaseDiffTest)
-                terraformLoggingParameters(providerName)
+                terraformLoggingParameters(environmentVariables, providerName)
                 terraformCoreBinaryTesting()
                 terraformShouldPanicForSchemaErrors()
                 readOnlySettings()
