@@ -107,13 +107,12 @@ func testAccComputeReservation_basic(reservationName, count string) string {
 	return fmt.Sprintf(`
 resource "google_compute_reservation" "reservation" {
   name = "%s"
-  zone = "us-central1-a"
+  zone = "us-central1-c"
 
   specific_reservation {
     count = %s
     instance_properties {
-      min_cpu_platform = "Intel Cascade Lake"
-      machine_type     = "n2-standard-2"
+      machine_type = "e2-standard-2"
     }
   }
 }
