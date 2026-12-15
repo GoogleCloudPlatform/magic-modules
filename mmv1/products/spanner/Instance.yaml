@@ -378,14 +378,6 @@ properties:
     description: |
       The time at which the instance was most recently updated.
     output: true
-  - name: endpointUris
-    type: Array
-    description: |
-      Deprecated. This field is not populated.
-    deprecation_message: '`endpoint_uris` is deprecated and is not populated by the API.'
-    output: true
-    item_type:
-      type: String
   - name: freeInstanceMetadata
     type: NestedObject
     description: |
