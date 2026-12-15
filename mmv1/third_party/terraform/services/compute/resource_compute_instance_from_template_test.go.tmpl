@@ -82,6 +82,66 @@ func TestAccComputeInstanceFromTemplate_hyperdiskBootDisk_provisioned_iops_throu
 	})
 }
 
+func TestAccComputeInstanceFromTemplate_localSsdEncryptionModeAndPrivateIpv6GoogleAccess(t *testing.T) {
+	t.Parallel()
+
+	var instance map[string]interface{}
+	suffix := acctest.RandString(t, 10)
+	resourceName := "google_compute_instance_from_template.foobar"
+	context := map[string]interface{}{
+		"instance_name":              fmt.Sprintf("tf-test-%s", suffix),
+		"template_name":              fmt.Sprintf("tf-test-tpl-%s", suffix),
+		"local_ssd_encryption_mode":  "STANDARD_ENCRYPTION",
+		"private_ipv6_google_access": "ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceFromTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstanceFromTemplate_localSsdEncryptionModeAndPrivateIpv6GoogleAccess(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, resourceName, &instance),
+					resource.TestCheckResourceAttr(resourceName, "local_ssd_encryption_mode", "STANDARD_ENCRYPTION"),
+					resource.TestCheckResourceAttr(resourceName, "private_ipv6_google_access", "ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccComputeInstanceFromTemplate_flexStartRequestValidForDuration(t *testing.T) {
+	t.Parallel()
+
+	var instance map[string]interface{}
+	suffix := acctest.RandString(t, 10)
+	resourceName := "google_compute_instance_from_template.foobar"
+	context := map[string]interface{}{
+		"instance_name": fmt.Sprintf("tf-test-%s", suffix),
+		"template_name": fmt.Sprintf("tf-test-tpl-%s", suffix),
+		"seconds":       "120",
+		"nanos":         "500",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceFromTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstanceFromTemplate_flexStartRequestValidForDuration(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, resourceName, &instance),
+					resource.TestCheckResourceAttr(resourceName, "params.0.request_valid_for_duration.0.seconds", "120"),
+					resource.TestCheckResourceAttr(resourceName, "params.0.request_valid_for_duration.0.nanos", "500"),
+				),
+			},
+		},
+	})
+}
+
 func TestAccComputeInstanceFromTemplate_self_link_unique(t *testing.T) {
 	t.Parallel()
 
@@ -1545,6 +1605,92 @@ resource "google_compute_instance_from_template" "foobar" {
   }
 }
 `, template, template, instance)
+}
+
+func testAccComputeInstanceFromTemplate_localSsdEncryptionModeAndPrivateIpv6GoogleAccess(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_instance_template" "foobar" {
+  name         = "%{template_name}"
+  machine_type = "e2-micro"
+
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+    auto_delete  = true
+    boot         = true
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_compute_instance_from_template" "foobar" {
+  name                       = "%{instance_name}"
+  zone                       = "us-central1-a"
+  source_instance_template   = google_compute_instance_template.foobar.self_link
+  local_ssd_encryption_mode  = "%{local_ssd_encryption_mode}"
+  private_ipv6_google_access = "%{private_ipv6_google_access}"
+}
+`, context)
+}
+
+func testAccComputeInstanceFromTemplate_flexStartRequestValidForDuration(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_instance_template" "foobar" {
+  name         = "%{template_name}"
+  machine_type = "g2-standard-4"
+
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+    disk_size_gb = 50
+    auto_delete  = true
+    boot         = true
+  }
+
+  network_interface {
+    network = "default"
+  }
+
+  guest_accelerator {
+    type  = "nvidia-l4"
+    count = 1
+  }
+
+  scheduling {
+    provisioning_model          = "FLEX_START"
+    automatic_restart           = false
+    on_host_maintenance         = "TERMINATE"
+    instance_termination_action = "DELETE"
+    max_run_duration {
+      nanos   = 0
+      seconds = 3600
+    }
+  }
+}
+
+resource "google_compute_instance_from_template" "foobar" {
+  name                     = "%{instance_name}"
+  zone                     = "us-central1-a"
+  source_instance_template = google_compute_instance_template.foobar.self_link
+
+  params {
+    request_valid_for_duration {
+      seconds = %{seconds}
+      nanos   = %{nanos}
+    }
+  }
+}
+`, context)
 }
 
 func testAccComputeInstanceFromTemplate_self_link_unique(instance, template string) string {
