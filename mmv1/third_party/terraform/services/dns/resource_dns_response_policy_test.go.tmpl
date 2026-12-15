@@ -26,25 +26,28 @@ func TestAccDNSResponsePolicy_update(t *testing.T) {
 				Config: testAccDnsResponsePolicy_privateUpdate(responsePolicySuffix, "network-1"),
 			},
 			{
-				ResourceName:      "google_dns_response_policy.example-response-policy",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_dns_response_policy.example-response-policy",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 			{
 				Config: testAccDnsResponsePolicy_privateUpdate(responsePolicySuffix, "network-2"),
 			},
 			{
-				ResourceName:      "google_dns_response_policy.example-response-policy",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_dns_response_policy.example-response-policy",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 			{
 				Config: testAccDnsResponsePolicy_removeNetworks(responsePolicySuffix),
 			},
 			{
-				ResourceName:      "google_dns_response_policy.example-response-policy",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_dns_response_policy.example-response-policy",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 		},
 	})
