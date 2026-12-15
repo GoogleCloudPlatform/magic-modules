@@ -35,9 +35,8 @@ func TestAccDataSourceDnsManagedZone_basic(t *testing.T) {
 						"cloud_logging_config.#",
 						"cloud_logging_config.0.%",
 						"cloud_logging_config.0.enable_logging",
-{{- if ne $.TargetVersionName "ga" }}
 						"reverse_lookup",
-{{- end }}
+						"service_directory_config.#",
 					},
 				),
 			},
