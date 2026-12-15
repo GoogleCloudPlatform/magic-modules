@@ -1,0 +1,16 @@
+resource "google_dialogflow_knowledge_base" "kb" {
+  location     = "global"
+  display_name = "{{index $.ResourceIdVars "knowledge_base_name"}}"
+}
+
+resource "google_dialogflow_document" "{{$.PrimaryResourceId}}" {
+  knowledge_base  = element(split("/", google_dialogflow_knowledge_base.kb.name), length(split("/", google_dialogflow_knowledge_base.kb.name)) - 1)
+  display_name    = "{{index $.ResourceIdVars "display_name"}}-updated"
+  mime_type       = "text/plain"
+  knowledge_types = ["EXTRACTIVE_QA"]
+  raw_content     = base64encode("Dialogflow knowledge base document content.")
+  metadata = {
+    env  = "dev"
+    team = "support"
+  }
+}
