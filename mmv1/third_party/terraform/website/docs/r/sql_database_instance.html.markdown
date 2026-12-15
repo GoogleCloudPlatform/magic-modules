@@ -354,7 +354,10 @@ SQL Server version to use. Supported values include `MYSQL_5_6`,
 `SQLSERVER_2022_WEB`, `SQLSERVER_2025_STANDARD`, `SQLSERVER_2025_ENTERPRISE`,
 `SQLSERVER_2025_EXPRESS`, `SQLSERVER_2025_WEB`.
 [Database Version Policies](https://cloud.google.com/sql/docs/db-versions)
-includes an up-to-date reference of supported versions.
+includes an up-to-date reference of supported versions. Upgrading to a higher
+version is performed in-place. Changing to a lower version of the same engine
+(for example, `POSTGRES_18` to `POSTGRES_16`) is not supported by Cloud SQL and
+forces recreation of the instance, which deletes its data.
 
 * `switch_transaction_logs_to_cloud_storage_enabled` - (Optional) When set to `true`, Cloud SQL instances can switch storing point-in-time recovery transaction logs from a data disk to Cloud Storage, freeing up data disk space and enabling longer retention windows. This is an input-only field that is not persisted in the API.
 
