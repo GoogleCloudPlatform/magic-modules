@@ -603,7 +603,7 @@ properties:
               - DOCKER_HUB
           - name: customRepository
             type: NestedObject
-            description: '[Deprecated, please use commonRepository instead] Settings for a remote repository with a custom uri.'
+            description: 'Settings for a remote repository with a custom uri. Deprecated; use `common_repository` instead.'
             immutable: true
             conflicts:
               - remoteRepositoryConfig.0.docker_repository.0.public_repository
@@ -635,7 +635,7 @@ properties:
               - MAVEN_CENTRAL
           - name: customRepository
             type: NestedObject
-            description: '[Deprecated, please use commonRepository instead] Settings for a remote repository with a custom uri.'
+            description: 'Settings for a remote repository with a custom uri. Deprecated; use `common_repository` instead.'
             immutable: true
             conflicts:
               - remoteRepositoryConfig.0.maven_repository.0.public_repository
@@ -667,7 +667,7 @@ properties:
               - NPMJS
           - name: customRepository
             type: NestedObject
-            description: '[Deprecated, please use commonRepository instead] Settings for a remote repository with a custom uri.'
+            description: 'Settings for a remote repository with a custom uri. Deprecated; use `common_repository` instead.'
             immutable: true
             conflicts:
               - remoteRepositoryConfig.0.npm_repository.0.public_repository
@@ -699,7 +699,7 @@ properties:
               - PYPI
           - name: customRepository
             type: NestedObject
-            description: '[Deprecated, please use commonRepository instead] Settings for a remote repository with a custom uri.'
+            description: 'Settings for a remote repository with a custom uri. Deprecated; use `common_repository` instead.'
             immutable: true
             conflicts:
               - remoteRepositoryConfig.0.python_repository.0.public_repository
