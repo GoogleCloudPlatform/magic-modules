@@ -4,7 +4,7 @@ resource "google_dialogflow_knowledge_base" "kb" {
 }
 
 resource "google_dialogflow_document" "{{$.PrimaryResourceId}}" {
-  knowledge_base  = element(split("/", google_dialogflow_knowledge_base.kb.name), length(split("/", google_dialogflow_knowledge_base.kb.name)) - 1)
+  knowledge_base  = google_dialogflow_knowledge_base.kb.knowledge_base_id
   display_name    = "{{index $.ResourceIdVars "display_name"}}"
   mime_type       = "text/plain"
   knowledge_types = ["EXTRACTIVE_QA"]
