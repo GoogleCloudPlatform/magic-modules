@@ -145,6 +145,8 @@ func TestAccDataprocVirtualCluster_basic(t *testing.T) {
 					resource.TestCheckResourceAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.#", "1"),
 					resource.TestCheckResourceAttrSet("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.node_pool"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.roles.#", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.node_pool_config.0.locations.#", "0"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.node_pool_config.0.config.0.machine_type", "n1-standard-4"),
 					testAccCheckDataprocGkeClusterNodePoolsHaveRoles(&cluster, "DEFAULT"),
 				),
 			},
@@ -2063,6 +2065,15 @@ resource "google_dataproc_cluster" "virtual_cluster" {
 			roles = [
 			  "DEFAULT"
 			]
+			node_pool_config {
+			  autoscaling {
+				min_node_count = 1
+				max_node_count = 2
+			  }
+			  config {
+				machine_type = "n1-standard-4"
+			  }
+			}
 		  }
 		} 
 	  }
