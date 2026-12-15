@@ -13,7 +13,8 @@ resource "google_vertex_ai_persistent_resource" "{{.PrimaryResourceId}}" {
   # Reserved IP ranges under the VPC for the persistent resource
   reserved_ip_ranges = [data.google_compute_global_address.vertex_range.name]
 
-  # Customer-managed encryption key
+  # Customer-managed encryption key (requires roles/cloudkms.cryptoKeyEncrypterDecrypter
+  # on the Vertex AI service agent)
   encryption_spec {
     kms_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
   }
@@ -49,10 +50,6 @@ resource "google_vertex_ai_persistent_resource" "{{.PrimaryResourceId}}" {
       enable_custom_service_account = true
     }
   }
-
-  depends_on = [
-    google_kms_crypto_key_iam_member.crypto_key,
-  ]
 }
 
 # Existing VPC network peered with servicenetworking.googleapis.com
@@ -71,13 +68,6 @@ data "google_compute_global_address" "vertex_range" {
 data "google_compute_network_attachment" "psc_attachment" {
   name   = "{{index $.ResourceIdVars "network_attachment_name"}}"
   region = "us-central1"
-}
-
-# Grant Vertex AI service agent access to the KMS key
-resource "google_kms_crypto_key_iam_member" "crypto_key" {
-  crypto_key_id = "{{index $.ResourceIdVars "kms_key_name"}}"
-  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
-  member        = "serviceAccount:service-${data.google_project.project.number}@gcp-sa-aiplatform.iam.gserviceaccount.com"
 }
 
 data "google_project" "project" {}
