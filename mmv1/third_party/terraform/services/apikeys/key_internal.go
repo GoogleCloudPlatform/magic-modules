@@ -151,6 +151,9 @@ func newUpdateKeyUpdateKeyRequest(ctx context.Context, f *Key, c *Client) (map[s
 	if v := f.DisplayName; !dcl.IsEmptyValueIndirect(v) {
 		req["displayName"] = v
 	}
+	if v := f.Annotations; !dcl.IsEmptyValueIndirect(v) {
+		req["annotations"] = v
+	}
 	if v, err := expandKeyRestrictions(c, f.Restrictions, res); err != nil {
 		return nil, fmt.Errorf("error expanding Restrictions into restrictions: %w", err)
 	} else if !dcl.IsEmptyValueIndirect(v) {
@@ -477,6 +480,12 @@ func canonicalizeKeyDesiredState(rawDesired, rawInitial *Key, opts ...dcl.ApplyO
 	} else {
 		canonicalDesired.DisplayName = rawDesired.DisplayName
 	}
+	if dcl.IsZeroValue(rawDesired.Annotations) || (dcl.IsEmptyValueIndirect(rawDesired.Annotations) && dcl.IsEmptyValueIndirect(rawInitial.Annotations)) {
+		// Desired and initial values are equivalent, so set canonical desired value to initial value.
+		canonicalDesired.Annotations = rawInitial.Annotations
+	} else {
+		canonicalDesired.Annotations = rawDesired.Annotations
+	}
 	if dcl.IsZeroValue(rawDesired.ServiceAccountEmail) || (dcl.IsEmptyValueIndirect(rawDesired.ServiceAccountEmail) && dcl.IsEmptyValueIndirect(rawInitial.ServiceAccountEmail)) {
 		// Desired and initial values are equivalent, so set canonical desired value to initial value.
 		canonicalDesired.ServiceAccountEmail = rawInitial.ServiceAccountEmail
@@ -502,6 +511,11 @@ func canonicalizeKeyNewState(c *Client, rawNew, rawDesired *Key) (*Key, error) {
 		if dcl.StringCanonicalize(rawDesired.DisplayName, rawNew.DisplayName) {
 			rawNew.DisplayName = rawDesired.DisplayName
 		}
+	}
+
+	if dcl.IsEmptyValueIndirect(rawNew.Annotations) && dcl.IsEmptyValueIndirect(rawDesired.Annotations) {
+		rawNew.Annotations = rawDesired.Annotations
+	} else {
 	}
 
 	if dcl.IsEmptyValueIndirect(rawNew.KeyString) && dcl.IsEmptyValueIndirect(rawDesired.KeyString) {
@@ -1446,6 +1460,13 @@ func diffKey(c *Client, desired, actual *Key, opts ...dcl.ApplyOption) ([]*dcl.F
 		newDiffs = append(newDiffs, ds...)
 	}
 
+	if ds, err := dcl.Diff(desired.Annotations, actual.Annotations, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateKeyUpdateKeyOperation")}, fn.AddNest("Annotations")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		newDiffs = append(newDiffs, ds...)
+	}
+
 	if ds, err := dcl.Diff(desired.KeyString, actual.KeyString, dcl.DiffInfo{OutputOnly: true, OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("KeyString")); len(ds) != 0 || err != nil {
 		if err != nil {
 			return nil, err
@@ -1802,6 +1823,9 @@ func expandKey(c *Client, f *Key) (map[string]interface{}, error) {
 	if v := f.DisplayName; dcl.ValueShouldBeSent(v) {
 		m["displayName"] = v
 	}
+	if v := f.Annotations; dcl.ValueShouldBeSent(v) {
+		m["annotations"] = v
+	}
 	if v := f.ServiceAccountEmail; dcl.ValueShouldBeSent(v) {
 		m["serviceAccountEmail"] = v
 	}
@@ -1833,6 +1857,7 @@ func flattenKey(c *Client, i interface{}, res *Key) *Key {
 	resultRes := &Key{}
 	resultRes.Name = dcl.FlattenString(m["name"])
 	resultRes.DisplayName = dcl.FlattenString(m["displayName"])
+	resultRes.Annotations = dcl.FlattenKeyValuePairs(m["annotations"])
 	resultRes.KeyString = dcl.FlattenString(m["keyString"])
 	resultRes.Uid = dcl.FlattenString(m["uid"])
 	resultRes.ServiceAccountEmail = dcl.FlattenString(m["serviceAccountEmail"])
