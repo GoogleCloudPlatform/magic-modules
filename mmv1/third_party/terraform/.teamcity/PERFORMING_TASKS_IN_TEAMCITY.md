@@ -80,7 +80,8 @@ To do this you should:
   * Change parameters for the Custom Build you're preparing to launch
     * Click the `Parameters` tab
     * Edit the value of configuration parameters or environment variables as needed.
-      * `TEST_PREFIX` - use `TestAcc` or exact acceptance test names separated by commas, without spaces. Missing or duplicate names fail the selection.
+      * Sweepers use their configured selection and region (`us-central1`). Service sweepers retain the empty selection and skip project and folder cleanup. Global builds select only `GoogleProject` or `GoogleFolder`.
+      * `TEST_PREFIX` - for non-sweeper builds, use `TestAcc` or exact acceptance test names separated by commas, without spaces. Missing or duplicate names fail the selection.
       * `TIMEOUT` - enter a positive whole number of hours.
       * `PARALLELISM` - controls the number of tests run in parallel. Service-package builds default to 20, with lower per-service limits defined in `components/inputs/per_service_parallelism.kt`. Set a positive integer in a Custom Build to override the default or a package limit.
       * `The version of Terraform Core which should be...` - change this to a valid version number of Terraform to be downloaded and used in the build.

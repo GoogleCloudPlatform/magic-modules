@@ -232,15 +232,17 @@ fun ParametrizedWithType.acceptanceTestBuildParams(parallelism: Int, prefix: Str
 
 // ParametrizedWithType.sweeperParameters sets build parameters that affect how sweepers are run
 fun ParametrizedWithType.sweeperParameters(sweeperRegions: String, sweepRun: String) {
-    text("SWEEPER_REGIONS", sweeperRegions)
-    text("SWEEP_RUN", sweepRun)
+    hiddenVariable("SWEEPER_REGIONS", sweeperRegions, "Configured sweeper region")
+    hiddenVariable("SWEEP_RUN", sweepRun, "Configured sweeper selection")
+    hiddenVariable("env.SWEEPER_REGIONS", "%SWEEPER_REGIONS%", "Region for the sweeper")
+    hiddenVariable("env.SWEEP_RUN", "%SWEEP_RUN%", "Selection for the sweeper")
 }
 
 // ParametrizedWithType.terraformSkipSweeper sets an environment variable used to skip the sweeper for resources
 fun ParametrizedWithType.terraformSkipSweeper(resourceType: String) {
     // Converts "PROJECT" into "env.SKIP_PROJECT_SWEEPER"
     // Converts "FOLDER" into "env.SKIP_FOLDER_SWEEPER"
-    text("env.SKIP_${resourceType.uppercase()}_SWEEPER", "1")
+    hiddenVariable("env.SKIP_${resourceType.uppercase()}_SWEEPER", "1", "Skip $resourceType cleanup")
 }
 
 // BuildType.disableProjectSweep disabled sweeping project resources after a build configuration has been initialised
@@ -255,7 +257,7 @@ fun BuildType.disableProjectSweep(){
 fun ParametrizedWithType.terraformEnableSweeper(resourceType: String) {
     // Converts "PROJECT" into "env.SKIP_PROJECT_SWEEPER"
     // Converts "FOLDER" into "env.SKIP_FOLDER_SWEEPER"
-    text("env.SKIP_${resourceType.uppercase()}_SWEEPER", "")
+    hiddenVariable("env.SKIP_${resourceType.uppercase()}_SWEEPER", "", "Enable $resourceType cleanup")
 }
 
 // BuildType.enableProjectSweep enables sweeping project resources after a build configuration has been initialised
