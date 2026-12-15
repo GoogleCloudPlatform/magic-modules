@@ -12,6 +12,13 @@ import (
 
 const yamlAnchorRuleName = "yaml-anchor"
 
+// yamlAnchorExcludedPaths lists grandfathered product YAML files permitted to
+// use YAML anchors. Do not add new entries without strong justification.
+var yamlAnchorExcludedPaths = map[string]bool{
+	// 75-variant feed details `exactly_one_of` union; inlining would add ~5.5k lines.
+	"mmv1/products/chronicle/Feed.yaml": true,
+}
+
 var yamlAnchorRule = Rule{
 	Name: yamlAnchorRuleName,
 	Pathspecs: []string{
@@ -37,7 +44,7 @@ type yamlAnchorKey struct {
 func checkYAMLAnchor(files []ChangedFile) ([]Finding, error) {
 	var findings []Finding
 	for _, f := range files {
-		if !isProductYAMLPath(f.Path) {
+		if !isProductYAMLPath(f.Path) || yamlAnchorExcludedPaths[f.Path] {
 			continue
 		}
 		if len(bytes.TrimSpace(f.After)) == 0 {

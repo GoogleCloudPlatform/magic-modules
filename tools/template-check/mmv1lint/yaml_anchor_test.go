@@ -192,6 +192,23 @@ properties:
 			},
 		},
 		{
+			name: "excluded chronicle/Feed.yaml is allowed to use anchors and aliases",
+			files: []ChangedFile{
+				{
+					Path: "mmv1/products/chronicle/Feed.yaml",
+					After: []byte(`name: Feed
+properties:
+  - name: a
+    exactly_one_of: &all_feed_settings
+      - a
+      - b
+  - name: b
+    exactly_one_of: *all_feed_settings
+`),
+				},
+			},
+		},
+		{
 			name: "non-product YAML files are ignored",
 			files: []ChangedFile{
 				{
