@@ -76,7 +76,7 @@ custom_code:
 custom_diff:
   - 'customdiff.ForceNewIfChange("size", IsDiskShrinkage)'
   - 'hyperDiskIopsUpdateDiffSuppress'
-  - 'kmsKeyUpdateCustomDiff("disk_encryption_key.0.kms_key_name", "", "disk_encryption_key.0.sha256")'
+  - 'kmsKeyUpdateCustomDiff("disk_encryption_key.0.kms_key_name", "disk_encryption_key.0.kms_key_service_account", "disk_encryption_key.0.sha256")'
 samples:
   - name: 'region_disk_basic'
     primary_resource_id: 'regiondisk'
@@ -140,6 +140,48 @@ samples:
           kms_key_name: 'projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key'
         test_vars_overrides:
           kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
+  - name: 'region_disk_resource_policies'
+    primary_resource_id: 'regiondisk'
+    steps:
+      - name: 'region_disk_resource_policies'
+        resource_id_vars:
+          region_disk_name: 'my-region-disk'
+          policy_name: 'my-resource-policy'
+          tag_key: 'my-tag-key'
+          tag_value: 'my-tag-value'
+  - name: 'region_disk_source_instant_snapshot'
+    primary_resource_id: 'regiondisk'
+    steps:
+      - name: 'region_disk_source_instant_snapshot'
+        resource_id_vars:
+          source_disk_name: 'source-region-disk'
+          instant_snapshot_name: 'my-region-instant-snapshot'
+          region_disk_name: 'restored-region-disk'
+  - name: 'region_disk_location_hint'
+    primary_resource_id: 'regiondisk'
+    exclude_basic_doc: true
+    steps:
+      - name: 'region_disk_location_hint'
+        resource_id_vars:
+          region_disk_name: 'my-region-disk'
+          instance_name: 'my-instance'
+  - name: 'region_disk_source_snapshot_kms_service_account'
+    primary_resource_id: 'regiondisk'
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+      - member: 'serviceAccount:{project_number}-compute@developer.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+    steps:
+      - name: 'region_disk_source_snapshot_kms_service_account'
+        resource_id_vars:
+          source_disk_name: 'source-disk'
+          snapshot_name: 'kms-snapshot'
+          region_disk_name: 'my-region-disk'
+          kms_key_name: 'projects/keys-project/locations/us-central1/keyRings/key-ring/cryptoKeys/crypto-key'
+        test_vars_overrides:
+          kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
 parameters:
   - name: 'region'
     type: ResourceRef
@@ -197,8 +239,9 @@ properties:
       the disk will be encrypted using an automatically generated key and
       you do not need to provide a key to use the disk later.
 
-      ~>**NOTE** `kms_key_name` can be added or changed in place. Removing it
-      fails at plan time. Other changes to this block recreate the disk.
+      ~>**NOTE** `kms_key_name` can be added or changed in place. Removing it,
+      or changing it while `kms_key_service_account` is set, fails at plan
+      time. Other changes to this block recreate the disk.
     # NOOP: makes the block updatable without generating an update call.
     # The key is sent by custom_update; see kmsKeyUpdateCustomDiff.
     update_url: 'projects/{{project}}/regions/{{region}}/disks/{{name}}/updateKmsKey'
@@ -238,6 +281,12 @@ properties:
           Specify the key without a `/cryptoKeyVersions/` suffix.
         validation:
           function: 'verify.ValidateKmsKeyWithoutVersion'
+      - name: 'kmsKeyServiceAccount'
+        type: String
+        description: |
+          The service account used for the encryption request for the given KMS key.
+          If absent, the Compute Engine Service Agent service account is used.
+        immutable: true
   - name: 'sourceImageEncryptionKey'
     type: NestedObject
     description: |
@@ -314,6 +363,11 @@ properties:
           The RFC 4648 base64 encoded SHA-256 hash of the customer-supplied
           encryption key that protects this resource.
         output: true
+      - name: 'kmsKeyServiceAccount'
+        type: String
+        description: |
+          The service account used for the encryption request for the given KMS key.
+          If absent, the Compute Engine Service Agent service account is used.
   - name: 'sourceSnapshotId'
     type: String
     description: |
@@ -323,6 +377,25 @@ properties:
       that was later deleted and recreated under the same name, the source
       snapshot ID would identify the exact version of the snapshot that was
       used.
+    output: true
+  - name: 'sourceInstantSnapshot'
+    type: String
+    description: |
+      The source instant snapshot used to create this disk. You can provide this as a partial or full URL to the resource.
+      For example, the following are valid values:
+
+      * `https://www.googleapis.com/compute/v1/projects/project/regions/region/instantSnapshots/instantSnapshot`
+      * `projects/project/regions/region/instantSnapshots/instantSnapshot`
+      * `regions/region/instantSnapshots/instantSnapshot`
+    diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
+  - name: 'sourceInstantSnapshotId'
+    type: String
+    description: |
+      The unique ID of the instant snapshot used to create this disk. This value identifies
+      the exact instant snapshot that was used to create this persistent disk.
+      For example, if you created the persistent disk from an instant snapshot that was later
+      deleted and recreated under the same name, the source instant snapshot ID would identify
+      the exact version of the instant snapshot that was used.
     output: true
   - name: 'sourceMachineImage'
     type: String
@@ -572,6 +645,61 @@ properties:
       description: 'An applicable license URI'
       resource: 'License'
       imports: 'selfLink'
+  - name: 'licenseCodes'
+    type: Array
+    description: |
+      Integer license codes indicating which licenses are attached to this disk.
+    immutable: true
+    default_from_api: true
+    item_type:
+      type: String
+  - name: 'resourcePolicies'
+    type: Array
+    description: |
+      Resource policies applied to this disk for automatic snapshot creations.
+
+      ~>**NOTE** This value does not support updating the
+      resource policy, as resource policies can not be updated more than
+      one at a time. Use
+      [`google_compute_region_disk_resource_policy_attachment`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_region_disk_resource_policy_attachment)
+      to allow for updating the resource policy attached to the disk.
+    default_from_api: true
+    custom_expand: 'templates/terraform/custom_expand/array_resourceref_with_validation.go.tmpl'
+    item_type:
+      name: 'resourcePolicy'
+      type: ResourceRef
+      description: 'A resource policy applied to this disk for automatic snapshot creations.'
+      resource: 'ResourcePolicy'
+      imports: 'selfLink'
+  - name: 'architecture'
+    # The Compute API populates or normalizes architecture from the source image/disk when
+    # omitted, and mirrors Disk.yaml's ignore_read handling.
+    ignore_read: true
+    type: String
+    description: |
+      The architecture of the disk. Values include `X86_64`, `ARM64`.
+  - name: 'locationHint'
+    type: String
+    description: |
+      An opaque location hint used to place the disk close to other resources.
+      This field is for use by internal tools that use the public API.
+    immutable: true
+  - name: 'params'
+    type: NestedObject
+    # Additional params are passed only on create and are not persisted or returned on GET.
+    ignore_read: true
+    immutable: true
+    description: |
+      Additional params passed with the request, but not persisted as part of resource payload.
+    properties:
+      - name: 'resourceManagerTags'
+        type: KeyValuePairs
+        description: |
+          Resource manager tags to be bound to the disk. Tag keys and values have the
+          same definition as resource manager tags. Keys must be in the format tagKeys/{tag_key_id},
+          and values are in the format tagValues/456.
+        # Resource manager tags in params are not persisted in the disk payload or returned on GET.
+        ignore_read: true
   - name: 'accessMode'
     type: String
     description: |

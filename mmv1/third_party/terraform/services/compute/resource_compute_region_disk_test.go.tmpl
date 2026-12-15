@@ -1413,6 +1413,82 @@ resource "google_compute_region_disk" "kms_disk" {
 `, context)
 }
 
+// updateKmsKey drops kms_key_service_account, so key changes with a service account set fail at plan time.
+func TestAccComputeRegionDisk_encryptionKMSUpdateWithServiceAccount(t *testing.T) {
+	t.Parallel()
+
+	key1 := kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name
+	key2 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-compute-kms-update-key2").CryptoKey.Name
+	suffix := acctest.RandString(t, 10)
+
+	resourcemanager.BootstrapIamMembers(t, []resourcemanager.IamMember{
+		{
+			Member: "serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com",
+			Role:   "roles/cloudkms.cryptoKeyEncrypterDecrypter",
+		},
+		{
+			Member: "serviceAccount:{project_number}-compute@developer.gserviceaccount.com",
+			Role:   "roles/cloudkms.cryptoKeyEncrypterDecrypter",
+		},
+	})
+
+	context1 := map[string]interface{}{
+		"disk_name":    fmt.Sprintf("tf-test-%s", suffix),
+		"kms_key_name": key1,
+	}
+	context2 := map[string]interface{}{
+		"disk_name":    fmt.Sprintf("tf-test-%s", suffix),
+		"kms_key_name": key2,
+	}
+
+	var disk compute.Disk
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeRegionDiskDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeRegionDisk_encryptionKMSUpdateWithServiceAccount(context1),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeRegionDiskExists(
+						t, "google_compute_region_disk.regiondisk", &disk),
+				),
+			},
+			{
+				ResourceName:      "google_compute_region_disk.regiondisk",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:      testAccComputeRegionDisk_encryptionKMSUpdateWithServiceAccount(context2),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile("while kms_key_service_account is set"),
+			},
+		},
+	})
+}
+
+func testAccComputeRegionDisk_encryptionKMSUpdateWithServiceAccount(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_default_service_account" "default" {
+}
+
+resource "google_compute_region_disk" "regiondisk" {
+  name          = "%{disk_name}"
+  size          = 10
+  type          = "pd-balanced"
+  region        = "us-central1"
+  replica_zones = ["us-central1-a", "us-central1-f"]
+
+  disk_encryption_key {
+    kms_key_name            = "%{kms_key_name}"
+    kms_key_service_account = data.google_compute_default_service_account.default.email
+  }
+}
+`, context)
+}
+
 {{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeRegionDisk_VSSWindowsDefault(diskName string) string {
     return fmt.Sprintf(`
