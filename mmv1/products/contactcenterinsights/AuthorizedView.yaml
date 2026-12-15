@@ -125,9 +125,9 @@ properties:
     output: true
   - name: satisfiesPzi
     type: Boolean
-    description: Output only. Whether this resource is zone isolated.
+    description: Whether this resource is zone isolated.
     output: true
   - name: satisfiesPzs
     type: Boolean
-    description: Output only. Whether this resource is zone separated.
+    description: Whether this resource is zone separated.
     output: true
