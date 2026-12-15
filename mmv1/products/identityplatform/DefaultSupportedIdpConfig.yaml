@@ -92,7 +92,7 @@ properties:
   - name: appleSignInConfig
     type: NestedObject
     description: |
-      Additional config for Apple-based projects.
+      Additional config for Apple-based projects. Only applicable when `idp_id` is `apple.com`.
     properties:
       - name: bundleIds
         type: Array

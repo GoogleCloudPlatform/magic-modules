@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	"github.com/hashicorp/terraform-provider-google/google/services/identityplatform"
-
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+
+	"github.com/hashicorp/terraform-provider-google/google/acctest"
+	"github.com/hashicorp/terraform-provider-google/google/services/identityplatform"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
@@ -104,72 +104,112 @@ resource "google_identity_platform_default_supported_idp_config" "idp_config" {
 func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t *testing.T) {
 	t.Parallel()
 
+	randomSuffix := acctest.RandString(t, 10)
 	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
+		"random_suffix": randomSuffix,
 	}
+	resourceName := "google_identity_platform_default_supported_idp_config.idp_config"
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckIdentityPlatformDefaultSupportedIdpConfigAppleDestroyProducer(t),
 		Steps: []resource.TestStep{
+			// Step 1: Create apple.com config with bundle_ids and code_flow_config.
 			{
 				Config: testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigBasic(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.#", "2"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.0", "com.example.tf-test-b-"+randomSuffix),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.1", "com.example.tf-test-a-"+randomSuffix),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.key_id", "KEY1234567"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.team_id", "TEAM123456"),
+				),
 			},
 			{
-				ResourceName:      "google_identity_platform_default_supported_idp_config.idp_config",
+				ResourceName:      resourceName,
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			// Step 2: Update bundle_ids and code_flow_config fields in-place.
 			{
 				Config: testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_identity_platform_default_supported_idp_config.idp_config", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.0", "com.example.tf-test-updated-"+randomSuffix),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.key_id", "KEY7654321"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.team_id", "TEAM654321"),
+				),
 			},
 			{
-				ResourceName:      "google_identity_platform_default_supported_idp_config.idp_config",
+				ResourceName:      resourceName,
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			// Step 3: Unset code_flow_config in-place while retaining bundle_ids.
 			{
 				Config: testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUnsetCodeFlow(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_identity_platform_default_supported_idp_config.idp_config", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.0", "com.example.tf-test-updated-"+randomSuffix),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.#", "0"),
+				),
 			},
 			{
-				ResourceName:      "google_identity_platform_default_supported_idp_config.idp_config",
+				ResourceName:      resourceName,
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			// Step 4: Unset bundle_ids in-place while restoring code_flow_config.
 			{
 				Config: testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUnsetBundleIds(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_identity_platform_default_supported_idp_config.idp_config", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.#", "0"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.key_id", "KEY1112223"),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.team_id", "TEAM111222"),
+				),
 			},
 			{
-				ResourceName:      "google_identity_platform_default_supported_idp_config.idp_config",
+				ResourceName:      resourceName,
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			// Step 5: Unset apple_sign_in_config completely in-place.
 			{
 				Config: testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUnsetAll(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_identity_platform_default_supported_idp_config.idp_config", plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.#", "0"),
+				),
 			},
 			{
-				ResourceName:      "google_identity_platform_default_supported_idp_config.idp_config",
+				ResourceName:      resourceName,
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
@@ -177,6 +217,9 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 	})
 }
 
+// testAccCheckIdentityPlatformDefaultSupportedIdpConfigAppleDestroyProducer verifies
+// deletion via {{idp_id}} without altering the existing destroy helper used by
+// TestAccIdentityPlatformDefaultSupportedIdpConfig_defaultSupportedIdpConfigUpdate.
 func testAccCheckIdentityPlatformDefaultSupportedIdpConfigAppleDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
 		for name, rs := range s.RootModule().Resources {
