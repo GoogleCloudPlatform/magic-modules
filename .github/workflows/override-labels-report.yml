@@ -1,0 +1,32 @@
+name: Report override labels
+permissions: {}
+
+on:
+  # Only default-branch code runs. Verify the live fork, branch, SHA and label before posting a status.
+  workflow_run: # zizmor: ignore[dangerous-triggers] - fork PRs need a trusted status writer
+    workflows: [override-labels]
+    types: [completed]
+
+jobs:
+  report:
+    if: >-
+      github.repository == 'GoogleCloudPlatform/magic-modules' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.path == '.github/workflows/override-labels.yml'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - name: Load trusted reporter at the default-branch event SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.ci/scripts/pr-report.cjs?ref=$GITHUB_SHA" > pr-report.cjs
+      - run: node pr-report.cjs override-labels
+        env:
+          GH_TOKEN: ${{ github.token }}

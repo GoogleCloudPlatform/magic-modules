@@ -8,6 +8,9 @@
 package tests
 
 import AllNightlyTestsName
+import ArtifactRules
+import jetbrains.buildServer.configs.kotlin.Project
+import jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep
 import ServiceSweeperName
 import builds.UseTeamCityGoTest
 import jetbrains.buildServer.configs.kotlin.BuildTypeSettings
@@ -57,7 +60,28 @@ class BuildConfigurationFeatureTests {
     }
 
     @Test
-    fun nonVCRBuildShouldHaveSaveArtifactsToGCS() {
+    fun scriptsUseEnvironmentDataWithoutReportingCredentials() {
+        val scripts = mutableSetOf<String>()
+        fun checkProject(project: Project) {
+            project.buildTypes.forEach { build ->
+                for (key in listOf("GOOGLE_CREDENTIALS_GCS", "GITHUB_TOKEN", "GH_TOKEN", "TEAMCITY_TOKEN", "TEAMCITY_PASSWORD")) {
+                    assertTrue("${build.id}: $key", build.params.findRawParam("env.$key") == null)
+                }
+                build.steps.items.filterIsInstance<ScriptBuildStep>().forEach { scripts.add(requireNotNull(it.scriptContent)) }
+            }
+            project.subProjects.forEach { checkProject(it) }
+        }
+        checkProject(googleCloudRootProject(testContextParameters()))
+        assertTrue(scripts.isNotEmpty())
+        scripts.forEach { script ->
+            assertTrue(script, !Regex("%[A-Za-z0-9_.-]+%").containsMatchIn(script))
+            val syntax = ProcessBuilder("bash", "-n", "-c", script).inheritIO().start()
+            assertTrue(script, syntax.waitFor() == 0)
+        }
+    }
+
+    @Test
+    fun nonVCRBuildShouldPublishDebugArtifactsWithoutGcsCredentials() {
         val root = googleCloudRootProject(testContextParameters())
 
         // Find GA nightly test project
@@ -73,16 +97,9 @@ class BuildConfigurationFeatureTests {
         var betaMMUpstreamProject = getNestedProjectFromRoot(root, betaProjectName, mmUpstreamProjectName)
 
         (gaNightlyTestProject.buildTypes + gaMMUpstreamProject.buildTypes + betaNightlyTestProject.buildTypes + betaMMUpstreamProject.buildTypes).forEach{bt ->
-            var found: Boolean = false
-            for (item in bt.steps.items) {
-                if (item.name == "Tasks after running nightly tests: push artifacts(debug logs) to GCS") {
-                    found = true
-                    break
-                }
-            }
-            // service sweeper and composite builds do not contain push artifacts to GCS step
             if (!bt.name.startsWith(ServiceSweeperName) && bt.name != AllNightlyTestsName) {
-                assertTrue("Build configuration `${bt.name}` contains a build step that pushes artifacts to GCS", found)
+                assertTrue(bt.name, bt.artifactRules == ArtifactRules)
+                assertTrue(bt.name, bt.steps.items.any { it.name.contains("archive artifacts") })
             }
         }
     }

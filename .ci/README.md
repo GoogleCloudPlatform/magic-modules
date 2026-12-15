@@ -1,6 +1,39 @@
 magic-modules CI
 ===
 
+## PR automation and rollout
+
+Treat both fork and same-repository branches as untrusted. PR jobs must not
+receive repository write credentials. Reviewer requests and label updates run
+separately on the default branch. A successful PR run is not authorization:
+check the originating workflow, repository, head revision and live PR state
+before writing. Never execute artifact contents or restore PR caches in a
+reporter. For contributor changes, offer a patch instead of a fork-push PAT:
+the upstream `GITHUB_TOKEN` is scoped to the upstream repository.
+
+Require the `workflow-lint` check for PRs and merge queues. It runs yamllint,
+actionlint with ShellCheck, standalone ShellCheck and offline zizmor (medium
+and higher), and rejects mutable remote action references. Review changes to
+the workflow and its hash lock together. To update a linter, verify release
+hashes and regenerate the Python lock with `uv pip compile --generate-hashes
+--only-binary :all: --python-version 3.12` using the chosen versions of
+yamllint, shellcheck-py and zizmor. Run `node --test .ci/scripts/pr-report.test.cjs`
+to test reporting without GitHub access.
+
+Before enforcement, repository administrators should:
+
+1. Restrict branch creation, updates and deletion on **all branches** with
+   organization-managed rulesets. Limit bypass to provider maintainers and
+   required automation. Keep default-branch review requirements independent.
+   Check release and sync branch operations before activation.
+2. Verify that TeamCity parent projects and agent pools do not inject GitHub
+   or CI control credentials into test processes. Isolate cloud tests from
+   reporters and approve the exact revision before granting test-only access.
+3. Verify a fork and a same-repository PR on the default-branch deployment.
+   Confirm a superseded run cannot change labels or reviewers. Configure the
+   downstream repositories separately; generation copies the shared TeamCity
+   DSL to GA, not these GitHub workflows.
+
 ## Playbook: Resolving downstream build failures
 
 There are four downstreams, each of which has a corresponding "sync branch" in `magic-modules` which tracks the _most recently generated commit_ from magic-modules to that downstream.

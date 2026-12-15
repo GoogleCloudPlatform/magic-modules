@@ -49,13 +49,13 @@ jobs:
             ${{ runner.os }}-maven-
 
       - name: Download TeamCity Tools
-        run : |
+        run: |
           cd mmv1/third_party/terraform/.teamcity
           make tools
 
       # Running the tests twice ensures that the tests are discovered and run
       - name: Run TeamCity Tests
-        run : |
+        run: |
           cd mmv1/third_party/terraform/.teamcity
           make test
           make test
