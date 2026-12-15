@@ -1,0 +1,4 @@
+resource "google_network_connectivity_service_connection_token" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "resource_name"}}"
+  location = "us-central1"
+}
