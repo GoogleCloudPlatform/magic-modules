@@ -822,7 +822,7 @@ Google Cloud KMS. Only one of kms_key_self_link, rsa_encrypted_key and raw_key m
 							Type:         schema.TypeString,
 							Optional:     true,
 							ForceNew:     true,
-							AtLeastOneOf: schedulingKeys,
+							AtLeastOneOf: schedulingInstTemplateKeys,
 							Description: `Specifies the timestamp, when the instance will be terminated,
 in RFC3339 text format. If specified, the instance termination action
 will be performed at the termination time.`,
@@ -975,6 +975,13 @@ be from 0 to 999,999,999 inclusive.`,
 							Optional:    true,
 							Default:     false,
 							Description: `Default is false and there will be 120 seconds between GCE ACPI G2 Soft Off and ACPI G3 Mechanical Off for Standard VMs and 30 seconds for Spot VMs.`,
+						},
+						"location_hint": {
+							Type:         schema.TypeString,
+							Optional:     true,
+							ForceNew:     true,
+							AtLeastOneOf: schedulingInstTemplateKeys,
+							Description:  `An opaque location hint used to place the instance close to other resources.`,
 						},
 						"preemption_notice_duration": {
 							Type:        schema.TypeList,
@@ -1309,6 +1316,13 @@ be from 0 to 999,999,999 inclusive.`,
 				ValidateFunc: validation.StringInSlice([]string{"NONE", "STOP", ""}, false),
 				Description:  `Action to be taken when a customer's encryption key is revoked. Supports "STOP" and "NONE", with "NONE" being the default.`,
 			},
+			"private_ipv6_google_access": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				ForceNew:     true,
+				ValidateFunc: validation.StringInSlice([]string{"INHERIT_FROM_SUBNETWORK", "ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE", "ENABLE_BIDIRECTIONAL_ACCESS_TO_GOOGLE", ""}, false),
+				Description:  `The private IPv6 google access type for VMs. If not specified, use INHERIT_FROM_SUBNETWORK as default. Possible values are "INHERIT_FROM_SUBNETWORK", "ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE", and "ENABLE_BIDIRECTIONAL_ACCESS_TO_GOOGLE".`,
+			},
 
 			"workload_identity_config": {
 				Type:        schema.TypeList,
@@ -1434,6 +1448,9 @@ func resourceComputeRegionInstanceTemplateCreate(d *schema.ResourceData, meta in
 	}
 	if v := d.Get("key_revocation_action_type").(string); v != "" {
 		instanceProperties["keyRevocationActionType"] = v
+	}
+	if v := d.Get("private_ipv6_google_access").(string); v != "" {
+		instanceProperties["privateIpv6GoogleAccess"] = v
 	}
 	instanceProperties["metadata"] = metadata
 	if networkPerformanceConfig != nil {
@@ -1734,6 +1751,10 @@ func resourceComputeRegionInstanceTemplateRead(d *schema.ResourceData, meta inte
 	if err = d.Set("key_revocation_action_type", krat); err != nil {
 		return fmt.Errorf("Error setting key_revocation_action_type: %s", err)
 	}
+	piga, _ := properties["privateIpv6GoogleAccess"].(string)
+	if err = d.Set("private_ipv6_google_access", piga); err != nil {
+		return fmt.Errorf("Error setting private_ipv6_google_access: %s", err)
+	}
 	if err = d.Set("project", project); err != nil {
 		return fmt.Errorf("Error setting project: %s", err)
 	}
@@ -1760,7 +1781,12 @@ func resourceComputeRegionInstanceTemplateRead(d *schema.ResourceData, meta inte
 		}
 	}
 	if properties["scheduling"] != nil {
-		scheduling := FlattenSchedulingHTTP(properties["scheduling"].(map[string]interface{}))
+		schedulingMap := properties["scheduling"].(map[string]interface{})
+		scheduling := FlattenSchedulingHTTP(schedulingMap)
+		if len(scheduling) > 0 {
+			lh, _ := schedulingMap["locationHint"].(string)
+			scheduling[0]["location_hint"] = lh
+		}
 		if nanos, ok := d.GetOk("scheduling.0.graceful_shutdown.0.max_duration.0.nanos"); ok {
 			if len(scheduling) > 0 && scheduling[0]["graceful_shutdown"] != nil {
 				if gs, ok := scheduling[0]["graceful_shutdown"].([]map[string]interface{}); ok && len(gs) > 0 && gs[0] != nil {

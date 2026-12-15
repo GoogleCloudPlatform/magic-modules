@@ -2128,6 +2128,62 @@ func TestAccComputeInstanceTemplate_keyRevocationActionType(t *testing.T) {
 	})
 }
 
+func TestAccComputeInstanceTemplate_privateIpv6GoogleAccessAndLocationHint(t *testing.T) {
+	t.Parallel()
+
+	templateName := fmt.Sprintf("tf-test-it-%s", acctest.RandString(t, 10))
+	step1 := map[string]interface{}{
+		"template_name":              templateName,
+		"private_ipv6_google_access": `"ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE"`,
+		"location_hint":              `"test-location-hint"`,
+		"automatic_restart":          "null",
+	}
+	step2 := map[string]interface{}{
+		"template_name":              templateName,
+		"private_ipv6_google_access": `"INHERIT_FROM_SUBNETWORK"`,
+		"location_hint":              `"test-location-hint-2"`,
+		"automatic_restart":          "null",
+	}
+	step3 := map[string]interface{}{
+		"template_name":              templateName,
+		"private_ipv6_google_access": "null",
+		"location_hint":              "null",
+		"automatic_restart":          "true",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstanceTemplate_privateIpv6GoogleAccessAndLocationHint(step1),
+			},
+			{
+				ResourceName:      "google_compute_instance_template.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccComputeInstanceTemplate_privateIpv6GoogleAccessAndLocationHint(step2),
+			},
+			{
+				ResourceName:      "google_compute_instance_template.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccComputeInstanceTemplate_privateIpv6GoogleAccessAndLocationHint(step3),
+			},
+			{
+				ResourceName:      "google_compute_instance_template.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 func TestAccComputeInstanceTemplate_gracefulShutdown(t *testing.T) {
 	t.Parallel()
 
@@ -6100,6 +6156,36 @@ resource "google_compute_instance_template" "foobar" {
   }
 
   key_revocation_action_type = %{key_revocation_action_type}
+}
+`, context)
+}
+
+func testAccComputeInstanceTemplate_privateIpv6GoogleAccessAndLocationHint(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_instance_template" "foobar" {
+  name                       = "%{template_name}"
+  machine_type               = "e2-medium"
+  private_ipv6_google_access = %{private_ipv6_google_access}
+
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+    auto_delete  = true
+    boot         = true
+  }
+
+  network_interface {
+    network = "default"
+  }
+
+  scheduling {
+    location_hint     = %{location_hint}
+    automatic_restart = %{automatic_restart}
+  }
 }
 `, context)
 }

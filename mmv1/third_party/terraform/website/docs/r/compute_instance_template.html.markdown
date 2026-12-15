@@ -430,6 +430,8 @@ The following arguments are supported:
 
 * `key_revocation_action_type` - (optional) Action to be taken when a customer's encryption key is revoked. Supports `STOP` and `NONE`, with `NONE` being the default.
 
+* `private_ipv6_google_access` - (Optional) The private IPv6 google access type for VMs. If not specified, uses `INHERIT_FROM_SUBNETWORK` as default. Possible values are `INHERIT_FROM_SUBNETWORK`, `ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE`, and `ENABLE_BIDIRECTIONAL_ACCESS_TO_GOOGLE`.
+
 * `workload_identity_config` - (Optional) Workload Identity Config. More details about
     this configuration option are [detailed below](#nested_workload_identity_config).
 
@@ -710,6 +712,8 @@ specified, then this instance will have no external IPv6 Internet access. Struct
 * `on_instance_stop_action` - (Optional) Specifies the action to be performed when the instance is terminated using `max_run_duration` and `STOP` `instance_termination_action`. Only support `true` `discard_local_ssd` at this point. Structure is [documented below](#nested_on_instance_stop_action).
 
 * `host_error_timeout_seconds` - (Optional) Specifies the time in seconds for host error detection, the value must be within the range of [90, 330] with the increment of 30, if unset, the default behavior of host error recovery will be used.
+
+* `location_hint` - (Optional) An opaque location hint used to place the instance close to other resources.
 
 * `maintenance_interval` - (Optional) [Beta](../guides/provider_versions.html.markdown) Specifies the frequency of planned maintenance events. The accepted values are: `PERIODIC`.
 
