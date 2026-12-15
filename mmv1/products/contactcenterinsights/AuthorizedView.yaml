@@ -19,8 +19,8 @@ description: |-
   AuthorizedView resource will have access to these Insights resources as well.
 references:
   guides:
-    Official Documentation: https://cloud.google.com/contact-center/insights/docs
-  api: https://cloud.google.com/contact-center/insights/docs/reference/rest/v1/projects.locations.authorizedViewSets.authorizedViews
+    Official Documentation: https://docs.cloud.google.com/contact-center/insights/docs
+  api: https://docs.cloud.google.com/contact-center/insights/docs/reference/rest/v1/projects.locations.authorizedViewSets.authorizedViews
 base_url: projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set}}/authorizedViews
 self_link: projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set}}/authorizedViews/{{authorized_view_id}}
 create_url: projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set}}/authorizedViews?authorizedViewId={{authorized_view_id}}
