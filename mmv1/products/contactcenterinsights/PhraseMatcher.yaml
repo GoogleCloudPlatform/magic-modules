@@ -69,9 +69,7 @@ properties:
     output: true
   - name: versionTag
     type: String
-    description: |-
-      The customized version tag to use for the phrase matcher. If not specified,
-      it will default to `revision_id`.
+    description: The customized version tag to use for the phrase matcher.
   - name: revisionCreateTime
     type: String
     description: |-
