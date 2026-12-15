@@ -12,6 +12,10 @@ import ServiceSweeperName
 import builds.UseTeamCityGoTest
 import builds.validateTestInputs
 import builds.checkSelection
+import builds.runVcrTestRecordingSetup
+import builds.runVcrTestRecordingSaveCassettes
+import jetbrains.buildServer.configs.kotlin.BuildType
+import jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep
 import org.junit.Assert.assertEquals
 import jetbrains.buildServer.configs.kotlin.BuildTypeSettings
 import org.junit.Assert.assertTrue
@@ -80,6 +84,74 @@ class BuildConfigurationFeatureTests {
         assertEquals(0, status("./google-beta/services/compute", "RECORDING"))
         assertTrue(status("./google-beta/services/unknown_service", "RECORDING") != 0)
         assertTrue(status("./google-beta/services/...", "unknown") != 0)
+    }
+
+    @Test
+    fun vcrTransfersOnlyAllowMissingBranchFixtures() {
+        val steps = BuildType {
+            steps {
+                runVcrTestRecordingSetup()
+                runVcrTestRecordingSaveCassettes()
+            }
+        }.steps.items.filterIsInstance<ScriptBuildStep>()
+        val mocks = """
+            gcloud() { return 0; }
+            gsutil() {
+                case "${'$'}scenario:${'$'}1:${'$'}3" in
+                    missing:ls:*) echo "CommandException: One or more URLs matched no objects." >&2; return 1 ;;
+                    denied:ls:*) echo "Access denied" >&2; return 1 ;;
+                    base:-m:gs://bucket/beta/fixtures/*|branch:-m:gs://bucket/beta/topic/fixtures/*|upload:-m:*) return 1 ;;
+                esac
+                return 0
+            }
+        """.trimIndent()
+        fun run(scenario: String, recording: Boolean = false): Int {
+            val dir = kotlin.io.path.createTempDirectory("vcr-test").toFile()
+            try {
+                val path = dir.resolve("fixtures")
+                if (recording) {
+                    path.mkdir()
+                    path.resolve("sample").createNewFile()
+                }
+                val step = if (recording) steps.last() else steps.first()
+                val process = ProcessBuilder("bash", "-c", "$mocks\n${step.scriptContent}").directory(dir)
+                process.environment().putAll(mapOf("scenario" to scenario, "VCR_PATH" to path.absolutePath,
+                    "VCR_MODE" to if (recording) "RECORDING" else "REPLAYING", "TC_BRANCH" to "topic",
+                    "VCR_BUCKET_NAME" to "bucket", "GOOGLE_CREDENTIALS" to "{}"))
+                val result = process.start().waitFor()
+                assertTrue(!dir.resolve("google-account.json").exists())
+                return result
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+        assertEquals(0, run("success"))
+        assertEquals(0, run("missing"))
+        assertEquals(0, run("success", recording = true))
+        for (scenario in listOf("denied", "base", "branch")) assertTrue(scenario, run(scenario) != 0)
+        assertTrue(run("upload", recording = true) != 0)
+    }
+
+    @Test
+    fun missingBinaryOnlySkipsConfirmedEmptyPackages() {
+        val root = googleCloudRootProject(testContextParameters())
+        val build = getNestedProjectFromRoot(root, betaProjectName, weeklyDiffTestsProjectName).buildTypes.first()
+        val script = build.steps.items.filterIsInstance<ScriptBuildStep>()
+            .single { it.scriptContent.orEmpty().contains("./test-binary -test.list") }.scriptContent!!
+        val dir = kotlin.io.path.createTempDirectory("package-test").toFile()
+        try {
+            fun run(goList: String, selector: String = "TestAcc"): Int {
+                val process = ProcessBuilder("bash", "-c", "go() { $goList; }\n$script").directory(dir)
+                process.environment().putAll(mapOf("TEST_PREFIX" to selector, "PARALLELISM" to "1", "TIMEOUT" to "1"))
+                return process.start().waitFor()
+            }
+            assertEquals(0, run("echo no"))
+            assertTrue(run("echo yes") != 0)
+            assertTrue(run("return 1") != 0)
+            assertTrue(run("echo no", "TestAccFoo") != 0)
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test

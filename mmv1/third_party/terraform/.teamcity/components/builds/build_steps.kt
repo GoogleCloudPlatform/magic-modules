@@ -224,9 +224,14 @@ private fun BuildSteps.runPackageTests(testStepName: String, runnerName: String,
             scriptContent = """
                 #!/bin/bash
                 ${validateTestInputs.prependIndent("                ").trimStart()}
-                if [[ ! -f ./test-binary && "${'$'}TEST_PREFIX" == TestAcc ]]; then
-                    echo "No test files in this package"
-                    exit 0
+                if [[ ! -f ./test-binary ]]; then
+                    has_tests=$(go list -f '{{if or .TestGoFiles .XTestGoFiles}}yes{{else}}no{{end}}' .)
+                    if [[ "${'$'}TEST_PREFIX" == TestAcc && "${'$'}has_tests" == no ]]; then
+                        echo "No test files in this package"
+                        exit 0
+                    fi
+                    echo "Missing test-binary for ${'$'}TEST_PREFIX" >&2
+                    exit 1
                 fi
                 listing=$(./test-binary -test.list="${'$'}pattern")
                 ${checkSelection.prependIndent("                ").trimStart()}

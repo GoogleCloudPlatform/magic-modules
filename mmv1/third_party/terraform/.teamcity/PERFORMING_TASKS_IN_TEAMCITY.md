@@ -103,15 +103,11 @@ Builds in these projects will test the code present in the Modular Magician's fo
 See the section above about how to customise and run a Custom Build.
 
 
-### Required controls before enabling untrusted manual runs
-
-TeamCity administrators must require approval from the maintainer group before checkout or test discovery for untrusted requests, regardless of whether they come from the UI, CLI, GitHub or API. Bind approval to the revision, effective parameters and reviewed settings. Require approval again after any change, including on reruns. If this cannot be enforced, keep those requests disabled.
-
-Use protected settings and require independent review of runner and DSL changes. Restrict arbitrary environment overrides and settings selection. The diff runner is compiled from the checkout, so it cannot enforce review of itself. Validate these controls with a non-privileged staging build before enabling cloud access.
-
-Grant separate least-privilege identities for testing, recording, sweeping and uploading logs. Removing the upload variable from test processes is not isolation: package builds still receive the upload identity. Enforce separation in TeamCity and cloud IAM.
+Custom builds use the TeamCity settings that maintainers have reviewed and merged into `main`. Selecting a PR revision changes the code under test, not the build settings.
 
 ### Triggering VCR tests to record new cassettes
+
+Replay requires the base cassettes and uses branch cassettes when available. If the branch has no cassettes, replay uses the base set alone. Failed lookups, downloads or recording uploads fail the build.
 
 Sometimes VCR cassettes need to be re-recorded by manual intervention, for example if a VCR test is failing across all PRs due to a bad cassette that isn't being replaced. Our VCR tests on PRs only use the Beta provider, so the only place to record VCR cassettes in TeamCity is:
 
