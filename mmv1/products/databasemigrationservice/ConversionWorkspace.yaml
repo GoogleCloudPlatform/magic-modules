@@ -13,8 +13,6 @@
 
 ---
 name: ConversionWorkspace
-api_variant_patterns:
-  - projects/{project}/locations/{location}/conversionWorkspaces/{conversion_workspace}
 description: |
   A conversion workspace is a resource that holds the source and destination database metadata,
   mapping rules, and conversion state for heterogeneous database migrations in Database Migration Service.
@@ -32,17 +30,9 @@ import_format:
   - projects/{{project}}/locations/{{location}}/conversionWorkspaces/{{conversion_workspace_id}}
   - '{{project}}/{{location}}/{{conversion_workspace_id}}'
   - '{{location}}/{{conversion_workspace_id}}'
-timeouts:
-  insert_minutes: 20
-  update_minutes: 20
-  delete_minutes: 20
 async:
   type: OpAsync
   operation:
-    timeouts:
-      insert_minutes: 20
-      update_minutes: 20
-      delete_minutes: 20
     base_url: '{{op_id}}'
   actions:
     - create
