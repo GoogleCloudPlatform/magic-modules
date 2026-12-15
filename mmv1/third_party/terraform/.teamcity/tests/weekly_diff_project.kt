@@ -7,12 +7,46 @@
 
 package tests
 
+import jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep
 import jetbrains.buildServer.configs.kotlin.triggers.ScheduleTrigger
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import projects.googleCloudRootProject
 
 class WeeklyDiffTestProjectsTests {
+    @Test
+    fun validateTestInputsRegardlessOfReleaseMode() {
+        for (mode in listOf(null, "", "true")) {
+            for (parallelism in listOf("1", "0")) {
+                val process = ProcessBuilder("bash", "-c", builds.validateTestInputs)
+                val env = process.environment()
+                env.putAll(mapOf("TEST_PREFIX" to "TestAccFoo", "PARALLELISM" to parallelism, "TIMEOUT" to "12"))
+                if (mode == null) env.remove("RELEASE_DIFF") else env["RELEASE_DIFF"] = mode
+                assertEquals("mode=$mode, parallelism=$parallelism", parallelism == "1", process.start().waitFor() == 0)
+            }
+        }
+    }
+
+    @Test
+    fun diffPackagesPassSelectionsToTheRunnerWithoutShellSubstitution() {
+        val root = googleCloudRootProject(testContextParameters())
+        val project = getNestedProjectFromRoot(root, betaProjectName, weeklyDiffTestsProjectName)
+        val packages = project.buildTypes.filter { it.params.findRawParam("env.RELEASE_DIFF")?.value == "true" }
+        assertTrue(packages.isNotEmpty())
+        for (build in packages) {
+            val script = build.steps.items.filterIsInstance<ScriptBuildStep>()
+                .single { it.scriptContent?.contains("go build -o teamcity-diff-test") == true }
+            val content = script.scriptContent!!
+            assertTrue(content.contains("-test ./test-binary -parallelism"))
+            assertTrue(content.contains("<<< \"${'$'}listing\""))
+            for (name in listOf("TEST_PREFIX", "TIMEOUT", "PARALLELISM")) {
+                assertEquals(build.name, "%$name%", build.params.findRawParam("env.$name")?.value)
+                assertTrue(build.name, script.scriptContent?.contains("%$name%") == false)
+            }
+        }
+    }
+
     @Test
     fun allBuildsShouldHaveTrigger() {
         val root = googleCloudRootProject(testContextParameters())

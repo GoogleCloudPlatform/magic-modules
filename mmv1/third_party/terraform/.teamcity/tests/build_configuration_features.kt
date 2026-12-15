@@ -10,6 +10,9 @@ package tests
 import AllNightlyTestsName
 import ServiceSweeperName
 import builds.UseTeamCityGoTest
+import builds.validateTestInputs
+import builds.checkSelection
+import org.junit.Assert.assertEquals
 import jetbrains.buildServer.configs.kotlin.BuildTypeSettings
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -17,6 +20,23 @@ import org.junit.Test
 import projects.googleCloudRootProject
 
 class BuildConfigurationFeatureTests {
+    @Test
+    fun validateSelectionsBeforeDispatch() {
+        fun status(selector: String, parallel: String = "20", hours: String = "12"): Int {
+            val process = ProcessBuilder("bash", "-c", "$validateTestInputs\n$checkSelection")
+            process.environment().putAll(mapOf("TEST_PREFIX" to selector, "PARALLELISM" to parallel,
+                "TIMEOUT" to hours, "RELEASE_DIFF" to "", "listing" to "TestAccFoo\nTestAccBar"))
+            return process.start().waitFor()
+        }
+        assertEquals(0, status("TestAcc"))
+        assertEquals(0, status("TestAccFoo"))
+        for (input in listOf("", "TestAccFo", "TestAccFoo,TestAccMissing", "TestAccFoo,TestAccFoo", "TestAccFoo|TestAccBar")) {
+            assertTrue(input, status(input) != 0)
+        }
+        assertTrue(status("TestAcc", "0") != 0)
+        assertTrue(status("TestAcc", hours = "1h") != 0)
+    }
+
     @Test
     fun buildShouldFailOnError() {
         val root = googleCloudRootProject(testContextParameters())

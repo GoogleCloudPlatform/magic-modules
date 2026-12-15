@@ -214,6 +214,9 @@ fun ParametrizedWithType.acceptanceTestBuildParams(parallelism: Int, prefix: Str
     text("PARALLELISM", parallelism.toString(), regex = positiveNumberPattern, validationMessage = "Enter a positive integer")
     text("TEST_PREFIX", prefix, regex = testSelectorPattern, validationMessage = "Enter TestAcc or a TestAcc name")
     text("TIMEOUT", timeout, regex = positiveNumberPattern, validationMessage = "Enter a positive whole number of hours")
+    for (name in listOf("TEST_PREFIX", "PARALLELISM", "TIMEOUT")) {
+        hiddenVariable("env.$name", "%$name%", "Input to the test runner")
+    }
     hiddenVariable("env.TC_REVISION", "%system.build.vcs.number%", "Checked out revision")
     hiddenVariable("env.TC_BRANCH", "%teamcity.build.branch%", "Build branch")
     hiddenVariable("env.TC_TRIGGER_USER", "%teamcity.build.triggeredBy.username%", "Trigger user")
