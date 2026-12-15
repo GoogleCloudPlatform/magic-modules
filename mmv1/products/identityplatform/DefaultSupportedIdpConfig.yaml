@@ -89,3 +89,35 @@ properties:
     type: Boolean
     description: |
       If this IDP allows the user to sign in
+  - name: appleSignInConfig
+    type: NestedObject
+    description: |
+      Additional config for Apple-based projects.
+    properties:
+      - name: bundleIds
+        type: Array
+        description: |
+          A list of Bundle IDs usable by this project.
+        item_type:
+          type: String
+      - name: codeFlowConfig
+        type: NestedObject
+        description: |
+          Additional config for Apple for code flow.
+        properties:
+          - name: keyId
+            type: String
+            description: |
+              Key ID for the private key.
+            required: true
+          - name: privateKey
+            type: String
+            description: |
+              Private key used for signing the client secret JWT.
+            required: true
+            sensitive: true
+          - name: teamId
+            type: String
+            description: |
+              Apple Developer Team ID.
+            required: true
