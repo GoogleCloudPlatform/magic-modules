@@ -33,8 +33,6 @@ sweeper:
   identifier_field: displayName
   url_substitutions:
     - region: us-east4
-custom_code:
-  update_encoder: templates/terraform/update_encoder/integrations_template.go.tmpl
 samples:
   - name: integrations_template_basic
     primary_resource_id: example
