@@ -83,6 +83,7 @@ To do this you should:
       * Sweepers use their configured selection and region (`us-central1`). Service sweepers retain the empty selection and skip project and folder cleanup. Global builds select only `GoogleProject` or `GoogleFolder`.
       * `TEST_PREFIX` - for non-sweeper builds, use `TestAcc` or exact acceptance test names separated by commas, without spaces. Missing or duplicate names fail the selection.
       * `TIMEOUT` - enter a positive whole number of hours.
+      * Select `OFF`, `ERROR`, `WARN`, `INFO`, `DEBUG` or `TRACE` for Terraform logging. Only package builds need the debug upload identity.
       * `PARALLELISM` - controls the number of tests run in parallel. Service-package builds default to 20, with lower per-service limits defined in `components/inputs/per_service_parallelism.kt`. Set a positive integer in a Custom Build to override the default or a package limit.
       * `env.TERRAFORM_CORE_VERSION` - enter a published release (e.g. `1.14.3` or `1.12.0-beta2`). The Linux agent verifies the archive against the release SHA256SUMS before installing Terraform.
 * When you've finished customising your build, click "Run Build" at the bottom of the modal.
@@ -101,6 +102,14 @@ Builds in these projects will test the code present in the Modular Magician's fo
 
 See the section above about how to customise and run a Custom Build.
 
+
+### Required controls before enabling untrusted manual runs
+
+TeamCity administrators must require approval from the maintainer group before checkout or test discovery for untrusted requests, regardless of whether they come from the UI, CLI, GitHub or API. Bind approval to the revision, effective parameters and reviewed settings. Require approval again after any change, including on reruns. If this cannot be enforced, keep those requests disabled.
+
+Use protected settings and require independent review of runner and DSL changes. Restrict arbitrary environment overrides and settings selection. The diff runner is compiled from the checkout, so it cannot enforce review of itself. Validate these controls with a non-privileged staging build before enabling cloud access.
+
+Grant separate least-privilege identities for testing, recording, sweeping and uploading logs. Removing the upload variable from test processes is not isolation: package builds still receive the upload identity. Enforce separation in TeamCity and cloud IAM.
 
 ### Triggering VCR tests to record new cassettes
 

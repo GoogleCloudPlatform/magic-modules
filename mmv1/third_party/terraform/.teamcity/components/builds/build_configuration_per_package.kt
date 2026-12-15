@@ -93,7 +93,8 @@ class PackageDetails(private val packageName: String, private val displayName: S
             params {
                 configureGoogleSpecificTestParameters(environmentVariables)
                 acceptanceTestBuildParams(parallelism, testPrefix, testTimeout, releaseDiffTest)
-                terraformLoggingParameters(environmentVariables, providerName)
+                terraformLoggingParameters(providerName)
+                hiddenPasswordVariable("env.GOOGLE_CREDENTIALS_GCS", environmentVariables.credentialsGCS, "Upload debug logs to GCS")
                 terraformCoreBinaryTesting()
                 terraformShouldPanicForSchemaErrors()
                 readOnlySettings()

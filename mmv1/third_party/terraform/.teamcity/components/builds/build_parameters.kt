@@ -281,18 +281,19 @@ fun ParametrizedWithType.vcrEnvironmentVariables(config: AccTestConfiguration, p
 
 // ParametrizedWithType.terraformLoggingParameters sets environment variables and build parameters that
 // affect which logs are shown and allows them to be saved
-fun ParametrizedWithType.terraformLoggingParameters(config: AccTestConfiguration, providerName: String) {
+val logLevels = listOf("OFF", "ERROR", "WARN", "INFO", "DEBUG", "TRACE")
+
+fun ParametrizedWithType.terraformLoggingParameters(providerName: String) {
     // Set logging levels to match old projects
-    text("env.TF_LOG", "DEBUG")
-    text("env.TF_LOG_CORE", "WARN")
-    text("env.TF_LOG_SDK_FRAMEWORK", "INFO")
+    select("env.TF_LOG", "DEBUG", options = logLevels)
+    select("env.TF_LOG_CORE", "WARN", options = logLevels)
+    select("env.TF_LOG_SDK_FRAMEWORK", "INFO", options = logLevels)
 
     // Set where logs are sent
     hiddenVariable("PROVIDER_NAME", providerName, "Provider for this configuration")
     hiddenVariable("env.PROVIDER_NAME", "%PROVIDER_NAME%", "Provider for artifact names")
     hiddenVariable("env.TF_LOG_PATH_MASK", "%system.teamcity.build.checkoutDir%/debug-%PROVIDER_NAME%-%env.BUILD_NUMBER%-%teamcity.build.id%-%s.txt", "Debug log destination")
 
-    hiddenPasswordVariable("env.GOOGLE_CREDENTIALS_GCS", config.credentialsGCS, "The Google credentials for copying debug logs to the GCS bucket")
 }
 
 fun ParametrizedWithType.readOnlySettings() {

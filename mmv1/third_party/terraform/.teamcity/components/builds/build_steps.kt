@@ -21,6 +21,13 @@ fun BuildSteps.configureGoEnv() {
             #!/bin/bash
             set -e
 
+            unset GOOGLE_CREDENTIALS_GCS
+            for level in "${'$'}TF_LOG" "${'$'}TF_LOG_CORE" "${'$'}TF_LOG_SDK_FRAMEWORK"; do
+                case "${'$'}level" in
+                    ${logLevels.joinToString("|")}) ;;
+                    *) echo "Unsupported Terraform logging level"; exit 1 ;;
+                esac
+            done
             GO_VERSION=$(goenv local)
             goenv install -s "${'$'}{GO_VERSION}"
             goenv rehash
@@ -106,6 +113,7 @@ fun BuildSteps.downloadTerraformBinary() {
         scriptContent = """
         #!/bin/bash
         set -euo pipefail
+        unset GOOGLE_CREDENTIALS_GCS
         version="${'$'}TERRAFORM_CORE_VERSION"
         [[ "${'$'}version" =~ ^$coreVersionPattern$ ]] || { echo "Invalid Terraform version"; exit 1; }
         [[ "${'$'}TF_ACC_TERRAFORM_PATH" == "${'$'}PWD/tools/terraform" ]] || { echo "Unexpected Terraform path"; exit 1; }
@@ -155,6 +163,7 @@ private val compileDiffRunner = """
 
 val validateTestInputs = """
     set -euo pipefail
+    unset GOOGLE_CREDENTIALS_GCS
     export LC_ALL=C
     [[ "${'$'}PARALLELISM" =~ ^$positiveNumberPattern$ ]] || { echo "Invalid PARALLELISM"; exit 1; }
     [[ "${'$'}TIMEOUT" =~ ^$positiveNumberPattern$ ]] || { echo "Invalid TIMEOUT"; exit 1; }
@@ -242,6 +251,8 @@ fun BuildSteps.saveArtifactsToGCS() {
         name = "Tasks after running nightly tests: push artifacts(debug logs) to GCS"
         scriptContent = """
             #!/bin/bash
+            set -eu
+            unset GOOGLE_CREDENTIALS
             echo "Post-test step - storage artifacts(debug logs) to GCS"
 
             if ! compgen -G "./debug*" > /dev/null; then
@@ -250,9 +261,13 @@ fun BuildSteps.saveArtifactsToGCS() {
             fi
 
             # Authenticate gcloud CLI
-            echo "${'$'}{GOOGLE_CREDENTIALS_GCS}" > google-account.json
-            chmod 600 google-account.json
-            gcloud auth activate-service-account --key-file=google-account.json
+            umask 077
+            export CLOUDSDK_CONFIG
+            CLOUDSDK_CONFIG=$(mktemp -d)
+            trap 'rm -rf -- "${'$'}CLOUDSDK_CONFIG"' EXIT
+            echo "${'$'}{GOOGLE_CREDENTIALS_GCS}" > "${'$'}CLOUDSDK_CONFIG/account.json"
+            unset GOOGLE_CREDENTIALS_GCS
+            gcloud auth activate-service-account --key-file="${'$'}CLOUDSDK_CONFIG/account.json"
 
             # Get current date for nightly tests
             CURRENT_DATE=$(date +"%%Y-%%m-%%d") 
@@ -272,11 +287,6 @@ fun BuildSteps.saveArtifactsToGCS() {
             echo "Uploading artifacts to GCS folder: ${'$'}{FOLDER}"
             # Copy logs to GCS
             gsutil -m cp ./debug* "gs://teamcity-logs/${'$'}FOLDER/${'$'}BUILD_NUMBER/"
-
-            # Cleanup
-            rm google-account.json
-            gcloud auth application-default revoke
-            gcloud auth revoke --all
 
             echo "BUILD_NUMBER: ${'$'}{BUILD_NUMBER}"
 
