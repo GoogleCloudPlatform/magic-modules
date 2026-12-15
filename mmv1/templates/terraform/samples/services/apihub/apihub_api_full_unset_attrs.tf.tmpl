@@ -1,0 +1,22 @@
+resource "google_apihub_attribute" "json_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "json_attr_id"}}"
+  display_name = "API JSON Attribute"
+  scope        = "API"
+  data_type    = "JSON"
+}
+
+resource "google_apihub_api" "{{$.PrimaryResourceId}}" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  api_id       = "{{index $.ResourceIdVars "api_id"}}"
+  display_name = "Example API Updated"
+
+  attributes {
+    attribute = google_apihub_attribute.json_attr.name
+    json_values {
+      values = [jsonencode({ tier = "platinum" })]
+    }
+  }
+}
