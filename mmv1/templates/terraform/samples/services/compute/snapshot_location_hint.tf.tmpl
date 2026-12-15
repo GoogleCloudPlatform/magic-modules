@@ -1,0 +1,19 @@
+resource "google_compute_snapshot" "{{$.PrimaryResourceId}}" {
+  name          = "{{index $.ResourceIdVars "snapshot_name"}}"
+  source_disk   = google_compute_disk.persistent.id
+  zone          = "us-central1-a"
+  location_hint = "project/${google_compute_disk.persistent.project}/zone/us-central1-a/instance/test"
+}
+
+data "google_compute_image" "debian" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_disk" "persistent" {
+  name  = "{{index $.ResourceIdVars "disk_name"}}"
+  image = data.google_compute_image.debian.self_link
+  size  = 10
+  type  = "pd-ssd"
+  zone  = "us-central1-a"
+}
