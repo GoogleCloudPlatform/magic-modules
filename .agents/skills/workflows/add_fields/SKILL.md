@@ -46,12 +46,15 @@ Field tests should exist according to the following rules:
 - Every mutable field must have its value altered in an update step.
 - It's preferable for optional fields to be missing in at least one step to ensure that they're truly optional.
 
-Because you're adding fields to an existing resource, try to modify existing tests if possible rather than adding new tests. For MMv1 resources, prefer MMv1 `samples` over handwritten `*_test.go` tests unless `samples` cannot express what you need.
+Because you're adding fields to an existing resource, extend existing `samples` (using multi-step `vars:` with `null` for scalar unsets, or per-step `.tf.tmpl` files for nested blocks) or an existing handwritten update test rather than adding new tests.
+
+- For MMv1 resources, do not add a handwritten `*_test.go` when multi-step `samples` cover it. Reserve handwritten `*_test.go` strictly for tests requiring custom Go `Check` functions or dynamic logic that `samples` cannot express.
+- When extending or authoring a handwritten update test, consider collapsing step functions into a single `context`/`Nprintf` template helper, using `nil` in `context` and `plancheck.ResourceActionUpdate` between `Config` steps (unless testing other actions explicitly). This modernizes the test and avoids new full HCL functions per step.
 
 **Test Locations**:
 
-- MMv1 samples (preferred): `mmv1/templates/terraform/samples/services/<PRODUCT>/`
-- Handwritten resources (or MMv1 fallback): `mmv1/third_party/terraform/services/<PRODUCT>/resource_<product>_<resource>_test.go`
+- MMv1 samples (default for MMv1 resources): `mmv1/templates/terraform/samples/services/<PRODUCT>/`
+- Handwritten resources (or MMv1 custom-check fallback): `mmv1/third_party/terraform/services/<PRODUCT>/resource_<product>_<resource>_test.go`
 
 ### 4. Run Pre-Gen Checks
 
