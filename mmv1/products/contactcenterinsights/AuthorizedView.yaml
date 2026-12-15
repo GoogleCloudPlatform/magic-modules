@@ -35,6 +35,8 @@ custom_code:
 samples:
   - name: contact_center_insights_authorized_view_basic
     primary_resource_id: default
+    resource_id_vars:
+      authorized_view_set_id: example-authorized-view-set
     steps:
       - name: contact_center_insights_authorized_view_basic
         vars:
