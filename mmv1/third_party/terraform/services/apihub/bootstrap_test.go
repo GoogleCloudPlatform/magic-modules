@@ -22,9 +22,8 @@ const (
 )
 
 var (
-	bootstrapApihubMu            sync.Mutex
-	bootstrapApihubCache         = make(map[string]string)
-	bootstrapApihubSysAttrsReady = make(map[string]bool)
+	bootstrapApihubMu    sync.Mutex
+	bootstrapApihubCache = make(map[string]string)
 )
 
 func bootstrapApihubProjectID() string {
@@ -65,46 +64,17 @@ func BootstrapApihubInstanceProject(t *testing.T) string {
 	}
 
 	ensureApihubInstance(t, config, p.ProjectId)
-
-	bootstrapApihubCache[bootstrapApihubProjectPrefix] = p.ProjectId
-	return p.ProjectId
-}
-
-// BootstrapApihubApiProject returns a project with an ACTIVE API Hub instance
-// and ensures that single-default-value system ENUM attributes used by API
-// update tests (`system-team`, `system-business-unit`) have at least two
-// allowed values available.
-func BootstrapApihubApiProject(t *testing.T) string {
-	t.Helper()
-
-	project := BootstrapApihubInstanceProject(t)
-	if os.Getenv("VCR_MODE") == "REPLAYING" || project == "" {
-		return project
-	}
-
-	config := transport_tpg.BootstrapConfig(t)
-	if config == nil {
-		return project
-	}
-
-	bootstrapApihubMu.Lock()
-	defer bootstrapApihubMu.Unlock()
-
-	if bootstrapApihubSysAttrsReady[project] {
-		return project
-	}
-
-	ensureApihubSystemAttributeAllowedValues(t, config, project, "system-team", []map[string]interface{}{
+	ensureApihubSystemAttributeAllowedValues(t, config, p.ProjectId, "system-team", []map[string]interface{}{
 		{"id": "example-team", "displayName": "Example Team", "description": "Example team allowed value"},
 		{"id": "example-team-2", "displayName": "Example Team 2", "description": "Second team allowed value for Terraform tests"},
 	})
-	ensureApihubSystemAttributeAllowedValues(t, config, project, "system-business-unit", []map[string]interface{}{
+	ensureApihubSystemAttributeAllowedValues(t, config, p.ProjectId, "system-business-unit", []map[string]interface{}{
 		{"id": "example-business-unit", "displayName": "Example Business Unit", "description": "Example business unit allowed value"},
 		{"id": "example-business-unit-2", "displayName": "Example Business Unit 2", "description": "Second business unit allowed value for Terraform tests"},
 	})
 
-	bootstrapApihubSysAttrsReady[project] = true
-	return project
+	bootstrapApihubCache[bootstrapApihubProjectPrefix] = p.ProjectId
+	return p.ProjectId
 }
 
 func ensureApihubSystemAttributeAllowedValues(t *testing.T, config *transport_tpg.Config, project, attributeID string, requiredValues []map[string]interface{}) {

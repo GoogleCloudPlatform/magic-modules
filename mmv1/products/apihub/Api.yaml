@@ -60,7 +60,7 @@ samples:
     vars:
       project: null
     test_vars_overrides:
-      project: BootstrapApihubApiProject(t)
+      project: BootstrapApihubInstanceProject(t)
     steps:
       - name: apihub_api_full
       - name: apihub_api_full_update
