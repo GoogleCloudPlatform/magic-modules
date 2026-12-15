@@ -262,6 +262,15 @@ An update test ensures that updatable fields can be changed without recreating t
 {{< /tab >}}
 {{% /tabs %}}
 
+## Enable new APIs in CI {#enable-apis}
+
+Acceptance tests that run against the default CI project require the target GCP API to be enabled there. If your tests need a service not yet listed in [`.ci/infra/terraform/main.tf`](https://github.com/GoogleCloudPlatform/magic-modules/blob/main/.ci/infra/terraform/main.tf):
+
+- **Enable the API on the appropriate live CI projects first** (if you have access) so other PRs are not blocked waiting on the `.ci` PR. `.ci/infra/terraform/` has no automation, so editing `main.tf` only records the service for environment rebuilds and does not enable it live. If you do not have access to the shared CI projects, ask a reviewer or maintainer to enable the service.
+- **Open a separate `.ci` PR** adding the service to `.ci/infra/terraform/main.tf`—do not bundle `.ci/` edits into your feature PR.
+
+See [`.ci/infra/terraform/README.md`](https://github.com/GoogleCloudPlatform/magic-modules/blob/main/.ci/infra/terraform/README.md#enabling-a-new-gcp-service) for the CI projects and exact steps.
+
 ## Bootstrap API resources {#bootstrapping}
 
 Most acceptance tests run in a the default org and default test project, which means that they can conflict for quota, resource namespaces, and control over shared resources. You can work around these limitations with "bootstrapped" resources.
