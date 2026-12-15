@@ -456,12 +456,6 @@ When set to "FORCE", deleting the resource is allowed, and graceful shutdown is 
 													DiffSuppressFunc: compareSelfLinkOrResourceNameNonEmpty,
 													Description:      `The storage pool in which the new disk is created. You can provide this as a partial or full URL to the resource.`,
 												},
-
-												"kind": {
-													Type:        schema.TypeString,
-													Computed:    true,
-													Description: `Type of the resource. Always compute#attachedDisk for attached disks.`,
-												},
 											},
 										},
 									},
@@ -1951,8 +1945,12 @@ func expandInstanceSelectionDisks(disks []any) ([]interface{}, error) {
               "provisioned_iops",
               "provisioned_throughput",
               "source_image",
+              "source_image_encryption_key",
               "source_snapshot",
+              "source_snapshot_encryption_key",
               "labels",
+              "resource_manager_tags",
+              "resource_policies",
               "architecture",
               "description",
               "enable_confidential_compute",
@@ -2245,14 +2243,8 @@ func flattenInstanceSelectionDisks(disksRaw interface{}) []map[string]any {
         if v, ok := disk["type"].(string); ok && v != "" {
             diskData["type"] = v
         }
-        if v, ok := disk["architecture"].(string); ok && v != "" {
-            diskData["architecture"] = v
-        }
         if v, ok := disk["forceAttach"].(bool); ok {
             diskData["force_attach"] = v
-        }
-        if v, ok := disk["kind"].(string); ok && v != "" {
-            diskData["kind"] = v
         }
 
         if v := int(getInt(disk["diskSizeGb"])); v != 0 {
@@ -2660,15 +2652,22 @@ func resourceRegionInstanceGroupManagerStateImporter(d *schema.ResourceData, met
 	return []*schema.ResourceData{d}, nil
 }
 
-// compareSelfLinkOrResourceNameNonEmpty delegates to tpgresource.CompareSelfLinkOrResourceName
-// for non-empty values while returning false when either value is empty.
-// Inside a TypeSet (such as instance_selections), suppressing a diff where old == "" && new == ""
-// prevents Terraform SDKv2 from removing the old set element on updates.
+// compareSelfLinkOrResourceNameNonEmpty performs a symmetric comparison via
+// tpgresource.CompareSelfLinkOrResourceName for non-empty values while returning
+// false when either value is empty.
+// Inside a TypeSet (such as instance_selections), suppressing a diff where
+// old == "" && new == "" prevents Terraform SDKv2 from removing the old set
+// element on updates. Symmetry is required because the RIGM API echoes disk URL
+// fields verbatim rather than canonicalizing them to full self-links.
 func compareSelfLinkOrResourceNameNonEmpty(k, old, new string, d *schema.ResourceData) bool {
 	if old == "" || new == "" {
 		return false
 	}
-	return tpgresource.CompareSelfLinkOrResourceName(k, old, new, d)
+	if old == new {
+		return true
+	}
+	return tpgresource.CompareSelfLinkOrResourceName(k, old, new, d) ||
+		tpgresource.CompareSelfLinkOrResourceName(k, new, old, d)
 }
 
 func emptyOrUnsetBlockDiffSuppress(k, old, new string, d *schema.ResourceData) bool {

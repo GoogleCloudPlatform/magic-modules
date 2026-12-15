@@ -404,7 +404,6 @@ disks {
 *  `on_update_action` - (Optional), Specifies which action to take on instance update with this disk. Default is to use the existing disk. Possible values are: `USE_EXISTING_DISK`, `RECREATE_DISK`, `RECREATE_DISK_IF_SOURCE_CHANGED`.
 *  `replica_zones` - (Optional), Required for each regional disk associated with the instance. Specify the URLs of the zones where the disk should be replicated to. You must provide exactly two replica zones, and one zone must be the same as the instance zone.
 *  `storage_pool` - (Optional), The storage pool in which the new disk is created. You can provide this as a partial or full URL to the resource.
-*  `kind` - (Output), Type of the resource. Always `compute#attachedDisk` for attached disks.
 - - -
 
 <a name="nested_labels"></a>The `labels` block supports:
