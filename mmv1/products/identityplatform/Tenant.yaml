@@ -139,8 +139,8 @@ properties:
       - name: emailPasswordEnforcementState
         type: Enum
         description: |
-          The reCAPTCHA config for email/password provider, containing the enforcement status.
-          The email/password provider contains all email related user flows protected by reCAPTCHA.
+          The reCAPTCHA config for the email/password provider, containing the enforcement status.
+          The email/password provider contains all email-related user flows protected by reCAPTCHA.
         enum_values:
           - OFF
           - AUDIT
@@ -148,8 +148,8 @@ properties:
       - name: phoneEnforcementState
         type: Enum
         description: |
-          The reCAPTCHA config for phone provider, containing the enforcement status.
-          The phone provider contains all SMS related user flows protected by reCAPTCHA.
+          The reCAPTCHA config for the phone provider, containing the enforcement status.
+          The phone provider contains all SMS-related user flows protected by reCAPTCHA.
         enum_values:
           - OFF
           - ENFORCE
@@ -167,7 +167,7 @@ properties:
               description: |
                 The end score (inclusive) of the score range for an action.
                 Must be a value between 0.0 and 1.0, at 11 discrete values;
-                e.g. 0, 0.1, 0.2, 0.3, ... 0.9, 1.0.
+                e.g. 0.0, 0.1, 0.2, 0.3, ... 0.9, 1.0.
                 A score of 0.0 indicates the riskiest request (likely a bot),
                 whereas 1.0 indicates the safest request (likely a human).
             - name: action
@@ -193,7 +193,7 @@ properties:
               description: |
                 The start score (inclusive) for an action.
                 Must be a value between 0.0 and 1.0, at 11 discrete values;
-                e.g. 0, 0.1, 0.2, 0.3, ... 0.9, 1.0.
+                e.g. 0.0, 0.1, 0.2, 0.3, ... 0.9, 1.0.
                 A score of 0.0 indicates the safest request (likely legitimate),
                 whereas 1.0 indicates the riskiest request (likely toll fraud).
             - name: action
@@ -235,12 +235,12 @@ properties:
         type: Boolean
         send_empty_value: true
         description: |
-          Whether to use the reCAPTCHA Enterprise bot score for reCAPTCHA phone provider.
+          Whether to use the reCAPTCHA Enterprise bot score for the reCAPTCHA phone provider.
           Can only be true when `phone_enforcement_state` is `ENFORCE`.
       - name: useSmsTollFraudProtection
         type: Boolean
         send_empty_value: true
         description: |
           Whether to use the reCAPTCHA Enterprise SMS toll fraud protection risk score
-          for reCAPTCHA phone provider. Can only be true when `phone_enforcement_state`
+          for the reCAPTCHA phone provider. Can only be true when `phone_enforcement_state`
           is `ENFORCE`.

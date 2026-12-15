@@ -115,6 +115,53 @@ func TestIdentityPlatformTenantDecoder_recaptchaConfig(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "managedRules preserves recaptchaConfig even with unspecified states and false booleans",
+			input: map[string]interface{}{
+				"recaptchaConfig": map[string]interface{}{
+					"emailPasswordEnforcementState": "RECAPTCHA_PROVIDER_ENFORCEMENT_STATE_UNSPECIFIED",
+					"managedRules": []interface{}{
+						map[string]interface{}{"endScore": 0.0, "action": "BLOCK"},
+					},
+					"useSmsBotScore": false,
+				},
+			},
+			want: map[string]interface{}{
+				"recaptchaConfig": map[string]interface{}{
+					"managedRules": []interface{}{
+						map[string]interface{}{"endScore": 0.0, "action": "BLOCK"},
+					},
+					"useSmsBotScore": false,
+				},
+			},
+		},
+		{
+			name: "non-map recaptchaKeys entries are skipped without panicking",
+			input: map[string]interface{}{
+				"recaptchaConfig": map[string]interface{}{
+					"recaptchaKeys": []interface{}{
+						"not-a-map",
+						map[string]interface{}{"key": "projects/my-project/keys/android-key", "type": "ANDROID"},
+					},
+				},
+			},
+			want: map[string]interface{}{
+				"recaptchaConfig": map[string]interface{}{
+					"recaptchaKeys": []interface{}{
+						map[string]interface{}{"key": "projects/my-project/keys/android-key", "type": "ANDROID"},
+					},
+				},
+			},
+		},
+		{
+			name: "non-map recaptchaConfig is returned untouched",
+			input: map[string]interface{}{
+				"recaptchaConfig": "unexpected",
+			},
+			want: map[string]interface{}{
+				"recaptchaConfig": "unexpected",
+			},
+		},
 	}
 
 	for _, tc := range cases {

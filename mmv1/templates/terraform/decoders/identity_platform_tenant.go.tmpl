@@ -18,13 +18,17 @@ if !ok || recaptchaConfig == nil {
 	return res, nil
 }
 
-if recaptchaConfig["emailPasswordEnforcementState"] == "RECAPTCHA_PROVIDER_ENFORCEMENT_STATE_UNSPECIFIED" {
-	delete(recaptchaConfig, "emailPasswordEnforcementState")
-}
-if recaptchaConfig["phoneEnforcementState"] == "RECAPTCHA_PROVIDER_ENFORCEMENT_STATE_UNSPECIFIED" {
-	delete(recaptchaConfig, "phoneEnforcementState")
+// Strip unspecified enum defaults returned by the API for unset providers.
+for _, field := range []string{
+	"emailPasswordEnforcementState",
+	"phoneEnforcementState",
+} {
+	if recaptchaConfig[field] == "RECAPTCHA_PROVIDER_ENFORCEMENT_STATE_UNSPECIFIED" {
+		delete(recaptchaConfig, field)
+	}
 }
 
+// Drop platform key placeholders returned without a populated key resource name.
 if rawKeys, ok := recaptchaConfig["recaptchaKeys"].([]interface{}); ok {
 	filteredKeys := make([]interface{}, 0, len(rawKeys))
 	for _, rawKey := range rawKeys {
@@ -43,15 +47,15 @@ if rawKeys, ok := recaptchaConfig["recaptchaKeys"].([]interface{}); ok {
 	}
 }
 
-hasContent := false
-for _, key := range []string{
+// Keep recaptchaConfig if any provider state, rule, or key remains populated.
+for _, field := range []string{
 	"emailPasswordEnforcementState",
 	"phoneEnforcementState",
 	"managedRules",
 	"tollFraudManagedRules",
 	"recaptchaKeys",
 } {
-	val, exists := recaptchaConfig[key]
+	val, exists := recaptchaConfig[field]
 	if !exists || val == nil {
 		continue
 	}
@@ -61,25 +65,21 @@ for _, key := range []string{
 	if slice, ok := val.([]interface{}); ok && len(slice) == 0 {
 		continue
 	}
-	hasContent = true
-	break
+	return res, nil
 }
 
-if !hasContent {
-	for _, key := range []string{
-		"useAccountDefender",
-		"useSmsBotScore",
-		"useSmsTollFraudProtection",
-	} {
-		if b, ok := recaptchaConfig[key].(bool); ok && b {
-			hasContent = true
-			break
-		}
+// Keep recaptchaConfig if any boolean toggle is explicitly enabled.
+for _, field := range []string{
+	"useAccountDefender",
+	"useSmsBotScore",
+	"useSmsTollFraudProtection",
+} {
+	if b, ok := recaptchaConfig[field].(bool); ok && b {
+		return res, nil
 	}
 }
 
-if !hasContent {
-	delete(res, "recaptchaConfig")
-}
-
+// After clearing recaptchaConfig, the API still returns default false booleans;
+// drop the empty config object to avoid perpetual diff.
+delete(res, "recaptchaConfig")
 return res, nil
