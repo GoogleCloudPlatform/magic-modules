@@ -109,7 +109,7 @@ properties:
     description: |
       Used with unidirectional glossaries.
     immutable: true
-    exactly_one_of: &languages
+    exactly_one_of:
       - language_pair
       - language_codes_set
     properties:
@@ -130,7 +130,9 @@ properties:
     description: |
       Used with equivalent term set glossaries.
     immutable: true
-    exactly_one_of: *languages
+    exactly_one_of:
+      - language_pair
+      - language_codes_set
     properties:
       - name: languageCodes
         type: Array
