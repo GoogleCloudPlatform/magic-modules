@@ -25,7 +25,7 @@ create_url: projects/{{project}}/locations/{{location}}/datasets
 immutable: true
 import_format:
   - projects/{{project}}/locations/{{location}}/datasets/{{dataset_id}}
-autogen_async: false
+autogen_async: true
 async:
   type: OpAsync
   operation:
