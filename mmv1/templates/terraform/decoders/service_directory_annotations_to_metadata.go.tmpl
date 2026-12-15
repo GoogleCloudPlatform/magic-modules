@@ -1,5 +1,6 @@
-{{- if ne $.TargetVersionName "ga" }}
-if metadata, ok := res["metadata"]; ok && metadata != nil {
+{{- if ne $.TargetVersionName "ga" -}}
+// Service Directory v1beta1 uses "metadata" while v1 uses "annotations".
+if metadata := res["metadata"]; metadata != nil {
 	res["annotations"] = metadata
 	delete(res, "metadata")
 }

@@ -1,5 +1,6 @@
-{{- if ne $.TargetVersionName "ga" }}
-if annotations, ok := obj["annotations"]; ok && annotations != nil {
+{{- if ne $.TargetVersionName "ga" -}}
+// Service Directory v1beta1 uses "metadata" while v1 uses "annotations".
+if annotations := obj["annotations"]; annotations != nil {
 	obj["metadata"] = annotations
 	delete(obj, "annotations")
 }
