@@ -117,6 +117,22 @@ properties:
       number of log entries matching the filter expression.
     default_from_api: true
     properties:
+      - name: name
+        type: String
+        description: |
+          The resource name of the metric descriptor, constructed using the top-level `name` field.
+        output: true
+      - name: type
+        type: String
+        description: |
+          The metric type, including its DNS name prefix. For logs-based metrics, this is constructed using the top-level `name` field.
+        output: true
+      - name: description
+        type: String
+        description: |
+          A detailed description of the metric, which can be used in documentation.
+          This is constructed using the top-level `description` field.
+        output: true
       - name: unit
         type: String
         description: |
