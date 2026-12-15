@@ -1,0 +1,78 @@
+resource "google_dialogflow_cx_agent" "agent" {
+  display_name             = "{{index $.ResourceIdVars "agent_name"}}"
+  location                 = "global"
+  default_language_code    = "en"
+  supported_language_codes = ["fr", "de", "es"]
+  time_zone                = "America/New_York"
+  description              = "Example description."
+}
+
+resource "google_dialogflow_cx_generator" "generator_1" {
+  parent        = google_dialogflow_cx_agent.agent.id
+  language_code = "en"
+  display_name  = "Generator 1"
+  prompt_text {
+    text = "Say hello to $city"
+  }
+}
+
+resource "google_dialogflow_cx_generator" "generator_2" {
+  parent        = google_dialogflow_cx_agent.agent.id
+  language_code = "en"
+  display_name  = "Generator 2"
+  prompt_text {
+    text = "Say goodbye to $city in $lang"
+  }
+}
+
+resource "google_dialogflow_cx_flow" "{{$.PrimaryResourceId}}" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "MyFlow"
+  description  = "Test Flow"
+
+  nlu_settings {
+    classification_threshold = 0.3
+    model_type               = "MODEL_TYPE_STANDARD"
+  }
+
+  transition_routes {
+    description = "Updated transition route description"
+    condition   = "true"
+    trigger_fulfillment {
+      code_block_function        = "updated_func"
+      enable_generative_fallback = false
+      messages {
+        text {
+          text = ["Updated message"]
+        }
+      }
+      generators {
+        generator = google_dialogflow_cx_generator.generator_2.id
+        input_parameters = {
+          city = "destination"
+          lang = "en"
+        }
+        output_parameter = "out_2"
+      }
+      advanced_settings {
+        speech_settings {
+          endpointer_sensitivity        = 60
+          no_speech_timeout             = "5s"
+          use_timeout_based_endpointing = false
+          models = {
+            en = "latest_short"
+            fr = "command_and_search"
+          }
+        }
+        dtmf_settings {
+          enabled                      = false
+          max_digits                   = 6
+          finish_digit                 = "*"
+          interdigit_timeout_duration  = "4.500s"
+          endpointing_timeout_duration = "7s"
+        }
+      }
+    }
+    target_flow = google_dialogflow_cx_agent.agent.start_flow
+  }
+}
