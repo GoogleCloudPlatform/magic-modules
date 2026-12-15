@@ -309,6 +309,7 @@ module "project-services" {
     "tpu.googleapis.com",
     "trafficdirector.googleapis.com",
     "transcoder.googleapis.com",
+    "translate.googleapis.com",
     "vectorsearch.googleapis.com",
     "vmwareengine.googleapis.com",
     "vpcaccess.googleapis.com",
