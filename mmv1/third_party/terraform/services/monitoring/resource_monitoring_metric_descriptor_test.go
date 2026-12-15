@@ -12,9 +12,7 @@ import (
 func TestAccMonitoringMetricDescriptor_update(t *testing.T) {
 	t.Parallel()
 
-	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
-	}
+	randomSuffix := acctest.RandString(t, 10)
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -22,7 +20,14 @@ func TestAccMonitoringMetricDescriptor_update(t *testing.T) {
 		CheckDestroy:             testAccCheckMonitoringMetricDescriptorDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccMonitoringMetricDescriptor_updateInitial(context),
+				Config: testAccMonitoringMetricDescriptor_update(map[string]interface{}{
+					"random_suffix":                        randomSuffix,
+					"description":                          "initial description",
+					"display_name":                         "initial display name",
+					"sample_period":                        "30s",
+					"ingest_delay":                         "30s",
+					"time_series_resource_hierarchy_level": `["PROJECT"]`,
+				}),
 			},
 			{
 				ResourceName:      "google_monitoring_metric_descriptor.basic",
@@ -32,7 +37,14 @@ func TestAccMonitoringMetricDescriptor_update(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"metadata", "launch_stage"},
 			},
 			{
-				Config: testAccMonitoringMetricDescriptor_updateUpdated(context),
+				Config: testAccMonitoringMetricDescriptor_update(map[string]interface{}{
+					"random_suffix":                        randomSuffix,
+					"description":                          "updated description",
+					"display_name":                         "updated display name",
+					"sample_period":                        "60s",
+					"ingest_delay":                         "60s",
+					"time_series_resource_hierarchy_level": `["PROJECT", "ORGANIZATION", "FOLDER"]`,
+				}),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_monitoring_metric_descriptor.basic", plancheck.ResourceActionUpdate),
@@ -47,7 +59,14 @@ func TestAccMonitoringMetricDescriptor_update(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"metadata", "launch_stage"},
 			},
 			{
-				Config: testAccMonitoringMetricDescriptor_omittedFields(context),
+				Config: testAccMonitoringMetricDescriptor_update(map[string]interface{}{
+					"random_suffix":                        randomSuffix,
+					"description":                          nil,
+					"display_name":                         nil,
+					"sample_period":                        "30s",
+					"ingest_delay":                         "30s",
+					"time_series_resource_hierarchy_level": nil,
+				}),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_monitoring_metric_descriptor.basic", plancheck.ResourceActionUpdate),
@@ -63,7 +82,14 @@ func TestAccMonitoringMetricDescriptor_update(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"metadata", "launch_stage", "description", "display_name"},
 			},
 			{
-				Config: testAccMonitoringMetricDescriptor_hierarchyLevelOnly(context),
+				Config: testAccMonitoringMetricDescriptor_update(map[string]interface{}{
+					"random_suffix":                        randomSuffix,
+					"description":                          "updated description",
+					"display_name":                         "updated display name",
+					"sample_period":                        nil,
+					"ingest_delay":                         nil,
+					"time_series_resource_hierarchy_level": `["PROJECT", "FOLDER"]`,
+				}),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_monitoring_metric_descriptor.basic", plancheck.ResourceActionUpdate),
@@ -81,92 +107,25 @@ func TestAccMonitoringMetricDescriptor_update(t *testing.T) {
 	})
 }
 
-func testAccMonitoringMetricDescriptor_updateInitial(context map[string]interface{}) string {
+func testAccMonitoringMetricDescriptor_update(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_monitoring_metric_descriptor" "basic" {
-	description = "initial description"
-	display_name = "initial display name"
-	type = "custom.googleapis.com/stores/tf_test_daily_sales_%{random_suffix}"
-	metric_kind = "GAUGE"
-	value_type = "DOUBLE"
-	unit = "{USD}"
+	description  = "%{description}"
+	display_name = "%{display_name}"
+	type         = "custom.googleapis.com/stores/tf_test_daily_sales_%{random_suffix}"
+	metric_kind  = "GAUGE"
+	value_type   = "DOUBLE"
+	unit         = "{USD}"
 	labels {
-		key = "key"
-		value_type = "STRING"
+		key         = "key"
+		value_type  = "STRING"
 		description = "description"
 	}
 	launch_stage = "BETA"
 	metadata {
-		sample_period = "30s"
-		ingest_delay = "30s"
-		time_series_resource_hierarchy_level = ["PROJECT"]
-	}
-}
-`, context)
-}
-
-func testAccMonitoringMetricDescriptor_updateUpdated(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_monitoring_metric_descriptor" "basic" {
-	description = "updated description"
-	display_name = "updated display name"
-	type = "custom.googleapis.com/stores/tf_test_daily_sales_%{random_suffix}"
-	metric_kind = "GAUGE"
-	value_type = "DOUBLE"
-	unit = "{USD}"
-	labels {
-		key = "key"
-		value_type = "STRING"
-		description = "description"
-	}
-	launch_stage = "BETA"
-	metadata {
-		sample_period = "60s"
-		ingest_delay = "60s"
-		time_series_resource_hierarchy_level = ["PROJECT", "ORGANIZATION", "FOLDER"]
-	}
-}
-`, context)
-}
-
-func testAccMonitoringMetricDescriptor_omittedFields(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_monitoring_metric_descriptor" "basic" {
-	type = "custom.googleapis.com/stores/tf_test_daily_sales_%{random_suffix}"
-	metric_kind = "GAUGE"
-	value_type = "DOUBLE"
-	unit = "{USD}"
-	labels {
-		key = "key"
-		value_type = "STRING"
-		description = "description"
-	}
-	launch_stage = "BETA"
-	metadata {
-		sample_period = "30s"
-		ingest_delay = "30s"
-	}
-}
-`, context)
-}
-
-func testAccMonitoringMetricDescriptor_hierarchyLevelOnly(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_monitoring_metric_descriptor" "basic" {
-	description = "updated description"
-	display_name = "updated display name"
-	type = "custom.googleapis.com/stores/tf_test_daily_sales_%{random_suffix}"
-	metric_kind = "GAUGE"
-	value_type = "DOUBLE"
-	unit = "{USD}"
-	labels {
-		key = "key"
-		value_type = "STRING"
-		description = "description"
-	}
-	launch_stage = "BETA"
-	metadata {
-		time_series_resource_hierarchy_level = ["PROJECT", "FOLDER"]
+		sample_period                        = "%{sample_period}"
+		ingest_delay                         = "%{ingest_delay}"
+		time_series_resource_hierarchy_level = %{time_series_resource_hierarchy_level}
 	}
 }
 `, context)
