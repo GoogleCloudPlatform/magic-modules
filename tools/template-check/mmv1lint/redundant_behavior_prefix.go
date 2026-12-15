@@ -48,14 +48,8 @@ var redundantBehaviorPrefixRule = Rule{
 
 type behaviorPrefixEntry struct {
 	path   string
-	value  string
 	prefix string
 	line   int
-}
-
-type behaviorPrefixKey struct {
-	path  string
-	value string
 }
 
 func checkRedundantBehaviorPrefix(files []ChangedFile) ([]Finding, error) {
@@ -86,13 +80,16 @@ func checkRedundantBehaviorPrefix(files []ChangedFile) ([]Finding, error) {
 			}
 		}
 
+		// Key by structural YAML path only so edits to the body of an already-
+		// prefixed legacy description (or partial removal of stacked prefixes)
+		// do not re-flag pre-existing fields.
 		added := filterAddedItems(
 			beforeEntries,
 			afterEntries,
 			f.Before,
 			f.After,
-			func(e behaviorPrefixEntry) behaviorPrefixKey {
-				return behaviorPrefixKey{path: e.path, value: e.value}
+			func(e behaviorPrefixEntry) string {
+				return e.path
 			},
 			func(e behaviorPrefixEntry) int {
 				return e.line
@@ -155,7 +152,6 @@ func walkFieldDescriptions(node *yaml.Node, path string, inField bool, lines []s
 					line := findBehaviorPrefixLine(k, v, i == 0, prefix, lines)
 					*out = append(*out, behaviorPrefixEntry{
 						path:   childPath,
-						value:  strings.TrimSpace(scalar.Value),
 						prefix: prefix,
 						line:   line,
 					})

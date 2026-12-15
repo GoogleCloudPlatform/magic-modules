@@ -179,7 +179,7 @@ properties:
 			},
 		},
 		{
-			name: "change-scoped: skips pre-existing descriptions across sibling reorder and reformatting, flags newly added or modified",
+			name: "change-scoped: skips pre-existing prefixed fields across reorder, reformat, body edits, and partial stacked removal",
 			files: []ChangedFile{
 				{
 					Path: "mmv1/products/foo/Bar.yaml",
@@ -189,6 +189,10 @@ properties:
     description: "Output only. Legacy output."
   - name: legacy_optional
     description: "Optional. Legacy optional."
+  - name: legacy_body_edit
+    description: "Optional. Old body. Possible values: A, B."
+  - name: legacy_stacked
+    description: "Required. Immutable. Principal set."
   - name: clean_field
     description: "Clean description."
 `),
@@ -202,6 +206,10 @@ properties:
   - name: legacy_output
     immutable: true
     description: 'Output only. Legacy output.'
+  - name: legacy_body_edit
+    description: "Optional. Old body."
+  - name: legacy_stacked
+    description: "Immutable. Principal set."
   - name: clean_field
     description: "Optional. Newly prefixed description."
 `),
@@ -209,7 +217,7 @@ properties:
 			},
 			wantFindings: []Finding{
 				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 4, Line: `    description: "Required. Newly added field."`, Message: wantPrefixMsg("Required.")},
-				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 12, Line: `    description: "Optional. Newly prefixed description."`, Message: wantPrefixMsg("Optional.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 16, Line: `    description: "Optional. Newly prefixed description."`, Message: wantPrefixMsg("Optional.")},
 			},
 		},
 		{
