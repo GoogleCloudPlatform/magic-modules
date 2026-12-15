@@ -302,6 +302,11 @@ samples:
           auth_code: null
           redirect_uri: null
           scopes: '["gm_scope_1", "gm_scope_3"]'
+      - name: integration_connectors_connection_listener_auth_code_gm
+        vars:
+          auth_code: samplegmauthcode3
+          redirect_uri: https://example.com/gmcallback3
+          scopes: '[]'
       - name: integration_connectors_connection_listener_auth_key_only
 parameters:
   - name: location
@@ -1283,6 +1288,7 @@ properties:
             type: NestedObject
             description: |
               Parameters to support OAuth 2.0 Auth Code Grant authentication using Google-provided OAuth client.
+            allow_empty_object: true
             conflicts:
               - eventing_config.0.listener_auth_config.0.user_password
               - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
