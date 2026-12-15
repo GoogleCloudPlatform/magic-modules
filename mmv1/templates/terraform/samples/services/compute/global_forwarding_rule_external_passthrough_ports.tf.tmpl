@@ -1,0 +1,27 @@
+resource "google_compute_global_forwarding_rule" "{{$.PrimaryResourceId}}" {
+  name                  = "{{index $.ResourceIdVars "forwarding_rule_name"}}"
+  ip_protocol           = "TCP"
+  ports                 = ["80", "443"]
+  load_balancing_scheme = "EXTERNAL_PASSTHROUGH"
+  backend_service       = google_compute_backend_service.default.id
+  ip_addresses = [
+    google_compute_global_address.group0.address,
+    google_compute_global_address.group1.address,
+  ]
+}
+
+resource "google_compute_backend_service" "default" {
+  name                  = "{{index $.ResourceIdVars "backend_service_name"}}"
+  protocol              = "UNSPECIFIED"
+  load_balancing_scheme = "EXTERNAL_PASSTHROUGH"
+}
+
+resource "google_compute_global_address" "group0" {
+  name    = "{{index $.ResourceIdVars "address0_name"}}"
+  purpose = "PASSTHROUGH_LOAD_BALANCER_AVAILABILITY_GROUP0"
+}
+
+resource "google_compute_global_address" "group1" {
+  name    = "{{index $.ResourceIdVars "address1_name"}}"
+  purpose = "PASSTHROUGH_LOAD_BALANCER_AVAILABILITY_GROUP1"
+}
