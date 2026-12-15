@@ -40,6 +40,7 @@ sweeper:
   dependencies:
     - google_vmwareengine_private_cloud
     - google_vmwareengine_network_policy
+    - google_vmwareengine_private_connection
 async:
   type: OpAsync
   operation:
