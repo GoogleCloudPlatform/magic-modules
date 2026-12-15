@@ -1065,6 +1065,7 @@ properties:
           properties:
             - name: 'empty'
               type: Boolean
+              send_empty_value: true
               description: |
                 If set to true disable all dependency fetching (ignoring the default source as well).
             - name: 'gitSource'

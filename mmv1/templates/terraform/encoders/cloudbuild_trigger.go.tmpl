@@ -14,7 +14,19 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
-preserveBuildDependenciesEmptyFalse(obj, d.GetRawConfig())
-{{- end }}
+if build, ok := obj["build"].(map[string]interface{}); ok {
+	if deps, ok := build["dependencies"].([]interface{}); ok {
+		for _, raw := range deps {
+			dep, ok := raw.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			_, hasGit := dep["gitSource"]
+			_, hasArtifact := dep["genericArtifact"]
+			if (hasGit || hasArtifact) && dep["empty"] == false {
+				delete(dep, "empty")
+			}
+		}
+	}
+}
 return obj, nil
