@@ -1,0 +1,7 @@
+{{- if ne $.TargetVersionName "ga" }}
+if metadata, ok := res["metadata"]; ok && metadata != nil {
+	res["annotations"] = metadata
+	delete(res, "metadata")
+}
+{{ end -}}
+return res, nil

@@ -1,0 +1,7 @@
+{{- if ne $.TargetVersionName "ga" }}
+if annotations, ok := obj["annotations"]; ok && annotations != nil {
+	obj["metadata"] = annotations
+	delete(obj, "annotations")
+}
+{{ end -}}
+return obj, nil
