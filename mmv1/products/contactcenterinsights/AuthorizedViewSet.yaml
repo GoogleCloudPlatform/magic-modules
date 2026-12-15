@@ -82,17 +82,17 @@ properties:
     description: Display Name. Limit 64 characters.
   - name: createTime
     type: String
-    description: Output only. Create time.
+    description: Create time.
     output: true
   - name: updateTime
     type: String
-    description: Output only. Update time.
+    description: Update time.
     output: true
   - name: satisfiesPzi
     type: Boolean
-    description: Output only. Whether this resource is zone isolated.
+    description: Whether this resource is zone isolated.
     output: true
   - name: satisfiesPzs
     type: Boolean
-    description: Output only. Whether this resource is zone separated.
+    description: Whether this resource is zone separated.
     output: true
