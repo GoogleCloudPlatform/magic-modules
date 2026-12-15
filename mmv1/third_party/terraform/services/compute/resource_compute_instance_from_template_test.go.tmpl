@@ -671,6 +671,53 @@ func TestAccComputeInstanceFromTemplate_DiskForceAttach(t *testing.T) {
 	})
 }
 
+func TestAccComputeInstanceFromTemplate_accessConfigName(t *testing.T) {
+	t.Parallel()
+
+	var instance map[string]interface{}
+	suffix := acctest.RandString(t, 10)
+	resourceName := "google_compute_instance_from_template.foobar"
+	context := map[string]interface{}{
+		"instance_name":      fmt.Sprintf("tf-test-%s", suffix),
+		"template_name":      fmt.Sprintf("tf-test-tpl-%s", suffix),
+		"address_name":       fmt.Sprintf("tf-test-addr-%s", suffix),
+		"access_config_name": "Custom NAT",
+	}
+	updateContext := map[string]interface{}{
+		"instance_name":      fmt.Sprintf("tf-test-%s", suffix),
+		"template_name":      fmt.Sprintf("tf-test-tpl-%s", suffix),
+		"address_name":       fmt.Sprintf("tf-test-addr-%s", suffix),
+		"access_config_name": "Updated NAT",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceFromTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstanceFromTemplate_accessConfigName(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, resourceName, &instance),
+					resource.TestCheckResourceAttr(resourceName, "network_interface.0.access_config.0.name", "Custom NAT"),
+				),
+			},
+			{
+				Config: testAccComputeInstanceFromTemplate_accessConfigName(updateContext),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, resourceName, &instance),
+					resource.TestCheckResourceAttr(resourceName, "network_interface.0.access_config.0.name", "Updated NAT"),
+				),
+			},
+		},
+	})
+}
+
 func TestAccComputeInstanceFromTemplate_workloadIdentity(t *testing.T) {
 	t.Parallel()
 
@@ -2911,6 +2958,49 @@ resource "google_compute_instance_from_template" "foobar" {
 `, context)
 }
 {{- end }}
+
+func testAccComputeInstanceFromTemplate_accessConfigName(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_address" "foo" {
+  name   = "%{address_name}"
+  region = "us-central1"
+}
+
+resource "google_compute_instance_template" "foobar" {
+  name         = "%{template_name}"
+  machine_type = "e2-micro"
+
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+    auto_delete  = true
+    boot         = true
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_compute_instance_from_template" "foobar" {
+  name                     = "%{instance_name}"
+  zone                     = "us-central1-a"
+  source_instance_template = google_compute_instance_template.foobar.self_link
+
+  network_interface {
+    network = "default"
+    access_config {
+      name   = "%{access_config_name}"
+      nat_ip = google_compute_address.foo.address
+    }
+  }
+}
+`, context)
+}
 
 func testAccComputeInstanceFromTemplate_workloadIdentity(context map[string]interface{}) string {
 	return acctest.Nprintf(`

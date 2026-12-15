@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -253,6 +254,84 @@ func forceNewIfNetworkIPNotUpdatableFunc(d tpgresource.TerraformResourceDiff) er
 	}
 
 	return nil
+}
+
+// Renaming an existing access_config replaces it via deleteAccessConfig followed
+// by addAccessConfig. Without an explicitly configured nat_ip, SDKv2 retains the
+// previous ephemeral IP, which is released on delete and cannot be re-attached;
+// force replacement in that case so apply does not fail after removing the IP.
+func forceNewIfAccessConfigNameHasEphemeralIP(ctx context.Context, d *schema.ResourceDiff, meta interface{}) error {
+	if d.Id() == "" {
+		return nil
+	}
+	return forceNewIfAccessConfigNameHasEphemeralIPFunc(d)
+}
+
+func forceNewIfAccessConfigNameHasEphemeralIPFunc(d tpgresource.TerraformResourceDiff) error {
+	oldNicCountRaw, newNicCountRaw := d.GetChange("network_interface.#")
+	oldNicCount, _ := oldNicCountRaw.(int)
+	newNicCount, _ := newNicCountRaw.(int)
+	if oldNicCount != newNicCount {
+		return nil
+	}
+	rawConfig := d.GetRawConfig()
+	for i := 0; i < newNicCount; i++ {
+		acPrefix := fmt.Sprintf("network_interface.%d.access_config", i)
+		oldACCountRaw, newACCountRaw := d.GetChange(acPrefix + ".#")
+		oldACCount, _ := oldACCountRaw.(int)
+		newACCount, _ := newACCountRaw.(int)
+		if oldACCount != newACCount {
+			continue
+		}
+		for j := 0; j < newACCount; j++ {
+			nameKey := fmt.Sprintf("%s.%d.name", acPrefix, j)
+			if !d.HasChange(nameKey) {
+				continue
+			}
+			oldNameRaw, newNameRaw := d.GetChange(nameKey)
+			oldName, _ := oldNameRaw.(string)
+			newName, _ := newNameRaw.(string)
+			if oldName == "" || newName == "" || oldName == newName {
+				continue
+			}
+			if !accessConfigNatIPConfigured(rawConfig, i, j) {
+				if err := d.ForceNew(nameKey); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func accessConfigNatIPConfigured(rawConfig cty.Value, nicIdx, acIdx int) bool {
+	if rawConfig == cty.NilVal || rawConfig.IsNull() || !rawConfig.IsKnown() || !rawConfig.Type().IsObjectType() || !rawConfig.Type().HasAttribute("network_interface") {
+		return false
+	}
+	nics := rawConfig.GetAttr("network_interface")
+	if nics.IsNull() || !nics.IsKnown() || !nics.CanIterateElements() || nicIdx >= nics.LengthInt() {
+		return false
+	}
+	nic := nics.AsValueSlice()[nicIdx]
+	if nic.IsNull() || !nic.IsKnown() || !nic.Type().IsObjectType() || !nic.Type().HasAttribute("access_config") {
+		return false
+	}
+	acs := nic.GetAttr("access_config")
+	if acs.IsNull() || !acs.IsKnown() || !acs.CanIterateElements() || acIdx >= acs.LengthInt() {
+		return false
+	}
+	ac := acs.AsValueSlice()[acIdx]
+	if ac.IsNull() || !ac.IsKnown() || !ac.Type().IsObjectType() || !ac.Type().HasAttribute("nat_ip") {
+		return false
+	}
+	natIP := ac.GetAttr("nat_ip")
+	if natIP.IsNull() {
+		return false
+	}
+	if !natIP.IsKnown() {
+		return true
+	}
+	return natIP.Type() == cty.String && natIP.AsString() != ""
 }
 
 // User may specify AUTOMATIC using any case; the API will accept it and return an empty string.
@@ -782,6 +861,13 @@ func ResourceComputeInstance() *schema.Resource {
 							Description: `Access configurations, i.e. IPs via which this instance can be accessed via the Internet.`,
 							Elem: &schema.Resource{
 								Schema: map[string]*schema.Schema{
+									"name": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Computed:    true,
+										Description: `The name of this access configuration. If not specified, Compute Engine assigns a default name. Changing this forces recreation of the instance unless nat_ip is explicitly configured.`,
+									},
+
 									"nat_ip": {
 										Type:        schema.TypeString,
 										Optional:    true,
@@ -1840,6 +1926,7 @@ be from 0 to 999,999,999 inclusive.`,
 			}),
 			validateSubnetworkProject,
 			forceNewIfNetworkIPNotUpdatable,
+			forceNewIfAccessConfigNameHasEphemeralIP,
 			tpgresource.SetLabelsDiff,
 		),
 		UseJSONNumber: true,
@@ -2398,6 +2485,7 @@ func populateComputeInstanceResourceData(d *schema.ResourceData, instance map[st
 	if err != nil {
 		return err
 	}
+	populateInstanceAccessConfigNames(networkInterfaces, networkInterfacesRaw)
 	if err := d.Set("network_interface", networkInterfaces); err != nil {
 		return err
 	}

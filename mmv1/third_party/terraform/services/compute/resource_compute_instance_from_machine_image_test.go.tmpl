@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
@@ -443,6 +444,55 @@ func TestAccComputeInstanceFromMachineImage_workloadIdentity(t *testing.T) {
 					testAccCheckComputeInstanceExists(t, resourceName, &instance),
 					resource.TestCheckResourceAttr(resourceName, "workload_identity_config.0.identity", fmt.Sprintf("ns/tf-test-ns-%s/sa/tf-test-id-1-%s", randomSuffix, randomSuffix)),
 					resource.TestCheckResourceAttr(resourceName, "workload_identity_config.0.identity_certificate_enabled", "true"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccComputeInstanceFromMachineImage_accessConfigName(t *testing.T) {
+	t.Parallel()
+
+	var instance map[string]interface{}
+	suffix := acctest.RandString(t, 10)
+	resourceName := "google_compute_instance_from_machine_image.foobar"
+	context := map[string]interface{}{
+		"suffix":                  suffix,
+		"instance_name":           fmt.Sprintf("tf-test-%s", suffix),
+		"generated_instance_name": fmt.Sprintf("tf-test-generated-%s", suffix),
+		"address_name":            fmt.Sprintf("tf-test-addr-%s", suffix),
+		"access_config_name":      "Custom NAT",
+	}
+	updateContext := map[string]interface{}{
+		"suffix":                  suffix,
+		"instance_name":           fmt.Sprintf("tf-test-%s", suffix),
+		"generated_instance_name": fmt.Sprintf("tf-test-generated-%s", suffix),
+		"address_name":            fmt.Sprintf("tf-test-addr-%s", suffix),
+		"access_config_name":      "Updated NAT",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstanceFromMachineImage_accessConfigName(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, resourceName, &instance),
+					resource.TestCheckResourceAttr(resourceName, "network_interface.0.access_config.0.name", "Custom NAT"),
+				),
+			},
+			{
+				Config: testAccComputeInstanceFromMachineImage_accessConfigName(updateContext),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, resourceName, &instance),
+					resource.TestCheckResourceAttr(resourceName, "network_interface.0.access_config.0.name", "Updated NAT"),
 				),
 			},
 		},
@@ -1584,6 +1634,55 @@ resource "google_compute_instance_from_machine_image" "foobar" {
   workload_identity_config {
     identity = "ns/tf-test-ns-%{random_suffix}/sa/%{identity_id}"
     identity_certificate_enabled = %{identity_certificate_enabled}
+  }
+}
+`, context)
+}
+
+func testAccComputeInstanceFromMachineImage_accessConfigName(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_address" "foo" {
+  name   = "%{address_name}"
+  region = "us-central1"
+}
+
+resource "google_compute_instance" "vm" {
+  name         = "%{instance_name}-source"
+  machine_type = "e2-micro"
+  zone         = "us-central1-a"
+
+  boot_disk {
+    initialize_params {
+      image = data.google_compute_image.my_image.self_link
+    }
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_compute_machine_image" "foobar" {
+  name            = "tf-test-image-%{suffix}"
+  source_instance = google_compute_instance.vm.self_link
+}
+
+resource "google_compute_instance_from_machine_image" "foobar" {
+  name                 = "%{generated_instance_name}"
+  zone                 = "us-central1-a"
+  source_machine_image = google_compute_machine_image.foobar.self_link
+
+  network_interface {
+    network = "default"
+    access_config {
+      name   = "%{access_config_name}"
+      nat_ip = google_compute_address.foo.address
+    }
   }
 }
 `, context)
