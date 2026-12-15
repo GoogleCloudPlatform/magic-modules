@@ -1,0 +1,19 @@
+if _, ok := obj["selfManaged"]; ok {
+	if _, hasType := obj["type"]; !hasType {
+		obj["type"] = "SELF_MANAGED"
+	}
+} else if v, ok := obj["type"]; ok && v == "SELF_MANAGED" {
+	selfManaged := make(map[string]interface{})
+	if cert, ok := obj["certificate"]; ok {
+		selfManaged["certificate"] = cert
+		delete(obj, "certificate")
+	}
+	if pk, ok := obj["privateKey"]; ok {
+		selfManaged["privateKey"] = pk
+		delete(obj, "privateKey")
+	}
+	if len(selfManaged) > 0 {
+		obj["selfManaged"] = selfManaged
+	}
+}
+return obj, nil
