@@ -57,8 +57,10 @@ resource "google_integration_connectors_connection" "{{$.PrimaryResourceId}}" {
     listener_auth_config {
       auth_type = "OAUTH2_AUTH_CODE_FLOW"
       oauth2_auth_code_flow {
-        client_id = "{{index $.Vars "client_id"}}"
-        auth_uri  = "{{index $.Vars "auth_uri"}}"
+        auth_code    = "{{index $.Vars "auth_code"}}"
+        redirect_uri = "{{index $.Vars "redirect_uri"}}"
+        client_id    = "{{index $.Vars "client_id"}}"
+        auth_uri     = "{{index $.Vars "auth_uri"}}"
       }
     }
   }

@@ -271,12 +271,22 @@ samples:
           auth_uri: https://example.com/auth2
       - name: integration_connectors_connection_listener_auth_code_partial
         vars:
+          auth_code: null
+          redirect_uri: null
           client_id: sampleclientid2
           auth_uri: null
       - name: integration_connectors_connection_listener_auth_code_partial
         vars:
+          auth_code: null
+          redirect_uri: null
           client_id: null
           auth_uri: https://example.com/auth2
+      - name: integration_connectors_connection_listener_auth_code_partial
+        vars:
+          auth_code: sampleauthcode3
+          redirect_uri: https://example.com/callback3
+          client_id: null
+          auth_uri: null
       - name: integration_connectors_connection_listener_auth_code_gm
         vars:
           auth_code: samplegmauthcode1
@@ -1212,6 +1222,7 @@ properties:
             type: NestedObject
             description: |
               Parameters to support OAuth 2.0 Auth Code Grant authentication.
+            allow_empty_object: true
             conflicts:
               - eventing_config.0.listener_auth_config.0.user_password
               - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
