@@ -84,7 +84,7 @@ To do this you should:
       * `TEST_PREFIX` - for non-sweeper builds, use `TestAcc` or exact acceptance test names separated by commas, without spaces. Missing or duplicate names fail the selection.
       * `TIMEOUT` - enter a positive whole number of hours.
       * `PARALLELISM` - controls the number of tests run in parallel. Service-package builds default to 20, with lower per-service limits defined in `components/inputs/per_service_parallelism.kt`. Set a positive integer in a Custom Build to override the default or a package limit.
-      * `The version of Terraform Core which should be...` - change this to a valid version number of Terraform to be downloaded and used in the build.
+      * `env.TERRAFORM_CORE_VERSION` - enter a published release (e.g. `1.14.3` or `1.12.0-beta2`). The Linux agent verifies the archive against the release SHA256SUMS before installing Terraform.
 * When you've finished customising your build, click "Run Build" at the bottom of the modal.
 
 

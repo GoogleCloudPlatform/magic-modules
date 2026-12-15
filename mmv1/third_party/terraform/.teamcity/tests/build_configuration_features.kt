@@ -21,6 +21,38 @@ import projects.googleCloudRootProject
 
 class BuildConfigurationFeatureTests {
     @Test
+    fun verifyCoreBeforeExtracting() {
+        val root = googleCloudRootProject(testContextParameters())
+        val build = getNestedProjectFromRoot(root, betaProjectName, weeklyDiffTestsProjectName).buildTypes.first()
+        val script = build.steps.items.filterIsInstance<jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep>()
+            .single { it.name == "Download Terraform" }.scriptContent!!
+        val fixture = """
+            export TF_ACC_TERRAFORM_PATH="${'$'}PWD/tools/terraform"
+            wget() {
+                case "${'$'}4" in
+                    *_SHA256SUMS) echo "${'$'}digest  terraform_1.12.0-beta2_linux_amd64.zip" > "${'$'}3" ;;
+                    *) echo -n abc > "${'$'}3" ;;
+                esac
+            }
+            sha256sum() { shasum -a 256 -c -; }
+            unzip() { touch extracted; }
+            mv() { test -f extracted; }
+        """.trimIndent()
+        val valid = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        for (digest in listOf(valid, "0".repeat(64), "")) {
+            val dir = kotlin.io.path.createTempDirectory("core-test").toFile()
+            try {
+                val process = ProcessBuilder("bash", "-c", "$fixture\n$script").directory(dir)
+                process.environment().putAll(mapOf("TERRAFORM_CORE_VERSION" to "1.12.0-beta2", "digest" to digest))
+                assertEquals(digest == valid, process.start().waitFor() == 0)
+                assertEquals(digest == valid, dir.resolve("extracted").exists())
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
     fun vcrRequiresConfiguredPackagesAndModes() {
         fun status(pkg: String, mode: String): Int {
             val process = ProcessBuilder("bash", "-c", "VCR_PATH=\"${'$'}PWD/fixtures\"\n${builds.validateVcr}")

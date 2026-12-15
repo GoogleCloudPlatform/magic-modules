@@ -98,18 +98,29 @@ fun BuildSteps.tagBuildToIndicateTriggerMethod() {
     })
 }
 
+const val coreVersionPattern = "[0-9]+[.][0-9]+[.][0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?"
+
 fun BuildSteps.downloadTerraformBinary() {
-    // https://releases.hashicorp.com/terraform/0.12.28/terraform_0.12.28_linux_amd64.zip
-    val terraformUrl = "https://releases.hashicorp.com/terraform/%env.TERRAFORM_CORE_VERSION%/terraform_%env.TERRAFORM_CORE_VERSION%_linux_amd64.zip"
     step(ScriptBuildStep {
         name = "Download Terraform"
         scriptContent = """
         #!/bin/bash
-        echo "Downloading Terraform version %env.TERRAFORM_CORE_VERSION%"
+        set -euo pipefail
+        version="${'$'}TERRAFORM_CORE_VERSION"
+        [[ "${'$'}version" =~ ^$coreVersionPattern$ ]] || { echo "Invalid Terraform version"; exit 1; }
+        [[ "${'$'}TF_ACC_TERRAFORM_PATH" == "${'$'}PWD/tools/terraform" ]] || { echo "Unexpected Terraform path"; exit 1; }
+        url="https://releases.hashicorp.com/terraform/${'$'}version"
+        archive="terraform_${'$'}{version}_linux_amd64.zip"
         mkdir -p tools
-        wget -O tf.zip $terraformUrl
-        unzip tf.zip
-        mv terraform tools/
+        tmp=$(mktemp -d tools/core.XXXXXXXX)
+        trap 'rm -f "${'$'}tmp/sums" "${'$'}tmp/download.zip" "${'$'}tmp/terraform"; rmdir "${'$'}tmp"' EXIT
+        wget -nv -O "${'$'}tmp/sums" "${'$'}url/terraform_${'$'}{version}_SHA256SUMS"
+        expected=$(awk -v name="${'$'}archive" '${'$'}2 == name {print ${'$'}1}' "${'$'}tmp/sums")
+        [[ "${'$'}expected" =~ ^[0-9a-f]{64}$ ]] || { echo "Expected one Terraform checksum"; exit 1; }
+        wget -nv -O "${'$'}tmp/download.zip" "${'$'}url/${'$'}archive"
+        echo "${'$'}expected  ${'$'}tmp/download.zip" | sha256sum -c -
+        unzip -q "${'$'}tmp/download.zip" terraform -d "${'$'}tmp"
+        mv -fT "${'$'}tmp/terraform" tools/terraform
         """.trimIndent()
     })
 }
