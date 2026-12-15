@@ -1,0 +1,26 @@
+data "google_project" "test_project" {
+}
+
+resource "google_integration_connectors_connection" "default" {
+  name                     = "{{index $.ResourceIdVars "connection_name"}}"
+  location                 = "us-central1"
+  connector_version        = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/webhook/versions/1"
+  service_account          = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  eventing_enablement_type = "ONLY_EVENTING"
+
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+    }
+    additional_variable {
+      key          = "event_type_field_location"
+      string_value = "not_required"
+    }
+  }
+}
+
+resource "google_integration_connectors_event_subscription" "{{$.PrimaryResourceId}}" {
+  name              = "{{index $.ResourceIdVars "event_subscription_name"}}"
+  location          = google_integration_connectors_connection.default.location
+  parent_connection = google_integration_connectors_connection.default.name
+}
