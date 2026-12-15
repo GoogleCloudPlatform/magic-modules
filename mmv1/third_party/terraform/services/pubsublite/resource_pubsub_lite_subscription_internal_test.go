@@ -2,6 +2,7 @@ package pubsublite
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -33,6 +34,16 @@ func TestUnitPubsubLiteSubscription_exportConfigCustomizeDiff(t *testing.T) {
 			},
 		},
 	}
+	exportConfigWithoutDeadLetter := []interface{}{
+		map[string]interface{}{
+			"desired_state": "ACTIVE",
+			"pubsub_config": []interface{}{
+				map[string]interface{}{
+					"topic": "projects/123456789/topics/export-2",
+				},
+			},
+		},
+	}
 
 	const (
 		subID     = "projects/my-project/locations/us-central1-a/subscriptions/my-sub"
@@ -41,68 +52,64 @@ func TestUnitPubsubLiteSubscription_exportConfigCustomizeDiff(t *testing.T) {
 	)
 
 	cases := []struct {
-		name                      string
-		id                        string
-		priorExportConfig         []interface{}
-		configExportConfig        []interface{}
-		wantExportConfigForceNew  bool
-		wantResourceRequiresNew   bool
-		checkResourceRequiresNew  bool
-		wantEmptyDiff             bool
+		name               string
+		id                 string
+		priorExportConfig  []interface{}
+		configExportConfig []interface{}
+		wantForceNew       bool
+		wantEmptyDiff      bool
 	}{
 		{
-			name:                     "create with export_config does not force new on export_config",
-			id:                       "",
-			priorExportConfig:        nil,
-			configExportConfig:       initialExportConfig,
-			wantExportConfigForceNew: false,
-			checkResourceRequiresNew: false,
-			wantEmptyDiff:            false,
+			name:               "create with export_config does not force new on export_config",
+			id:                 "",
+			priorExportConfig:  nil,
+			configExportConfig: initialExportConfig,
+			wantForceNew:       false,
+			wantEmptyDiff:      false,
 		},
 		{
-			name:                     "adding export_config to existing subscription forces replacement",
-			id:                       subID,
-			priorExportConfig:        nil,
-			configExportConfig:       initialExportConfig,
-			wantExportConfigForceNew: true,
-			wantResourceRequiresNew:  true,
-			checkResourceRequiresNew: true,
-			wantEmptyDiff:            false,
+			name:               "adding export_config to existing subscription forces replacement",
+			id:                 subID,
+			priorExportConfig:  nil,
+			configExportConfig: initialExportConfig,
+			wantForceNew:       true,
+			wantEmptyDiff:      false,
 		},
 		{
-			name:                     "removing export_config from existing subscription forces replacement",
-			id:                       subID,
-			priorExportConfig:        initialExportConfig,
-			configExportConfig:       nil,
-			wantExportConfigForceNew: true,
-			wantResourceRequiresNew:  true,
-			checkResourceRequiresNew: true,
-			wantEmptyDiff:            false,
+			name:               "removing export_config from existing subscription forces replacement",
+			id:                 subID,
+			priorExportConfig:  initialExportConfig,
+			configExportConfig: nil,
+			wantForceNew:       true,
+			wantEmptyDiff:      false,
 		},
 		{
-			name:                     "updating export_config subfields updates in place",
-			id:                       subID,
-			priorExportConfig:        initialExportConfig,
-			configExportConfig:       updatedExportConfig,
-			wantExportConfigForceNew: false,
-			wantResourceRequiresNew:  false,
-			checkResourceRequiresNew: true,
-			wantEmptyDiff:            false,
+			name:               "updating export_config subfields updates in place",
+			id:                 subID,
+			priorExportConfig:  initialExportConfig,
+			configExportConfig: updatedExportConfig,
+			wantForceNew:       false,
+			wantEmptyDiff:      false,
 		},
 		{
-			name:                     "existing subscription without export_config has no diff",
-			id:                       subID,
-			priorExportConfig:        nil,
-			configExportConfig:       nil,
-			wantExportConfigForceNew: false,
-			wantResourceRequiresNew:  false,
-			checkResourceRequiresNew: true,
-			wantEmptyDiff:            true,
+			name:               "unsetting dead_letter_topic inside export_config updates in place",
+			id:                 subID,
+			priorExportConfig:  updatedExportConfig,
+			configExportConfig: exportConfigWithoutDeadLetter,
+			wantForceNew:       false,
+			wantEmptyDiff:      false,
+		},
+		{
+			name:               "existing subscription without export_config has no diff",
+			id:                 subID,
+			priorExportConfig:  nil,
+			configExportConfig: nil,
+			wantForceNew:       false,
+			wantEmptyDiff:      true,
 		},
 	}
 
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -152,17 +159,20 @@ func TestUnitPubsubLiteSubscription_exportConfigCustomizeDiff(t *testing.T) {
 
 			gotExportForceNew := false
 			if diff != nil {
-				if attr, ok := diff.Attributes["export_config.#"]; ok && attr.RequiresNew {
-					gotExportForceNew = true
+				for k, attr := range diff.Attributes {
+					if strings.HasPrefix(k, "export_config.") && attr.RequiresNew {
+						gotExportForceNew = true
+						break
+					}
 				}
 			}
-			if gotExportForceNew != tc.wantExportConfigForceNew {
-				t.Errorf("export_config.# RequiresNew = %v, want %v", gotExportForceNew, tc.wantExportConfigForceNew)
+			if gotExportForceNew != tc.wantForceNew {
+				t.Errorf("export_config.* RequiresNew = %v, want %v", gotExportForceNew, tc.wantForceNew)
 			}
 
-			if tc.checkResourceRequiresNew {
-				if gotRequiresNew := diff.RequiresNew(); gotRequiresNew != tc.wantResourceRequiresNew {
-					t.Errorf("diff.RequiresNew() = %v, want %v", gotRequiresNew, tc.wantResourceRequiresNew)
+			if tc.id != "" {
+				if gotRequiresNew := diff.RequiresNew(); gotRequiresNew != tc.wantForceNew {
+					t.Errorf("diff.RequiresNew() = %v, want %v", gotRequiresNew, tc.wantForceNew)
 				}
 			}
 		})

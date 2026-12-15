@@ -1,8 +1,8 @@
 // pubsubLiteSubscriptionExportConfigCustomizeDiff forces replacement when
-// export_config is added to or removed from an existing subscription, because
-// the Pub/Sub Lite API does not allow switching between pull and export
-// subscription types in place. Updates to fields within an existing
-// export_config remain in-place.
+// export_config is added to or removed from an existing subscription.
+// The Pub/Sub Lite API does not allow changing a subscription between pull
+// and export modes in place, while updates to fields within an existing
+// export_config are applied in place.
 func pubsubLiteSubscriptionExportConfigCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
 	if diff.Id() == "" {
 		return nil

@@ -120,13 +120,14 @@ properties:
     description: |
       If present, messages are automatically written from the Pub/Sub Lite topic
       associated with this subscription to a destination. User subscriber clients
-      must not connect to this subscription.
+      must not connect to this subscription. Adding or removing `export_config` on
+      an existing subscription forces replacement, while updates to fields within
+      an existing `export_config` are applied in place.
     properties:
       - name: desiredState
         type: Enum
         description: |
-          The desired state of this export. Setting this to values other than
-          `ACTIVE` and `PAUSED` will result in an error.
+          The desired state of this export.
         required: true
         enum_values:
           - ACTIVE
@@ -140,11 +141,9 @@ properties:
       - name: deadLetterTopic
         type: String
         description: |
-          The name of an optional Pub/Sub Lite topic to publish messages that cannot be
-          exported to the destination. For example, a message cannot be published to the
-          Pub/Sub service because it does not satisfy the constraints documented at
-          https://cloud.google.com/pubsub/docs/publisher.
-
+          The name of a Pub/Sub Lite topic to publish messages that cannot be
+          exported to the destination (for example, messages that do not satisfy
+          the constraints documented at https://cloud.google.com/pubsub/docs/publisher).
           Structured like: `projects/{project_number}/locations/{location}/topics/{topic_id}`.
           Must be within the same project and location as the subscription. The topic
           may be changed or removed.
