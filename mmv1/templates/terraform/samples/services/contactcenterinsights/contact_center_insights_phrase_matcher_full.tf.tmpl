@@ -1,7 +1,7 @@
 resource "google_contact_center_insights_phrase_matcher" "{{$.PrimaryResourceId}}" {
   location     = "us-central1"
   display_name = "phrase-matcher-display-name"
-  version_tag  = "v1"
+  version_tag  = "{{index $.Vars "version_tag"}}"
   type         = "ANY_OF"
   active       = true
   role_match   = "HUMAN_AGENT"
@@ -11,7 +11,7 @@ resource "google_contact_center_insights_phrase_matcher" "{{$.PrimaryResourceId}
 
     phrase_match_rules {
       query   = "hello world"
-      negated = false
+      negated = true
       config {
         exact_match_config {
           case_sensitive = true
@@ -21,7 +21,7 @@ resource "google_contact_center_insights_phrase_matcher" "{{$.PrimaryResourceId}
 
     phrase_match_rules {
       query   = "order.*cancel"
-      negated = true
+      negated = false
       config {
         regex_match_config {}
       }
