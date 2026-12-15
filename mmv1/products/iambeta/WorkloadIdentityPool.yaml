@@ -164,6 +164,12 @@ properties:
       - FEDERATION_ONLY
       - TRUST_DOMAIN
       - SYSTEM_TRUST_DOMAIN
+  - name: expireTime
+    type: String
+    description: |
+      Time after which the workload identity pool will be permanently purged and
+      cannot be recovered.
+    output: true
   - name: inlineCertificateIssuanceConfig
     type: NestedObject
     description: |
