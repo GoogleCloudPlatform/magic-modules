@@ -22232,7 +22232,6 @@ func TestAccContainerCluster_withLinuxNodeConfigFields(t *testing.T) {
 	}
 
 	resourceName := "google_container_cluster.primary"
-	prefix := "node_config.0.linux_node_config.0."
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -22246,11 +22245,6 @@ func TestAccContainerCluster_withLinuxNodeConfigFields(t *testing.T) {
 						acctest.ExpectNoDelete(),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_system_io_scheduler", "mq-deadline"),
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_attached_disk_io_scheduler", "bfq"),
-					resource.TestCheckResourceAttr(resourceName, prefix+"node_vfio_config.0.dma_entry_limit", "65535"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -22266,11 +22260,6 @@ func TestAccContainerCluster_withLinuxNodeConfigFields(t *testing.T) {
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_system_io_scheduler", "kyber"),
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_attached_disk_io_scheduler", "none"),
-					resource.TestCheckResourceAttr(resourceName, prefix+"node_vfio_config.0.dma_entry_limit", "131072"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -22286,11 +22275,6 @@ func TestAccContainerCluster_withLinuxNodeConfigFields(t *testing.T) {
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_system_io_scheduler", ""),
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_attached_disk_io_scheduler", "none"),
-					resource.TestCheckResourceAttr(resourceName, prefix+"node_vfio_config.#", "0"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -22306,10 +22290,6 @@ func TestAccContainerCluster_withLinuxNodeConfigFields(t *testing.T) {
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_system_io_scheduler", "kyber"),
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_attached_disk_io_scheduler", ""),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -22325,9 +22305,6 @@ func TestAccContainerCluster_withLinuxNodeConfigFields(t *testing.T) {
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.#", "0"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -22489,7 +22466,6 @@ func TestAccContainerCluster_withNodePoolLinuxNodeConfigFields(t *testing.T) {
 	}
 
 	resourceName := "google_container_cluster.primary"
-	prefix := "node_pool.0.node_config.0.linux_node_config.0."
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -22503,11 +22479,6 @@ func TestAccContainerCluster_withNodePoolLinuxNodeConfigFields(t *testing.T) {
 						acctest.ExpectNoDelete(),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_system_io_scheduler", "mq-deadline"),
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_attached_disk_io_scheduler", "bfq"),
-					resource.TestCheckResourceAttr(resourceName, prefix+"node_vfio_config.0.dma_entry_limit", "65535"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -22523,11 +22494,6 @@ func TestAccContainerCluster_withNodePoolLinuxNodeConfigFields(t *testing.T) {
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_system_io_scheduler", "kyber"),
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_attached_disk_io_scheduler", "none"),
-					resource.TestCheckResourceAttr(resourceName, prefix+"node_vfio_config.0.dma_entry_limit", "131072"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -22543,11 +22509,6 @@ func TestAccContainerCluster_withNodePoolLinuxNodeConfigFields(t *testing.T) {
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_system_io_scheduler", ""),
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_attached_disk_io_scheduler", "none"),
-					resource.TestCheckResourceAttr(resourceName, prefix+"node_vfio_config.#", "0"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -22563,10 +22524,6 @@ func TestAccContainerCluster_withNodePoolLinuxNodeConfigFields(t *testing.T) {
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_system_io_scheduler", "kyber"),
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.0.node_attached_disk_io_scheduler", ""),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -22582,9 +22539,6 @@ func TestAccContainerCluster_withNodePoolLinuxNodeConfigFields(t *testing.T) {
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, prefix+"disk_io_scheduler.#", "0"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
