@@ -108,6 +108,12 @@ samples:
       - name: 'disk_features'
         resource_id_vars:
           disk_name: 'test-disk-features'
+  - name: 'disk_license_codes_location_hint'
+    primary_resource_id: 'default'
+    steps:
+      - name: 'disk_license_codes_location_hint'
+        resource_id_vars:
+          disk_name: 'test-disk-license-codes-location-hint'
   - name: 'disk_source_machine_image'
     primary_resource_id: 'default'
     min_version: 'beta'
@@ -652,6 +658,20 @@ properties:
       description: 'An applicable license URI'
       resource: 'License'
       imports: 'selfLink'
+  - name: 'licenseCodes'
+    type: Array
+    description: |
+      Integer license codes indicating which licenses are attached to this disk.
+    immutable: true
+    default_from_api: true
+    item_type:
+      type: String
+  - name: 'locationHint'
+    type: String
+    description: |
+      An opaque location hint used to place the disk close to other resources.
+      This field is for use by internal tools that use the public API.
+    immutable: true
   - name: 'storagePool'
     type: String
     description: |
