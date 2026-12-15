@@ -152,6 +152,61 @@ samples:
       - name: integration_connectors_connection_traffic_shaping_basic
       - name: integration_connectors_connection_traffic_shaping_update
       - name: integration_connectors_connection_traffic_shaping_clear
+  - name: listener_auth_config_basic
+    primary_resource_id: pubsubconnection
+    sequential_test_group: Connection
+    exclude_basic_doc: true
+    # status.0.description is a volatile API-managed status message that may change between create/update and import.
+    ignore_read_extra:
+      - status.0.description
+    resource_id_vars:
+      connection_name: test-pubsub
+      secret_id: test-secret
+    steps:
+      - name: integration_connectors_connection_listener_auth_user_password
+        vars:
+          auth_key: sampleListenerAuthKey1
+          username: listener1@xyz.com
+          secret_ver: '1'
+          string_key: sample_string
+          string_val: sampleString1
+          bool_key: sample_boolean
+          bool_val: 'true'
+          int_key: sample_integer
+          int_val: '1'
+          secret_key: sample_secret
+          enc_key: sample_encryption_key
+          enc_type: GOOGLE_MANAGED
+          kms_key_name: sampleKmsKey1
+      - name: integration_connectors_connection_listener_auth_user_password
+        vars:
+          auth_key: sampleListenerAuthKey2
+          username: listener2@xyz.com
+          secret_ver: '2'
+          string_key: sample_string_updated
+          string_val: sampleString2
+          bool_key: sample_boolean_updated
+          bool_val: 'false'
+          int_key: sample_integer_updated
+          int_val: '2'
+          secret_key: sample_secret_updated
+          enc_key: sample_encryption_key_updated
+          enc_type: CUSTOMER_MANAGED
+          kms_key_name: sampleKmsKey2
+      - name: integration_connectors_connection_listener_auth_user_password_unset_rest
+      - name: integration_connectors_connection_listener_auth_user_password_unset_first
+      - name: integration_connectors_connection_listener_auth_ssh_with_vars
+      - name: integration_connectors_connection_listener_auth_ssh
+      - name: integration_connectors_connection_listener_auth_ssh_partial
+        vars:
+          username: sshuser2
+          cert_type: null
+      - name: integration_connectors_connection_listener_auth_ssh_partial
+        vars:
+          username: null
+          cert_type: PEM
+      - name: integration_connectors_connection_listener_auth_key_only
+      - name: integration_connectors_connection_listener_auth_clear
 parameters:
   - name: location
     type: String
@@ -866,6 +921,132 @@ properties:
                     description: |
                       The resource name of the secret version in the format,
                       format as: projects/*/secrets/*/versions/*.
+      - name: listenerAuthConfig
+        type: NestedObject
+        description: |
+          Auth details for the event listener.
+        properties:
+          - name: authType
+            type: String
+            description: |
+              The type of authentication configured.
+              Possible values include: `USER_PASSWORD`, `OAUTH2_JWT_BEARER`, `OAUTH2_CLIENT_CREDENTIALS`, `SSH_PUBLIC_KEY`, `OAUTH2_AUTH_CODE_FLOW`, `GOOGLE_AUTHENTICATION`, `OAUTH2_AUTH_CODE_FLOW_GOOGLE_MANAGED`.
+          - name: additionalVariables
+            type: Array
+            description: |
+              List containing additional auth configs.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: key
+                  type: String
+                  required: true
+                  description: |
+                    Key for the config variable.
+                - name: intValue
+                  type: Integer
+                  description: |
+                    Integer value of the config variable.
+                - name: stringValue
+                  type: String
+                  description: |
+                    String value of the config variable.
+                - name: boolValue
+                  type: Boolean
+                  description: |
+                    Boolean value of the config variable.
+                - name: secretValue
+                  type: NestedObject
+                  description: |
+                    Secret value of the config variable.
+                  properties:
+                    - name: secretVersion
+                      type: String
+                      required: true
+                      description: |
+                        The resource name of the secret version in the format
+                        `projects/*/secrets/*/versions/*`.
+                - name: encryptionKeyValue
+                  type: NestedObject
+                  description: |
+                    Encryption key value of the config variable.
+                  properties:
+                    - name: type
+                      type: Enum
+                      description: |
+                        Type of encryption key.
+                      enum_values:
+                        - GOOGLE_MANAGED
+                        - CUSTOMER_MANAGED
+                    - name: kmsKeyName
+                      type: String
+                      description: |
+                        The KMS key name with which the content of the operation is encrypted.
+                        The expected format is `projects/*/locations/*/keyRings/*/cryptoKeys/*`.
+                        Will be empty string if Google-managed.
+          - name: authKey
+            type: String
+            description: |
+              Identifier key for auth config.
+          - name: userPassword
+            type: NestedObject
+            description: |
+              User password for authentication.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.ssh_public_key
+            properties:
+              - name: username
+                type: String
+                description: |
+                  Username for authentication.
+              - name: password
+                type: NestedObject
+                description: |
+                  Secret version reference containing the password.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+          - name: sshPublicKey
+            type: NestedObject
+            description: |
+              SSH Public Key for authentication.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.user_password
+            properties:
+              - name: username
+                type: String
+                description: |
+                  The user account used to authenticate.
+              - name: sshClientCert
+                type: NestedObject
+                description: |
+                  SSH client cert. It should contain both public and private key.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+              - name: certType
+                type: String
+                description: |
+                  Format of SSH client cert.
+              - name: sshClientCertPass
+                type: NestedObject
+                description: |
+                  Password (passphrase) for SSH client certificate if it has one.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
       - name: additionalVariable
         api_name: additionalVariables
         type: Array
