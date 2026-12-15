@@ -36,6 +36,7 @@ timeouts:
 sweeper:
   url_substitutions:
     - region: us-west1
+    - region: us-central1
 async:
   type: OpAsync
   operation:
