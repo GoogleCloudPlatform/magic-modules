@@ -1,0 +1,46 @@
+resource "google_compute_region_health_check" "default" {
+  name   = "{{index $.ResourceIdVars "health_check_name"}}"
+  region = "us-central1"
+  http_health_check {
+    port = 80
+  }
+}
+
+resource "google_network_security_client_tls_policy" "secondary" {
+  name        = "{{index $.ResourceIdVars "client_tls_policy_name_2"}}"
+  location    = "us-central1"
+  description = "secondary example description"
+  sni         = "secure2.example.com"
+  client_certificate {
+    certificate_provider_instance {
+      plugin_instance = "google_cloud_private_spiffe"
+    }
+  }
+  server_validation_ca {
+    certificate_provider_instance {
+      plugin_instance = "google_cloud_private_spiffe"
+    }
+  }
+}
+
+resource "google_compute_region_backend_service" "{{$.PrimaryResourceId}}" {
+  region                = "us-central1"
+  name                  = "{{index $.ResourceIdVars "region_backend_service_name"}}"
+  health_checks         = [google_compute_region_health_check.default.self_link]
+  protocol              = "HTTPS"
+  load_balancing_scheme = "INTERNAL_SELF_MANAGED"
+
+  locality_lb_policies {
+    policy {
+      name = "ROUND_ROBIN"
+    }
+  }
+
+  max_stream_duration {
+    seconds = "20"
+  }
+
+  security_settings {
+    subject_alt_names = ["test-ca"]
+  }
+}
