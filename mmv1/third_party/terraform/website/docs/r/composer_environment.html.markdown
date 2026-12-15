@@ -530,7 +530,8 @@ The following arguments are supported:
   The environment size controls the performance parameters of the managed
   Managed Airflow infrastructure that includes the Airflow database. Values for
   environment size are `ENVIRONMENT_SIZE_SMALL`, `ENVIRONMENT_SIZE_MEDIUM`,
-  and `ENVIRONMENT_SIZE_LARGE`.
+  `ENVIRONMENT_SIZE_LARGE`, `ENVIRONMENT_SIZE_EXTRA_LARGE`, and
+  `ENVIRONMENT_SIZE_X_EXTRA_LARGE`.
 
 * `data_retention_config` -
   (Optional)
