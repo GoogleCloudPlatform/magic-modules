@@ -30,6 +30,9 @@ func TestAccRecaptchaEnterpriseKey_AndroidKeyNonGoogleAppStore(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccRecaptchaEnterpriseKey_AndroidKeyNonGoogleAppStore(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "android_settings.0.support_non_google_app_store_distribution", "true"),
+				),
 			},
 			{
 				ResourceName:            "google_recaptcha_enterprise_key.primary",
@@ -44,6 +47,9 @@ func TestAccRecaptchaEnterpriseKey_AndroidKeyNonGoogleAppStore(t *testing.T) {
 						plancheck.ExpectResourceAction("google_recaptcha_enterprise_key.primary", plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "android_settings.0.support_non_google_app_store_distribution", "true"),
+				),
 			},
 			{
 				ResourceName:            "google_recaptcha_enterprise_key.primary",
@@ -58,6 +64,9 @@ func TestAccRecaptchaEnterpriseKey_AndroidKeyNonGoogleAppStore(t *testing.T) {
 						plancheck.ExpectResourceAction("google_recaptcha_enterprise_key.primary", plancheck.ResourceActionDestroyBeforeCreate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "android_settings.0.support_non_google_app_store_distribution", "false"),
+				),
 			},
 			{
 				ResourceName:            "google_recaptcha_enterprise_key.primary",
@@ -77,6 +86,12 @@ func TestAccRecaptchaEnterpriseKey_IosKeyAppleDeveloperId(t *testing.T) {
 		"random_suffix": acctest.RandString(t, 10),
 	}
 
+	importIgnoreWithPrivateKey := []string{
+		"labels",
+		"terraform_labels",
+		"ios_settings.0.apple_developer_id.0.private_key",
+	}
+
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
@@ -84,12 +99,17 @@ func TestAccRecaptchaEnterpriseKey_IosKeyAppleDeveloperId(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccRecaptchaEnterpriseKey_IosKeyAppleDeveloperId(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "ios_settings.0.apple_developer_id.#", "1"),
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "ios_settings.0.apple_developer_id.0.key_id", "KEYID12345"),
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "ios_settings.0.apple_developer_id.0.team_id", "TEAMID1234"),
+				),
 			},
 			{
 				ResourceName:            "google_recaptcha_enterprise_key.primary",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "ios_settings.0.apple_developer_id.0.private_key"},
+				ImportStateVerifyIgnore: importIgnoreWithPrivateKey,
 			},
 			{
 				Config: testAccRecaptchaEnterpriseKey_IosKeyAppleDeveloperIdPartialUpdate(context),
@@ -98,12 +118,16 @@ func TestAccRecaptchaEnterpriseKey_IosKeyAppleDeveloperId(t *testing.T) {
 						plancheck.ExpectResourceAction("google_recaptcha_enterprise_key.primary", plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "ios_settings.0.apple_developer_id.0.key_id", "KEYID67890"),
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "ios_settings.0.apple_developer_id.0.team_id", "TEAMID1234"),
+				),
 			},
 			{
 				ResourceName:            "google_recaptcha_enterprise_key.primary",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "ios_settings.0.apple_developer_id.0.private_key"},
+				ImportStateVerifyIgnore: importIgnoreWithPrivateKey,
 			},
 			{
 				Config: testAccRecaptchaEnterpriseKey_IosKeyAppleDeveloperIdFullUpdate(context),
@@ -112,12 +136,16 @@ func TestAccRecaptchaEnterpriseKey_IosKeyAppleDeveloperId(t *testing.T) {
 						plancheck.ExpectResourceAction("google_recaptcha_enterprise_key.primary", plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "ios_settings.0.apple_developer_id.0.key_id", "KEYID99999"),
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "ios_settings.0.apple_developer_id.0.team_id", "TEAMID5678"),
+				),
 			},
 			{
 				ResourceName:            "google_recaptcha_enterprise_key.primary",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "ios_settings.0.apple_developer_id.0.private_key"},
+				ImportStateVerifyIgnore: importIgnoreWithPrivateKey,
 			},
 			{
 				Config: testAccRecaptchaEnterpriseKey_IosKeyAppleDeveloperIdUnset(context),
@@ -126,6 +154,9 @@ func TestAccRecaptchaEnterpriseKey_IosKeyAppleDeveloperId(t *testing.T) {
 						plancheck.ExpectResourceAction("google_recaptcha_enterprise_key.primary", plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "ios_settings.0.apple_developer_id.#", "0"),
+				),
 			},
 			{
 				ResourceName:            "google_recaptcha_enterprise_key.primary",
@@ -140,12 +171,17 @@ func TestAccRecaptchaEnterpriseKey_IosKeyAppleDeveloperId(t *testing.T) {
 						plancheck.ExpectResourceAction("google_recaptcha_enterprise_key.primary", plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "ios_settings.0.apple_developer_id.#", "1"),
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "ios_settings.0.apple_developer_id.0.key_id", "KEYID11111"),
+					resource.TestCheckResourceAttr("google_recaptcha_enterprise_key.primary", "ios_settings.0.apple_developer_id.0.team_id", "TEAMID9999"),
+				),
 			},
 			{
 				ResourceName:            "google_recaptcha_enterprise_key.primary",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "ios_settings.0.apple_developer_id.0.private_key"},
+				ImportStateVerifyIgnore: importIgnoreWithPrivateKey,
 			},
 		},
 	})
@@ -350,6 +386,9 @@ func testAccCheckRecaptchaEnterpriseKeyResourceDestroyProducer(t *testing.T) fun
 			_, err := client.GetKey(context.Background(), obj)
 			if err == nil {
 				return fmt.Errorf("google_recaptcha_enterprise_key still exists %v", obj)
+			}
+			if !dcl.IsNotFound(err) {
+				return fmt.Errorf("error checking if google_recaptcha_enterprise_key %v was destroyed: %w", obj, err)
 			}
 		}
 		return nil

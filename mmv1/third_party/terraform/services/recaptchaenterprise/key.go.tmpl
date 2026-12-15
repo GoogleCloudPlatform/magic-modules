@@ -465,7 +465,9 @@ func (r *KeyIosSettingsAppleDeveloperId) UnmarshalJSON(data []byte) error {
 	}
 
 	var m map[string]interface{}
-	json.Unmarshal(data, &m)
+	if err := json.Unmarshal(data, &m); err != nil {
+		return err
+	}
 
 	if len(m) == 0 {
 		*r = *EmptyKeyIosSettingsAppleDeveloperId
@@ -480,7 +482,7 @@ func (r *KeyIosSettingsAppleDeveloperId) UnmarshalJSON(data []byte) error {
 // This object is used to assert a desired state where this KeyIosSettingsAppleDeveloperId is
 // empty. Go lacks global const objects, but this object should be treated
 // as one. Modifying this object will have undesirable results.
-var EmptyKeyIosSettingsAppleDeveloperId *KeyIosSettingsAppleDeveloperId = &KeyIosSettingsAppleDeveloperId{empty: true}
+var EmptyKeyIosSettingsAppleDeveloperId = &KeyIosSettingsAppleDeveloperId{empty: true}
 
 func (r *KeyIosSettingsAppleDeveloperId) Empty() bool {
 	return r.empty

@@ -195,6 +195,40 @@ func newTestClient() *Client {
 	return NewClient(dcl.NewConfig())
 }
 
+func extractAppleDeveloperIdMap(t *testing.T, req map[string]interface{}) map[string]interface{} {
+	t.Helper()
+	iosMap, ok := req["iosSettings"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("expected iosSettings map in request, got %#v", req["iosSettings"])
+	}
+	appleMap, ok := iosMap["appleDeveloperId"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("expected appleDeveloperId map in iosSettings, got %#v", iosMap["appleDeveloperId"])
+	}
+	return appleMap
+}
+
+func assertNoPostApplyDiffs(t *testing.T, c *Client, rawDesired *Key, serverResp map[string]interface{}) *Key {
+	t.Helper()
+	rawNew := flattenKey(c, serverResp, rawDesired)
+	newState, err := canonicalizeKeyNewState(c, rawNew, rawDesired)
+	if err != nil {
+		t.Fatalf("canonicalizeKeyNewState failed: %v", err)
+	}
+	newDesired, err := canonicalizeKeyDesiredState(rawDesired, newState)
+	if err != nil {
+		t.Fatalf("canonicalizeKeyDesiredState failed: %v", err)
+	}
+	postDiffs, err := diffKey(c, newDesired, newState)
+	if err != nil {
+		t.Fatalf("post-apply diffKey failed: %v", err)
+	}
+	if len(postDiffs) != 0 {
+		t.Fatalf("expected zero post-apply diffs (no DiffAfterApplyError), got %v", postDiffs)
+	}
+	return newState
+}
+
 func TestAndroidSettingsSupportNonGoogleAppStoreDistribution(t *testing.T) {
 	c := newTestClient()
 
@@ -321,6 +355,24 @@ func TestAndroidSettingsSupportNonGoogleAppStoreDistribution(t *testing.T) {
 func TestIosSettingsAppleDeveloperIdLifecycle(t *testing.T) {
 	c := newTestClient()
 
+	t.Run("validate requires keyId and teamId while allowing nil PrivateKey", func(t *testing.T) {
+		missingKeyId := &KeyIosSettingsAppleDeveloperId{TeamId: stringPtr("TEAMID1234")}
+		if err := missingKeyId.validate(); err == nil {
+			t.Fatal("expected validate() to fail when keyId is missing")
+		}
+		missingTeamId := &KeyIosSettingsAppleDeveloperId{KeyId: stringPtr("KEYID12345")}
+		if err := missingTeamId.validate(); err == nil {
+			t.Fatal("expected validate() to fail when teamId is missing")
+		}
+		nilPrivateKey := &KeyIosSettingsAppleDeveloperId{
+			KeyId:  stringPtr("KEYID12345"),
+			TeamId: stringPtr("TEAMID1234"),
+		}
+		if err := nilPrivateKey.validate(); err != nil {
+			t.Fatalf("expected validate() to allow nil PrivateKey for partial updates, got: %v", err)
+		}
+	})
+
 	t.Run("create sends all fields and post-apply diff is empty", func(t *testing.T) {
 		desired := &Key{
 			Project:     stringPtr("example-project"),
@@ -343,20 +395,13 @@ func TestIosSettingsAppleDeveloperIdLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatalf("expandKey failed: %v", err)
 		}
-		iosMap, ok := req["iosSettings"].(map[string]interface{})
-		if !ok {
-			t.Fatalf("expected iosSettings map, got %#v", req["iosSettings"])
-		}
-		appleMap, ok := iosMap["appleDeveloperId"].(map[string]interface{})
-		if !ok {
-			t.Fatalf("expected appleDeveloperId map, got %#v", iosMap["appleDeveloperId"])
-		}
+		appleMap := extractAppleDeveloperIdMap(t, req)
 		if got, ok := appleMap["privateKey"].(*string); !ok || got == nil || *got != "test-private-key-1" {
 			t.Fatalf("expected privateKey in create payload, got %#v", appleMap["privateKey"])
 		}
 
 		// Server GetKey response omits INPUT_ONLY privateKey.
-		rawNew := flattenKey(c, map[string]interface{}{
+		newState := assertNoPostApplyDiffs(t, c, desired, map[string]interface{}{
 			"name":        "projects/example-project/keys/key-1",
 			"displayName": "ios-key",
 			"iosSettings": map[string]interface{}{
@@ -366,24 +411,9 @@ func TestIosSettingsAppleDeveloperIdLifecycle(t *testing.T) {
 					"teamId": "TEAMID1234",
 				},
 			},
-		}, desired)
-		newState, err := canonicalizeKeyNewState(c, rawNew, desired)
-		if err != nil {
-			t.Fatalf("canonicalizeKeyNewState failed: %v", err)
-		}
+		})
 		if newState.IosSettings.AppleDeveloperId.PrivateKey == nil || *newState.IosSettings.AppleDeveloperId.PrivateKey != "test-private-key-1" {
 			t.Fatalf("expected canonicalized newState to preserve PrivateKey, got %#v", newState.IosSettings.AppleDeveloperId)
-		}
-		newDesired, err := canonicalizeKeyDesiredState(desired, newState)
-		if err != nil {
-			t.Fatalf("canonicalizeKeyDesiredState failed: %v", err)
-		}
-		postDiffs, err := diffKey(c, newDesired, newState)
-		if err != nil {
-			t.Fatalf("post-apply diffKey failed: %v", err)
-		}
-		if len(postDiffs) != 0 {
-			t.Fatalf("expected zero post-apply diffs (no DiffAfterApplyError), got %v", postDiffs)
 		}
 	})
 
@@ -439,13 +469,12 @@ func TestIosSettingsAppleDeveloperIdLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatalf("newUpdateKeyUpdateKeyRequest failed: %v", err)
 		}
-		appleMap := req["iosSettings"].(map[string]interface{})["appleDeveloperId"].(map[string]interface{})
+		appleMap := extractAppleDeveloperIdMap(t, req)
 		if _, exists := appleMap["privateKey"]; exists {
 			t.Fatalf("expected privateKey to be omitted from partial update body, got %#v", appleMap)
 		}
 
-		// Post-apply check must yield 0 diffs.
-		rawNew := flattenKey(c, map[string]interface{}{
+		assertNoPostApplyDiffs(t, c, rawDesired, map[string]interface{}{
 			"name":        "projects/example-project/keys/key-1",
 			"displayName": "ios-key",
 			"iosSettings": map[string]interface{}{
@@ -455,22 +484,7 @@ func TestIosSettingsAppleDeveloperIdLifecycle(t *testing.T) {
 					"teamId": "TEAMID1234",
 				},
 			},
-		}, rawDesired)
-		newState, err := canonicalizeKeyNewState(c, rawNew, rawDesired)
-		if err != nil {
-			t.Fatalf("canonicalizeKeyNewState failed: %v", err)
-		}
-		newDesired, err := canonicalizeKeyDesiredState(rawDesired, newState)
-		if err != nil {
-			t.Fatalf("canonicalizeKeyDesiredState failed: %v", err)
-		}
-		postDiffs, err := diffKey(c, newDesired, newState)
-		if err != nil {
-			t.Fatalf("post-apply diffKey failed: %v", err)
-		}
-		if len(postDiffs) != 0 {
-			t.Fatalf("expected zero post-apply diffs, got %v", postDiffs)
-		}
+		})
 	})
 
 	t.Run("full update diffs privateKey even after GetKey canonicalization", func(t *testing.T) {
@@ -526,9 +540,24 @@ func TestIosSettingsAppleDeveloperIdLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatalf("newUpdateKeyUpdateKeyRequest failed: %v", err)
 		}
-		appleMap := req["iosSettings"].(map[string]interface{})["appleDeveloperId"].(map[string]interface{})
+		appleMap := extractAppleDeveloperIdMap(t, req)
 		if got, ok := appleMap["privateKey"].(*string); !ok || got == nil || *got != "test-private-key-2" {
 			t.Fatalf("expected updated privateKey in update body, got %#v", appleMap)
+		}
+
+		newState := assertNoPostApplyDiffs(t, c, rawDesired, map[string]interface{}{
+			"name":        "projects/example-project/keys/key-1",
+			"displayName": "ios-key",
+			"iosSettings": map[string]interface{}{
+				"allowedBundleIds": []interface{}{"com.example.app"},
+				"appleDeveloperId": map[string]interface{}{
+					"keyId":  "KEYID99999",
+					"teamId": "TEAMID5678",
+				},
+			},
+		})
+		if newState.IosSettings.AppleDeveloperId.PrivateKey == nil || *newState.IosSettings.AppleDeveloperId.PrivateKey != "test-private-key-2" {
+			t.Fatalf("expected updated PrivateKey to be preserved after apply, got %#v", newState.IosSettings.AppleDeveloperId)
 		}
 	})
 
@@ -563,6 +592,11 @@ func TestIosSettingsAppleDeveloperIdLifecycle(t *testing.T) {
 			t.Fatalf("expected canonicalizeKeyNewState not to inject AppleDeveloperId when absent on server, got %#v", rawInitial.IosSettings.AppleDeveloperId)
 		}
 
+		// Also verify canonicalizeNewKeyIosSettingsAppleDeveloperId does not inject into EmptyKeyIosSettingsAppleDeveloperId.
+		if got := canonicalizeNewKeyIosSettingsAppleDeveloperId(c, rawDesired.IosSettings.AppleDeveloperId, EmptyKeyIosSettingsAppleDeveloperId); got == nil || !got.Empty() {
+			t.Fatalf("expected explicitly empty actual AppleDeveloperId to stay empty, got %#v", got)
+		}
+
 		initial, err := canonicalizeKeyInitialState(rawInitial, rawDesired)
 		if err != nil {
 			t.Fatalf("canonicalizeKeyInitialState failed: %v", err)
@@ -578,6 +612,27 @@ func TestIosSettingsAppleDeveloperIdLifecycle(t *testing.T) {
 		if gotMask := dcl.UpdateMask(fds); gotMask != "iosSettings.appleDeveloperId" {
 			t.Fatalf("expected updateMask iosSettings.appleDeveloperId, got %q", gotMask)
 		}
+
+		req, err := newUpdateKeyUpdateKeyRequest(t.Context(), desired, c)
+		if err != nil {
+			t.Fatalf("newUpdateKeyUpdateKeyRequest failed: %v", err)
+		}
+		appleMap := extractAppleDeveloperIdMap(t, req)
+		if got, ok := appleMap["privateKey"].(*string); !ok || got == nil || *got != "test-private-key-1" {
+			t.Fatalf("expected privateKey in add update body, got %#v", appleMap)
+		}
+
+		assertNoPostApplyDiffs(t, c, rawDesired, map[string]interface{}{
+			"name":        "projects/example-project/keys/key-1",
+			"displayName": "ios-key",
+			"iosSettings": map[string]interface{}{
+				"allowedBundleIds": []interface{}{"com.example.app"},
+				"appleDeveloperId": map[string]interface{}{
+					"keyId":  "KEYID12345",
+					"teamId": "TEAMID1234",
+				},
+			},
+		})
 	})
 
 	t.Run("unset apple_developer_id uses parent mask and does not re-inject privateKey", func(t *testing.T) {
@@ -629,36 +684,24 @@ func TestIosSettingsAppleDeveloperIdLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatalf("newUpdateKeyUpdateKeyRequest failed: %v", err)
 		}
-		iosMap := req["iosSettings"].(map[string]interface{})
+		iosMap, ok := req["iosSettings"].(map[string]interface{})
+		if !ok {
+			t.Fatalf("expected iosSettings map in unset request, got %#v", req["iosSettings"])
+		}
 		if _, exists := iosMap["appleDeveloperId"]; exists {
 			t.Fatalf("expected appleDeveloperId to be omitted when unsetting, got %#v", iosMap)
 		}
 
 		// Server response after clearing omits appleDeveloperId; post-apply diff must be empty.
-		rawNew := flattenKey(c, map[string]interface{}{
+		newState := assertNoPostApplyDiffs(t, c, rawDesired, map[string]interface{}{
 			"name":        "projects/example-project/keys/key-1",
 			"displayName": "ios-key",
 			"iosSettings": map[string]interface{}{
 				"allowedBundleIds": []interface{}{"com.example.app"},
 			},
-		}, rawDesired)
-		newState, err := canonicalizeKeyNewState(c, rawNew, rawDesired)
-		if err != nil {
-			t.Fatalf("canonicalizeKeyNewState failed: %v", err)
-		}
+		})
 		if newState.IosSettings.AppleDeveloperId != nil && !newState.IosSettings.AppleDeveloperId.Empty() {
 			t.Fatalf("expected cleared AppleDeveloperId to be nil or empty, got %#v", newState.IosSettings.AppleDeveloperId)
-		}
-		newDesired, err := canonicalizeKeyDesiredState(rawDesired, newState)
-		if err != nil {
-			t.Fatalf("canonicalizeKeyDesiredState failed: %v", err)
-		}
-		postDiffs, err := diffKey(c, newDesired, newState)
-		if err != nil {
-			t.Fatalf("post-apply diffKey failed: %v", err)
-		}
-		if len(postDiffs) != 0 {
-			t.Fatalf("expected zero post-apply diffs after unset, got %v", postDiffs)
 		}
 
 		// Terraform state flattener must return nil for cleared AppleDeveloperId.

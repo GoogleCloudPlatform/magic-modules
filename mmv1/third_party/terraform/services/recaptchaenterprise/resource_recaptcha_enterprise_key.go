@@ -571,11 +571,7 @@ func resourceRecaptchaEnterpriseKeyUpdate(d *schema.ResourceData, meta interface
 		WebSettings:       expandRecaptchaEnterpriseKeyWebSettings(d.Get("web_settings")),
 		Name:              dcl.StringOrNil(d.Get("name").(string)),
 	}
-	if obj.IosSettings != nil && obj.IosSettings.AppleDeveloperId != nil && !obj.IosSettings.AppleDeveloperId.Empty() && !d.HasChange("ios_settings.0.apple_developer_id.0.private_key") {
-		// private_key is INPUT_ONLY; omit it when unchanged so partial updates do not
-		// emit iosSettings.appleDeveloperId.privateKey in updateMask.
-		obj.IosSettings.AppleDeveloperId.PrivateKey = nil
-	}
+	omitUnchangedAppleDeveloperPrivateKey(d, obj.IosSettings)
 	directive := tpgdclresource.UpdateDirective
 	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
 	if err != nil {
@@ -688,10 +684,11 @@ func expandRecaptchaEnterpriseKeyAndroidSettings(o interface{}) *KeyAndroidSetti
 		return EmptyKeyAndroidSettings
 	}
 	obj := objArr[0].(map[string]interface{})
+	supportNonGoogleAppStoreDistribution, _ := obj["support_non_google_app_store_distribution"].(bool)
 	return &KeyAndroidSettings{
 		AllowAllPackageNames:                 dcl.Bool(obj["allow_all_package_names"].(bool)),
 		AllowedPackageNames:                  tpgdclresource.ExpandStringArray(obj["allowed_package_names"]),
-		SupportNonGoogleAppStoreDistribution: dcl.Bool(obj["support_non_google_app_store_distribution"].(bool)),
+		SupportNonGoogleAppStoreDistribution: dcl.Bool(supportNonGoogleAppStoreDistribution),
 	}
 }
 
@@ -782,11 +779,25 @@ func expandRecaptchaEnterpriseKeyIosSettingsAppleDeveloperId(o interface{}) *Key
 	}
 }
 
+// omitUnchangedAppleDeveloperPrivateKey clears the INPUT_ONLY private_key on update
+// requests when unchanged so partial updates do not include
+// iosSettings.appleDeveloperId.privateKey in updateMask.
+func omitUnchangedAppleDeveloperPrivateKey(d *schema.ResourceData, ios *KeyIosSettings) {
+	if ios == nil || ios.AppleDeveloperId == nil || ios.AppleDeveloperId.Empty() {
+		return
+	}
+	if !d.HasChange("ios_settings.0.apple_developer_id.0.private_key") {
+		ios.AppleDeveloperId.PrivateKey = nil
+	}
+}
+
 func flattenRecaptchaEnterpriseKeyIosSettingsAppleDeveloperId(obj *KeyIosSettingsAppleDeveloperId, d *schema.ResourceData) interface{} {
 	if obj == nil || obj.Empty() {
 		return nil
 	}
 	privateKey := obj.PrivateKey
+	// Preserve state private_key when apple_developer_id is present on the server,
+	// since the API field is INPUT_ONLY and never returned on Read.
 	if privateKey == nil && d != nil {
 		if v, ok := d.Get("ios_settings.0.apple_developer_id.0.private_key").(string); ok && v != "" {
 			privateKey = dcl.String(v)

@@ -1287,7 +1287,7 @@ func canonicalizeNewKeyIosSettingsAppleDeveloperId(c *Client, des, nw *KeyIosSet
 	if nw == nil || nw.Empty() {
 		if dcl.IsEmptyValueIndirect(des) {
 			if c != nil && c.Config != nil {
-				c.Config.Logger.Info("Found explicitly empty value for KeyIosSettingsAppleDeveloperId while comparing non-nil desired to nil actual.  Returning desired object.")
+				c.Config.Logger.Info("Found explicitly empty value for KeyIosSettingsAppleDeveloperId while comparing non-nil desired to nil actual; returning desired object.")
 			}
 			return des
 		}
