@@ -37,9 +37,15 @@ samples:
     primary_resource_id: default
     steps:
       - name: contact_center_insights_authorized_view_basic
-      - name: contact_center_insights_authorized_view_basic_update
-      - name: contact_center_insights_authorized_view_basic_clear
-        config_path: templates/terraform/samples/services/contactcenterinsights/contact_center_insights_authorized_view_basic.tf.tmpl
+        vars:
+          display_name: Basic Authorized View
+          conversation_filter: null
+      - vars:
+          display_name: Updated Authorized View
+          conversation_filter: 'agent_id=\"123\"'
+      - vars:
+          display_name: Basic Authorized View
+          conversation_filter: null
   - name: contact_center_insights_authorized_view_full
     primary_resource_id: default
     resource_id_vars:
@@ -47,7 +53,12 @@ samples:
       authorized_view_id: example-authorized-view
     steps:
       - name: contact_center_insights_authorized_view_full
-      - name: contact_center_insights_authorized_view_full_update
+        vars:
+          display_name: Full Authorized View
+          conversation_filter: 'agent_id=\"123\"'
+      - vars:
+          display_name: Updated Full Authorized View
+          conversation_filter: 'quality_metadata.agent_info.teams:\"support\"'
 parameters:
   - name: location
     type: String
