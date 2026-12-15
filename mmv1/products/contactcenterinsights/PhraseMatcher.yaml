@@ -18,8 +18,8 @@ description: |
   and words in conversation transcripts.
 references:
   guides:
-    Configure custom highlights (phrase matchers): https://cloud.google.com/contact-center/insights/docs/custom-highlights-ui
-  api: https://cloud.google.com/contact-center/insights/docs/reference/rest/v1/projects.locations.phraseMatchers
+    Configure custom highlights (phrase matchers): https://docs.cloud.google.com/contact-center/insights/docs/custom-highlights-ui
+  api: https://docs.cloud.google.com/contact-center/insights/docs/reference/rest/v1/projects.locations.phraseMatchers
 base_url: projects/{{project}}/locations/{{location}}/phraseMatchers
 generate_list_resource: true
 self_link: projects/{{project}}/locations/{{location}}/phraseMatchers/{{name}}
