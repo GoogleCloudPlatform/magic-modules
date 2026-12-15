@@ -53,8 +53,8 @@ Because you're adding fields to an existing resource, extend existing `samples` 
 
 **Test Locations**:
 
-- MMv1 samples (default for MMv1 resources): `mmv1/templates/terraform/samples/services/<PRODUCT>/`
-- Handwritten resources (or MMv1 custom-check fallback): `mmv1/third_party/terraform/services/<PRODUCT>/resource_<product>_<resource>_test.go`
+- MMv1 samples (preferred): `mmv1/templates/terraform/samples/services/<PRODUCT>/`
+- Handwritten resources (or MMv1 fallback): `mmv1/third_party/terraform/services/<PRODUCT>/resource_<product>_<resource>_test.go`
 
 ### 4. Run Pre-Gen Checks
 
