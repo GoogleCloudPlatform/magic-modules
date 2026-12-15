@@ -1,0 +1,4 @@
+resource "google_compute_global_address" "{{$.PrimaryResourceId}}" {
+  name         = "{{index $.ResourceIdVars "global_address_name"}}"
+  network_tier = "PREMIUM"
+}
