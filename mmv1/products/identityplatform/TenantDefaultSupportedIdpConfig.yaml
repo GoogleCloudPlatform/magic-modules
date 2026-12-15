@@ -46,32 +46,35 @@ samples:
         # API caps display names at 20 characters, so no random suffix is added.
         test_vars_overrides:
           display_name: '"tf-test-tenant"'
+  # All steps reuse the same sweepable display_name (capped at 20 chars by the
+  # API, with a server-generated suffix) so the tenant is not replaced across
+  # update steps.
   - name: identity_platform_tenant_default_supported_idp_config_apple
     primary_resource_id: idp_config
     steps:
       - name: identity_platform_tenant_default_supported_idp_config_apple
         vars:
-          display_name: tenant
+          display_name: apple-tenant
         test_vars_overrides:
           display_name: '"tf-test-apple"'
       - name: identity_platform_tenant_default_supported_idp_config_apple_update
         vars:
-          display_name: tenant
+          display_name: apple-tenant
         test_vars_overrides:
           display_name: '"tf-test-apple"'
       - name: identity_platform_tenant_default_supported_idp_config_apple_unset_code_flow_config
         vars:
-          display_name: tenant
+          display_name: apple-tenant
         test_vars_overrides:
           display_name: '"tf-test-apple"'
       - name: identity_platform_tenant_default_supported_idp_config_apple_unset_bundle_ids
         vars:
-          display_name: tenant
+          display_name: apple-tenant
         test_vars_overrides:
           display_name: '"tf-test-apple"'
       - name: identity_platform_tenant_default_supported_idp_config_apple_unset
         vars:
-          display_name: tenant
+          display_name: apple-tenant
         test_vars_overrides:
           display_name: '"tf-test-apple"'
 parameters:
@@ -132,7 +135,7 @@ properties:
   - name: appleSignInConfig
     type: NestedObject
     description: |
-      Additional config for SignInWithApple. Only valid when `idp_id` is `apple.com`.
+      Additional config for Sign in with Apple. Only valid when `idp_id` is `apple.com`.
     properties:
       - name: bundleIds
         type: Array
@@ -143,7 +146,7 @@ properties:
       - name: codeFlowConfig
         type: NestedObject
         description: |
-          Additional config for Apple for code flow.
+          Additional config for Apple code flow.
         properties:
           - name: keyId
             type: String

@@ -11,9 +11,10 @@ resource "google_identity_platform_tenant_default_supported_idp_config" "{{$.Pri
 
   apple_sign_in_config {
     bundle_ids = ["com.example.app1", "com.example.app2"]
+
     code_flow_config {
       key_id      = "KEY1234567"
-      private_key = "-----BEGIN PRIVATE KEY-----\nexample-private-key-1\n-----END PRIVATE KEY-----"
+      private_key = "-----BEGIN PRIVATE KEY-----\nexample-private-key\n-----END PRIVATE KEY-----"
       team_id     = "TEAM123456"
     }
   }

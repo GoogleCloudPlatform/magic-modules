@@ -10,10 +10,11 @@ resource "google_identity_platform_tenant_default_supported_idp_config" "{{$.Pri
   client_secret = "secret"
 
   apple_sign_in_config {
-    bundle_ids = ["com.example.app2", "com.example.app3"]
+    bundle_ids = ["com.example.app3", "com.example.app2"]
+
     code_flow_config {
       key_id      = "KEY7654321"
-      private_key = "-----BEGIN PRIVATE KEY-----\nexample-private-key-2\n-----END PRIVATE KEY-----"
+      private_key = "-----BEGIN PRIVATE KEY-----\nupdated-private-key\n-----END PRIVATE KEY-----"
       team_id     = "TEAM654321"
     }
   }
