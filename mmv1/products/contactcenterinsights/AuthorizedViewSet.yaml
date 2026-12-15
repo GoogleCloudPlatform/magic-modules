@@ -22,18 +22,18 @@ references:
 base_url: projects/{{project}}/locations/{{location}}/authorizedViewSets
 generate_list_resource: true
 self_link: projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set_id}}
-create_url: projects/{{project}}/locations/{{location}}/authorizedViewSets
+create_url: projects/{{project}}/locations/{{location}}/authorizedViewSets?authorizedViewSetId={{authorized_view_set_id}}
 update_mask: true
 update_verb: PATCH
 id_format: projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set_id}}
 import_format:
   - projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set_id}}
 autogen_status: QXV0aG9yaXplZFZpZXdTZXRBdXRvZ2VuVjJBZ2VudA==
-custom_code:
-  pre_create: templates/terraform/pre_create/contact_center_insights_authorized_view_set.go.tmpl
 samples:
   - name: contact_center_insights_authorized_view_set_basic
     primary_resource_id: default
+    resource_id_vars:
+      authorized_view_set_id: example-authorized-view-set
     steps:
       - name: contact_center_insights_authorized_view_set_basic
         vars:
@@ -59,16 +59,16 @@ parameters:
     url_param_only: true
   - name: authorizedViewSetId
     type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    api_name: name
     description: |-
       A unique ID for the new AuthorizedViewSet. This ID will become the final
-      component of the AuthorizedViewSet's resource name. If no ID is specified,
-      a server-generated ID will be used.
+      component of the AuthorizedViewSet's resource name.
 
       This value should be 4-64 characters and must match the regular
       expression `^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`.
-    immutable: true
-    default_from_api: true
-    custom_flatten: templates/terraform/custom_flatten/id_from_name.tmpl
 properties:
   - name: name
     type: String
