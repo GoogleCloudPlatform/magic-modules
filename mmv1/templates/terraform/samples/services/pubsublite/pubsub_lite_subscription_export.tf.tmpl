@@ -1,0 +1,53 @@
+resource "google_pubsub_lite_topic" "{{$.PrimaryResourceId}}" {
+  name    = "{{index $.ResourceIdVars "topic_name"}}"
+  project = data.google_project.project.number
+  partition_config {
+    count = 1
+    capacity {
+      publish_mib_per_sec   = 4
+      subscribe_mib_per_sec = 8
+    }
+  }
+
+  retention_config {
+    per_partition_bytes = 32212254720
+  }
+}
+
+resource "google_pubsub_lite_topic" "dead_letter" {
+  name    = "{{index $.ResourceIdVars "dead_letter_topic_name"}}"
+  project = data.google_project.project.number
+  partition_config {
+    count = 1
+    capacity {
+      publish_mib_per_sec   = 4
+      subscribe_mib_per_sec = 8
+    }
+  }
+
+  retention_config {
+    per_partition_bytes = 32212254720
+  }
+}
+
+resource "google_pubsub_topic" "export" {
+  name = "{{index $.ResourceIdVars "export_topic_name"}}"
+}
+
+resource "google_pubsub_lite_subscription" "{{$.PrimaryResourceId}}" {
+  name  = "{{index $.ResourceIdVars "subscription_name"}}"
+  topic = google_pubsub_lite_topic.{{$.PrimaryResourceId}}.name
+  delivery_config {
+    delivery_requirement = "DELIVER_AFTER_STORED"
+  }
+  export_config {
+    desired_state     = "ACTIVE"
+    dead_letter_topic = google_pubsub_lite_topic.dead_letter.id
+    pubsub_config {
+      topic = "projects/${data.google_project.project.number}/topics/${google_pubsub_topic.export.name}"
+    }
+  }
+}
+
+data "google_project" "project" {
+}

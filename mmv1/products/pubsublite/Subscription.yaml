@@ -31,8 +31,11 @@ timeouts:
   update_minutes: 20
   delete_minutes: 20
 deprecation_message: '[Pubsub Lite is deprecated and will be turned down effective March 18, 2026](https://cloud.google.com/pubsub/lite/docs/release-notes#June_17_2024). The resource will be removed in a future major release, please use `google_pubsub_subscription` instead.'
+custom_diff:
+  - pubsubLiteSubscriptionExportConfigCustomizeDiff
 custom_code:
   encoder: templates/terraform/encoders/pubsub_lite.tmpl
+  constants: templates/terraform/constants/pubsub_lite_subscription.go.tmpl
 samples:
   - name: pubsub_lite_subscription_basic
     primary_resource_id: example
@@ -40,6 +43,31 @@ samples:
       - name: pubsub_lite_subscription_basic
         resource_id_vars:
           topic_name: example-topic
+          subscription_name: example-subscription
+  - name: pubsub_lite_subscription_export
+    primary_resource_id: example
+    steps:
+      - name: pubsub_lite_subscription_export
+        resource_id_vars:
+          topic_name: example-topic
+          dead_letter_topic_name: example-dead-letter-topic
+          export_topic_name: example-export-topic
+          subscription_name: example-subscription
+      - name: pubsub_lite_subscription_export_update
+        resource_id_vars:
+          topic_name: example-topic
+          dead_letter_topic_name: example-dead-letter-topic
+          dead_letter_topic_updated_name: example-dead-letter-topic-2
+          export_topic_name: example-export-topic
+          export_topic_updated_name: example-export-topic-2
+          subscription_name: example-subscription
+      - name: pubsub_lite_subscription_export_unset
+        resource_id_vars:
+          topic_name: example-topic
+          dead_letter_topic_name: example-dead-letter-topic
+          dead_letter_topic_updated_name: example-dead-letter-topic-2
+          export_topic_name: example-export-topic
+          export_topic_updated_name: example-export-topic-2
           subscription_name: example-subscription
 parameters:
   - name: region
@@ -87,3 +115,49 @@ properties:
           - DELIVER_IMMEDIATELY
           - DELIVER_AFTER_STORED
           - DELIVERY_REQUIREMENT_UNSPECIFIED
+  - name: exportConfig
+    type: NestedObject
+    description: |
+      If present, messages are automatically written from the Pub/Sub Lite topic
+      associated with this subscription to a destination. User subscriber clients
+      must not connect to this subscription.
+    properties:
+      - name: desiredState
+        type: Enum
+        description: |
+          The desired state of this export. Setting this to values other than
+          `ACTIVE` and `PAUSED` will result in an error.
+        required: true
+        enum_values:
+          - ACTIVE
+          - PAUSED
+      - name: currentState
+        type: String
+        description: |
+          The current state of the export, which may differ from the desired state
+          due to errors (for example, `ACTIVE`, `PAUSED`, `PERMISSION_DENIED`, or `NOT_FOUND`).
+        output: true
+      - name: deadLetterTopic
+        type: String
+        description: |
+          The name of an optional Pub/Sub Lite topic to publish messages that cannot be
+          exported to the destination. For example, a message cannot be published to the
+          Pub/Sub service because it does not satisfy the constraints documented at
+          https://cloud.google.com/pubsub/docs/publisher.
+
+          Structured like: `projects/{project_number}/locations/{location}/topics/{topic_id}`.
+          Must be within the same project and location as the subscription. The topic
+          may be changed or removed.
+      - name: pubsubConfig
+        type: NestedObject
+        description: |
+          Messages are automatically written from the Pub/Sub Lite topic associated
+          with this subscription to a Pub/Sub topic.
+        properties:
+          - name: topic
+            type: String
+            description: |
+              The name of the Pub/Sub topic.
+              Structured like: `projects/{project_number}/topics/{topic_id}`.
+              The topic may be changed.
+            required: true
