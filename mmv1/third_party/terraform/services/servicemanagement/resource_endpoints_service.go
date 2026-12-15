@@ -413,6 +413,9 @@ func resourceEndpointsServiceRead(d *schema.ResourceData, meta interface{}) erro
 	if err := d.Set("dns_address", service.Name); err != nil {
 		return fmt.Errorf("Error setting dns_address: %s", err)
 	}
+	if err := d.Set("project", service.ProducerProjectId); err != nil {
+		return fmt.Errorf("Error setting project: %s", err)
+	}
 	if err := d.Set("apis", flattenServiceManagementAPIs(service.Apis)); err != nil {
 		return fmt.Errorf("Error setting apis: %s", err)
 	}
