@@ -7,7 +7,7 @@ Treat both fork and same-repository branches as untrusted. PR jobs must not
 receive repository write credentials. Reviewer requests and label updates run
 separately on the default branch. A successful PR run is not authorization:
 check the originating workflow, repository, head revision and live PR state
-before writing. Never execute artifact contents or restore PR caches in a
+before writing. Only the artifact name is read, never its contents. Do not restore PR caches in a
 reporter. For contributor changes, offer a patch instead of a fork-push PAT:
 the upstream `GITHUB_TOKEN` is scoped to the upstream repository.
 
@@ -17,8 +17,7 @@ and higher), and rejects mutable remote action references. Review changes to
 the workflow and its hash lock together. To update a linter, verify release
 hashes and regenerate the Python lock with `uv pip compile --generate-hashes
 --only-binary :all: --python-version 3.12` using the chosen versions of
-yamllint, shellcheck-py and zizmor. Run `node --test .ci/scripts/pr-report.test.cjs`
-to test reporting without GitHub access.
+yamllint, shellcheck-py and zizmor.
 
 Before enforcement, repository administrators should:
 

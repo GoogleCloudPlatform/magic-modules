@@ -1,0 +1,132 @@
+name: PR reporting
+permissions: {}
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] - validate metadata only, never download PR code or artifacts
+    workflows: [request-reviewer, override-labels]
+    types: [completed]
+  issue_comment: # zizmor: ignore[dangerous-triggers] - author identity only, no comment text
+    types: [created]
+
+jobs:
+  resolve:
+    if: >-
+      github.repository == 'GoogleCloudPlatform/magic-modules' &&
+      ((github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.repository.full_name == github.repository &&
+        (github.event.workflow_run.path == '.github/workflows/request-reviewer.yml' ||
+         github.event.workflow_run.path == '.github/workflows/override-labels.yml')) ||
+       (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+        github.event.issue.state == 'open' && !github.event.issue.draft &&
+        github.event.comment.user.id == github.event.issue.user.id))
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      author: ${{ steps.pr.outputs.author }}
+      label: ${{ steps.pr.outputs.label }}
+      state: ${{ steps.pr.outputs.state }}
+    steps:
+      - id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          NUMBER: ${{ github.event.issue.number }}
+        shell: bash
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          if [[ -n "$RUN_ID" ]]; then
+            # Fork runs may have no pull_requests association. Only use the marker as a lookup hint.
+            marker=$(gh api "$api/actions/runs/$RUN_ID/artifacts" --paginate --slurp |
+              jq -er --arg prefix "pr-$ATTEMPT-" '
+                [.[].artifacts[] | select(.expired == false and (.name | startswith($prefix)))]
+                | if length == 0 then "" elif length == 1 then .[0].name | ltrimstr($prefix)
+                  else error("Ambiguous PR marker") end')
+            if [[ -z "$marker" ]]; then echo "No PR marker for this attempt"; exit 0; fi
+            if ! [[ "$marker" =~ ^([1-9][0-9]*)-(review|(un)?labeled-override-(breaking-change|missing-service-labels))$ ]]; then
+              echo "Invalid PR marker" >&2
+              exit 1
+            fi
+            NUMBER=${BASH_REMATCH[1]}
+            marker=${BASH_REMATCH[2]}
+          fi
+          gh api "$api/pulls/$NUMBER" |
+            jq -r --slurpfile event "$GITHUB_EVENT_PATH" --arg marker "${marker:-review}" '
+              $event[0] as $e | $e.workflow_run as $run |
+              select(.state == "open" and .base.repo.id == $e.repository.id and .head.repo != null) |
+              if $run then
+                select(.head.repo.id == $run.head_repository.id and .head.ref == $run.head_branch and
+                       .head.sha == $run.head_sha and (.base.ref | test("^(main|FEATURE-BRANCH-[^/]*)$"))) |
+                select(($run.pull_requests | length) == 0 or
+                       ([$run.pull_requests[] | [.number, .base.ref]] == [[.number, .base.ref]]))
+              else select(.user.id == $e.comment.user.id) end |
+              if $marker == "review" then
+                select(.draft == false and ($run == null or $run.path == ".github/workflows/request-reviewer.yml")) |
+                "number=\(.number)\nauthor=\(.user.login)"
+              else
+                select($run.path == ".github/workflows/override-labels.yml") |
+                ($marker | capture("^(?<action>unlabeled|labeled)-(?<label>.+)$")) as $m |
+                any(.labels[]; .name == $m.label) as $present |
+                select($present == ($m.action == "labeled")) |
+                "label=\($m.label)\nstate=\(if $present then "success" else "failure" end)"
+              end' >> "$GITHUB_OUTPUT"
+          if [[ ! -s "$GITHUB_OUTPUT" ]]; then echo "Skipping stale or ineligible PR event"; fi
+
+  request-review:
+    needs: resolve
+    if: needs.resolve.outputs.number
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
+        with:
+          go-version: '1.26.10'
+          cache: false
+      - name: Request reviewers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.resolve.outputs.number }}
+          AUTHOR: ${{ needs.resolve.outputs.author }}
+        run: |
+          case "$AUTHOR" in
+            copybara-service) reviewers=melinath ;;
+            modular-apprentice) reviewers=ScottSuarez,slevenick ;;
+            *)
+              gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" |
+                tar -xz --strip-components=1 --wildcards '*/.ci/magician/*' '*/tools/issue-labeler/*'
+              (cd .ci/magician && go build .)
+              GITHUB_TOKEN="$GH_TOKEN" .ci/magician/magician request-reviewer "$PR_NUMBER"
+              exit 0 ;;
+          esac
+          gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --add-reviewer "$reviewers"
+
+  override:
+    needs: resolve
+    if: needs.resolve.outputs.label
+    runs-on: ubuntu-24.04
+    permissions:
+      statuses: write
+    steps:
+      - name: Report override status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          LABEL: ${{ needs.resolve.outputs.label }}
+          STATE: ${{ needs.resolve.outputs.state }}
+        run: |
+          case "$LABEL" in
+            override-breaking-change) context=terraform-provider-breaking-change-test ;;
+            override-missing-service-labels) context=terraform-provider-missing-service-labels ;;
+            *) exit 1 ;;
+          esac
+          if [[ "$STATE" == success ]]; then action=applied; else action=removed; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$STATE" \
+            -f context="$context" -f description="$LABEL $action"

@@ -11,15 +11,10 @@ jobs:
     if: github.event.pull_request.state == 'open' && !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     steps:
-      - name: Record untrusted PR metadata
-        run: |
-          jq -c '{number, action, base: .pull_request.base.ref,
-            head: .pull_request.head.ref, sha: .pull_request.head.sha,
-            repo: .pull_request.head.repo.id}' "$GITHUB_EVENT_PATH" > pr.json
-          test "$(wc -c < pr.json)" -le 4096
+      - run: echo review > marker
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: pr-${{ github.run_attempt }}
-          path: pr.json
+          name: pr-${{ github.run_attempt }}-${{ github.event.number }}-review
+          path: marker
           retention-days: 1
           if-no-files-found: error

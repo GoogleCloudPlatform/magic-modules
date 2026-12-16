@@ -56,5 +56,3 @@ jobs:
                   check(job)
               check(doc.get("runs", {}))
           PY
-      - name: Test PR reporting policy
-        run: node --test .ci/scripts/pr-report.test.cjs
