@@ -77,7 +77,13 @@ func TestSignatureAlgorithmDiffSuppress(t *testing.T) {
 
 An **acceptance test** verifies that a resource can be created, updated, and destroyed successfully.
 
-> **Note:** All resources should have a "basic" test covering the minimal required fields. Additional tests should be added to cover all fields, with updatable fields being covered by an update step. Updatable fields are fields that can be updated without recreating the entire resource; that is, they are not marked `immutable` in MMv1 or `ForceNew` in handwritten code. For full `SET`/`MODIFY`/`UNSET` coverage rules and `--exhaustive` validation patterns, see [Exhaustive acceptance testing]({{< ref "/test/exhaustive-testing" >}}).
+> **Note:** All resources should have a "basic" test covering the minimal required fields. Additional tests should be added to cover all configurable fields, with updatable fields being covered by an update step. Updatable fields are fields that can be updated without recreating the entire resource; that is, they are not marked `immutable` in MMv1 or `ForceNew` in handwritten code. For full `SET`/`MODIFY`/`UNSET` coverage rules and `--exhaustive` validation patterns, see [Exhaustive acceptance testing]({{< ref "/test/exhaustive-testing" >}}).
+
+Computed-only (`output: true` in MMv1, or `Computed: true` without `Optional`/`Required` in handwritten schemas) fields generally do not need new or separate acceptance tests—existing tests with `ImportStateVerify` already exercise read, flatten, and import. Add or update tests for an output-only field only when:
+
+- The resource has no active acceptance test.
+- The field is only populated when an optional parent block or feature is configured—extend an existing acceptance test to enable it rather than adding a new one.
+- The field has non-trivial `custom_flatten` or decoder logic—prefer a focused [unit test]({{< ref "#add-unit-tests" >}}) (and run an existing acceptance test to verify live API responses).
 
 {{% tabs "add-acceptance-test" %}}
 {{< tab "MMv1" >}}

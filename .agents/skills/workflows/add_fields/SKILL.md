@@ -42,9 +42,13 @@ Add the requested field(s) to the requested resource(s).
 
 Field tests should exist according to the following rules:
 
-- Every field must be present in at least one test step.
+- Every configurable field must be present in at least one test step.
 - Every mutable field must have its value altered in an update step.
 - It's preferable for optional fields to be missing in at least one step to ensure that they're truly optional.
+- Computed-only (`output: true`) fields generally do **not** need new or separate acceptance tests—existing tests with `ImportStateVerify` already exercise read, flatten, and import. Add or update tests for an `output: true` field only when:
+  - the resource has no active acceptance test,
+  - the field is only populated when an optional parent block or feature is configured (extend an existing test to enable it rather than adding a new one), or
+  - the field has non-trivial `custom_flatten` or decoder logic (prefer a focused unit test per [`.agents/knowledge/test/unit-test-scope.md`](../../../knowledge/test/unit-test-scope.md), alongside running an existing acceptance test).
 
 Because you're adding fields to an existing resource, extend existing `samples` (using multi-step `vars:` with `null` for scalar unsets, or per-step `.tf.tmpl` files for nested blocks) or an existing handwritten update test rather than adding new tests.
 
