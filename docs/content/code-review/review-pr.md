@@ -29,8 +29,9 @@ to review by repository maintainers. For community members, this is not required
       * remember to check for changes in default behaviour like changing the flags on delete! 
    1. verify the change **fully** resolves the linked issues, if any. If it does not, change the "Fixes" message to "Part of".
 1. Check the tests added/modified to ensure that:
-   1. all fields added/updated in the PR appear in at least one test.
+   1. all configurable fields added/updated in the PR appear in at least one test.
       * It is advisable to test updating from a non-zero value to a zero value if feasible.
+      * Computed-only (`output: true`) fields generally do not need new or separate acceptance tests—existing tests with `ImportStateVerify` already exercise read, flatten, and import. Expect new or updated tests for an `output: true` field only when the resource has no active acceptance test, the field is only populated when an optional parent block or feature is configured (extend an existing test to enable it rather than adding a new one), or the field has non-trivial `custom_flatten` or decoder logic (prefer a focused [unit test]({{< ref "/test/test#add-unit-tests" >}})).
    1. all mutable fields are tested in at least one update test, and handwritten update steps include `ConfigPlanChecks` verifying `plancheck.ResourceActionUpdate` (so updates are confirmed in-place rather than silently recreating or no-oping).
    1. all resources in the acceptance tests have a `tf-test` or `tf_test` prefix in their primary id field.
    1. all handwritten test Config steps include import steps following them
