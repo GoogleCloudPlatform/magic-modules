@@ -1230,6 +1230,8 @@ auxiliary_node_groups{
 
 * `accelerators` - (Optional) The Compute Engine accelerator (GPU) configuration for these instances. Can be specified multiple times. Structure is [documented below](#nested_auxiliary_node_groups_accelerators).
 
+* `instance_flexibility_policy` - (Optional) Instance flexibility Policy allowing a mixture of VM shapes and provisioning models. Structure is [documented below](#nested_auxiliary_node_groups_instance_flexibility_policy).
+
 <a name="nested_auxiliary_node_groups_disk_config"></a>The `disk_config` block supports:
 
 * `boot_disk_type` - (Optional) The disk type of the primary disk attached to each node.
@@ -1267,6 +1269,74 @@ auxiliary_node_groups{
 * `accelerator_type` - (Required) The short name of the accelerator type to expose to this instance. For example, `nvidia-tesla-k80`.
 
 * `accelerator_count` - (Required) The number of the accelerator cards of this type exposed to this instance. Often restricted to one of `1`, `2`, `4`, or `8`.
+
+- - -
+
+<a name="nested_auxiliary_node_groups_instance_flexibility_policy"></a>The `instance_flexibility_policy` block supports:
+
+* `instance_selection_list` - (Optional) List of instance selection options that the group will use when creating new VMs. Structure is [documented below](#nested_auxiliary_node_groups_instance_selection_list).
+
+* `provisioning_model_mix` - (Optional) Defines how the Group selects the provisioning model to ensure required reliability. Structure is [documented below](#nested_auxiliary_node_groups_provisioning_model_mix).
+
+* `instance_selection_results` - (Computed) A list of instance selection results in the group. Structure is [documented below](#nested_auxiliary_node_groups_instance_selection_results).
+
+* `instance_machine_types` - (Computed) A map of instance short name to machine type. The key is the short name of the Compute Engine instance, and the value is the full machine-type name (e.g., `"n1-standard-16"`).
+
+- - -
+
+<a name="nested_auxiliary_node_groups_instance_selection_list"></a>The `instance_selection_list` block supports:
+
+* `machine_types` - (Required) Full machine-type names, e.g. `"n1-standard-16"`.
+
+* `rank` - (Optional) Preference of this instance selection. A lower number means higher preference. Dataproc will first try to create a VM based on the machine-type with priority rank and fallback to next rank based on availability. Machine types and instance selections with the same priority have the same preference.
+
+* `disk_config` - (Optional) Disk configuration to apply to the instances in this instance selection. Structure is [documented below](#nested_auxiliary_node_groups_instance_selection_list_disk_config).
+
+- - -
+
+<a name="nested_auxiliary_node_groups_instance_selection_list_disk_config"></a>The `disk_config` block supports:
+
+* `boot_disk_type` - (Required) The disk type of the primary disk attached to each node. Such as `"pd-ssd"` or `"pd-standard"`.
+
+* `boot_disk_size_gb` - (Optional, Computed) Size of the primary disk attached to each node, specified in GB. The smallest allowed disk size is 10GB.
+
+* `boot_disk_provisioned_iops` - (Optional) Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle.
+
+* `boot_disk_provisioned_throughput` - (Optional) Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle.
+
+* `local_ssd_interface` - (Optional) Interface type of local SSDs (default is `"scsi"`). Valid values: `"scsi"` (Small Computer System Interface), `"nvme"` (Non-Volatile Memory Express).
+
+* `num_local_ssds` - (Optional) The amount of local SSD disks that will be attached to each cluster node. Defaults to 0.
+
+* `attached_disk_config` - (Optional) Attached disk configuration. Structure is [documented below](#nested_auxiliary_node_groups_instance_selection_list_attached_disk_config).
+
+- - -
+
+<a name="nested_auxiliary_node_groups_instance_selection_list_attached_disk_config"></a>The `attached_disk_config` block supports:
+
+* `disk_size_gb` - (Required) Size of the attached disk, specified in GB.
+
+* `type` - (Required) The disk type of the attached disk. Currently only supports Hyperdisks: `"hyperdisk-balanced"`, `"hyperdisk-extreme"`, `"hyperdisk-ml"`, `"hyperdisk-throughput"`.
+
+* `provisioned_iops` - (Optional) Indicates how many IOPS to provision for the disk.
+
+* `provisioned_throughput` - (Optional) Indicates how much throughput to provision for the disk.
+
+- - -
+
+<a name="nested_auxiliary_node_groups_provisioning_model_mix"></a>The `provisioning_model_mix` block supports:
+
+* `standard_capacity_base` - (Optional) The base capacity that will always use Standard VMs to avoid risk of more preemption than the minimum capacity you need.
+
+* `standard_capacity_percent_above_base` - (Optional) The percentage of target capacity that should use Standard VM. The remaining percentage will use Spot VMs.
+
+- - -
+
+<a name="nested_auxiliary_node_groups_instance_selection_results"></a>The `instance_selection_results` block supports:
+
+* `machine_type` - (Computed) Full machine-type names, e.g. `"n1-standard-16"`.
+
+* `vm_count` - (Computed) Number of VM provisioned with the machine_type.
 
 
 - - -
