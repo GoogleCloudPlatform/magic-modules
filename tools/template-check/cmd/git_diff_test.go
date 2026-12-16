@@ -287,3 +287,81 @@ func TestGitFlagsResolve_MergeBaseOnDivergedBranch(t *testing.T) {
 		t.Fatalf("expected 0 legacy apiary matches on diverged branch, got %+v", matches)
 	}
 }
+
+func TestGitDiffHardening(t *testing.T) {
+	repo, runGit, write := initTestGitRepo(t)
+	write("README.md", "ok\n")
+	runGit("add", ".")
+	runGit("commit", "-m", "init")
+
+	tmp := t.TempDir()
+	existing := filepath.Join(tmp, "keep.txt")
+	if err := os.WriteFile(existing, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	missing := filepath.Join(tmp, "should-not-exist")
+	for _, bad := range []string{"--output=" + existing, "--output=" + missing, "no-such-ref"} {
+		if _, _, err := (&gitFlags{repoDir: repo, baseRef: bad}).resolve(); err == nil {
+			t.Errorf("resolve(%q) = nil, want error", bad)
+		}
+	}
+	if data, err := os.ReadFile(existing); err != nil || string(data) != "keep" {
+		t.Errorf("existing file modified: data=%q err=%v", data, err)
+	}
+	if _, err := os.Stat(missing); !os.IsNotExist(err) {
+		t.Errorf("missing file unexpectedly created: err=%v", err)
+	}
+
+	outside := filepath.Join(tmp, "secret.md")
+	if err := os.WriteFile(outside, []byte("SECRET_URL\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(repo, "sym.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(tmp, "nope"), filepath.Join(repo, "broken.md")); err != nil {
+		t.Fatal(err)
+	}
+	write("real.md", "VISIBLE\n")
+
+	r, closeFn, err := (&diffFlags{gitFlags: gitFlags{repoDir: repo, baseRef: "main", includeUntracked: true}}).open(0, nil)
+	if err != nil {
+		t.Fatalf("open with symlinks failed: %v", err)
+	}
+	defer closeFn()
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "SECRET_URL") || !strings.Contains(string(raw), "VISIBLE") {
+		t.Errorf("unexpected diff output: %q", raw)
+	}
+
+	for _, df := range []string{existing, "-"} {
+		dr, closeDR, err := (&diffFlags{diffFile: df}).open(0, nil)
+		if err != nil {
+			t.Fatalf("open(%q) error: %v", df, err)
+		}
+		closeDR()
+		if lr, ok := dr.(*io.LimitedReader); !ok || lr.N != 50<<20 {
+			t.Errorf("open(%q) = %#v, want *io.LimitedReader with N=%d", df, dr, 50<<20)
+		}
+	}
+}
+
+func TestAppendUntrackedFileDiff_Quoting(t *testing.T) {
+	for _, tc := range []struct {
+		rel, wantA, wantB string
+	}{
+		{"docs/normal.md", "a/docs/normal.md", "b/docs/normal.md"},
+		{"foo_test.go\t.md", `"a/foo_test.go\t.md"`, `"b/foo_test.go\t.md"`},
+		{"y\n+++ /dev/null", `"a/y\n+++ /dev/null"`, `"b/y\n+++ /dev/null"`},
+	} {
+		var buf bytes.Buffer
+		appendUntrackedFileDiff(&buf, tc.rel, []byte("x\n"))
+		want := "diff --git " + tc.wantA + " " + tc.wantB + "\n--- /dev/null\n+++ " + tc.wantB + "\n@@ -0,0 +1,1 @@\n+x\n"
+		if got := buf.String(); got != want {
+			t.Errorf("appendUntrackedFileDiff(%q):\ngot:  %q\nwant: %q", tc.rel, got, want)
+		}
+	}
+}

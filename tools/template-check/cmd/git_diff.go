@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -37,8 +38,17 @@ func (f *gitFlags) resolve() (repoDir, baseRef string, err error) {
 	if baseRef == "" || baseRef == "origin/" {
 		baseRef = resolveDefaultBaseRef(repoDir)
 	}
+	if strings.HasPrefix(baseRef, "-") {
+		return "", "", fmt.Errorf("invalid base ref %q", baseRef)
+	}
+	cmd := exec.Command("git", "rev-parse", "--verify", "--end-of-options", baseRef+"^{commit}")
+	cmd.Dir = repoDir
+	out, err := cmd.Output()
+	if err != nil {
+		return "", "", fmt.Errorf("invalid base ref %q: %w", baseRef, err)
+	}
 
-	return repoDir, mergeBase(repoDir, baseRef), nil
+	return repoDir, mergeBase(repoDir, strings.TrimSpace(string(out))), nil
 }
 
 type diffFlags struct {
@@ -57,13 +67,13 @@ func (f *diffFlags) open(contextLines int, pathspecs []string) (io.Reader, func(
 	noop := func() {}
 	if f.diffFile != "" {
 		if f.diffFile == "-" {
-			return os.Stdin, noop, nil
+			return io.LimitReader(os.Stdin, 50<<20), noop, nil
 		}
 		file, err := os.Open(f.diffFile)
 		if err != nil {
 			return nil, noop, fmt.Errorf("failed to open diff file %s: %w", f.diffFile, err)
 		}
-		return file, func() { _ = file.Close() }, nil
+		return io.LimitReader(file, 50<<20), func() { _ = file.Close() }, nil
 	}
 
 	repoDir, baseRef, err := f.resolve()
@@ -87,7 +97,11 @@ func (f *diffFlags) open(contextLines int, pathspecs []string) (io.Reader, func(
 		return nil, noop, err
 	}
 	for _, rel := range untracked {
-		raw, err := os.ReadFile(filepath.Join(repoDir, filepath.FromSlash(rel)))
+		p := filepath.Join(repoDir, filepath.FromSlash(rel))
+		if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() || fi.Size() > 10<<20 {
+			continue
+		}
+		raw, err := os.ReadFile(p)
 		if err != nil {
 			return nil, noop, fmt.Errorf("failed to read untracked file %s: %w", rel, err)
 		}
@@ -104,7 +118,11 @@ func appendUntrackedFileDiff(buf *bytes.Buffer, relPath string, content []byte) 
 		buf.WriteByte('\n')
 	}
 	lines := strings.Split(strings.TrimSuffix(string(content), "\n"), "\n")
-	fmt.Fprintf(buf, "diff --git a/%s b/%s\n--- /dev/null\n+++ b/%s\n@@ -0,0 +1,%d @@\n", relPath, relPath, relPath, len(lines))
+	aPath, bPath := "a/"+relPath, "b/"+relPath
+	if strings.ContainsAny(relPath, "\t\r\n\"\\") {
+		aPath, bPath = strconv.Quote(aPath), strconv.Quote(bPath)
+	}
+	fmt.Fprintf(buf, "diff --git %s %s\n--- /dev/null\n+++ %s\n@@ -0,0 +1,%d @@\n", aPath, bPath, bPath, len(lines))
 	for _, line := range lines {
 		buf.WriteByte('+')
 		buf.WriteString(line)
@@ -148,7 +166,7 @@ func mergeBase(repoDir, baseRef string) string {
 }
 
 func runGitDiff(repoDir, baseRef string, contextLines int, pathspecs []string) ([]byte, error) {
-	args := []string{"diff", fmt.Sprintf("-U%d", contextLines), baseRef, "--"}
+	args := []string{"diff", "--no-ext-diff", "--no-textconv", fmt.Sprintf("-U%d", contextLines), baseRef, "--"}
 	args = append(args, pathspecs...)
 
 	cmd := exec.Command("git", args...)
