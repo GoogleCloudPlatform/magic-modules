@@ -93,8 +93,9 @@ resource "google_apihub_spec" "{{$.PrimaryResourceId}}" {
     }
   }
 
+  # Intentionally reversed (dep-2 before dep-1) to verify set-order insensitivity.
   deployments = [
-    "{{index $.Vars "deployment_1"}}",
     "{{index $.Vars "deployment_2"}}",
+    "{{index $.Vars "deployment_1"}}",
   ]
 }

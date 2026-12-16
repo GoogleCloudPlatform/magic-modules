@@ -27,8 +27,11 @@ var (
 // BootstrapApihubSpecLintProject returns the isolated bootstrapped API Hub
 // project from BootstrapApihubInstanceProject and ensures the `standard-linter`
 // system plugin is disabled for tests that explicitly manage `lint_response` on
-// OpenAPI specs, since background linting otherwise overwrites `lint_response`
-// asynchronously after CreateSpec.
+// OpenAPI specs. Background linting otherwise overwrites `lint_response`
+// asynchronously after CreateSpec and breaks Terraform's post-apply empty-plan
+// check (which ignore_read_extra / ImportStateVerifyIgnore cannot suppress).
+// No other apihub acceptance test using BootstrapApihubInstanceProject relies
+// on standard-linter remaining enabled.
 func BootstrapApihubSpecLintProject(t *testing.T) string {
 	t.Helper()
 
@@ -48,10 +51,6 @@ func BootstrapApihubSpecLintProject(t *testing.T) string {
 
 func ensureApihubStandardLinterDisabled(t *testing.T, config *transport_tpg.Config, project string) {
 	t.Helper()
-
-	if project == "" {
-		return
-	}
 
 	bootstrapApihubSpecMu.Lock()
 	defer bootstrapApihubSpecMu.Unlock()

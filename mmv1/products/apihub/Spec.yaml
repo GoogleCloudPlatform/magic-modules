@@ -92,6 +92,8 @@ samples:
       api: BootstrapApihubSpecApi(t)
       version: BootstrapApihubSpecVersion(t)
     ignore_read_extra:
+      # Async standard-linter can populate lint_response and bump update_time between Apply and ImportState.
+      - lint_response
       - update_time
     steps:
       - name: apihub_spec_contents
@@ -119,8 +121,6 @@ samples:
       version: BootstrapApihubSpecVersion(t)
       deployment_1: BootstrapApihubSpecDeployment(t, "tf-boot-spec-dep-1")
       deployment_2: BootstrapApihubSpecDeployment(t, "tf-boot-spec-dep-2")
-    ignore_read_extra:
-      - update_time
     steps:
       - name: apihub_spec_full
         vars:
@@ -288,12 +288,13 @@ properties:
   - name: lintResponse
     type: NestedObject
     default_from_api: true
-    description: |-
-      The lint response for the spec. Only persisted for parsed OpenAPI specs.
-      When the API Hub `standard-linter` plugin is enabled, API Hub
-      asynchronously populates and overwrites `lint_response` after OpenAPI spec
-      create and update operations; once set, `lint_response` cannot be cleared
-      in place by the API.
+    description: |
+      The lint response for the spec. Only returned for parsed OpenAPI specs
+      created with inline `contents`. When the API Hub `standard-linter` plugin
+      is enabled, API Hub asynchronously populates and overwrites
+      `lint_response` after OpenAPI spec create and `contents`-updating update
+      operations; once set, `lint_response` cannot be cleared in place by the
+      API.
     properties:
       - name: issues
         type: Array
@@ -309,7 +310,7 @@ properties:
             - name: path
               type: Array
               required: true
-              description: |-
+              description: |
                 An array of strings indicating the location in the analyzed
                 document where the rule was triggered.
               item_type:
@@ -409,7 +410,7 @@ properties:
   - name: attributes
     type: Map
     key_name: attribute
-    description: |-
+    description: |
       The list of user-defined attributes associated with the spec. Each block's
       `attribute` key must be the full attribute resource name, in the format
       `projects/{project}/locations/{location}/attributes/{attribute}`. Exactly
@@ -477,8 +478,8 @@ properties:
                 type: String
   - name: deployments
     type: Array
-    send_empty_value: true
-    description: |-
+    is_set: true
+    description: |
       The deployments linked directly to this spec, in the format
       `projects/{project}/locations/{location}/deployments/{deployment}`.
     item_type:
