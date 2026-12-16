@@ -26,7 +26,6 @@ jobs:
           if-no-files-found: error
 
   disallow-submodules:
-    if: github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'synchronize'
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
