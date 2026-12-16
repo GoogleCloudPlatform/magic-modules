@@ -1064,6 +1064,7 @@ func flattenPigJob(job *dataproc.PigJob) []map[string]interface{} {
 			"script_variables":    job.ScriptVariables,
 			"properties":          job.Properties,
 			"jar_file_uris":       job.JarFileUris,
+			"logging_config":      flattenLoggingConfig(job.LoggingConfig),
 		},
 	}
 }
@@ -1095,6 +1096,11 @@ func expandPigJob(config map[string]interface{}) *dataproc.PigJob {
 	}
 	if v, ok := config["properties"]; ok {
 		job.Properties = tpgresource.ConvertStringMap(v.(map[string]interface{}))
+	}
+	if v, ok := config["logging_config"]; ok {
+		if l := v.([]interface{}); len(l) > 0 {
+			job.LoggingConfig = expandLoggingConfig(tpgresource.ExtractFirstMapConfig(l))
+		}
 	}
 
 	return job
@@ -1171,6 +1177,7 @@ func flattenSparkSqlJob(job *dataproc.SparkSqlJob) []map[string]interface{} {
 			"script_variables": job.ScriptVariables,
 			"properties":       job.Properties,
 			"jar_file_uris":    job.JarFileUris,
+			"logging_config":   flattenLoggingConfig(job.LoggingConfig),
 		},
 	}
 }
@@ -1199,6 +1206,11 @@ func expandSparkSqlJob(config map[string]interface{}) *dataproc.SparkSqlJob {
 	}
 	if v, ok := config["properties"]; ok {
 		job.Properties = tpgresource.ConvertStringMap(v.(map[string]interface{}))
+	}
+	if v, ok := config["logging_config"]; ok {
+		if l := v.([]interface{}); len(l) > 0 {
+			job.LoggingConfig = expandLoggingConfig(tpgresource.ExtractFirstMapConfig(l))
+		}
 	}
 
 	return job
@@ -1279,6 +1291,7 @@ func flattenPrestoJob(job *dataproc.PrestoJob) []map[string]interface{} {
 			"query_file_uri":      job.QueryFileUri,
 			"properties":          job.Properties,
 			"output_format":       job.OutputFormat,
+			"logging_config":      flattenLoggingConfig(job.LoggingConfig),
 		},
 	}
 }
@@ -1311,6 +1324,11 @@ func expandPrestoJob(config map[string]interface{}) *dataproc.PrestoJob {
 	if v, ok := config["output_format"]; ok {
 		job.OutputFormat = v.(string)
 	}
+	if v, ok := config["logging_config"]; ok {
+		if l := v.([]interface{}); len(l) > 0 {
+			job.LoggingConfig = expandLoggingConfig(tpgresource.ExtractFirstMapConfig(l))
+		}
+	}
 
 	return job
 
@@ -1327,6 +1345,9 @@ func expandLoggingConfig(config map[string]interface{}) *dataproc.LoggingConfig 
 }
 
 func flattenLoggingConfig(l *dataproc.LoggingConfig) []map[string]interface{} {
+	if l == nil {
+		return nil
+	}
 	return []map[string]interface{}{
 		{
 			"driver_log_levels": l.DriverLogLevels,

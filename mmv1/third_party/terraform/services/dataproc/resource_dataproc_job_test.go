@@ -531,6 +531,9 @@ func testAccCheckDataprocJobAttrMatch(n, jobType string, job *dataproc.Job) reso
 			jobTests = append(jobTests, jobTestField{"pig_config.0.script_variables", job.PigJob.ScriptVariables})
 			jobTests = append(jobTests, jobTestField{"pig_config.0.properties", job.PigJob.Properties})
 			jobTests = append(jobTests, jobTestField{"pig_config.0.jar_file_uris", job.PigJob.JarFileUris})
+			if job.PigJob.LoggingConfig != nil {
+				jobTests = append(jobTests, jobTestField{"pig_config.0.logging_config.0.driver_log_levels", job.PigJob.LoggingConfig.DriverLogLevels})
+			}
 		}
 		if jobType == "sparksql_config" {
 			queries := []string{}
@@ -542,6 +545,24 @@ func testAccCheckDataprocJobAttrMatch(n, jobType string, job *dataproc.Job) reso
 			jobTests = append(jobTests, jobTestField{"sparksql_config.0.script_variables", job.SparkSqlJob.ScriptVariables})
 			jobTests = append(jobTests, jobTestField{"sparksql_config.0.properties", job.SparkSqlJob.Properties})
 			jobTests = append(jobTests, jobTestField{"sparksql_config.0.jar_file_uris", job.SparkSqlJob.JarFileUris})
+			if job.SparkSqlJob.LoggingConfig != nil {
+				jobTests = append(jobTests, jobTestField{"sparksql_config.0.logging_config.0.driver_log_levels", job.SparkSqlJob.LoggingConfig.DriverLogLevels})
+			}
+		}
+		if jobType == "presto_config" {
+			queries := []string{}
+			if job.PrestoJob.QueryList != nil {
+				queries = job.PrestoJob.QueryList.Queries
+			}
+			jobTests = append(jobTests, jobTestField{"presto_config.0.client_tags", job.PrestoJob.ClientTags})
+			jobTests = append(jobTests, jobTestField{"presto_config.0.continue_on_failure", job.PrestoJob.ContinueOnFailure})
+			jobTests = append(jobTests, jobTestField{"presto_config.0.query_list", queries})
+			jobTests = append(jobTests, jobTestField{"presto_config.0.query_file_uri", job.PrestoJob.QueryFileUri})
+			jobTests = append(jobTests, jobTestField{"presto_config.0.properties", job.PrestoJob.Properties})
+			jobTests = append(jobTests, jobTestField{"presto_config.0.output_format", job.PrestoJob.OutputFormat})
+			if job.PrestoJob.LoggingConfig != nil {
+				jobTests = append(jobTests, jobTestField{"presto_config.0.logging_config.0.driver_log_levels", job.PrestoJob.LoggingConfig.DriverLogLevels})
+			}
 		}
 
 		for _, attrs := range jobTests {
@@ -838,6 +859,11 @@ resource "google_dataproc_job" "pig" {
       "WORD_COUNTS = FOREACH GROUPS GENERATE group, COUNT(WORDS)",
       "DUMP WORD_COUNTS",
     ]
+    logging_config {
+      driver_log_levels = {
+        "root" = "INFO"
+      }
+    }
   }
 }
 `, rnd, subnetworkName)
@@ -860,6 +886,11 @@ resource "google_dataproc_job" "sparksql" {
       "CREATE TABLE dprocjob_test(bar int)",
       "SELECT * FROM dprocjob_test WHERE bar > 2",
     ]
+    logging_config {
+      driver_log_levels = {
+        "root" = "INFO"
+      }
+    }
   }
 }
 `, rnd, subnetworkName)
