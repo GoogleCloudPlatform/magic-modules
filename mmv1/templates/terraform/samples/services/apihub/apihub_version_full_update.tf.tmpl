@@ -1,0 +1,118 @@
+resource "google_apihub_attribute" "enum_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "enum_attr_id"}}"
+  display_name = "Version Enum Attribute"
+  scope        = "VERSION"
+  data_type    = "ENUM"
+
+  allowed_values {
+    id           = "val-1"
+    display_name = "Value 1"
+  }
+
+  allowed_values {
+    id           = "val-2"
+    display_name = "Value 2"
+  }
+}
+
+resource "google_apihub_attribute" "string_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "string_attr_id"}}"
+  display_name = "Version String Attribute"
+  scope        = "VERSION"
+  data_type    = "STRING"
+}
+
+resource "google_apihub_attribute" "json_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "json_attr_id"}}"
+  display_name = "Version JSON Attribute"
+  scope        = "VERSION"
+  data_type    = "JSON"
+}
+
+resource "google_apihub_attribute" "uri_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "uri_attr_id"}}"
+  display_name = "Version URI Attribute"
+  scope        = "VERSION"
+  data_type    = "URI"
+}
+
+resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
+  project             = "{{index $.Vars "project"}}"
+  location            = "us-central1"
+  api                 = "{{index $.Vars "api"}}"
+  version_id          = "{{index $.ResourceIdVars "version_id"}}"
+  display_name        = "v1.1.0"
+  description         = "Updated version description"
+  force_destroy       = false
+  deployments = [
+    "projects/${google_apihub_attribute.enum_attr.project}/locations/us-central1/deployments/{{index $.Vars "deployment_1"}}",
+    "projects/${google_apihub_attribute.enum_attr.project}/locations/us-central1/deployments/{{index $.Vars "deployment_2"}}",
+  ]
+  selected_deployment = "projects/${google_apihub_attribute.enum_attr.project}/locations/us-central1/deployments/{{index $.Vars "deployment_2"}}"
+
+  documentation {
+    external_uri = "https://example.com/docs/v1-1"
+  }
+
+  version_lifecycle {
+    enum_values {
+      values {
+        id = "develop"
+      }
+    }
+  }
+
+  compliance {
+    enum_values {
+      values {
+        id = "{{index $.Vars "compliance_2"}}"
+      }
+    }
+  }
+
+  accreditation {
+    enum_values {
+      values {
+        id = "{{index $.Vars "accreditation_2"}}"
+      }
+    }
+  }
+
+  attributes {
+    attribute_key = google_apihub_attribute.enum_attr.name
+    enum_values {
+      values {
+        id = "val-2"
+      }
+    }
+  }
+
+  attributes {
+    attribute_key = google_apihub_attribute.string_attr.name
+    string_values {
+      values = ["updated-string"]
+    }
+  }
+
+  attributes {
+    attribute_key = google_apihub_attribute.json_attr.name
+    json_values {
+      values = ["{\"env\":\"prod\"}"]
+    }
+  }
+
+  attributes {
+    attribute_key = google_apihub_attribute.uri_attr.name
+    uri_values {
+      values = ["https://example.com/updated"]
+    }
+  }
+}
