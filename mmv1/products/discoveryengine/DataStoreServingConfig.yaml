@@ -92,6 +92,15 @@ samples:
       serving_config_id: sc-min3-id
     steps:
       - name: discoveryengine_data_store_serving_config_search_minimal_alt
+  - name: discoveryengine_data_store_serving_config_search_bools_false
+    primary_resource_id: bools_false
+    exclude_basic_doc: true
+    resource_id_vars:
+      data_store_id: ds-bools-id
+      engine_id: eng-bools-id
+      serving_config_id: sc-bools-id
+    steps:
+      - name: discoveryengine_data_store_serving_config_search_bools_false
   - name: discoveryengine_data_store_serving_config_recommendation_media
     primary_resource_id: media
     resource_id_vars:
@@ -283,6 +292,8 @@ properties:
               A specification for configuring snippets in a search response. If not
               specified, snippets are not included in the search response.
             immutable: true
+            allow_empty_object: true
+            send_empty_value: true
             properties:
               - name: returnSnippet
                 type: Boolean
@@ -297,6 +308,8 @@ properties:
               If not specified, summaries are not included in the search response.
               Requires `SEARCH_ADD_ON_LLM` to be enabled on the associated engine.
             immutable: true
+            allow_empty_object: true
+            send_empty_value: true
             properties:
               - name: summaryResultCount
                 type: Integer
@@ -376,6 +389,8 @@ properties:
               A specification for configuring the extractive content in a search
               response.
             immutable: true
+            allow_empty_object: true
+            send_empty_value: true
             properties:
               - name: maxExtractiveAnswerCount
                 type: Integer
