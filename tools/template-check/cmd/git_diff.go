@@ -13,6 +13,94 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const (
+	maxDiffBytes = 50 << 20
+	maxFileBytes = 10 << 20
+)
+
+type limitErrReader struct {
+	r         io.Reader
+	remaining int64
+	limit     int64
+	label     string
+	exceeded  bool
+}
+
+func newLimitErrReader(r io.Reader, limit int64, label string) *limitErrReader {
+	return &limitErrReader{
+		r:         r,
+		remaining: limit,
+		limit:     limit,
+		label:     label,
+	}
+}
+
+func (l *limitErrReader) exceededErr() error {
+	label := l.label
+	if label == "" {
+		label = "input"
+	}
+	return fmt.Errorf("%s exceeds maximum size of %d bytes", label, l.limit)
+}
+
+func (l *limitErrReader) Read(p []byte) (int, error) {
+	if l.exceeded {
+		return 0, l.exceededErr()
+	}
+	if len(p) == 0 {
+		return 0, nil
+	}
+	if l.remaining <= 0 {
+		var probe [1]byte
+		n, err := l.r.Read(probe[:])
+		if n > 0 {
+			l.exceeded = true
+			return 0, l.exceededErr()
+		}
+		return 0, err
+	}
+	if int64(len(p)) > l.remaining {
+		p = p[:l.remaining]
+	}
+	n, err := l.r.Read(p)
+	l.remaining -= int64(n)
+	return n, err
+}
+
+// readRegularFile reads path if it is a regular file (without following
+// symlinks) and does not exceed maxBytes. Non-regular entries (symlinks,
+// broken symlinks, directories, devices) are skipped with (nil, false, nil).
+// Oversized files and I/O errors fail closed.
+func readRegularFile(path string, maxBytes int64) ([]byte, bool, error) {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return nil, false, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, false, nil
+	}
+	if fi.Size() > maxBytes {
+		return nil, false, fmt.Errorf("exceeds maximum size of %d bytes (%d bytes)", maxBytes, fi.Size())
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, false, err
+	}
+	defer f.Close()
+	if ofi, err := f.Stat(); err != nil {
+		return nil, false, err
+	} else if !ofi.Mode().IsRegular() {
+		return nil, false, nil
+	} else if ofi.Size() > maxBytes {
+		return nil, false, fmt.Errorf("exceeds maximum size of %d bytes (%d bytes)", maxBytes, ofi.Size())
+	}
+	raw, err := io.ReadAll(newLimitErrReader(f, maxBytes, "file"))
+	if err != nil {
+		return nil, false, err
+	}
+	return raw, true, nil
+}
+
 type gitFlags struct {
 	baseRef          string
 	repoDir          string
@@ -67,13 +155,13 @@ func (f *diffFlags) open(contextLines int, pathspecs []string) (io.Reader, func(
 	noop := func() {}
 	if f.diffFile != "" {
 		if f.diffFile == "-" {
-			return io.LimitReader(os.Stdin, 50<<20), noop, nil
+			return newLimitErrReader(os.Stdin, maxDiffBytes, "diff"), noop, nil
 		}
 		file, err := os.Open(f.diffFile)
 		if err != nil {
 			return nil, noop, fmt.Errorf("failed to open diff file %s: %w", f.diffFile, err)
 		}
-		return io.LimitReader(file, 50<<20), func() { _ = file.Close() }, nil
+		return newLimitErrReader(file, maxDiffBytes, "diff"), func() { _ = file.Close() }, nil
 	}
 
 	repoDir, baseRef, err := f.resolve()
@@ -98,12 +186,12 @@ func (f *diffFlags) open(contextLines int, pathspecs []string) (io.Reader, func(
 	}
 	for _, rel := range untracked {
 		p := filepath.Join(repoDir, filepath.FromSlash(rel))
-		if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() || fi.Size() > 10<<20 {
-			continue
-		}
-		raw, err := os.ReadFile(p)
+		raw, ok, err := readRegularFile(p, maxFileBytes)
 		if err != nil {
 			return nil, noop, fmt.Errorf("failed to read untracked file %s: %w", rel, err)
+		}
+		if !ok {
+			continue
 		}
 		appendUntrackedFileDiff(&buf, rel, raw)
 	}
@@ -119,7 +207,7 @@ func appendUntrackedFileDiff(buf *bytes.Buffer, relPath string, content []byte) 
 	}
 	lines := strings.Split(strings.TrimSuffix(string(content), "\n"), "\n")
 	aPath, bPath := "a/"+relPath, "b/"+relPath
-	if strings.ContainsAny(relPath, "\t\r\n\"\\") {
+	if strings.IndexFunc(relPath, func(r rune) bool { return r < 0x20 || r == 0x7f || r == '"' || r == '\\' }) >= 0 {
 		aPath, bPath = strconv.Quote(aPath), strconv.Quote(bPath)
 	}
 	fmt.Fprintf(buf, "diff --git %s %s\n--- /dev/null\n+++ %s\n@@ -0,0 +1,%d @@\n", aPath, bPath, bPath, len(lines))
@@ -234,16 +322,19 @@ func (f *gitFlags) loadChangedFiles(pathspecs []string) ([]changedFile, error) {
 
 	files := make([]changedFile, 0, len(entries))
 	for _, e := range entries {
+		after, ok, err := readRegularFile(filepath.Join(repoDir, filepath.FromSlash(e.newPath)), maxFileBytes)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read %s: %w", e.newPath, err)
+		}
+		if !ok {
+			continue
+		}
 		var before []byte
 		if e.oldPath != "" {
 			before, err = readGitFile(repoDir, baseRef, e.oldPath)
 			if err != nil {
 				return nil, err
 			}
-		}
-		after, err := os.ReadFile(filepath.Join(repoDir, filepath.FromSlash(e.newPath)))
-		if err != nil {
-			return nil, fmt.Errorf("failed to read %s: %w", e.newPath, err)
 		}
 		files = append(files, changedFile{
 			Path:   e.newPath,
@@ -261,9 +352,12 @@ func (f *gitFlags) loadChangedFiles(pathspecs []string) ([]changedFile, error) {
 		return nil, err
 	}
 	for _, rel := range untracked {
-		after, err := os.ReadFile(filepath.Join(repoDir, filepath.FromSlash(rel)))
+		after, ok, err := readRegularFile(filepath.Join(repoDir, filepath.FromSlash(rel)), maxFileBytes)
 		if err != nil {
 			return nil, fmt.Errorf("failed to read untracked file %s: %w", rel, err)
+		}
+		if !ok {
+			continue
 		}
 		files = append(files, changedFile{
 			Path:  rel,

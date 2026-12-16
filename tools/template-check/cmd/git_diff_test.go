@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -343,25 +344,307 @@ func TestGitDiffHardening(t *testing.T) {
 			t.Fatalf("open(%q) error: %v", df, err)
 		}
 		closeDR()
-		if lr, ok := dr.(*io.LimitedReader); !ok || lr.N != 50<<20 {
-			t.Errorf("open(%q) = %#v, want *io.LimitedReader with N=%d", df, dr, 50<<20)
+		if lr, ok := dr.(*limitErrReader); !ok || lr.limit != maxDiffBytes || lr.remaining != maxDiffBytes {
+			t.Errorf("open(%q) = %#v, want *limitErrReader with limit=%d", df, dr, maxDiffBytes)
 		}
+	}
+}
+
+func TestLimitErrReader(t *testing.T) {
+	t.Run("at limit", func(t *testing.T) {
+		payload := "0123456789abcdef"
+		got, err := io.ReadAll(newLimitErrReader(strings.NewReader(payload), int64(len(payload)), "diff"))
+		if err != nil {
+			t.Fatalf("ReadAll at exact limit failed: %v", err)
+		}
+		if string(got) != payload {
+			t.Errorf("got %q, want %q", string(got), payload)
+		}
+
+		// Also verify chunked reads at exact limit terminate cleanly with EOF.
+		r := newLimitErrReader(strings.NewReader(payload), int64(len(payload)), "diff")
+		var chunked bytes.Buffer
+		buf := make([]byte, 5)
+		for {
+			n, rerr := r.Read(buf)
+			chunked.Write(buf[:n])
+			if rerr == io.EOF {
+				break
+			}
+			if rerr != nil {
+				t.Fatalf("chunked Read at exact limit failed: %v", rerr)
+			}
+		}
+		if chunked.String() != payload {
+			t.Errorf("chunked got %q, want %q", chunked.String(), payload)
+		}
+	})
+
+	t.Run("over limit by one byte", func(t *testing.T) {
+		r := newLimitErrReader(strings.NewReader("0123456789abcdefX"), 16, "diff")
+		_, err := io.ReadAll(r)
+		if err == nil || !strings.Contains(err.Error(), "diff exceeds maximum size of 16 bytes") {
+			t.Fatalf("ReadAll over limit = %v, want diff size limit error", err)
+		}
+		// Subsequent Read must continue returning the error rather than io.EOF.
+		var b [1]byte
+		if _, err2 := r.Read(b[:]); err2 == nil || !strings.Contains(err2.Error(), "diff exceeds maximum size of 16 bytes") {
+			t.Fatalf("second Read after overflow = %v, want diff size limit error", err2)
+		}
+	})
+
+	t.Run("zero limit", func(t *testing.T) {
+		got, err := io.ReadAll(newLimitErrReader(strings.NewReader(""), 0, "diff"))
+		if err != nil || len(got) != 0 {
+			t.Fatalf("empty stream with limit 0: got %q, err=%v", got, err)
+		}
+		_, err = io.ReadAll(newLimitErrReader(strings.NewReader("x"), 0, "diff"))
+		if err == nil || !strings.Contains(err.Error(), "diff exceeds maximum size of 0 bytes") {
+			t.Fatalf("1-byte stream with limit 0 = %v, want size limit error", err)
+		}
+	})
+
+	t.Run("propagates through CheckLegacyApiaryDiff", func(t *testing.T) {
+		diff := "diff --git a/x.go b/x.go\n+++ b/x.go\n@@ -0,0 +1,1 @@\n+import \"google.golang.org/api/compute/v1\"\n"
+		matches, err := CheckLegacyApiaryDiff(newLimitErrReader(strings.NewReader(diff), int64(len(diff)), "diff"))
+		if err != nil {
+			t.Fatalf("CheckLegacyApiaryDiff at exact limit error: %v", err)
+		}
+		if len(matches) != 1 {
+			t.Fatalf("got %d matches, want 1", len(matches))
+		}
+
+		_, err = CheckLegacyApiaryDiff(newLimitErrReader(strings.NewReader(diff+"\n"), int64(len(diff)), "diff"))
+		if err == nil || !strings.Contains(err.Error(), "diff exceeds maximum size") {
+			t.Fatalf("CheckLegacyApiaryDiff over limit = %v, want size limit error", err)
+		}
+	})
+}
+
+func TestReadRegularFile(t *testing.T) {
+	tmp := t.TempDir()
+	exact := filepath.Join(tmp, "exact.txt")
+	if err := os.WriteFile(exact, []byte("0123456789"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	raw, ok, err := readRegularFile(exact, 10)
+	if err != nil || !ok || string(raw) != "0123456789" {
+		t.Fatalf("readRegularFile(exact, 10) = (%q, %v, %v), want (\"0123456789\", true, nil)", raw, ok, err)
+	}
+	if _, ok, err := readRegularFile(exact, 9); err == nil || ok || !strings.Contains(err.Error(), "exceeds maximum size of 9 bytes") {
+		t.Fatalf("readRegularFile(exact, 9) = (_, %v, %v), want size limit error", ok, err)
+	}
+
+	sym := filepath.Join(tmp, "sym.txt")
+	if err := os.Symlink(exact, sym); err != nil {
+		t.Fatal(err)
+	}
+	if raw, ok, err := readRegularFile(sym, 100); err != nil || ok || raw != nil {
+		t.Fatalf("readRegularFile(sym) = (%q, %v, %v), want (nil, false, nil)", raw, ok, err)
+	}
+
+	broken := filepath.Join(tmp, "broken.txt")
+	if err := os.Symlink(filepath.Join(tmp, "missing"), broken); err != nil {
+		t.Fatal(err)
+	}
+	if raw, ok, err := readRegularFile(broken, 100); err != nil || ok || raw != nil {
+		t.Fatalf("readRegularFile(broken) = (%q, %v, %v), want (nil, false, nil)", raw, ok, err)
+	}
+
+	subdir := filepath.Join(tmp, "dir")
+	if err := os.Mkdir(subdir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if raw, ok, err := readRegularFile(subdir, 100); err != nil || ok || raw != nil {
+		t.Fatalf("readRegularFile(dir) = (%q, %v, %v), want (nil, false, nil)", raw, ok, err)
+	}
+
+	if _, ok, err := readRegularFile(filepath.Join(tmp, "nope"), 100); err == nil || ok {
+		t.Fatalf("readRegularFile(missing) = (_, %v, %v), want error", ok, err)
+	}
+}
+
+func TestOversizedFilesFailClosed(t *testing.T) {
+	makeSparseOversized := func(t *testing.T, fullPath string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(fullPath), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Create(fullPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Truncate(fullPath, maxFileBytes+1); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("diffFlags.open untracked", func(t *testing.T) {
+		repo, runGit, write := initTestGitRepo(t)
+		write("README.md", "ok\n")
+		runGit("add", ".")
+		runGit("commit", "-m", "init")
+
+		makeSparseOversized(t, filepath.Join(repo, "mmv1/third_party/terraform/services/compute/big.go"))
+		_, closeFn, err := (&diffFlags{gitFlags: gitFlags{repoDir: repo, baseRef: "main", includeUntracked: true}}).open(0, checkedPathspecs)
+		if closeFn != nil {
+			closeFn()
+		}
+		if err == nil || !strings.Contains(err.Error(), "exceeds maximum size") {
+			t.Fatalf("open() with >10MiB untracked file = %v, want size limit error", err)
+		}
+	})
+
+	t.Run("loadChangedFiles tracked modified", func(t *testing.T) {
+		repo, runGit, write := initTestGitRepo(t)
+		write("mmv1/products/foo/Mod.yaml", "a\n")
+		runGit("add", ".")
+		runGit("commit", "-m", "init")
+
+		if err := os.Truncate(filepath.Join(repo, "mmv1/products/foo/Mod.yaml"), maxFileBytes+1); err != nil {
+			t.Fatal(err)
+		}
+		_, err := (&gitFlags{repoDir: repo, baseRef: "main"}).loadChangedFiles([]string{"mmv1/products/*.yaml"})
+		if err == nil || !strings.Contains(err.Error(), "exceeds maximum size") {
+			t.Fatalf("loadChangedFiles() with >10MiB tracked modified file = %v, want size limit error", err)
+		}
+	})
+
+	t.Run("loadChangedFiles tracked added", func(t *testing.T) {
+		repo, runGit, write := initTestGitRepo(t)
+		write("mmv1/products/foo/Base.yaml", "a\n")
+		runGit("add", ".")
+		runGit("commit", "-m", "init")
+
+		write("mmv1/products/foo/Added.yaml", "a\n")
+		runGit("add", "mmv1/products/foo/Added.yaml")
+		if err := os.Truncate(filepath.Join(repo, "mmv1/products/foo/Added.yaml"), maxFileBytes+1); err != nil {
+			t.Fatal(err)
+		}
+		_, err := (&gitFlags{repoDir: repo, baseRef: "main"}).loadChangedFiles([]string{"mmv1/products/*.yaml"})
+		if err == nil || !strings.Contains(err.Error(), "exceeds maximum size") {
+			t.Fatalf("loadChangedFiles() with >10MiB tracked added file = %v, want size limit error", err)
+		}
+	})
+
+	t.Run("loadChangedFiles untracked", func(t *testing.T) {
+		repo, runGit, write := initTestGitRepo(t)
+		write("mmv1/products/foo/Base.yaml", "a\n")
+		runGit("add", ".")
+		runGit("commit", "-m", "init")
+
+		makeSparseOversized(t, filepath.Join(repo, "mmv1/products/foo/UntrackedBig.yaml"))
+		_, err := (&gitFlags{repoDir: repo, baseRef: "main", includeUntracked: true}).loadChangedFiles([]string{"mmv1/products/*.yaml"})
+		if err == nil || !strings.Contains(err.Error(), "exceeds maximum size") {
+			t.Fatalf("loadChangedFiles() with >10MiB untracked file = %v, want size limit error", err)
+		}
+	})
+}
+
+func TestLoadChangedFiles_SkipsSymlinks(t *testing.T) {
+	repo, runGit, write := initTestGitRepo(t)
+	outsideDir := t.TempDir()
+	outside1 := filepath.Join(outsideDir, "secret1.yaml")
+	outside2 := filepath.Join(outsideDir, "secret2.yaml")
+	if err := os.WriteFile(outside1, []byte("SECRET_1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(outside2, []byte("SECRET_2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	write("mmv1/products/foo/Base.yaml", "name: Old\n")
+	if err := os.Symlink(outside1, filepath.Join(repo, "mmv1/products/foo/ModSym.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	runGit("add", ".")
+	runGit("commit", "-m", "init")
+
+	// Tracked regular modification + tracked modified/added/broken symlinks.
+	write("mmv1/products/foo/Base.yaml", "name: New\n")
+	if err := os.Remove(filepath.Join(repo, "mmv1/products/foo/ModSym.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside2, filepath.Join(repo, "mmv1/products/foo/ModSym.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside2, filepath.Join(repo, "mmv1/products/foo/AddedSym.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outsideDir, "missing1.yaml"), filepath.Join(repo, "mmv1/products/foo/AddedBroken.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	runGit("add", "mmv1/products/foo/AddedSym.yaml", "mmv1/products/foo/AddedBroken.yaml")
+
+	// Untracked valid symlink, untracked broken symlink, and untracked regular file.
+	if err := os.Symlink(outside2, filepath.Join(repo, "mmv1/products/foo/UntrackedSym.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outsideDir, "missing2.yaml"), filepath.Join(repo, "mmv1/products/foo/UntrackedBroken.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	write("mmv1/products/foo/UntrackedReal.yaml", "name: UntrackedReal\n")
+
+	pathspecs := []string{"mmv1/products/*.yaml"}
+
+	gotTracked, err := (&gitFlags{repoDir: repo, baseRef: "main"}).loadChangedFiles(pathspecs)
+	if err != nil {
+		t.Fatalf("loadChangedFiles(tracked) with symlinks failed: %v", err)
+	}
+	wantTracked := []changedFile{
+		{
+			Path:   "mmv1/products/foo/Base.yaml",
+			Before: []byte("name: Old\n"),
+			After:  []byte("name: New\n"),
+		},
+	}
+	if diff := cmp.Diff(wantTracked, gotTracked); diff != "" {
+		t.Errorf("loadChangedFiles(tracked) mismatch (-want +got):\n%s", diff)
+	}
+
+	gotAll, err := (&gitFlags{repoDir: repo, baseRef: "main", includeUntracked: true}).loadChangedFiles(pathspecs)
+	if err != nil {
+		t.Fatalf("loadChangedFiles(includeUntracked) with symlinks failed: %v", err)
+	}
+	wantAll := append(wantTracked, changedFile{
+		Path:  "mmv1/products/foo/UntrackedReal.yaml",
+		After: []byte("name: UntrackedReal\n"),
+	})
+	if diff := cmp.Diff(wantAll, gotAll); diff != "" {
+		t.Errorf("loadChangedFiles(includeUntracked) mismatch (-want +got):\n%s", diff)
 	}
 }
 
 func TestAppendUntrackedFileDiff_Quoting(t *testing.T) {
 	for _, tc := range []struct {
 		rel, wantA, wantB string
+		quoted            bool
 	}{
-		{"docs/normal.md", "a/docs/normal.md", "b/docs/normal.md"},
-		{"foo_test.go\t.md", `"a/foo_test.go\t.md"`, `"b/foo_test.go\t.md"`},
-		{"y\n+++ /dev/null", `"a/y\n+++ /dev/null"`, `"b/y\n+++ /dev/null"`},
+		{"docs/normal.md", "a/docs/normal.md", "b/docs/normal.md", false},
+		{"foo_test.go\t.md", `"a/foo_test.go\t.md"`, `"b/foo_test.go\t.md"`, true},
+		{"y\n+++ /dev/null", `"a/y\n+++ /dev/null"`, `"b/y\n+++ /dev/null"`, true},
+		{"del\x7f.md", `"a/del\x7f.md"`, `"b/del\x7f.md"`, true},
+		{"esc\x1b[31m.md", `"a/esc\x1b[31m.md"`, `"b/esc\x1b[31m.md"`, true},
 	} {
 		var buf bytes.Buffer
 		appendUntrackedFileDiff(&buf, tc.rel, []byte("x\n"))
 		want := "diff --git " + tc.wantA + " " + tc.wantB + "\n--- /dev/null\n+++ " + tc.wantB + "\n@@ -0,0 +1,1 @@\n+x\n"
-		if got := buf.String(); got != want {
+		got := buf.String()
+		if got != want {
 			t.Errorf("appendUntrackedFileDiff(%q):\ngot:  %q\nwant: %q", tc.rel, got, want)
+		}
+		if tc.quoted {
+			lines := strings.Split(got, "\n")
+			gotB := strings.TrimPrefix(lines[2], "+++ ")
+			unquoted, err := strconv.Unquote(gotB)
+			if err != nil {
+				t.Errorf("strconv.Unquote(%q) error: %v", gotB, err)
+			} else if unquoted != "b/"+tc.rel {
+				t.Errorf("strconv.Unquote(%q) = %q, want %q", gotB, unquoted, "b/"+tc.rel)
+			}
 		}
 	}
 }
