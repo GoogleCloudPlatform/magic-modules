@@ -46,12 +46,14 @@ async:
   result:
     resource_inside_response: false
 custom_code:
+  pre_create: 'templates/terraform/pre_create/discoveryengine_data_store.go.tmpl'
 sweeper:
   dependencies:
     - 'google_discovery_engine_chat_engine'
   url_substitutions:
     - region: "eu"
     - region: "global"
+    - region: "us"
 samples:
   - name: 'discoveryengine_datastore_basic'
     primary_resource_id: 'basic'
@@ -108,6 +110,60 @@ samples:
       - name: 'discoveryengine_datastore_acl_config'
         resource_id_vars:
           data_store_id: 'data-store-id'
+  - name: 'discoveryengine_datastore_settings'
+    primary_resource_id: 'settings'
+    resource_id_vars:
+      data_store_id: 'data-store-id'
+    steps:
+      - name: 'discoveryengine_datastore_settings'
+      - name: 'discoveryengine_datastore_settings_update'
+      - name: 'discoveryengine_datastore_settings'
+      - name: 'discoveryengine_datastore_settings_unset'
+  - name: 'discoveryengine_datastore_nlu_empty'
+    primary_resource_id: 'nlu_empty'
+    exclude_basic_doc: true
+    resource_id_vars:
+      data_store_id: 'data-store-id'
+    steps:
+      - name: 'discoveryengine_datastore_nlu_empty'
+  - name: 'discoveryengine_datastore_infobot_faq'
+    primary_resource_id: 'infobot_faq'
+    resource_id_vars:
+      data_store_id: 'data-store-id'
+    steps:
+      - name: 'discoveryengine_datastore_infobot_faq'
+  - name: 'discoveryengine_datastore_starting_schema_json'
+    primary_resource_id: 'starting_schema_json'
+    resource_id_vars:
+      data_store_id: 'data-store-id'
+    steps:
+      - name: 'discoveryengine_datastore_starting_schema_json'
+  - name: 'discoveryengine_datastore_starting_schema_struct'
+    primary_resource_id: 'starting_schema_struct'
+    resource_id_vars:
+      data_store_id: 'data-store-id'
+    steps:
+      - name: 'discoveryengine_datastore_starting_schema_struct'
+  - name: 'discoveryengine_datastore_workspace_config'
+    primary_resource_id: 'workspace_config'
+    resource_id_vars:
+      data_store_id: 'data-store-id'
+    steps:
+      - name: 'discoveryengine_datastore_workspace_config'
+  - name: 'discoveryengine_datastore_workspace_config_minimal'
+    primary_resource_id: 'workspace_config_minimal'
+    exclude_basic_doc: true
+    resource_id_vars:
+      data_store_id: 'data-store-id'
+    steps:
+      - name: 'discoveryengine_datastore_workspace_config_minimal'
+  - name: 'discoveryengine_datastore_identity_mapping_store'
+    primary_resource_id: 'identity_mapping_store'
+    resource_id_vars:
+      data_store_id: 'data-store-id'
+      identity_mapping_store_id: 'identity-mapping-store-id'
+    steps:
+      - name: 'discoveryengine_datastore_identity_mapping_store'
 iam_policy:
   method_name_separator: ':'
   fetch_iam_policy_verb: 'GET'
@@ -207,6 +263,7 @@ properties:
       - 'NO_CONTENT'
       - 'CONTENT_REQUIRED'
       - 'PUBLIC_WEBSITE'
+      - 'GOOGLE_WORKSPACE'
   - name: 'aclEnabled'
     type: Boolean
     description: |
@@ -527,3 +584,131 @@ properties:
     description: |
       Timestamp when the DataStore was created.
     output: true
+  - name: 'identityMappingStore'
+    type: String
+    description: |
+      The fully qualified resource name of the associated IdentityMappingStore.
+      This field can only be set for `acl_enabled` DataStores with `THIRD_PARTY`
+      or `GSUITE` IdP. Format:
+      `projects/{project}/locations/{location}/identityMappingStores/{identity_mapping_store}`
+      where `{project}` is the project number. Must be in the same project and
+      location as the data store, with a matching ACL configuration (and CMEK
+      configuration, if set).
+    immutable: true
+  - name: 'isInfobotFaqDataStore'
+    type: Boolean
+    description: |
+      If set, this DataStore is an Infobot FAQ DataStore.
+    immutable: true
+  - name: 'naturalLanguageQueryUnderstandingConfig'
+    type: NestedObject
+    description: |
+      Configuration for Natural Language Query Understanding.
+    default_from_api: true
+    allow_empty_object: true
+    update_mask_fields:
+      - 'naturalLanguageQueryUnderstandingConfig.mode'
+    properties:
+      - name: 'mode'
+        type: Enum
+        description: |
+          Mode of Natural Language Query Understanding. If this field is unset,
+          the behavior defaults to `DISABLED`. Depending on project
+          configuration and `content_config`, the server may automatically set
+          this field to `ENABLED` at creation time.
+        enum_values:
+          - 'DISABLED'
+          - 'ENABLED'
+  - name: 'servingConfigDataStore'
+    type: NestedObject
+    description: |
+      Stores serving config at DataStore level.
+    default_from_api: true
+    allow_empty_object: true
+    update_mask_fields:
+      - 'servingConfigDataStore.disabledForServing'
+    properties:
+      - name: 'disabledForServing'
+        type: Boolean
+        description: |
+          If set true, the DataStore will not be available for serving search
+          requests.
+        send_empty_value: true
+  - name: 'startingSchema'
+    type: NestedObject
+    description: |
+      The start schema to use for this DataStore when provisioning it. If unset,
+      a default vertical specialized schema will be used. This field is only
+      used by CreateDataStore API and is omitted from all API responses. Cannot
+      be set when `skip_default_schema_creation` is `true`. Exactly one of
+      `json_schema` or `struct_schema` must be provided. To retrieve or update a
+      schema after creation, use `google_discovery_engine_schema`.
+    immutable: true
+    ignore_read: true
+    properties:
+      - name: 'name'
+        type: String
+        description: |
+          The full resource name of the schema, in the format of
+          `projects/{project}/locations/{location}/collections/{collection}/dataStores/{data_store}/schemas/{schema}`.
+          This field must be a UTF-8 encoded string with a length limit of 1024
+          characters. During data store creation, the server always stores the
+          created schema under `default_schema` regardless of the trailing schema
+          ID provided.
+        immutable: true
+      - name: 'jsonSchema'
+        type: String
+        description: |
+          The JSON representation of the schema.
+        immutable: true
+        state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+        validation:
+          function: validation.StringIsJSON
+        exactly_one_of:
+          - starting_schema.0.json_schema
+          - starting_schema.0.struct_schema
+      - name: 'structSchema'
+        type: JsonValue
+        description: |
+          The structured representation of the schema.
+        immutable: true
+        exactly_one_of:
+          - starting_schema.0.json_schema
+          - starting_schema.0.struct_schema
+  - name: 'workspaceConfig'
+    type: NestedObject
+    description: |
+      Config to store data store type configuration for workspace data. This
+      must be set when `content_config` is set as `GOOGLE_WORKSPACE`.
+    immutable: true
+    properties:
+      - name: 'type'
+        type: Enum
+        description: |
+          The Google Workspace data source.
+        required: true
+        immutable: true
+        enum_values:
+          - 'GOOGLE_DRIVE'
+          - 'GOOGLE_MAIL'
+          - 'GOOGLE_SITES'
+          - 'GOOGLE_CALENDAR'
+          - 'GOOGLE_CHAT'
+          - 'GOOGLE_GROUPS'
+          - 'GOOGLE_KEEP'
+          - 'GOOGLE_PEOPLE'
+          - 'GOOGLE_WORKSPACE'
+      - name: 'superAdminEmailAddress'
+        type: String
+        description: |
+          The super admin email address for the workspace that will be used for
+          access token generation. Currently only used for Native Google Drive
+          connector data ingestion.
+        immutable: true
+      - name: 'superAdminServiceAccount'
+        type: String
+        description: |
+          The super admin service account for the workspace that will be used for
+          access token generation. Currently only used for Native Google Drive
+          connector data ingestion.
+        immutable: true
