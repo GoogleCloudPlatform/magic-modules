@@ -25,7 +25,7 @@ resource "google_vmwareengine_private_connection" "{{$.PrimaryResourceId}}" {
   vmware_engine_network = google_vmwareengine_network.default.id
   type                  = "PRIVATE_SERVICE_ACCESS"
   routing_mode          = "{{index $.Vars "routing_mode"}}"
-  service_network       = trimprefix(data.google_compute_network_peering.sn_peering.peer_network, "https://www.googleapis.com/compute/v1/")
+  service_network       = regex("projects/.*", data.google_compute_network_peering.sn_peering.peer_network)
 }
 
 resource "google_project_service" "acceptance" {
