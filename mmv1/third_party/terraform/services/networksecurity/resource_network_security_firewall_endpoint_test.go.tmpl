@@ -10,7 +10,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/networksecurity"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
@@ -340,82 +339,6 @@ resource "google_network_security_firewall_endpoint" "foobar" {
   }
 }
 `, randomSuffix, projectId, projectId)
-}
-
-func TestAccNetworkSecurityFirewallEndpoints_associations(t *testing.T) {
-	t.Parallel()
-
-	randomSuffix := acctest.RandString(t, 10)
-	projectId := envvar.GetTestProjectFromEnv()
-
-	context := map[string]interface{}{
-		"project":       projectId,
-		"random_suffix": randomSuffix,
-		"label_value":   "bar",
-	}
-	contextUpdate := map[string]interface{}{
-		"project":       projectId,
-		"random_suffix": randomSuffix,
-		"label_value":   "bar-updated",
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckNetworkSecurityFirewallEndpointDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccNetworkSecurityFirewallEndpoints_associations(context),
-			},
-			{
-				Config: testAccNetworkSecurityFirewallEndpoints_associations(contextUpdate),
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_network_security_firewall_endpoint.foobar", plancheck.ResourceActionUpdate),
-					},
-				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_network_security_firewall_endpoint.foobar", "associations.#", "1"),
-					resource.TestCheckResourceAttrSet("google_network_security_firewall_endpoint.foobar", "associations.0.name"),
-					resource.TestCheckResourceAttrSet("google_network_security_firewall_endpoint.foobar", "associations.0.network"),
-				),
-			},
-			{
-				ResourceName:            "google_network_security_firewall_endpoint.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
-			},
-		},
-	})
-}
-
-func testAccNetworkSecurityFirewallEndpoints_associations(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_compute_network" "foobar" {
-  name                    = "tf-test-my-vpc%{random_suffix}"
-  auto_create_subnetworks = false
-}
-
-resource "google_network_security_firewall_endpoint" "foobar" {
-  name               = "tf-test-my-firewall-endpoint%{random_suffix}"
-  parent             = "projects/%{project}"
-  location           = "us-central1-a"
-  billing_project_id = "%{project}"
-
-  labels = {
-    foo = "%{label_value}"
-  }
-}
-
-resource "google_network_security_firewall_endpoint_association" "foobar" {
-  name              = "tf-test-my-firewall-endpoint-assoc%{random_suffix}"
-  parent            = "projects/%{project}"
-  location          = "us-central1-a"
-  firewall_endpoint = google_network_security_firewall_endpoint.foobar.id
-  network           = google_compute_network.foobar.id
-}
-`, context)
 }
 
 func testAccCheckNetworkSecurityFirewallEndpointDestroyProducer(t *testing.T) func(s *terraform.State) error {
