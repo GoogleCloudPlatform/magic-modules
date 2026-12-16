@@ -62,6 +62,10 @@ samples:
           display_name: Project Access Policy
           allow_rule_description: Allow rule for a service account with excluded principals
           deny_rule_description: Deny rule for all public principals except excluded principals
+          allow_condition_title: Allow condition for test env
+          allow_condition_description: Condition matching test environment tag
+          deny_condition_title: Deny condition excluding prod env
+          deny_condition_description: Condition excluding prod environment tag
       - name: access_policy_project_full
         test_env_vars:
           org_id: ORG_ID
@@ -75,6 +79,27 @@ samples:
           display_name: Project Access Policy Updated
           allow_rule_description: Updated Allow rule for a service account with excluded principals
           deny_rule_description: Updated Deny rule for all public principals except excluded principals
+          allow_condition_title: Updated allow condition for test env
+          allow_condition_description: Updated condition matching test environment tag
+          deny_condition_title: Updated deny condition excluding prod env
+          deny_condition_description: Updated condition excluding prod environment tag
+      - name: access_policy_project_full
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+        resource_id_vars:
+          project_name: ap-project-
+          account_id: svc-acc-
+          excluded_account_id: exc-svc-acc-
+          access_policy_id: my-project-policy-
+        vars:
+          display_name: Project Access Policy Updated
+          allow_rule_description: Updated Allow rule for a service account with excluded principals
+          deny_rule_description: Updated Deny rule for all public principals except excluded principals
+          allow_condition_title: null
+          allow_condition_description: null
+          deny_condition_title: null
+          deny_condition_description: null
     external_providers: [time]
 parameters:
   - name: location
@@ -143,11 +168,22 @@ properties:
               value_type:
                 type: NestedObject
                 properties:
+                  - name: description
+                    type: String
+                    description: |-
+                      Description of the expression. This is a longer text which
+                      describes the expression, e.g. when hovered over it in a UI.
                   - name: expression
                     type: String
                     description: |-
                       Textual representation of an expression in Common Expression Language
                       syntax.
+                  - name: title
+                    type: String
+                    description: |-
+                      Title for the expression, i.e. a short string describing
+                      its purpose. This can be used e.g. in UIs which allow to enter the
+                      expression.
               key_name: service
             - name: description
               type: String
