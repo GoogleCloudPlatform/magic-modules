@@ -3,27 +3,100 @@ name: request-reviewer
 permissions: {}
 
 on:
-  workflow_call:
-    inputs:
-      number:
-        required: true
-        type: string
-      author:
-        required: true
-        type: string
+  workflow_run: # zizmor: ignore[dangerous-triggers] - metadata only, never download PR code or artifacts
+    workflows: [pull-request]
+    types: [completed]
+  issue_comment: # zizmor: ignore[dangerous-triggers] - author identity only, no comment text
+    types: [created]
 
 jobs:
+  resolve:
+    if: >-
+      github.repository == 'GoogleCloudPlatform/magic-modules' &&
+      ((github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.repository.full_name == github.repository &&
+        github.event.workflow_run.path == '.github/workflows/basic-pr-checks.yml') ||
+       (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+        github.event.issue.state == 'open' && !github.event.issue.draft &&
+        github.event.comment.user.id == github.event.issue.user.id))
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      author: ${{ steps.pr.outputs.author }}
+      label: ${{ steps.pr.outputs.label }}
+    steps:
+      - id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          NUMBER: ${{ github.event.issue.number }}
+        shell: bash
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          if [[ -n "$RUN_ID" ]]; then
+            # Fork runs may have no PR association. Treat the marker as a lookup hint only.
+            marker=$(gh api "$api/actions/runs/$RUN_ID/artifacts" --paginate --slurp |
+              jq -er --arg prefix "pr-$ATTEMPT-" '
+                [.[].artifacts[] | select(.expired == false and (.name | startswith($prefix)))]
+                | if length == 0 then "" elif length == 1 then .[0].name | ltrimstr($prefix)
+                  else error("Ambiguous PR marker") end')
+            if [[ -z "$marker" ]]; then echo "No PR marker for this attempt"; exit 0; fi
+            if ! [[ "$marker" =~ ^([1-9][0-9]*)-(review|override-breaking-change|override-missing-service-labels)$ ]]; then
+              echo "Invalid PR marker" >&2
+              exit 1
+            fi
+            NUMBER=${BASH_REMATCH[1]}
+            marker=${BASH_REMATCH[2]}
+          fi
+          gh api "$api/pulls/$NUMBER" |
+            jq -r --slurpfile event "$GITHUB_EVENT_PATH" --arg marker "${marker:-review}" '
+              $event[0] as $e | $e.workflow_run as $run |
+              select(.state == "open" and .base.repo.id == $e.repository.id and .head.repo != null) |
+              if $run then
+                select(.head.repo.id == $run.head_repository.id and .head.ref == $run.head_branch and
+                       .head.sha == $run.head_sha and (.base.ref | test("^(main|FEATURE-BRANCH-[^/]*)$"))) |
+                select(($run.pull_requests | length) == 0 or
+                       ([$run.pull_requests[] | [.number, .base.ref]] == [[.number, .base.ref]]))
+              else select(.user.id == $e.comment.user.id) end |
+              if $marker == "review" then
+                select(.draft == false) |
+                "number=\(.number)\nauthor=\(.user.login)"
+              else
+                "number=\(.number)\nlabel=\($marker)"
+              end' >> "$GITHUB_OUTPUT"
+          if [[ ! -s "$GITHUB_OUTPUT" ]]; then echo "Skipping stale or ineligible PR event"; fi
+
+  override:
+    needs: resolve
+    if: needs.resolve.outputs.label
+    concurrency: override-${{ needs.resolve.outputs.number }}-${{ needs.resolve.outputs.label }}
+    uses: ./.github/workflows/override-labels.yml
+    with:
+      number: ${{ needs.resolve.outputs.number }}
+      label: ${{ needs.resolve.outputs.label }}
+    permissions:
+      pull-requests: read
+      statuses: write
+
   request-review:
+    needs: resolve
+    if: needs.resolve.outputs.author
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       pull-requests: write
     env:
-      PR_NUMBER: ${{ inputs.number }}
+      PR_NUMBER: ${{ needs.resolve.outputs.number }}
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Load Magician at the default-branch event SHA
-        if: &use-magician inputs.author != 'copybara-service' && inputs.author != 'modular-apprentice'
+        if: &use-magician needs.resolve.outputs.author != 'copybara-service' && needs.resolve.outputs.author != 'modular-apprentice'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -49,13 +122,13 @@ jobs:
         run: .ci/magician/magician request-reviewer "${PR_NUMBER}"
 
       - name: Request reviewer (copybara)
-        if: inputs.author == 'copybara-service'
+        if: needs.resolve.outputs.author == 'copybara-service'
         env:
           GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
         run: gh pr edit "${PR_NUMBER}" --add-reviewer "melinath"
 
       - name: Request reviewer (modular-apprentice)
-        if: inputs.author == 'modular-apprentice'
+        if: needs.resolve.outputs.author == 'modular-apprentice'
         env:
           GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
         run: gh pr edit "${PR_NUMBER}" --add-reviewer "ScottSuarez,slevenick"

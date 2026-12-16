@@ -4,23 +4,42 @@ permissions:
   contents: read
 
 on:
-  pull_request
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
 
 jobs:
-  disallow-submodules:
+  notify:
+    if: >-
+      (github.base_ref == 'main' || startsWith(github.base_ref, 'FEATURE-BRANCH-')) &&
+      ((github.event.label && (github.event.label.name == 'override-breaking-change' ||
+        github.event.label.name == 'override-missing-service-labels')) ||
+       (!github.event.label && !github.event.pull_request.draft))
+    permissions: {}
     runs-on: ubuntu-24.04
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-      with:
-        persist-credentials: false
-    - name: Check for submodules
-      run: |
-        output=$(git submodule status --recursive 2>&1)
-        if [ ! -z $output ]; then
-          echo $output
-          echo "Submodules are not allowed"
-          exit 1
-        else
-          echo "No submodules found"
-        fi
+      - run: echo event > marker
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-${{ github.run_attempt }}-${{ github.event.number }}-${{ github.event.label.name || 'review' }}
+          path: marker
+          retention-days: 1
+          if-no-files-found: error
+
+  disallow-submodules:
+    if: github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'synchronize'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Check for submodules
+        run: |
+          output=$(git submodule status --recursive 2>&1)
+          if [ -n "$output" ]; then
+            echo "$output"
+            echo "Submodules are not allowed"
+            exit 1
+          else
+            echo "No submodules found"
+          fi
