@@ -550,6 +550,7 @@ Optional list of additional entries to emit in the resource's generated
 `*_generated_meta.yaml` file when normal property traversal does not capture them
 (for example, when the auto-generated `project` field is mirrored to a nested API
 field via a custom expander, or for fields added via `custom_code.extra_schema_entry`).
+This should only be used sparingly, in cases that can't be handled with standard tooling.
 
 Each entry supports:
 - `api_field`: REST API field path (e.g., `rowAccessPolicyReference.projectId`). Required unless `provider_only` is `true`.
