@@ -21,7 +21,7 @@ references:
   api: https://cloud.google.com/eventarc/docs/reference/rest/v1/projects.locations
 base_url: projects/{{project}}/locations/{{location}}
 self_link: projects/{{project}}/locations/{{location}}/googleChannelConfig
-create_url: projects/{{project}}/locations/{{location}}/googleChannelConfig?updateMask=cryptoKeyName
+create_url: projects/{{project}}/locations/{{location}}/googleChannelConfig?updateMask=cryptoKeyName,labels
 update_url: projects/{{project}}/locations/{{location}}/googleChannelConfig
 update_mask: true
 # This is a singleton resource that is already created, so create
@@ -40,6 +40,7 @@ include_in_tgc_next: true
 tgc_tests:
   - name: TestAccEventarcGoogleChannelConfig/basic
   - name: TestAccEventarcGoogleChannelConfig/cryptoKeyUpdate
+  - name: TestAccEventarcGoogleChannelConfig/labelsUpdate
   - name: TestAccEventarcGoogleChannelConfig/longForm
 samples:
   - name: eventarc_google_channel_config_with_cmek
@@ -72,3 +73,6 @@ properties:
     type: String
     diff_suppress_func: tpgresource.CompareSelfLinkOrResourceName
     description: Optional. Resource name of a KMS crypto key (managed by the user) used to encrypt/decrypt their event data. It must match the pattern `projects/*/locations/*/keyRings/*/cryptoKeys/*`.
+  - name: labels
+    type: KeyValueLabels
+    description: Resource labels.

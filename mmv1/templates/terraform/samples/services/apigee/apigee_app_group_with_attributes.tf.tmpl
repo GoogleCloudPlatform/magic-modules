@@ -38,6 +38,7 @@ resource "google_apigee_app_group" "apigee_app_group" {
   channel_id   = "storefront"
   channel_uri  = "https://my-dev-portal.org/groups/my-group"
   status       = "active"
+  email        = "test@example.com"
   org_id       = google_apigee_organization.apigee_org.id
   attributes {
     name = "business_unit"

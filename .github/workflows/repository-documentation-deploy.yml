@@ -1,11 +1,15 @@
 name: repository-documentation-deploy
 
-permissions: read-all
+permissions: {}
 
 on:
   push:
     branches:
       - main
+    paths:
+      - 'docs/**'
+      - '.github/workflows/repository-documentation-deploy.yml'
+  workflow_dispatch:
 
 # Only one deploy runs at a time. If several commits land on main in quick
 # succession, an in-progress deploy is allowed to finish and only the newest
@@ -16,10 +20,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    runs-on: ubuntu-22.04
+  build:
+    runs-on: ubuntu-24.04
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -37,8 +41,21 @@ jobs:
         working-directory: ./docs
         run: hugo --minify
 
-      - name: Deploy
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./docs/public
+          path: ./docs/public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

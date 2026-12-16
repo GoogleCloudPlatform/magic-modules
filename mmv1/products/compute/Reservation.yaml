@@ -1,4 +1,4 @@
-# Copyright 2024 Google Inc.
+# Copyright 2026 Google Inc.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -32,7 +32,6 @@ base_url: 'projects/{{project}}/zones/{{zone}}/reservations'
 has_self_link: true
 update_url: 'projects/{{project}}/zones/{{zone}}/reservations/{{name}}'
 update_verb: 'PATCH'
-update_mask: true
 timeouts:
   insert_minutes: 20
   update_minutes: 20
@@ -51,9 +50,11 @@ custom_code:
   decoder: templates/terraform/decoders/compute_reservation_share_settings_decoder.go.tmpl
   tgc_decoder: 'templates/tgc_next/decoders/reservation.go.tmpl'
   constants: 'templates/terraform/constants/reservation.go.tmpl'
-  update_encoder: 'templates/terraform/update_encoder/reservation.go.tmpl'
-  pre_update: 'templates/terraform/pre_update/shared_reservation_update.go.tmpl'
+  custom_update: 'templates/terraform/custom_update/compute_reservation_update.go.tmpl'
   post_read: templates/terraform/post_read/compute_reservetion.go.tmpl
+custom_diff:
+  - 'computeReservationEnableEmergentMaintenanceForceNew'
+  - 'computeReservationEarlyAccessMaintenanceForceNew'
 # excluding identity due to zone value inconsistency
 exclude_identity_generation: true
 sweeper:
@@ -61,6 +62,7 @@ sweeper:
     - zone: "us-central1-a"
     - zone: "us-west1-a"
     - zone: "us-central1-f"
+    - zone: "us-central1-c"
 samples:
   - name: 'reservation_basic'
     primary_resource_id: 'gce_reservation'
@@ -76,6 +78,8 @@ samples:
         resource_id_vars:
           reservation_name: 'gce-reservation'
         min_version: 'beta'
+        ignore_read_extra:
+          - enable_emergent_maintenance
   - name: 'reservation_source_instance_template'
     primary_resource_id: 'gce_reservation_source_instance_template'
     steps:
@@ -99,7 +103,6 @@ samples:
         resource_id_vars:
           reservation_name: 'gce-shared-reservation'
         test_env_vars:
-          project: 'PROJECT_NAME'
           org_id: 'ORG_ID'
           billing_account: 'BILLING_ACCT'
         ignore_read_extra:
@@ -114,7 +117,6 @@ samples:
         resource_id_vars:
           reservation_name: 'gce-shared-reservation-beta'
         test_env_vars:
-          project: 'PROJECT_NAME'
           org_id: 'ORG_ID'
           billing_account: 'BILLING_ACCT'
         min_version: 'beta'
@@ -376,6 +378,8 @@ properties:
     description: |
       Sharing policy for reservations with Google Cloud managed services.
     default_from_api: true
+    update_mask_fields:
+      - 'reservationSharingPolicy.serviceShareType'
     properties:
       - name: 'serviceShareType'
         type: Enum
@@ -386,13 +390,36 @@ properties:
           - 'DISALLOW_ALL'
         default_from_api: true
         immutable: true
+  - name: 'deploymentType'
+    type: String
+    description: |
+      Specifies the deployment strategy for this reservation. Possible values include `DENSE` and `FLEXIBLE`.
+    output: true
+  - name: 'earlyAccessMaintenance'
+    type: Enum
+    description: |
+      Indicates the early access maintenance for the reservation. If this field is
+      absent or set to `NO_EARLY_ACCESS`, the reservation is not enrolled in early
+      access maintenance and the standard notice applies.
+
+      ~> **Note:** Compute Engine only allows updating `early_access_maintenance` in place on Hypercompute Cluster reservations (`deployment_type` set). On standard reservations (`deployment_type` unset), changing this field forces recreation of the reservation. To opt out after enrolling, set this field to `NO_EARLY_ACCESS`.
+    enum_values:
+      - 'NO_EARLY_ACCESS'
+      - 'WAVE1'
+      - 'WAVE2'
+    default_from_api: true
+    is_missing_in_cai: true
+    custom_flatten: 'templates/terraform/custom_flatten/compute_reservation_early_access_maintenance.go.tmpl'
+    tgc_ignore_terraform_custom_flatten: true
   - name: 'enableEmergentMaintenance'
     type: Boolean
     description: |
       Indicates if this group of VMs have emergent maintenance enabled.
-    immutable: true
-    ignore_read: true
-    min_version: 'beta'
+
+      ~> **Note:** Compute Engine only allows updating `enable_emergent_maintenance` in place on Hypercompute Cluster reservations (`deployment_type = "DENSE"`). On standard reservations (`deployment_type` unset), changing this field forces recreation of the reservation.
+    is_missing_in_cai: true
+    custom_flatten: 'templates/terraform/custom_flatten/compute_reservation_enable_emergent_maintenance.go.tmpl'
+    tgc_ignore_terraform_custom_flatten: true
   - name: 'kind'
     type: String
     description: |

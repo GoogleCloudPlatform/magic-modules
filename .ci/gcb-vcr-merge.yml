@@ -1,0 +1,19 @@
+---
+steps:
+    - name: 'gcr.io/graphite-docker-images/go-plus'
+      entrypoint: '/workspace/.ci/scripts/go-plus/magician/exec.sh'
+      secretEnv: ["GITHUB_TOKEN_CLASSIC"]
+      id: vcr-merge
+      env:
+        - BASE_BRANCH=$BRANCH_NAME
+      args:
+        - "vcr-merge"
+        - $COMMIT_SHA
+
+timeout: 600s
+
+logsBucket: 'gs://cloudbuild-downstream-builder-logs'
+availableSecrets:
+  secretManager:
+    - versionName: projects/673497134629/secrets/github-classic--repo-workflow/versions/latest
+      env: GITHUB_TOKEN_CLASSIC

@@ -113,9 +113,6 @@ samples:
     primary_resource_id: 'custom_masking_routine'
     steps:
       - name: 'bigquery_routine_data_governance_type'
-        resource_id_vars:
-          dataset_id: 'dataset_id'
-          routine_id: 'routine_id'
   - name: 'bigquery_routine_remote_function'
     primary_resource_id: 'remote_function'
     exclude_test: true
@@ -127,13 +124,11 @@ samples:
           routine_id: 'routine_id'
   - name: 'bigquery_routine_python_function'
     primary_resource_id: 'python_function'
-    min_version: beta
     steps:
       - name: 'bigquery_routine_python_function'
         resource_id_vars:
           dataset_id: 'dataset_id'
           routine_id: 'routine_id'
-        min_version: beta
 parameters:
 properties:
   - name: 'routineReference'
@@ -400,7 +395,6 @@ properties:
     type: NestedObject
     description: |
       Options for a user-defined Python function.
-    min_version: beta
     properties:
       - name: 'entryPoint'
         type: String
@@ -422,7 +416,6 @@ properties:
     description: |
       Options for the runtime of the external system.
       This field is only applicable for Python UDFs.
-    min_version: beta
     properties:
       - name: 'containerMemory'
         type: String
@@ -466,6 +459,7 @@ properties:
           managed function. When volume mounts are set, `runtime_connection` must
           also be set. For more information, see [Create a Python UDF with volume
           mounts](https://cloud.google.com/bigquery/docs/user-defined-functions-python#volume-mounts).
+        min_version: beta
         item_type:
           type: NestedObject
           properties:

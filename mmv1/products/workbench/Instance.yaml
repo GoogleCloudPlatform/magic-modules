@@ -28,6 +28,7 @@ update_mask: true
 import_format:
   - 'projects/{{project}}/locations/{{location}}/instances/{{name}}'
 include_in_tgc_next: true
+generate_list_resource: true
 timeouts:
   insert_minutes: 40
   update_minutes: 20
@@ -103,7 +104,6 @@ samples:
       - name: 'workbench_instance_labels_stopped'
         resource_id_vars:
           instance_name: 'workbench-instance'
-          network_name: 'wbi-test-default'
         test_env_vars:
           service_account: 'SERVICE_ACCT'
         ignore_read_extra:

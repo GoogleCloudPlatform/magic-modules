@@ -169,7 +169,6 @@ samples:
           subnetwork_name: 'my-subnetwork'
           default_backend_service_name: 'backend-default'
           hybrid_backend_service_name: 'backend-hybrid'
-          internal_backend_service_name: 'backend-internal'
           default_neg_name: 'default-neg'
           hybrid_neg_name: 'hybrid-neg'
           internal_neg_name: 'internal-neg'
@@ -366,6 +365,8 @@ properties:
   - name: 'ipAddresses'
     api_name: 'IPAddresses'
     type: Array
+    # IPAddresses is not present in CAI asset
+    is_missing_in_cai: true
     description: |
       IP addresses for which this forwarding rule accepts traffic, ordered by
       Availability Group 0 followed by Availability Group 1. Specify literal
@@ -649,6 +650,13 @@ properties:
     type: Boolean
     description: This is used in PSC consumer ForwardingRule to control whether the PSC endpoint can be accessed from another region.
     min_version: 'beta'
+    # Compute Engine only supports PSC global access on regional PSC forwarding
+    # rules that target a service attachment, and rejects or ignores it on global
+    # forwarding rules. The field is tombstoned using url_param_only to preserve
+    # the schema definition and prevent sending or reading it in API requests.
+    url_param_only: true
+    diff_suppress_func: 'AlwaysDiffSuppress'
+    deprecation_message: '`allow_psc_global_access` is deprecated and will be removed in a future major release. It has no effect on global forwarding rules and can be safely removed from your configurations; PSC global access is only supported on regional forwarding rules (`google_compute_forwarding_rule`).'
   - name: 'noAutomateDnsZone'
     type: Boolean
     description: This is used in PSC consumer ForwardingRule to control whether it should try to auto-generate a DNS zone or not. Non-PSC forwarding rules do not use this field.

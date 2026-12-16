@@ -40,7 +40,10 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+custom_diff:
+  - bigqueryDatapolicyv2DataPolicyMatchingConditionCustomizeDiff
 custom_code:
+  constants: templates/terraform/constants/bigquery_datapolicyv2_datapolicy.go.tmpl
   encoder: templates/terraform/encoders/bigquery_datapolicyv2_datapolicy.go.tmpl
   update_encoder: templates/terraform/update_encoder/bigquery_datapolicyv2_datapolicy.go.tmpl
 samples:
@@ -172,8 +175,10 @@ properties:
   - name: dataGovernanceTag
     type: NestedObject
     immutable: true
+    conflicts:
+      - matching_condition
     description: |-
-      Data Governance tag bound to the Data Policy.
+      Data Governance tag bound to the Data Policy. Conflicts with `matching_condition`.
     properties:
       - name: key
         type: String
@@ -185,3 +190,16 @@ properties:
         immutable: true
         description: |-
           Tag value is expected to be the short name.
+  - name: matchingCondition
+    type: String
+    conflicts:
+      - data_governance_tag
+    description: |-
+      Matching condition specified as a SQL expression string, for example
+      "COLUMN_HAS_TAG_KEY('project-id/pii')" or "COLUMN_MATCH_TAG('project-id/pii', 'ssn')".
+      Conflicts with `data_governance_tag`. While an existing `matching_condition` can be
+      updated in-place, adding it to or removing it from an existing data policy forces
+      resource recreation.
+      Supported Data Governance Tag matcher functions:
+      * `COLUMN_HAS_TAG_KEY(keyName STRING) -> BOOL`
+      * `COLUMN_MATCH_TAG(keyName STRING, valueShortName STRING) -> BOOL`

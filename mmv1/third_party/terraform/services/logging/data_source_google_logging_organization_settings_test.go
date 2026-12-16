@@ -6,20 +6,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
-	"github.com/hashicorp/terraform-provider-google/google/services/kms"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/logging"
 )
 
 func TestAccLoggingOrganizationSettings_datasource(t *testing.T) {
-	// google_logging_organization_settings is a singleton, and multiple tests mutate it.
-	if !acctest.IsVcrReplaying() {
-		orgSettingsMu.Lock()
-		t.Cleanup(orgSettingsMu.Unlock)
-	}
+	t.Parallel()
 
 	context := map[string]interface{}{
-		"org_id":       envvar.GetTestOrgTargetFromEnv(t),
-		"original_key": kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name,
+		"org_id": envvar.GetTestOrgTargetFromEnv(t),
 	}
 	resourceName := "data.google_logging_organization_settings.settings"
 
@@ -27,9 +21,6 @@ func TestAccLoggingOrganizationSettings_datasource(t *testing.T) {
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		Steps: []resource.TestStep{
-			{
-				Config: testAccLoggingOrganizationSettings_full(context),
-			},
 			{
 				Config: testAccLoggingOrganizationSettings_datasource(context),
 				Check: resource.ComposeTestCheckFunc(

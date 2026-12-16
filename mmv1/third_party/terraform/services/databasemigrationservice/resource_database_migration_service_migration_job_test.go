@@ -431,7 +431,28 @@ resource "google_database_migration_service_migration_job" "psql_to_psql" {
 
   objects_config {
     source_objects_config {
-      objects_selection_type = "ALL_OBJECTS"
+      objects_selection_type = "SPECIFIED_OBJECTS"
+      object_configs {
+        object_identifier {
+          type     = "DATABASE"
+          database = "postgres"
+        }
+      }
+      excluded_object_configs {
+        object_identifier {
+          type     = "SCHEMA"
+          database = "postgres"
+          schema   = "public"
+        }
+      }
+      excluded_object_configs {
+        object_identifier {
+          type     = "TABLE"
+          database = "postgres"
+          schema   = "my_schema"
+          table    = "my_table"
+        }
+      }
     }
   }
 }

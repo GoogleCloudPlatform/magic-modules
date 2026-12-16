@@ -1,5 +1,11 @@
 updateMask := []string{}
 
+if d.HasChange("display_name") {
+    updateMask = append(updateMask, "displayName")
+}
+if _, ok := d.GetOkExists("enable_result_score"); ok || d.HasChange("enable_result_score") {
+    updateMask = append(updateMask, "enableResultScore")
+}
 if d.HasChange("access_settings") {
     updateMask = append(updateMask, "accessSettings")
 }
@@ -14,7 +20,7 @@ if d.HasChange("homepage_setting") {
 }
 
 if len(updateMask) == 0 {
-    updateMask = []string{"displayName", "accessSettings", "uiSettings", "uiBranding", "homepageSetting"}
+    updateMask = []string{"accessSettings", "uiSettings", "uiBranding", "homepageSetting"}
 }
 
 url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(updateMask, ",")})

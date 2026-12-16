@@ -343,6 +343,43 @@ type DeliveryPipelineTask struct {
 	Container *DeliveryPipelineContainer `json:"container"`
 }
 
+type jsonDeliveryPipelineTask DeliveryPipelineTask
+
+func (r *DeliveryPipelineTask) UnmarshalJSON(data []byte) error {
+	var res jsonDeliveryPipelineTask
+	if err := json.Unmarshal(data, &res); err != nil {
+		return err
+	}
+
+	var m map[string]interface{}
+	json.Unmarshal(data, &m)
+
+	if len(m) == 0 {
+		*r = *EmptyDeliveryPipelineTask
+	} else {
+		r.Container = res.Container
+	}
+	return nil
+}
+
+// This object is used to assert a desired state where this DeliveryPipelineTask is
+// empty. Go lacks global const objects, but this object should be treated
+// as one. Modifying this object will have undesirable results.
+var EmptyDeliveryPipelineTask *DeliveryPipelineTask = &DeliveryPipelineTask{empty: true}
+
+func (r *DeliveryPipelineTask) Empty() bool {
+	return r.empty
+}
+
+func (r *DeliveryPipelineTask) String() string {
+	return dcl.SprintResource(r)
+}
+
+func (r *DeliveryPipelineTask) HashCode() string {
+	hash := sha256.Sum256([]byte(r.String()))
+	return fmt.Sprintf("%x", hash)
+}
+
 type DeliveryPipelineContainer struct {
 	empty   bool              `json:"-"`
 	Image   *string           `json:"image"`
@@ -351,9 +388,86 @@ type DeliveryPipelineContainer struct {
 	Env     map[string]string `json:"env"`
 }
 
+type jsonDeliveryPipelineContainer DeliveryPipelineContainer
+
+func (r *DeliveryPipelineContainer) UnmarshalJSON(data []byte) error {
+	var res jsonDeliveryPipelineContainer
+	if err := json.Unmarshal(data, &res); err != nil {
+		return err
+	}
+
+	var m map[string]interface{}
+	json.Unmarshal(data, &m)
+
+	if len(m) == 0 {
+		*r = *EmptyDeliveryPipelineContainer
+	} else {
+		r.Image = res.Image
+		r.Command = res.Command
+		r.Args = res.Args
+		r.Env = res.Env
+	}
+	return nil
+}
+
+// This object is used to assert a desired state where this DeliveryPipelineContainer is
+// empty. Go lacks global const objects, but this object should be treated
+// as one. Modifying this object will have undesirable results.
+var EmptyDeliveryPipelineContainer *DeliveryPipelineContainer = &DeliveryPipelineContainer{empty: true}
+
+func (r *DeliveryPipelineContainer) Empty() bool {
+	return r.empty
+}
+
+func (r *DeliveryPipelineContainer) String() string {
+	return dcl.SprintResource(r)
+}
+
+func (r *DeliveryPipelineContainer) HashCode() string {
+	hash := sha256.Sum256([]byte(r.String()))
+	return fmt.Sprintf("%x", hash)
+}
+
 type DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig struct {
 	empty bool                   `json:"-"`
 	Tasks []DeliveryPipelineTask `json:"tasks"`
+}
+
+type jsonDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig) UnmarshalJSON(data []byte) error {
+	var res jsonDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig
+	if err := json.Unmarshal(data, &res); err != nil {
+		return err
+	}
+
+	var m map[string]interface{}
+	json.Unmarshal(data, &m)
+
+	if len(m) == 0 {
+		*r = *EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig
+	} else {
+		r.Tasks = res.Tasks
+	}
+	return nil
+}
+
+// This object is used to assert a desired state where this DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig is
+// empty. Go lacks global const objects, but this object should be treated
+// as one. Modifying this object will have undesirable results.
+var EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig = &DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig{empty: true}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig) Empty() bool {
+	return r.empty
+}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig) String() string {
+	return dcl.SprintResource(r)
+}
+
+func (r *DeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig) HashCode() string {
+	hash := sha256.Sum256([]byte(r.String()))
+	return fmt.Sprintf("%x", hash)
 }
 
 type DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis struct {

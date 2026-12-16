@@ -72,6 +72,15 @@ properties:
     type: Boolean
     description: |
       Enables fuzzy entity extraction during classification.
+  - name: autoExpansionMode
+    type: Enum
+    description: |
+      Represents different entity type expansion modes. Automated expansion allows an agent to recognize values
+      that have not been explicitly listed in the entity (for example, new kinds of shopping list items).
+      If not specified, auto expansion is disabled.
+      * AUTO_EXPANSION_MODE_DEFAULT: Allows an agent to recognize values that have not been explicitly listed in the entity.
+    enum_values:
+      - AUTO_EXPANSION_MODE_DEFAULT
   - name: entities
     type: Array
     description: |

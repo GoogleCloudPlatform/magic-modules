@@ -35,6 +35,8 @@ async:
   result:
     resource_inside_response: false
 collection_url_key: 'items'
+api_version:
+  ga: '2026-11-01'
 custom_code:
 # excluding identity due to region value inconsistency
 exclude_identity_generation: true
