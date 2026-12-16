@@ -18,7 +18,7 @@ description: |
   can be done for a resource.
 references:
   guides:
-    Official Documentation: https://cloud.google.com/container-analysis/
+    Official Documentation: https://docs.cloud.google.com/container-analysis/
   api: https://cloud.google.com/container-analysis/api/reference/rest/
 docs:
 base_url: projects/{{project}}/occurrences

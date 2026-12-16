@@ -20,7 +20,7 @@ description: |
 references:
   guides:
     Managing Zones: https://cloud.google.com/dns/zones/
-  api: https://cloud.google.com/dns/api/v1/managedZones
+  api: https://docs.cloud.google.com/dns/api/v1/managedZones
 docs:
 base_url: projects/{{project}}/managedZones
 iam_policy:
