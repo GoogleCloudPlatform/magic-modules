@@ -143,10 +143,11 @@ properties:
         description: |
           The name of a Pub/Sub Lite topic to publish messages that cannot be
           exported to the destination (for example, messages that do not satisfy
-          the constraints documented at https://cloud.google.com/pubsub/docs/publisher).
+          Pub/Sub publisher constraints).
           Structured like: `projects/{project_number}/locations/{location}/topics/{topic_id}`.
           Must be within the same project and location as the subscription. The topic
           may be changed or removed.
+        diff_suppress_func: tpgresource.ProjectNumberDiffSuppress
       - name: pubsubConfig
         type: NestedObject
         description: |
@@ -160,3 +161,4 @@ properties:
               Structured like: `projects/{project_number}/topics/{topic_id}`.
               The topic may be changed.
             required: true
+            diff_suppress_func: tpgresource.ProjectNumberDiffSuppress

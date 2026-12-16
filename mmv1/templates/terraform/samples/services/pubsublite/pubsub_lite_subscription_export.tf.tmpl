@@ -44,7 +44,7 @@ resource "google_pubsub_lite_subscription" "{{$.PrimaryResourceId}}" {
     desired_state     = "ACTIVE"
     dead_letter_topic = google_pubsub_lite_topic.dead_letter.id
     pubsub_config {
-      topic = "projects/${data.google_project.project.number}/topics/${google_pubsub_topic.export.name}"
+      topic = google_pubsub_topic.export.id
     }
   }
 }

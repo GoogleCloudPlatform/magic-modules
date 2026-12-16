@@ -63,7 +63,7 @@ resource "google_pubsub_lite_subscription" "{{$.PrimaryResourceId}}" {
   export_config {
     desired_state = "ACTIVE"
     pubsub_config {
-      topic = "projects/${data.google_project.project.number}/topics/${google_pubsub_topic.export_updated.name}"
+      topic = google_pubsub_topic.export_updated.id
     }
   }
 }
