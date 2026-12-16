@@ -731,6 +731,7 @@ properties:
         properties:
           - name: mode
             type: Enum
+            required: true
             description: |
               The mode of TLS configuration.
               `DISABLE` disables TLS; `ENCRYPT_VERIFY_NONE` encrypts traffic without verifying
