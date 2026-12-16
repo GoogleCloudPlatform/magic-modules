@@ -30,6 +30,8 @@ timeouts:
   insert_minutes: 360
   update_minutes: 190
   delete_minutes: 150
+custom_diff:
+  - vmwareenginePrivateCloudEncryptionConfigCustomizeDiff
 sweeper:
   url_substitutions:
     - region: us-central1-a
@@ -418,6 +420,35 @@ properties:
       - name: fqdn
         type: String
         description: Fully qualified domain name of the appliance.
+  - name: encryptionConfig
+    type: NestedObject
+    default_from_api: true
+    custom_expand: templates/terraform/custom_expand/vmwareengine_private_cloud_encryption_config.go.tmpl
+    custom_flatten: templates/terraform/custom_flatten/vmwareengine_private_cloud_encryption_config.go.tmpl
+    description: |
+      Encryption configuration for the private cloud.
+    properties:
+      - name: type
+        type: Enum
+        required: true
+        description: |
+          The encryption type of the private cloud.
+          Configurable values:
+          * CMEK: Customer-managed encryption keys.
+          * GMEK: Google-managed encryption keys.
+          Read-only values that may be returned in state for existing private clouds:
+          * LEGACY_CMEK: Legacy customer-managed encryption keys.
+          * OTHER: Other encryption types, such as self-managed external KMS.
+        enum_values:
+          - CMEK
+          - GMEK
+      - name: cryptoKeyName
+        type: String
+        description: |
+          The resource name of the Cloud KMS key to be used for CMEK encryption.
+          The format of this field is `projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}`.
+          The key must be in the same region as the private cloud.
+          This field must be set when `type` is `CMEK`, and must not be set when `type` is `GMEK`.
   - name: type
     type: Enum
     description: |

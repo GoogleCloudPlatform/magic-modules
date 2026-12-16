@@ -1,0 +1,27 @@
+resource "google_spanner_instance" "main" {
+  name         = "{{index $.ResourceIdVars "instance_name"}}"
+  config       = "regional-us-central1"
+  display_name = "main-instance"
+  num_nodes    = 1
+}
+
+resource "google_spanner_database" "database" {
+  instance = google_spanner_instance.main.name
+  name     = "{{index $.ResourceIdVars "database_name"}}"
+  ddl = [
+    "CREATE TABLE t1 (t1 INT64 NOT NULL,) PRIMARY KEY(t1)",
+  ]
+  deletion_protection = false
+}
+
+resource "google_spanner_backup" "{{$.PrimaryResourceId}}" {
+  backup_id   = "{{index $.ResourceIdVars "backup_id"}}"
+  instance    = google_spanner_instance.main.name
+  database    = "projects/${google_spanner_database.database.project}/instances/${google_spanner_database.database.instance}/databases/${google_spanner_database.database.name}"
+  expire_time = "{{index $.Vars "expire_time"}}"
+
+  encryption_config {
+    encryption_type = "CUSTOMER_MANAGED_ENCRYPTION"
+    kms_key_name    = "{{index $.Vars "key_name"}}"
+  }
+}

@@ -1,6 +1,7 @@
 name: unit-test-magician
 
-permissions: read-all
+permissions:
+  contents: read
 
 on:
   pull_request:
@@ -9,7 +10,7 @@ on:
 
 jobs:
   build-and-unit-tests:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -25,6 +26,4 @@ jobs:
         run: |
           cd .ci/magician
           go test ./...
-        env:
-          GITHUB_TOKEN_CLASSIC: ${{ secrets.GITHUB_TOKEN }}
 

@@ -9,6 +9,9 @@ if existing, ok := res["name"].(string); !ok || existing == "" {
 	res["name"] = name
 }
 // "encrypted" field is retained for backward compatibility and the value of encrypted will always be true. Apigee X and hybrid do not support unencrypted key value maps.
-res["encrypted"] = true
+// List responses only include bare KVM names, so backfill "encrypted" only when absent rather than overwriting direct Read responses.
+if _, ok := res["encrypted"]; !ok {
+	res["encrypted"] = true
+}
 
 return res, nil

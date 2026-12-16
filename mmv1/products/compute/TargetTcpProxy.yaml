@@ -32,6 +32,8 @@ async:
   operation:
     base_url: '{{op_id}}'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   tgc_decoder: templates/tgc_next/decoders/compute_target_tcp_proxy.go.tmpl
 samples:

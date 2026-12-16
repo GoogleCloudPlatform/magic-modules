@@ -1,0 +1,11 @@
+// The GetDataset endpoint does not return savedQueries; fetch them via ListSavedQueries.
+// Skip in ListVertexAIDatasets (where d.Id() is still empty) to avoid requiring
+// aiplatform.datasets.get, issuing N+1 requests, or mishandling concurrent deletes.
+if d.Id() != "" {
+	if err := vertexAIDatasetFetchSavedQueries(d, res, config, billingProject, userAgent, url, headers); err != nil {
+		return err
+	}
+	if d.Id() == "" {
+		return nil
+	}
+}

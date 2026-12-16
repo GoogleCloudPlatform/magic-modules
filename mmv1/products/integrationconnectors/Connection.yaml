@@ -46,18 +46,20 @@ custom_code:
 samples:
   - name: integration_connectors_connection_basic
     primary_resource_id: pubsubconnection
-    exclude_test: true
+    sequential_test_group: Connection
     steps:
       - name: integration_connectors_connection_basic
+        # status.0.description is a volatile API-managed status message that may change between create/update and import.
         ignore_read_extra:
           - status.0.description
         resource_id_vars:
           connection_name: test-pubsub
   - name: integration_connectors_connection_advanced
     primary_resource_id: zendeskconnection
-    exclude_test: true
+    sequential_test_group: Connection
     steps:
       - name: integration_connectors_connection_advanced
+        # status.0.description is a volatile API-managed status message that may change between create/update and import.
         ignore_read_extra:
           - status.0.description
         resource_id_vars:
@@ -65,10 +67,11 @@ samples:
           secret_id: test-secret
   - name: integration_connectors_connection_sa
     primary_resource_id: zendeskconnection
-    exclude_test: true
+    sequential_test_group: Connection
     exclude_basic_doc: true
     steps:
       - name: integration_connectors_connection_sa
+        # status.0.description is a volatile API-managed status message that may change between create/update and import.
         ignore_read_extra:
           - status.0.description
         resource_id_vars:
@@ -76,10 +79,11 @@ samples:
           secret_id: test-secret
   - name: integration_connectors_connection_oauth
     primary_resource_id: boxconnection
-    exclude_test: true
+    sequential_test_group: Connection
     exclude_basic_doc: true
     steps:
       - name: integration_connectors_connection_oauth
+        # status.0.description is a volatile API-managed status message that may change between create/update and import.
         ignore_read_extra:
           - status.0.description
         resource_id_vars:
@@ -87,10 +91,11 @@ samples:
           secret_id: test-secret
   - name: integration_connectors_connection_oauth_ssh
     primary_resource_id: boxconnection
-    exclude_test: true
+    sequential_test_group: Connection
     exclude_basic_doc: true
     steps:
       - name: integration_connectors_connection_oauth_ssh
+        # status.0.description is a volatile API-managed status message that may change between create/update and import.
         ignore_read_extra:
           - status.0.description
         resource_id_vars:
@@ -98,10 +103,11 @@ samples:
           secret_id: test-secret
   - name: integration_connectors_connection_oauth_cc
     primary_resource_id: boxconnection
-    exclude_test: true
+    sequential_test_group: Connection
     exclude_basic_doc: true
     steps:
       - name: integration_connectors_connection_oauth_cc
+        # status.0.description is a volatile API-managed status message that may change between create/update and import.
         ignore_read_extra:
           - status.0.description
         resource_id_vars:
@@ -109,15 +115,199 @@ samples:
           secret_id: test-secret
   - name: integration_connectors_connection_oauth_jwt
     primary_resource_id: boxconnection
-    exclude_test: true
+    sequential_test_group: Connection
     exclude_basic_doc: true
     steps:
       - name: integration_connectors_connection_oauth_jwt
+        # status.0.description is a volatile API-managed status message that may change between create/update and import.
         ignore_read_extra:
           - status.0.description
         resource_id_vars:
           connection_name: test-box
           secret_id: test-secret
+  - name: update
+    primary_resource_id: zendeskconnection
+    sequential_test_group: Connection
+    exclude_basic_doc: true
+    # status.0.description is a volatile API-managed status message that may change between create/update and import.
+    ignore_read_extra:
+      - status.0.description
+    resource_id_vars:
+      connection_name: test-zendesk
+      secret_id: test-secret
+    steps:
+      - name: integration_connectors_connection_full
+      - name: integration_connectors_connection_update
+  - name: traffic_shaping
+    primary_resource_id: xeroconnection
+    sequential_test_group: Connection
+    exclude_basic_doc: true
+    # status.0.description is a volatile API-managed status message that may change between create/update and import.
+    ignore_read_extra:
+      - status.0.description
+    resource_id_vars:
+      connection_name: test-xero
+      secret_id: test-secret
+    steps:
+      - name: integration_connectors_connection_traffic_shaping_basic
+      - name: integration_connectors_connection_traffic_shaping_update
+      - name: integration_connectors_connection_traffic_shaping_clear
+  - name: listener_auth_config_basic
+    primary_resource_id: pubsubconnection
+    sequential_test_group: Connection
+    exclude_basic_doc: true
+    # status.0.description is a volatile API-managed status message that may change between create/update and import.
+    ignore_read_extra:
+      - status.0.description
+    resource_id_vars:
+      connection_name: test-pubsub
+      secret_id: test-secret
+    steps:
+      - name: integration_connectors_connection_listener_auth_user_password
+        vars:
+          auth_key: sampleListenerAuthKey1
+          username: listener1@xyz.com
+          secret_ver: '1'
+          string_key: sample_string
+          string_val: sampleString1
+          bool_key: sample_boolean
+          bool_val: 'true'
+          int_key: sample_integer
+          int_val: '1'
+          secret_key: sample_secret
+          enc_key: sample_encryption_key
+          enc_type: GOOGLE_MANAGED
+          kms_key_name: sampleKmsKey1
+      - name: integration_connectors_connection_listener_auth_user_password
+        vars:
+          auth_key: sampleListenerAuthKey2
+          username: listener2@xyz.com
+          secret_ver: '2'
+          string_key: sample_string_updated
+          string_val: sampleString2
+          bool_key: sample_boolean_updated
+          bool_val: 'false'
+          int_key: sample_integer_updated
+          int_val: '2'
+          secret_key: sample_secret_updated
+          enc_key: sample_encryption_key_updated
+          enc_type: CUSTOMER_MANAGED
+          kms_key_name: sampleKmsKey2
+      - name: integration_connectors_connection_listener_auth_user_password_unset_rest
+      - name: integration_connectors_connection_listener_auth_user_password_unset_first
+      - name: integration_connectors_connection_listener_auth_ssh_with_vars
+      - name: integration_connectors_connection_listener_auth_ssh
+      - name: integration_connectors_connection_listener_auth_ssh_partial
+        vars:
+          username: sshuser2
+          cert_type: null
+      - name: integration_connectors_connection_listener_auth_ssh_partial
+        vars:
+          username: null
+          cert_type: PEM
+      - name: integration_connectors_connection_listener_auth_key_only
+      - name: integration_connectors_connection_listener_auth_clear
+  - name: listener_auth_config_oauth
+    primary_resource_id: pubsubconnection
+    sequential_test_group: Connection
+    exclude_basic_doc: true
+    # status.0.description is a volatile API-managed status message that may change between create/update and import.
+    ignore_read_extra:
+      - status.0.description
+    resource_id_vars:
+      connection_name: test-pubsub
+      secret_id: test-secret
+    steps:
+      - name: integration_connectors_connection_listener_auth_jwt_bearer
+        vars:
+          secret_ver: '1'
+          issuer: issuer1
+          subject: subject1@example.org
+          audience: audience1
+      - name: integration_connectors_connection_listener_auth_jwt_bearer
+        vars:
+          secret_ver: '2'
+          issuer: issuer2
+          subject: subject2@example.org
+          audience: audience2
+      - name: integration_connectors_connection_listener_auth_jwt_bearer_claims
+        vars:
+          issuer: issuer2
+          subject: null
+      - name: integration_connectors_connection_listener_auth_jwt_bearer_claims
+        vars:
+          issuer: null
+          subject: subject2@example.org
+      - name: integration_connectors_connection_listener_auth_jwt_bearer_key
+      - name: integration_connectors_connection_listener_auth_client_creds
+        vars:
+          client_id: testclientid1
+          secret_ver: '1'
+      - name: integration_connectors_connection_listener_auth_client_creds
+        vars:
+          client_id: testclientid2
+          secret_ver: '2'
+      - name: integration_connectors_connection_listener_auth_client_creds_id
+      - name: integration_connectors_connection_listener_auth_client_creds_secret
+      - name: integration_connectors_connection_listener_auth_code
+        vars:
+          auth_code: sampleauthcode1
+          pkce_verifier: samplepkceverifier1
+          redirect_uri: https://example.com/callback1
+          client_id: sampleclientid1
+          secret_ver: '1'
+          scopes: '["sample_scope_1", "sample_scope_2"]'
+          enable_pkce: 'true'
+          auth_uri: https://example.com/auth1
+      - name: integration_connectors_connection_listener_auth_code
+        vars:
+          auth_code: sampleauthcode2
+          pkce_verifier: samplepkceverifier2
+          redirect_uri: https://example.com/callback2
+          client_id: sampleclientid2
+          secret_ver: '2'
+          scopes: '["sample_scope_1", "sample_scope_3"]'
+          enable_pkce: 'false'
+          auth_uri: https://example.com/auth2
+      - name: integration_connectors_connection_listener_auth_code_partial
+        vars:
+          auth_code: null
+          redirect_uri: null
+          client_id: sampleclientid2
+          auth_uri: null
+      - name: integration_connectors_connection_listener_auth_code_partial
+        vars:
+          auth_code: null
+          redirect_uri: null
+          client_id: null
+          auth_uri: https://example.com/auth2
+      - name: integration_connectors_connection_listener_auth_code_partial
+        vars:
+          auth_code: sampleauthcode3
+          redirect_uri: https://example.com/callback3
+          client_id: null
+          auth_uri: null
+      - name: integration_connectors_connection_listener_auth_code_gm
+        vars:
+          auth_code: samplegmauthcode1
+          redirect_uri: https://example.com/gmcallback1
+          scopes: '["gm_scope_1", "gm_scope_2"]'
+      - name: integration_connectors_connection_listener_auth_code_gm
+        vars:
+          auth_code: samplegmauthcode2
+          redirect_uri: https://example.com/gmcallback2
+          scopes: '["gm_scope_1", "gm_scope_3"]'
+      - name: integration_connectors_connection_listener_auth_code_gm
+        vars:
+          auth_code: null
+          redirect_uri: null
+          scopes: '["gm_scope_1", "gm_scope_3"]'
+      - name: integration_connectors_connection_listener_auth_code_gm
+        vars:
+          auth_code: samplegmauthcode3
+          redirect_uri: https://example.com/gmcallback3
+          scopes: '[]'
+      - name: integration_connectors_connection_listener_auth_key_only
 parameters:
   - name: location
     type: String
@@ -832,6 +1022,300 @@ properties:
                     description: |
                       The resource name of the secret version in the format,
                       format as: projects/*/secrets/*/versions/*.
+      - name: listenerAuthConfig
+        type: NestedObject
+        description: |
+          Auth details for the event listener.
+        properties:
+          - name: authType
+            type: String
+            description: |
+              The type of authentication configured.
+              Possible values include: `USER_PASSWORD`, `OAUTH2_JWT_BEARER`, `OAUTH2_CLIENT_CREDENTIALS`, `SSH_PUBLIC_KEY`, `OAUTH2_AUTH_CODE_FLOW`, `GOOGLE_AUTHENTICATION`, `OAUTH2_AUTH_CODE_FLOW_GOOGLE_MANAGED`.
+          - name: additionalVariables
+            type: Array
+            description: |
+              List containing additional auth configs.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: key
+                  type: String
+                  required: true
+                  description: |
+                    Key for the config variable.
+                - name: intValue
+                  type: Integer
+                  description: |
+                    Integer value of the config variable.
+                - name: stringValue
+                  type: String
+                  description: |
+                    String value of the config variable.
+                - name: boolValue
+                  type: Boolean
+                  description: |
+                    Boolean value of the config variable.
+                - name: secretValue
+                  type: NestedObject
+                  description: |
+                    Secret value of the config variable.
+                  properties:
+                    - name: secretVersion
+                      type: String
+                      required: true
+                      description: |
+                        The resource name of the secret version in the format
+                        `projects/*/secrets/*/versions/*`.
+                - name: encryptionKeyValue
+                  type: NestedObject
+                  description: |
+                    Encryption key value of the config variable.
+                  properties:
+                    - name: type
+                      type: Enum
+                      description: |
+                        Type of encryption key.
+                      enum_values:
+                        - GOOGLE_MANAGED
+                        - CUSTOMER_MANAGED
+                    - name: kmsKeyName
+                      type: String
+                      description: |
+                        The KMS key name with which the content of the operation is encrypted.
+                        The expected format is `projects/*/locations/*/keyRings/*/cryptoKeys/*`.
+                        Will be empty string if Google-managed.
+          - name: authKey
+            type: String
+            description: |
+              Identifier key for auth config.
+          - name: userPassword
+            type: NestedObject
+            description: |
+              User password for authentication.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
+              - eventing_config.0.listener_auth_config.0.oauth2_client_credentials
+              - eventing_config.0.listener_auth_config.0.ssh_public_key
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow_google_managed
+            properties:
+              - name: username
+                type: String
+                description: |
+                  Username for authentication.
+              - name: password
+                type: NestedObject
+                description: |
+                  Secret version reference containing the password.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+          - name: oauth2JwtBearer
+            type: NestedObject
+            description: |
+              OAuth2 JWT Bearer for authentication.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.user_password
+              - eventing_config.0.listener_auth_config.0.oauth2_client_credentials
+              - eventing_config.0.listener_auth_config.0.ssh_public_key
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow_google_managed
+            properties:
+              - name: clientKey
+                type: NestedObject
+                description: |
+                  Secret version reference containing a PKCS#8 PEM-encoded private key associated with the client certificate.
+                  This private key is used to sign JWTs for the jwt-bearer authorization grant.
+                  Specified in the format `projects/*/secrets/*/versions/*`.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+              - name: jwtClaims
+                type: NestedObject
+                description: |
+                  JWT claims used for the jwt-bearer authorization grant.
+                properties:
+                  - name: issuer
+                    type: String
+                    description: |
+                      Value for the "iss" claim.
+                  - name: subject
+                    type: String
+                    description: |
+                      Value for the "sub" claim.
+                  - name: audience
+                    type: String
+                    description: |
+                      Value for the "aud" claim.
+          - name: oauth2ClientCredentials
+            type: NestedObject
+            description: |
+              OAuth2 Client Credentials for authentication.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.user_password
+              - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
+              - eventing_config.0.listener_auth_config.0.ssh_public_key
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow_google_managed
+            properties:
+              - name: clientId
+                type: String
+                description: |
+                  The client identifier.
+              - name: clientSecret
+                type: NestedObject
+                description: |
+                  Secret version reference containing the client secret.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+          - name: sshPublicKey
+            type: NestedObject
+            description: |
+              SSH Public Key for authentication.
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.user_password
+              - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
+              - eventing_config.0.listener_auth_config.0.oauth2_client_credentials
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow_google_managed
+            properties:
+              - name: username
+                type: String
+                description: |
+                  The user account used to authenticate.
+              - name: sshClientCert
+                type: NestedObject
+                description: |
+                  SSH client cert. It should contain both public and private key.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+              - name: certType
+                type: String
+                description: |
+                  Format of SSH client cert.
+              - name: sshClientCertPass
+                type: NestedObject
+                description: |
+                  Password (passphrase) for SSH client certificate if it has one.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+          - name: oauth2AuthCodeFlow
+            type: NestedObject
+            description: |
+              Parameters to support OAuth 2.0 Auth Code Grant authentication.
+            allow_empty_object: true
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.user_password
+              - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
+              - eventing_config.0.listener_auth_config.0.oauth2_client_credentials
+              - eventing_config.0.listener_auth_config.0.ssh_public_key
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow_google_managed
+            properties:
+              - name: authCode
+                type: String
+                sensitive: true
+                # Write-only: not returned by GET.
+                ignore_read: true
+                description: |
+                  Authorization code to be exchanged for access and refresh tokens.
+              - name: pkceVerifier
+                type: String
+                sensitive: true
+                # Write-only: not returned by GET.
+                ignore_read: true
+                description: |
+                  PKCE verifier to be used during the auth code exchange.
+              - name: redirectUri
+                type: String
+                # Write-only: not returned by GET.
+                ignore_read: true
+                description: |
+                  Redirect URI to be provided during the auth code exchange.
+              - name: clientId
+                type: String
+                description: |
+                  Client ID for user-provided OAuth app.
+              - name: clientSecret
+                type: NestedObject
+                description: |
+                  Client secret for user-provided OAuth app.
+                properties:
+                  - name: secretVersion
+                    type: String
+                    required: true
+                    description: |
+                      The resource name of the secret version in the format
+                      `projects/*/secrets/*/versions/*`.
+              - name: scopes
+                type: Array
+                description: |
+                  Scopes the connection will request when the user performs the auth code flow.
+                item_type:
+                  type: String
+              - name: enablePkce
+                type: Boolean
+                description: |
+                  Whether to enable PKCE when the user performs the auth code flow.
+              - name: authUri
+                type: String
+                description: |
+                  Auth URL for Authorization Code Flow.
+          - name: oauth2AuthCodeFlowGoogleManaged
+            type: NestedObject
+            description: |
+              Parameters to support OAuth 2.0 Auth Code Grant authentication using Google-provided OAuth client.
+            allow_empty_object: true
+            conflicts:
+              - eventing_config.0.listener_auth_config.0.user_password
+              - eventing_config.0.listener_auth_config.0.oauth2_jwt_bearer
+              - eventing_config.0.listener_auth_config.0.oauth2_client_credentials
+              - eventing_config.0.listener_auth_config.0.ssh_public_key
+              - eventing_config.0.listener_auth_config.0.oauth2_auth_code_flow
+            properties:
+              - name: authCode
+                type: String
+                sensitive: true
+                # Write-only: not returned by GET.
+                ignore_read: true
+                description: |
+                  Authorization code to be exchanged for access and refresh tokens.
+              - name: redirectUri
+                type: String
+                # Write-only: not returned by GET.
+                ignore_read: true
+                description: |
+                  Redirect URI to be provided during the auth code exchange.
+              - name: scopes
+                type: Array
+                required: true
+                description: |
+                  Scopes the connection will request when the user performs the auth code flow.
+                item_type:
+                  type: String
       - name: additionalVariable
         api_name: additionalVariables
         type: Array

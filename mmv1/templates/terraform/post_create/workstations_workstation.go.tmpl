@@ -1,0 +1,97 @@
+{{/*
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+// CreateWorkstation ignores persistentDirectories: each persistent directory is
+// created with the size defined in the workstation config. Resize the persistent
+// directories whose configured size differs from the size reported by the API,
+// which omits the size until the disk has been provisioned.
+if pds, ok := persistentDirectoriesProp.([]interface{}); ok && len(pds) > 0 {
+	pdUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"{{ $.SelfLinkUri }}")
+	if err != nil {
+		return err
+	}
+
+	getRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "GET",
+		Project:   billingProject,
+		RawURL:    pdUrl,
+		UserAgent: userAgent,
+		Timeout:   d.Timeout(schema.TimeoutCreate),
+		Headers:   headers,
+	})
+	if err != nil {
+		return fmt.Errorf("Error reading Workstation %q after creation: %s", d.Id(), err)
+	}
+
+	currentSizes := make(map[string]int)
+	currentPds, _ := getRes["persistentDirectories"].([]interface{})
+	for _, raw := range currentPds {
+		currentPd, ok := raw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		mountPath, _ := currentPd["mountPath"].(string)
+		if sizeGb, ok := currentPd["sizeGb"].(float64); ok {
+			currentSizes[mountPath] = int(sizeGb)
+		}
+	}
+
+	resizePds := make([]interface{}, 0, len(pds))
+	for _, raw := range pds {
+		pd, ok := raw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		// Without size_gb, the persistent directory keeps the size defined in the workstation config.
+		sizeGb, ok := pd["sizeGb"].(int)
+		if !ok {
+			continue
+		}
+		mountPath, _ := pd["mountPath"].(string)
+		if currentSize, ok := currentSizes[mountPath]; ok && currentSize == sizeGb {
+			continue
+		}
+		resizePds = append(resizePds, pd)
+	}
+
+	if len(resizePds) > 0 {
+		patchObj := map[string]interface{}{
+			"persistentDirectories": resizePds,
+		}
+		patchUrl, err := transport_tpg.AddQueryParams(pdUrl, map[string]string{"updateMask": "persistentDirectories"})
+		if err != nil {
+			return err
+		}
+
+		log.Printf("[DEBUG] Resizing persistent directories after creating Workstation %q: %#v", d.Id(), patchObj)
+		patchRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "PATCH",
+			Project:   billingProject,
+			RawURL:    patchUrl,
+			UserAgent: userAgent,
+			Body:      patchObj,
+			Timeout:   d.Timeout(schema.TimeoutCreate),
+			Headers:   headers,
+		})
+		if err != nil {
+			return fmt.Errorf("Error resizing persistent directories after creating Workstation %q: %s", d.Id(), err)
+		}
+
+		err = WorkstationsOperationWaitTime(
+			config, patchRes, project, tpgresource.LocationFromId(d.Id()), "Resizing Workstation persistent directories", userAgent,
+			d.Timeout(schema.TimeoutCreate))
+		if err != nil {
+			return fmt.Errorf("Error waiting to resize persistent directories of Workstation %q: %s", d.Id(), err)
+		}
+	}
+}

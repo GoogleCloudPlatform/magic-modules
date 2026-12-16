@@ -52,8 +52,6 @@ samples:
         resource_id_vars:
           pipeline_name: some-pipeline
           topic_name: some-topic
-        test_env_vars:
-          project_id: PROJECT_NAME
   - name: eventarc_pipeline_with_http_destination
     primary_resource_id: primary
     steps:
@@ -72,8 +70,6 @@ samples:
         resource_id_vars:
           pipeline_name: some-pipeline
           workflow_name: some-workflow
-        test_env_vars:
-          project_id: PROJECT_NAME
   - name: eventarc_pipeline_with_oidc_and_json_format
     primary_resource_id: primary
     steps:
@@ -114,6 +110,17 @@ samples:
         test_vars_overrides:
           network_attachment_name: compute.BootstrapNetworkAttachment(t, "tf-bootstrap-eventarc-pipeline-na", compute.BootstrapSubnet(t, "tf-bootstrap-eventarc-pipeline-subnet", compute.BootstrapSharedTestNetwork(t, "tf-bootstrap-eventarc-pipeline-network")))
           key_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-eventarc-pipeline-key").CryptoKey.Name
+  - name: with_message_bus_destination
+    primary_resource_id: primary
+    sequential_test_group: MessageBus
+    exclude_basic_doc: true
+    steps:
+      - name: eventarc_pipeline_with_message_bus_destination
+        resource_id_vars:
+          pipeline_name: some-pipeline
+          message_bus_id: messagebus
+        test_env_vars:
+          region: REGION
 parameters:
   - name: location
     type: String

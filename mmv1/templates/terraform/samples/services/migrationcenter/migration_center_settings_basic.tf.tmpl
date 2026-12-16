@@ -1,7 +1,7 @@
-resource "google_migration_center_settings" "default" {
+resource "google_migration_center_settings" "{{$.PrimaryResourceId}}" {
   location              = "us-central1"
-  disable_cloud_logging = true
-  preference_set        = google_migration_center_preference_set.default.id
+  disable_cloud_logging = {{index $.Vars "disable_cloud_logging"}}
+  preference_set        = {{index $.Vars "preference_set"}}
 }
 
 resource "google_migration_center_preference_set" "default" {

@@ -1,0 +1,234 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: 'Backup'
+description: |
+  A backup of a Cloud Bigtable table.
+references:
+  guides:
+    'Official Documentation': 'https://cloud.google.com/bigtable/docs/backups'
+  api: 'https://cloud.google.com/bigtable/docs/reference/admin/rest/v2/projects.instances.clusters.backups'
+docs:
+  note: |
+    Cloud Bigtable backups are expiring resources. Once `expire_time` passes,
+    the backup is automatically deleted by Cloud Bigtable and removed from
+    Terraform state on the next refresh. Additionally, if `hot_to_standard_time`
+    is set on a `HOT` backup, Cloud Bigtable automatically converts the backup
+    to `STANDARD` and clears `hot_to_standard_time` after that time passes.
+    Because `backup_type` is immutable, consider adding
+    `lifecycle { ignore_changes = [backup_type, hot_to_standard_time] }` to avoid
+    unexpected replacement after conversion.
+base_url: 'projects/{{project}}/instances/{{instance}}/clusters/{{cluster}}/backups'
+self_link: 'projects/{{project}}/instances/{{instance}}/clusters/{{cluster}}/backups/{{backup_id}}'
+create_url: 'projects/{{project}}/instances/{{instance}}/clusters/{{cluster}}/backups?backupId={{backup_id}}'
+delete_url: 'projects/{{project}}/instances/{{instance}}/clusters/{{cluster}}/backups/{{backup_id}}'
+update_url: 'projects/{{project}}/instances/{{instance}}/clusters/{{cluster}}/backups/{{backup_id}}'
+update_verb: 'PATCH'
+update_mask: true
+id_format: 'projects/{{project}}/instances/{{instance}}/clusters/{{cluster}}/backups/{{backup_id}}'
+import_format:
+  - 'projects/{{project}}/instances/{{instance}}/clusters/{{cluster}}/backups/{{backup_id}}'
+timeouts:
+  insert_minutes: 60
+  update_minutes: 20
+  delete_minutes: 20
+async:
+  type: 'OpAsync'
+  operation:
+    base_url: '{{op_id}}'
+  actions: ['create']
+  result:
+    resource_inside_response: true
+autogen_async: true
+exclude_sweeper: true
+samples:
+  - name: 'bigtable_backup_basic'
+    primary_resource_id: 'backup'
+    # bigtable instance does not use the shared HTTP client, this test creates an instance and uses dynamic timestamps
+    skip_vcr: true
+    external_providers: [time]
+    resource_id_vars:
+      instance_name: 'bt-inst'
+      cluster_id: 'bt-c'
+      table_name: 'bt-table'
+      backup_id: 'bt-backup'
+    steps:
+      - name: 'bigtable_backup_basic'
+        vars:
+          expire_time_offset: '24h'
+      - name: 'bigtable_backup_basic'
+        vars:
+          expire_time_offset: '48h'
+  - name: 'bigtable_backup_hot'
+    primary_resource_id: 'backup'
+    # bigtable instance does not use the shared HTTP client, this test creates an instance and uses dynamic timestamps
+    skip_vcr: true
+    external_providers: [time]
+    resource_id_vars:
+      instance_name: 'bt-inst'
+      cluster_id: 'bt-c'
+      table_name: 'bt-table'
+      backup_id: 'bt-backup'
+    steps:
+      - name: 'bigtable_backup_hot'
+        vars:
+          expire_time_offset: '72h'
+          hot_to_standard_time_offset: '36h'
+      - name: 'bigtable_backup_hot'
+        vars:
+          expire_time_offset: '96h'
+          hot_to_standard_time_offset: '48h'
+      - name: 'bigtable_backup_hot_unset'
+        vars:
+          expire_time_offset: '96h'
+parameters:
+  - name: 'backupId'
+    type: String
+    description: |
+      The ID of the backup to be created. The `backup_id` along with the parent
+      cluster forms the full backup name of the form
+      `projects/{project}/instances/{instance}/clusters/{cluster}/backups/{backup_id}`.
+      This string must be between 1 and 50 characters in length and match the
+      regex `[_a-zA-Z0-9][-_.a-zA-Z0-9]*`.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: 'instance'
+    type: String
+    description: |
+      The name of the instance to create the backup within.
+    url_param_only: true
+    required: true
+    immutable: true
+    diff_suppress_func: 'tpgresource.CompareResourceNames'
+  - name: 'cluster'
+    type: String
+    description: |
+      The ID of the cluster in which the backup will be stored. This must be one
+      of the clusters in the instance in which the source table is located.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: 'name'
+    type: String
+    description: |
+      A globally unique identifier for the backup which cannot be changed.
+      Values are of the form `projects/{project}/instances/{instance}/clusters/{cluster}/backups/{backup_id}`.
+    output: true
+  - name: 'sourceTable'
+    type: String
+    description: |
+      Name of the table from which this backup was created. This needs to be in
+      the same instance as the backup. Values are of the form
+      `projects/{project}/instances/{instance}/tables/{source_table}`.
+    required: true
+    immutable: true
+  - name: 'sourceBackup'
+    type: String
+    description: |
+      Name of the backup from which this backup was copied. If a backup is not
+      created by copying a backup, this field will be empty. Values are of the
+      form `projects/{project}/instances/{instance}/clusters/{cluster}/backups/{backup}`.
+    output: true
+  - name: 'expireTime'
+    type: Time
+    description: |
+      The expiration time of the backup, in RFC 3339 format (for example,
+      `2026-12-31T23:59:59Z`). When creating a backup or updating its
+      `expire_time`, the value must be greater than the backup creation time by
+      at least 6 hours and at most 90 days. Once the `expire_time` has passed,
+      Cloud Bigtable will delete the backup.
+    required: true
+    diff_suppress_func: 'tpgresource.TimestampDiffSuppress(time.RFC3339Nano)'
+  - name: 'startTime'
+    type: Time
+    description: |
+      The time that the backup was started (approximately the time the create
+      request is received), in RFC 3339 format. The row data in this backup
+      will be no older than this timestamp.
+    output: true
+  - name: 'endTime'
+    type: Time
+    description: |
+      The time that the backup was finished, in RFC 3339 format. The row data
+      in the backup will be no newer than this timestamp.
+    output: true
+  - name: 'sizeBytes'
+    type: String
+    description: |
+      Size of the backup in bytes.
+    output: true
+  - name: 'state'
+    type: String
+    description: |
+      The current state of the backup.
+    output: true
+  - name: 'encryptionInfo'
+    type: NestedObject
+    description: |
+      The encryption information for the backup.
+    output: true
+    properties:
+      - name: 'encryptionType'
+        type: String
+        description: |
+          The type of encryption used to protect this resource.
+        output: true
+      - name: 'kmsKeyVersion'
+        type: String
+        description: |
+          The version of the Cloud KMS key specified in the parent cluster that
+          is in use for the data underlying this backup.
+        output: true
+      - name: 'encryptionStatus'
+        type: NestedObject
+        description: |
+          The status of encrypt/decrypt calls on underlying data for this
+          resource. Regardless of status, the existing data is always encrypted
+          at rest.
+        output: true
+        properties:
+          - name: 'code'
+            type: Integer
+            description: |
+              The status code, which should be an enum value of `google.rpc.Code`.
+            output: true
+          - name: 'message'
+            type: String
+            description: |
+              A developer-facing error message, which should be in English.
+            output: true
+  - name: 'backupType'
+    type: Enum
+    description: |
+      Indicates the backup type of the backup. `STANDARD` is the default type
+      for Cloud Bigtable managed backups and is supported for both HDD and SSD
+      instances. `HOT` provides faster restore to SSD performance and is only
+      supported for backups created in SSD instances.
+    immutable: true
+    default_from_api: true
+    enum_values:
+      - 'STANDARD'
+      - 'HOT'
+  - name: 'hotToStandardTime'
+    type: Time
+    description: |
+      The time at which the hot backup will be converted to a standard backup,
+      in RFC 3339 format. Once the `hot_to_standard_time` has passed, Cloud
+      Bigtable will convert the hot backup to a standard backup. This value
+      must be greater than the backup creation time by at least 24 hours.
+      This field only applies for `HOT` backups. When creating or updating a
+      `STANDARD` backup, attempting to set this field will fail the request.
+    diff_suppress_func: 'tpgresource.TimestampDiffSuppress(time.RFC3339Nano)'

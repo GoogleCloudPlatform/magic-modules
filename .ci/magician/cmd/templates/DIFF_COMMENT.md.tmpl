@@ -40,6 +40,37 @@ Please add an acceptance test which includes these fields. The test should inclu
 
 {{- end }}
 {{end}}
+{{- if gt (len .ExhaustiveMissingTests) 0}}
+## Exhaustive test report
+
+<details>
+<summary>{{if .HasIncompleteExhaustiveTests}}❌{{else}}✅{{end}} Click here to see exhaustive test results</summary>
+
+{{if .HasIncompleteExhaustiveTests -}}
+Your PR includes newly added resource fields with incomplete exhaustive lifecycle test coverage (`SET`, `MODIFY`, `UNSET`). See the [exhaustive acceptance testing guide](https://googlecloudplatform.github.io/magic-modules/test/exhaustive-testing/) for details.
+{{- else -}}
+All newly added resource fields have exhaustive lifecycle test coverage (`SET`, `MODIFY`, `UNSET`). See the [exhaustive acceptance testing guide](https://googlecloudplatform.github.io/magic-modules/test/exhaustive-testing/) for details.
+{{- end }}
+
+**Legend:** ✅ Covered (no action needed) · ➖ *Exempt* (no action needed) · ❌ **MISSING** (action needed)
+{{ range $resourceName, $info := .ExhaustiveMissingTests }}
+### `{{ $resourceName }}`
+
+| Status | Field Path | Kind | SET | MODIFY | UNSET |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+{{- range $fieldPath, $field := $info.Fields }}
+| {{ $field.StatusIcon }} | `{{ $fieldPath }}` | {{ $field.Kind }} | {{ $field.Set.FormatCell }} | {{ $field.Modify.FormatCell }} | {{ $field.Unset.FormatCell }} |
+{{- end }}
+{{- if gt (len $info.SkippedUpdateSteps) 0 }}
+
+> **Note:** Skipped step transition(s) without an in-place update plancheck (`plancheck.ResourceActionUpdate` required):
+{{- range $info.SkippedUpdateSteps }}
+> - `{{ . }}`
+{{- end }}
+{{- end }}
+{{ end }}
+</details>
+{{end}}
 {{- if and .UnreadableTests (or .UnreadableTests.NewUnreadableTests .UnreadableTests.StaleUnreadableTests) }}
 ## Unreadable test report
 {{- if .UnreadableTests.NewUnreadableTests }}

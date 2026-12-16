@@ -62,7 +62,6 @@ parameters:
     description: The name of the bucket that contains the folder.
     required: true
     immutable: true
-    url_param_only: true
   - name: name
     type: String
     description: |
@@ -91,3 +90,17 @@ properties:
     description: |
       The metadata generation of the folder.
     output: true
+  - name: pendingRenameInfo
+    type: NestedObject
+    description: |
+      Only present if the folder is part of an ongoing rename folder operation.
+      Contains information which can be used to query the operation status.
+      The presence of this field also indicates all write operations are blocked
+      for this folder, including folder, managed folder, and object operations.
+    output: true
+    properties:
+      - name: operationId
+        type: String
+        description: |
+          The ID of the rename folder operation.
+        output: true

@@ -13,9 +13,9 @@
 
 ---
 name: FolderKajPolicyConfig
-api_resource_type_kind: KeyAccessJustificationsPolicyConfig
+api_resource_type_kind: KajPolicyConfig
 api_variant_patterns:
-  - folders/{{folder}}/kajPolicyConfig
+  - folders/{folder}/kajPolicyConfig
 description: |
   `FolderKajPolicyConfigs` is a folder-level singleton resource
   used to configure the default KAJ policy of newly created key.

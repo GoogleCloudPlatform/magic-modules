@@ -8,13 +8,18 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest"
 )
 
-func TestConvert_iamBinding(t *testing.T) {
-	logger, err := zap.NewDevelopment()
-	if err != nil {
-		t.Fatalf("Error initializing logger %s", err)
+func newTestLogger(t *testing.T) *zap.Logger {
+	if testing.Verbose() {
+		return zaptest.NewLogger(t)
 	}
+	return zaptest.NewLogger(t, zaptest.Level(zap.ErrorLevel))
+}
+
+func TestConvert_iamBinding(t *testing.T) {
+	logger := newTestLogger(t)
 	f := "iamBinding.tfplan.json"
 	jsonPlan, err := os.ReadFile(f)
 	if err != nil {
@@ -29,10 +34,7 @@ func TestConvert_iamBinding(t *testing.T) {
 }
 
 func TestResolveParentsBasic(t *testing.T) {
-	logger, err := zap.NewDevelopment()
-	if err != nil {
-		t.Fatalf("Error initializing logger %s", err)
-	}
+	logger := newTestLogger(t)
 	f := "compute_network.tfplan.json"
 	jsonPlan, err := os.ReadFile(f)
 	if err != nil {
@@ -45,10 +47,7 @@ func TestResolveParentsBasic(t *testing.T) {
 }
 
 func TestResolveParentsNested(t *testing.T) {
-	logger, err := zap.NewDevelopment()
-	if err != nil {
-		t.Fatalf("Error initializing logger %s", err)
-	}
+	logger := newTestLogger(t)
 	f := "compute_disk_nestedId.tfplan.json"
 	jsonPlan, err := os.ReadFile(f)
 	if err != nil {

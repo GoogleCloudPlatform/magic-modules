@@ -77,6 +77,38 @@ samples:
     skip_vcr: true
     steps:
       - name: spanner_instance_multi_regional
+  - name: spanner_instance_free_instance
+    primary_resource_id: example
+    external_providers: [time]
+    resource_id_vars:
+      project_id: spanner-fi
+      instance_name: free-inst
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: spanner_instance_free_instance
+        vars:
+          expire_behavior: FREE_TO_PROVISIONED
+      - name: spanner_instance_free_instance
+        vars:
+          expire_behavior: REMOVE_AFTER_GRACE_PERIOD
+  - name: spanner_instance_tags
+    primary_resource_id: example
+    resource_id_vars:
+      instance_name: tags-inst
+      tag_key: tag_key
+      tag_value: tag_value
+    test_vars_overrides:
+      tag_key: tags.BootstrapSharedTestProjectTagKey(t, "spanner-instance-tagkey", nil)
+      tag_value: tags.BootstrapSharedTestProjectTagValue(t, "spanner-instance-tagvalue", tags.BootstrapSharedTestProjectTagKey(t, "spanner-instance-tagkey", nil))
+    steps:
+      - name: spanner_instance_tags
+        vars:
+          display_name: Spanner Tags Instance
+      - name: spanner_instance_tags
+        vars:
+          display_name: Spanner Tags Updated
 virtual_fields:
   - name: force_destroy
     description: |
@@ -336,3 +368,92 @@ properties:
     enum_values:
       - NONE
       - AUTOMATIC
+  - name: createTime
+    type: Time
+    description: |
+      The time at which the instance was created.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      The time at which the instance was most recently updated.
+    output: true
+  - name: freeInstanceMetadata
+    type: NestedObject
+    description: |
+      Free instance metadata. Only populated for free instances.
+    default_from_api: true
+    properties:
+      - name: expireTime
+        type: Time
+        description: |
+          Timestamp after which the instance will either be upgraded or scheduled for
+          deletion after a grace period. ExpireBehavior is used to choose between
+          upgrading or scheduling the free instance for deletion. This timestamp is
+          set during the creation of a free instance.
+        output: true
+      - name: upgradeTime
+        type: Time
+        description: |
+          If present, the timestamp at which the free instance was upgraded to a
+          provisioned instance.
+        output: true
+      - name: expireBehavior
+        type: Enum
+        description: |
+          Specifies the expiration behavior of a free instance. The default of
+          ExpireBehavior is `REMOVE_AFTER_GRACE_PERIOD`. This can be modified during
+          or after creation, and before expiration.
+        default_from_api: true
+        enum_values:
+          - FREE_TO_PROVISIONED
+          - REMOVE_AFTER_GRACE_PERIOD
+  - name: replicaComputeCapacity
+    type: Array
+    description: |
+      Lists the compute capacity per ReplicaSelection. A replica selection
+      identifies a set of replicas with common properties. Replicas identified by
+      a ReplicaSelection are scaled with the same compute capacity.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: replicaSelection
+          type: NestedObject
+          description: |
+            Identifies replicas by specified properties.
+            All replicas in the selection have the same amount of compute capacity.
+          output: true
+          properties:
+            - name: location
+              type: String
+              description: |
+                Name of the location of the replicas (for example, "us-central1").
+              output: true
+        - name: nodeCount
+          type: Integer
+          description: |
+            The number of nodes allocated to each replica.
+            This may be zero in API responses for instances that are not yet in
+            state `READY`.
+          output: true
+        - name: processingUnits
+          type: Integer
+          description: |
+            The number of processing units allocated to each replica.
+            This may be zero in API responses for instances that are not yet in
+            state `READY`.
+          output: true
+  - name: tags
+    type: KeyValuePairs
+    description: |
+      Input only. Resource manager tags bound to this resource.
+      For example:
+      `"123/environment" = "production"`,
+      `"123/costCenter" = "marketing"`.
+      This field is only set at create time and modifying this field after creation
+      will trigger recreation. To apply tags to an existing resource, see the
+      `google_tags_tag_binding` resource.
+    immutable: true
+    # Input-only field; tags may also be managed out-of-band via google_tags_tag_binding.
+    ignore_read: true

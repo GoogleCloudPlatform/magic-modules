@@ -1,73 +1,104 @@
 name: unit-test-tgc
 
-permissions:
-  contents: read
-
+permissions: {}
 
 on:
   workflow_call:
 
 jobs:
   compile-and-unit-tests:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      RUNNER_IMAGE: ubuntu-24.04
     steps:
-      - name: Download built artifacts
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - name: Checkout Repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
-          name: artifact-terraform-google-conversion
-          path: artifacts-tgc
-
-      - name: Download built artifacts
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: artifact-terraform-provider-google-beta
-          path: artifacts-tpgb
-
-      - name: Unzip the artifacts and delete the zip
-        run: |
-          unzip artifacts-tgc/output.zip -d ./tgc
-          unzip artifacts-tpgb/output.zip -d ./tpgb
-          rm artifacts-tgc/output.zip
-          rm artifacts-tpgb/output.zip
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Go
+        id: setup-go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
           go-version: '1.26.10'
           cache: false
 
-      - name: Restore Go cache
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: '1.14.3'
+          terraform_wrapper: false
+
+      # Isolate mmv1 module/build caches under runner.temp during generation so
+      # ~/go/pkg/mod and ~/.cache/go-build remain empty until TGC's cache steps
+      # extract below (avoiding read-only module overwrite failures on tar).
+      - name: Generate terraform-google-conversion
+        id: generate-tgc
+        uses: ./.github/actions/generate-downstream
+        env:
+          GOMODCACHE: '${{ runner.temp }}/mmv1-mod'
+          GOCACHE: '${{ runner.temp }}/mmv1-build'
+        with:
+          repo: 'terraform-google-conversion'
+
+      - name: Generate terraform-provider-google-beta
+        id: generate-tpgb
+        uses: ./.github/actions/generate-downstream
+        env:
+          GOMODCACHE: '${{ runner.temp }}/mmv1-mod'
+          GOCACHE: '${{ runner.temp }}/mmv1-build'
+        with:
+          repo: 'terraform-provider-google-beta'
+
+      - name: Restore Go module cache
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         if: github.event_name != 'push'
         with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-          key: ${{ runner.os }}-go-terraform-google-conversion-${{ hashFiles('tgc/go.mod', 'tgc/go.sum', 'tpgb/go.mod', 'tpgb/go.sum') }}-${{ github.sha }}
+          path: ~/go/pkg/mod
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-terraform-google-conversion--mod-${{ steps.generate-tgc.outputs.mod_hash }}-${{ hashFiles('mmv1/third_party/terraform/go.mod', 'mmv1/third_party/terraform/go.sum') }}
           restore-keys: |
-            ${{ runner.os }}-go-terraform-google-conversion-${{ hashFiles('tgc/go.mod', 'tgc/go.sum', 'tpgb/go.mod', 'tpgb/go.sum') }}-
-            ${{ runner.os }}-go-terraform-google-conversion-
+            ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-terraform-google-conversion--mod-
 
-      - name: Cache Go on main
+      - name: Cache Go module cache on push
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         if: github.event_name == 'push'
         with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-          key: ${{ runner.os }}-go-terraform-google-conversion-${{ hashFiles('tgc/go.mod', 'tgc/go.sum', 'tpgb/go.mod', 'tpgb/go.sum') }}-${{ github.sha }}
+          path: ~/go/pkg/mod
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-terraform-google-conversion--mod-${{ steps.generate-tgc.outputs.mod_hash }}-${{ hashFiles('mmv1/third_party/terraform/go.mod', 'mmv1/third_party/terraform/go.sum') }}
+
+      - name: Restore Go build cache
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        if: github.event_name != 'push'
+        with:
+          path: ~/.cache/go-build
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-terraform-google-conversion--build-${{ steps.generate-tgc.outputs.mod_hash }}-${{ hashFiles('mmv1/third_party/terraform/go.mod', 'mmv1/third_party/terraform/go.sum') }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-go-terraform-google-conversion-${{ hashFiles('tgc/go.mod', 'tgc/go.sum', 'tpgb/go.mod', 'tpgb/go.sum') }}-
-            ${{ runner.os }}-go-terraform-google-conversion-
+            ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-terraform-google-conversion--build-${{ steps.generate-tgc.outputs.mod_hash }}-${{ hashFiles('mmv1/third_party/terraform/go.mod', 'mmv1/third_party/terraform/go.sum') }}-
+            ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-terraform-google-conversion--build-
+
+      # Intentionally omit restore-keys on push so each commit builds into a
+      # clean ~/.cache/go-build and saves a bounded single-commit cache for
+      # PR runs instead of accumulating stale objects across pushes.
+      - name: Cache Go build cache on push
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        if: github.event_name == 'push'
+        with:
+          path: ~/.cache/go-build
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-terraform-google-conversion--build-${{ steps.generate-tgc.outputs.mod_hash }}-${{ hashFiles('mmv1/third_party/terraform/go.mod', 'mmv1/third_party/terraform/go.sum') }}-${{ github.sha }}
 
       - name: Get dependencies
+        working-directory: ${{ steps.generate-tgc.outputs.output_path }}
         run: |
-          cd tgc
-          go mod edit -replace=github.com/hashicorp/terraform-provider-google-beta=../tpgb
+          set -euo pipefail
+          go mod edit -replace=github.com/hashicorp/terraform-provider-google-beta=../terraform-provider-google-beta
           go mod tidy
           go mod download
 
       - name: Run Unit Tests
+        working-directory: ${{ steps.generate-tgc.outputs.output_path }}
         run: |
-          cd tgc
           make test
