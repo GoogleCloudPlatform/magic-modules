@@ -1,0 +1,173 @@
+resource "google_integrations_auth_config" "{{$.PrimaryResourceId}}" {
+    location = "{{index $.Vars "location"}}"
+    display_name = "{{index $.ResourceIdVars "auth_config_name"}}"
+    description = "Test auth config created via terraform"
+    decrypted_credential {
+        credential_type = "OAUTH2_AUTHORIZATION_CODE"
+        oauth2_authorization_code {
+            client_id = "Kf7utRvgr95oGO5YMmhFOLo8"
+            client_secret = "D-XXFDDMLrg2deDgczzHTBwC3p16wRK1rdKuuoFdWqO0wliJ"
+            scope = "photo offline_access"
+            auth_endpoint = "https://authorization-server.com/authorize"
+            token_endpoint = "https://authorization-server.com/token"
+            apply_reauth_policy = true
+            request_type = "REQUEST_BODY"
+            auth_code = "initial-auth-code"
+            access_token {
+                access_token = "initial-access-token"
+                access_token_expire_time = "2030-01-01T00:00:00Z"
+                token_type = "bearer"
+                refresh_token = "initial-refresh-token"
+                refresh_token_expire_time = "2031-01-01T00:00:00Z"
+            }
+            auth_params {
+                entries {
+                    key {
+                        literal_value {
+                            string_value = "auth-key"
+                        }
+                    }
+                    value {
+                        literal_value {
+                            string_value = "auth-value"
+                        }
+                    }
+                }
+                entries {
+                    key {
+                        literal_value {
+                            boolean_value = true
+                        }
+                    }
+                    value {
+                        literal_value {
+                            boolean_value = true
+                        }
+                    }
+                }
+                entries {
+                    key {
+                        literal_value {
+                            int_value = "100"
+                        }
+                    }
+                    value {
+                        literal_value {
+                            int_value = "200"
+                        }
+                    }
+                }
+                entries {
+                    key {
+                        literal_value {
+                            double_value = 1.5
+                        }
+                    }
+                    value {
+                        literal_value {
+                            double_value = 2.5
+                        }
+                    }
+                }
+                entries {
+                    key {
+                        literal_value {
+                            json_value = jsonencode({ key = "value1" })
+                        }
+                    }
+                    value {
+                        literal_value {
+                            json_value = jsonencode({ val = "value1" })
+                        }
+                    }
+                }
+                entries {
+                    key {
+                        literal_value {
+                            boolean_array {
+                                boolean_values = [true, false]
+                            }
+                        }
+                    }
+                    value {
+                        literal_value {
+                            boolean_array {
+                                boolean_values = [false, true]
+                            }
+                        }
+                    }
+                }
+                entries {
+                    key {
+                        literal_value {
+                            int_array {
+                                int_values = ["1", "2"]
+                            }
+                        }
+                    }
+                    value {
+                        literal_value {
+                            int_array {
+                                int_values = ["3", "4"]
+                            }
+                        }
+                    }
+                }
+                entries {
+                    key {
+                        literal_value {
+                            double_array {
+                                double_values = [1.1, 2.2]
+                            }
+                        }
+                    }
+                    value {
+                        literal_value {
+                            double_array {
+                                double_values = [3.3, 4.4]
+                            }
+                        }
+                    }
+                }
+                entries {
+                    key {
+                        literal_value {
+                            string_array {
+                                string_values = ["a", "b"]
+                            }
+                        }
+                    }
+                    value {
+                        literal_value {
+                            string_array {
+                                string_values = ["c", "d"]
+                            }
+                        }
+                    }
+                }
+                entries {
+                    key {
+                        reference_key = "ref-key-1"
+                    }
+                    value {
+                        reference_key = "ref-val-1"
+                    }
+                }
+            }
+            token_params {
+                entries {
+                    key {
+                        literal_value {
+                            string_value = "token-key"
+                        }
+                    }
+                    value {
+                        literal_value {
+                            string_value = "token-value"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
