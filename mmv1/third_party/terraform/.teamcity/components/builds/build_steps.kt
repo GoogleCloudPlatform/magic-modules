@@ -21,6 +21,13 @@ fun BuildSteps.configureGoEnv() {
             #!/bin/bash
             set -e
 
+            unset GOOGLE_CREDENTIALS_GCS
+            for level in "${'$'}TF_LOG" "${'$'}TF_LOG_CORE" "${'$'}TF_LOG_SDK_FRAMEWORK"; do
+                case "${'$'}level" in
+                    ${logLevels.joinToString("|")}) ;;
+                    *) echo "Unsupported Terraform logging level"; exit 1 ;;
+                esac
+            done
             GO_VERSION=$(goenv local)
             goenv install -s "${'$'}{GO_VERSION}"
             goenv rehash
@@ -64,7 +71,8 @@ fun BuildSteps.setGitCommitBuildId() {
         name = "Set build id as shortened git commit hash"
         scriptContent = """
             #!/bin/bash
-            GIT_HASH=%system.build.vcs.number%
+            GIT_HASH="${'$'}TC_REVISION"
+            [[ "${'$'}GIT_HASH" =~ ^[a-fA-F0-9]{7,64}$ ]] || { echo "Invalid revision"; exit 1; }
             GIT_HASH_SHORT=${'$'}{GIT_HASH:0:7}
             echo "##teamcity[buildNumber '${'$'}{GIT_HASH_SHORT}']"
         """.trimIndent()
@@ -79,7 +87,7 @@ fun BuildSteps.tagBuildToIndicateTriggerMethod() {
         name = "Set build tag to indicate if build is run automatically or manually triggered"
         scriptContent = """
             #!/bin/bash
-            TRIGGERED_BY_USERNAME=%teamcity.build.triggeredBy.username%
+            TRIGGERED_BY_USERNAME="${'$'}TC_TRIGGER_USER"
 
             if [[ "${'$'}TRIGGERED_BY_USERNAME" = "n/a" ]] ; then
                 echo "Build was triggered as part of automated testing. We know this because the \`triggeredBy.username\` value was \`n/a\`, value: ${'$'}{TRIGGERED_BY_USERNAME}"
@@ -175,43 +183,43 @@ fun BuildSteps.saveArtifactsToGCS() {
         name = "Tasks after running nightly tests: push artifacts(debug logs) to GCS"
         scriptContent = """
             #!/bin/bash
+            set -eu
+            unset GOOGLE_CREDENTIALS
             echo "Post-test step - storage artifacts(debug logs) to GCS"
 
-            if ! compgen -G "%teamcity.build.checkoutDir%/debug*" > /dev/null; then
+            if ! compgen -G "./debug*" > /dev/null; then
                 echo "No debug artifacts found; skipping GCS upload"
                 exit 0
             fi
 
             # Authenticate gcloud CLI
-            echo "${'$'}{GOOGLE_CREDENTIALS_GCS}" > google-account.json
-            chmod 600 google-account.json
-            gcloud auth activate-service-account --key-file=google-account.json
+            umask 077
+            export CLOUDSDK_CONFIG
+            CLOUDSDK_CONFIG=$(mktemp -d)
+            trap 'rm -rf -- "${'$'}CLOUDSDK_CONFIG"' EXIT
+            echo "${'$'}{GOOGLE_CREDENTIALS_GCS}" > "${'$'}CLOUDSDK_CONFIG/account.json"
+            unset GOOGLE_CREDENTIALS_GCS
+            gcloud auth activate-service-account --key-file="${'$'}CLOUDSDK_CONFIG/account.json"
 
             # Get current date for nightly tests
             CURRENT_DATE=$(date +"%%Y-%%m-%%d") 
             # "%%" is used to escape "%" see details at https://www.jetbrains.com/help/teamcity/9.0/defining-and-using-build-parameters-in-build-configuration.html#using-build-parameters-in-build-configuration-settings
 
             # Detect Trigger Method 
-            TRIGGERED_BY_USERNAME=%teamcity.build.triggeredBy.username%
-            BRANCH_NAME=%teamcity.build.branch%
+            TRIGGERED_BY_USERNAME="${'$'}TC_TRIGGER_USER"
+            BRANCH_NAME="${'$'}TC_BRANCH"
             if [[ "${'$'}TRIGGERED_BY_USERNAME" = "n/a" ]] ; then
                 echo "Build was triggered as part of automated testing. We know this because the \`triggeredBy.username\` value was \`n/a\`, value: ${'$'}{TRIGGERED_BY_USERNAME}"
-                FOLDER="nightly/%teamcity.project.id%/${'$'}{CURRENT_DATE}"
+                FOLDER="nightly/${'$'}TC_PROJECT/${'$'}{CURRENT_DATE}"
             else
                 echo "Build was triggered manually. We know this because \`triggeredBy.username\` has a non- \`n/a\` value: ${'$'}{TRIGGERED_BY_USERNAME}"
-                FOLDER="manual/%teamcity.project.id%/${'$'}{BRANCH_NAME}"
+                FOLDER="manual/${'$'}TC_PROJECT/${'$'}{BRANCH_NAME}"
             fi
 
             echo "Uploading artifacts to GCS folder: ${'$'}{FOLDER}"
             # Copy logs to GCS
-            gsutil -m cp %teamcity.build.checkoutDir%/debug* gs://teamcity-logs/${'$'}{FOLDER}/%env.BUILD_NUMBER%/
+            gsutil -m cp ./debug* "gs://teamcity-logs/${'$'}FOLDER/${'$'}BUILD_NUMBER/"
 
-            # Cleanup
-            rm google-account.json
-            gcloud auth application-default revoke
-            gcloud auth revoke --all
-
-            BUILD_NUMBER="%system.build.number%"
             echo "BUILD_NUMBER: ${'$'}{BUILD_NUMBER}"
 
             echo "Finished"
@@ -233,7 +241,9 @@ fun BuildSteps.archiveArtifactsIfOverLimit() {
             echo "Post-test step - archive artifacts(debug logs) if there are >=1000 before S3 upload"
 
             # Get number of artifacts created
-            ARTIFACT_COUNT=$(ls %teamcity.build.checkoutDir%/debug* | wc -l | grep -o -E '[0-9]+')
+            shopt -s nullglob
+            artifacts=(./debug*)
+            ARTIFACT_COUNT=${'$'}{#artifacts[@]}
 
             if test ${'$'}ARTIFACT_COUNT -lt "1000"; then
                 echo "Found <1000 debug artifacts; we won't archive them before upload to S3"
@@ -244,16 +254,15 @@ fun BuildSteps.archiveArtifactsIfOverLimit() {
 
             # Make tarball of all debug logs
             # Name should look similar to: debug-google-d2503f7-253644-TerraformProviders_GoogleCloud_GOOGLE_NIGHTLYTESTS_GOOGLE_PACKAGE_ACCESSAPPROVAL.tar.gz
-            cd %teamcity.build.checkoutDir%
-            ARCHIVE_NAME=debug-%PROVIDER_NAME%-%env.BUILD_NUMBER%-%system.teamcity.buildType.id%-archive.tar.gz
-            tar -cf ${'$'}ARCHIVE_NAME ./debug*
+            ARCHIVE_NAME="debug-${'$'}PROVIDER_NAME-${'$'}BUILD_NUMBER-${'$'}TC_BUILD_TYPE-archive.tar.gz"
+            tar -czf "${'$'}ARCHIVE_NAME" "${'$'}{artifacts[@]}" || exit 1
 
             # Fail loudly if archive not made as expected
-            if [ ! -f ${'$'}ARCHIVE_NAME ]; then
+            if [ ! -f "${'$'}ARCHIVE_NAME" ]; then
                 echo "Archive file ${'$'}ARCHIVE_NAME not found!"
 
                 # Allow sanity checking
-                echo "Listing contents of %teamcity.build.checkoutDir%"
+                echo "Listing checkout contents"
                 ls
 
                 exit 1
@@ -263,7 +272,7 @@ fun BuildSteps.archiveArtifactsIfOverLimit() {
             rm ./debug*.txt
 
             # Allow sanity checking
-            echo "Listing files matching the artifact rule value %teamcity.build.checkoutDir%/debug*"
+            echo "Listing debug artifacts"
             ls debug*
 
             echo "Finished"

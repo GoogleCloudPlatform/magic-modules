@@ -87,3 +87,22 @@ class BuildConfigurationFeatureTests {
         }
     }
 }
+
+class BuildEnvironmentTests {
+    @Test
+    fun onlyUploadBuildsDeclareLogCredentialsAndScriptsUseEnvironmentInputs() {
+        fun checkProject(project: jetbrains.buildServer.configs.kotlin.Project) {
+            for (build in project.buildTypes) {
+                val scripts = build.steps.items.filterIsInstance<jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep>()
+                val uploads = scripts.any { it.scriptContent?.contains("gs://teamcity-logs/") == true }
+                org.junit.Assert.assertEquals(build.name, uploads, build.params.findRawParam("env.GOOGLE_CREDENTIALS_GCS") != null)
+                for (step in scripts.filter { it.scriptContent.orEmpty().contains("teamcity-logs") || it.scriptContent.orEmpty().contains("TC_") }) {
+                    val content = step.scriptContent.orEmpty().replace("%%", "")
+                    assertTrue("${build.name}: ${step.name}", !Regex("%(teamcity[.]|system[.]|env[.]BUILD_NUMBER%|PROVIDER_NAME%)").containsMatchIn(content))
+                }
+            }
+            project.subProjects.forEach { checkProject(it) }
+        }
+        checkProject(googleCloudRootProject(testContextParameters()))
+    }
+}
