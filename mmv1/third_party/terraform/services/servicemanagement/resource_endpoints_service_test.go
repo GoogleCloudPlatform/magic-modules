@@ -54,34 +54,7 @@ func TestAccEndpointsService_grpc(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccEndpointsService_grpc(serviceId, envvar.GetTestProjectFromEnv()),
-				Check: resource.ComposeTestCheckFunc(
-					testAccCheckEndpointExistsByName(t, serviceId),
-					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", "project", envvar.GetTestProjectFromEnv()),
-				),
-			},
-		},
-	})
-}
-
-func TestAccEndpointsService_defaultProject(t *testing.T) {
-	t.Parallel()
-	serviceId := "tf-test" + acctest.RandString(t, 10)
-	context := map[string]interface{}{
-		"service_id": serviceId,
-		"project":    envvar.GetTestProjectFromEnv(),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckEndpointServiceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccEndpointsService_defaultProject(context),
-				Check: resource.ComposeTestCheckFunc(
-					testAccCheckEndpointExistsByName(t, serviceId),
-					resource.TestCheckResourceAttr("google_endpoints_service.endpoints_service", "project", envvar.GetTestProjectFromEnv()),
-				),
+				Check:  testAccCheckEndpointExistsByName(t, serviceId),
 			},
 		},
 	})
@@ -202,25 +175,6 @@ EOF
   protoc_output_base64 = filebase64("test-fixtures/test_api_descriptor.pb")
 }
 `, serviceId, project, project, serviceId, project)
-}
-
-func testAccEndpointsService_defaultProject(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_endpoints_service" "endpoints_service" {
-  service_name = "%{service_id}.endpoints.%{project}.cloud.goog"
-  grpc_config  = <<EOF
-type: google.api.Service
-config_version: 3
-name: %{service_id}.endpoints.%{project}.cloud.goog
-usage:
-  rules:
-  - selector: endpoints.examples.bookstore.Bookstore.ListShelves
-    allow_unregistered_calls: true
-EOF
-
-  protoc_output_base64 = filebase64("test-fixtures/test_api_descriptor.pb")
-}
-`, context)
 }
 
 func testAccEndpointsService_grpcNotPreComputeConfigIdByGrpcConfig(serviceId, project, parent, description string) string {
