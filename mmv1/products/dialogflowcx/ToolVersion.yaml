@@ -33,6 +33,7 @@ custom_code:
   pre_read: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
   pre_delete: templates/terraform/pre_delete/dialogflowcx_set_location_skip_default_obj.go.tmpl
   custom_import: templates/terraform/custom_import/dialogflowcx_tool_version.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/dialogflow_cx_set_location.go.tmpl
 samples:
   - name: dialogflowcx_tool_version_open_api
     primary_resource_id: open_api_tool_version
