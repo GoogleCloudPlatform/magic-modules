@@ -35,9 +35,6 @@ async:
   operation:
     base_url: '{{op_id}}'
 include_in_tgc_next: true
-tgc_tests:
-  - name: 'TestAccComputeResourcePolicy_withTopologyMode'
-    skip: 'The test should not in GA provider'
 custom_code:
   constants: templates/terraform/constants/compute_resource_policy.go.tmpl
 samples:
@@ -111,10 +108,8 @@ samples:
           name: gce-policy
   - name: resource_policy_workload_policy_accelerator_topology_mode
     primary_resource_id: bar
-    min_version: beta
     steps:
       - name: resource_policy_workload_policy_accelerator_topology_mode
-        min_version: beta
         resource_id_vars:
           name: gce-policy
   - name: resource_policy_workload_policy_max_topology_distance
@@ -435,6 +430,7 @@ properties:
     custom_flatten: templates/terraform/custom_flatten/disk_consistency_group_policy.tmpl
     properties:
       - name: enabled
+        api_name: '.'
         type: Boolean
         required: true
         description: |
@@ -486,7 +482,6 @@ properties:
 
           If not specified, the default is AUTO_CONNECT.
           This field can be set only when the workload policy type is HIGH_THROUGHPUT and cannot be set if max topology distance is set.
-        min_version: beta
         enum_values:
           - AUTO_CONNECT
           - PROVISION_ONLY

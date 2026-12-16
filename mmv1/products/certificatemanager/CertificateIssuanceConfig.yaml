@@ -49,6 +49,19 @@ samples:
           ca_name: ca-authority
           pool_name: ca-pool
           issuance_config_name: issuance-config
+  - name: certificate_manager_certificate_issuance_config_tags
+    primary_resource_id: default
+    steps:
+      - name: certificate_manager_certificate_issuance_config_tags
+        resource_id_vars:
+          ca_name: ca-authority
+          pool_name: ca-pool
+          issuance_config_name: issuance-config
+          tag_key: tag_key
+          tag_value: tag_value
+        test_vars_overrides:
+          tag_key: tags.BootstrapSharedTestProjectTagKey(t, "certificate-issuance-config-tagkey", nil)
+          tag_value: tags.BootstrapSharedTestProjectTagValue(t, "certificate-issuance-config-tagvalue", tags.BootstrapSharedTestProjectTagKey(t, "certificate-issuance-config-tagkey", nil))
 parameters:
   - name: name
     type: String
@@ -110,6 +123,16 @@ properties:
     description: |
       'Set of label tags associated with the CertificateIssuanceConfig resource.
        An object containing a list of "key": value pairs. Example: { "name": "wrench", "count": "3" }.
+  - name: tags
+    type: KeyValuePairs
+    description: |
+      Input only. Tag keys/values directly bound to this resource.
+      For example:
+      `"123/environment": "production"`,
+      `"123/costCenter": "marketing"`.
+      This field is immutable and modifying it after creation will trigger resource replacement.
+    immutable: true
+    ignore_read: true
   - name: certificateAuthorityConfig
     type: NestedObject
     description: |

@@ -71,7 +71,8 @@ func BootstrapSharedTestTagKeyDetails(t *testing.T, testId string, parent string
 			maps.Insert(tagKeyObj, maps.All(obj))
 		}
 
-		res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		var res map[string]interface{}
+		res, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 			Config:    config,
 			Method:    "POST",
 			Project:   config.Project,
@@ -157,7 +158,8 @@ func BootstrapSharedTestTagValueDetails(t *testing.T, testId string, tagKey, par
 		log.Printf("[DEBUG] TagValue %q not found, bootstrapping", sharedTagValue)
 		log.Printf("[DEBUG] Fetching permanent id for tagkey %s", tagKeyName)
 		tagKeyGetURL := fmt.Sprintf("%stagKeys/namespaced?name=%s", transport_tpg.BaseUrl(Product, config), tagKeyName)
-		tagKeyResponse, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		var tagKeyResponse map[string]interface{}
+		tagKeyResponse, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 			Config:    config,
 			Method:    "GET",
 			Project:   config.Project,
@@ -174,7 +176,8 @@ func BootstrapSharedTestTagValueDetails(t *testing.T, testId string, tagKey, par
 			"description": "Bootstrapped tag value for Terraform Acceptance testing",
 		}
 
-		res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		var res map[string]interface{}
+		res, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 			Config:    config,
 			Method:    "POST",
 			Project:   config.Project,

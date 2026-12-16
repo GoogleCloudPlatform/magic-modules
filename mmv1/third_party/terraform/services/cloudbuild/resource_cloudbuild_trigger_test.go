@@ -265,6 +265,51 @@ func TestAccCloudBuildTrigger_manualTriggerNoSource(t *testing.T) {
 	})
 }
 
+func TestAccCloudBuildTrigger_buildSourceConflicts(t *testing.T) {
+	t.Parallel()
+	name := fmt.Sprintf("tf-test-%d", acctest.RandInt(t))
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudBuildTriggerDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config:      testAccCloudBuildTrigger_buildSourceConflict(name, testAccCloudBuildTrigger_storageSourceBlock, testAccCloudBuildTrigger_repoSourceBlock),
+				ExpectError: regexp.MustCompile(`"build\.0\.source\.0\.storage_source": conflicts with\s+build\.0\.source\.0\.repo_source`),
+			},
+			{
+				Config:      testAccCloudBuildTrigger_buildSourceConflict(name, testAccCloudBuildTrigger_storageSourceBlock, testAccCloudBuildTrigger_gitSourceBlock),
+				ExpectError: regexp.MustCompile(`"build\.0\.source\.0\.storage_source": conflicts with\s+build\.0\.source\.0\.git_source`),
+			},
+			{
+				Config:      testAccCloudBuildTrigger_buildSourceConflict(name, testAccCloudBuildTrigger_gitSourceBlock, testAccCloudBuildTrigger_storageSourceManifestBlock),
+				ExpectError: regexp.MustCompile(`"build\.0\.source\.0\.git_source": conflicts with\s+build\.0\.source\.0\.storage_source_manifest`),
+			},
+			{
+				Config:      testAccCloudBuildTrigger_buildSourceConflict(name, testAccCloudBuildTrigger_storageSourceManifestBlock, testAccCloudBuildTrigger_connectedRepositoryBlock),
+				ExpectError: regexp.MustCompile(`"build\.0\.source\.0\.storage_source_manifest": conflicts with\s+build\.0\.source\.0\.connected_repository`),
+			},
+			{
+				Config:      testAccCloudBuildTrigger_buildSourceConflict(name, testAccCloudBuildTrigger_connectedRepositoryBlock, testAccCloudBuildTrigger_developerConnectConfigBlock),
+				ExpectError: regexp.MustCompile(`"build\.0\.source\.0\.connected_repository": conflicts with\s+build\.0\.source\.0\.developer_connect_config`),
+			},
+			{
+				Config:      testAccCloudBuildTrigger_buildSourceConflict(name, testAccCloudBuildTrigger_repoSourceBlock, testAccCloudBuildTrigger_developerConnectConfigBlock),
+				ExpectError: regexp.MustCompile(`"build\.0\.source\.0\.repo_source": conflicts with\s+build\.0\.source\.0\.developer_connect_config`),
+			},
+			{
+				Config: testAccCloudBuildTrigger_buildSourceSingle(name),
+			},
+			{
+				ResourceName:      "google_cloudbuild_trigger.build_trigger",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 func testAccCloudBuildTrigger_basic(name string) string {
 	return fmt.Sprintf(`
 resource "google_cloudbuild_trigger" "build_trigger" {
@@ -304,6 +349,7 @@ resource "google_cloudbuild_trigger" "build_trigger" {
       source_provenance_hash = ["MD5"]
       requested_verify_option = "VERIFIED"
       machine_type = "N1_HIGHCPU_8"
+      ranked_machine_series = ["MACHINE_SERIES_N", "MACHINE_SERIES_E"]
       disk_size_gb = 100
       substitution_option = "ALLOW_LOOSE"
       dynamic_substitutions = false
@@ -440,6 +486,7 @@ resource "google_cloudbuild_trigger" "build_trigger" {
       # this field is always enabled for triggered build and cannot be overridden in the build configuration file.
       dynamic_substitutions = true
       worker_release = "stable"
+      ranked_machine_series = ["MACHINE_SERIES_E", "MACHINE_SERIES_C"]
     }
   }
 }
@@ -774,4 +821,80 @@ resource "google_cloudbuild_trigger" "manual_trigger" {
   }
 }
 `, name)
+}
+
+const (
+	testAccCloudBuildTrigger_storageSourceBlock = `
+      storage_source {
+        bucket = "mybucket"
+        object = "source_code.tar.gz"
+      }`
+	testAccCloudBuildTrigger_repoSourceBlock = `
+      repo_source {
+        repo_name   = "my-repo"
+        branch_name = "main"
+      }`
+	testAccCloudBuildTrigger_gitSourceBlock = `
+      git_source {
+        url      = "https://github.com/myorg/myrepo.git"
+        revision = "main"
+      }`
+	testAccCloudBuildTrigger_storageSourceManifestBlock = `
+      storage_source_manifest {
+        bucket = "mybucket"
+        object = "manifest.json"
+      }`
+	testAccCloudBuildTrigger_connectedRepositoryBlock = `
+      connected_repository {
+        repository = "projects/my-project/locations/us-central1/connections/my-conn/repositories/my-repo"
+        revision   = "main"
+      }`
+	testAccCloudBuildTrigger_developerConnectConfigBlock = `
+      developer_connect_config {
+        git_repository_link = "projects/my-project/locations/us-central1/connections/my-conn/gitRepositoryLinks/my-link"
+        dir                 = "src"
+        revision            = "main"
+      }`
+)
+
+func testAccCloudBuildTrigger_buildSourceSingle(name string) string {
+	return fmt.Sprintf(`
+resource "google_cloudbuild_trigger" "build_trigger" {
+  name     = "%s"
+  location = "us-central1"
+
+  build {
+    step {
+      name = "gcr.io/cloud-builders/gcloud"
+      args = ["version"]
+    }
+
+    source {
+      storage_source {
+        bucket = "mybucket"
+        object = "source_code.tar.gz"
+      }
+    }
+  }
+}
+`, name)
+}
+
+func testAccCloudBuildTrigger_buildSourceConflict(name, firstSource, secondSource string) string {
+	return fmt.Sprintf(`
+resource "google_cloudbuild_trigger" "build_trigger" {
+  name     = "%s"
+  location = "us-central1"
+
+  build {
+    step {
+      name = "gcr.io/cloud-builders/gcloud"
+      args = ["version"]
+    }
+
+    source {%s%s
+    }
+  }
+}
+`, name, firstSource, secondSource)
 }

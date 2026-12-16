@@ -256,6 +256,11 @@ func TestValidateResourceMetadata(t *testing.T) {
 		"google_monitoring_notification_channel.sensitive_labels.auth_token_wo":                                                        true,
 		"google_monitoring_notification_channel.sensitive_labels.service_key":                                                          true,
 		"google_monitoring_notification_channel.sensitive_labels.service_key_wo":                                                       true,
+		// Cloud Storage v1 Notification JSON API uses snake_case field names.
+		"google_storage_notification.custom_attributes":  true,
+		"google_storage_notification.event_types":        true,
+		"google_storage_notification.object_name_prefix": true,
+		"google_storage_notification.payload_format":     true,
 	}
 
 	// Validate yaml files

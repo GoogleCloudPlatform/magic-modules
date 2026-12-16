@@ -23,6 +23,12 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
 		flattenAlloydbInstanceConnectionPoolConfigEnabled(original["enabled"], d, config)
 	transformed["pooler_count"] =
 		flattenAlloydbInstanceConnectionPoolConfigPoolerCount(original["poolerCount"], d, config)
+	transformed["authproxy_pooler_count"] =
+		flattenAlloydbInstanceConnectionPoolConfigAuthproxyPoolerCount(original["authproxyPoolerCount"], d, config)
+	transformed["pooler_scaling_type"] =
+		flattenAlloydbInstanceConnectionPoolConfigPoolerScalingType(original["poolerScalingType"], d, config)
+	transformed["authproxy_pooler_scaling_type"] =
+		flattenAlloydbInstanceConnectionPoolConfigAuthproxyPoolerScalingType(original["authproxyPoolerScalingType"], d, config)
 	transformed["flags"] =
 		flattenAlloydbInstanceConnectionPoolConfigFlags(original["flags"], d, config)
 	return []interface{}{transformed}
@@ -33,7 +39,7 @@ func flattenAlloyDBInstanceEmptyConnectionPoolConfig(v interface{}, d *schema.Re
 	// it's set to false. So keep the user's value to avoid a permadiff.
 	return []interface{}{
 		map[string]interface{}{
-			"enabled":     d.Get("connection_pool_config.0.enabled"),
+			"enabled": d.Get("connection_pool_config.0.enabled"),
 		},
 	}
 }
@@ -57,6 +63,31 @@ func flattenAlloydbInstanceConnectionPoolConfigPoolerCount(v interface{}, d *sch
 	}
 
 	return v // let terraform core handle it otherwise
+}
+
+func flattenAlloydbInstanceConnectionPoolConfigAuthproxyPoolerCount(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	// Handles the string fixed64 format
+	if strVal, ok := v.(string); ok {
+		if intVal, err := tpgresource.StringToFixed64(strVal); err == nil {
+			return intVal
+		}
+	}
+
+	// number values are represented as float64
+	if floatVal, ok := v.(float64); ok {
+		intVal := int(floatVal)
+		return intVal
+	}
+
+	return v // let terraform core handle it otherwise
+}
+
+func flattenAlloydbInstanceConnectionPoolConfigPoolerScalingType(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	return v
+}
+
+func flattenAlloydbInstanceConnectionPoolConfigAuthproxyPoolerScalingType(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	return v
 }
 
 func flattenAlloydbInstanceConnectionPoolConfigFlags(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {

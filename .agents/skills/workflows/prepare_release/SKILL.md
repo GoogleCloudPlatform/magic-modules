@@ -46,7 +46,7 @@ For the current target repository (TPG or TPGB), determine exactly what commit t
    - Run the release versions script:
      `bash $MM_DIR/.agents/scripts/get_release_versions.sh <UPSTREAM_REMOTE>` (setting `Cwd` to the target provider repository).
    - Extract the `previous_version` and `next_version` from the JSON output.
-4. **Check GitHub Tokens:** Ensure `$JET_GITHUB_TOKEN` or `$GITHUB_TOKEN` is set and valid.
+4. **Check GitHub Tokens:** Ensure `gh auth status` is authenticated (`cut_release_branch.sh` automatically falls back to `gh auth token`), or ensure `$JET_GITHUB_TOKEN` / `$GITHUB_TOKEN` is set and valid.
 
 ### Mandatory Confirmation Checkpoint
 Present the standard confirmation checkpoint directly in your normal chat response. DO NOT use the `ask_question` tool for this. Instead, output the following text and wait for the user to reply in the chat:

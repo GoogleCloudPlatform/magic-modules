@@ -65,6 +65,18 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+  - name: discoveryengine_project_provision_pre_provision
+    primary_resource_id: pre_provision
+    external_providers:
+      - time
+    steps:
+      - name: discoveryengine_project_provision_pre_provision
+        exclude_import_test: true
+        resource_id_vars:
+          project_id: pre-prj
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
   - name: discoveryengine_project_provision_full
     primary_resource_id: full
     exclude_basic_doc: true
@@ -129,3 +141,11 @@ properties:
     enum_values:
       - PROVISION_INTENT_SOBI
       - PROVISION_INTENT_LEGACY
+  - name: preProvisionMode
+    type: Boolean
+    description: |
+      Set to `true` to run only the project-level pre-provisioning steps, such as
+      creating service agents, without creating customer data, a default engine, or
+      trial licenses. When `true`, `accept_data_use_terms`, `data_use_terms_version`,
+      and `saas_params` must not be set, and `provision_intent` must be unset or
+      `PROVISION_INTENT_SOBI`.

@@ -1,0 +1,45 @@
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+func vertexAIDatasetFetchSavedQueries(d *schema.ResourceData, res map[string]interface{}, config *transport_tpg.Config, billingProject, userAgent, baseUrl string, headers http.Header) error {
+	if _, ok := res["savedQueries"]; ok {
+		return nil
+	}
+	readUrl, _, _ := strings.Cut(baseUrl, "?")
+	savedQueriesBaseUrl := readUrl + "/savedQueries"
+
+	var allSavedQueries []interface{}
+	nextPageToken := ""
+	for {
+		reqUrl := savedQueriesBaseUrl
+		if nextPageToken != "" {
+			var err error
+			reqUrl, err = transport_tpg.AddQueryParams(reqUrl, map[string]string{"pageToken": nextPageToken})
+			if err != nil {
+				return err
+			}
+		}
+		sqRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "GET",
+			Project:   billingProject,
+			RawURL:    reqUrl,
+			UserAgent: userAgent,
+			Headers:   headers,
+		})
+		if err != nil {
+			return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("VertexAIDataset %q", d.Id()))
+		}
+		if sqList, ok := sqRes["savedQueries"].([]interface{}); ok {
+			allSavedQueries = append(allSavedQueries, sqList...)
+		}
+		if token, ok := sqRes["nextPageToken"].(string); ok && token != "" {
+			nextPageToken = token
+		} else {
+			break
+		}
+	}
+	if len(allSavedQueries) > 0 {
+		res["savedQueries"] = allSavedQueries
+	}
+	return nil
+}
+{{- end }}

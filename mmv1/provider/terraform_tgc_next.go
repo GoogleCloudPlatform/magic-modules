@@ -400,15 +400,13 @@ func (tgc TerraformGoogleConversionNext) addTestsFromSamples(object *api.Resourc
 	if object.Examples != nil {
 		log.Fatalf("Examples block exists in %v", object.Name)
 	}
-	for _, sample := range object.Samples {
-		if sample.ExcludeTest {
-			continue
-		}
-		if object.ProductMetadata.VersionObjOrClosest(tgc.Product.Version.Name).CompareTo(object.ProductMetadata.VersionObjOrClosest(sample.MinVersion)) < 0 {
-			continue
+	for _, sample := range object.TestSamples() {
+		testName := "TestAcc" + sample.TestSampleSlug(object.ProductMetadata.Name, object.Name)
+		if sample.SequentialTestGroup != "" {
+			testName = sample.SequentialFullTestName(object.ProductMetadata.Name, object.Name)
 		}
 		object.TGCTests = append(object.TGCTests, resource.TGCTest{
-			Name: "TestAcc" + sample.TestSampleSlug(object.ProductMetadata.Name, object.Name),
+			Name: testName,
 			Skip: sample.TGCSkipTest,
 		})
 	}
@@ -496,7 +494,7 @@ func (tgc TerraformGoogleConversionNext) addTestsFromHandwrittenTests(object *ap
 	for err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			if strings.HasSuffix(handwrittenTestFilePath, ".tmpl") {
-				log.Printf("no handwritten test file found at %s", handwrittenTestFilePath)
+				google.LogVerbose("no handwritten test file found at %s", handwrittenTestFilePath)
 				return tgc.addTestsByTestNameMatch(object)
 			}
 			handwrittenTestFilePath += ".tmpl"

@@ -67,7 +67,7 @@ samples:
           data_store_id: 'data-store-id'
           kms_key_name: 'kms-key'
         test_vars_overrides:
-          kms_key_name: 'kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us", "tf-bootstrap-discoveryengine-datastore-key").CryptoKey.Name'
+          kms_key_name: 'BootstrapDiscoveryEngineCmekKey(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-discoveryengine-datastore-cmek")'
   - name: 'discoveryengine_datastore_document_processing_config'
     primary_resource_id: 'document_processing_config'
     steps:
@@ -108,6 +108,15 @@ samples:
       - name: 'discoveryengine_datastore_acl_config'
         resource_id_vars:
           data_store_id: 'data-store-id'
+iam_policy:
+  method_name_separator: ':'
+  fetch_iam_policy_verb: 'GET'
+  allowed_iam_role: 'roles/discoveryengine.viewer'
+  parent_resource_attribute: 'data_store_id'
+  sample_config_body: 'templates/terraform/iam/example_config_body/discovery_engine_data_store.tf.tmpl'
+  import_format:
+    - 'projects/{{project}}/locations/{{location}}/collections/default_collection/dataStores/{{data_store_id}}'
+    - '{{data_store_id}}'
 parameters:
   - name: 'location'
     type: String
@@ -469,6 +478,50 @@ properties:
                   immutable: true
                   item_type:
                     type: String
+  - name: 'federatedSearchConfig'
+    type: NestedObject
+    description: |
+      Configuration for a federated search data store.
+    immutable: true
+    properties:
+      - name: 'notebooklmConfig'
+        type: NestedObject
+        description: |
+          Configuration for connecting to NotebookLM Enterprise.
+        immutable: true
+        properties:
+          - name: 'searchConfig'
+            type: String
+            description: |
+              The full resource name of the search config.
+              Format: `projects/{project}/locations/global/notebooklmSearchConfigs/{notebooklm_search_config_id}`
+            required: true
+            immutable: true
+            diff_suppress_func: 'tpgresource.ProjectNumberDiffSuppress'
+          - name: 'notebooks'
+            type: Array
+            description: |
+              Restricts this data store to the given notebooks. When empty, the data
+              store covers every notebook the querying user can access, which is the
+              existing behaviour. Each entry is a full notebook resource name, such as
+              `projects/{project}/locations/{location}/notebooks/{notebook_id}`.
+            immutable: true
+            item_type:
+              type: String
+  - name: 'dataProtectionPolicy'
+    type: NestedObject
+    description: |
+      Specifies the data protection policy for the data store.
+    properties:
+      - name: 'sensitiveDataProtectionPolicy'
+        type: NestedObject
+        description: |
+          Specifies the sensitive data protection policy for the data store.
+        properties:
+          - name: 'policy'
+            type: String
+            description: |
+              Specifies the resource name of the Sensitive Data Protection content policy.
   - name: 'createTime'
     type: Time
     description: |

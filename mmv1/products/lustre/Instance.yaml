@@ -22,6 +22,7 @@ base_url: projects/{{project}}/locations/{{location}}/instances
 self_link: projects/{{project}}/locations/{{location}}/instances/{{instance_id}}
 create_url: projects/{{project}}/locations/{{location}}/instances?instanceId={{instance_id}}
 update_mask: true
+generate_list_resource: true
 update_verb: PATCH
 id_format: projects/{{project}}/locations/{{location}}/instances/{{instance_id}}
 import_format:
@@ -67,9 +68,7 @@ samples:
       - name: lustre_instance_basic
         resource_id_vars:
           name: my-instance
-          address_name: my-ip-address-name
           network_name: my-network
-          subnetwork_name: my-subnetwork
         test_vars_overrides:
           network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "default-vpc")
 parameters:

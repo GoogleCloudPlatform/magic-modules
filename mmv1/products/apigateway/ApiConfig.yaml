@@ -18,13 +18,12 @@ description: |
 references:
   guides:
     Official Documentation: https://cloud.google.com/api-gateway/docs/creating-api-config
-  api: https://cloud.google.com/api-gateway/docs/reference/rest/v1beta/projects.locations.apis.configs
+  api: https://cloud.google.com/api-gateway/docs/reference/rest/v1/projects.locations.apis.configs
 docs:
   optional_properties: |
     * `api_config_id_prefix` - (Optional) Creates a unique name beginning with the
      specified prefix. If this and api_config_id are unspecified, a random value is chosen for the name.
 base_url: projects/{{project}}/locations/global/apis/{{api}}/configs
-min_version: beta
 self_link: projects/{{project}}/locations/global/apis/{{api}}/configs/{{api_config_id}}
 create_url: projects/{{project}}/locations/global/apis/{{api}}/configs?apiConfigId={{api_config_id}}
 update_mask: true
@@ -69,30 +68,24 @@ samples:
   - name: apigateway_api_config_basic
     primary_resource_id: api_cfg
     # Need to pass 2 ids into a Sprintf - parent resource id also needed to identify primary resource
-    min_version: beta
     steps:
       - name: apigateway_api_config_basic
         # Need to pass 2 ids into a Sprintf - parent resource id also needed to identify primary resource
-        min_version: beta
         resource_id_vars:
           api_id: my-api
           config_id: my-config
   - name: apigateway_api_config_full
     primary_resource_id: api_cfg
-    min_version: beta
     exclude_basic_doc: true
     steps:
       - name: apigateway_api_config_full
-        min_version: beta
         resource_id_vars:
           api_id: my-api
           config_id: my-config
   - name: apigateway_api_config_grpc
     primary_resource_id: api_cfg
-    min_version: beta
     steps:
       - name: apigateway_api_config_grpc
-        min_version: beta
         resource_id_vars:
           api_id: my-api
           config_id: my-config
@@ -100,11 +93,9 @@ samples:
           - grpc_services.0.file_descriptor_set
   - name: apigateway_api_config_grpc_full
     primary_resource_id: api_cfg
-    min_version: beta
     exclude_basic_doc: true
     steps:
       - name: apigateway_api_config_grpc_full
-        min_version: beta
         resource_id_vars:
           api_id: my-api
           config_id: my-config
@@ -113,7 +104,6 @@ parameters:
     type: String
     description: |
       The API to attach the config to.
-    min_version: beta
     url_param_only: true
     required: true
     immutable: true
@@ -121,7 +111,6 @@ parameters:
     type: String
     description: |
       Identifier to assign to the API Config. Must be unique within scope of the parent resource(api).
-    min_version: beta
     url_param_only: true
     immutable: true
     default_from_api: true
@@ -129,25 +118,21 @@ properties:
   - name: name
     type: String
     description: The resource name of the API Config.
-    min_version: beta
     output: true
   - name: displayName
     type: String
     description: |
       A user-visible name for the API.
-    min_version: beta
     default_from_api: true
   - name: serviceConfigId
     type: String
     description: |
       The ID of the associated Service Config (https://cloud.google.com/service-infrastructure/docs/glossary#config).
-    min_version: beta
     output: true
   - name: labels
     type: KeyValueLabels
     description: |
       Resource labels to represent user-provided metadata.
-    min_version: beta
   - name: gatewayConfig
     type: NestedObject
     description: |
@@ -176,7 +161,6 @@ properties:
     type: Array
     description: |
       OpenAPI specification documents. If specified, grpcServices and managedServiceConfigs must not be included.
-    min_version: beta
     exactly_one_of:
       - openapi_documents
       - grpc_services
@@ -186,21 +170,18 @@ properties:
         - name: document
           type: NestedObject
           description: The OpenAPI Specification document file.
-          min_version: beta
           required: true
           properties:
             - name: path
               type: String
               description: |
                 The file path (full or relative path). This is typically the path of the file when it is uploaded.
-              min_version: beta
               required: true
               immutable: true
             - name: contents
               type: String
               description: |
                 Base64 encoded content of the file.
-              min_version: beta
               required: true
               immutable: true
               validation:
@@ -209,7 +190,6 @@ properties:
     type: Array
     description: |
       gRPC service definition files. If specified, openapiDocuments must not be included.
-    min_version: beta
     ignore_read: true
     exactly_one_of:
       - openapi_documents
@@ -226,7 +206,6 @@ properties:
             To generate, use protoc with imports and source info included. For an example test.proto file, the following command would put the value in a new file named out.pb.
 
             $ protoc --include_imports --include_source_info test.proto -o out.pb
-          min_version: beta
           required: true
           immutable: true
           properties:
@@ -234,14 +213,12 @@ properties:
               type: String
               description: |
                 The file path (full or relative path). This is typically the path of the file when it is uploaded.
-              min_version: beta
               required: true
               immutable: true
             - name: contents
               type: String
               description: |
                 Base64 encoded content of the file.
-              min_version: beta
               required: true
               immutable: true
               validation:
@@ -250,7 +227,6 @@ properties:
           type: Array
           description: |
             Uncompiled proto files associated with the descriptor set, used for display purposes (server-side compilation is not supported). These should match the inputs to 'protoc' command used to generate fileDescriptorSet.
-          min_version: beta
           item_type:
             type: NestedObject
             properties:
@@ -258,14 +234,12 @@ properties:
                 type: String
                 description: |
                   The file path (full or relative path). This is typically the path of the file when it is uploaded.
-                min_version: beta
                 required: true
                 immutable: true
               - name: contents
                 type: String
                 description: |
                   Base64 encoded content of the file.
-                min_version: beta
                 required: true
                 immutable: true
                 validation:
@@ -275,7 +249,6 @@ properties:
     description: |
       Optional. Service Configuration files. At least one must be included when using gRPC service definitions. See https://cloud.google.com/endpoints/docs/grpc/grpc-service-config#service_configuration_overview for the expected file contents.
       If multiple files are specified, the files are merged with the following rules: * All singular scalar fields are merged using "last one wins" semantics in the order of the files uploaded. * Repeated fields are concatenated. * Singular embedded messages are merged using these rules for nested fields.
-    min_version: beta
     required_with:
       - grpc_services
     item_type:
@@ -285,13 +258,11 @@ properties:
           type: String
           description: |
             The file path (full or relative path). This is typically the path of the file when it is uploaded.
-          min_version: beta
           required: true
           immutable: true
         - name: contents
           type: String
           description: |
             Base64 encoded content of the file.
-          min_version: beta
           required: true
           immutable: true

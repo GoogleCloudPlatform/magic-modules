@@ -331,3 +331,104 @@ func TestCustomUnmarshalYAMLRejectsUnknownFields(t *testing.T) {
 		})
 	}
 }
+
+func TestProductValidateSequentialTestGroups(t *testing.T) {
+	t.Parallel()
+
+	mkRes := func(name string, samples ...*resource.Sample) *Resource {
+		return &Resource{Name: name, Samples: samples}
+	}
+	mkSample := func(name, group string) *resource.Sample {
+		return &resource.Sample{Name: name, SequentialTestGroup: group}
+	}
+
+	if errs := (*Product)(nil).ValidateSequentialTestGroups(); len(errs) != 0 {
+		t.Fatalf("nil Product returned errors: %v", errs)
+	}
+
+	cases := []struct {
+		name     string
+		product  *Product
+		wantErrs []string
+	}{
+		{
+			name: "no grouped samples",
+			product: &Product{
+				Name:    "Foo",
+				Objects: []*Resource{mkRes("Bar", mkSample("basic", ""))},
+			},
+		},
+		{
+			name: "valid single-resource, cross-resource same-name, distinct groups, and ungrouped",
+			product: &Product{
+				Name: "Eventarc",
+				Objects: []*Resource{
+					mkRes("MessageBus", mkSample("basic", "MessageBus"), mkSample("logging", "MessageBus"), mkSample("standalone", "")),
+					mkRes("Enrollment", mkSample("basic", "MessageBus"), mkSample("other", "OtherGroup")),
+				},
+			},
+		},
+		{
+			name: "duplicate subtest name within same group",
+			product: &Product{
+				Name: "Foo",
+				Objects: []*Resource{
+					mkRes("Bar", mkSample("foo_1", "MessageBus"), mkSample("foo1", "MessageBus")),
+				},
+			},
+			wantErrs: []string{`sequential_test_group "MessageBus" has duplicate subtest name "Bar_foo1Example"`},
+		},
+		{
+			name: "duplicate helper function across different groups",
+			product: &Product{
+				Name: "Foo",
+				Objects: []*Resource{
+					mkRes("Bar", mkSample("foo_1", "GroupA"), mkSample("foo1", "GroupB")),
+				},
+			},
+			wantErrs: []string{`duplicate sequential helper function "testAccFooBar_foo1ExampleTest"`},
+		},
+		{
+			name: "excluded resources and exclude_test samples ignored",
+			product: &Product{
+				Name: "Foo",
+				Objects: []*Resource{
+					mkRes("Active", mkSample("foo_1", "MessageBus"), &resource.Sample{Name: "foo1", SequentialTestGroup: "MessageBus", ExcludeTest: true}),
+					{Name: "Excluded", Exclude: true, Samples: []*resource.Sample{mkSample("foo_1", "MessageBus"), mkSample("foo1", "MessageBus")}},
+					{Name: "IamOnly", ExcludeResource: true, Samples: []*resource.Sample{mkSample("foo_1", "MessageBus"), mkSample("foo1", "MessageBus")}},
+				},
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			errs := tc.product.ValidateSequentialTestGroups()
+			if len(errs) != len(tc.wantErrs) {
+				t.Fatalf("ValidateSequentialTestGroups() returned %d error(s) (%v), want %d", len(errs), errs, len(tc.wantErrs))
+			}
+			for i, want := range tc.wantErrs {
+				if !strings.Contains(errs[i].Error(), want) {
+					t.Errorf("errs[%d] = %q, want substring %q", i, errs[i].Error(), want)
+				}
+			}
+		})
+	}
+
+	t.Run("deterministic error order independent of object slice order", func(t *testing.T) {
+		t.Parallel()
+		alpha := mkRes("Alpha", mkSample("foo_1", "GroupA"), mkSample("foo1", "GroupA"))
+		beta := mkRes("Beta", mkSample("bar_1", "GroupA"), mkSample("bar1", "GroupB"))
+		fwd := (&Product{Name: "Foo", Objects: []*Resource{alpha, beta}}).ValidateSequentialTestGroups()
+		rev := (&Product{Name: "Foo", Objects: []*Resource{beta, alpha}}).ValidateSequentialTestGroups()
+		if len(fwd) != 2 || len(rev) != 2 {
+			t.Fatalf("got %d / %d errors, want 2 each", len(fwd), len(rev))
+		}
+		for i := range fwd {
+			if fwd[i].Error() != rev[i].Error() {
+				t.Errorf("error[%d] differs across object orders:\nfwd: %s\nrev: %s", i, fwd[i], rev[i])
+			}
+		}
+	})
+}

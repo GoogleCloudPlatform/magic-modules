@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/managedkafka"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/privateca"
@@ -29,10 +30,15 @@ func TestAccManagedKafkaCluster_update(t *testing.T) {
 				ResourceName:            "google_managed_kafka_cluster.example",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"cluster_id", "labels", "location", "terraform_labels"},
+				ImportStateVerifyIgnore: []string{"cluster_id", "labels", "location", "terraform_labels", "update_options"},
 			},
 			{
 				Config: testAccManagedKafkaCluster_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_managed_kafka_cluster.example", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_managed_kafka_cluster.example",
@@ -42,6 +48,11 @@ func TestAccManagedKafkaCluster_update(t *testing.T) {
 			},
 			{
 				Config: testAccManagedKafkaCluster_updateTlsConfigToEmpty(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_managed_kafka_cluster.example", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_managed_kafka_cluster.example",
@@ -71,6 +82,9 @@ resource "google_managed_kafka_cluster" "example" {
   }
   rebalance_config {
     mode = "NO_REBALANCE"
+  }
+  update_options {
+    allow_broker_downscale_on_cluster_upscale = false
   }
   labels = {
     key = "value"
@@ -111,6 +125,9 @@ resource "google_managed_kafka_cluster" "example" {
       }
     }
     ssl_principal_mapping_rules = "RULE:pattern/replacement/L,DEFAULT"
+  }
+  update_options {
+    allow_broker_downscale_on_cluster_upscale = true
   }
   labels = {
     key = "new-value"

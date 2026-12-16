@@ -29,6 +29,7 @@ resource "google_workstations_workstation_cluster" "{{$.PrimaryResourceId}}" {
 
   workstation_authorization_url = "https://console.cloud.google.com/workstations/auth-updated"
   workstation_launch_url        = "https://console.cloud.google.com/workstations/launch-updated"
+  console_base_url              = "{{index $.Vars "console_base_url"}}"
 
   labels = {
     foo = "bar"

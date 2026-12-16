@@ -60,6 +60,30 @@ samples:
           fhir_store_name: example-fhir-store
           pubsub_topic: fhir-notifications
           bq_dataset_name: bq_example_dataset
+  - name: healthcare_fhir_store_deidentified_stream_config
+    primary_resource_id: default
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-healthcare.iam.gserviceaccount.com
+        role: roles/healthcare.fhirResourceEditor
+      - member: serviceAccount:service-{project_number}@gcp-sa-healthcare.iam.gserviceaccount.com
+        role: roles/bigquery.dataEditor
+      - member: serviceAccount:service-{project_number}@gcp-sa-healthcare.iam.gserviceaccount.com
+        role: roles/bigquery.jobUser
+    resource_id_vars:
+      dataset_name: example-dataset
+      fhir_store_name: example-fhir-store
+      dest_fhir_store_name: example-dest-fhir-store
+      secondary_dest_fhir_store_name: example-dest-fhir-store-b
+      bq_dataset_name: bq_example_dataset
+    steps:
+      - name: healthcare_fhir_store_deidentified_stream_config
+      - name: healthcare_fhir_store_deidentified_stream_config_update1
+      - name: healthcare_fhir_store_deidentified_stream_config_update2
+      - name: healthcare_fhir_store_deidentified_stream_config_update3
+      - name: healthcare_fhir_store_deidentified_stream_config_update4
+      - name: healthcare_fhir_store_deidentified_stream_config_update5
+      - name: healthcare_fhir_store_deidentified_stream_config_update6
+      - name: healthcare_fhir_store_deidentified_stream_config_update7
   - name: healthcare_fhir_store_notification_config
     primary_resource_id: default
     exclude_basic_doc: true
@@ -340,9 +364,10 @@ properties:
       A list of streaming configs that configure the destinations of streaming export for every resource mutation in
       this FHIR store. Each store is allowed to have up to 10 streaming configs. After a new config is added, the next
       resource mutation is streamed to the new location in addition to the existing ones. When a location is removed
-      from the list, the server stops streaming to that location. Before adding a new config, you must add the required
-      bigquery.dataEditor role to your project's Cloud Healthcare Service Agent service account. Some lag (typically on
-      the order of dozens of seconds) is expected before the results show up in the streaming destination.
+      from the list, the server stops streaming to that location. Before adding a new BigQuery streaming config, you
+      must add the required bigquery.dataEditor role to your project's Cloud Healthcare Service Agent service account.
+      Some lag (typically on the order of dozens of seconds) is expected before the results show up in the streaming
+      destination.
     item_type:
       type: NestedObject
       properties:
@@ -361,8 +386,8 @@ properties:
             The output is organized in one table per resource type. The server reuses the existing tables (if any) that
             are named after the resource types, e.g. "Patient", "Observation". When there is no existing table for a given
             resource type, the server attempts to create one.
-            See the [streaming config reference](https://cloud.google.com/healthcare/docs/reference/rest/v1beta1/projects.locations.datasets.fhirStores#streamconfig) for more details.
-          required: true
+            Mutually exclusive with `deidentified_store_destination`.
+            See the [streaming config reference](https://cloud.google.com/healthcare/docs/reference/rest/v1/projects.locations.datasets.fhirStores#streamconfig) for more details.
           properties:
             - name: datasetUri
               type: String
@@ -416,6 +441,69 @@ properties:
                       type: String
                       description: |
                         Number of milliseconds for which to keep the storage for a partition.
+        - name: deidentifiedStoreDestination
+          type: NestedObject
+          description: |
+            The destination FHIR store for de-identified resources. Not supported for R5 stores.
+            After this field is added, all subsequent creates, updates, and patches to the source store will be
+            de-identified using the provided configuration and applied to the destination store. Resources deleted
+            from the source store will be deleted from the destination store. Importing resources to the source store
+            will not trigger streaming.
+            Before adding this config, you must grant the `healthcare.fhirResources.update` and
+            `healthcare.fhirResources.delete` permissions on the destination store to your project's Cloud Healthcare
+            Service Agent service account. The destination store must have `enable_update_create` and
+            `disable_referential_integrity` set to true.
+            Mutually exclusive with `bigquery_destination`.
+          properties:
+            - name: store
+              type: String
+              description: |
+                The full resource name of a Cloud Healthcare FHIR store, for example,
+                `projects/{project_id}/locations/{location_id}/datasets/{dataset_id}/fhirStores/{fhir_store_id}`.
+              required: true
+            - name: config
+              type: NestedObject
+              description: |
+                The configuration to use when de-identifying resources that are added to this store.
+              properties:
+                - name: fhir
+                  type: NestedObject
+                  description: |
+                    Configures de-id of application/FHIR content.
+                  allow_empty_object: true
+                  send_empty_value: true
+                  properties:
+                    - name: defaultKeepExtensions
+                      type: Boolean
+                      description: |
+                        The behaviour for handling FHIR extensions that aren't otherwise specified for
+                        de-identification. If true, all extensions are preserved during de-identification by default.
+                        If false or unspecified, all extensions are removed during de-identification by default.
+                      send_empty_value: true
+                    - name: fieldMetadataList
+                      type: Array
+                      description: |
+                        Specifies FHIR paths to match and how to transform them. Any field that is not matched by a
+                        FieldMetadata is passed through to the output dataset unmodified. All extensions will be
+                        processed according to `default_keep_extensions`.
+                      item_type:
+                        type: NestedObject
+                        properties:
+                          - name: paths
+                            type: Array
+                            description: |
+                              List of paths to FHIR fields to be redacted. Each path is a period-separated list where
+                              each component is either a field name or FHIR type name, for example: Patient, HumanName.
+                            item_type:
+                              type: String
+                          - name: action
+                            type: Enum
+                            description: |
+                              Deidentify action for one field.
+                            enum_values:
+                              - TRANSFORM
+                              - INSPECT_AND_TRANSFORM
+                              - DO_NOT_TRANSFORM
   - name: defaultSearchHandlingStrict
     type: Boolean
     description: |

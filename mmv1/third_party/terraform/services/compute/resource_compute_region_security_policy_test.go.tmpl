@@ -1206,6 +1206,7 @@ func testAccComputeRegionSecurityPolicy_withNetworkMatch_update(context map[stri
 	}
 	`, context)
 }
+{{- end }}
 
 func TestAccComputeRegionSecurityPolicy_withAdvancedOptions(t *testing.T) {
 	t.Parallel()
@@ -1278,7 +1279,6 @@ resource "google_compute_region_security_policy" "policy" {
 }
 `, context)
 }
-{{- end }}
 
 func TestAccComputeRegionSecurityPolicy_ruleActionUpdate(t *testing.T) {
 	t.Parallel()

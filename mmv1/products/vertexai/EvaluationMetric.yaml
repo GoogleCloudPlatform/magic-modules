@@ -33,6 +33,7 @@ import_format:
   - projects/{{project}}/locations/{{region}}/evaluationMetrics/{{name}}
 timeouts:
   insert_minutes: 20
+  update_minutes: 20
   delete_minutes: 20
 async:
   type: OpAsync
@@ -47,8 +48,6 @@ samples:
       - name: vertex_ai_evaluation_metric
         resource_id_vars:
           evaluation_metric_id: 'example-metric'
-        test_env_vars:
-          project: PROJECT_NAME
   - name: vertex_ai_evaluation_metric_full
     primary_resource_id: example
     bootstrap_iam:
@@ -60,8 +59,6 @@ samples:
           evaluation_metric_id: 'example-metric-full'
           bucket_name: 'eval-metric-test-bucket'
           kms_key_name: 'kms-key'
-        test_env_vars:
-          project: PROJECT_NAME
         test_vars_overrides:
           kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
 parameters:
