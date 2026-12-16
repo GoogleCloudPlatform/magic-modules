@@ -1,6 +1,7 @@
 package resourcemanager_test
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"reflect"
@@ -18,6 +19,7 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	rmClient "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager/client"
 	"github.com/hashicorp/terraform-provider-google/google/services/tags"
+	googleoauth "golang.org/x/oauth2/google"
 )
 
 var (
@@ -28,9 +30,17 @@ var (
 func TestAccProject_createWithoutOrg(t *testing.T) {
 	t.Parallel()
 
+	if envvar.GetTestImpersonateServiceAccountFromEnv() != "" {
+		t.Skip("Service accounts cannot create projects without a parent. Requires user credentials.")
+	}
 	creds := envvar.MultiEnvSearch(envvar.CredsEnvVars)
 	if strings.Contains(creds, "iam.gserviceaccount.com") {
 		t.Skip("Service accounts cannot create projects without a parent. Requires user credentials.")
+	}
+	if creds == "true" {
+		if defaultCreds, err := googleoauth.FindDefaultCredentials(context.Background()); err == nil && (len(defaultCreds.JSON) == 0 || strings.Contains(string(defaultCreds.JSON), "iam.gserviceaccount.com")) {
+			t.Skip("Service accounts cannot create projects without a parent. Requires user credentials.")
+		}
 	}
 
 	pid := fmt.Sprintf("%s-%d", TestPrefix, acctest.RandInt(t))

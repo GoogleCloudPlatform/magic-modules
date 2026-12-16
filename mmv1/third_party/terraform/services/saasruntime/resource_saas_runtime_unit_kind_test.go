@@ -41,6 +41,9 @@ func TestAccSaasRuntimeUnitKind_update(t *testing.T) {
 			},
 			{
 				Config: testAccSaasRuntimeUnitKind_update(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_saas_runtime_unit_kind.example", "duration_limits.0.unit_operation_timeout", "180s"),
+				),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_saas_runtime_unit_kind.example", plancheck.ResourceActionUpdate),
@@ -149,6 +152,10 @@ resource "google_saas_runtime_unit_kind" "example" {
     }
   }
 
+  duration_limits {
+    unit_operation_timeout = "180s"
+  }
+
   labels = {
     "label-one": "foo"
   }
@@ -182,6 +189,7 @@ func TestAccSaasRuntimeUnitKind_appCentricUpdate(t *testing.T) {
 		"template_rev":  "r-1",
 		"component":     "tf-test-comp-a",
 		"shared":        "tf-test-shared-a",
+		"timeout":       "120s",
 	}
 	contextUpdate := map[string]interface{}{
 		"project":       context["project"],
@@ -192,6 +200,7 @@ func TestAccSaasRuntimeUnitKind_appCentricUpdate(t *testing.T) {
 		"template_rev":  "r-2",
 		"component":     "tf-test-comp-b",
 		"shared":        "tf-test-shared-b",
+		"timeout":       "240s",
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -200,6 +209,9 @@ func TestAccSaasRuntimeUnitKind_appCentricUpdate(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccSaasRuntimeUnitKind_appCentric(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_saas_runtime_unit_kind.example", "duration_limits.0.unit_operation_timeout", "120s"),
+				),
 			},
 			{
 				ResourceName:            "google_saas_runtime_unit_kind.example",
@@ -209,6 +221,9 @@ func TestAccSaasRuntimeUnitKind_appCentricUpdate(t *testing.T) {
 			},
 			{
 				Config: testAccSaasRuntimeUnitKind_appCentric(contextUpdate),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_saas_runtime_unit_kind.example", "duration_limits.0.unit_operation_timeout", "240s"),
+				),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_saas_runtime_unit_kind.example", plancheck.ResourceActionUpdate),
@@ -222,7 +237,7 @@ func TestAccSaasRuntimeUnitKind_appCentricUpdate(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"annotations", "labels", "location", "terraform_labels", "unit_kind_id"},
 			},
 			{
-				// Remove both App-centric blocks to verify that they're cleared.
+				// Remove App-centric and duration_limits blocks to verify that they're cleared.
 				Config: testAccSaasRuntimeUnitKind_appCentricRemoved(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
@@ -232,6 +247,7 @@ func TestAccSaasRuntimeUnitKind_appCentricUpdate(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_saas_runtime_unit_kind.example", "app_params.#", "0"),
 					resource.TestCheckResourceAttr("google_saas_runtime_unit_kind.example", "application_template_component.#", "0"),
+					resource.TestCheckResourceAttr("google_saas_runtime_unit_kind.example", "duration_limits.#", "0"),
 				),
 			},
 			{
@@ -278,6 +294,10 @@ resource "google_saas_runtime_unit_kind" "example" {
   location     = "us-central1"
   unit_kind_id = "tf-test-app-unitkind%{random_suffix}"
   saas         = google_saas_runtime_saas.example_saas.id
+
+  duration_limits {
+    unit_operation_timeout = "%{timeout}"
+  }
 
   app_params {
     group = "%{group}"

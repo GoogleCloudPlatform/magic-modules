@@ -89,6 +89,25 @@ properties:
         To refer to all members of the Google Apps for Business domain
         example.com, the entity would be domain-example.com.
     immutable: true
+  - name: entityId
+    type: String
+    description: The ID for the entity, if any.
+    output: true
+  - name: projectTeam
+    type: NestedObject
+    description: The project team associated with the entity, if any.
+    output: true
+    properties:
+      - name: projectNumber
+        type: String
+        description: The project number.
+        output: true
+      - name: team
+        type: String
+        description: |
+          The team.
+          Possible values are: `editors`, `owners`, `viewers`.
+        output: true
   - name: role
     type: Enum
     description: The access permission for the entity.

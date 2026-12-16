@@ -1,0 +1,54 @@
+resource "google_dialogflow_cx_agent" "agent" {
+  display_name             = "{{index $.ResourceIdVars "agent_name"}}"
+  location                 = "global"
+  default_language_code    = "en"
+  supported_language_codes = ["fr", "de", "es"]
+  time_zone                = "America/New_York"
+  description              = "Example description."
+}
+
+resource "google_dialogflow_cx_generator" "generator_1" {
+  parent        = google_dialogflow_cx_agent.agent.id
+  language_code = "en"
+  display_name  = "Generator 1"
+  prompt_text {
+    text = "Say hello to $city"
+  }
+}
+
+resource "google_dialogflow_cx_generator" "generator_2" {
+  parent        = google_dialogflow_cx_agent.agent.id
+  language_code = "en"
+  display_name  = "Generator 2"
+  prompt_text {
+    text = "Say goodbye to $city in $lang"
+  }
+}
+
+resource "google_dialogflow_cx_flow" "{{$.PrimaryResourceId}}" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "MyFlow"
+  description  = "Test Flow"
+
+  nlu_settings {
+    classification_threshold = 0.3
+    model_type               = "MODEL_TYPE_STANDARD"
+  }
+
+  transition_routes {
+    condition = "true"
+    trigger_fulfillment {
+      messages {
+        text {
+          text = ["Updated message"]
+        }
+      }
+      advanced_settings {
+        speech_settings {
+          no_speech_timeout = "5s"
+        }
+      }
+    }
+    target_flow = google_dialogflow_cx_agent.agent.start_flow
+  }
+}

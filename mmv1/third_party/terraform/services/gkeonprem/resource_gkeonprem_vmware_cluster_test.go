@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/gkeonprem"
 )
@@ -64,6 +65,37 @@ func TestAccGkeonpremVmwareCluster_vmwareClusterUpdateF5Lb(t *testing.T) {
 			},
 			{
 				Config: testAccGkeonpremVmwareCluster_vmwareClusterUpdateF5lb(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_gkeonprem_vmware_cluster.cluster", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_gkeonprem_vmware_cluster.cluster",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccGkeonpremVmwareCluster_vmwareClusterUpdateF5lbDefault(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_gkeonprem_vmware_cluster.cluster", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_gkeonprem_vmware_cluster.cluster",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccGkeonpremVmwareCluster_vmwareClusterUpdateF5lbUnset(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_gkeonprem_vmware_cluster.cluster", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:      "google_gkeonprem_vmware_cluster.cluster",
@@ -212,7 +244,7 @@ func testAccGkeonpremVmwareCluster_vmwareClusterUpdateF5LbStart(context map[stri
     location = "us-west1"
     admin_cluster_membership = "projects/870316890899/locations/global/memberships/gkeonprem-terraform-test"
     description = "test cluster"
-    on_prem_version = "1.13.1-gke.35"
+    on_prem_version = "1.33.0-gke.35"
     annotations = {}
     network_config {
       service_address_cidr_blocks = ["10.96.0.0/12"]
@@ -247,6 +279,13 @@ func testAccGkeonpremVmwareCluster_vmwareClusterUpdateF5LbStart(context map[stri
         snat_pool = "test-snap-pool"
       }
     }
+    dataplane_v2 {
+      dataplane_v2_enabled = true
+      forward_mode = "dsr"
+    }
+    binary_authorization {
+      evaluation_mode = "DISABLED"
+    }
   }
 `, context)
 }
@@ -259,7 +298,7 @@ func testAccGkeonpremVmwareCluster_vmwareClusterUpdateF5lb(context map[string]in
     location = "us-west1"
     admin_cluster_membership = "projects/870316890899/locations/global/memberships/gkeonprem-terraform-test"
     description = "test cluster"
-    on_prem_version = "1.13.1-gke.35"
+    on_prem_version = "1.33.0-gke.35"
     annotations = {}
     network_config {
       service_address_cidr_blocks = ["10.96.0.0/12"]
@@ -293,6 +332,114 @@ func testAccGkeonpremVmwareCluster_vmwareClusterUpdateF5lb(context map[string]in
         partition = "test-partition-updated"
         snat_pool = "test-snap-pool-updated"
       }
+    }
+    dataplane_v2 {
+      dataplane_v2_enabled = true
+      forward_mode = "snat"
+    }
+    binary_authorization {
+      evaluation_mode = "PROJECT_SINGLETON_POLICY_ENFORCE"
+    }
+  }
+`, context)
+}
+
+func testAccGkeonpremVmwareCluster_vmwareClusterUpdateF5lbDefault(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+
+  resource "google_gkeonprem_vmware_cluster" "cluster" {
+    name = "tf-test-cluster-%{random_suffix}"
+    location = "us-west1"
+    admin_cluster_membership = "projects/870316890899/locations/global/memberships/gkeonprem-terraform-test"
+    description = "test cluster"
+    on_prem_version = "1.33.0-gke.35"
+    annotations = {}
+    network_config {
+      service_address_cidr_blocks = ["10.96.0.0/12"]
+      pod_address_cidr_blocks = ["192.168.0.0/16"]
+      dhcp_ip_config {
+        enabled = true
+      }
+      control_plane_v2_config {
+        control_plane_ip_block {
+          ips {
+            hostname = "test-hostname-updated"
+            ip = "10.0.0.2"
+          }
+          netmask="10.0.0.2/32"
+          gateway="test-gateway-updated"
+        }
+      }
+    }
+    control_plane_node {
+       cpus = 4
+       memory = 8192
+       replicas = 1
+    }
+    load_balancer {
+      vip_config {
+        control_plane_vip = "10.251.133.5"
+        ingress_vip = "10.251.135.19"
+      }
+      f5_config {
+        address = "10.0.0.2"
+        partition = "test-partition-updated"
+        snat_pool = "test-snap-pool-updated"
+      }
+    }
+    dataplane_v2 {
+      dataplane_v2_enabled = true
+    }
+    binary_authorization {}
+  }
+`, context)
+}
+
+func testAccGkeonpremVmwareCluster_vmwareClusterUpdateF5lbUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+
+  resource "google_gkeonprem_vmware_cluster" "cluster" {
+    name = "tf-test-cluster-%{random_suffix}"
+    location = "us-west1"
+    admin_cluster_membership = "projects/870316890899/locations/global/memberships/gkeonprem-terraform-test"
+    description = "test cluster"
+    on_prem_version = "1.33.0-gke.35"
+    annotations = {}
+    network_config {
+      service_address_cidr_blocks = ["10.96.0.0/12"]
+      pod_address_cidr_blocks = ["192.168.0.0/16"]
+      dhcp_ip_config {
+        enabled = true
+      }
+      control_plane_v2_config {
+        control_plane_ip_block {
+          ips {
+            hostname = "test-hostname-updated"
+            ip = "10.0.0.2"
+          }
+          netmask="10.0.0.2/32"
+          gateway="test-gateway-updated"
+        }
+      }
+    }
+    control_plane_node {
+       cpus = 4
+       memory = 8192
+       replicas = 1
+    }
+    load_balancer {
+      vip_config {
+        control_plane_vip = "10.251.133.5"
+        ingress_vip = "10.251.135.19"
+      }
+      f5_config {
+        address = "10.0.0.2"
+        partition = "test-partition-updated"
+        snat_pool = "test-snap-pool-updated"
+      }
+    }
+    dataplane_v2 {
+      dataplane_v2_enabled = true
     }
   }
 `, context)

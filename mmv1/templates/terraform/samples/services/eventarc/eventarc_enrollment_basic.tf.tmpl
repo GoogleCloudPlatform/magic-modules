@@ -1,0 +1,31 @@
+resource "google_eventarc_enrollment" "{{$.PrimaryResourceId}}" {
+  location      = "{{index $.TestEnvVars "region"}}"
+  enrollment_id = "{{index $.ResourceIdVars "enrollment_id"}}"
+  display_name  = "basic enrollment"
+  message_bus   = google_eventarc_message_bus.message_bus.id
+  destination   = google_eventarc_pipeline.pipeline.id
+  cel_match     = "message.type == 'google.cloud.dataflow.job.v1beta3.statusChanged'"
+  labels = {
+    test_label = "test-eventarc-label"
+  }
+  annotations = {
+    test_annotation = "test-eventarc-annotation"
+  }
+}
+
+resource "google_pubsub_topic" "pipeline_topic" {
+  name = "{{index $.ResourceIdVars "topic_name"}}"
+}
+
+resource "google_eventarc_pipeline" "pipeline" {
+  location    = "{{index $.TestEnvVars "region"}}"
+  pipeline_id = "{{index $.ResourceIdVars "pipeline_id"}}"
+  destinations {
+    topic = google_pubsub_topic.pipeline_topic.id
+  }
+}
+
+resource "google_eventarc_message_bus" "message_bus" {
+  location       = "{{index $.TestEnvVars "region"}}"
+  message_bus_id = "{{index $.ResourceIdVars "message_bus_id"}}"
+}

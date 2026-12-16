@@ -1,0 +1,9 @@
+resource "google_cloudbuildv2_connection" "{{$.PrimaryResourceId}}" {
+  location = "us-central1"
+  name     = "{{index $.ResourceIdVars "connection_name"}}"
+
+  github_enterprise_config {
+    host_uri = "https://ghe.proctor-staging-test.com"
+    api_key  = "{{index $.Vars "api_key"}}"
+  }
+}

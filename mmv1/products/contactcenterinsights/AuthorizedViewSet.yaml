@@ -1,0 +1,98 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: AuthorizedViewSet
+description: |
+  An AuthorizedViewSet contains a set of AuthorizedView resources.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/contact-center/insights/docs
+  api: https://cloud.google.com/contact-center/insights/docs/reference/rest/v1/projects.locations.authorizedViewSets
+base_url: projects/{{project}}/locations/{{location}}/authorizedViewSets
+generate_list_resource: true
+self_link: projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set_id}}
+create_url: projects/{{project}}/locations/{{location}}/authorizedViewSets?authorizedViewSetId={{authorized_view_set_id}}
+update_mask: true
+update_verb: PATCH
+id_format: projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set_id}}
+autogen_status: QXV0aG9yaXplZFZpZXdTZXRBdXRvZ2VuVjJBZ2VudA==
+samples:
+  - name: contact_center_insights_authorized_view_set_basic
+    primary_resource_id: default
+    resource_id_vars:
+      authorized_view_set_id: example-authorized-view-set
+    steps:
+      - name: contact_center_insights_authorized_view_set_basic
+        vars:
+          display_name: null
+      - vars:
+          display_name: My Authorized View Set
+      - vars:
+          display_name: Updated Authorized View Set
+      - vars:
+          display_name: null
+  - name: contact_center_insights_authorized_view_set_full
+    primary_resource_id: full
+    resource_id_vars:
+      authorized_view_set_id: example-authorized-view-set
+    steps:
+      - name: contact_center_insights_authorized_view_set_full
+parameters:
+  - name: location
+    type: String
+    required: true
+    description: Location of the resource.
+    immutable: true
+    url_param_only: true
+  - name: authorizedViewSetId
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    api_name: name
+    description: |-
+      A unique ID for the new AuthorizedViewSet. This ID will become the final
+      component of the AuthorizedViewSet's resource name.
+
+      This value should be 4-64 characters and must match the regular
+      expression `^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`.
+properties:
+  - name: name
+    type: String
+    description: |-
+      Identifier. The resource name of the AuthorizedViewSet.
+      Format:
+      projects/{project}/locations/{location}/authorizedViewSets/{authorized_view_set}
+    output: true
+  - name: displayName
+    type: String
+    description: Display Name. Limit 64 characters.
+  - name: createTime
+    type: String
+    description: Create time.
+    output: true
+  - name: updateTime
+    type: String
+    description: Update time.
+    output: true
+  - name: satisfiesPzi
+    type: Boolean
+    description: Whether this resource is zone isolated.
+    output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: Whether this resource is zone separated.
+    output: true

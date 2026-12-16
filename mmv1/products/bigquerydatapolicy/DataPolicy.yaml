@@ -31,6 +31,9 @@ iam_policy:
   import_format:
     - projects/{{project}}/locations/{{location}}/dataPolicies/{{data_policy_id}}
     - '{{data_policy_id}}'
+  list_resource:
+    member_iam_resource:
+      generate: true
 id_format: projects/{{project}}/locations/{{location}}/dataPolicies/{{data_policy_id}}
 import_format:
   - projects/{{project}}/locations/{{location}}/dataPolicies/{{data_policy_id}}

@@ -22,7 +22,10 @@ update_verb: PATCH
 import_format:
   - projects/{{project}}/locations/{{location}}/apps/{{app}}/deployments/{{name}}
 autogen_status: RGVwbG95bWVudA==
+custom_diff:
+  - cesDeploymentChannelTypeForceNewIfGoogleTelephonyConfig
 custom_code:
+  constants: templates/terraform/constants/ces_deployment.go.tmpl
   post_delete: templates/terraform/post_delete/sleep.go.tmpl
 samples:
   - name: ces_deployment_basic
@@ -45,6 +48,17 @@ samples:
           app_version_display_name: my-app-version
           app_version_id: app-version-id
           deployment_display_name: my-deployment
+        vars:
+          noise_suppression_level: low
+      - name: ces_deployment_full
+        resource_id_vars:
+          app_display_name: my-app
+          app_id: app-id
+          app_version_display_name: my-app-version
+          app_version_id: app-version-id
+          deployment_display_name: my-deployment
+        vars:
+          noise_suppression_level: high
   - name: ces_deployment_whatsapp
     primary_resource_id: my-deployment
     steps:
@@ -55,6 +69,34 @@ samples:
           app_version_display_name: my-app-version
           app_version_id: app-version-id
           deployment_display_name: my-deployment
+  - name: ces_deployment_google_telephony
+    primary_resource_id: my-deployment
+    config_path: templates/terraform/samples/services/ces/ces_deployment_google_telephony.tf.tmpl
+    resource_id_vars:
+      app_display_name: my-app
+      app_id: app-id
+      app_version_display_name: my-app-version
+      app_version_id: app-version-id
+      deployment_display_name: my-deployment
+    steps:
+      - name: ces_deployment_google_telephony
+        vars:
+          noise_suppression_level: low
+      - name: ces_deployment_google_telephony_update
+        vars:
+          noise_suppression_level: high
+  - name: ces_deployment_google_telephony_full
+    primary_resource_id: my-deployment
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/ces/ces_deployment_google_telephony_full.tf.tmpl
+    resource_id_vars:
+      app_display_name: my-app
+      app_id: app-id
+      app_version_display_name: my-app-version
+      app_version_id: app-version-id
+      deployment_display_name: my-deployment
+    steps:
+      - name: ces_deployment_google_telephony_full
 parameters:
   - name: location
     type: String
@@ -109,6 +151,60 @@ properties:
       - name: disableDtmf
         type: Boolean
         description: Whether to disable DTMF (dual-tone multi-frequency).
+      - name: googleTelephonyConfig
+        type: NestedObject
+        description: Configuration specific to Google Telephony Platform deployments.
+        immutable: true
+        properties:
+          - name: countryCode
+            type: Integer
+            description: |-
+              The ITU country calling code for PSTN phone numbers (e.g. `1` for US).
+              Defaults to `1` if unset.
+            immutable: true
+          - name: phoneNumber
+            type: NestedObject
+            description: The provisioned Dialogflow phone number details.
+            output: true
+            properties:
+              - name: conversationProfile
+                type: String
+                description: |-
+                  The Dialogflow ConversationProfile resource name linked to the
+                  provisioned phone number.
+                  Format:
+                  `projects/{project}/locations/{location}/conversationProfiles/{conversation_profile}`.
+                output: true
+              - name: name
+                type: String
+                description: |-
+                  The Dialogflow PhoneNumber resource name.
+                  Format:
+                  `projects/{project}/locations/{location}/phoneNumbers/{phone_number}`.
+                output: true
+              - name: phoneNumber
+                type: String
+                description: The provisioned phone number in E.164 format.
+                output: true
+          - name: phoneNumberType
+            type: Enum
+            required: true
+            description: The type of phone number to provision.
+            immutable: true
+            enum_values:
+              - PSTN
+              - VIRTUAL
+          - name: region
+            type: String
+            description: |-
+              The GCP region to provision the telephony resources in (e.g.
+              `europe-west1`). Defaults to the deployment's location if unset.
+            immutable: true
+      - name: noiseSuppressionLevel
+        type: String
+        description: |-
+          The noise suppression level of the channel profile.
+          Available values are "low", "moderate", "high", "very_high".
       - name: personaProperty
         type: NestedObject
         description: Represents the persona property of a channel.

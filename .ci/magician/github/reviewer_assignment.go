@@ -68,15 +68,22 @@ func FormatReviewerComment(newPrimaryReviewer string) string {
 	return sb.String()
 }
 
-var reviewerCommentRegex = regexp.MustCompile("@(?P<reviewer>[^,]*), a repository maintainer, has been assigned")
+var reviewerCommentRegex = regexp.MustCompile("@(?P<reviewer>[a-zA-Z0-9-]+), a repository maintainer, has been assigned")
 
-// FindReviewerComment returns the comment which mentions the current primary reviewer and the reviewer's login,
-// or an empty comment and empty string if no such comment is found.
-// comments should only include comments by the magician in the current PR.
+func isReviewerBotAuthor(login string) bool {
+	return login == "github-actions[bot]" || login == "modular-magician"
+}
+
+// FindReviewerComment returns the newest bot-authored comment which mentions
+// the current primary reviewer and the reviewer's login, or an empty comment
+// and empty string if no such comment is found.
 func FindReviewerComment(comments []PullRequestComment) (PullRequestComment, string) {
 	var newestComment PullRequestComment
 	var currentReviewer string
 	for _, comment := range comments {
+		if !isReviewerBotAuthor(comment.User.Login) {
+			continue
+		}
 		if !newestComment.CreatedAt.IsZero() && comment.CreatedAt.Before(newestComment.CreatedAt) {
 			// Skip comments older than the newest comment.
 			continue

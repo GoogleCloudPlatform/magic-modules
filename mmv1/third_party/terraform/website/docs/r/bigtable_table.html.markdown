@@ -109,6 +109,10 @@ to delete/recreate the entire `google_bigtable_table` resource.
     management without updating or deleting the resource in the API.
     When set to "DELETE", deleting the resource is allowed.
 
+* `tiered_storage_config` - (Optional, [Beta](../guides/provider_versions.html.markdown)) Configuration to enable tiered storage on a table, specified by `infrequent_access`. Enabling this configuration stores infrequently accessed data in a separate, lower-cost storage tier. To create a table with the tiered storage feature disabled or to disable the tiered storage config on an existing table, omit the `tiered_storage_config` argument entirely. Structure is [documented below](#nested_tiered_storage_config).
+
+* `ignore_warnings` - (Optional, [Beta](../guides/provider_versions.html.markdown)) If set to `true`, safety checks are skipped when updating `tiered_storage_config`. This must be set to `true` to enable `tiered_storage_config` on an existing table. It is not required when creating a table, changing `include_if_older_than`, or removing `tiered_storage_config`. This is an option on the update request, not a property of the table, so the API does not store or return it.
+
 -----
 
 <a name="nested_column_family"></a>The `column_family` block supports the following arguments:
@@ -125,6 +129,18 @@ to delete/recreate the entire `google_bigtable_table` resource.
 * `frequency` - (Optional) How frequently automated backups should occur.
 
 * `locations` - (Optional) A list of Cloud Bigtable zones where automated backups are allowed to be created. If empty, automated backups will be created in all zones of the instance. Locations are in the format projects/{project}/locations/{zone}. This field can only be set for tables in Enterprise Plus instances.
+
+-----
+
+<a name="nested_tiered_storage_config"></a>The `tiered_storage_config` block supports the following arguments:
+
+* `infrequent_access` - (Required) Configuration of the infrequently accessed data. Structure is [documented below](#nested_tiered_storage_config_infrequent_access).
+
+-----
+
+<a name="nested_tiered_storage_config_infrequent_access"></a>The `infrequent_access` block supports the following arguments:
+
+* `include_if_older_than` - (Required) Configuration for the minimum duration to retain data in the standard storage tier. For the infrequent access tier, this value must be at least 30 days.
 
 ## Attributes Reference
 

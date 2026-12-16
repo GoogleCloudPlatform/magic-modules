@@ -1,0 +1,31 @@
+resource "google_bigtable_instance" "instance" {
+  name = "{{index $.ResourceIdVars "instance_name"}}"
+  cluster {
+    cluster_id   = "{{index $.ResourceIdVars "cluster_id"}}"
+    zone         = "us-central1-b"
+    num_nodes    = 1
+    storage_type = "SSD"
+  }
+
+  deletion_protection = false
+}
+
+resource "google_bigtable_table" "table" {
+  name          = "{{index $.ResourceIdVars "table_name"}}"
+  instance_name = google_bigtable_instance.instance.name
+
+  column_family {
+    family = "cf"
+  }
+}
+
+resource "time_static" "backup_time" {}
+
+resource "google_bigtable_backup" "{{$.PrimaryResourceId}}" {
+  backup_id    = "{{index $.ResourceIdVars "backup_id"}}"
+  instance     = google_bigtable_instance.instance.name
+  cluster      = google_bigtable_instance.instance.cluster[0].cluster_id
+  source_table = google_bigtable_table.table.id
+  expire_time  = timeadd(time_static.backup_time.rfc3339, "{{index $.Vars "expire_time_offset"}}")
+  backup_type  = "HOT"
+}

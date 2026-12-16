@@ -1,0 +1,104 @@
+resource "google_network_services_agent_gateway" "agent_gateway" {
+  name     = "{{index $.ResourceIdVars "agent_gateway_name"}}"
+  location = "us-central1"
+
+  google_managed {
+    governed_access_path = "CLIENT_TO_AGENT"
+  }
+
+  registries = [
+    "//agentregistry.googleapis.com/projects/{{index $.TestEnvVars "project"}}/locations/us-central1"
+  ]
+}
+
+resource "google_network_security_authz_policy" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "policy_name"}}"
+  location = "us-central1"
+
+  target {
+    resources = [google_network_services_agent_gateway.agent_gateway.id]
+  }
+
+  policy_profile = "REQUEST_AUTHZ"
+  action         = "ALLOW"
+
+  http_rules {
+    to {
+      operations {
+        methods = ["GET"]
+
+        snis {
+          exact       = "exact2.example.com"
+          ignore_case = false
+        }
+
+        snis {
+          prefix      = "prefix2."
+          ignore_case = true
+        }
+
+        snis {
+          suffix      = ".example2.com"
+          ignore_case = false
+        }
+
+        snis {
+          contains    = "mid2.example"
+          ignore_case = true
+        }
+      }
+
+      not_operations {
+        methods = ["POST"]
+
+        snis {
+          exact       = "not-exact2.example.com"
+          ignore_case = false
+        }
+
+        snis {
+          prefix      = "not-prefix2."
+          ignore_case = true
+        }
+
+        snis {
+          suffix      = ".not-example2.com"
+          ignore_case = false
+        }
+
+        snis {
+          contains    = "not-mid2.example"
+          ignore_case = true
+        }
+
+        mcp {
+          base_protocol_methods_option = "MATCH_BASE_PROTOCOL_METHODS"
+
+          methods {
+            name = "prompts/get"
+
+            params {
+              exact       = "exact_param_2"
+              ignore_case = false
+            }
+
+            params {
+              prefix      = "prefix2_"
+              ignore_case = true
+            }
+
+            params {
+              suffix      = "_suffix2"
+              ignore_case = false
+            }
+
+            params {
+              contains    = "mid_param_2"
+              ignore_case = true
+            }
+          }
+        }
+      }
+    }
+  }
+}

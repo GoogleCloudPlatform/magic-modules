@@ -1,0 +1,124 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: TraceConfigOverride
+description: |
+  A representation of a distributed trace configuration override for an API proxy in an Apigee environment.
+references:
+  guides:
+    Distributed trace: https://cloud.google.com/apigee/docs/api-platform/debug/distributed-trace
+  api: https://cloud.google.com/apigee/docs/reference/apis/apigee/rest/v1/organizations.environments.traceConfig.overrides
+base_url: organizations/{{org_id}}/environments/{{environment}}/traceConfig/overrides
+self_link: organizations/{{org_id}}/environments/{{environment}}/traceConfig/overrides/{{name}}
+update_verb: PATCH
+update_mask: true
+import_format:
+  - organizations/{{org_id}}/environments/{{environment}}/traceConfig/overrides/{{name}}
+  - '{{org_id}}/{{environment}}/{{name}}'
+# Child resource cleaned up when its parent Apigee environment/organization is deleted.
+exclude_sweeper: true
+error_retry_predicates:
+  - 'transport_tpg.IsApigeeRetryableError'
+samples:
+  - name: apigee_trace_config_override_basic
+    primary_resource_id: apigee_trace_config_override
+    # Apigee allows only one org per project, so CI tests need a dedicated google_project
+    # and ./test-fixtures/ bundle path (covered by apigee_trace_config_override_basic_test).
+    exclude_test: true
+    steps:
+      - name: apigee_trace_config_override_basic
+        resource_id_vars:
+          env_name: my-environment
+          api_proxy: my-proxy
+  - name: apigee_trace_config_override_basic_test
+    primary_resource_id: apigee_trace_config_override
+    # Avoids rendering the per-test google_project/time_sleep/test-fixtures scaffolding in docs.
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      env_name: my-environment
+      api_proxy_1: my-proxy-1
+      api_proxy_2: my-proxy-2
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: apigee_trace_config_override_minimal_test
+        vars:
+          api_proxy: google_apigee_api.apigee_api_1.name
+      - name: apigee_trace_config_override_basic_test
+        vars:
+          api_proxy: google_apigee_api.apigee_api_1.name
+          sampler: PROBABILITY
+          sampling_rate: '0.3'
+      - name: apigee_trace_config_override_basic_test
+        vars:
+          api_proxy: google_apigee_api.apigee_api_2.name
+          sampler: PROBABILITY
+          sampling_rate: '0.5'
+      - name: apigee_trace_config_override_basic_test
+        vars:
+          api_proxy: google_apigee_api.apigee_api_2.name
+          sampler: 'OFF'
+          sampling_rate: null
+      - name: apigee_trace_config_override_basic_test
+        vars:
+          api_proxy: google_apigee_api.apigee_api_2.name
+          sampler: null
+          sampling_rate: '0.5'
+      - name: apigee_trace_config_override_minimal_test
+        vars:
+          api_proxy: google_apigee_api.apigee_api_2.name
+parameters:
+  - name: org_id
+    type: String
+    description: |
+      The Apigee organization ID associated with the environment, without the `organizations/` prefix.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: environment
+    type: String
+    description: |
+      The Apigee environment name.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      ID of the trace configuration override specified as a system-generated UUID.
+    output: true
+  - name: apiProxy
+    type: String
+    description: |
+      ID of the API proxy that will have its trace configuration overridden.
+    required: true
+  - name: samplingConfig
+    type: NestedObject
+    description: |
+      Trace configuration to override.
+    properties:
+      - name: sampler
+        type: String
+        description: |
+          Sampler of distributed tracing. `OFF` is the default value.
+          Possible values are: `OFF`, `PROBABILITY`.
+      - name: samplingRate
+        type: Double
+        description: |
+          Field sampling rate. This value is only applicable when using the `PROBABILITY` sampler.
+          The supported values are > 0 and <= 0.5 (or between 0 and 1.0 inclusive when using the OTLP trace protocol).

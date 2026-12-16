@@ -228,6 +228,18 @@ properties:
                     description: |
                       Optional. The name of the SecretManager secret version resource storing the Bearer token. If this field is set, the `token` field will be ignored.
                       Format: projects/{project}/secrets/{secret}/versions/{version}
+              - name: serviceAccountAuthConfig
+                type: NestedObject
+                description: |
+                  Configuration for service account authentication.
+                  This field is part of a union field `auth_config`: Only one of `apiKeyConfig`, `oauthConfig`, `serviceAgentAuthConfig`, `bearerTokenConfig`, or `serviceAccountAuthConfig` may be set.
+                properties:
+                  - name: serviceAccount
+                    type: String
+                    required: true
+                    description: |
+                      The email address of the service account used to authenticate the tool call. Dialogflow uses this service account to exchange an access token and the access token is then sent in the `Authorization` header of the tool request.
+                      The service account must have the `roles/iam.serviceAccountTokenCreator` role granted to the [Dialogflow service agent](https://cloud.google.com/iam/docs/service-agents#dialogflow-service-agent).
           - name: tlsConfig
             type: NestedObject
             description: |

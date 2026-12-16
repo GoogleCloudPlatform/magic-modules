@@ -1,0 +1,25 @@
+updateMask := []string{}
+if d.HasChange("display_name") {
+	updateMask = append(updateMask, "displayName")
+}
+if d.HasChange("description") {
+	updateMask = append(updateMask, "description")
+}
+if d.HasChange("certificate_status") {
+	if v, ok := d.GetOk("certificate_status"); ok && v.(string) != "" {
+		updateMask = append(updateMask, "certificateStatus")
+	}
+}
+if !d.HasChange("raw_certificate") {
+	delete(obj, "rawCertificate")
+} else if len(updateMask) == 0 {
+	// The API requires a non-empty updateMask containing only allowed fields
+	// (displayName, description, certificateStatus) even when only rawCertificate changes.
+	updateMask = append(updateMask, "displayName")
+}
+if len(updateMask) > 0 {
+	url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(updateMask, ",")})
+	if err != nil {
+		return err
+	}
+}

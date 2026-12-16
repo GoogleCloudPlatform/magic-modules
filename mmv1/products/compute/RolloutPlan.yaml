@@ -34,6 +34,8 @@ async:
   type: 'OpAsync'
   operation:
     base_url: 'projects/{{project}}/global/operations/{{op_id}}'
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: 'rollout_plan_basic'
     primary_resource_id: 'default'

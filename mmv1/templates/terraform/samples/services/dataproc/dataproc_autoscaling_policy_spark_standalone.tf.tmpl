@@ -1,0 +1,24 @@
+resource "google_dataproc_autoscaling_policy" "{{$.PrimaryResourceId}}" {
+  policy_id    = "{{index $.ResourceIdVars "name"}}"
+  location     = "us-east1"
+  cluster_type = "STANDARD"
+
+  labels = {
+    env = "{{index $.Vars "label_env"}}"
+  }
+
+  worker_config {
+    max_instances = 3
+  }
+
+  basic_algorithm {
+    spark_standalone_config {
+      graceful_decommission_timeout  = "{{index $.Vars "graceful_decommission_timeout"}}"
+      scale_up_factor                = {{index $.Vars "scale_up_factor"}}
+      scale_down_factor              = {{index $.Vars "scale_down_factor"}}
+      scale_up_min_worker_fraction   = {{index $.Vars "scale_up_min_worker_fraction"}}
+      scale_down_min_worker_fraction = {{index $.Vars "scale_down_min_worker_fraction"}}
+      remove_only_idle_workers       = {{index $.Vars "remove_only_idle_workers"}}
+    }
+  }
+}

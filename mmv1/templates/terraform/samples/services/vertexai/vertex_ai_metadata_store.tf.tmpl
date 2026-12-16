@@ -1,5 +1,8 @@
 resource "google_vertex_ai_metadata_store" "store" {
-  name          = "{{index $.ResourceIdVars "name"}}"
-  description   = "Store to test the terraform module"
-  region        = "us-central1"
+  name        = "{{index $.ResourceIdVars "name"}}"
+  description = "Store to test the terraform module"
+  region      = "us-central1"
+  encryption_spec {
+    kms_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
+  }
 }

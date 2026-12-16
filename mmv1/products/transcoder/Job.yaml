@@ -20,6 +20,7 @@ references:
   api: https://cloud.google.com/transcoder/docs/reference/rest/v1/projects.locations.jobs
 base_url: projects/{{project}}/locations/{{location}}/jobs
 immutable: true
+generate_list_resource: true
 self_link: '{{name}}'
 create_url: projects/{{project}}/locations/{{location}}/jobs
 import_format:
@@ -47,7 +48,6 @@ samples:
           - end_time
         resource_id_vars:
           bucket_name: transcoder-job
-          job_template_id: example-job-template
           pub_sub_topic_name: transcoder-notifications
   - name: transcoder_job_encryptions
     primary_resource_id: default
@@ -60,7 +60,6 @@ samples:
           - end_time
         resource_id_vars:
           bucket_name: transcoder-job
-          job_template_id: example-job-template
           secret_manager_secret_id: transcoder-encryption-key
   - name: transcoder_job_overlays
     primary_resource_id: default
@@ -71,7 +70,6 @@ samples:
           - end_time
         resource_id_vars:
           bucket_name: transcoder-job
-          job_template_id: example-job-template
   - name: transcoder_job_manifests
     primary_resource_id: default
     steps:
@@ -82,7 +80,6 @@ samples:
           - end_time
         resource_id_vars:
           bucket_name: transcoder-job
-          job_template_id: example-job-template
 parameters:
   - name: location
     type: String

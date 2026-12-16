@@ -1,0 +1,22 @@
+resource "google_spanner_instance" "{{$.PrimaryResourceId}}" {
+  name             = "{{index $.ResourceIdVars "instance_name"}}"
+  config           = "regional-us-central1"
+  display_name     = "{{index $.Vars "display_name"}}"
+  processing_units = 100
+  edition          = "ENTERPRISE"
+  tags = {
+    (data.google_tags_tag_key.tag_key.namespaced_name) = data.google_tags_tag_value.tag_value.short_name
+  }
+}
+
+data "google_project" "project" {}
+
+data "google_tags_tag_key" "tag_key" {
+  parent     = data.google_project.project.id
+  short_name = "{{index $.ResourceIdVars "tag_key"}}"
+}
+
+data "google_tags_tag_value" "tag_value" {
+  parent     = data.google_tags_tag_key.tag_key.id
+  short_name = "{{index $.ResourceIdVars "tag_value"}}"
+}

@@ -8,6 +8,7 @@
          "discovery_name":"Instance",
          "parent":"//cloudresourcemanager.googleapis.com/projects/{{.Provider.project}}",
          "data":{
+            "dataApiAccess":"DEFAULT_DATA_API_ENABLED_FOR_GOOGLE_CLOUD_SERVICES",
             "instanceType":"PRIMARY",
             "labels": {
               "goog-terraform-provisioned": "true"

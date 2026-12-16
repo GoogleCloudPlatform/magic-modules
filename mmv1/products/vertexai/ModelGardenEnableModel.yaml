@@ -39,6 +39,7 @@ create_url: projects/{{project}}/{{publisher_model_name}}:enableModel
 id_format: projects/{{project}}/{{publisher_model_name}}
 timeouts:
   insert_minutes: 20
+  delete_minutes: 20
 exclude_import: true
 exclude_sweeper: true
 exclude_delete: true
