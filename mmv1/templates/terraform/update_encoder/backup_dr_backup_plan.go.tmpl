@@ -1,0 +1,6 @@
+if d.HasChange("compute_instance_backup_plan_properties") {
+	if _, ok := obj["computeInstanceBackupPlanProperties"]; !ok {
+		obj["computeInstanceBackupPlanProperties"] = map[string]interface{}{}
+	}
+}
+return obj, nil
