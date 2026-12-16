@@ -88,12 +88,11 @@ properties:
       format. For example, `//bigquery.googleapis.com/projects/{project-id}/datasets/{dataset-id}`.
 
       Before you create the binding, the resource must grant the data domain an
-      IAM role that includes at least the resource's `get` permission, such as
-      `roles/dataform.codeViewer` for a Dataform repository. The role doesn't
-      need the resource's `setIamPolicy` permission, which some supported
-      resource types don't have. For recommended roles by resource type, see
-      [Include resources in data domains](https://docs.cloud.google.com/dataplex/docs/data-domains-resources).
-      The data domain's IAM principal is
+      IAM role on it. For most resource types, you can grant a role with the
+      resource's `setIamPolicy` permission, which also lets the data domain
+      manage access to the resource, but a role with only the resource's `get`
+      permission, such as `roles/dataform.codeViewer` for a Dataform repository,
+      is enough to create the binding. The data domain's IAM principal is
       `principal://dataplex.googleapis.com/projects/{project-number}/name/locations/{location}/dataDomains/{data-domain-id}`,
       which `google_dataplex_data_domain` exports as
       `policy_member.0.iam_policy_name_principal`. IAM changes can take a few
