@@ -102,6 +102,8 @@ See the section above about how to customise and run a Custom Build.
 
 ### Triggering VCR tests to record new cassettes
 
+Replay requires the base cassettes and uses branch cassettes when available. If the branch has no cassettes, replay uses the base set alone. Failed lookups, downloads or recording uploads fail the build. Cassettes are uploaded only after a successful recording run.
+
 Sometimes VCR cassettes need to be re-recorded by manual intervention, for example if a VCR test is failing across all PRs due to a bad cassette that isn't being replaced. Our VCR tests on PRs only use the Beta provider, so the only place to record VCR cassettes in TeamCity is:
 
 * [`Google Beta > VCR  Recording`](https://hashicorp.teamcity.com/project/TerraformProviders_GoogleCloud_GOOGLE_BETA_VCRRECORDING#all-projects)
