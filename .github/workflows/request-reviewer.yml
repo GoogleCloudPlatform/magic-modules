@@ -1,0 +1,61 @@
+name: request-reviewer
+
+permissions: {}
+
+on:
+  workflow_call:
+    inputs:
+      number:
+        required: true
+        type: string
+      author:
+        required: true
+        type: string
+
+jobs:
+  request-review:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      PR_NUMBER: ${{ inputs.number }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Load Magician at the default-branch event SHA
+        if: &use-magician inputs.author != 'copybara-service' && inputs.author != 'modular-apprentice'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" |
+            tar -xz --strip-components=1 --wildcards '*/.ci/magician/*' '*/tools/issue-labeler/*'
+      - name: Set up Go
+        if: *use-magician
+        uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
+        with:
+          go-version: '1.26.10'
+          cache: false
+      - name: Build magician
+        if: *use-magician
+        run: |
+          cd .ci/magician
+          go build .
+
+      - name: Request reviewer
+        if: *use-magician
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .ci/magician/magician request-reviewer "${PR_NUMBER}"
+
+      - name: Request reviewer (copybara)
+        if: inputs.author == 'copybara-service'
+        env:
+          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+        run: gh pr edit "${PR_NUMBER}" --add-reviewer "melinath"
+
+      - name: Request reviewer (modular-apprentice)
+        if: inputs.author == 'modular-apprentice'
+        env:
+          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+        run: gh pr edit "${PR_NUMBER}" --add-reviewer "ScottSuarez,slevenick"

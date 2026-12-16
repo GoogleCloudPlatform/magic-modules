@@ -74,61 +74,22 @@ jobs:
   request-review:
     needs: resolve
     if: needs.resolve.outputs.author
-    runs-on: ubuntu-24.04
+    uses: ./.github/workflows/request-reviewer.yml
+    with:
+      number: ${{ needs.resolve.outputs.number }}
+      author: ${{ needs.resolve.outputs.author }}
     permissions:
       contents: read
       pull-requests: write
-    steps:
-      - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
-        with:
-          go-version: '1.26.10'
-          cache: false
-      - name: Request reviewers
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ needs.resolve.outputs.number }}
-          AUTHOR: ${{ needs.resolve.outputs.author }}
-        run: |
-          case "$AUTHOR" in
-            copybara-service) reviewers=melinath ;;
-            modular-apprentice) reviewers=ScottSuarez,slevenick ;;
-            *)
-              gh api "repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" |
-                tar -xz --strip-components=1 --wildcards '*/.ci/magician/*' '*/tools/issue-labeler/*'
-              (cd .ci/magician && go build .)
-              GITHUB_TOKEN="$GH_TOKEN" .ci/magician/magician request-reviewer "$PR_NUMBER"
-              exit 0 ;;
-          esac
-          gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --add-reviewer "$reviewers"
 
   override:
     needs: resolve
     if: needs.resolve.outputs.label
     concurrency: override-${{ needs.resolve.outputs.number }}-${{ needs.resolve.outputs.label }}
-    runs-on: ubuntu-24.04
+    uses: ./.github/workflows/override-labels.yml
+    with:
+      number: ${{ needs.resolve.outputs.number }}
+      label: ${{ needs.resolve.outputs.label }}
     permissions:
       pull-requests: read
       statuses: write
-    steps:
-      - name: Report override status
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
-          LABEL: ${{ needs.resolve.outputs.label }}
-          NUMBER: ${{ needs.resolve.outputs.number }}
-        shell: bash
-        run: |
-          case "$LABEL" in
-            override-breaking-change) context=terraform-provider-breaking-change-test ;;
-            override-missing-service-labels) context=terraform-provider-missing-service-labels ;;
-            *) exit 1 ;;
-          esac
-          state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" |
-            jq -r --arg sha "$SHA" --arg label "$LABEL" '
-              select(.state == "open" and .head.sha == $sha) |
-              if any(.labels[]; .name == $label) then "success" else "failure" end')
-          if [[ -z "$state" ]]; then echo "Skipping closed or superseded PR"; exit 0; fi
-          if [[ "$state" == success ]]; then action=applied; else action=removed; fi
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$state" \
-            -f context="$context" -f description="$LABEL $action"
