@@ -109,7 +109,7 @@ properties:
       Metadata that goes beyond any these limits will be rejected.
   - name: metadata
     type: KeyValuePairs
-    exact_version: beta
+    min_version: beta
     description: |
       Metadata for the endpoint. This data can be consumed
       by service clients. The entire metadata dictionary may contain
