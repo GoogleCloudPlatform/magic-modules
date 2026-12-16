@@ -633,7 +633,7 @@ The `custom_checks` block supports:
     
 * `frequency` -
   (Optional)
-  Optional. The frequency at which the custom check will be run, with a minimum and default of 5 minutes.
+  The frequency at which the custom check will be run, specified as a duration in seconds (for example, `"300s"`). Although optional in the Terraform schema, the Cloud Deploy API enforces a minimum of 5 minutes (`"300s"`) and rejects requests that omit or unset it.
     
 * `task` -
   (Required)
