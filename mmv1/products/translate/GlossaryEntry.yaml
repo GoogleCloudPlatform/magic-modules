@@ -28,12 +28,9 @@ import_format:
 samples:
   - name: translate_glossary_entry_basic
     primary_resource_id: default
-    vars:
-      glossary: my-glossary
-      suffix: ''
-    test_vars_overrides:
-      glossary: 'translate.BootstrapTranslateGlossary(t, "pair")'
-      suffix: '" " + randomSuffix'
+    resource_id_vars:
+      glossary_id: my-glossary
+      bucket_name: my-glossary-bucket
     steps:
       - name: translate_glossary_entry_basic
       - name: translate_glossary_entry_basic_update
@@ -41,12 +38,9 @@ samples:
         config_path: 'templates/terraform/samples/services/translate/translate_glossary_entry_basic.tf.tmpl'
   - name: translate_glossary_entry_terms_set
     primary_resource_id: default
-    vars:
-      glossary: my-terms-set-glossary
-      suffix: ''
-    test_vars_overrides:
-      glossary: 'translate.BootstrapTranslateGlossary(t, "set")'
-      suffix: '" " + randomSuffix'
+    resource_id_vars:
+      glossary_id: my-glossary-set
+      bucket_name: my-glossary-set-bucket
     steps:
       - name: translate_glossary_entry_terms_set
       - name: translate_glossary_entry_terms_set_update

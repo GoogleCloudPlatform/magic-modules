@@ -1,12 +1,40 @@
-resource "google_translate_glossary_entry" "{{$.PrimaryResourceId}}" {
+resource "google_storage_bucket" "default" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+  force_destroy               = true
+}
+
+resource "google_storage_bucket_object" "default" {
+  name    = "glossary.csv"
+  bucket  = google_storage_bucket.default.name
+  content = "en,es,fr\nhello,hola,bonjour\n"
+}
+
+resource "google_translate_glossary" "default" {
+  glossary_id = "{{index $.ResourceIdVars "glossary_id"}}"
   location    = "us-central1"
-  glossary    = "{{index $.Vars "glossary"}}"
+
+  language_codes_set {
+    language_codes = ["en", "es", "fr"]
+  }
+
+  input_config {
+    gcs_source {
+      input_uri = "gs://${google_storage_bucket.default.name}/${google_storage_bucket_object.default.name}"
+    }
+  }
+}
+
+resource "google_translate_glossary_entry" "{{$.PrimaryResourceId}}" {
+  location    = google_translate_glossary.default.location
+  glossary    = google_translate_glossary.default.glossary_id
   description = "An equivalent term set glossary entry"
 
   terms_set {
     terms {
       language_code = "en"
-      text          = "good morning{{index $.Vars "suffix"}}"
+      text          = "good morning"
     }
     terms {
       language_code = "es"
