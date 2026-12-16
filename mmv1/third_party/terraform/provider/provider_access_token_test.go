@@ -240,6 +240,7 @@ func testAccSdkProvider_access_token_authInUse(t *testing.T) {
 					// unset all relevant ENVs, so value passed in via
 					// context is the only usable input
 					t.Setenv("GOOGLE_OAUTH_ACCESS_TOKEN", "")
+					t.Setenv("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT", "")
 					for _, env := range envvar.CredsEnvVars {
 						t.Setenv(env, "")
 					}

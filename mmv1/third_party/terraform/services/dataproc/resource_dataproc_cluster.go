@@ -1,6 +1,7 @@
 package dataproc
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
@@ -209,6 +211,7 @@ func ResourceDataprocCluster() *schema.Resource {
 			tpgresource.DefaultProviderProject,
 			// User labels are not supported in Dataproc Virtual Cluster
 			tpgresource.SetLabelsDiffWithoutAttributionLabel,
+			secondaryWorkerFlexibleConfigForceNew,
 		),
 
 		SchemaVersion: 1,
@@ -471,6 +474,42 @@ func ResourceDataprocCluster() *schema.Resource {
 																			Elem: &schema.Resource{
 																				Schema: map[string]*schema.Schema{
 
+																					"accelerators": {
+																						Type:        schema.TypeList,
+																						ForceNew:    true,
+																						Optional:    true,
+																						Description: `A list of hardware accelerators to attach to each node.`,
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"accelerator_count": {
+																									Type:        schema.TypeInt,
+																									Required:    true,
+																									ForceNew:    true,
+																									Description: `The number of accelerator cards exposed to an instance.`,
+																								},
+																								"accelerator_type": {
+																									Type:        schema.TypeString,
+																									Required:    true,
+																									ForceNew:    true,
+																									Description: `The accelerator type resource name (see GPUs on Compute Engine).`,
+																								},
+																								"gpu_partition_size": {
+																									Type:        schema.TypeString,
+																									Optional:    true,
+																									ForceNew:    true,
+																									Description: `Size of partitions to create on the GPU. Valid values are described in the NVIDIA MIG user guide.`,
+																								},
+																							},
+																						},
+																					},
+
+																					"boot_disk_kms_key": {
+																						Type:        schema.TypeString,
+																						ForceNew:    true,
+																						Optional:    true,
+																						Description: `The Customer Managed Encryption Key (CMEK) used to encrypt the boot disk attached to each node in the node pool. Specify the key using the following format: projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}.`,
+																					},
+
 																					"machine_type": {
 																						Type:        schema.TypeString,
 																						ForceNew:    true,
@@ -499,6 +538,13 @@ func ResourceDataprocCluster() *schema.Resource {
 																						Description: `Minimum CPU platform to be used by this instance. The instance may be scheduled on the specified or a newer CPU platform. Specify the friendly names of CPU platforms, such as "Intel Haswell" or "Intel Sandy Bridge".`,
 																					},
 
+																					"service_account": {
+																						Type:        schema.TypeString,
+																						ForceNew:    true,
+																						Optional:    true,
+																						Description: `Specifies the service account to be used by the node pools. Specify the email address of the service account or its full resource name. Format: projects/{project}/serviceAccounts/{service_account_email} or {service_account_email}.`,
+																					},
+
 																					"spot": {
 																						Type:        schema.TypeBool,
 																						ForceNew:    true,
@@ -513,7 +559,7 @@ func ResourceDataprocCluster() *schema.Resource {
 																			Type:        schema.TypeSet,
 																			Elem:        &schema.Schema{Type: schema.TypeString},
 																			ForceNew:    true,
-																			Required:    true,
+																			Optional:    true,
 																			Description: `The list of Compute Engine zones where node pool nodes associated with a Dataproc on GKE virtual cluster will be located.`,
 																		},
 
@@ -2567,23 +2613,21 @@ by Dataproc`,
 									"core_count": {
 										Type:         schema.TypeInt,
 										Required:     true,
-										ForceNew:     true,
 										ValidateFunc: validation.IntInSlice([]int{2, 4, 8, 16, 32}),
-										Description:  `The number of vCPUs per instance. Must be a power of 2: 2, 4, 8, 16, or 32. Changing this forces a new resource to be created.`,
+										Description:  `The number of vCPUs per instance. Must be a power of 2: 2, 4, 8, 16, or 32. Changing this on an existing secondary worker group forces a new resource to be created.`,
 									},
 									"hardware_class": {
 										Type:         schema.TypeString,
 										Optional:     true,
-										ForceNew:     true,
 										Default:      "STANDARD",
 										ValidateFunc: validation.StringInSlice([]string{"STANDARD", "PERFORMANCE"}, false),
-										Description:  `The hardware class of instances. Allowed values are "STANDARD" and "PERFORMANCE". Defaults to "STANDARD". Changing this forces a new resource to be created.`,
+										Description:  `The hardware class of instances. Allowed values are "STANDARD" and "PERFORMANCE". Defaults to "STANDARD". Changing this on an existing secondary worker group forces a new resource to be created.`,
 									},
 									"boot_disk_size_gb": {
 										Type:        schema.TypeInt,
 										Optional:    true,
-										ForceNew:    true,
-										Description: `The boot disk size in GB. Changing this forces a new resource to be created.`,
+										Computed:    true,
+										Description: `The boot disk size in GB. Changing this on an existing secondary worker group forces a new resource to be created.`,
 									},
 								},
 							},
@@ -2597,6 +2641,56 @@ by Dataproc`,
 		},
 		UseJSONNumber: true,
 	}
+}
+
+// secondaryWorkerFlexibleConfigForceNew forces replacement for known
+// secondary_worker_flexible_config shape changes that Dataproc can't make in
+// place: a changed shape on an existing group, or a group added after creation
+// with a shape that differs from worker_flexible_config. Shape values that are
+// unknown until apply also force replacement.
+func secondaryWorkerFlexibleConfigForceNew(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	const sec = "cluster_config.0.secondary_worker_flexible_config"
+	oldSec, newSec := d.GetChange(sec)
+	if d.Id() == "" || len(newSec.([]interface{})) == 0 {
+		return nil
+	}
+	// The block is Optional+Computed: when it is not in config, nothing changes.
+	if raw := d.GetRawConfig(); !raw.IsNull() && raw.IsKnown() {
+		block, err := cty.GetAttrPath("cluster_config").IndexInt(0).GetAttr("secondary_worker_flexible_config").Apply(raw)
+		if err != nil || block.IsNull() || (block.IsKnown() && block.LengthInt() == 0) {
+			return nil
+		}
+	}
+	added := len(oldSec.([]interface{})) == 0
+	for _, field := range []string{"core_count", "hardware_class", "boot_disk_size_gb"} {
+		key := sec + ".0." + field
+		current, want := d.GetChange(key)
+		if added {
+			// If the value is unknown until apply, replace now: a planned update can't
+			// become a replacement during apply. (An unknown worker_flexible_config
+			// value already forces replacement through its own ForceNew.)
+			if !d.NewValueKnown(key) {
+				return d.ForceNew(sec)
+			}
+			current = d.Get("cluster_config.0.worker_flexible_config.0." + field)
+		} else if !d.NewValueKnown(key) {
+			// An unknown value reads as empty, so it only counts as a change when the
+			// old value is set. Otherwise it is left to the API.
+			if current != 0 && current != "" {
+				if err := d.ForceNew(key); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		if current == want || current == 0 || current == "" || want == 0 || want == "" {
+			continue
+		}
+		if err := d.ForceNew(key); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // We need to pull metrics' schema out so we can use it to make a set hash func
@@ -2860,7 +2954,9 @@ func expandGkeNodePoolConfig(cfg map[string]interface{}) *dataproc.GkeNodePoolCo
 	conf := &dataproc.GkeNodePoolConfig{}
 
 	if nodecfg, ok := cfg["config"]; ok {
-		conf.Config = expandGkeNodeConfig(nodecfg.([]interface{})[0].(map[string]interface{}))
+		if raw := nodecfg.([]interface{}); len(raw) > 0 && raw[0] != nil {
+			conf.Config = expandGkeNodeConfig(raw[0].(map[string]interface{}))
+		}
 	}
 
 	if v, ok := cfg["locations"]; ok {
@@ -2868,13 +2964,23 @@ func expandGkeNodePoolConfig(cfg map[string]interface{}) *dataproc.GkeNodePoolCo
 	}
 
 	if autoscalingcfg, ok := cfg["autoscaling"]; ok {
-		conf.Autoscaling = expandGkeNodePoolAutoscalingConfig(autoscalingcfg.([]interface{})[0].(map[string]interface{}))
+		if raw := autoscalingcfg.([]interface{}); len(raw) > 0 && raw[0] != nil {
+			conf.Autoscaling = expandGkeNodePoolAutoscalingConfig(raw[0].(map[string]interface{}))
+		}
 	}
 	return conf
 }
 
 func expandGkeNodeConfig(cfg map[string]interface{}) *dataproc.GkeNodeConfig {
 	conf := &dataproc.GkeNodeConfig{}
+
+	if v, ok := cfg["accelerators"]; ok {
+		conf.Accelerators = expandGkeNodePoolAccelerators(v.([]interface{}))
+	}
+
+	if v, ok := cfg["boot_disk_kms_key"]; ok {
+		conf.BootDiskKmsKey = v.(string)
+	}
 
 	if v, ok := cfg["local_ssd_count"]; ok {
 		conf.LocalSsdCount = int64(v.(int))
@@ -2892,10 +2998,34 @@ func expandGkeNodeConfig(cfg map[string]interface{}) *dataproc.GkeNodeConfig {
 		conf.MinCpuPlatform = v.(string)
 	}
 
+	if v, ok := cfg["service_account"]; ok {
+		conf.ServiceAccount = v.(string)
+	}
+
 	if v, ok := cfg["spot"]; ok {
 		conf.Spot = v.(bool)
 	}
 	return conf
+}
+
+func expandGkeNodePoolAccelerators(configured []interface{}) []*dataproc.GkeNodePoolAcceleratorConfig {
+	if len(configured) == 0 {
+		return nil
+	}
+	accelerators := make([]*dataproc.GkeNodePoolAcceleratorConfig, 0, len(configured))
+	for _, raw := range configured {
+		data, ok := raw.(map[string]interface{})
+		if !ok || data == nil {
+			continue
+		}
+		accelerator := dataproc.GkeNodePoolAcceleratorConfig{
+			AcceleratorType:  data["accelerator_type"].(string),
+			AcceleratorCount: int64(data["accelerator_count"].(int)),
+			GpuPartitionSize: data["gpu_partition_size"].(string),
+		}
+		accelerators = append(accelerators, &accelerator)
+	}
+	return accelerators
 }
 
 func expandGkeNodePoolAutoscalingConfig(cfg map[string]interface{}) *dataproc.GkeNodePoolAutoscalingConfig {
@@ -3668,14 +3798,39 @@ func resourceDataprocClusterUpdate(d *schema.ResourceData, meta interface{}) err
 		updMask = append(updMask, "config.worker_flexible_config.num_instances")
 	}
 
-	if d.HasChange("cluster_config.0.secondary_worker_flexible_config.0.num_instances") {
-		desiredNumWorks := d.Get("cluster_config.0.secondary_worker_flexible_config.0.num_instances").(int)
-		cluster.Config.SecondaryWorkerFlexibleConfig = &dataproc.FlexibleInstanceGroupConfig{
-			NumInstances:    int64(desiredNumWorks),
+	if d.HasChange("cluster_config.0.secondary_worker_flexible_config") {
+		const secPrefix = "cluster_config.0.secondary_worker_flexible_config.0."
+		sec := &dataproc.FlexibleInstanceGroupConfig{
+			NumInstances:    int64(d.Get(secPrefix + "num_instances").(int)),
 			ForceSendFields: []string{"NumInstances"},
 		}
-
 		updMask = append(updMask, "config.secondary_worker_flexible_config.num_instances")
+
+		// Dataproc only updates num_instances in place, and a secondary group added
+		// after creation gets the worker_flexible_config shape. Send any shape field
+		// that differs from that so the API rejects the update rather than ignoring it.
+		oldSec, _ := d.GetChange("cluster_config.0.secondary_worker_flexible_config")
+		current := func(field string) interface{} {
+			if len(oldSec.([]interface{})) == 0 {
+				return d.Get("cluster_config.0.worker_flexible_config.0." + field)
+			}
+			old, _ := d.GetChange(secPrefix + field)
+			return old
+		}
+		if v := d.Get(secPrefix + "core_count").(int); v != current("core_count").(int) {
+			sec.CoreCount = int64(v)
+			updMask = append(updMask, "config.secondary_worker_flexible_config.core_count")
+		}
+		if v := d.Get(secPrefix + "hardware_class").(string); v != current("hardware_class").(string) {
+			sec.HardwareClass = v
+			updMask = append(updMask, "config.secondary_worker_flexible_config.hardware_class")
+		}
+		// boot_disk_size_gb is Optional+Computed: 0 means unset.
+		if v := d.Get(secPrefix + "boot_disk_size_gb").(int); v != 0 && v != current("boot_disk_size_gb").(int) {
+			sec.BootDiskSizeGb = int64(v)
+			updMask = append(updMask, "config.secondary_worker_flexible_config.boot_disk_size_gb")
+		}
+		cluster.Config.SecondaryWorkerFlexibleConfig = sec
 	}
 
 	if d.HasChange("cluster_config.0.autoscaling_config") {
@@ -3740,6 +3895,8 @@ func resourceDataprocClusterUpdate(d *schema.ResourceData, meta interface{}) err
 		patch.UpdateMask(strings.Join(updMask, ","))
 		op, err := patch.Do()
 		if err != nil {
+			// Nothing was changed, so keep the prior state instead of the planned values.
+			d.Partial(true)
 			return err
 		}
 
@@ -3994,14 +4151,29 @@ func flattenClusterConfig(d *schema.ResourceData, cfg *dataproc.ClusterConfig) (
 	}
 
 	if cfg.SecondaryWorkerFlexibleConfig != nil {
+		bootDiskSizeGb := cfg.SecondaryWorkerFlexibleConfig.BootDiskSizeGb
+		// For a secondary group added after creation, the API reports the boot disk
+		// size only in secondaryWorkerConfig.diskConfig.
+		if bootDiskSizeGb == 0 && cfg.SecondaryWorkerConfig != nil && cfg.SecondaryWorkerConfig.DiskConfig != nil {
+			bootDiskSizeGb = cfg.SecondaryWorkerConfig.DiskConfig.BootDiskSizeGb
+		}
 		data["secondary_worker_flexible_config"] = []map[string]interface{}{
 			{
 				"num_instances":     cfg.SecondaryWorkerFlexibleConfig.NumInstances,
 				"core_count":        cfg.SecondaryWorkerFlexibleConfig.CoreCount,
 				"hardware_class":    cfg.SecondaryWorkerFlexibleConfig.HardwareClass,
-				"boot_disk_size_gb": cfg.SecondaryWorkerFlexibleConfig.BootDiskSizeGb,
+				"boot_disk_size_gb": bootDiskSizeGb,
 			},
 		}
+	} else if old, ok := d.Get("cluster_config.0.secondary_worker_flexible_config").([]interface{}); ok && len(old) > 0 && old[0] != nil {
+		// A secondary group added after creation is omitted from the API response
+		// once it is scaled to 0. Keep the block in state with 0 instances.
+		sec := map[string]interface{}{}
+		for k, v := range old[0].(map[string]interface{}) {
+			sec[k] = v
+		}
+		sec["num_instances"] = 0
+		data["secondary_worker_flexible_config"] = []interface{}{sec}
 	}
 
 	if len(cfg.InitializationActions) > 0 {

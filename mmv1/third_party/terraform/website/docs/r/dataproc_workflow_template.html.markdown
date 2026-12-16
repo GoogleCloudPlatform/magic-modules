@@ -226,6 +226,10 @@ When this this key is provided, the following workflow template job arguments, i
 
 <a name="nested_jobs"></a>The `jobs` block supports:
 
+* `flink_job` -
+  (Optional)
+  Job is a Flink job. Structure is [documented below](#nested_flink_job).
+
 * `hadoop_job` -
   (Optional)
   Job is a Hadoop job.
@@ -273,6 +277,10 @@ When this this key is provided, the following workflow template job arguments, i
 * `step_id` -
   (Required)
   Required. The step id. The id must be unique among all jobs within the template. The step id is used as prefix for job id, as job `goog-dataproc-workflow-step-id` label, and in field from other steps. The id must contain only letters (a-z, A-Z), numbers (0-9), underscores (_), and hyphens (-). Cannot begin or end with underscore or hyphen. Must consist of between 3 and 50 characters.
+
+* `trino_job` -
+  (Optional)
+  Job is a Trino job. Structure is [documented below](#nested_trino_job).
 
 
 <a name="nested_placement"></a>The `placement` block supports:
@@ -383,6 +391,42 @@ When this this key is provided, the following workflow template job arguments, i
   Used to perform a consistent read-modify-write. This field should be left blank for a `CreateWorkflowTemplate` request. It is required for an `UpdateWorkflowTemplate` request, and must match the current server version. A typical update template flow would fetch the current template with a `GetWorkflowTemplate` request, which will return the current template with the `version` field filled in with the current server version. The user updates other fields in the template, then returns it as part of the `UpdateWorkflowTemplate` request.
 
 
+
+<a name="nested_flink_job"></a>The `flink_job` block supports:
+
+* `args` -
+  (Optional)
+  The arguments to pass to the driver. Do not include arguments, such as `--conf`, that can be set as job properties, since a collision may occur that causes an incorrect job submission.
+
+* `jar_file_uris` -
+  (Optional)
+  HCFS URIs of jar files to add to the CLASSPATHs of the Flink driver and tasks.
+
+* `logging_config` -
+  (Optional)
+  The runtime log config for job execution. Structure is [documented below](#nested_flink_job_logging_config).
+
+* `main_class` -
+  (Optional)
+  The name of the driver's main class. The jar file that contains the class must be in the default CLASSPATH or specified in `jar_file_uris`. One of `main_class` or `main_jar_file_uri` must be specified, and they are mutually exclusive.
+
+* `main_jar_file_uri` -
+  (Optional)
+  The HCFS URI of the jar file that contains the main class. One of `main_class` or `main_jar_file_uri` must be specified, and they are mutually exclusive.
+
+* `properties` -
+  (Optional)
+  A mapping of property names to values, used to configure Flink. Properties that conflict with values set by the Dataproc API might be overwritten. Can include properties set in `/etc/flink/conf/flink-defaults.conf` and classes in user code.
+
+* `savepoint_uri` -
+  (Optional)
+  HCFS URI of the savepoint, which contains the last saved progress for starting the current job.
+
+<a name="nested_flink_job_logging_config"></a>The `logging_config` block supports:
+
+* `driver_log_levels` -
+  (Optional)
+  The per-package log levels for the driver. This may include "root" package name to configure rootLogger. Examples: 'com.google = FATAL', 'root = INFO', 'org.apache = DEBUG'.
 
 The `hadoop_job` block supports:
 
@@ -699,6 +743,48 @@ The `query_list` block supports:
 * `queries` -
   (Required)
   Required. The queries to execute. You do not need to end a query expression with a semicolon. Multiple queries can be specified in one string by separating each with a semicolon. Here is an example of a Dataproc API snippet that uses a QueryList to specify a HiveJob: "hiveJob": { "queryList": { "queries": } }
+
+<a name="nested_trino_job"></a>The `trino_job` block supports:
+
+* `client_tags` -
+  (Optional)
+  Trino client tags to attach to this query.
+
+* `continue_on_failure` -
+  (Optional)
+  Whether to continue executing queries if a query fails. The default value is `false`. Setting to `true` can be useful when executing independent parallel queries.
+
+* `logging_config` -
+  (Optional)
+  The runtime log config for job execution. Structure is [documented below](#nested_trino_job_logging_config).
+
+* `output_format` -
+  (Optional)
+  The format in which query output will be displayed. See the Trino documentation for supported output formats.
+
+* `properties` -
+  (Optional)
+  A mapping of property names to values, used to set Trino session properties. Equivalent to using the `--session` flag in the Trino CLI.
+
+* `query_file_uri` -
+  (Optional)
+  The HCFS URI of the script that contains SQL queries.
+
+* `query_list` -
+  (Optional)
+  A list of queries. Structure is [documented below](#nested_trino_job_query_list).
+
+<a name="nested_trino_job_logging_config"></a>The `logging_config` block supports:
+
+* `driver_log_levels` -
+  (Optional)
+  The per-package log levels for the driver. This may include "root" package name to configure rootLogger. Examples: 'com.google = FATAL', 'root = INFO', 'org.apache = DEBUG'.
+
+<a name="nested_trino_job_query_list"></a>The `query_list` block supports:
+
+* `queries` -
+  (Required)
+  The queries to execute. You do not need to end a query expression with a semicolon. Multiple queries can be specified in one string by separating each with a semicolon.
 
 The `parameters` block supports:
 

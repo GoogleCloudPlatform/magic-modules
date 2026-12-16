@@ -1,0 +1,67 @@
+resource "google_design_center_catalog_template" "example" {
+  project             = "{{index $.Vars "project"}}"
+  location            = "us-central1"
+  space               = "{{index $.Vars "space"}}"
+  catalog             = "{{index $.Vars "catalog"}}"
+  catalog_template_id = "{{index $.ResourceIdVars "catalog_template_id"}}"
+  template_category   = "APPLICATION_TEMPLATE"
+  display_name        = "Example Application Catalog Template"
+}
+
+resource "google_design_center_catalog_template_revision" "rev1" {
+  project                              = "{{index $.Vars "project"}}"
+  location                             = "us-central1"
+  space                                = "{{index $.Vars "space"}}"
+  catalog                              = "{{index $.Vars "catalog"}}"
+  catalog_template                     = google_design_center_catalog_template.example.catalog_template_id
+  revision_id                          = "{{index $.ResourceIdVars "revision_1_id"}}"
+  application_template_revision_source = "{{index $.Vars "app_template_revision_1"}}"
+}
+
+resource "google_design_center_catalog_template_revision" "rev2" {
+  project                              = "{{index $.Vars "project"}}"
+  location                             = "us-central1"
+  space                                = "{{index $.Vars "space"}}"
+  catalog                              = "{{index $.Vars "catalog"}}"
+  catalog_template                     = google_design_center_catalog_template.example.catalog_template_id
+  revision_id                          = "{{index $.ResourceIdVars "revision_2_id"}}"
+  application_template_revision_source = "{{index $.Vars "app_template_revision_2"}}"
+
+  depends_on = [
+    google_design_center_catalog_template_revision.rev1,
+  ]
+}
+
+resource "google_design_center_share" "example" {
+  project           = "{{index $.Vars "project"}}"
+  location          = "us-central1"
+  space             = "{{index $.Vars "space"}}"
+  catalog           = "{{index $.Vars "catalog"}}"
+  share_id          = "{{index $.ResourceIdVars "share_id"}}"
+  destination_space = "projects/{{index $.Vars "project"}}/locations/us-central1/spaces/{{index $.Vars "space"}}"
+
+  depends_on = [
+    google_design_center_catalog_template_revision.rev1,
+    google_design_center_catalog_template_revision.rev2,
+  ]
+}
+
+resource "google_design_center_application" "example" {
+  project           = "{{index $.Vars "project"}}"
+  location          = "us-central1"
+  space             = "{{index $.Vars "space"}}"
+  application_id    = "{{index $.ResourceIdVars "application_id"}}"
+  deployment_region = "us-central1"
+
+  source {
+    shared_template_revision_uri = "projects/{{index $.Vars "project"}}/locations/us-central1/spaces/{{index $.Vars "space"}}/sharedTemplates/${google_design_center_catalog_template.example.uuid}/revisions/${google_design_center_catalog_template_revision.rev1.uuid}"
+  }
+
+  scope {
+    type = "REGIONAL"
+  }
+
+  depends_on = [
+    google_design_center_share.example,
+  ]
+}

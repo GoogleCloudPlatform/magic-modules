@@ -1,0 +1,74 @@
+// The Vertex AI FeatureGroup UpdateFeatureGroup API overwrites bigQuery subfields
+// from the pre-update resource state when multiple bigQuery.* paths are supplied in
+// a single updateMask, so each changed bigQuery subfield must be patched sequentially.
+if d.HasChange("big_query") {
+	newUpdateMask := []string{}
+	for _, mask := range updateMask {
+		if mask == "bigQuery.entityIdColumns" {
+			continue
+		}
+		newUpdateMask = append(newUpdateMask, mask)
+	}
+
+	bqMasks := []string{}
+	if d.HasChange("big_query.0.entity_id_columns") {
+		bqMasks = append(bqMasks, "bigQuery.entityIdColumns")
+	}
+	if d.HasChange("big_query.0.dense") {
+		bqMasks = append(bqMasks, "bigQuery.dense")
+	}
+	if d.HasChange("big_query.0.static_data_source") {
+		bqMasks = append(bqMasks, "bigQuery.staticDataSource")
+	}
+	if d.HasChange("big_query.0.time_series.0.timestamp_column") {
+		bqMasks = append(bqMasks, "bigQuery.timeSeries.timestampColumn")
+	}
+
+	if len(bqMasks) > 1 {
+		if bp, err := tpgresource.GetBillingProject(d, config); err == nil {
+			billingProject = bp
+		}
+		// Scope intermediate bigQuery PATCH requests to bigQuery only so other
+		// top-level fields (such as serviceAgentType) do not trigger side effects
+		// before the final PATCH.
+		stepObj := make(map[string]interface{})
+		if bq, ok := obj["bigQuery"]; ok {
+			stepObj["bigQuery"] = bq
+		}
+		for _, bqMask := range bqMasks[:len(bqMasks)-1] {
+			stepUrl, err := transport_tpg.AddQueryParams(url, map[string]string{"updateMask": bqMask})
+			if err != nil {
+				return err
+			}
+			res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+				Config:    config,
+				Method:    "PATCH",
+				Project:   billingProject,
+				RawURL:    stepUrl,
+				UserAgent: userAgent,
+				Body:      stepObj,
+				Timeout:   d.Timeout(schema.TimeoutUpdate),
+				Headers:   headers,
+			})
+			if err != nil {
+				return fmt.Errorf("Error updating FeatureGroup %q (%s): %s", d.Id(), bqMask, err)
+			}
+			endpointLocation := tpgresource.LocationFromId(d.Id())
+			err = VertexAIOperationWaitTime(
+				config, res, project, endpointLocation, "Updating FeatureGroup", userAgent,
+				d.Timeout(schema.TimeoutUpdate))
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if len(bqMasks) > 0 {
+		newUpdateMask = append(newUpdateMask, bqMasks[len(bqMasks)-1])
+	}
+
+	updateMask = newUpdateMask
+	url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(updateMask, ",")})
+	if err != nil {
+		return err
+	}
+}

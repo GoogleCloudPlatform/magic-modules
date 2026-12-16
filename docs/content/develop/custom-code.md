@@ -184,32 +184,30 @@ CRUD operations can be modified with pre/post hooks. This code will be injected 
 - Use `pre_delete` to detach a disk before deleting it.
 - Use `post_import` to parse attributes from the import ID and call `d.Set("field")` so that the resource can be read from the API.
 
+> **Note:** Before writing a `pre_update` hook solely to replace a top-level `updateMask` entry with leaf paths, check whether [`update_mask_fields`]({{< ref "/reference/field#update_mask_fields" >}}) on the top-level field solves the problem declaratively.
+
 ### Custom error handling
 
 ```yaml
 custom_code:
+  post_create_request_failure: templates/terraform/post_create_request_failure/PRODUCT_RESOURCE.go.tmpl
   post_create_failure: templates/terraform/post_create_failure/PRODUCT_RESOURCE.go.tmpl
+  post_update_request_failure: templates/terraform/post_update_request_failure/PRODUCT_RESOURCE.go.tmpl
   post_update_failure: templates/terraform/post_update_failure/PRODUCT_RESOURCE.go.tmpl
+  post_delete_request_failure: templates/terraform/post_delete_request_failure/PRODUCT_RESOURCE.go.tmpl
   post_delete_failure: templates/terraform/post_delete_failure/PRODUCT_RESOURCE.go.tmpl
 ```
 
-Use `custom_code.post_create_failure`, `custom_code.post_update_failure`, or `custom_code.post_delete_failure` to inject code that runs if a Create, Update, or Delete request to the API returns an error.
+Use these hooks to inject code that runs when a Create, Update, or Delete call fails:
+
+- `post_*_request_failure` runs if the API request returns an error, for both synchronous and async resources. The error is usually a `*googleapi.Error`.
+- `post_*_failure` runs if waiting for the operation of an async resource fails, for example because the operation finished with an error or timed out. It only runs for actions that use async operations, and can't be used on resources without async.
 
 The failure hook code will be wrapped in functions like:
 
 ```go
-func resourceProductResourcePostCreateFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_create_failure hook: %v", err)
-    // Your code will be injected here.
-}
-
-func resourceProductResourcePostUpdateFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_update_failure hook: %v", err)
-    // Your code will be injected here.
-}
-
-func resourceProductResourcePostDeleteFailure(d *schema.ResourceData, meta interface{}, err error) error {
-    log.Printf("[DEBUG] Error before post_delete_failure hook: %v", err)
+func resourceProductResourcePostCreateRequestFailure(d *schema.ResourceData, meta interface{}, err error) error {
+    log.Printf("[DEBUG] Error before post_create_request_failure hook: %v", err)
     // Your code will be injected here.
 }
 ```
@@ -218,7 +216,9 @@ The parameters the functions receive are:
 
 - `d`: Terraform resource data. Use `d.Get("field_name")` to get a field's current value.
 - `meta`: Can be cast to a Config object (which can make API calls) using `meta.(*transport_tpg.Config)`
-- `err`: The error returned by the API call or operation. The hook should return an error (either `err` or a modified error).
+- `err`: The error returned by the API request or operation.
+
+The hook should return an error (either `err` or a new error that wraps it with `%w`) or return `nil` to ignore the error and continue as though the call succeeded.
 
 ### Custom retry handling
 
@@ -231,6 +231,12 @@ error_abort_predicates:
 ```
 
 Use `error_retry_predicates` or `error_abort_predicates` functions to retry or abort when encountering certain error responses. By default, errors are retried using [this list](https://github.com/GoogleCloudPlatform/magic-modules/blob/main/mmv1/third_party/terraform/transport/error_retry_predicates.go#L23) of retry predicates. `error_retry_predicates` can be used to make more errors retryable, while `error_abort_predicates` can be used to prevent errors from being retried.
+
+Only add a custom retry predicate when it has a **narrow scope** and a **strong justification** (a known transient or eventual-consistency failure mode; link an upstream tracking bug when working around a service-side bug):
+
+- **Match narrowly:** Check both the HTTP/gRPC status code and a specific error reason or message rather than retrying an entire status code.
+- **Do not broadly retry `13 / INTERNAL` (or HTTP `500`):** Unlabeled `INTERNAL` errors have too many underlying causes and provide no signal from the service that the request is retryable.
+- **Avoid broad `404` retries:** Retrying generic `404` responses masks genuine missing-resource errors and slows down failure feedback. Only retry a `404` when tightly scoped to a specific eventual-consistency error message.
 
 Both functions use the following signature:
 

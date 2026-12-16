@@ -1,0 +1,30 @@
+resource "google_bigquery_dataset" "managed_table" {
+  dataset_id    = "{{index $.ResourceIdVars "dataset_id"}}"
+  friendly_name = "foo"
+  description   = "bar"
+  location      = "US"
+}
+
+resource "google_bigquery_table" "managed_table" {
+  deletion_protection = false
+  dataset_id          = google_bigquery_dataset.managed_table.dataset_id
+  table_id            = "my_table"
+  schema              = "[{\"name\":\"name\",\"type\":\"STRING\"},{\"name\":\"x\",\"type\":\"INTEGER\"}]"
+}
+
+resource "google_bigquery_data_transfer_config" "{{$.PrimaryResourceId}}" {
+  display_name           = "{{index $.ResourceIdVars "display_name"}}"
+  location               = google_bigquery_dataset.managed_table.location
+  data_source_id         = "google_cloud_storage"
+  destination_dataset_id = google_bigquery_dataset.managed_table.dataset_id
+  managed_table_type     = "NATIVE"
+  disabled               = true
+
+  params = {
+    data_path_template              = "gs://{{index $.ResourceIdVars "bucket_name"}}/*.json"
+    destination_table_name_template = google_bigquery_table.managed_table.table_id
+    file_format                     = "JSON"
+    max_bad_records                 = 0
+    write_disposition               = "APPEND"
+  }
+}

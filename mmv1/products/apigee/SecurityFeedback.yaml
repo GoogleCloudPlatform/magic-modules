@@ -31,6 +31,9 @@ import_format:
 exclude_identity_generation: true
 custom_code:
   custom_import: templates/terraform/custom_import/apigee_security_feedback.go.tmpl
+# Defined in mmv1/third_party/terraform/services/apigee/apigee_utils.go.
+error_retry_predicates:
+  - IsApigeeSecurityFeedbackTableNotFoundError
 samples:
   - name: apigee_security_feedback_basic
     exclude_test: true

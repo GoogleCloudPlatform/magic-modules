@@ -146,6 +146,10 @@ properties:
           - MULAW
           - MP3
           - OGG
+      - name: storeTtsAudio
+        type: Boolean
+        description: |
+          Whether to store TTS audio. By default, TTS audio from the virtual agent is not exported.
   - name: insightsExportSettings
     type: NestedObject
     description: |

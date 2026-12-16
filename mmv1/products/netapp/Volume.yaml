@@ -636,6 +636,10 @@ properties:
   - name: cacheParameters
     type: NestedObject
     description: Cache parameters for the volume.
+    update_mask_fields:
+      - 'cache_parameters.cache_config.cifs_change_notify_enabled'
+      - 'cache_parameters.cache_config.cache_pre_populate'
+      - 'cache_parameters.cache_config.writeback_enabled'
     properties:
       - name: peerVolumeName
         type: String
@@ -653,6 +657,8 @@ properties:
         type: Array
         description: |
           Required. List of IC LIF addresses of the origin volume's ONTAP cluster.
+        # The NetApp API does not return peerIpAddresses in GET responses.
+        ignore_read: true
         item_type:
           type: String
       - name: enableGlobalFileLock
@@ -687,11 +693,41 @@ properties:
       - name: cacheConfig
         type: NestedObject
         description: Optional. Configuration of the cache volume.
+        default_from_api: true
         properties:
           - name: cifsChangeNotifyEnabled
             type: Boolean
             description: |
               Optional. Flag indicating whether a CIFS change notification is enabled for the FlexCache volume.
+          - name: writebackEnabled
+            type: Boolean
+            description: |
+              Flag indicating whether writeback is enabled for the FlexCache volume.
+            send_empty_value: true
+          - name: cachePrePopulate
+            type: NestedObject
+            description: |
+              Pre-populate cache volume with data from the origin volume.
+              This field is not supported during volume creation and can only be set on update once the cache volume is peered.
+            default_from_api: true
+            properties:
+              - name: pathList
+                type: Array
+                description: |
+                  List of directory-paths to be pre-populated for the FlexCache volume.
+                item_type:
+                  type: String
+              - name: excludePathList
+                type: Array
+                description: |
+                  List of directory-paths to be excluded for pre-population for the FlexCache volume.
+                item_type:
+                  type: String
+              - name: recursion
+                type: Boolean
+                description: |
+                  Flag indicating whether the directories listed with the `path_list` need to be recursively pre-populated.
+                send_empty_value: true
   - name: blockDevices
     type: Array
     description: |

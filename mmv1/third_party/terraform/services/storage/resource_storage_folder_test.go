@@ -32,7 +32,7 @@ func TestAccStorageFolder_storageFolderBasic(t *testing.T) {
 				ResourceName:            "google_storage_folder.folder",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"bucket", "recursive", "force_destroy"},
+				ImportStateVerifyIgnore: []string{"recursive", "force_destroy"},
 			},
 		},
 	})

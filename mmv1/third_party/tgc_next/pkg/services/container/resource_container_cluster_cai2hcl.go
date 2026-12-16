@@ -134,6 +134,7 @@ func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.As
 	// enterprise_config is deprecated and will be removed in a future major release; do not convert
 	hclData["anonymous_authentication_config"] = flattenAnonymousAuthenticationConfig(asset.Resource.Data["anonymousAuthenticationConfig"])
 	hclData["node_creation_config"] = flattenNodeCreationConfig(asset.Resource.Data["nodeCreationConfig"])
+	hclData["control_plane_egress"] = flattenControlPlaneEgress(asset.Resource.Data["controlPlaneEgress"])
 	hclData["notification_config"] = flattenNotificationConfig(asset.Resource.Data["notificationConfig"])
 	hclData["binary_authorization"] = flattenBinaryAuthorization(asset.Resource.Data["binaryAuthorization"])
 	if !enableAutopilot {
@@ -210,10 +211,14 @@ func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.As
 
 	if ipAlloc, ok := asset.Resource.Data["ipAllocationPolicy"].(map[string]interface{}); !ok || ipAlloc == nil {
 		hclData["networking_mode"] = "ROUTES"
-	} else if useIpAliases, ok := ipAlloc["useIpAliases"].(bool); !ok || !useIpAliases {
-		hclData["networking_mode"] = "ROUTES"
 	} else {
-		hclData["networking_mode"] = "VPC_NATIVE"
+		useIpAliases, _ := ipAlloc["useIpAliases"].(bool)
+		stackType, _ := ipAlloc["stackType"].(string)
+		if !useIpAliases && stackType != "IPV6" {
+			hclData["networking_mode"] = "ROUTES"
+		} else {
+			hclData["networking_mode"] = "VPC_NATIVE"
+		}
 	}
 
 	hclData["maintenance_policy"] = flattenMaintenancePolicy(asset.Resource.Data["maintenancePolicy"])
@@ -233,6 +238,8 @@ func (c *ContainerClusterCai2hclConverter) convertResourceData(asset caiasset.As
 	hclData["logging_config"] = flattenContainerClusterLoggingConfig(asset.Resource.Data["loggingConfig"])
 	hclData["monitoring_config"] = flattenMonitoringConfig(asset.Resource.Data["monitoringConfig"])
 	hclData["managed_opentelemetry_config"] = flattenManagedOpenTelemetryConfig(asset.Resource.Data["managedOpentelemetryConfig"])
+	hclData["rollback_safe_upgrade"] = flattenRollbackSafeUpgrade(asset.Resource.Data["rollbackSafeUpgrade"])
+	hclData["schedule_upgrade_config"] = flattenScheduleUpgradeConfig(asset.Resource.Data["scheduleUpgradeConfig"])
 	hclData["node_pool_auto_config"] = flattenNodePoolAutoConfig(asset.Resource.Data["nodePoolAutoConfig"])
 	hclData["rbac_binding_config"] = flattenRBACBindingConfig(asset.Resource.Data["rbacBindingConfig"])
 
@@ -1007,8 +1014,9 @@ func flattenIPAllocationPolicy(v interface{}, d *schema.ResourceData, config *tr
 		return nil, nil // Should not happen if v is not nil and correct type is passed
 	}
 
-	useIpAliases, ok := p["useIpAliases"].(bool)
-	if !ok || !useIpAliases {
+	useIpAliases, _ := p["useIpAliases"].(bool)
+	stackType, _ := p["stackType"].(string)
+	if !useIpAliases && stackType != "IPV6" {
 		if d != nil {
 			if err := d.Set("networking_mode", "ROUTES"); err != nil {
 				return nil, fmt.Errorf("Error setting networking_mode: %s", err)
@@ -1026,7 +1034,6 @@ func flattenIPAllocationPolicy(v interface{}, d *schema.ResourceData, config *tr
 	// handle older clusters that return JSON null
 	// corresponding to "STACK_TYPE_UNSPECIFIED" due to GKE declining to backfill
 	// equivalent to default_if_empty
-	stackType, _ := p["stackType"].(string)
 	if stackType == "" {
 		stackType = "IPV4"
 	}
@@ -2034,8 +2041,26 @@ func flattenNodeCreationConfig(v interface{}) []map[string]interface{} {
 	if !ok {
 		return nil
 	}
+	mode, ok := ncc["nodeCreationMode"].(string)
+	if !ok || mode == "" || mode == "NODE_CREATION_MODE_UNSPECIFIED" {
+		return nil
+	}
 	transformed := map[string]interface{}{
-		"node_creation_mode": ncc["nodeCreationMode"],
+		"node_creation_mode": mode,
+	}
+	return []map[string]interface{}{transformed}
+}
+
+func flattenControlPlaneEgress(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	cpe, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	transformed := map[string]interface{}{
+		"mode": cpe["mode"],
 	}
 	return []map[string]interface{}{transformed}
 }
@@ -2055,6 +2080,44 @@ func flattenManagedOpenTelemetryConfig(v interface{}) []map[string]interface{} {
 	return []map[string]interface{}{
 		{
 			"scope": scope,
+		},
+	}
+}
+
+func flattenRollbackSafeUpgrade(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	soakDuration, ok := c["controlPlaneSoakDuration"].(string)
+	if !ok || soakDuration == "" {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"control_plane_soak_duration": soakDuration,
+		},
+	}
+}
+
+func flattenScheduleUpgradeConfig(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	enabled := false
+	if val, ok := c["enabled"].(bool); ok {
+		enabled = val
+	}
+	return []map[string]interface{}{
+		{
+			"enabled": enabled,
 		},
 	}
 }

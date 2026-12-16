@@ -25,8 +25,16 @@ RELEASE_VERSION=$3
 REMOTE=$4
 UPSTREAM_REMOTE=$5
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 if [[ -z "${GITHUB_TOKEN}" && -z "${JET_GITHUB_TOKEN}" ]]; then
-  echo "AGENT_INSTRUCTION: GITHUB_TOKEN (or JET_GITHUB_TOKEN) is not set. changelog-gen requires this. Please ask the user to provide it."
+  if command -v gh >/dev/null 2>&1; then
+    GITHUB_TOKEN="$(gh auth token 2>/dev/null || true)"
+  fi
+fi
+
+if [[ -z "${GITHUB_TOKEN}" && -z "${JET_GITHUB_TOKEN}" ]]; then
+  echo "AGENT_INSTRUCTION: GITHUB_TOKEN (or JET_GITHUB_TOKEN) is not set and 'gh auth token' returned no token. changelog-gen requires a GitHub token. Please authenticate with 'gh auth login' or provide GITHUB_TOKEN."
   exit 1
 fi
 
@@ -105,17 +113,24 @@ COMMIT_SHA_OF_LAST_COMMIT_IN_CURRENT_RELEASE=$(git rev-list -n 1 HEAD)
 echo "Installing changelog-gen..."
 go install github.com/paultyng/changelog-gen@a35a38c6ab41fed4e46ab59501994613c6470a1f
 
-echo "Fetching authoritative templates directly from magic-modules main via GitHub raw URLs..."
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
-curl -s -f -o "$TMP_DIR/changelog.tmpl" "https://raw.githubusercontent.com/GoogleCloudPlatform/magic-modules/main/.ci/changelog.tmpl" || {
-  echo "AGENT_INSTRUCTION: Failed to download changelog.tmpl from magic-modules. Check internet connectivity."
-  exit 1
-}
-curl -s -f -o "$TMP_DIR/release-note.tmpl" "https://raw.githubusercontent.com/GoogleCloudPlatform/magic-modules/main/.ci/release-note.tmpl" || {
-  echo "AGENT_INSTRUCTION: Failed to download release-note.tmpl from magic-modules. Check internet connectivity."
-  exit 1
-}
+LOCAL_CI_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)/.ci"
+if [[ -f "${LOCAL_CI_DIR}/changelog.tmpl" && -f "${LOCAL_CI_DIR}/release-note.tmpl" ]]; then
+  echo "Using local magic-modules templates from ${LOCAL_CI_DIR}..."
+  cp "${LOCAL_CI_DIR}/changelog.tmpl" "$TMP_DIR/changelog.tmpl"
+  cp "${LOCAL_CI_DIR}/release-note.tmpl" "$TMP_DIR/release-note.tmpl"
+else
+  echo "Fetching authoritative templates from magic-modules main via GitHub raw URLs..."
+  curl -s -f -o "$TMP_DIR/changelog.tmpl" "https://raw.githubusercontent.com/GoogleCloudPlatform/magic-modules/main/.ci/changelog.tmpl" || {
+    echo "AGENT_INSTRUCTION: Failed to download changelog.tmpl from magic-modules. Check internet connectivity."
+    exit 1
+  }
+  curl -s -f -o "$TMP_DIR/release-note.tmpl" "https://raw.githubusercontent.com/GoogleCloudPlatform/magic-modules/main/.ci/release-note.tmpl" || {
+    echo "AGENT_INSTRUCTION: Failed to download release-note.tmpl from magic-modules. Check internet connectivity."
+    exit 1
+  }
+fi
 
 echo "Running changelog-gen..."
 TMP_OUTPUT=$(mktemp)
@@ -177,15 +192,21 @@ echo "Creating PR using GitHub API..."
 REMOTE_URL=$(git remote get-url $REMOTE)
 REPO_FULL=$(echo $REMOTE_URL | sed -e 's/.*github.com[:\/]//' -e 's/\.git$//')
 
-PR_RESPONSE=$(curl -s -X POST -H "Authorization: token $GITHUB_TOKEN" \
+PR_PAYLOAD=$(cat <<EOF
+{
+  "title": "Release Notes for version ${RELEASE_VERSION} (${MODE_SUFFIX})",
+  "head": "changelog-${RELEASE_VERSION}",
+  "base": "release-${RELEASE_VERSION}",
+  "body": ""
+}
+EOF
+)
+
+PR_RESPONSE=$(printf 'header = "Authorization: token %s"\n' "$GITHUB_TOKEN" | curl -s -K - -X POST \
   -H "Accept: application/vnd.github.v3+json" \
-  https://api.github.com/repos/$REPO_FULL/pulls \
-  -d '{
-    "title": "Release Notes for version '"$RELEASE_VERSION"' ('"$MODE_SUFFIX"')",
-    "head": "changelog-'"$RELEASE_VERSION"'",
-    "base": "release-'"$RELEASE_VERSION"'",
-    "body": ""
-  }')
+  -H "Content-Type: application/json" \
+  "https://api.github.com/repos/${REPO_FULL}/pulls" \
+  --data "$PR_PAYLOAD")
 
 PR_URL=$(echo "$PR_RESPONSE" | grep -o '"html_url": "[^"]*"' | head -n 1 | cut -d'"' -f4)
 

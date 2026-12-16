@@ -13,7 +13,6 @@
 
 ---
 name: 'AgentAnomalyDetectionScope'
-min_version: 'beta'
 exclude_tgc: true
 description: |-
   An Agent Anomaly Detection (AAD) scope defines the Cloud Logging and
@@ -22,8 +21,8 @@ description: |-
   detection. Only one scope may exist per location.
 references:
   guides:
-    'Agent Anomaly Detection': 'https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/'
-  api: 'https://cloud.google.com/vertex-ai/docs/reference/rest/v1beta1/projects.locations.agentAnomalyDetectionScopes'
+    'Agent Anomaly Detection': 'https://docs.cloud.google.com/gemini-enterprise-agent-platform/agent-anomalies-overview'
+  api: 'https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest'
 base_url: 'projects/{{project}}/locations/{{region}}/agentAnomalyDetectionScopes'
 self_link: 'projects/{{project}}/locations/{{region}}/agentAnomalyDetectionScopes/{{agent_anomaly_detection_scope_id}}'
 id_format: 'projects/{{project}}/locations/{{region}}/agentAnomalyDetectionScopes/{{agent_anomaly_detection_scope_id}}'
@@ -35,6 +34,7 @@ create_url: 'projects/{{project}}/locations/{{region}}/agentAnomalyDetectionScop
 immutable: true
 timeouts:
   insert_minutes: 40
+  update_minutes: 20
   delete_minutes: 20
 sweeper:
   url_substitutions:
@@ -49,7 +49,6 @@ async:
 samples:
   - name: 'vertex_ai_agent_anomaly_detection_scope_basic'
     primary_resource_id: 'scope'
-    min_version: 'beta'
     bootstrap_iam:
       - member: "serviceAccount:service-{project_number}@gcp-sa-aiplatform.iam.gserviceaccount.com"
         role: "roles/logging.configWriter"
@@ -67,7 +66,7 @@ samples:
 parameters:
   - name: 'region'
     type: String
-    description: The region of the AgentAnomalyDetectionScope, e.g. us-central1.
+    description: The region of the AgentAnomalyDetectionScope, e.g. us or eu.
     url_param_only: true
     required: true
     immutable: true
