@@ -47,19 +47,19 @@ async:
 samples:
   - name: 'vertex_ai_dataset_version_basic'
     primary_resource_id: 'dataset_version'
+    config_path: 'templates/terraform/samples/services/vertexai/vertex_ai_dataset_version_basic.tf.tmpl'
     # etag rotates on every GET and metadata contains a time-limited signed GCS URI for prompt datasets.
     ignore_read_extra:
       - 'etag'
       - 'metadata'
+    resource_id_vars:
+      dataset_display_name: 'my-prompt-dataset'
     steps:
       - name: 'vertex_ai_dataset_version_basic'
-        resource_id_vars:
-          dataset_display_name: 'my-prompt-dataset'
+        vars:
           display_name: 'my-dataset-version'
       - name: 'vertex_ai_dataset_version_update'
-        config_path: 'templates/terraform/samples/services/vertexai/vertex_ai_dataset_version_basic.tf.tmpl'
-        resource_id_vars:
-          dataset_display_name: 'my-prompt-dataset'
+        vars:
           display_name: 'my-updated-dataset-version'
   - name: 'vertex_ai_dataset_version_minimal'
     primary_resource_id: 'dataset_version'

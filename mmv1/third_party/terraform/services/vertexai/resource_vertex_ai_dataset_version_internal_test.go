@@ -35,6 +35,14 @@ func TestTransformVertexAIDatasetVersionReadError(t *testing.T) {
 			wantCode: 404,
 		},
 		{
+			name: "partial_match_400_unchanged",
+			err: &googleapi.Error{
+				Code:    400,
+				Message: "DatasetVersion (1) invalid: required field is missing.",
+			},
+			wantCode: 400,
+		},
+		{
 			name: "unrelated_400_unchanged",
 			err: &googleapi.Error{
 				Code:    400,
@@ -64,6 +72,9 @@ func TestTransformVertexAIDatasetVersionReadError(t *testing.T) {
 					t.Errorf("got err = %v, want %v", got, tc.wantErr)
 				}
 				return
+			}
+			if !errors.Is(got, tc.err) {
+				t.Errorf("got err = %v, lost outer error %v", got, tc.err)
 			}
 			var gErr *googleapi.Error
 			if !errors.As(got, &gErr) {

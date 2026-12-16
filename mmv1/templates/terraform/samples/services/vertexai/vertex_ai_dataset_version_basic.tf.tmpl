@@ -29,5 +29,5 @@ resource "google_vertex_ai_dataset" "dataset" {
 resource "google_vertex_ai_dataset_version" "{{$.PrimaryResourceId}}" {
   region       = "us-central1"
   dataset      = basename(google_vertex_ai_dataset.dataset.name)
-  display_name = "{{index $.ResourceIdVars "display_name"}}"
+  display_name = "{{index $.Vars "display_name"}}"
 }
