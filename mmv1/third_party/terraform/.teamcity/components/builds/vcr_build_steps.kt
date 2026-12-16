@@ -71,17 +71,14 @@ fun BuildSteps.tagBuildToIndicateVcrMode() {
 }
 
 fun BuildSteps.runVcrAcceptanceTests() {
+    val target = "\"\$TEST\" -ldflags=-X=github.com/hashicorp/terraform-provider-google-beta/version.ProviderVersion=acc"
     step(ScriptBuildStep {
         name = "Run Tests"
         scriptContent =  """
         #!/bin/bash
         ${validateTestInputs.prependIndent("        ").trimStart()}
         ${validateVcr.prependIndent("        ").trimStart()}
-        if [[ "${'$'}TEST_PREFIX" != TestAcc ]]; then
-            listing=$(go test "${'$'}TEST" -list "${'$'}pattern" -ldflags="-X=github.com/hashicorp/terraform-provider-google-beta/version.ProviderVersion=acc")
-            ${checkRequestedTests.prependIndent("            ").trimStart()}
-        fi
-        go test "${'$'}TEST" -v -run="${'$'}pattern" -timeout="${'$'}{TIMEOUT}h" -test.parallel="${'$'}PARALLELISM" -ldflags="-X=github.com/hashicorp/terraform-provider-google-beta/version.ProviderVersion=acc"
+        ${directGoTest(target).prependIndent("        ").trimStart()}
         """.trimIndent()
     })
 }
@@ -168,17 +165,11 @@ fun BuildSteps.runVcrTestRecordingSaveCassettes() {
                 exit 1
             fi
 
-            export BRANCH_NAME="${'$'}TC_BRANCH"
-            if [ "${'$'}BRANCH_NAME" = "refs/heads/main" ]; then
-                echo "Using main branch, so copying files to fixures/ in root of Cloud Storage bucket"
-
-                echo "Copying files to Cloud Storage bucket:"
-                gsutil -m cp "${'$'}{files[@]}" "gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/"
-            else
-                echo "Using ${'$'}BRANCH_NAME branch, so copying files to ${'$'}BRANCH_NAME/fixtures/ folder in Cloud Storage bucket"
-
-                gsutil -m cp "${'$'}{files[@]}" "gs://${'$'}VCR_BUCKET_NAME/beta/${'$'}BRANCH_NAME/fixtures/"
+            destination="gs://${'$'}VCR_BUCKET_NAME/beta"
+            if [[ "${'$'}TC_BRANCH" != refs/heads/main ]]; then
+                destination+="/${'$'}TC_BRANCH"
             fi
+            gsutil -m cp "${'$'}{files[@]}" "${'$'}destination/fixtures/"
 
             echo "Finished"
         """.trimIndent()

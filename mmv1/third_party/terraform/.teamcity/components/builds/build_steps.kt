@@ -140,31 +140,31 @@ val validateTestInputs = """
     fi
 """.trimIndent()
 
-val checkRequestedTests = """
+private val checkRequestedTests = """
     IFS=, read -ra requested <<< "${'$'}TEST_PREFIX"
     seen=","
     for name in "${'$'}{requested[@]}"; do
-        if [[ "${'$'}seen" == *",${'$'}name,"* ]]; then
-            echo "Duplicate test: ${'$'}name" >&2
-            exit 1
-        fi
-        if ! grep -Fxq -- "${'$'}name" <<< "${'$'}listing"; then
-            echo "Missing test: ${'$'}name" >&2
-            exit 1
-        fi
+        [[ "${'$'}seen" != *",${'$'}name,"* ]] || { echo "Duplicate test: ${'$'}name" >&2; exit 1; }
+        grep -Fxq -- "${'$'}name" <<< "${'$'}listing" || { echo "Missing test: ${'$'}name" >&2; exit 1; }
         seen+="${'$'}name,"
     done
 """.trimIndent()
 
-// RunAcceptanceTests runs tests for a given directory, using either:
-// - TeamCity's test runner - stops remaining tests after a failure
-// - jen20/teamcity-go-test - allows tests to continue after a failure, and requires a test binary
+// Go fails before discovery in directories without Go files.
 private val checkPackageFiles = """
     if ! compgen -G './*_test.go' > /dev/null; then
         echo "No Go test files in this package"
         [[ "${'$'}TEST_PREFIX" == TestAcc ]] || exit 1
         exit 0
     fi
+""".trimIndent()
+
+fun directGoTest(target: String, output: String = "") = """
+    if [[ "${'$'}TEST_PREFIX" != TestAcc ]]; then
+        listing=$(go test $target -list "${'$'}pattern")
+        ${checkRequestedTests.prependIndent("        ").trimStart()}
+    fi
+    go test $target -v -run="${'$'}pattern" -timeout="${'$'}{TIMEOUT}h" -test.parallel="${'$'}PARALLELISM" $output
 """.trimIndent()
 
 private fun BuildSteps.runPackageTests(testStepName: String, runnerName: String, runner: String, setup: String = "") {
@@ -176,11 +176,7 @@ private fun BuildSteps.runPackageTests(testStepName: String, runnerName: String,
                 #!/bin/bash
                 ${validateTestInputs.prependIndent("                ").trimStart()}
                 ${checkPackageFiles.prependIndent("                ").trimStart()}
-                if [[ "${'$'}TEST_PREFIX" != TestAcc ]]; then
-                    listing=$(go test -list "${'$'}pattern" .)
-                    ${checkRequestedTests.prependIndent("                    ").trimStart()}
-                fi
-                go test -v . -timeout="${'$'}{TIMEOUT}h" -test.parallel="${'$'}PARALLELISM" -run="${'$'}pattern" -json
+                ${directGoTest(".", "-json").prependIndent("                ").trimStart()}
             """.trimIndent()
         })
     } else {
