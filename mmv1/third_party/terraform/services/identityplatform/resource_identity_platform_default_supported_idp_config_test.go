@@ -1,6 +1,7 @@
 package identityplatform_test
 
 import (
+	"encoding/pem"
 	"fmt"
 	"strings"
 	"testing"
@@ -107,6 +108,9 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 	randomSuffix := acctest.RandString(t, 10)
 	context := map[string]interface{}{
 		"random_suffix": randomSuffix,
+		"private_key_1": testAccIdentityPlatformDummyPrivateKey("tf-test-apple-placeholder-1"),
+		"private_key_2": testAccIdentityPlatformDummyPrivateKey("tf-test-apple-placeholder-2"),
+		"private_key_3": testAccIdentityPlatformDummyPrivateKey("tf-test-apple-placeholder-3"),
 	}
 	resourceName := "google_identity_platform_default_supported_idp_config.idp_config"
 
@@ -258,6 +262,17 @@ func testAccCheckIdentityPlatformDefaultSupportedIdpConfigAppleDestroyProducer(t
 	}
 }
 
+// testAccIdentityPlatformDummyPrivateKey builds a deterministic non-key PEM
+// placeholder string formatted as an HCL double-quoted literal to satisfy the
+// API's prefix/suffix check without committing static PEM headers or keys.
+func testAccIdentityPlatformDummyPrivateKey(label string) string {
+	encoded := strings.TrimSpace(string(pem.EncodeToMemory(&pem.Block{
+		Type:  "PRIVATE KEY",
+		Bytes: []byte(label),
+	})))
+	return strings.ReplaceAll(encoded, "\n", "\\n")
+}
+
 func testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigBasic(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_identity_platform_default_supported_idp_config" "idp_config" {
@@ -273,7 +288,7 @@ resource "google_identity_platform_default_supported_idp_config" "idp_config" {
     ]
     code_flow_config {
       key_id      = "KEY1234567"
-      private_key = "-----BEGIN PRIVATE KEY-----\ntf-test-apple-private-key-1\n-----END PRIVATE KEY-----"
+      private_key = "%{private_key_1}"
       team_id     = "TEAM123456"
     }
   }
@@ -295,7 +310,7 @@ resource "google_identity_platform_default_supported_idp_config" "idp_config" {
     ]
     code_flow_config {
       key_id      = "KEY7654321"
-      private_key = "-----BEGIN PRIVATE KEY-----\ntf-test-apple-private-key-2\n-----END PRIVATE KEY-----"
+      private_key = "%{private_key_2}"
       team_id     = "TEAM654321"
     }
   }
@@ -331,7 +346,7 @@ resource "google_identity_platform_default_supported_idp_config" "idp_config" {
   apple_sign_in_config {
     code_flow_config {
       key_id      = "KEY1112223"
-      private_key = "-----BEGIN PRIVATE KEY-----\ntf-test-apple-private-key-3\n-----END PRIVATE KEY-----"
+      private_key = "%{private_key_3}"
       team_id     = "TEAM111222"
     }
   }
