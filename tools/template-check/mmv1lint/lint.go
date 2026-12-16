@@ -30,6 +30,7 @@ type Rule struct {
 var allRules = []Rule{
 	unspecifiedEnumRule,
 	unjustifiedSkipYAMLRule,
+	yamlAnchorRule,
 	unguardedBetaTestRule,
 	timeSleepInTestRule,
 	unjustifiedSkipGoRule,
