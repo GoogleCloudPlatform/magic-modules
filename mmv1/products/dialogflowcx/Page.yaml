@@ -52,6 +52,7 @@ samples:
     steps:
       - name: dialogflowcx_page_entry_fulfillment_full
       - name: dialogflowcx_page_entry_fulfillment_update
+      - name: dialogflowcx_page_entry_fulfillment_full
       - name: dialogflowcx_page_entry_fulfillment_unset_leaves_a
       - name: dialogflowcx_page_entry_fulfillment_unset_leaves_b
       - name: dialogflowcx_page_entry_fulfillment_unset_dtmf
