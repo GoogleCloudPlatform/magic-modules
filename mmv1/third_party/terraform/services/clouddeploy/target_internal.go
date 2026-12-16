@@ -1732,6 +1732,11 @@ func canonicalizeTargetAssociatedEntitiesGkeClusters(des, initial *TargetAssocia
 	} else {
 		cDes.ProxyUrl = des.ProxyUrl
 	}
+	if dcl.BoolCanonicalize(des.DnsEndpoint, initial.DnsEndpoint) || dcl.IsZeroValue(des.DnsEndpoint) {
+		cDes.DnsEndpoint = initial.DnsEndpoint
+	} else {
+		cDes.DnsEndpoint = des.DnsEndpoint
+	}
 
 	return cDes
 }
@@ -1783,6 +1788,9 @@ func canonicalizeNewTargetAssociatedEntitiesGkeClusters(c *Client, des, nw *Targ
 	}
 	if dcl.StringCanonicalize(des.ProxyUrl, nw.ProxyUrl) {
 		nw.ProxyUrl = des.ProxyUrl
+	}
+	if dcl.BoolCanonicalize(des.DnsEndpoint, nw.DnsEndpoint) {
+		nw.DnsEndpoint = des.DnsEndpoint
 	}
 
 	return nw
@@ -2413,6 +2421,13 @@ func compareTargetAssociatedEntitiesGkeClustersNewStyle(d, a interface{}, fn dcl
 	}
 
 	if ds, err := dcl.Diff(desired.ProxyUrl, actual.ProxyUrl, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateTargetUpdateTargetOperation")}, fn.AddNest("ProxyUrl")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.DnsEndpoint, actual.DnsEndpoint, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateTargetUpdateTargetOperation")}, fn.AddNest("DnsEndpoint")); len(ds) != 0 || err != nil {
 		if err != nil {
 			return nil, err
 		}
@@ -3624,6 +3639,9 @@ func expandTargetAssociatedEntitiesGkeClusters(c *Client, f *TargetAssociatedEnt
 	if v := f.ProxyUrl; !dcl.IsEmptyValueIndirect(v) {
 		m["proxyUrl"] = v
 	}
+	if v := f.DnsEndpoint; !dcl.IsEmptyValueIndirect(v) {
+		m["dnsEndpoint"] = v
+	}
 
 	return m, nil
 }
@@ -3644,6 +3662,7 @@ func flattenTargetAssociatedEntitiesGkeClusters(c *Client, i interface{}, res *T
 	r.Cluster = dcl.FlattenString(m["cluster"])
 	r.InternalIP = dcl.FlattenBool(m["internalIp"])
 	r.ProxyUrl = dcl.FlattenString(m["proxyUrl"])
+	r.DnsEndpoint = dcl.FlattenBool(m["dnsEndpoint"])
 
 	return r
 }

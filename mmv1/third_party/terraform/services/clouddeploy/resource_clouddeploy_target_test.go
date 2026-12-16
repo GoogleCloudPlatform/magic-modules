@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
@@ -698,6 +699,166 @@ resource "google_clouddeploy_target" "primary" {
       worker_pool = "projects/%{project_name}/locations/%{region}/workerPools/my-pool"
       service_account = "my-service-account@%{project_name}.iam.gserviceaccount.com"
       artifact_storage = "gs://%{project_name}-bucket/my-dir"
+    }
+  }
+}
+`, context)
+}
+
+func TestAccClouddeployTarget_associatedEntities(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"project_name":  envvar.GetTestProjectFromEnv(),
+		"region":        envvar.GetTestRegionFromEnv(),
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckClouddeployTargetDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccClouddeployTarget_associatedEntities(context),
+			},
+			{
+				ResourceName:            "google_clouddeploy_target.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployTarget_associatedEntitiesUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_target.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_target.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployTarget_associatedEntitiesUnset(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_target.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_target.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+		},
+	})
+}
+
+func testAccClouddeployTarget_associatedEntities(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_target" "primary" {
+  location = "%{region}"
+  name     = "tf-test-target%{random_suffix}"
+
+  description = "associated entities description"
+
+  gke {
+    cluster = "projects/%{project_name}/locations/%{region}/clusters/example-cluster-name"
+  }
+
+  project          = "%{project_name}"
+  require_approval = false
+
+  associated_entities {
+    entity_id = "test-entity"
+    anthos_clusters {
+      membership = "projects/%{project_name}/locations/%{region}/memberships/membership-a"
+    }
+
+    gke_clusters {
+      cluster      = "projects/%{project_name}/locations/%{region}/clusters/cluster-a"
+      dns_endpoint = false
+      internal_ip  = false
+      proxy_url    = "http://10.0.0.1"
+    }
+
+    gke_clusters {
+      cluster     = "projects/%{project_name}/locations/%{region}/clusters/cluster-b"
+      internal_ip = true
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployTarget_associatedEntitiesUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_target" "primary" {
+  location = "%{region}"
+  name     = "tf-test-target%{random_suffix}"
+
+  description = "associated entities description"
+
+  gke {
+    cluster = "projects/%{project_name}/locations/%{region}/clusters/example-cluster-name"
+  }
+
+  project          = "%{project_name}"
+  require_approval = false
+
+  associated_entities {
+    entity_id = "test-entity"
+    anthos_clusters {
+      membership = "projects/%{project_name}/locations/%{region}/memberships/membership-b"
+    }
+
+    gke_clusters {
+      cluster      = "projects/%{project_name}/locations/%{region}/clusters/cluster-a"
+      dns_endpoint = true
+      internal_ip  = false
+      proxy_url    = "http://10.0.0.2"
+    }
+
+    gke_clusters {
+      cluster     = "projects/%{project_name}/locations/%{region}/clusters/cluster-b"
+      internal_ip = false
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployTarget_associatedEntitiesUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_target" "primary" {
+  location = "%{region}"
+  name     = "tf-test-target%{random_suffix}"
+
+  description = "associated entities description"
+
+  gke {
+    cluster = "projects/%{project_name}/locations/%{region}/clusters/example-cluster-name"
+  }
+
+  project          = "%{project_name}"
+  require_approval = false
+
+  associated_entities {
+    entity_id = "test-entity"
+    anthos_clusters {
+      membership = "projects/%{project_name}/locations/%{region}/memberships/membership-b"
+    }
+
+    gke_clusters {
+      cluster     = "projects/%{project_name}/locations/%{region}/clusters/cluster-a"
+      internal_ip = false
+      proxy_url   = "http://10.0.0.2"
     }
   }
 }
