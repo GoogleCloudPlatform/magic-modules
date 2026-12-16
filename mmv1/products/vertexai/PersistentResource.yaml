@@ -70,7 +70,6 @@ samples:
           persistent_resource_id: example-persistent-resource
   - name: vertex_ai_persistent_resource_network
     primary_resource_id: persistent_resource
-    external_providers: [time]
     bootstrap_iam:
       - member: "serviceAccount:service-{project_number}@gcp-sa-aiplatform.iam.gserviceaccount.com"
         role: "roles/cloudkms.cryptoKeyEncrypterDecrypter"
@@ -85,10 +84,12 @@ samples:
           network_name: vertex-network
           address_name: vertex-ip-range
           network_attachment_name: psc-attachment
-          subnetwork_name: psc-subnetwork
           kms_key_name: example-key
           resource_pool_id: vpr-resource-pool
         test_vars_overrides:
+          network_name: 'servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "vertex-pr-network")'
+          address_name: 'compute.BootstrapSharedTestGlobalAddress(t, "vertex-pr-network")'
+          network_attachment_name: 'compute.BootstrapNetworkAttachmentInRegion(t, "tf-bootstrap-vertex-pr-na", compute.BootstrapSubnetInRegion(t, "tf-bootstrap-vertex-pr-subnet", compute.BootstrapSharedTestNetwork(t, "vertex-pr-network"), "us-central1", "10.77.0.0/20"), "us-central1")'
           kms_key_name: 'kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-pr-key1").CryptoKey.Name'
 parameters:
   - name: location
