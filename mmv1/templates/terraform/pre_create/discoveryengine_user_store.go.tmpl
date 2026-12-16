@@ -4,7 +4,7 @@ updateMask := []string{
 	"enableExpiredLicenseAutoUpdate",
 }
 
-if d.HasChange("display_name") {
+if !d.GetRawConfig().GetAttr("display_name").IsNull() {
 	updateMask = append(updateMask, "displayName")
 }
 

@@ -80,6 +80,20 @@ func TestAccDiscoveryEngineUserStore_displayName(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			{
+				Config: testAccDiscoveryEngineUserStore_displayNameCreateEmpty(),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_discovery_engine_user_store.with_empty_display_name", plancheck.ResourceActionCreate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("google_discovery_engine_user_store.with_empty_display_name", "display_name", ""),
+			},
+			{
+				ResourceName:      "google_discovery_engine_user_store.with_empty_display_name",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
 		},
 	})
 }
@@ -117,6 +131,15 @@ resource "google_discovery_engine_user_store" "with_display_name" {
   display_name = "tf-test-user-store-created-%{random_suffix}"
 }
 `, context)
+}
+
+func testAccDiscoveryEngineUserStore_displayNameCreateEmpty() string {
+	return `
+resource "google_discovery_engine_user_store" "with_empty_display_name" {
+  location     = "global"
+  display_name = ""
+}
+`
 }
 
 func TestAccDiscoveryEngineUserStore_discoveryengineUserstoreBasicExample_update(t *testing.T) {
