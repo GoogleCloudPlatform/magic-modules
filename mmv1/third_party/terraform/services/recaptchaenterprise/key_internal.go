@@ -97,6 +97,22 @@ func (r *KeyAndroidSettings) validate() error {
 	return nil
 }
 func (r *KeyIosSettings) validate() error {
+	if !dcl.IsEmptyValueIndirect(r.AppleDeveloperId) {
+		if err := r.AppleDeveloperId.validate(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+func (r *KeyIosSettingsAppleDeveloperId) validate() error {
+	// PrivateKey is INPUT_ONLY and omitted on partial updates when unchanged;
+	// Terraform schema enforces private_key as Required in configuration.
+	if err := dcl.Required(r, "keyId"); err != nil {
+		return err
+	}
+	if err := dcl.Required(r, "teamId"); err != nil {
+		return err
+	}
 	return nil
 }
 func (r *KeyTestingOptions) validate() error {
@@ -514,6 +530,12 @@ func canonicalizeKeyInitialState(rawInitial, rawDesired *Key) (*Key, error) {
 		if dcl.AnySet(rawInitial.WebSettings, rawInitial.AndroidSettings, rawInitial.IosSettings, rawInitial.ExpressSettings) {
 			rawInitial.UniversalSettings = EmptyKeyUniversalSettings
 		}
+	}
+
+	if rawInitial.IosSettings != nil && rawInitial.IosSettings.AppleDeveloperId != nil {
+		// PrivateKey is INPUT_ONLY and never returned by GetKey; clear any value
+		// propagated from fetchState so updates modifying PrivateKey still produce a diff.
+		rawInitial.IosSettings.AppleDeveloperId.PrivateKey = nil
 	}
 
 	return rawInitial, nil
@@ -1032,6 +1054,11 @@ func canonicalizeKeyAndroidSettings(des, initial *KeyAndroidSettings, opts ...dc
 	} else {
 		cDes.AllowedPackageNames = des.AllowedPackageNames
 	}
+	if dcl.BoolCanonicalize(des.SupportNonGoogleAppStoreDistribution, initial.SupportNonGoogleAppStoreDistribution) || dcl.IsZeroValue(des.SupportNonGoogleAppStoreDistribution) {
+		cDes.SupportNonGoogleAppStoreDistribution = initial.SupportNonGoogleAppStoreDistribution
+	} else {
+		cDes.SupportNonGoogleAppStoreDistribution = des.SupportNonGoogleAppStoreDistribution
+	}
 
 	return cDes
 }
@@ -1083,6 +1110,9 @@ func canonicalizeNewKeyAndroidSettings(c *Client, des, nw *KeyAndroidSettings) *
 	}
 	if dcl.StringArrayCanonicalize(des.AllowedPackageNames, nw.AllowedPackageNames) {
 		nw.AllowedPackageNames = des.AllowedPackageNames
+	}
+	if dcl.BoolCanonicalize(des.SupportNonGoogleAppStoreDistribution, nw.SupportNonGoogleAppStoreDistribution) {
+		nw.SupportNonGoogleAppStoreDistribution = des.SupportNonGoogleAppStoreDistribution
 	}
 
 	return nw
@@ -1158,6 +1188,40 @@ func canonicalizeKeyIosSettings(des, initial *KeyIosSettings, opts ...dcl.ApplyO
 	} else {
 		cDes.AllowedBundleIds = des.AllowedBundleIds
 	}
+	cDes.AppleDeveloperId = canonicalizeKeyIosSettingsAppleDeveloperId(des.AppleDeveloperId, initial.AppleDeveloperId, opts...)
+
+	return cDes
+}
+
+func canonicalizeKeyIosSettingsAppleDeveloperId(des, initial *KeyIosSettingsAppleDeveloperId, opts ...dcl.ApplyOption) *KeyIosSettingsAppleDeveloperId {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+
+	if initial == nil {
+		return des
+	}
+
+	cDes := &KeyIosSettingsAppleDeveloperId{}
+
+	if dcl.StringCanonicalize(des.PrivateKey, initial.PrivateKey) {
+		cDes.PrivateKey = initial.PrivateKey
+	} else {
+		cDes.PrivateKey = des.PrivateKey
+	}
+	if dcl.StringCanonicalize(des.KeyId, initial.KeyId) {
+		cDes.KeyId = initial.KeyId
+	} else {
+		cDes.KeyId = des.KeyId
+	}
+	if dcl.StringCanonicalize(des.TeamId, initial.TeamId) {
+		cDes.TeamId = initial.TeamId
+	} else {
+		cDes.TeamId = des.TeamId
+	}
 
 	return cDes
 }
@@ -1209,6 +1273,38 @@ func canonicalizeNewKeyIosSettings(c *Client, des, nw *KeyIosSettings) *KeyIosSe
 	}
 	if dcl.StringArrayCanonicalize(des.AllowedBundleIds, nw.AllowedBundleIds) {
 		nw.AllowedBundleIds = des.AllowedBundleIds
+	}
+	nw.AppleDeveloperId = canonicalizeNewKeyIosSettingsAppleDeveloperId(c, des.AppleDeveloperId, nw.AppleDeveloperId)
+
+	return nw
+}
+
+func canonicalizeNewKeyIosSettingsAppleDeveloperId(c *Client, des, nw *KeyIosSettingsAppleDeveloperId) *KeyIosSettingsAppleDeveloperId {
+	if des == nil {
+		return nw
+	}
+
+	if nw == nil || nw.Empty() {
+		if dcl.IsEmptyValueIndirect(des) {
+			if c != nil && c.Config != nil {
+				c.Config.Logger.Info("Found explicitly empty value for KeyIosSettingsAppleDeveloperId while comparing non-nil desired to nil actual; returning desired object.")
+			}
+			return des
+		}
+		return nw
+	}
+
+	// privateKey is INPUT_ONLY and never returned by the API; carry over the
+	// desired value only when appleDeveloperId is present so post-apply diffing
+	// and Read preserve it without masking unset/removal.
+	if !dcl.IsEmptyValueIndirect(des.PrivateKey) && dcl.IsEmptyValueIndirect(nw.PrivateKey) {
+		nw.PrivateKey = des.PrivateKey
+	}
+	if dcl.StringCanonicalize(des.KeyId, nw.KeyId) {
+		nw.KeyId = des.KeyId
+	}
+	if dcl.StringCanonicalize(des.TeamId, nw.TeamId) {
+		nw.TeamId = des.TeamId
 	}
 
 	return nw
@@ -2064,6 +2160,13 @@ func compareKeyAndroidSettingsNewStyle(d, a interface{}, fn dcl.FieldName) ([]*d
 		}
 		diffs = append(diffs, ds...)
 	}
+
+	if ds, err := dcl.Diff(desired.SupportNonGoogleAppStoreDistribution, actual.SupportNonGoogleAppStoreDistribution, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("SupportNonGoogleAppStoreDistribution")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
 	return diffs, nil
 }
 
@@ -2100,6 +2203,73 @@ func compareKeyIosSettingsNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.F
 		}
 		diffs = append(diffs, ds...)
 	}
+
+	if desired.AppleDeveloperId != nil {
+		desiredEmpty := dcl.IsEmptyValueIndirect(desired.AppleDeveloperId)
+		actualEmpty := dcl.IsEmptyValueIndirect(actual.AppleDeveloperId)
+		if desiredEmpty != actualEmpty {
+			// Adding or unsetting apple_developer_id must emit a parent-level
+			// iosSettings.appleDeveloperId update mask so the API validates or clears all subfields together.
+			fd := &dcl.FieldDiff{
+				FieldName: fn.AddNest("AppleDeveloperId").FieldName,
+				Desired:   desired.AppleDeveloperId,
+				Actual:    actual.AppleDeveloperId,
+			}
+			fd.ResultingOperation = dcl.TriggersOperation("updateKeyUpdateKeyOperation")(fd)
+			diffs = append(diffs, fd)
+		} else if !desiredEmpty {
+			if ds, err := dcl.Diff(desired.AppleDeveloperId, actual.AppleDeveloperId, dcl.DiffInfo{ObjectFunction: compareKeyIosSettingsAppleDeveloperIdNewStyle, EmptyObject: EmptyKeyIosSettingsAppleDeveloperId, OperationSelector: dcl.TriggersOperation("updateKeyUpdateKeyOperation")}, fn.AddNest("AppleDeveloperId")); len(ds) != 0 || err != nil {
+				if err != nil {
+					return nil, err
+				}
+				diffs = append(diffs, ds...)
+			}
+		}
+	}
+	return diffs, nil
+}
+
+func compareKeyIosSettingsAppleDeveloperIdNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*KeyIosSettingsAppleDeveloperId)
+	if !ok {
+		desiredNotPointer, ok := d.(KeyIosSettingsAppleDeveloperId)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a KeyIosSettingsAppleDeveloperId or *KeyIosSettingsAppleDeveloperId", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*KeyIosSettingsAppleDeveloperId)
+	if !ok {
+		actualNotPointer, ok := a.(KeyIosSettingsAppleDeveloperId)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a KeyIosSettingsAppleDeveloperId", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.PrivateKey, actual.PrivateKey, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateKeyUpdateKeyOperation")}, fn.AddNest("PrivateKey")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.KeyId, actual.KeyId, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateKeyUpdateKeyOperation")}, fn.AddNest("KeyId")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.TeamId, actual.TeamId, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateKeyUpdateKeyOperation")}, fn.AddNest("TeamId")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
 	return diffs, nil
 }
 
@@ -2743,6 +2913,9 @@ func expandKeyAndroidSettings(c *Client, f *KeyAndroidSettings, res *Key) (map[s
 	if v := f.AllowedPackageNames; v != nil {
 		m["allowedPackageNames"] = v
 	}
+	if v := f.SupportNonGoogleAppStoreDistribution; v != nil && *v {
+		m["supportNonGoogleAppStoreDistribution"] = v
+	}
 
 	return m, nil
 }
@@ -2762,6 +2935,7 @@ func flattenKeyAndroidSettings(c *Client, i interface{}, res *Key) *KeyAndroidSe
 	}
 	r.AllowAllPackageNames = dcl.FlattenBool(m["allowAllPackageNames"])
 	r.AllowedPackageNames = dcl.FlattenStringSlice(m["allowedPackageNames"])
+	r.SupportNonGoogleAppStoreDistribution = dcl.FlattenBool(m["supportNonGoogleAppStoreDistribution"])
 
 	return r
 }
@@ -2861,6 +3035,11 @@ func expandKeyIosSettings(c *Client, f *KeyIosSettings, res *Key) (map[string]in
 	if v := f.AllowedBundleIds; v != nil {
 		m["allowedBundleIds"] = v
 	}
+	if v, err := expandKeyIosSettingsAppleDeveloperId(c, f.AppleDeveloperId, res); err != nil {
+		return nil, fmt.Errorf("error expanding AppleDeveloperId into appleDeveloperId: %w", err)
+	} else if !dcl.IsEmptyValueIndirect(v) {
+		m["appleDeveloperId"] = v
+	}
 
 	return m, nil
 }
@@ -2880,8 +3059,45 @@ func flattenKeyIosSettings(c *Client, i interface{}, res *Key) *KeyIosSettings {
 	}
 	r.AllowAllBundleIds = dcl.FlattenBool(m["allowAllBundleIds"])
 	r.AllowedBundleIds = dcl.FlattenStringSlice(m["allowedBundleIds"])
+	r.AppleDeveloperId = flattenKeyIosSettingsAppleDeveloperId(c, m["appleDeveloperId"], res)
 
 	return r
+}
+
+func expandKeyIosSettingsAppleDeveloperId(c *Client, f *KeyIosSettingsAppleDeveloperId, res *Key) (map[string]interface{}, error) {
+	if dcl.IsEmptyValueIndirect(f) {
+		return nil, nil
+	}
+
+	m := make(map[string]interface{})
+	if v := f.PrivateKey; !dcl.IsEmptyValueIndirect(v) {
+		m["privateKey"] = v
+	}
+	if v := f.KeyId; !dcl.IsEmptyValueIndirect(v) {
+		m["keyId"] = v
+	}
+	if v := f.TeamId; !dcl.IsEmptyValueIndirect(v) {
+		m["teamId"] = v
+	}
+
+	return m, nil
+}
+
+func flattenKeyIosSettingsAppleDeveloperId(c *Client, i interface{}, res *Key) *KeyIosSettingsAppleDeveloperId {
+	m, ok := i.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+
+	if dcl.IsEmptyValueIndirect(i) {
+		return EmptyKeyIosSettingsAppleDeveloperId
+	}
+
+	return &KeyIosSettingsAppleDeveloperId{
+		PrivateKey: dcl.FlattenSecretValue(m["privateKey"]),
+		KeyId:      dcl.FlattenString(m["keyId"]),
+		TeamId:     dcl.FlattenString(m["teamId"]),
+	}
 }
 
 // expandKeyTestingOptionsMap expands the contents of KeyTestingOptions into a JSON

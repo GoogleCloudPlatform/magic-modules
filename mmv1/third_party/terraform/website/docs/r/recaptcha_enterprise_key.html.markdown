@@ -203,6 +203,7 @@ The following arguments are supported:
 * `android_settings` -
   (Optional)
   Settings for keys that can be used by Android apps.
+  Structure is [documented below](#nested_android_settings).
   
 * `express_settings` -
   (Optional)
@@ -211,6 +212,7 @@ The following arguments are supported:
 * `ios_settings` -
   (Optional)
   Settings for keys that can be used by iOS apps.
+  Structure is [documented below](#nested_ios_settings).
   
 * `labels` -
   (Optional)
@@ -247,7 +249,7 @@ Please refer to the field `effective_labels` for all of the labels present on th
    When set to "DELETE", deleting the resource is allowed. 
 
 
-The `android_settings` block supports:
+<a name="nested_android_settings"></a>The `android_settings` block supports:
     
 * `allow_all_package_names` -
   (Optional)
@@ -256,8 +258,12 @@ The `android_settings` block supports:
 * `allowed_package_names` -
   (Optional)
   Android package names of apps allowed to use the key. Example: 'com.companyname.appname'
+
+* `support_non_google_app_store_distribution` -
+  (Optional)
+  Set to true for keys that are used in an Android application that is available for download in app stores in addition to the Google Play Store.
     
-The `ios_settings` block supports:
+<a name="nested_ios_settings"></a>The `ios_settings` block supports:
     
 * `allow_all_bundle_ids` -
   (Optional)
@@ -266,8 +272,28 @@ The `ios_settings` block supports:
 * `allowed_bundle_ids` -
   (Optional)
   iOS bundle ids of apps allowed to use the key. Example: 'com.companyname.productname.appname'
+
+* `apple_developer_id` -
+  (Optional)
+  Apple Developer account details for the app that is protected by the reCAPTCHA Key. reCAPTCHA leverages platform-specific checks like Apple App Attest and Apple DeviceCheck to protect your app from abuse. Providing these fields allows reCAPTCHA to get a better assessment of the integrity of your app.
+  Structure is [documented below](#nested_apple_developer_id).
+
+<a name="nested_apple_developer_id"></a>The `apple_developer_id` block supports:
+
+* `key_id` -
+  (Required)
+  The Apple developer key ID (10-character string).
+
+* `private_key` -
+  (Required)
+  Input only. A private key (downloaded as a text file with a .p8 file extension) generated for your Apple Developer account. Ensure that Apple DeviceCheck is enabled for the private key.
+  **Note**: This property is sensitive and will not be displayed in the plan.
+
+* `team_id` -
+  (Required)
+  The Apple team ID (10-character string) owning the provisioning profile used to build your application.
     
-The `testing_options` block supports:
+<a name="nested_testing_options"></a>The `testing_options` block supports:
     
 * `testing_challenge` -
   (Optional)
