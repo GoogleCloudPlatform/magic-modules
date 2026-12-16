@@ -221,14 +221,22 @@ samples:
           - 'deletion_protection'
   - name: 'cloudrunv2_service_zip_deploy'
     primary_resource_id: 'default'
-    min_version: 'beta'
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-zip-service'
+      source_bucket_name: 'cr-src'
+      source_bucket_update_name: 'cr-src-upd'
+    ignore_read_extra:
+      - 'deletion_protection'
     steps:
       - name: 'cloudrunv2_service_zip_deploy'
-        min_version: 'beta'
-        resource_id_vars:
-          cloud_run_service_name: 'cloudrun-zip-service'
-        ignore_read_extra:
-          - 'deletion_protection'
+      - name: 'cloudrunv2_service_zip_deploy_update'
+        vars:
+          generation: 'google_storage_bucket_object.source_tar_update.generation'
+      - name: 'cloudrunv2_service_zip_deploy_update'
+        vars:
+          generation: null
+      # Unset source_code by switching back to a prebuilt image.
+      - name: 'cloudrunv2_service_basic'
   - name: 'cloudrunv2_service_emptydir_disk'
     primary_resource_id: 'default'
     steps:
@@ -1064,7 +1072,6 @@ properties:
               type: NestedObject
               description: |-
                 Location of the source.
-              min_version: 'beta'
               properties:
                 - name: 'cloudStorageSource'
                   type: NestedObject
@@ -1084,7 +1091,7 @@ properties:
                     - name: 'generation'
                       type: String
                       description: |-
-                        The Cloud Storage object generation. The is an int64 value. As with most Google APIs, its JSON representation will be a string instead of an integer.
+                        The Cloud Storage object generation. This is an int64 value. As with most Google APIs, its JSON representation will be a string instead of an integer.
       - name: 'volumes'
         type: Array
         description: |-
