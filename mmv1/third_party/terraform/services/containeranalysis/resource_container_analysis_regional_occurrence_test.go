@@ -10,81 +10,16 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	"github.com/hashicorp/terraform-provider-google/google/services/containeranalysis"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
-// createTestRegionalContainerAnalysisNote creates and cleans up a regional
-// Container Analysis attestation note out-of-band because
-// google_container_analysis_regional_note is not yet available in HCL.
-// Live HTTP calls are skipped during VCR replay.
-func createTestRegionalContainerAnalysisNote(t *testing.T, project, location, noteId string) string {
-	t.Helper()
-
-	noteName := fmt.Sprintf("projects/%s/locations/%s/notes/%s", project, location, noteId)
-	if acctest.IsVcrReplaying() {
-		return noteName
-	}
-
-	config := transport_tpg.BootstrapConfig(t)
-	if config == nil {
-		return ""
-	}
-
-	baseUrl := transport_tpg.BaseUrl(containeranalysis.Product, config)
-	createUrl := fmt.Sprintf("%sprojects/%s/locations/%s/notes?noteId=%s", baseUrl, project, location, noteId)
-	attestationField := "attestation"
-	if strings.Contains(baseUrl, "/v1beta1/") {
-		attestationField = "attestationAuthority"
-	}
-	body := map[string]interface{}{
-		attestationField: map[string]interface{}{
-			"hint": map[string]interface{}{
-				"humanReadableName": "Regional Test Attestor Note",
-			},
-		},
-	}
-
-	_, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "POST",
-		Project:   project,
-		RawURL:    createUrl,
-		UserAgent: config.UserAgent,
-		Body:      body,
-	})
-	if err != nil {
-		t.Fatalf("Unable to create regional container analysis note %s in %s: %s", noteId, location, err)
-	}
-
-	t.Cleanup(func() {
-		deleteUrl := fmt.Sprintf("%s%s", baseUrl, noteName)
-		_, delErr := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "DELETE",
-			Project:   project,
-			RawURL:    deleteUrl,
-			UserAgent: config.UserAgent,
-		})
-		if delErr != nil && !transport_tpg.IsGoogleApiErrorWithCode(delErr, 404) {
-			t.Logf("Failed to clean up regional container analysis note %s: %s", noteName, delErr)
-		}
-	})
-
-	return noteName
-}
-
 func TestAccContainerAnalysisRegionalOccurrence_update(t *testing.T) {
 	t.Parallel()
-	randSuffix := acctest.RandString(t, 10)
-
-	project := envvar.GetTestProjectFromEnv()
-	noteName := createTestRegionalContainerAnalysisNote(t, project, "us-central1", "tf-test-reg-note-"+randSuffix)
 
 	context := map[string]interface{}{
-		"note_name": noteName,
+		"random_suffix": acctest.RandString(t, 10),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -138,10 +73,21 @@ func TestAccContainerAnalysisRegionalOccurrence_update(t *testing.T) {
 
 func testAccContainerAnalysisRegionalOccurrence_initial(context map[string]interface{}) string {
 	return acctest.Nprintf(`
+resource "google_container_analysis_regional_note" "note" {
+  location = "us-central1"
+  note_id  = "tf-test-reg-note-%{random_suffix}"
+
+  attestation {
+    hint {
+      human_readable_name = "Regional Test Attestor Note"
+    }
+  }
+}
+
 resource "google_container_analysis_regional_occurrence" "occurrence" {
   location     = "us-central1"
   resource_uri = "us-central1-docker.pkg.dev/my-project/my-repo/my-image@sha256:3593cd4ac7d782d460dc86ba9870a3beaf81c8f5cdbcc8880bf9a5ef6af10c5a"
-  note_name    = "%{note_name}"
+  note_name    = google_container_analysis_regional_note.note.name
   remediation  = "initial regional remediation"
 
   attestation {
@@ -157,10 +103,21 @@ resource "google_container_analysis_regional_occurrence" "occurrence" {
 
 func testAccContainerAnalysisRegionalOccurrence_multipleSignatures(context map[string]interface{}) string {
 	return acctest.Nprintf(`
+resource "google_container_analysis_regional_note" "note" {
+  location = "us-central1"
+  note_id  = "tf-test-reg-note-%{random_suffix}"
+
+  attestation {
+    hint {
+      human_readable_name = "Regional Test Attestor Note"
+    }
+  }
+}
+
 resource "google_container_analysis_regional_occurrence" "occurrence" {
   location     = "us-central1"
   resource_uri = "us-central1-docker.pkg.dev/my-project/my-repo/my-image@sha256:3593cd4ac7d782d460dc86ba9870a3beaf81c8f5cdbcc8880bf9a5ef6af10c5a"
-  note_name    = "%{note_name}"
+  note_name    = google_container_analysis_regional_note.note.name
   remediation  = "updated regional remediation"
 
   attestation {
@@ -180,10 +137,21 @@ resource "google_container_analysis_regional_occurrence" "occurrence" {
 
 func testAccContainerAnalysisRegionalOccurrence_unsetRemediation(context map[string]interface{}) string {
 	return acctest.Nprintf(`
+resource "google_container_analysis_regional_note" "note" {
+  location = "us-central1"
+  note_id  = "tf-test-reg-note-%{random_suffix}"
+
+  attestation {
+    hint {
+      human_readable_name = "Regional Test Attestor Note"
+    }
+  }
+}
+
 resource "google_container_analysis_regional_occurrence" "occurrence" {
   location     = "us-central1"
   resource_uri = "us-central1-docker.pkg.dev/my-project/my-repo/my-image@sha256:3593cd4ac7d782d460dc86ba9870a3beaf81c8f5cdbcc8880bf9a5ef6af10c5a"
-  note_name    = "%{note_name}"
+  note_name    = google_container_analysis_regional_note.note.name
 
   attestation {
     serialized_payload = base64encode("updated attestation payload")

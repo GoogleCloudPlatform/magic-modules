@@ -1,8 +1,18 @@
+resource "google_container_analysis_regional_note" "note" {
+  location = "us-central1"
+  note_id  = "{{index $.ResourceIdVars "note_id"}}"
+
+  attestation {
+    hint {
+      human_readable_name = "Attestor Note"
+    }
+  }
+}
+
 resource "google_container_analysis_regional_occurrence" "{{$.PrimaryResourceId}}" {
   location     = "us-central1"
   resource_uri = "us-central1-docker.pkg.dev/my-project/my-repo/my-image@sha256:123abc"
-  # The regional note must already exist in the same location.
-  note_name = "projects/my-project/locations/us-central1/notes/my-attestation-note"
+  note_name    = google_container_analysis_regional_note.note.name
 
   attestation {
     serialized_payload = filebase64("path/to/my/payload.json")

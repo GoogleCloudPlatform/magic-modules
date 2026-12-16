@@ -45,10 +45,10 @@ custom_code:
 samples:
   - name: container_analysis_regional_occurrence_basic
     primary_resource_id: occurrence
-    # Regional occurrence tests create the prerequisite regional note out-of-band
-    # in resource_container_analysis_regional_occurrence_test.go, and this doc
-    # sample uses placeholder filebase64() paths.
+    # This doc sample uses placeholder filebase64() paths.
     exclude_test: true
+    resource_id_vars:
+      note_id: regional-attestor-note
     steps:
       - name: container_analysis_regional_occurrence_basic
 parameters:
