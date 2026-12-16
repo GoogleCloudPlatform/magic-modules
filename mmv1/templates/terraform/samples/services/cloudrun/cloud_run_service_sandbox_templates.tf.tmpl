@@ -1,0 +1,50 @@
+resource "google_cloud_run_service" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "cloud_run_service_name"}}"
+  location = "us-central1"
+
+  metadata {
+    annotations = {
+      "run.googleapis.com/launch-stage" = "BETA"
+    }
+  }
+
+  template {
+    metadata {
+      annotations = {
+        "run.googleapis.com/execution-environment" = "gen2"
+      }
+    }
+    spec {
+      containers {
+        image            = "us-docker.pkg.dev/cloudrun/container/hello"
+        sandbox_launcher = true
+      }
+      sandboxes {
+        templates {
+          name        = "{{index $.Vars "sandbox_name"}}"
+          image       = "{{index $.Vars "sandbox_image"}}"
+          command     = {{index $.Vars "command"}}
+          args        = {{index $.Vars "args"}}
+          working_dir = "{{index $.Vars "working_dir"}}"
+          env {
+            name  = "{{index $.Vars "env_name"}}"
+            value = "{{index $.Vars "env_value"}}"
+          }
+          volume_mounts {
+            name       = "{{index $.Vars "volume_name"}}"
+            mount_path = "{{index $.Vars "mount_path"}}"
+            read_only  = {{index $.Vars "read_only"}}
+            sub_path   = "{{index $.Vars "sub_path"}}"
+          }
+        }
+      }
+      volumes {
+        name = "{{index $.Vars "volume_name"}}"
+        empty_dir {
+          medium     = "Memory"
+          size_limit = "128Mi"
+        }
+      }
+    }
+  }
+}
