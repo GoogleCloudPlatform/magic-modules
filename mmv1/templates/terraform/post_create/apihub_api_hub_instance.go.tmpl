@@ -1,0 +1,38 @@
+// CreateApiHubInstance ignores config.agentRegistrySyncConfig on creation;
+// apply it via PATCH when disabled is true.
+if v, ok := d.GetOk("config.0.agent_registry_sync_config.0.disabled"); ok && v.(bool) {
+	patchUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"{{"{{"}}name{{"}}"}}")
+	if err != nil {
+		return err
+	}
+	patchUrl, err = transport_tpg.AddQueryParams(patchUrl, map[string]string{"updateMask": "config.agent_registry_sync_config"})
+	if err != nil {
+		return err
+	}
+	patchBody := map[string]interface{}{
+		"config": map[string]interface{}{
+			"agentRegistrySyncConfig": map[string]interface{}{
+				"disabled": true,
+			},
+		},
+	}
+	patchRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "PATCH",
+		Project:   billingProject,
+		RawURL:    patchUrl,
+		UserAgent: userAgent,
+		Body:      patchBody,
+		Timeout:   d.Timeout(schema.TimeoutCreate),
+		Headers:   headers,
+	})
+	if err != nil {
+		return fmt.Errorf("Error updating agent_registry_sync_config on ApiHubInstance %q: %s", d.Id(), err)
+	}
+	err = ApihubOperationWaitTime(
+		config, patchRes, project, tpgresource.LocationFromId(d.Id()), "Updating ApiHubInstance", userAgent,
+		d.Timeout(schema.TimeoutCreate))
+	if err != nil {
+		return err
+	}
+}

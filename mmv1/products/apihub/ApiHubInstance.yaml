@@ -16,11 +16,12 @@ name: ApiHubInstance
 description: |-
   An ApiHubInstance represents the instance resources of the API Hub.
   Currently, only one ApiHub instance is allowed for each project.
-  Currently, updation/deletion of ApiHub instance is not allowed.
+  Currently, deletion of ApiHub instance is not allowed.
 base_url: projects/{{project}}/locations/{{location}}/apiHubInstances
-immutable: true
 self_link: '{{name}}'
 create_url: projects/{{project}}/locations/{{location}}/apiHubInstances?apiHubInstanceId={{api_hub_instance_id}}
+update_verb: 'PATCH'
+update_mask: true
 id_format: '{{name}}'
 import_format:
   - projects/{{project}}/locations/{{location}}/apiHubInstances/{{api_hub_instance_id}}
@@ -44,6 +45,7 @@ autogen_status: QXBpSHViSW5zdGFuY2U=
 autogen_async: true
 custom_code:
   custom_import: templates/terraform/custom_import/apihub_api_hub_instance_set_id.go.tmpl
+  post_create: templates/terraform/post_create/apihub_api_hub_instance.go.tmpl
 samples:
   - name: apihub_api_hub_instance_basic
     primary_resource_id: apihub-instance-without-search
@@ -79,6 +81,7 @@ properties:
   - name: description
     type: String
     description: Optional. Description of the ApiHub instance.
+    immutable: true
   - name: name
     type: String
     description: |-
@@ -116,10 +119,13 @@ properties:
     type: NestedObject
     description: Available configurations to provision an ApiHub Instance.
     required: true
+    update_mask_fields:
+      - 'config.agent_registry_sync_config'
     properties:
       - name: encryptionType
         type: String
         default_from_api: true
+        immutable: true
         description: |-
           Optional. Encryption type for the region. If the encryption type is CMEK, the
           cmek_key_name must be provided. If no encryption type is provided,
@@ -130,6 +136,7 @@ properties:
           CMEK
       - name: cmekKeyName
         type: String
+        immutable: true
         description: |-
           Optional. The Customer Managed Encryption Key (CMEK) used for data encryption.
           The CMEK name should follow the format of
@@ -138,14 +145,31 @@ properties:
           If the CMEK is not provided, a GMEK will be created for the instance.
       - name: disableSearch
         type: Boolean
+        immutable: true
         description: |-
           Optional. If true, the search will be disabled for the instance. The default value
           is false.
       - name: vertexLocation
         type: String
+        immutable: true
         description: Optional. The name of the Vertex AI location where the data store is stored.
+      - name: agentRegistrySyncConfig
+        type: NestedObject
+        description: |-
+          The configuration for syncing MCP data in the API Hub instance
+          to the Agent Registry.
+        diff_suppress_func: 'tpgresource.EmptyOrUnsetBlockDiffSuppress'
+        properties:
+          - name: disabled
+            type: Boolean
+            description: |-
+              If true, the MCP data sync to the Agent Registry will be disabled.
+              The default value is false.
+            send_empty_value: true
+            diff_suppress_func: 'tpgresource.EmptyOrFalseSuppressBoolean'
   - name: labels
     type: KeyValueLabels
+    immutable: true
     description: |-
       Optional. Instance labels to represent user-provided metadata.
       Refer to cloud documentation on labels for more details.
