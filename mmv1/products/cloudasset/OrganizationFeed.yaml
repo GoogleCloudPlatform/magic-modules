@@ -51,7 +51,7 @@ samples:
       feed_id: network-updates
     test_env_vars:
       project: PROJECT_NAME
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: cloud_asset_organization_feed
       - name: cloud_asset_organization_feed_relationship

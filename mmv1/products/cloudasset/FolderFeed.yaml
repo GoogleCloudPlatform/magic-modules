@@ -55,7 +55,7 @@ samples:
       folder_name: '"Networking" + randomSuffix'
     test_env_vars:
       project: PROJECT_NAME
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: cloud_asset_folder_feed
       - name: cloud_asset_folder_feed_relationship
