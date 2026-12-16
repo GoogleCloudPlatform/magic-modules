@@ -779,6 +779,66 @@ resource "my_resource" "primary" {
 	}
 }
 
+func TestReadRepeatedNestedBlocksPositionalAlignment(t *testing.T) {
+	testFile := filepath.Join(t.TempDir(), "repeated_alignment_test.go")
+	src := `package service_test
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-provider-google-beta/google-beta/acctest"
+)
+
+func TestAccRepeatedAlignment(t *testing.T) {
+	acctest.VcrTest(t, resource.TestCase{
+		Steps: []resource.TestStep{
+			{
+				Config: ` + "`" + `
+resource "my_resource" "primary" {
+  items {
+    name = "first"
+    nested_empty {}
+  }
+  items {
+    name    = "second"
+    enabled = true
+    sub {
+      flag = false
+    }
+  }
+  items {
+    name = "third"
+    sub {}
+  }
+}
+` + "`" + `,
+			},
+		},
+	})
+}
+`
+	if err := os.WriteFile(testFile, []byte(src), 0o600); err != nil {
+		t.Fatalf("error writing temp test file: %v", err)
+	}
+	tests, errs := ReadTestFiles([]string{testFile})
+	if len(errs) > 0 {
+		t.Fatalf("unexpected errors: %v", errs)
+	}
+	if len(tests) != 1 || len(tests[0].Steps) != 1 {
+		t.Fatalf("expected 1 test with 1 step, got %#v", tests)
+	}
+	expected := Block{
+		"items.name":         "\"first\"\x00\"second\"\x00\"third\"",
+		"items.enabled":      "null\x00true\x00null",
+		"items.nested_empty": "{}",
+		"items.sub.flag":     "null\x00false\x00null",
+	}
+	if got := tests[0].Steps[0][ResourceBlock]["my_resource"]["primary"]; !reflect.DeepEqual(got, expected) {
+		t.Errorf("got %#v, expected %#v", got, expected)
+	}
+}
+
 func TestReadConfigPlanChecks(t *testing.T) {
 	testFile := filepath.Join(t.TempDir(), "plan_checks_test.go")
 	src := `package service_test

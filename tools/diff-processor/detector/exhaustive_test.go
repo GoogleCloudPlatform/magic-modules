@@ -2921,3 +2921,468 @@ resource "google_bool_e2e" "secondary" {
 		t.Errorf("SkippedUpdateSteps mismatch (-want +got):\n%s", diffStr)
 	}
 }
+
+func TestDetectExhaustiveMissingTests_BoolRepeatedBlocksEndToEnd(t *testing.T) {
+	schemaDiff := diff.SchemaDiff{
+		"google_repeated_e2e": {
+			Fields: map[string]diff.FieldDiff{
+				"items": {
+					New: &schema.Schema{
+						Type:     schema.TypeList,
+						Optional: true,
+						Elem:     &schema.Resource{},
+					},
+				},
+				"items.name": {
+					New: &schema.Schema{Type: schema.TypeString, Optional: true},
+				},
+				"items.enabled": {
+					New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+				},
+			},
+		},
+	}
+
+	parseTest := func(t *testing.T, src string) []*reader.Test {
+		t.Helper()
+		f := filepath.Join(t.TempDir(), "repeated_e2e_test.go")
+		if err := os.WriteFile(f, []byte(src), 0o600); err != nil {
+			t.Fatalf("error writing temp test file: %v", err)
+		}
+		tests, errs := reader.ReadTestFiles([]string{f})
+		if len(errs) > 0 {
+			t.Fatalf("unexpected ReadTestFiles errors: %v", errs)
+		}
+		return tests
+	}
+
+	t.Run("omitted attribute in block 0 does not shift index 1 into false MODIFY", func(t *testing.T) {
+		src := `package service_test
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-provider-google-beta/google-beta/acctest"
+)
+
+func TestAccRepeatedE2e_omitBlock0(t *testing.T) {
+	acctest.VcrTest(t, resource.TestCase{
+		Steps: []resource.TestStep{
+			{
+				Config: ` + "`" + `
+resource "google_repeated_e2e" "primary" {
+  items {
+    name = "a"
+  }
+  items {
+    name    = "b"
+    enabled = true
+  }
+}
+` + "`" + `,
+			},
+			{
+				Config: ` + "`" + `
+resource "google_repeated_e2e" "primary" {
+  items {
+    name    = "a"
+    enabled = false
+  }
+  items {
+    name    = "b"
+    enabled = true
+  }
+}
+` + "`" + `,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_repeated_e2e.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+		},
+	})
+}
+`
+		got, err := DetectExhaustiveMissingTests(schemaDiff, nil, parseTest(t, src), false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		st := got["google_repeated_e2e"].Fields["items.enabled"]
+		if st.Set.Status != StatusCovered {
+			t.Errorf("items.enabled.Set = %+v, want COVERED", st.Set)
+		}
+		if st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing true -> false, false -> true" {
+			t.Errorf("items.enabled.Modify = %+v, want MISSING (missing true -> false, false -> true)", st.Modify)
+		}
+	})
+
+	t.Run("swapped omission across blocks does not count as MODIFY", func(t *testing.T) {
+		src := `package service_test
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-provider-google-beta/google-beta/acctest"
+)
+
+func TestAccRepeatedE2e_swappedOmission(t *testing.T) {
+	acctest.VcrTest(t, resource.TestCase{
+		Steps: []resource.TestStep{
+			{
+				Config: ` + "`" + `
+resource "google_repeated_e2e" "primary" {
+  items {
+    enabled = true
+  }
+  items {
+    name = "b"
+  }
+}
+` + "`" + `,
+			},
+			{
+				Config: ` + "`" + `
+resource "google_repeated_e2e" "primary" {
+  items {
+    name = "a"
+  }
+  items {
+    enabled = false
+  }
+}
+` + "`" + `,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_repeated_e2e.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+		},
+	})
+}
+`
+		got, err := DetectExhaustiveMissingTests(schemaDiff, nil, parseTest(t, src), false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		st := got["google_repeated_e2e"].Fields["items.enabled"]
+		if st.Set.Status != StatusCovered {
+			t.Errorf("items.enabled.Set = %+v, want COVERED", st.Set)
+		}
+		if st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing true -> false, false -> true" {
+			t.Errorf("items.enabled.Modify = %+v, want MISSING (missing true -> false, false -> true)", st.Modify)
+		}
+	})
+
+	t.Run("toggling index 0 while appending index 1 covers true -> false only", func(t *testing.T) {
+		src := `package service_test
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-provider-google-beta/google-beta/acctest"
+)
+
+func TestAccRepeatedE2e_toggle0Append1(t *testing.T) {
+	acctest.VcrTest(t, resource.TestCase{
+		Steps: []resource.TestStep{
+			{
+				Config: ` + "`" + `
+resource "google_repeated_e2e" "primary" {
+  items {
+    name    = "a"
+    enabled = true
+  }
+}
+` + "`" + `,
+			},
+			{
+				Config: ` + "`" + `
+resource "google_repeated_e2e" "primary" {
+  items {
+    name    = "a"
+    enabled = false
+  }
+  items {
+    name    = "b"
+    enabled = true
+  }
+}
+` + "`" + `,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_repeated_e2e.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+		},
+	})
+}
+`
+		got, err := DetectExhaustiveMissingTests(schemaDiff, nil, parseTest(t, src), false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		st := got["google_repeated_e2e"].Fields["items.enabled"]
+		if st.Set.Status != StatusCovered {
+			t.Errorf("items.enabled.Set = %+v, want COVERED", st.Set)
+		}
+		if st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing false -> true" ||
+			st.Modify.CoveredBy != "true -> false: TestAccRepeatedE2e_toggle0Append1 (step 1 -> 2)" {
+			t.Errorf("items.enabled.Modify = %+v, want MISSING (missing false -> true; true -> false: step 1 -> 2)", st.Modify)
+		}
+	})
+}
+
+func TestDetectExhaustiveMissingTests_BoolExistingForceNewParentInFlattenedSchema(t *testing.T) {
+	// existing_fn_block is NOT in Fields (it already existed in Old), only in FlattenedSchema.New.
+	// Adding new_flag (without ForceNew: true on itself) under existing_fn_block must still
+	// inherit force_new for MODIFY and omission UNSET, while requiring both true and false for SET.
+	parentSchema := &schema.Schema{
+		Type:     schema.TypeList,
+		Optional: true,
+		ForceNew: true,
+		MaxItems: 1,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"existing_name": {Type: schema.TypeString, Required: true},
+				"new_flag":      {Type: schema.TypeBool, Optional: true},
+			},
+		},
+	}
+	childSchema := &schema.Schema{Type: schema.TypeBool, Optional: true}
+	schemaDiff := diff.SchemaDiff{
+		"google_existing_fn_parent": {
+			FlattenedSchema: diff.FlattenedSchemaRaw{
+				New: map[string]*schema.Schema{
+					"name":                            {Type: schema.TypeString, Required: true},
+					"existing_fn_block":               parentSchema,
+					"existing_fn_block.existing_name": {Type: schema.TypeString, Required: true},
+					"existing_fn_block.new_flag":      childSchema,
+				},
+			},
+			Fields: map[string]diff.FieldDiff{
+				"existing_fn_block.new_flag": {
+					New: childSchema,
+				},
+			},
+		},
+	}
+
+	testsTrueAndOmit := []*reader.Test{
+		{
+			Name: "TestAccExistingFnParent_basic",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_existing_fn_parent": {
+							"primary": {
+								"name":                            `"n1"`,
+								"existing_fn_block.existing_name": `"e1"`,
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			Name: "TestAccExistingFnParent_true",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_existing_fn_parent": {
+							"primary": {
+								"name":                            `"n1"`,
+								"existing_fn_block.existing_name": `"e1"`,
+								"existing_fn_block.new_flag":      "true",
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	gotMissing, err := DetectExhaustiveMissingTests(schemaDiff, nil, testsTrueAndOmit, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	info := gotMissing["google_existing_fn_parent"]
+	if info == nil {
+		t.Fatalf("expected existing_fn_block.new_flag to be missing explicit false")
+	}
+	st := info.Fields["existing_fn_block.new_flag"]
+	if st.Modify.Status != StatusExempt || st.Modify.ExemptCode != "force_new" {
+		t.Errorf("new_flag.Modify = %+v, want EXEMPT (force_new)", st.Modify)
+	}
+	if st.Unset.Status != StatusCovered || st.Unset.CoveredBy != "TestAccExistingFnParent_basic (step 1)" {
+		t.Errorf("new_flag.Unset = %+v, want COVERED via omission in basic test", st.Unset)
+	}
+	if st.Set.Status != StatusMissing || st.Set.MissingDetail != "missing false" {
+		t.Errorf("new_flag.Set = %+v, want MISSING (missing false)", st.Set)
+	}
+
+	testsComplete := append(append([]*reader.Test{}, testsTrueAndOmit...), &reader.Test{
+		Name: "TestAccExistingFnParent_false",
+		Steps: []reader.Step{
+			{
+				reader.ResourceBlock: {
+					"google_existing_fn_parent": {
+						"primary": {
+							"name":                            `"n1"`,
+							"existing_fn_block.existing_name": `"e1"`,
+							"existing_fn_block.new_flag":      "false",
+						},
+					},
+				},
+			},
+		},
+	})
+	gotComplete, err := DetectExhaustiveMissingTests(schemaDiff, nil, testsComplete, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(gotComplete) != 0 {
+		t.Errorf("expected existing_fn_block.new_flag fully covered once false added, got:\n%s", FormatExhaustiveMarkdown(gotComplete))
+	}
+}
+
+func TestDetectExhaustiveMissingTests_BoolPlanChecksAndInstanceIsolation(t *testing.T) {
+	schemaDiff := diff.SchemaDiff{
+		"google_bool_pc": {
+			Fields: map[string]diff.FieldDiff{
+				"flag_nodelete": {
+					New: &schema.Schema{Type: schema.TypeBool, Required: true},
+				},
+				"flag_replace": {
+					New: &schema.Schema{Type: schema.TypeBool, Required: true},
+				},
+				"flag_isolated": {
+					New: &schema.Schema{Type: schema.TypeBool, Required: true},
+				},
+			},
+		},
+	}
+
+	testFile := filepath.Join(t.TempDir(), "bool_plancheck_isolation_test.go")
+	src := `package service_test
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-provider-google-beta/google-beta/acctest"
+)
+
+func TestAccBoolPc_checks(t *testing.T) {
+	acctest.VcrTest(t, resource.TestCase{
+		Steps: []resource.TestStep{
+			{
+				Config: ` + "`" + `
+resource "google_bool_pc" "a" {
+  flag_nodelete = true
+  flag_replace  = true
+  flag_isolated = true
+}
+` + "`" + `,
+			},
+			{
+				// ExpectNoDelete covers flag_nodelete true -> false;
+				// b is a separate resource instance so a(true) -> b(false) must NOT cover flag_isolated MODIFY.
+				Config: ` + "`" + `
+resource "google_bool_pc" "a" {
+  flag_nodelete = false
+  flag_replace  = true
+  flag_isolated = true
+}
+resource "google_bool_pc" "b" {
+  flag_nodelete = true
+  flag_replace  = true
+  flag_isolated = false
+}
+` + "`" + `,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+					},
+				},
+			},
+			{
+				// ExpectNoDelete covers flag_nodelete false -> true.
+				Config: ` + "`" + `
+resource "google_bool_pc" "a" {
+  flag_nodelete = true
+  flag_replace  = true
+  flag_isolated = true
+}
+` + "`" + `,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+					},
+				},
+			},
+			{
+				// ResourceActionReplace must be rejected for flag_replace MODIFY while still covering SET(false).
+				Config: ` + "`" + `
+resource "google_bool_pc" "a" {
+  flag_nodelete = true
+  flag_replace  = false
+  flag_isolated = true
+}
+` + "`" + `,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bool_pc.a", plancheck.ResourceActionReplace),
+					},
+				},
+			},
+		},
+	})
+}
+`
+	if err := os.WriteFile(testFile, []byte(src), 0o600); err != nil {
+		t.Fatalf("error writing temp test file: %v", err)
+	}
+	parsedTests, errs := reader.ReadTestFiles([]string{testFile})
+	if len(errs) > 0 {
+		t.Fatalf("unexpected ReadTestFiles errors: %v", errs)
+	}
+
+	got, err := DetectExhaustiveMissingTests(schemaDiff, nil, parsedTests, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	info := got["google_bool_pc"]
+	if info == nil {
+		t.Fatalf("expected flag_replace and flag_isolated to remain incomplete")
+	}
+	if diffStr := cmp.Diff([]string{"flag_isolated", "flag_replace"}, info.IncompleteFields); diffStr != "" {
+		t.Errorf("IncompleteFields mismatch (-want +got):\n%s", diffStr)
+	}
+	if st := info.Fields["flag_nodelete"]; st.Set.Status != StatusCovered || st.Modify.Status != StatusCovered {
+		t.Errorf("flag_nodelete = %+v, want SET and MODIFY COVERED via ExpectNoDelete", st)
+	}
+	if st := info.Fields["flag_replace"]; st.Set.Status != StatusCovered ||
+		st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing true -> false, false -> true" {
+		t.Errorf("flag_replace = %+v, want SET COVERED and MODIFY MISSING (ResourceActionReplace rejected)", st)
+	}
+	if st := info.Fields["flag_isolated"]; st.Set.Status != StatusCovered ||
+		st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing true -> false, false -> true" {
+		t.Errorf("flag_isolated = %+v, want SET COVERED and MODIFY MISSING (separate instances do not cross-pollinate)", st)
+	}
+	wantSkipped := []string{
+		"TestAccBoolPc_checks (step 3 -> 4: plancheck expects ResourceActionReplace on google_bool_pc.a)",
+	}
+	if diffStr := cmp.Diff(wantSkipped, info.SkippedUpdateSteps); diffStr != "" {
+		t.Errorf("SkippedUpdateSteps mismatch (-want +got):\n%s", diffStr)
+	}
+}

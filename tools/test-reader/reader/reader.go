@@ -881,18 +881,22 @@ func readHCLBlockBody(body hcl.Body, fileBytes []byte) (Block, error) {
 		return m, fmt.Errorf("couldn't get hclsyntax body from %v", body)
 	}
 	errs := make([]error, 0)
+	blockCounts := make(map[string]int)
 	for _, block := range syntaxBody.Blocks {
 		blockConfig, err := readHCLBlockBody(block.Body, fileBytes)
 		if err != nil {
 			errs = append(errs, err)
 		}
 		if existing, ok := m[block.Type]; ok {
-			// Merge the attributes from the current block into the existing one.
+			// Merge the attributes from the current block into the existing one,
+			// preserving per-block positional alignment with NullValue padding.
 			if existingBlock, ok := existing.(Block); ok {
-				mergeBlocks(existingBlock, blockConfig)
+				mergeBlocks(existingBlock, blockConfig, blockCounts[block.Type])
+				blockCounts[block.Type]++
 			}
 		} else {
 			m[block.Type] = blockConfig
+			blockCounts[block.Type] = 1
 		}
 	}
 	if len(errs) > 0 {
@@ -901,13 +905,20 @@ func readHCLBlockBody(body hcl.Body, fileBytes []byte) (Block, error) {
 	return m, nil
 }
 
-// Perform a recursive one-way merge of b into a.
-func mergeBlocks(a, b Block) {
+// Perform a recursive one-way merge of b (a single block) into a (which holds
+// existingCount previously merged blocks), padding omitted attribute positions
+// with NullValue so repeated-block element indices stay aligned.
+func mergeBlocks(a, b Block, existingCount int) {
+	for k, av := range a {
+		if _, inB := b[k]; !inB {
+			appendNullToValue(a, k, av)
+		}
+	}
 	for k, bv := range b {
 		if av, ok := a[k]; ok {
 			if avr, ok := av.(Block); ok {
 				if bvr, ok := bv.(Block); ok {
-					mergeBlocks(avr, bvr)
+					mergeBlocks(avr, bvr, existingCount)
 				}
 			} else if avStr, aOk := av.(string); aOk {
 				if bvStr, bOk := bv.(string); bOk {
@@ -915,8 +926,37 @@ func mergeBlocks(a, b Block) {
 				}
 			}
 		} else {
-			a[k] = bv
+			a[k] = prependNullsToValue(bv, existingCount)
 		}
+	}
+}
+
+func appendNullToValue(parent Block, key string, val any) {
+	switch v := val.(type) {
+	case Block:
+		for ck, cv := range v {
+			appendNullToValue(v, ck, cv)
+		}
+	case string:
+		parent[key] = v + "\x00" + NullValue
+	}
+}
+
+func prependNullsToValue(val any, count int) any {
+	if count <= 0 {
+		return val
+	}
+	switch v := val.(type) {
+	case Block:
+		padded := make(Block, len(v))
+		for ck, cv := range v {
+			padded[ck] = prependNullsToValue(cv, count)
+		}
+		return padded
+	case string:
+		return strings.Repeat(NullValue+"\x00", count) + v
+	default:
+		return val
 	}
 }
 
