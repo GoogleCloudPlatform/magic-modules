@@ -1008,6 +1008,7 @@ func ResourceContainerCluster() *schema.Resource {
 									"service_account_permission_check": {
 										Type:         schema.TypeString,
 										Optional:     true,
+										Computed:     true,
 										ValidateFunc: validation.StringInSlice([]string{"ENABLED", "DISABLED"}, false),
 										Description:  `Whether GKE checks that the caller has iam.serviceAccounts.actAs on the service account of an auto-created node pool. Can be ENABLED or DISABLED.`,
 									},

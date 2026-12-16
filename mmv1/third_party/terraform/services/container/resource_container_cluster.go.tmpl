@@ -1135,8 +1135,8 @@ func ResourceContainerCluster() *schema.Resource {
 							Type:     schema.TypeList,
 							MaxItems: 1,
 							Optional: true,
-							// Computed so that a restriction config set outside Terraform is sent
-							// back unchanged when other cluster_autoscaling fields are updated.
+							// GKE keeps the current restriction config when it or any of its fields
+							// is omitted from an update, so omitted values are taken from state.
 							Computed:    true,
 							Description: `Restrictions on the settings that node auto-provisioning and ComputeClasses can use for auto-created node pools.`,
 							Elem: &schema.Resource{
@@ -1144,6 +1144,7 @@ func ResourceContainerCluster() *schema.Resource {
 									"service_account_permission_check": {
 										Type:         schema.TypeString,
 										Optional:     true,
+										Computed:     true,
 										ValidateFunc: validation.StringInSlice([]string{"ENABLED", "DISABLED"}, false),
 										Description:  `Whether GKE checks that the caller has iam.serviceAccounts.actAs on the service account of an auto-created node pool. Can be ENABLED or DISABLED.`,
 									},
@@ -6684,8 +6685,7 @@ func expandAutoprovisioningRestrictionConfig(configured interface{}) *container.
 	return &container.AutoprovisioningRestrictionConfig{
 		ServiceAccountPermissionCheck: config["service_account_permission_check"].(string),
 		AuthorizedServiceAccounts:     authorized,
-		// Send an empty list so that removing every authorized service account clears them.
-		ForceSendFields: []string{"AuthorizedServiceAccounts"},
+		ForceSendFields:               []string{"AuthorizedServiceAccounts"},
 	}
 }
 

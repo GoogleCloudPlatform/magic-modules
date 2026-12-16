@@ -5912,7 +5912,7 @@ func TestAccContainerCluster_withAutoprovisioningRestrictionConfig(t *testing.T)
 					},
 				},
 				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.service_account_permission_check", ""),
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.service_account_permission_check", "ENABLED"),
 					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.authorized_service_accounts.#", "1"),
 				),
 			},
@@ -5923,8 +5923,6 @@ func TestAccContainerCluster_withAutoprovisioningRestrictionConfig(t *testing.T)
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				// The block is Computed: omitting it while another cluster_autoscaling field
-				// changes keeps the restriction config from state.
 				Config: testAccContainerCluster_withAutoprovisioningRestrictionConfigOmitted(map[string]interface{}{
 					"cluster_name":    clusterName,
 					"sa_name":         saName,

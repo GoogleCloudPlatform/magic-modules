@@ -854,7 +854,7 @@ This block also contains several computed attributes, documented below.
 <a name="nested_autoprovisioning_restriction_config"></a>The `autoprovisioning_restriction_config` block supports:
 
 * `service_account_permission_check` - (Optional) Whether GKE checks that the caller has `iam.serviceAccounts.actAs`
-on the service account of an auto-created node pool. Can be `ENABLED` or `DISABLED`. Removing the
+on the service account of an auto-created node pool. Can be `ENABLED` or `DISABLED`. Removing this field or the
 `autoprovisioning_restriction_config` block does not change the setting on the cluster; set `DISABLED` to turn the check off.
 
 * `authorized_service_accounts` - (Optional) Service account emails that auto-created node pools and ComputeClasses
