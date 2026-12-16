@@ -789,7 +789,7 @@ func TestDetectExhaustiveMissingTests(t *testing.T) {
 						"fieldPath": "field_one",
 						"isNestedBlock": false,
 						"set": {"status": "COVERED", "coveredBy": "TestAccExample (step 1)"},
-						"modify": {"status": "MISSING"},
+						"modify": {"status": "MISSING", "coveredBy": "true -> false: TestAccExample (step 1 -> 2)", "missingDetail": "missing false -> true"},
 						"unset": {"status": "EXEMPT", "exemptCode": "required"}
 					}
 				},
@@ -808,7 +808,7 @@ func TestDetectExhaustiveMissingTests(t *testing.T) {
 		assert.NotNil(t, info)
 		assert.Equal(t, []string{"field_one"}, info.IncompleteFields)
 		assert.Equal(t, "✅ Covered<br><sub>TestAccExample (step 1)</sub>", info.Fields["field_one"].Set.FormatCell())
-		assert.Equal(t, "❌ **MISSING**", info.Fields["field_one"].Modify.FormatCell())
+		assert.Equal(t, "❌ **MISSING**<br><sub>missing false -> true; true -> false: TestAccExample (step 1 -> 2)</sub>", info.Fields["field_one"].Modify.FormatCell())
 		assert.Equal(t, "➖ *Exempt*<br><sub><code>required</code></sub>", info.Fields["field_one"].Unset.FormatCell())
 		assert.Equal(t, []string{"TestAccExample (step 1 -> 2: missing plancheck.ResourceActionUpdate on google_example_resource.default)"}, info.SkippedUpdateSteps)
 	})
@@ -872,6 +872,16 @@ func TestExhaustiveTransitionResultFormatCell(t *testing.T) {
 			name: "missing",
 			tr:   ExhaustiveTransitionResult{Status: "MISSING"},
 			want: "❌ **MISSING**",
+		},
+		{
+			name: "missing with detail only",
+			tr:   ExhaustiveTransitionResult{Status: "MISSING", MissingDetail: "missing true, false"},
+			want: "❌ **MISSING**<br><sub>missing true, false</sub>",
+		},
+		{
+			name: "missing with detail and partial coverage",
+			tr:   ExhaustiveTransitionResult{Status: "MISSING", MissingDetail: "missing false", CoveredBy: "true: TestAccFoo (step 1)"},
+			want: "❌ **MISSING**<br><sub>missing false; true: TestAccFoo (step 1)</sub>",
 		},
 		{
 			name: "empty defaults to missing",

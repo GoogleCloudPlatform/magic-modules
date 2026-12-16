@@ -14,10 +14,25 @@ const (
 	enumErrEnd   = "], got " + enumProbeVal
 )
 
+func isBoolField(field *schema.Schema) bool {
+	return field != nil && field.Type == schema.TypeBool
+}
+
+func initialSetStatus(field *schema.Schema) TransitionResult {
+	if isBoolField(field) {
+		return TransitionResult{Status: StatusMissing, MissingDetail: "missing true, false"}
+	}
+	return TransitionResult{Status: StatusMissing}
+}
+
 func initialModifyStatus(fieldPath string, field *schema.Schema, fullSchema map[string]*schema.Schema, hasUpdate bool) TransitionResult {
 	if !hasUpdate {
 		return TransitionResult{Status: StatusExempt, ExemptCode: "resource_not_updatable"}
 	}
+	// Check only field.ForceNew (never inherit ForceNew from a parent TypeList/TypeSet
+	// block): in Terraform Plugin SDKv2, ForceNew on a parent *schema.Resource block only
+	// forces replacement on count changes, not leaf edits, so omitting leaf ForceNew is a
+	// schema bug that MODIFY testing must catch rather than mask.
 	if field.ForceNew {
 		return TransitionResult{Status: StatusExempt, ExemptCode: "force_new"}
 	}
@@ -35,6 +50,9 @@ func initialModifyStatus(fieldPath string, field *schema.Schema, fullSchema map[
 	// satisfied by an in-place absent -> `{}` transition.
 	if isEmptySingleItemBlock(fieldPath, field, fullSchema) && field.Required {
 		return TransitionResult{Status: StatusExempt, ExemptCode: "empty_block"}
+	}
+	if isBoolField(field) {
+		return TransitionResult{Status: StatusMissing, MissingDetail: "missing true -> false, false -> true"}
 	}
 	return TransitionResult{Status: StatusMissing}
 }
