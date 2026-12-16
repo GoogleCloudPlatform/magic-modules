@@ -1,0 +1,14 @@
+resource "google_container_analysis_regional_occurrence" "{{$.PrimaryResourceId}}" {
+  location     = "us-central1"
+  resource_uri = "us-central1-docker.pkg.dev/my-project/my-repo/my-image@sha256:123abc"
+  # The regional note must already exist in the same location.
+  note_name = "projects/my-project/locations/us-central1/notes/my-attestation-note"
+
+  attestation {
+    serialized_payload = filebase64("path/to/my/payload.json")
+    signatures {
+      public_key_id = "openpgp4fpr:74FAF3B861BDA0870C7B6DEF607E48D2A663AEEA"
+      signature     = filebase64("path/to/my/payload.json.sig")
+    }
+  }
+}
