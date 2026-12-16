@@ -1309,6 +1309,18 @@ func flattenClusterAutoscaling(v interface{}, enableAutopilot bool) []map[string
 	if dccc, ok := a["defaultComputeClassConfig"].(map[string]interface{}); ok {
 		transformed["default_compute_class_enabled"] = dccc["enabled"]
 	}
+	if arc, ok := a["autoprovisioningRestrictionConfig"].(map[string]interface{}); ok {
+		restriction := make(map[string]interface{})
+		if v, ok := arc["serviceAccountPermissionCheck"].(string); ok && v != "" && v != "PERMISSION_CHECK_MODE_UNSPECIFIED" {
+			restriction["service_account_permission_check"] = v
+		}
+		if v := arc["authorizedServiceAccounts"]; v != nil {
+			restriction["authorized_service_accounts"] = v
+		}
+		if len(restriction) > 0 {
+			transformed["autoprovisioning_restriction_config"] = []map[string]interface{}{restriction}
+		}
+	}
 
 	if len(transformed) == 0 {
 		return nil

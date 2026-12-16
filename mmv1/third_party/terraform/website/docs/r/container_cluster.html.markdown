@@ -777,6 +777,11 @@ when deciding to remove nodes from a cluster. Can be `BALANCED` or `OPTIMIZE_UTI
 
 * `default_compute_class_enabled` - (Optional) Specifies whether default compute class behaviour is enabled. If enabled, cluster autoscaler will use Compute Class with name default for all the workloads, if not overriden.
 
+* `autoprovisioning_restriction_config` - (Optional) Restrictions on the settings that node auto-provisioning and
+ComputeClasses can use for auto-created node pools. Applies to GKE Standard and Autopilot clusters. See
+[Configure service accounts for auto-created nodes](https://cloud.google.com/kubernetes-engine/docs/security/configure-node-service-accounts).
+Structure is [documented below](#nested_autoprovisioning_restriction_config).
+
 <a name="nested_resource_limits"></a>The `resource_limits` block supports:
 
 * `resource_type` - (Required) The type of the resource. For example, `cpu` and
@@ -845,6 +850,15 @@ This block also contains several computed attributes, documented below.
 * `batch_node_count` - (Optional) Number of blue nodes to drain in a batch. Only one of the batch_percentage or batch_node_count can be specified.
 
 * `batch_soak_duration` - (Optional) Soak time after each batch gets drained. A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.5s".`.
+
+<a name="nested_autoprovisioning_restriction_config"></a>The `autoprovisioning_restriction_config` block supports:
+
+* `service_account_permission_check` - (Optional) Whether GKE checks that the caller has `iam.serviceAccounts.actAs`
+on the service account of an auto-created node pool. Can be `ENABLED` or `DISABLED`. Removing the
+`autoprovisioning_restriction_config` block does not change the setting on the cluster; set `DISABLED` to turn the check off.
+
+* `authorized_service_accounts` - (Optional) Service account emails that auto-created node pools and ComputeClasses
+can use without the permission check.
 
 <a name="nested_authenticator_groups_config"></a>The `authenticator_groups_config` block supports:
 

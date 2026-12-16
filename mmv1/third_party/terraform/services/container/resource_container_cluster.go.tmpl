@@ -1131,6 +1131,31 @@ func ResourceContainerCluster() *schema.Resource {
 						  Optional:    true,
 						  Description: `Specifies whether default compute class behaviour is enabled. If enabled, cluster autoscaler will use Compute Class with name default for all the workloads, if not overriden.`,
 						},
+						"autoprovisioning_restriction_config": {
+							Type:     schema.TypeList,
+							MaxItems: 1,
+							Optional: true,
+							// Computed so that a restriction config set outside Terraform is sent
+							// back unchanged when other cluster_autoscaling fields are updated.
+							Computed:    true,
+							Description: `Restrictions on the settings that node auto-provisioning and ComputeClasses can use for auto-created node pools.`,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"service_account_permission_check": {
+										Type:         schema.TypeString,
+										Optional:     true,
+										ValidateFunc: validation.StringInSlice([]string{"ENABLED", "DISABLED"}, false),
+										Description:  `Whether GKE checks that the caller has iam.serviceAccounts.actAs on the service account of an auto-created node pool. Can be ENABLED or DISABLED.`,
+									},
+									"authorized_service_accounts": {
+										Type:        schema.TypeSet,
+										Optional:    true,
+										Elem:        &schema.Schema{Type: schema.TypeString},
+										Description: `Service account emails that auto-created node pools and ComputeClasses can use without the permission check.`,
+									},
+								},
+							},
+						},
 					},
 				},
 			},
@@ -6635,12 +6660,32 @@ func expandClusterAutoscaling(configured interface{}, d *schema.ResourceData) *c
 		defaults = expandAutoProvisioningDefaults(config["auto_provisioning_defaults"], d)
 	}
 	return &container.ClusterAutoscaling{
-		EnableNodeAutoprovisioning:       config["enabled"].(bool),
-		ResourceLimits:                   resourceLimits,
-		DefaultComputeClassConfig:        defaultCCConfig,
-		AutoscalingProfile:               config["autoscaling_profile"].(string),
-		AutoprovisioningNodePoolDefaults: defaults,
-		AutoprovisioningLocations:        tpgresource.ConvertStringArr(config["auto_provisioning_locations"].([]interface{})),
+		EnableNodeAutoprovisioning:        config["enabled"].(bool),
+		ResourceLimits:                    resourceLimits,
+		DefaultComputeClassConfig:         defaultCCConfig,
+		AutoscalingProfile:                config["autoscaling_profile"].(string),
+		AutoprovisioningNodePoolDefaults:  defaults,
+		AutoprovisioningLocations:         tpgresource.ConvertStringArr(config["auto_provisioning_locations"].([]interface{})),
+		AutoprovisioningRestrictionConfig: expandAutoprovisioningRestrictionConfig(config["autoprovisioning_restriction_config"]),
+	}
+}
+
+func expandAutoprovisioningRestrictionConfig(configured interface{}) *container.AutoprovisioningRestrictionConfig {
+	l, ok := configured.([]interface{})
+	if !ok || len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	config := l[0].(map[string]interface{})
+
+	var authorized []string
+	if v, ok := config["authorized_service_accounts"].(*schema.Set); ok {
+		authorized = tpgresource.ConvertStringSet(v)
+	}
+	return &container.AutoprovisioningRestrictionConfig{
+		ServiceAccountPermissionCheck: config["service_account_permission_check"].(string),
+		AuthorizedServiceAccounts:     authorized,
+		// Send an empty list so that removing every authorized service account clears them.
+		ForceSendFields: []string{"AuthorizedServiceAccounts"},
 	}
 }
 
@@ -8708,8 +8753,24 @@ func flattenClusterAutoscaling(a *container.ClusterAutoscaling) []map[string]int
 	if a.DefaultComputeClassConfig != nil {
 	  r["default_compute_class_enabled"] = a.DefaultComputeClassConfig.Enabled
 	}
+	if a.AutoprovisioningRestrictionConfig != nil {
+		r["autoprovisioning_restriction_config"] = flattenAutoprovisioningRestrictionConfig(a.AutoprovisioningRestrictionConfig)
+	}
 
 	return []map[string]interface{}{r}
+}
+
+func flattenAutoprovisioningRestrictionConfig(c *container.AutoprovisioningRestrictionConfig) []map[string]interface{} {
+	check := c.ServiceAccountPermissionCheck
+	if check == "PERMISSION_CHECK_MODE_UNSPECIFIED" {
+		check = ""
+	}
+	return []map[string]interface{}{
+		{
+			"service_account_permission_check": check,
+			"authorized_service_accounts":      c.AuthorizedServiceAccounts,
+		},
+	}
 }
 
 func flattenAutoProvisioningDefaults(a *container.AutoprovisioningNodePoolDefaults) []map[string]interface{} {

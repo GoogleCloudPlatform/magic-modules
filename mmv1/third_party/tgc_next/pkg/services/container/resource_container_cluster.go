@@ -997,6 +997,29 @@ func ResourceContainerCluster() *schema.Resource {
 							Optional:    true,
 							Description: `Specifies whether default compute class behaviour is enabled. If enabled, cluster autoscaler will use Compute Class with name default for all the workloads, if not overriden.`,
 						},
+						"autoprovisioning_restriction_config": {
+							Type:        schema.TypeList,
+							MaxItems:    1,
+							Optional:    true,
+							Computed:    true,
+							Description: `Restrictions on the settings that node auto-provisioning and ComputeClasses can use for auto-created node pools.`,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"service_account_permission_check": {
+										Type:         schema.TypeString,
+										Optional:     true,
+										ValidateFunc: validation.StringInSlice([]string{"ENABLED", "DISABLED"}, false),
+										Description:  `Whether GKE checks that the caller has iam.serviceAccounts.actAs on the service account of an auto-created node pool. Can be ENABLED or DISABLED.`,
+									},
+									"authorized_service_accounts": {
+										Type:        schema.TypeSet,
+										Optional:    true,
+										Elem:        &schema.Schema{Type: schema.TypeString},
+										Description: `Service account emails that auto-created node pools and ComputeClasses can use without the permission check.`,
+									},
+								},
+							},
+						},
 					},
 				},
 			},
