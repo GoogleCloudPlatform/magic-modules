@@ -268,7 +268,6 @@ fun ParametrizedWithType.vcrEnvironmentVariables(config: AccTestConfiguration, p
     hiddenVariable("env.VCR_PATH", "%system.teamcity.build.checkoutDir%/fixtures", "Cassette directory")
     val all = "./${providerName}/services/..."
     select("env.TEST", all, options = listOf(all) + vcrServicePaths)
-    hiddenVariable("env.TC_BRANCH", "%teamcity.build.branch%", "Build branch")
     hiddenVariable("env.GOOGLE_INFRA_PROJECT", config.infraProject, "The project that's linked to the GCS bucket storing VCR cassettes")
     hiddenVariable("env.VCR_BUCKET_NAME", config.vcrBucketName, "The name of the GCS bucket storing VCR cassettes")
 }

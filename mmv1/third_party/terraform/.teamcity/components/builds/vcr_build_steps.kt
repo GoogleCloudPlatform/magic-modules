@@ -7,6 +7,7 @@
 
 package builds
 
+import jetbrains.buildServer.configs.kotlin.BuildStep
 import jetbrains.buildServer.configs.kotlin.BuildSteps
 import jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep
 
@@ -83,20 +84,6 @@ fun BuildSteps.runVcrAcceptanceTests() {
     })
 }
 
-private val authenticateVcrStorage = """
-    set -e
-    cleanup() {
-        set +e
-        rm -f google-account.json
-        gcloud auth application-default revoke
-        gcloud auth revoke --all
-    }
-    trap cleanup EXIT
-    echo "${'$'}{GOOGLE_CREDENTIALS}" > google-account.json
-    chmod 600 google-account.json
-    gcloud auth activate-service-account --key-file=google-account.json
-""".trimIndent()
-
 fun BuildSteps.runVcrTestRecordingSetup() {
     step(ScriptBuildStep {
         name = "Setup for running VCR tests: if in REPLAY mode, download existing cassettes"
@@ -107,7 +94,7 @@ fun BuildSteps.runVcrTestRecordingSetup() {
             echo "VCR_PATH: ${'$'}{VCR_PATH}"
             
             # Ensure directory exists regardless of VCR mode
-            mkdir -p "${'$'}VCR_PATH" || exit 1
+            mkdir -p ${'$'}VCR_PATH
             
             if [ "${'$'}VCR_MODE" = "RECORDING" ]; then
                 echo "RECORDING MODE - skipping this build step; nothing needed from Cloud Storage bucket"
@@ -116,20 +103,30 @@ fun BuildSteps.runVcrTestRecordingSetup() {
 
             echo "REPLAY MODE- retrieving cassettes from Cloud Storage bucket"
 
-            ${authenticateVcrStorage.prependIndent("            ").trimStart()}
+            # Authenticate gcloud CLI
+            echo "${'$'}{GOOGLE_CREDENTIALS}" > google-account.json
+            chmod 600 google-account.json
+            gcloud auth activate-service-account --key-file=google-account.json
+
+            # Pull files from GCS
+            echo "Listing files present in gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/"
+            gsutil ls -p ${'$'}GOOGLE_INFRA_PROJECT gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/
 
             echo "Copying files present in gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/"
-            gsutil -m cp "gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/*" "${'$'}VCR_PATH"
+            gsutil -m cp gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/* ${'$'}VCR_PATH
 
-            branch_files="gs://${'$'}VCR_BUCKET_NAME/beta/${'$'}TC_BRANCH/fixtures/*"
-            if error=$(gsutil ls "${'$'}branch_files" 2>&1 >/dev/null); then
-                gsutil -m cp "${'$'}branch_files" "${'$'}VCR_PATH"
-            elif [[ "${'$'}error" == "CommandException: One or more URLs matched no objects." ]]; then
-                echo "No branch cassettes; using the base fixtures"
-            else
-                echo "Cannot list branch cassettes: ${'$'}error" >&2
-                exit 1
-            fi
+            # copy branch-specific cassettes over master. This might fail but that's ok if the folder doesnt exist
+            export BRANCH_NAME=%teamcity.build.branch%
+            echo "Attempting to copy branch-specific files, if they exist: gs://${'$'}VCR_BUCKET_NAME/beta/${'$'}BRANCH_NAME/fixtures/*"
+            gsutil -m cp gs://${'$'}VCR_BUCKET_NAME/beta/${'$'}BRANCH_NAME/fixtures/* ${'$'}VCR_PATH
+
+            echo "Listing files present in ${'$'}VCR_PATH:"
+            ls ${'$'}VCR_PATH
+
+            # Cleanup
+            rm google-account.json
+            gcloud auth application-default revoke
+            gcloud auth revoke --all
 
             echo "Finished"
         """.trimIndent()
@@ -142,6 +139,7 @@ fun BuildSteps.runVcrTestRecordingSetup() {
 fun BuildSteps.runVcrTestRecordingSaveCassettes() {
     step(ScriptBuildStep {
         name = "Tasks after running VCR tests: if in RECORDING mode, push new cassettes to GCS"
+        executionMode = BuildStep.ExecutionMode.RUN_ON_FAILURE
         scriptContent = """
             #!/bin/bash
             echo "VCR Testing: Post-test steps"
@@ -155,21 +153,40 @@ fun BuildSteps.runVcrTestRecordingSaveCassettes() {
 
             echo "RECORDING MODE - push new cassettes to Cloud Storage bucket"
 
-            ${authenticateVcrStorage.prependIndent("            ").trimStart()}
+            # Authenticate gcloud CLI
+            echo "${'$'}{GOOGLE_CREDENTIALS}" > google-account.json
+            chmod 600 google-account.json
+            gcloud auth activate-service-account --key-file=google-account.json
+
+            echo "Listing files present in ${'$'}VCR_PATH:"
+            ls ${'$'}VCR_PATH
 
             # Fail early & explicitly if no files were created in the previous step
-            shopt -s nullglob
-            files=("${'$'}VCR_PATH"/*)
-            if (( ${'$'}{#files[@]} == 0 )); then
+            export FILE_COUNT=${'$'}(ls ${'$'}VCR_PATH | wc -l)
+            if test ${'$'}FILE_COUNT -le "0"; then
                 echo "No cassette files found locally to upload to Cloud Storage bucket"
                 exit 1
             fi
 
-            destination="gs://${'$'}VCR_BUCKET_NAME/beta"
-            if [[ "${'$'}TC_BRANCH" != refs/heads/main ]]; then
-                destination+="/${'$'}TC_BRANCH"
+            export BRANCH_NAME=%teamcity.build.branch%
+            if [ "${'$'}BRANCH_NAME" = "refs/heads/main" ]; then
+                echo "Using main branch, so copying files to fixures/ in root of Cloud Storage bucket"
+
+                echo "Listing files already present in gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/:"
+                gsutil ls -p ${'$'}GOOGLE_INFRA_PROJECT gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/
+
+                echo "Copying files to Cloud Storage bucket:"
+                gsutil -m cp ${'$'}VCR_PATH/* gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/
+            else
+                echo "Using ${'$'}BRANCH_NAME branch, so copying files to ${'$'}BRANCH_NAME/fixtures/ folder in Cloud Storage bucket"
+
+                gsutil -m cp ${'$'}VCR_PATH/* gs://${'$'}VCR_BUCKET_NAME/beta/${'$'}BRANCH_NAME/fixtures/
             fi
-            gsutil -m cp "${'$'}{files[@]}" "${'$'}destination/fixtures/"
+
+            # Cleanup
+            rm google-account.json
+            gcloud auth application-default revoke
+            gcloud auth revoke --all
 
             echo "Finished"
         """.trimIndent()

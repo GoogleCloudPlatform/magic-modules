@@ -103,8 +103,6 @@ See the section above about how to customise and run a Custom Build.
 
 ### Triggering VCR tests to record new cassettes
 
-Replay requires the base cassettes and uses branch cassettes when available. If the branch has no cassettes, replay uses the base set alone. Failed lookups, downloads or recording uploads fail the build.
-
 Sometimes VCR cassettes need to be re-recorded by manual intervention, for example if a VCR test is failing across all PRs due to a bad cassette that isn't being replaced. Our VCR tests on PRs only use the Beta provider, so the only place to record VCR cassettes in TeamCity is:
 
 * [`Google Beta > VCR  Recording`](https://hashicorp.teamcity.com/project/TerraformProviders_GoogleCloud_GOOGLE_BETA_VCRRECORDING#all-projects)
@@ -114,7 +112,7 @@ There are two build configurations in this project: one for using hashicorp/terr
 The VCR recording feature allows you to run tests across multiple service packages at once, if needed. The tests are run using the same command as the [Makefile's `testacc` target](https://github.com/hashicorp/terraform-provider-google/blob/6f7a4648aef25bce130817c38556dabbe8265bc3/GNUmakefile#L17-L18), so the values you need to set in custom builds should be familiar:
 
 * TEST - Controls which folders are scanned for tests to run. This defaults to `./google-beta/services/...` but you can make the build faster by specifying a single service package like `./google-beta/services/pubsub`, if possible.
-* TEST_PREFIX - Use `TestAcc` or comma-separated exact test names, e.g. `TestAccTest1,TestAccTest2`. Remove saved `TESTARGS` overrides. Cassettes are uploaded only after a successful recording run.
+* TEST_PREFIX - Use `TestAcc` or comma-separated exact test names, e.g. `TestAccTest1,TestAccTest2`. Remove saved `TESTARGS` overrides.
 * VCR_MODE - this defaults to `RECORDING`, but you can change it to `REPLAYING`.
 
 NOTE: VCR_PATH is already set and doesn't need to be altered.
