@@ -62,34 +62,29 @@ samples:
       - name: dialogflow_regional_document_basic
       - name: dialogflow_regional_document_basic_update
       - name: dialogflow_regional_document_basic
-  # Excluded from docs because enable_auto_reload requires a public URL, and
-  # public-URL knowledge types (such as FAQ) are currently only supported in
-  # the global location (regional endpoints return 501 UNIMPLEMENTED).
   - name: dialogflow_regional_document_content_uri
     primary_resource_id: default
-    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dialogflow/dialogflow_regional_document_content_uri.tf.tmpl
     resource_id_vars:
-      knowledge_base_name: public-url-knowledge-base
-      display_name: public-url-document
+      bucket_name: dialogflow-doc-bucket
+      knowledge_base_name: gcs-knowledge-base
+      display_name: gcs-document
     steps:
-      - name: dialogflow_regional_document_content_uri
-        vars:
-          enable_auto_reload: 'true'
+      - vars:
           metadata_category: storage
-      - name: dialogflow_regional_document_content_uri_update
-        vars:
-          enable_auto_reload: 'false'
+      - vars:
           metadata_category: cloud-storage
-      - name: dialogflow_regional_document_content_uri_clear
 parameters:
   - name: location
     type: String
     required: true
     immutable: true
     url_param_only: true
+    validation:
+      function: 'verify.StringNotInSlice([]string{"global"}, true)'
     description: |
       The location of the regional document (for example, `us-central1`).
-      For global documents, use `google_dialogflow_document`.
+      Must be a regional location (not `global`); for global documents, use `google_dialogflow_document`.
   - name: knowledgeBase
     type: String
     required: true
@@ -156,13 +151,6 @@ properties:
     description: |
       The raw content of the document, base64-encoded.
       This field is only permitted for `EXTRACTIVE_QA` and `FAQ` knowledge types.
-  - name: enableAutoReload
-    type: Boolean
-    send_empty_value: true
-    description: |
-      If true, Dialogflow attempts to automatically reload the document every day.
-      If false or unspecified, automatic reload is disabled.
-      Only supported for documents sourced from a public URL.
   - name: metadata
     type: KeyValuePairs
     description: |
