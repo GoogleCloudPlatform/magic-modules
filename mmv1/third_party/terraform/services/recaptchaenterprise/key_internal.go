@@ -532,7 +532,7 @@ func canonicalizeKeyInitialState(rawInitial, rawDesired *Key) (*Key, error) {
 		}
 	}
 
-	if rawInitial.IosSettings != nil && rawInitial.IosSettings.AppleDeveloperId != nil {
+	if rawInitial.IosSettings != nil && rawInitial.IosSettings.AppleDeveloperId != nil && !rawInitial.IosSettings.AppleDeveloperId.Empty() {
 		// PrivateKey is INPUT_ONLY and never returned by GetKey; clear any value
 		// propagated from fetchState so updates modifying PrivateKey still produce a diff.
 		rawInitial.IosSettings.AppleDeveloperId.PrivateKey = nil
