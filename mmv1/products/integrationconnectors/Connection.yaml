@@ -193,6 +193,21 @@ samples:
           enc_key: sample_encryption_key_updated
           enc_type: CUSTOMER_MANAGED
           kms_key_name: sampleKmsKey2
+      - name: integration_connectors_connection_listener_auth_user_password
+        vars:
+          auth_key: sampleListenerAuthKey2
+          username: listener2@xyz.com
+          secret_ver: '2'
+          string_key: sample_string_updated
+          string_val: sampleString2
+          bool_key: sample_boolean_updated
+          bool_val: 'true'
+          int_key: sample_integer_updated
+          int_val: '2'
+          secret_key: sample_secret_updated
+          enc_key: sample_encryption_key_updated
+          enc_type: CUSTOMER_MANAGED
+          kms_key_name: sampleKmsKey2
       - name: integration_connectors_connection_listener_auth_user_password_unset_rest
       - name: integration_connectors_connection_listener_auth_user_password_unset_first
       - name: integration_connectors_connection_listener_auth_ssh_with_vars
@@ -268,6 +283,16 @@ samples:
           secret_ver: '2'
           scopes: '["sample_scope_1", "sample_scope_3"]'
           enable_pkce: 'false'
+          auth_uri: https://example.com/auth2
+      - name: integration_connectors_connection_listener_auth_code
+        vars:
+          auth_code: sampleauthcode2
+          pkce_verifier: samplepkceverifier2
+          redirect_uri: https://example.com/callback2
+          client_id: sampleclientid2
+          secret_ver: '2'
+          scopes: '["sample_scope_1", "sample_scope_3"]'
+          enable_pkce: 'true'
           auth_uri: https://example.com/auth2
       - name: integration_connectors_connection_listener_auth_code_partial
         vars:

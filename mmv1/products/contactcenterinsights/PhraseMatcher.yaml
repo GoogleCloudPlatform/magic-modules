@@ -46,6 +46,9 @@ samples:
       - vars:
           version_tag: v2
       - name: contact_center_insights_phrase_matcher_full_update
+      - name: contact_center_insights_phrase_matcher_full
+        vars:
+          version_tag: v4
       - name: contact_center_insights_phrase_matcher_full_unset
 parameters:
   - name: location

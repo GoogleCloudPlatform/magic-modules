@@ -76,6 +76,7 @@ samples:
     steps:
       - name: dialogflowcx_flow_transition_routes_full
       - name: dialogflowcx_flow_transition_routes_update
+      - name: dialogflowcx_flow_transition_routes_full
       - name: dialogflowcx_flow_transition_routes_unset_rest
       - name: dialogflowcx_flow_transition_routes_unset_first
       - name: dialogflowcx_flow_transition_routes_unset_dtmf

@@ -21850,6 +21850,35 @@ func TestAccContainerCluster_withWizSensorConfig(t *testing.T) {
 					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.proxy_secret_uri", ""),
 				),
 			},
+			{
+				ResourceName:      "google_container_cluster.with_wiz_sensor",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version = "latest" is a write-only input resolved by GKE; deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withWizSensorAllURIs(clusterName, suffix, networkName, subnetworkName, true),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.with_wiz_sensor", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.http_load_balancing.0.disabled", "true"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.enabled", "true"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.registry_secret_uri"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.proxy_secret_uri"),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.with_wiz_sensor",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version = "latest" is a write-only input resolved by GKE; deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
 		},
 	})
 }

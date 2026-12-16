@@ -474,3 +474,54 @@ resource "google_compute_snapshot" "foobar" {
 }
 `, context)
 }
+
+func TestAccComputeSnapshot_guestFlushFalse(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeSnapshotDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeSnapshot_guestFlushFalse(context),
+			},
+			{
+				ResourceName:      "google_compute_snapshot.snapshot",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// guest_flush, source_disk, and zone are create-only inputs not returned by the API.
+				ImportStateVerifyIgnore: []string{"guest_flush", "source_disk", "zone"},
+			},
+		},
+	})
+}
+
+func testAccComputeSnapshot_guestFlushFalse(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "debian" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_disk" "persistent" {
+  name  = "tf-test-debian-disk-%{random_suffix}"
+  image = data.google_compute_image.debian.self_link
+  size  = 10
+  type  = "pd-ssd"
+  zone  = "us-central1-a"
+}
+
+resource "google_compute_snapshot" "snapshot" {
+  name              = "tf-test-snapshot-%{random_suffix}"
+  source_disk       = google_compute_disk.persistent.id
+  zone              = "us-central1-a"
+  storage_locations = ["us-central1"]
+  guest_flush       = false
+}
+`, context)
+}

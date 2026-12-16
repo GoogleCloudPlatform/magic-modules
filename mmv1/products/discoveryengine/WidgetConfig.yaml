@@ -49,6 +49,9 @@ samples:
           enable_result_score: 'true'
       - vars:
           display_name: updated-widget-config
+          enable_result_score: 'false'
+      - vars:
+          display_name: default-widget-config
           enable_result_score: null
 parameters:
   - name: location
