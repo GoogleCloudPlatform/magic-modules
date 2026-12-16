@@ -1898,7 +1898,8 @@ func TestDetectExhaustiveMissingTests_BoolLifecycleAndDirections(t *testing.T) {
 						},
 					},
 					"fn_parent.child_bool": {
-						// Intentionally omits ForceNew on child to verify ForceNew ancestor propagation.
+						// Intentionally omits ForceNew on child: in SDKv2, parent TypeList ForceNew
+						// does not make leaf edits ForceNew, so MODIFY must NOT be exempt.
 						New: &schema.Schema{Type: schema.TypeBool, Optional: true},
 					},
 					"output_bool": {
@@ -1935,8 +1936,8 @@ func TestDetectExhaustiveMissingTests_BoolLifecycleAndDirections(t *testing.T) {
 		if mod := info.Fields["forcenew_bool"].Modify; mod.Status != StatusExempt || mod.ExemptCode != "force_new" {
 			t.Errorf("forcenew_bool.Modify = %+v, want EXEMPT (force_new)", mod)
 		}
-		if mod := info.Fields["fn_parent.child_bool"].Modify; mod.Status != StatusExempt || mod.ExemptCode != "force_new" {
-			t.Errorf("fn_parent.child_bool.Modify = %+v, want EXEMPT (force_new via ancestor)", mod)
+		if mod := info.Fields["fn_parent.child_bool"].Modify; mod.Status != StatusMissing || mod.MissingDetail != "missing true -> false, false -> true" {
+			t.Errorf("fn_parent.child_bool.Modify = %+v, want MISSING (parent ForceNew must not exempt leaf without ForceNew)", mod)
 		}
 		if unset := info.Fields["req_bool"].Unset; unset.Status != StatusExempt || unset.ExemptCode != "required" {
 			t.Errorf("req_bool.Unset = %+v, want EXEMPT (required)", unset)
@@ -2272,7 +2273,7 @@ func TestDetectExhaustiveMissingTests_BoolLifecycleAndDirections(t *testing.T) {
 func TestDetectExhaustiveMissingTests_BoolForceNewAndNoUpdate(t *testing.T) {
 	dummyCRUD := func(d *schema.ResourceData, meta interface{}) error { return nil }
 
-	t.Run("ForceNew bools and ForceNew parent blocks require both true and false", func(t *testing.T) {
+	t.Run("ForceNew bools require both true and false", func(t *testing.T) {
 		schemaDiff := diff.SchemaDiff{
 			"google_fn_bool_res": {
 				Fields: map[string]diff.FieldDiff{
@@ -2295,8 +2296,7 @@ func TestDetectExhaustiveMissingTests_BoolForceNewAndNoUpdate(t *testing.T) {
 						},
 					},
 					"fn_block.flag": {
-						// Only parent has ForceNew: true; child should inherit force_new & omission unset.
-						New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true, ForceNew: true},
 					},
 				},
 			},
@@ -3141,10 +3141,12 @@ resource "google_repeated_e2e" "primary" {
 	})
 }
 
-func TestDetectExhaustiveMissingTests_BoolExistingForceNewParentInFlattenedSchema(t *testing.T) {
-	// existing_fn_block is NOT in Fields (it already existed in Old), only in FlattenedSchema.New.
-	// Adding new_flag (without ForceNew: true on itself) under existing_fn_block must still
-	// inherit force_new for MODIFY and omission UNSET, while requiring both true and false for SET.
+func TestDetectExhaustiveMissingTests_BoolForceNewParentDoesNotExemptChildWithoutLeafForceNew(t *testing.T) {
+	// existing_fn_block has ForceNew: true in FlattenedSchema.New, while new_flag omits
+	// leaf ForceNew: true. In Terraform Plugin SDKv2, ForceNew on a parent TypeList/TypeSet
+	// *schema.Resource block only triggers replacement on block count changes, NOT leaf edits;
+	// therefore new_flag must NOT be exempted from MODIFY or given omission UNSET (catching
+	// missing-leaf-ForceNew schema bugs instead of masking them).
 	parentSchema := &schema.Schema{
 		Type:     schema.TypeList,
 		Optional: true,
@@ -3152,7 +3154,7 @@ func TestDetectExhaustiveMissingTests_BoolExistingForceNewParentInFlattenedSchem
 		MaxItems: 1,
 		Elem: &schema.Resource{
 			Schema: map[string]*schema.Schema{
-				"existing_name": {Type: schema.TypeString, Required: true},
+				"existing_name": {Type: schema.TypeString, Required: true, ForceNew: true},
 				"new_flag":      {Type: schema.TypeBool, Optional: true},
 			},
 		},
@@ -3164,7 +3166,7 @@ func TestDetectExhaustiveMissingTests_BoolExistingForceNewParentInFlattenedSchem
 				New: map[string]*schema.Schema{
 					"name":                            {Type: schema.TypeString, Required: true},
 					"existing_fn_block":               parentSchema,
-					"existing_fn_block.existing_name": {Type: schema.TypeString, Required: true},
+					"existing_fn_block.existing_name": {Type: schema.TypeString, Required: true, ForceNew: true},
 					"existing_fn_block.new_flag":      childSchema,
 				},
 			},
@@ -3176,7 +3178,9 @@ func TestDetectExhaustiveMissingTests_BoolExistingForceNewParentInFlattenedSchem
 		},
 	}
 
-	testsTrueAndOmit := []*reader.Test{
+	// Separate tests for omitted, true, and false cover SET, but MUST leave MODIFY and
+	// in-place UNSET missing because new_flag does not declare leaf ForceNew: true.
+	testsSeparate := []*reader.Test{
 		{
 			Name: "TestAccExistingFnParent_basic",
 			Steps: []reader.Step{
@@ -3208,49 +3212,41 @@ func TestDetectExhaustiveMissingTests_BoolExistingForceNewParentInFlattenedSchem
 				},
 			},
 		},
-	}
-
-	gotMissing, err := DetectExhaustiveMissingTests(schemaDiff, nil, testsTrueAndOmit, false)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	info := gotMissing["google_existing_fn_parent"]
-	if info == nil {
-		t.Fatalf("expected existing_fn_block.new_flag to be missing explicit false")
-	}
-	st := info.Fields["existing_fn_block.new_flag"]
-	if st.Modify.Status != StatusExempt || st.Modify.ExemptCode != "force_new" {
-		t.Errorf("new_flag.Modify = %+v, want EXEMPT (force_new)", st.Modify)
-	}
-	if st.Unset.Status != StatusCovered || st.Unset.CoveredBy != "TestAccExistingFnParent_basic (step 1)" {
-		t.Errorf("new_flag.Unset = %+v, want COVERED via omission in basic test", st.Unset)
-	}
-	if st.Set.Status != StatusMissing || st.Set.MissingDetail != "missing false" {
-		t.Errorf("new_flag.Set = %+v, want MISSING (missing false)", st.Set)
-	}
-
-	testsComplete := append(append([]*reader.Test{}, testsTrueAndOmit...), &reader.Test{
-		Name: "TestAccExistingFnParent_false",
-		Steps: []reader.Step{
-			{
-				reader.ResourceBlock: {
-					"google_existing_fn_parent": {
-						"primary": {
-							"name":                            `"n1"`,
-							"existing_fn_block.existing_name": `"e1"`,
-							"existing_fn_block.new_flag":      "false",
+		{
+			Name: "TestAccExistingFnParent_false",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_existing_fn_parent": {
+							"primary": {
+								"name":                            `"n1"`,
+								"existing_fn_block.existing_name": `"e1"`,
+								"existing_fn_block.new_flag":      "false",
+							},
 						},
 					},
 				},
 			},
 		},
-	})
-	gotComplete, err := DetectExhaustiveMissingTests(schemaDiff, nil, testsComplete, false)
+	}
+
+	gotMissing, err := DetectExhaustiveMissingTests(schemaDiff, nil, testsSeparate, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(gotComplete) != 0 {
-		t.Errorf("expected existing_fn_block.new_flag fully covered once false added, got:\n%s", FormatExhaustiveMarkdown(gotComplete))
+	info := gotMissing["google_existing_fn_parent"]
+	if info == nil {
+		t.Fatalf("expected existing_fn_block.new_flag to require MODIFY and in-place UNSET without leaf ForceNew")
+	}
+	st := info.Fields["existing_fn_block.new_flag"]
+	if st.Set.Status != StatusCovered {
+		t.Errorf("new_flag.Set = %+v, want COVERED", st.Set)
+	}
+	if st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing true -> false, false -> true" {
+		t.Errorf("new_flag.Modify = %+v, want MISSING (missing true -> false, false -> true)", st.Modify)
+	}
+	if st.Unset.Status != StatusMissing {
+		t.Errorf("new_flag.Unset = %+v, want MISSING (in-place UNSET required without leaf ForceNew)", st.Unset)
 	}
 }
 

@@ -250,7 +250,7 @@ func evaluateResourceTests(
 	boolTrackers := make(map[string]*boolCoverageTracker)
 	for _, fieldPath := range sortedTargets {
 		fieldSchema := fullSchema[fieldPath]
-		omissionUnset[fieldPath] = usesOmissionUnset(fieldPath, fieldSchema, fullSchema, hasUpdate)
+		omissionUnset[fieldPath] = usesOmissionUnset(fieldSchema, hasUpdate)
 		if isBoolField(fieldSchema) {
 			boolTrackers[fieldPath] = &boolCoverageTracker{}
 		}

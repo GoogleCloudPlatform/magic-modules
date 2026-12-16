@@ -18,13 +18,6 @@ func isBoolField(field *schema.Schema) bool {
 	return field != nil && field.Type == schema.TypeBool
 }
 
-func isForceNewField(fieldPath string, field *schema.Schema, fullSchema map[string]*schema.Schema) bool {
-	if field != nil && field.ForceNew {
-		return true
-	}
-	return hasForceNewAncestor(fieldPath, fullSchema)
-}
-
 func initialSetStatus(field *schema.Schema) TransitionResult {
 	if isBoolField(field) {
 		return TransitionResult{Status: StatusMissing, MissingDetail: "missing true, false"}
@@ -36,7 +29,11 @@ func initialModifyStatus(fieldPath string, field *schema.Schema, fullSchema map[
 	if !hasUpdate {
 		return TransitionResult{Status: StatusExempt, ExemptCode: "resource_not_updatable"}
 	}
-	if isForceNewField(fieldPath, field, fullSchema) {
+	// Check only field.ForceNew (never inherit ForceNew from a parent TypeList/TypeSet
+	// block): in Terraform Plugin SDKv2, ForceNew on a parent *schema.Resource block only
+	// forces replacement on count changes, not leaf edits, so omitting leaf ForceNew is a
+	// schema bug that MODIFY testing must catch rather than mask.
+	if field.ForceNew {
 		return TransitionResult{Status: StatusExempt, ExemptCode: "force_new"}
 	}
 	// Exempt 1-value enums only when Required or backed by a non-empty schema
@@ -74,13 +71,16 @@ func initialUnsetStatus(fieldPath string, field *schema.Schema) TransitionResult
 }
 
 // usesOmissionUnset returns true when a field or block cannot be unset via an in-place
-// update step (e.g. non-updatable resource or ForceNew field/ancestor) and therefore
-// satisfies UNSET by being omitted in at least one valid apply step where its parent is present.
-func usesOmissionUnset(fieldPath string, field *schema.Schema, fullSchema map[string]*schema.Schema, hasUpdate bool) bool {
+// update step (e.g. non-updatable resource or ForceNew field) and therefore satisfies
+// UNSET by being omitted in at least one valid apply step where its parent is present.
+func usesOmissionUnset(field *schema.Schema, hasUpdate bool) bool {
 	if !hasUpdate {
 		return true
 	}
-	return isForceNewField(fieldPath, field, fullSchema)
+	if field != nil && field.ForceNew {
+		return true
+	}
+	return false
 }
 
 // hasUpdate reports whether a resource supports in-place updates—requiring both
