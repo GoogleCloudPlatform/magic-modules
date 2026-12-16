@@ -7,7 +7,7 @@ weight: 35
 
 This page documents the properties available in meta.yaml files. These files make it easy to access data about the provider implementation without needing to compile the provider. They are used for coverage metrics and CAI-related overrides.
 
-Meta.yaml files are auto-generated for MMv1 generated resources.
+Meta.yaml files are auto-generated for MMv1 generated resources. When an MMv1 resource mirrors an implicit field (such as `project`) into a nested API field via custom code or defines fields via `extra_schema_entry`, you can declare additional entries via [`extra_metadata_fields`]({{< ref "/reference/resource#extra_metadata_fields" >}}) in the resource YAML.
 
 Handwritten resources will have handwritten meta.yaml files in the appropriate service directory in [mmv1/third_party/terraform/services/](https://github.com/GoogleCloudPlatform/magic-modules/tree/main/mmv1/third_party/terraform/services). The file name will be `resource_PRODUCT_RESOURCE_meta.yaml(.tmpl)`. For example, `resource_compute_instance_meta.yaml.tmpl` Handwritten meta.yaml files with a `.tmpl` extension can use version guards (`{{- if ne $.TargetVersionName "ga" }}...{{- else}}...{{- end}}`) to exclude beta fields from the `google` provider.
 

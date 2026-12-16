@@ -477,6 +477,23 @@ type Resource struct {
 	// same URLs without that header, e.g. a parent resource that isn't using
 	// api_version yet.
 	ExcludeApiVersionTest bool `yaml:"exclude_api_version_test,omitempty"`
+
+	// Additional field entries to emit in the generated `*_generated_meta.yaml`
+	// file when normal property traversal does not capture them (for example,
+	// when the implicit `project` field is mirrored into a nested API field by
+	// a custom expander, or for fields added via `custom_code.extra_schema_entry`).
+	ExtraMetadataFields []*ExtraMetadataField `yaml:"extra_metadata_fields,omitempty"`
+}
+
+// ExtraMetadataField represents an additional field entry to include in the
+// generated resource metadata file (`*_generated_meta.yaml`).
+type ExtraMetadataField struct {
+	ApiField     string `yaml:"api_field,omitempty"`
+	Field        string `yaml:"field,omitempty"`
+	ProviderOnly bool   `yaml:"provider_only,omitempty"`
+	Json         bool   `yaml:"json,omitempty"`
+	MinVersion   string `yaml:"min_version,omitempty"`
+	Exclude      bool   `yaml:"-"`
 }
 
 type TestConfig struct {
@@ -731,7 +748,61 @@ func (r *Resource) Validate() (es []error) {
 		}
 	}
 
+	es = append(es, r.validateExtraMetadataFields()...)
+
 	return es
+}
+
+func (r *Resource) validateExtraMetadataFields() (es []error) {
+	for i, f := range r.ExtraMetadataFields {
+		if f == nil {
+			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] must not be empty", r.Name, i))
+			continue
+		}
+		if f.ApiField == "" && f.Field == "" {
+			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] must set at least one of `api_field` or `field`", r.Name, i))
+		}
+		if f.ProviderOnly {
+			if f.ApiField != "" {
+				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] cannot set `api_field` when `provider_only` is true", r.Name, i))
+			}
+			if f.Field == "" {
+				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] must set `field` when `provider_only` is true", r.Name, i))
+			}
+		}
+		if strings.Contains(f.ApiField, "_") {
+			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] `api_field` %q cannot contain '_' characters", r.Name, i, f.ApiField))
+		}
+		if f.Field != "" && f.ApiField != "" && f.Field == google.Underscore(f.ApiField) {
+			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] `field` %q must be omitted because it can be inferred from `api_field`", r.Name, i, f.Field))
+		}
+		if f.MinVersion != "" && !slices.Contains(product.ORDER, f.MinVersion) {
+			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] has invalid `min_version` %q; must be one of %v", r.Name, i, f.MinVersion, product.ORDER))
+		}
+	}
+	return es
+}
+
+// ActiveExtraMetadataFields returns the extra metadata fields applicable to the
+// resource's TargetVersionName and not excluded by ExcludeIfNotInVersion.
+func (r Resource) ActiveExtraMetadataFields() []*ExtraMetadataField {
+	var active []*ExtraMetadataField
+	targetIdx := -1
+	if r.TargetVersionName != "" {
+		targetIdx = slices.Index(product.ORDER, r.TargetVersionName)
+	}
+	for _, f := range r.ExtraMetadataFields {
+		if f == nil || f.Exclude {
+			continue
+		}
+		if f.MinVersion != "" && targetIdx >= 0 {
+			if minIdx := slices.Index(product.ORDER, f.MinVersion); minIdx >= 0 && targetIdx < minIdx {
+				continue
+			}
+		}
+		active = append(active, f)
+	}
+	return active
 }
 
 // ValidateNoInternalRefs rejects internal-only Google URLs, shortlinks, and source paths in public documentation text.
@@ -1489,6 +1560,12 @@ func (r *Resource) ExcludeIfNotInVersion(version *product.Version) {
 	if r.VirtualFields != nil {
 		for _, p := range r.VirtualFields {
 			p.ExcludeIfNotInVersion(version)
+		}
+	}
+
+	for _, f := range r.ExtraMetadataFields {
+		if f != nil && !f.Exclude && f.MinVersion != "" {
+			f.Exclude = version.CompareTo(&product.Version{Name: f.MinVersion}) < 0
 		}
 	}
 }

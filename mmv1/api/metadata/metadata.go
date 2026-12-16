@@ -42,6 +42,14 @@ func FromResource(r api.Resource) Metadata {
 			ProviderOnly: true,
 		})
 	}
+	for _, f := range r.ActiveExtraMetadataFields() {
+		m.Fields = append(m.Fields, Field{
+			ApiField:     f.ApiField,
+			Field:        f.Field,
+			ProviderOnly: f.ProviderOnly,
+			Json:         f.Json,
+		})
+	}
 	return m
 }
 

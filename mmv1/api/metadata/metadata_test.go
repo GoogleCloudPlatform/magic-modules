@@ -135,6 +135,99 @@ func TestFromResource(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "extra_metadata_fields with min_version",
+			resource: api.Resource{
+				Name:                  "Test",
+				SourceYamlFile:        "Test.yaml",
+				TargetVersionName:     "ga",
+				DeletionPolicyExclude: true,
+				Properties: []*api.Type{
+					{
+						Name:    "field",
+						ApiName: "field",
+					},
+				},
+				ExtraMetadataFields: []*api.ExtraMetadataField{
+					{
+						ApiField: "nestedRef.projectId",
+						Field:    "project",
+					},
+					{
+						Field:        "extra_client_field",
+						ProviderOnly: true,
+					},
+					{
+						ApiField:   "betaOnlyField",
+						MinVersion: "beta",
+					},
+					{
+						ApiField: "excludedField",
+						Exclude:  true,
+					},
+				},
+			},
+			wantMetadata: Metadata{
+				Resource:            "google_product_test",
+				GenerationType:      "mmv1",
+				SourceFile:          "Test.yaml",
+				ApiServiceName:      "compute.googleapis.com",
+				ApiVersion:          "beta",
+				ApiResourceTypeKind: "Test",
+				Fields: []Field{
+					{
+						ApiField: "field",
+					},
+					{
+						ApiField: "nestedRef.projectId",
+						Field:    "project",
+					},
+					{
+						Field:        "extra_client_field",
+						ProviderOnly: true,
+					},
+				},
+			},
+		},
+		{
+			name: "extra_metadata_fields included when target version meets min_version",
+			resource: api.Resource{
+				Name:                  "Test",
+				SourceYamlFile:        "Test.yaml",
+				TargetVersionName:     "beta",
+				DeletionPolicyExclude: true,
+				Properties: []*api.Type{
+					{
+						Name:    "field",
+						ApiName: "field",
+					},
+				},
+				ExtraMetadataFields: []*api.ExtraMetadataField{
+					{
+						ApiField:   "betaOnlyField",
+						MinVersion: "beta",
+						Json:       true,
+					},
+				},
+			},
+			wantMetadata: Metadata{
+				Resource:            "google_product_test",
+				GenerationType:      "mmv1",
+				SourceFile:          "Test.yaml",
+				ApiServiceName:      "compute.googleapis.com",
+				ApiVersion:          "beta",
+				ApiResourceTypeKind: "Test",
+				Fields: []Field{
+					{
+						ApiField: "field",
+					},
+					{
+						ApiField: "betaOnlyField",
+						Json:     true,
+					},
+				},
+			},
+		},
 	}
 
 	for _, tc := range cases {

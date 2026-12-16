@@ -544,6 +544,28 @@ Contains a list of [virtual_fields]({{< ref "/develop/client-side-fields" >}}). 
 these should be fields that do not get sent to the API, and are instead used to modify
 the behavior of a Terraform resource such as `deletion_protection`.
 
+### `extra_metadata_fields`
+
+Optional list of additional entries to emit in the resource's generated
+`*_generated_meta.yaml` file when normal property traversal does not capture them
+(for example, when the auto-generated `project` field is mirrored to a nested API
+field via a custom expander, or for fields added via `custom_code.extra_schema_entry`).
+
+Each entry supports:
+- `api_field`: REST API field path (e.g., `rowAccessPolicyReference.projectId`). Required unless `provider_only` is `true`.
+- `field`: Terraform schema field path (e.g., `project`). Required if `provider_only` is `true` or if it cannot be inferred from `api_field`; must be omitted if it matches `api_field` converted to `snake_case`.
+- `provider_only`: If `true`, the field is only present in the provider (`api_field` must be omitted). Default: `false`.
+- `json`: If `true`, the field is a JSON field covering child API fields. Default: `false`.
+- `min_version`: Optional minimum provider version (e.g., `beta`, `nightly`) in which to emit this metadata entry.
+
+Example:
+
+```yaml
+extra_metadata_fields:
+  - api_field: 'rowAccessPolicyReference.projectId'
+    field: 'project'
+```
+
 ### `parameters`
 
 Contains a list of [fields]({{< ref "/reference/field" >}}). By convention,

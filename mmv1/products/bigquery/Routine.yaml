@@ -42,6 +42,9 @@ iam_policy:
     - '{{routine_id}}'
 custom_code:
   encoder: 'templates/terraform/encoders/bigquery_routine.go.tmpl'
+extra_metadata_fields:
+  - api_field: 'routineReference.projectId'
+    field: 'project'
 samples:
   - name: 'bigquery_routine_basic'
     primary_resource_id: 'sproc'
