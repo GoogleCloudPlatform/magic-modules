@@ -115,7 +115,8 @@ properties:
             description: |
               Private key used for signing the client secret JWT.
             required: true
-            sensitive: true
+            ignore_read: true
+            write_only: true
           - name: teamId
             type: String
             description: |

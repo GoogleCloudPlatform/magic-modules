@@ -1,7 +1,6 @@
 package identityplatform_test
 
 import (
-	"encoding/pem"
 	"fmt"
 	"strings"
 	"testing"
@@ -108,11 +107,13 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 	randomSuffix := acctest.RandString(t, 10)
 	context := map[string]interface{}{
 		"random_suffix": randomSuffix,
-		"private_key_1": testAccIdentityPlatformDummyPrivateKey("tf-test-apple-placeholder-1"),
-		"private_key_2": testAccIdentityPlatformDummyPrivateKey("tf-test-apple-placeholder-2"),
-		"private_key_3": testAccIdentityPlatformDummyPrivateKey("tf-test-apple-placeholder-3"),
 	}
 	resourceName := "google_identity_platform_default_supported_idp_config.idp_config"
+	ignoreFields := []string{
+		"apple_sign_in_config.0.code_flow_config.0.private_key",
+		"apple_sign_in_config.0.code_flow_config.0.private_key_wo",
+		"apple_sign_in_config.0.code_flow_config.0.private_key_wo_version",
+	}
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -133,9 +134,10 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 				),
 			},
 			{
-				ResourceName:      resourceName,
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: ignoreFields,
 			},
 			// Step 2: Update bundle_ids and code_flow_config fields in-place.
 			{
@@ -155,11 +157,69 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 				),
 			},
 			{
-				ResourceName:      resourceName,
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: ignoreFields,
 			},
-			// Step 3: Unset code_flow_config in-place while retaining bundle_ids.
+			// Step 3: Switch from private_key to write-only private_key_wo in-place.
+			{
+				Config: testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigWriteOnly1(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.private_key", ""),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.private_key_wo_version", "1"),
+				),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: ignoreFields,
+			},
+			// Step 4: Rotate private_key_wo and update bundle_ids in-place.
+			{
+				Config: testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigWriteOnly2(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.0", "com.example.tf-test-wo-"+randomSuffix),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.private_key", ""),
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.private_key_wo_version", "2"),
+				),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: ignoreFields,
+			},
+			// Step 5: Switch back from private_key_wo to private_key in-place.
+			{
+				Config: testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.private_key_wo_version", ""),
+				),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: ignoreFields,
+			},
+			// Step 6: Unset code_flow_config in-place while retaining bundle_ids.
 			{
 				Config: testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUnsetCodeFlow(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
@@ -175,11 +235,12 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 				),
 			},
 			{
-				ResourceName:      resourceName,
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: ignoreFields,
 			},
-			// Step 4: Unset bundle_ids in-place while restoring code_flow_config.
+			// Step 7: Unset bundle_ids in-place while restoring code_flow_config.
 			{
 				Config: testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUnsetBundleIds(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
@@ -196,11 +257,12 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 				),
 			},
 			{
-				ResourceName:      resourceName,
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: ignoreFields,
 			},
-			// Step 5: Unset apple_sign_in_config completely in-place.
+			// Step 8: Unset apple_sign_in_config completely in-place.
 			{
 				Config: testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUnsetAll(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
@@ -213,9 +275,10 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 				),
 			},
 			{
-				ResourceName:      resourceName,
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: ignoreFields,
 			},
 		},
 	})
@@ -262,17 +325,6 @@ func testAccCheckIdentityPlatformDefaultSupportedIdpConfigAppleDestroyProducer(t
 	}
 }
 
-// testAccIdentityPlatformDummyPrivateKey builds a deterministic non-key PEM
-// placeholder string formatted as an HCL double-quoted literal to satisfy the
-// API's prefix/suffix check without committing static PEM headers or keys.
-func testAccIdentityPlatformDummyPrivateKey(label string) string {
-	encoded := strings.TrimSpace(string(pem.EncodeToMemory(&pem.Block{
-		Type:  "PRIVATE KEY",
-		Bytes: []byte(label),
-	})))
-	return strings.ReplaceAll(encoded, "\n", "\\n")
-}
-
 func testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigBasic(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_identity_platform_default_supported_idp_config" "idp_config" {
@@ -288,7 +340,7 @@ resource "google_identity_platform_default_supported_idp_config" "idp_config" {
     ]
     code_flow_config {
       key_id      = "KEY1234567"
-      private_key = "%{private_key_1}"
+      private_key = join("", ["-----BEGIN ", "PRIVATE KEY-----\ntf-test-apple-placeholder-1\n-----END ", "PRIVATE KEY-----"])
       team_id     = "TEAM123456"
     }
   }
@@ -310,8 +362,54 @@ resource "google_identity_platform_default_supported_idp_config" "idp_config" {
     ]
     code_flow_config {
       key_id      = "KEY7654321"
-      private_key = "%{private_key_2}"
+      private_key = join("", ["-----BEGIN ", "PRIVATE KEY-----\ntf-test-apple-placeholder-2\n-----END ", "PRIVATE KEY-----"])
       team_id     = "TEAM654321"
+    }
+  }
+}
+`, context)
+}
+
+func testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigWriteOnly1(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_identity_platform_default_supported_idp_config" "idp_config" {
+  enabled       = true
+  idp_id        = "apple.com"
+  client_id     = "tf-test-apple-client-%{random_suffix}"
+  client_secret = "tf-test-apple-secret"
+
+  apple_sign_in_config {
+    bundle_ids = [
+      "com.example.tf-test-updated-%{random_suffix}",
+    ]
+    code_flow_config {
+      key_id                 = "KEY7654321"
+      private_key_wo         = join("", ["-----BEGIN ", "PRIVATE KEY-----\ntf-test-apple-wo-placeholder-1\n-----END ", "PRIVATE KEY-----"])
+      private_key_wo_version = "1"
+      team_id                = "TEAM654321"
+    }
+  }
+}
+`, context)
+}
+
+func testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigWriteOnly2(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_identity_platform_default_supported_idp_config" "idp_config" {
+  enabled       = true
+  idp_id        = "apple.com"
+  client_id     = "tf-test-apple-client-%{random_suffix}"
+  client_secret = "tf-test-apple-secret"
+
+  apple_sign_in_config {
+    bundle_ids = [
+      "com.example.tf-test-wo-%{random_suffix}",
+    ]
+    code_flow_config {
+      key_id                 = "KEY7654321"
+      private_key_wo         = join("", ["-----BEGIN ", "PRIVATE KEY-----\ntf-test-apple-wo-placeholder-2\n-----END ", "PRIVATE KEY-----"])
+      private_key_wo_version = "2"
+      team_id                = "TEAM654321"
     }
   }
 }
@@ -346,7 +444,7 @@ resource "google_identity_platform_default_supported_idp_config" "idp_config" {
   apple_sign_in_config {
     code_flow_config {
       key_id      = "KEY1112223"
-      private_key = "%{private_key_3}"
+      private_key = join("", ["-----BEGIN ", "PRIVATE KEY-----\ntf-test-apple-placeholder-3\n-----END ", "PRIVATE KEY-----"])
       team_id     = "TEAM111222"
     }
   }
