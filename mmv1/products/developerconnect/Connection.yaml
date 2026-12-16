@@ -139,6 +139,50 @@ samples:
       - name: developer_connect_connection_http_conn_bearer
         resource_id_vars:
           connection_name: tf-test-connection
+  - name: developer_connect_connection_git_proxy_config
+    primary_resource_id: my-connection
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@gcp-sa-devconnect.iam.gserviceaccount.com"
+        role: "roles/secretmanager.admin"
+    resource_id_vars:
+      connection_name: my-connection
+    steps:
+      - name: developer_connect_connection_git_proxy_config
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_git_proxy_config.tf.tmpl
+        vars:
+          enabled: 'true'
+      - name: developer_connect_connection_git_proxy_config_disabled
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_git_proxy_config.tf.tmpl
+        vars:
+          enabled: 'false'
+      - name: developer_connect_connection_git_proxy_config_unset
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_git_proxy_config_unset.tf.tmpl
+  - name: developer_connect_connection_github_enterprise_organization
+    primary_resource_id: my-connection
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@gcp-sa-devconnect.iam.gserviceaccount.com"
+        role: "roles/secretmanager.admin"
+    steps:
+      - name: developer_connect_connection_github_enterprise_organization
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_github_enterprise_organization.tf.tmpl
+        resource_id_vars:
+          connection_name: my-connection
+  - name: developer_connect_connection_secure_source_manager_instance
+    primary_resource_id: my-connection
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@gcp-sa-devconnect.iam.gserviceaccount.com"
+        role: "roles/securesourcemanager.developerConnectLinker"
+    steps:
+      - name: developer_connect_connection_secure_source_manager_instance
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_secure_source_manager_instance.tf.tmpl
+        resource_id_vars:
+          connection_name: my-connection
+          instance_id: my-instance
+          deletion_policy: PREVENT
+        test_vars_overrides:
+          deletion_policy: '"DELETE"'
+        oics_vars_overrides:
+          deletion_policy: DELETE
 parameters:
   - name: location
     type: String
@@ -252,6 +296,12 @@ properties:
       - name: appInstallationId
         type: String
         description: Optional. ID of the installation of the GitHub App.
+      - name: organization
+        type: String
+        description: |-
+          Optional. Immutable. GitHub Enterprise organization in which the GitHub App
+          is created.
+        immutable: true
   - name: labels
     type: KeyValueLabels
     description: Optional. Labels as key value pairs
@@ -631,3 +681,38 @@ properties:
           in Cloud KMS, the key should be in the format of
           `projects/*/locations/*/keyRings/*/cryptoKeys/*`.
         required: true
+  - name: gitProxyConfig
+    type: NestedObject
+    description: |-
+      Configuration for the git proxy feature. Enabling the git proxy allows
+      clients to perform git operations on the repositories linked in the
+      connection.
+    allow_empty_object: true
+    properties:
+      - name: enabled
+        type: Boolean
+        description: |-
+          Optional. Setting this to true allows the git proxy to be used for
+          performing git operations on the repositories linked in the connection.
+        send_empty_value: true
+      - name: httpProxyBaseUri
+        type: String
+        description: |-
+          Output only. The base URI for the HTTP proxy endpoint. Has the format
+          `https://{generatedID}-c-h-{shortRegion}.developerconnect.dev`
+          Populated only when enabled is set to true.
+          This endpoint is used by other Google services that integrate with
+          Developer Connect.
+        output: true
+  - name: secureSourceManagerInstanceConfig
+    type: NestedObject
+    description: Configuration for connections to an instance of Secure Source Manager.
+    immutable: true
+    properties:
+      - name: instance
+        type: String
+        description: |-
+          Required. Immutable. Secure Source Manager instance resource, formatted as
+          `projects/*/locations/*/instances/*`.
+        required: true
+        immutable: true
