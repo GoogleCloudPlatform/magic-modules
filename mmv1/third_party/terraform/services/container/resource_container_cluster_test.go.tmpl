@@ -5812,6 +5812,275 @@ resource "google_container_cluster" "primary" {
 }`, clusterName, networkName, subnetworkName, enabled)
 }
 
+func TestAccContainerCluster_withAutoprovisioningRestrictionConfig(t *testing.T) {
+	t.Parallel()
+
+	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	saName := fmt.Sprintf("tf-test-sa-%s", acctest.RandString(t, 10))
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_withAutoprovisioningRestrictionConfig(map[string]interface{}{
+					"cluster_name":                     clusterName,
+					"sa_name":                          saName,
+					"network_name":                     networkName,
+					"subnetwork_name":                  subnetworkName,
+					"service_account_permission_check": "ENABLED",
+					"authorized_service_accounts":      "[google_service_account.one.email]",
+				}),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.service_account_permission_check", "ENABLED"),
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.authorized_service_accounts.#", "1"),
+					resource.TestCheckTypeSetElemAttrPair("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.authorized_service_accounts.*", "google_service_account.one", "email"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withAutoprovisioningRestrictionConfig(map[string]interface{}{
+					"cluster_name":                     clusterName,
+					"sa_name":                          saName,
+					"network_name":                     networkName,
+					"subnetwork_name":                  subnetworkName,
+					"service_account_permission_check": "DISABLED",
+					"authorized_service_accounts":      "[google_service_account.two.email]",
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.service_account_permission_check", "DISABLED"),
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.authorized_service_accounts.#", "1"),
+					resource.TestCheckTypeSetElemAttrPair("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.authorized_service_accounts.*", "google_service_account.two", "email"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withAutoprovisioningRestrictionConfig(map[string]interface{}{
+					"cluster_name":                     clusterName,
+					"sa_name":                          saName,
+					"network_name":                     networkName,
+					"subnetwork_name":                  subnetworkName,
+					"service_account_permission_check": "ENABLED",
+					"authorized_service_accounts":      nil,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.service_account_permission_check", "ENABLED"),
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.authorized_service_accounts.#", "0"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withAutoprovisioningRestrictionConfig(map[string]interface{}{
+					"cluster_name":                     clusterName,
+					"sa_name":                          saName,
+					"network_name":                     networkName,
+					"subnetwork_name":                  subnetworkName,
+					"service_account_permission_check": nil,
+					"authorized_service_accounts":      "[google_service_account.one.email]",
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.service_account_permission_check", ""),
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.authorized_service_accounts.#", "1"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				// The block is Computed: omitting it while another cluster_autoscaling field
+				// changes keeps the restriction config from state.
+				Config: testAccContainerCluster_withAutoprovisioningRestrictionConfigOmitted(map[string]interface{}{
+					"cluster_name":    clusterName,
+					"sa_name":         saName,
+					"network_name":    networkName,
+					"subnetwork_name": subnetworkName,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoscaling_profile", "OPTIMIZE_UTILIZATION"),
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.authorized_service_accounts.#", "1"),
+					resource.TestCheckTypeSetElemAttrPair("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.authorized_service_accounts.*", "google_service_account.one", "email"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+		},
+	})
+}
+
+func TestAccContainerCluster_withAutopilotAutoprovisioningRestrictionConfig(t *testing.T) {
+	t.Parallel()
+
+	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_withAutopilotAutoprovisioningRestrictionConfig(map[string]interface{}{
+					"cluster_name":                     clusterName,
+					"network_name":                     networkName,
+					"subnetwork_name":                  subnetworkName,
+					"service_account_permission_check": "ENABLED",
+				}),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.service_account_permission_check", "ENABLED"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withAutopilotAutoprovisioningRestrictionConfig(map[string]interface{}{
+					"cluster_name":                     clusterName,
+					"network_name":                     networkName,
+					"subnetwork_name":                  subnetworkName,
+					"service_account_permission_check": "DISABLED",
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.autoprovisioning_restriction_config.0.service_account_permission_check", "DISABLED"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+		},
+	})
+}
+
+func testAccContainerCluster_withAutoprovisioningRestrictionConfig(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_service_account" "one" {
+  account_id   = "%{sa_name}-1"
+  display_name = "GKE auto-created nodes one"
+}
+
+resource "google_service_account" "two" {
+  account_id   = "%{sa_name}-2"
+  display_name = "GKE auto-created nodes two"
+}
+
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster_name}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+  deletion_protection = false
+
+  cluster_autoscaling {
+    autoprovisioning_restriction_config {
+      service_account_permission_check = "%{service_account_permission_check}"
+      authorized_service_accounts      = %{authorized_service_accounts}
+    }
+  }
+}`, context)
+}
+
+func testAccContainerCluster_withAutoprovisioningRestrictionConfigOmitted(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_service_account" "one" {
+  account_id   = "%{sa_name}-1"
+  display_name = "GKE auto-created nodes one"
+}
+
+resource "google_service_account" "two" {
+  account_id   = "%{sa_name}-2"
+  display_name = "GKE auto-created nodes two"
+}
+
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster_name}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+  deletion_protection = false
+
+  cluster_autoscaling {
+    autoscaling_profile = "OPTIMIZE_UTILIZATION"
+  }
+}`, context)
+}
+
+func testAccContainerCluster_withAutopilotAutoprovisioningRestrictionConfig(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster_name}"
+  location            = "us-east1"
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+  deletion_protection = false
+
+  enable_autopilot = true
+
+  cluster_autoscaling {
+    autoprovisioning_restriction_config {
+      service_account_permission_check = "%{service_account_permission_check}"
+    }
+  }
+}`, context)
+}
+
 func TestAccContainerCluster_withAutopilotClusterPolicy(t *testing.T) {
 	t.Parallel()
 
