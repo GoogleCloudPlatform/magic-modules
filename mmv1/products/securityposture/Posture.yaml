@@ -59,6 +59,16 @@ samples:
           posture_id: 'posture_example'
         test_env_vars:
           org_id: 'ORG_TARGET'
+  - name: 'securityposture_posture_policy_rules'
+    primary_resource_id: 'posture1'
+    resource_id_vars:
+      posture_id: 'posture_policy_rules'
+    test_env_vars:
+      org_id: 'ORG_TARGET'
+    steps:
+      - name: 'securityposture_posture_policy_rules_full'
+      - name: 'securityposture_posture_policy_rules_update'
+      - name: 'securityposture_posture_policy_rules_unset'
 parameters:
   - name: 'parent'
     type: String
@@ -256,6 +266,39 @@ properties:
                                 - name: 'location'
                                   type: String
                                   description: String indicating the location of the expression for error reporting, e.g. a file name and a position in the file
+                            - name: 'parameters'
+                              type: JsonValue
+                              description: |
+                                Required for managed constraints if parameters are defined.
+                                Passes parameter values when policy enforcement is enabled. Ensure that
+                                parameter value types match those defined in the constraint definition.
+                                For example:
+                                ```
+                                {
+                                  "allowedLocations": ["us-east1", "us-west1"],
+                                  "allowAll": true
+                                }
+                                ```
+                            - name: 'resourceTypes'
+                              type: NestedObject
+                              description: |
+                                Set multiple resource types for one policy, for example:
+                                ```
+                                resourceTypes:
+                                  included:
+                                  - compute.googleapis.com/Instance
+                                  - compute.googleapis.com/Disk
+                                ```
+                                Constraint definition contains an empty resource type in order to
+                                support multiple resource types in the policy.
+                                Only supports managed constraints. Method type is `GOVERN_TAGS`.
+                              properties:
+                                - name: 'included'
+                                  type: Array
+                                  description: |
+                                    The resource types we support.
+                                  item_type:
+                                    type: String
                   - name: 'orgPolicyConstraintCustom'
                     type: NestedObject
                     description: |
@@ -370,6 +413,39 @@ properties:
                                 - name: 'location'
                                   type: String
                                   description: String indicating the location of the expression for error reporting, e.g. a file name and a position in the file
+                            - name: 'parameters'
+                              type: JsonValue
+                              description: |
+                                Required for managed constraints if parameters are defined.
+                                Passes parameter values when policy enforcement is enabled. Ensure that
+                                parameter value types match those defined in the constraint definition.
+                                For example:
+                                ```
+                                {
+                                  "allowedLocations": ["us-east1", "us-west1"],
+                                  "allowAll": true
+                                }
+                                ```
+                            - name: 'resourceTypes'
+                              type: NestedObject
+                              description: |
+                                Set multiple resource types for one policy, for example:
+                                ```
+                                resourceTypes:
+                                  included:
+                                  - compute.googleapis.com/Instance
+                                  - compute.googleapis.com/Disk
+                                ```
+                                Constraint definition contains an empty resource type in order to
+                                support multiple resource types in the policy.
+                                Only supports managed constraints. Method type is `GOVERN_TAGS`.
+                              properties:
+                                - name: 'included'
+                                  type: Array
+                                  description: |
+                                    The resource types we support.
+                                  item_type:
+                                    type: String
                   - name: 'securityHealthAnalyticsModule'
                     type: NestedObject
                     description: 'Security Health Analytics built-in detector definition.'
