@@ -1,0 +1,21 @@
+resource "google_bigquery_dataset" "test" {
+  dataset_id = "{{index $.ResourceIdVars "dataset_id"}}"
+}
+
+resource "google_bigquery_routine" "{{$.PrimaryResourceId}}" {
+  dataset_id      = google_bigquery_dataset.test.dataset_id
+  routine_id      = "{{index $.ResourceIdVars "routine_id"}}"
+  routine_type    = "AGGREGATE_FUNCTION"
+  language        = "SQL"
+  definition_body = "{{index $.Vars "definition_body"}}"
+  arguments {
+    name      = "x"
+    data_type = "{\"typeKind\" :  \"INT64\"}"
+  }
+  arguments {
+    name         = "y"
+    data_type    = "{\"typeKind\" :  \"INT64\"}"
+    is_aggregate = {{index $.Vars "is_aggregate"}}
+  }
+  return_type = "{\"typeKind\" :  \"INT64\"}"
+}

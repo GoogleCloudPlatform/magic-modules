@@ -41,6 +41,7 @@ iam_policy:
     - 'projects/{{project}}/datasets/{{dataset_id}}/routines/{{routine_id}}'
     - '{{routine_id}}'
 custom_code:
+  encoder: 'templates/terraform/encoders/bigquery_routine.go.tmpl'
 samples:
   - name: 'bigquery_routine_basic'
     primary_resource_id: 'sproc'
@@ -85,6 +86,24 @@ samples:
         resource_id_vars:
           dataset_id: 'dataset_id'
           routine_id: 'routine_id'
+  - name: 'bigquery_routine_aggregate_function'
+    primary_resource_id: 'aggregate_function'
+    resource_id_vars:
+      dataset_id: 'dataset_id'
+      routine_id: 'routine_id'
+    steps:
+      - name: 'bigquery_routine_aggregate_function'
+        vars:
+          definition_body: 'SUM(x) + y'
+          is_aggregate: 'false'
+      - name: 'bigquery_routine_aggregate_function'
+        vars:
+          definition_body: 'SUM(x) + SUM(y)'
+          is_aggregate: 'true'
+      - name: 'bigquery_routine_aggregate_function'
+        vars:
+          definition_body: 'SUM(x) + SUM(y)'
+          is_aggregate: null
   - name: 'bigquery_routine_pyspark'
     primary_resource_id: 'pyspark'
     steps:
@@ -157,6 +176,7 @@ properties:
       - 'SCALAR_FUNCTION'
       - 'PROCEDURE'
       - 'TABLE_VALUED_FUNCTION'
+      - 'AGGREGATE_FUNCTION'
   - name: 'creationTime'
     type: Integer
     description: |
@@ -245,6 +265,13 @@ properties:
                       or replaced STRUCT field type with RECORD field type, we currently cannot
                       suppress the recurring diff this causes. As a workaround, we recommend using
                       the schema as returned by the API.
+        - name: 'isAggregate'
+          type: Boolean
+          description: |
+            Whether the argument is an aggregate function parameter. Can only be set when
+            `routine_type` is `AGGREGATE_FUNCTION`. If `false`, it is equivalent to adding a
+            `NOT AGGREGATE` clause in DDL; if unset or `true`, it is equivalent to omitting the
+            `NOT AGGREGATE` clause.
   - name: 'returnType'
     type: JsonValue
     description: |
@@ -299,6 +326,14 @@ properties:
     enum_values:
       - 'DEFINER'
       - 'INVOKER'
+  - name: 'strictMode'
+    type: Boolean
+    description: |
+      Use this option to catch many common errors in a procedure body. If `true` (the API
+      default), the procedure body is further checked for errors such as non-existent tables or
+      columns, and the request fails if the body fails any of these checks. If `false`, the
+      procedure body is checked only for syntax. For procedures that invoke themselves
+      recursively, set this to `false` to avoid non-existent procedure errors during validation.
   - name: 'sparkOptions'
     type: NestedObject
     description: |
