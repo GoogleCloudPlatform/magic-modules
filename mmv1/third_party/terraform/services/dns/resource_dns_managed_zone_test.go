@@ -2,17 +2,18 @@ package dns_test
 
 import (
 	"fmt"
-	"testing"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
+	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/container"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/servicedirectory"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	tpgdns "github.com/hashicorp/terraform-provider-google/google/services/dns"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/servicedirectory"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
+	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"google.golang.org/api/dns/v1"
 )
@@ -31,18 +32,18 @@ func TestAccDNSManagedZone_update(t *testing.T) {
 				Config: testAccDnsManagedZone_basic(suffix, "description1", map[string]string{"foo": "bar", "ping": "pong"}),
 			},
 			{
-				ResourceName:      "google_dns_managed_zone.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_dns_managed_zone.foobar",
+				ImportState:             true,
+				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 			{
 				Config: testAccDnsManagedZone_basic(suffix, "description2", map[string]string{"foo": "bar"}),
 			},
 			{
-				ResourceName:      "google_dns_managed_zone.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_dns_managed_zone.foobar",
+				ImportState:             true,
+				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 		},
@@ -175,38 +176,39 @@ func TestAccDNSManagedZone_cloudLoggingConfigUpdate(t *testing.T) {
 				Config: testAccDnsManagedZone_cloudLoggingConfig_basic(suffix),
 			},
 			{
-				ResourceName:      "google_dns_managed_zone.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_dns_managed_zone.foobar",
+				ImportState:             true,
+				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 			{
 				Config: testAccDnsManagedZone_cloudLoggingConfig_update(suffix, true),
 			},
 			{
-				ResourceName:      "google_dns_managed_zone.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_dns_managed_zone.foobar",
+				ImportState:             true,
+				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 			{
 				Config: testAccDnsManagedZone_cloudLoggingConfig_update(suffix, false),
 			},
 			{
-				ResourceName:      "google_dns_managed_zone.foobar",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_dns_managed_zone.foobar",
+				ImportState:             true,
+				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
 			},
 		},
 	})
 }
 
-{{ if not (or (eq $.TargetVersionName ``) (eq $.TargetVersionName `ga`)) }}
 func TestAccDNSManagedZone_reverseLookup(t *testing.T) {
 	t.Parallel()
 
-	suffix := acctest.RandString(t, 10)
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -214,7 +216,7 @@ func TestAccDNSManagedZone_reverseLookup(t *testing.T) {
 		CheckDestroy:             testAccCheckDNSManagedZoneDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccDnsManagedZone_reverseLookup(suffix),
+				Config: testAccDnsManagedZone_reverseLookup(context),
 			},
 			{
 				ResourceName:      "google_dns_managed_zone.reverse",
@@ -224,7 +226,6 @@ func TestAccDNSManagedZone_reverseLookup(t *testing.T) {
 		},
 	})
 }
-{{- end }}
 
 func TestAccDNSManagedZone_forceDestroy(t *testing.T) {
 	//t.Parallel()
@@ -562,11 +563,10 @@ resource "google_dns_managed_zone" "foobar" {
 `, suffix, suffix, enableCloudLogging)
 }
 
-{{ if not (or (eq $.TargetVersionName ``) (eq $.TargetVersionName `ga`)) }}
-func testAccDnsManagedZone_reverseLookup(suffix string) string {
-	return fmt.Sprintf(`
+func testAccDnsManagedZone_reverseLookup(context map[string]interface{}) string {
+	return acctest.Nprintf(`
 resource "google_dns_managed_zone" "reverse" {
-  name        = "tf-test-reverse-zone-%s"
+  name        = "tf-test-reverse-zone-%{random_suffix}"
   dns_name    = "1.0.168.192.in-addr.arpa."
   visibility  = "private"
   description = "Example private DNS zone"
@@ -575,12 +575,11 @@ resource "google_dns_managed_zone" "reverse" {
 }
 
 resource "google_compute_network" "network-1" {
-  name                    = "tf-test-net-1-%s"
+  name                    = "tf-test-net-1-%{random_suffix}"
   auto_create_subnetworks = false
 }
-`, suffix, suffix)
+`, context)
 }
-{{- end }}
 
 func TestDnsManagedZoneImport_parseImportId(t *testing.T) {
 	zoneRegexes := []string{
@@ -844,7 +843,6 @@ resource "google_dns_managed_zone" "forwarding_zone" {
 `, suffix, suffix, suffix, suffix, suffix, suffix, endpoint)
 }
 
-{{ if not (or (eq $.TargetVersionName ``) (eq $.TargetVersionName `ga`)) }}
 func TestAccDNSManagedZone_dnsManagedZoneUpdateWithServiceDirectory(t *testing.T) {
 	t.Parallel()
 
@@ -854,7 +852,7 @@ func TestAccDNSManagedZone_dnsManagedZoneUpdateWithServiceDirectory(t *testing.T
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckDNSManagedZoneDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
@@ -868,6 +866,11 @@ func TestAccDNSManagedZone_dnsManagedZoneUpdateWithServiceDirectory(t *testing.T
 			},
 			{
 				Config: testAccDNSManagedZone_dnsManagedZoneWithServiceDirectoryUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dns_managed_zone.sd-zone", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_dns_managed_zone.sd-zone",
@@ -882,8 +885,6 @@ func TestAccDNSManagedZone_dnsManagedZoneUpdateWithServiceDirectory(t *testing.T
 func testAccDNSManagedZone_dnsManagedZoneWithServiceDirectory(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_dns_managed_zone" "sd-zone" {
-  provider = google-beta
-
   name        = "tf-test-peering-zone%{random_suffix}"
   dns_name    = "services.example.com."
   description = "Example private DNS Service Directory zone"
@@ -898,15 +899,11 @@ resource "google_dns_managed_zone" "sd-zone" {
 }
 
 resource "google_service_directory_namespace" "example" {
-  provider = google-beta
-
   namespace_id = "tf-test-example%{random_suffix}"
   location     = "us-central1"
 }
 
 resource "google_compute_network" "network" {
-  provider = google-beta
-
   name                    = "tf-test-network%{random_suffix}"
   auto_create_subnetworks = false
 }
@@ -916,8 +913,6 @@ resource "google_compute_network" "network" {
 func testAccDNSManagedZone_dnsManagedZoneWithServiceDirectoryUpdate(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_dns_managed_zone" "sd-zone" {
-  provider = google-beta
-
   name        = "tf-test-peering-zone%{random_suffix}"
   dns_name    = "services.example.com."
   description = "Example private DNS Service Directory zone"
@@ -926,7 +921,7 @@ resource "google_dns_managed_zone" "sd-zone" {
 
   private_visibility_config {
     networks {
-      network_url = google_compute_network.network.id
+      network_url = google_compute_network.network.self_link
     }
   }
 
@@ -938,18 +933,13 @@ resource "google_dns_managed_zone" "sd-zone" {
 }
 
 resource "google_service_directory_namespace" "example" {
-  provider = google-beta
-
   namespace_id = "tf-test-example%{random_suffix}"
   location     = "us-central1"
 }
 
 resource "google_compute_network" "network" {
-  provider = google-beta
-
   name                    = "tf-test-network%{random_suffix}"
   auto_create_subnetworks = false
 }
 `, context)
 }
-{{- end }}
