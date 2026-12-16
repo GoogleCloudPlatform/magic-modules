@@ -1,0 +1,60 @@
+data "google_project" "project" {
+}
+
+resource "google_compute_network" "network1" {
+  name                    = "{{index $.ResourceIdVars "network1_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_network" "network2" {
+  name                    = "{{index $.ResourceIdVars "network2_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_tags_tag_key" "tag_key" {
+  parent     = "projects/${data.google_project.project.number}"
+  short_name = "{{index $.ResourceIdVars "tag_key"}}"
+}
+
+resource "google_tags_tag_value" "tag_value1" {
+  parent     = google_tags_tag_key.tag_key.id
+  short_name = "{{index $.ResourceIdVars "tag_value1"}}"
+}
+
+resource "google_tags_tag_value" "tag_value2" {
+  parent     = google_tags_tag_key.tag_key.id
+  short_name = "{{index $.ResourceIdVars "tag_value2"}}"
+}
+
+resource "google_dataproc_session_template" "{{$.PrimaryResourceId}}" {
+  name         = "projects/{{index $.TestEnvVars "project_name"}}/locations/us-east1/sessionTemplates/{{index $.ResourceIdVars "name"}}"
+  location     = "us-east1"
+  description  = "An updated Dataproc Spark Connect session template"
+  display_name = "Updated Spark Connect Template"
+
+  runtime_config {
+    version = "2.2"
+    cohort  = "tf-dataproc-session-template-cohort-2"
+    autotuning_config {
+      scenarios = ["MEMORY", "BROADCAST_HASH_JOIN"]
+    }
+    repository_config {
+      pypi_repository_config {
+        pypi_repository = "https://us-east1-python.pkg.dev/{{index $.TestEnvVars "project_name"}}/my-repo-2/simple/"
+      }
+    }
+  }
+
+  environment_config {
+    execution_config {
+      ttl         = "3600s"
+      network_uri = google_compute_network.network2.id
+      resource_manager_tags = {
+        (google_tags_tag_key.tag_key.id) = google_tags_tag_value.tag_value2.id
+      }
+    }
+  }
+
+  spark_connect_session {
+  }
+}
