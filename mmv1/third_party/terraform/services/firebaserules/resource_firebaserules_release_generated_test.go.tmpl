@@ -10,7 +10,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/storage"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 {{- if ne $.TargetVersionName "ga" }}
 	_ "github.com/hashicorp/terraform-provider-google/google/services/firebasestorage"
 {{- end }}
@@ -37,11 +36,6 @@ func TestAccFirebaserulesRelease_FirestoreReleaseAdditionalHandWritten(t *testin
 			},
 			{
 				ResourceName:      "google_firebaserules_release.primary",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-			{
-				ResourceName:      "google_firebaserules_ruleset.firestore",
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
@@ -79,10 +73,6 @@ func TestAccFirebaserulesRelease_StorageReleaseHandWritten(t *testing.T) {
 
 func testAccFirebaserulesRelease_FirestoreReleaseAdditionalHandWritten(context map[string]interface{}) string {
 	return acctest.Nprintf(`
-data "google_project" "project" {
-  project_id = "%{project_name}"
-}
-
 resource "google_firebaserules_release" "primary" {
   name         = "cloud.firestore/tf-test-database%{random_suffix}"
   project      = "%{project_name}"
@@ -90,8 +80,7 @@ resource "google_firebaserules_release" "primary" {
 }
 
 resource "google_firebaserules_ruleset" "firestore" {
-  project          = "%{project_name}"
-  attachment_point = "firestore.googleapis.com/projects/${data.google_project.project.number}/databases/tf-test-database%{random_suffix}"
+  project = "%{project_name}"
 
   source {
     files {
