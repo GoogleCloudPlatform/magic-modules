@@ -55,13 +55,17 @@ samples:
       - name: identity_platform_tenant_default_supported_idp_config_apple
         vars:
           display_name: apple-tenant
+          private_key: example-private-key
         test_vars_overrides:
           display_name: '"tf-test-apple"'
+          private_key: '"-----BEGIN " + "PRIVATE KEY-----\\nexample-private-key\\n-----END " + "PRIVATE KEY-----"'
       - name: identity_platform_tenant_default_supported_idp_config_apple_update
         vars:
           display_name: apple-tenant
+          private_key: updated-private-key
         test_vars_overrides:
           display_name: '"tf-test-apple"'
+          private_key: '"-----BEGIN " + "PRIVATE KEY-----\\nupdated-private-key\\n-----END " + "PRIVATE KEY-----"'
       - name: identity_platform_tenant_default_supported_idp_config_apple_unset_code_flow_config
         vars:
           display_name: apple-tenant
@@ -70,8 +74,10 @@ samples:
       - name: identity_platform_tenant_default_supported_idp_config_apple_unset_bundle_ids
         vars:
           display_name: apple-tenant
+          private_key: updated-private-key
         test_vars_overrides:
           display_name: '"tf-test-apple"'
+          private_key: '"-----BEGIN " + "PRIVATE KEY-----\\nupdated-private-key\\n-----END " + "PRIVATE KEY-----"'
       - name: identity_platform_tenant_default_supported_idp_config_apple_unset
         vars:
           display_name: apple-tenant
