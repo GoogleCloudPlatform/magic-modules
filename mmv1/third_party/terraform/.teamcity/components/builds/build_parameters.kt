@@ -288,7 +288,8 @@ fun ParametrizedWithType.readOnlySettings() {
 // ParametrizedWithType.terraformCoreBinaryTesting sets environment variables that control what Terraform version is downloaded
 // and ensures the testing framework uses that downloaded version. The default Terraform core version is used if no argument is supplied.
 fun ParametrizedWithType.terraformCoreBinaryTesting(tfVersion: String = DefaultTerraformCoreVersion) {
-    text("env.TERRAFORM_CORE_VERSION", tfVersion, "The version of Terraform Core which should be used for testing")
+    text("env.TERRAFORM_CORE_VERSION", tfVersion, regex = coreVersionPattern,
+        validationMessage = "Use a Terraform release version such as 1.14.3 or 1.12.0-beta2")
     hiddenVariable("env.TF_ACC_TERRAFORM_PATH", "%system.teamcity.build.checkoutDir%/tools/terraform", "The path where the Terraform Binary is located. Used by the testing framework.")
 }
 
