@@ -179,6 +179,67 @@ properties:
 			},
 		},
 		{
+			name: "bounds line scanning for quotes, sibling keys, and next-line colons",
+			files: []ChangedFile{
+				{
+					Path: "mmv1/products/foo/Bar.yaml",
+					After: []byte(`name: Bar
+properties:
+  - name: double_space_quoted
+    description: "Output  only. Foo."
+  - name: trailing_output_only
+    description: "Output only. Bar."
+  - name: opening_quote_wrapped
+    description: "
+      Output
+      only. Wrapped after quote."
+  - name: after_opening_quote
+    description: "Output only. Baz."
+  - name: opening_single_quote
+    description: '
+      Output only. Single quoted.'
+  - name: next_line_opening_quote
+    description:
+      "
+      Output only. Next line quote."
+  - description: >
+      Output
+      only. First-key folded.
+    other: "Output only."
+  - name: next_line_ident_colon
+    description:
+      "Identifier:
+      Output only. Stacked colon."
+  - name: next_line_quoted_colon
+    description:
+      "Output  only: Identifier. Foo."
+  - name: next_line_plain_colon
+    description:
+      Output  only:Identifier. Foo.
+  - name: trailing_output_colon
+    description: "Output only: Qux."
+  - name: stacked_double_space_multi
+    description: "Identifier. Output  only.
+      More text."
+`),
+				},
+			},
+			wantFindings: []Finding{
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 4, Line: `    description: "Output  only. Foo."`, Message: wantPrefixMsg("Output only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 6, Line: `    description: "Output only. Bar."`, Message: wantPrefixMsg("Output only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 9, Line: `      Output`, Message: wantPrefixMsg("Output only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 12, Line: `    description: "Output only. Baz."`, Message: wantPrefixMsg("Output only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 15, Line: `      Output only. Single quoted.'`, Message: wantPrefixMsg("Output only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 19, Line: `      Output only. Next line quote."`, Message: wantPrefixMsg("Output only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 21, Line: `      Output`, Message: wantPrefixMsg("Output only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 27, Line: `      Output only. Stacked colon."`, Message: wantPrefixMsg("Output only.")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 30, Line: `      "Output  only: Identifier. Foo."`, Message: wantPrefixMsg("Output only:")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 33, Line: `      Output  only:Identifier. Foo.`, Message: wantPrefixMsg("Output only:")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 35, Line: `    description: "Output only: Qux."`, Message: wantPrefixMsg("Output only:")},
+				{Rule: "redundant-behavior-prefix", File: "mmv1/products/foo/Bar.yaml", LineNum: 37, Line: `    description: "Identifier. Output  only.`, Message: wantPrefixMsg("Output only.")},
+			},
+		},
+		{
 			name: "change-scoped: skips pre-existing prefixed fields across reorder, reformat, body edits, and partial stacked removal",
 			files: []ChangedFile{
 				{

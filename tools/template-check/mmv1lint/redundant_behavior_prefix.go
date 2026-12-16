@@ -149,7 +149,7 @@ func walkFieldDescriptions(node *yaml.Node, path string, inField bool, lines []s
 					continue
 				}
 				if prefix, ok := matchRedundantBehaviorPrefix(scalar.Value); ok {
-					line := findBehaviorPrefixLine(k, v, i == 0, prefix, lines)
+					line := findBehaviorPrefixLine(k, v, prefix, lines)
 					*out = append(*out, behaviorPrefixEntry{
 						path:   childPath,
 						prefix: prefix,
@@ -203,47 +203,62 @@ func matchRedundantBehaviorPrefix(desc string) (string, bool) {
 	return prefix, true
 }
 
-func findBehaviorPrefixLine(keyNode, valNode *yaml.Node, isFirstKey bool, prefix string, lines []string) int {
+func findBehaviorPrefixLine(keyNode, valNode *yaml.Node, prefix string, lines []string) int {
 	if valNode.Kind == yaml.AliasNode {
 		return valNode.Line
+	}
+
+	minIndent := keyNode.Column
+	if minIndent < 1 {
+		minIndent = 1
 	}
 
 	isBlock := valNode.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0
 	if !isBlock {
 		if valNode.Line > 0 && valNode.Line <= len(lines) {
-			raw := lines[valNode.Line-1]
-			if containsFolded(raw, prefix) {
+			valText := scalarFirstLineValue(keyNode, valNode, lines[valNode.Line-1])
+			unquoted := strings.TrimLeft(valText, `"'`)
+			if matched, ok := matchRedundantBehaviorPrefix(unquoted); ok && strings.EqualFold(matched, prefix) {
 				return valNode.Line
 			}
-			// If the scalar starts with an opening quote on this line or begins
-			// with a non-banned prefix (stacked onto a later line), scan forward.
-			trimmed := strings.TrimSpace(raw)
-			if strings.HasSuffix(trimmed, `"`) || strings.HasSuffix(trimmed, `'`) ||
-				hasLeadingNonBannedPrefixOnLine(trimmed) {
-				return scanPrefixLine(valNode.Line, 0, prefix, lines, valNode.Line)
+			if containsFolded(valText, prefix) {
+				return valNode.Line
+			}
+			// If the scalar starts with only an opening quote on this line or
+			// only non-banned prefix(es) (stacked onto a later line), scan forward.
+			if valText == `"` || valText == `'` || isOnlyNonBannedPrefixes(unquoted) {
+				return scanPrefixLine(valNode.Line, minIndent, prefix, lines, valNode.Line)
 			}
 		}
 		return valNode.Line
 	}
 
-	minIndent := keyNode.Column
-	if isFirstKey {
-		minIndent = keyNode.Column - 1
-	}
-	if minIndent < 1 {
-		minIndent = 1
-	}
 	// Block scalar body lines start on the line immediately after `description: |`.
 	return scanPrefixLine(valNode.Line, minIndent, prefix, lines, valNode.Line+1)
 }
 
-func hasLeadingNonBannedPrefixOnLine(trimmed string) bool {
-	// Strip optional `description:` key and opening quote on the first line.
-	if idx := strings.Index(trimmed, ":"); idx >= 0 {
-		trimmed = strings.TrimSpace(trimmed[idx+1:])
+func scalarFirstLineValue(keyNode, valNode *yaml.Node, raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if valNode.Line == keyNode.Line {
+		if idx := strings.Index(trimmed, ":"); idx >= 0 {
+			trimmed = strings.TrimSpace(trimmed[idx+1:])
+		}
 	}
-	trimmed = strings.TrimLeft(trimmed, `"'`)
-	return nonBannedBehaviorPrefixRe.MatchString(trimmed)
+	return trimmed
+}
+
+func isOnlyNonBannedPrefixes(s string) bool {
+	rest := s
+	matched := false
+	for {
+		loc := nonBannedBehaviorPrefixRe.FindStringIndex(rest)
+		if loc == nil || loc[1] == 0 {
+			break
+		}
+		matched = true
+		rest = rest[loc[1]:]
+	}
+	return matched && strings.TrimSpace(rest) == ""
 }
 
 func scanPrefixLine(startIdx, minIndent int, prefix string, lines []string, fallback int) int {
@@ -257,7 +272,7 @@ func scanPrefixLine(startIdx, minIndent int, prefix string, lines []string, fall
 		if minIndent > 0 && leadingSpaces(raw) < minIndent {
 			break
 		}
-		if candidateLine == 0 && !nonBannedBehaviorPrefixRe.MatchString(trimmed) {
+		if candidateLine == 0 && !isOnlyNonBannedPrefixes(trimmed) {
 			candidateLine = i + 1
 		}
 		if matched, ok := matchRedundantBehaviorPrefix(trimmed); ok && strings.EqualFold(matched, prefix) {
