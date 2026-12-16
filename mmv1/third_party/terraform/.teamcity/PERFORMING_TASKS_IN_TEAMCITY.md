@@ -79,6 +79,7 @@ To do this you should:
      * To change to a different branch, open the `Changes` tab, and select the branch from the `Build branch` dropdown. For more info [see the documentation on build branches](https://www.jetbrains.com/help/teamcity/running-custom-build.html#Build+Branch).
   * Change parameters for the Custom Build you're preparing to launch
     * Click the `Parameters` tab
+    * Sweepers use their configured selection and region (`us-central1`). Service sweepers retain the empty selection and skip project and folder cleanup. Global builds select only `GoogleProject` or `GoogleFolder`.
     * Edit the value of configuration parameters or environment variables as needed.
       * `TEST_PREFIX` - change this to restrict which tests are run
       * `PARALLELISM` - controls the number of tests run in parallel. Service-package builds default to 20, with lower per-service limits defined in `components/inputs/per_service_parallelism.kt`. Set a positive integer in a Custom Build to override the default or a package limit.
