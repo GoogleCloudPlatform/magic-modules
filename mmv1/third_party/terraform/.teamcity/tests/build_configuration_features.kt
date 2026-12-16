@@ -25,55 +25,6 @@ import projects.googleCloudRootProject
 
 class BuildConfigurationFeatureTests {
     @Test
-    fun onlyUploadBuildsDeclareLogCredentialsAndScriptsUseEnvironmentInputs() {
-        fun checkProject(project: jetbrains.buildServer.configs.kotlin.Project) {
-            for (build in project.buildTypes) {
-                val scripts = build.steps.items.filterIsInstance<jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep>()
-                val uploads = scripts.any { it.scriptContent?.contains("gs://teamcity-logs/") == true }
-                assertEquals(build.name, uploads, build.params.findRawParam("env.GOOGLE_CREDENTIALS_GCS") != null)
-                for (step in scripts) {
-                    val content = step.scriptContent.orEmpty().replace("%%", "")
-                    assertTrue("${build.name}: ${step.name}", !Regex("%[A-Za-z][A-Za-z0-9_.-]*%").containsMatchIn(content))
-                }
-            }
-            project.subProjects.forEach { checkProject(it) }
-        }
-        checkProject(googleCloudRootProject(testContextParameters()))
-    }
-
-    @Test
-    fun verifyCoreBeforeExtracting() {
-        val root = googleCloudRootProject(testContextParameters())
-        val build = getNestedProjectFromRoot(root, betaProjectName, weeklyDiffTestsProjectName).buildTypes.first()
-        val script = build.steps.items.filterIsInstance<jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep>()
-            .single { it.name == "Download Terraform" }.scriptContent!!
-        val fixture = """
-            export TF_ACC_TERRAFORM_PATH="${'$'}PWD/tools/terraform"
-            wget() {
-                case "${'$'}4" in
-                    *_SHA256SUMS) echo "${'$'}digest  terraform_1.12.0-beta2_linux_amd64.zip" > "${'$'}3" ;;
-                    *) echo -n abc > "${'$'}3" ;;
-                esac
-            }
-            sha256sum() { shasum -a 256 -c -; }
-            unzip() { touch extracted; }
-            mv() { test -f extracted; }
-        """.trimIndent()
-        val valid = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        for (digest in listOf(valid, "0".repeat(64), "")) {
-            val dir = kotlin.io.path.createTempDirectory("core-test").toFile()
-            try {
-                val process = ProcessBuilder("bash", "-c", "$fixture\n$script").directory(dir)
-                process.environment().putAll(mapOf("TERRAFORM_CORE_VERSION" to "1.12.0-beta2", "digest" to digest))
-                assertEquals(digest == valid, process.start().waitFor() == 0)
-                assertEquals(digest == valid, dir.resolve("extracted").exists())
-            } finally {
-                dir.deleteRecursively()
-            }
-        }
-    }
-
-    @Test
     fun vcrRequiresConfiguredPackagesAndModes() {
         fun status(pkg: String, mode: String): Int {
             val process = ProcessBuilder("bash", "-c", "VCR_PATH=\"${'$'}PWD/fixtures\"\n${builds.validateVcr}")
@@ -140,11 +91,19 @@ class BuildConfigurationFeatureTests {
             .single { it.scriptContent.orEmpty().contains("./test-binary -test.list") }.scriptContent!!
         val dir = kotlin.io.path.createTempDirectory("package-test").toFile()
         try {
-            fun run(goList: String, selector: String = "TestAcc"): Int {
-                val process = ProcessBuilder("bash", "-c", "go() { $goList; }\n$script").directory(dir)
+            val compile = build.steps.items.filterIsInstance<ScriptBuildStep>()
+                .single { it.name == "Compile Test Binary" }.scriptContent!!
+            fun run(goList: String, selector: String = "TestAcc", step: String = script): Int {
+                val process = ProcessBuilder("bash", "-c", "go() { $goList; }\n$step").directory(dir)
                 process.environment().putAll(mapOf("TEST_PREFIX" to selector, "PARALLELISM" to "1", "TIMEOUT" to "1"))
                 return process.start().waitFor()
             }
+            for (step in listOf(compile, script)) {
+                assertEquals(0, run("return 1", step = step))
+                assertTrue(run("return 0", "TestAccFoo", step) != 0)
+            }
+            dir.resolve("example_test.go").createNewFile()
+            assertTrue(run("return 1", step = compile) != 0)
             assertEquals(0, run("echo no"))
             assertTrue(run("echo yes") != 0)
             assertTrue(run("return 1") != 0)

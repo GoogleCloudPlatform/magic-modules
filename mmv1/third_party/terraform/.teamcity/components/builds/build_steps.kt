@@ -21,13 +21,6 @@ fun BuildSteps.configureGoEnv() {
             #!/bin/bash
             set -e
 
-            unset GOOGLE_CREDENTIALS_GCS
-            for level in "${'$'}TF_LOG" "${'$'}TF_LOG_CORE" "${'$'}TF_LOG_SDK_FRAMEWORK"; do
-                case "${'$'}level" in
-                    ${logLevels.joinToString("|")}) ;;
-                    *) echo "Unsupported Terraform logging level"; exit 1 ;;
-                esac
-            done
             GO_VERSION=$(goenv local)
             goenv install -s "${'$'}{GO_VERSION}"
             goenv rehash
@@ -71,8 +64,7 @@ fun BuildSteps.setGitCommitBuildId() {
         name = "Set build id as shortened git commit hash"
         scriptContent = """
             #!/bin/bash
-            GIT_HASH="${'$'}TC_REVISION"
-            [[ "${'$'}GIT_HASH" =~ ^[a-fA-F0-9]{7,64}$ ]] || { echo "Invalid revision"; exit 1; }
+            GIT_HASH=%system.build.vcs.number%
             GIT_HASH_SHORT=${'$'}{GIT_HASH:0:7}
             echo "##teamcity[buildNumber '${'$'}{GIT_HASH_SHORT}']"
         """.trimIndent()
@@ -87,7 +79,7 @@ fun BuildSteps.tagBuildToIndicateTriggerMethod() {
         name = "Set build tag to indicate if build is run automatically or manually triggered"
         scriptContent = """
             #!/bin/bash
-            TRIGGERED_BY_USERNAME="${'$'}TC_TRIGGER_USER"
+            TRIGGERED_BY_USERNAME=%teamcity.build.triggeredBy.username%
 
             if [[ "${'$'}TRIGGERED_BY_USERNAME" = "n/a" ]] ; then
                 echo "Build was triggered as part of automated testing. We know this because the \`triggeredBy.username\` value was \`n/a\`, value: ${'$'}{TRIGGERED_BY_USERNAME}"
@@ -105,53 +97,27 @@ fun BuildSteps.tagBuildToIndicateTriggerMethod() {
     })
 }
 
-const val coreVersionPattern = "[0-9]+[.][0-9]+[.][0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?"
-
 fun BuildSteps.downloadTerraformBinary() {
+    // https://releases.hashicorp.com/terraform/0.12.28/terraform_0.12.28_linux_amd64.zip
+    val terraformUrl = "https://releases.hashicorp.com/terraform/%env.TERRAFORM_CORE_VERSION%/terraform_%env.TERRAFORM_CORE_VERSION%_linux_amd64.zip"
     step(ScriptBuildStep {
         name = "Download Terraform"
         scriptContent = """
         #!/bin/bash
-        set -euo pipefail
-        unset GOOGLE_CREDENTIALS_GCS
-        version="${'$'}TERRAFORM_CORE_VERSION"
-        [[ "${'$'}version" =~ ^$coreVersionPattern$ ]] || { echo "Invalid Terraform version"; exit 1; }
-        [[ "${'$'}TF_ACC_TERRAFORM_PATH" == "${'$'}PWD/tools/terraform" ]] || { echo "Unexpected Terraform path"; exit 1; }
-        url="https://releases.hashicorp.com/terraform/${'$'}version"
-        archive="terraform_${'$'}{version}_linux_amd64.zip"
+        echo "Downloading Terraform version %env.TERRAFORM_CORE_VERSION%"
         mkdir -p tools
-        tmp=$(mktemp -d tools/core.XXXXXXXX)
-        trap 'rm -f "${'$'}tmp/sums" "${'$'}tmp/download.zip" "${'$'}tmp/terraform"; rmdir "${'$'}tmp"' EXIT
-        wget -nv -O "${'$'}tmp/sums" "${'$'}url/terraform_${'$'}{version}_SHA256SUMS"
-        expected=$(awk -v name="${'$'}archive" '${'$'}2 == name {print ${'$'}1}' "${'$'}tmp/sums")
-        [[ "${'$'}expected" =~ ^[0-9a-f]{64}$ ]] || { echo "Expected one Terraform checksum"; exit 1; }
-        wget -nv -O "${'$'}tmp/download.zip" "${'$'}url/${'$'}archive"
-        echo "${'$'}expected  ${'$'}tmp/download.zip" | sha256sum -c -
-        unzip -q "${'$'}tmp/download.zip" terraform -d "${'$'}tmp"
-        mv -fT "${'$'}tmp/terraform" tools/terraform
+        wget -O tf.zip $terraformUrl
+        unzip tf.zip
+        mv terraform tools/
         """.trimIndent()
     })
 }
 
 // RunSweepers runs sweepers, and relies on set build configuration parameters
-fun BuildSteps.runSweepers(sweeperStepName: String, path: String, region: String, selector: String) {
-    require(path in listOf("./google/sweeper", "./google-beta/sweeper"))
-    require(region == "us-central1")
-    require(selector in listOf("", "GoogleProject", "GoogleFolder"))
-    val skipGlobal = if (selector.isEmpty()) "1" else ""
+fun BuildSteps.runSweepers(sweeperStepName: String) {
     step(ScriptBuildStep{
         name = sweeperStepName
-        scriptContent = """
-            #!/bin/bash
-            set -euo pipefail
-            if [[ "${'$'}SWEEPER_REGIONS" != "$region" || "${'$'}{SWEEP_RUN:-}" != "$selector" ||
-                  "${'$'}{SKIP_PROJECT_SWEEPER:-}" != "$skipGlobal" || "${'$'}{SKIP_FOLDER_SWEEPER:-}" != "$skipGlobal" ||
-                  "${'$'}TEST_PREFIX" != TestAcc ]]; then
-                echo "Sweeper settings do not match this build configuration"
-                exit 1
-            fi
-            go test -v "$path" -run=TestAcc -sweep="$region" -sweep-allow-failures -sweep-run="$selector" -timeout 30m -json
-        """.trimIndent()
+        scriptContent = "go test -v \"%PACKAGE_PATH%\" -run=\"%TEST_PREFIX%\" -sweep=\"%SWEEPER_REGIONS%\" -sweep-allow-failures -sweep-run=\"%SWEEP_RUN%\" -timeout 30m -json"
     })
 }
 
@@ -191,6 +157,14 @@ val checkSelection = """
 // RunAcceptanceTests runs tests for a given directory, using either:
 // - TeamCity's test runner - stops remaining tests after a failure
 // - jen20/teamcity-go-test - allows tests to continue after a failure, and requires a test binary
+private val checkPackageFiles = """
+    if ! compgen -G './*_test.go' > /dev/null; then
+        echo "No Go test files in this package"
+        [[ "${'$'}TEST_PREFIX" == TestAcc ]] || exit 1
+        exit 0
+    fi
+""".trimIndent()
+
 private fun BuildSteps.runPackageTests(testStepName: String, runnerName: String, runner: String, setup: String = "") {
     if (UseTeamCityGoTest) {
         step(ScriptBuildStep {
@@ -199,6 +173,7 @@ private fun BuildSteps.runPackageTests(testStepName: String, runnerName: String,
             scriptContent = """
                 #!/bin/bash
                 ${validateTestInputs.prependIndent("                ").trimStart()}
+                ${checkPackageFiles.prependIndent("                ").trimStart()}
                 if [[ "${'$'}TEST_PREFIX" != TestAcc ]]; then
                     listing=$(go test -list "${'$'}pattern" .)
                     ${checkSelection.prependIndent("                    ").trimStart()}
@@ -214,6 +189,7 @@ private fun BuildSteps.runPackageTests(testStepName: String, runnerName: String,
                 #!/bin/bash
                 ${validateTestInputs.prependIndent("                ").trimStart()}
                 rm -f ./test-binary
+                ${checkPackageFiles.prependIndent("                ").trimStart()}
                 go test -c -o test-binary
             """.trimIndent()
         })
@@ -225,6 +201,7 @@ private fun BuildSteps.runPackageTests(testStepName: String, runnerName: String,
                 #!/bin/bash
                 ${validateTestInputs.prependIndent("                ").trimStart()}
                 if [[ ! -f ./test-binary ]]; then
+                    ${checkPackageFiles.prependIndent("                    ").trimStart()}
                     has_tests=$(go list -f '{{if or .TestGoFiles .XTestGoFiles}}yes{{else}}no{{end}}' .)
                     if [[ "${'$'}TEST_PREFIX" == TestAcc && "${'$'}has_tests" == no ]]; then
                         echo "No test files in this package"
@@ -256,43 +233,43 @@ fun BuildSteps.saveArtifactsToGCS() {
         name = "Tasks after running nightly tests: push artifacts(debug logs) to GCS"
         scriptContent = """
             #!/bin/bash
-            set -eu
-            unset GOOGLE_CREDENTIALS
             echo "Post-test step - storage artifacts(debug logs) to GCS"
 
-            if ! compgen -G "./debug*" > /dev/null; then
+            if ! compgen -G "%teamcity.build.checkoutDir%/debug*" > /dev/null; then
                 echo "No debug artifacts found; skipping GCS upload"
                 exit 0
             fi
 
             # Authenticate gcloud CLI
-            umask 077
-            export CLOUDSDK_CONFIG
-            CLOUDSDK_CONFIG=$(mktemp -d)
-            trap 'rm -rf -- "${'$'}CLOUDSDK_CONFIG"' EXIT
-            echo "${'$'}{GOOGLE_CREDENTIALS_GCS}" > "${'$'}CLOUDSDK_CONFIG/account.json"
-            unset GOOGLE_CREDENTIALS_GCS
-            gcloud auth activate-service-account --key-file="${'$'}CLOUDSDK_CONFIG/account.json"
+            echo "${'$'}{GOOGLE_CREDENTIALS_GCS}" > google-account.json
+            chmod 600 google-account.json
+            gcloud auth activate-service-account --key-file=google-account.json
 
             # Get current date for nightly tests
             CURRENT_DATE=$(date +"%%Y-%%m-%%d") 
             # "%%" is used to escape "%" see details at https://www.jetbrains.com/help/teamcity/9.0/defining-and-using-build-parameters-in-build-configuration.html#using-build-parameters-in-build-configuration-settings
 
             # Detect Trigger Method 
-            TRIGGERED_BY_USERNAME="${'$'}TC_TRIGGER_USER"
-            BRANCH_NAME="${'$'}TC_BRANCH"
+            TRIGGERED_BY_USERNAME=%teamcity.build.triggeredBy.username%
+            BRANCH_NAME=%teamcity.build.branch%
             if [[ "${'$'}TRIGGERED_BY_USERNAME" = "n/a" ]] ; then
                 echo "Build was triggered as part of automated testing. We know this because the \`triggeredBy.username\` value was \`n/a\`, value: ${'$'}{TRIGGERED_BY_USERNAME}"
-                FOLDER="nightly/${'$'}TC_PROJECT/${'$'}{CURRENT_DATE}"
+                FOLDER="nightly/%teamcity.project.id%/${'$'}{CURRENT_DATE}"
             else
                 echo "Build was triggered manually. We know this because \`triggeredBy.username\` has a non- \`n/a\` value: ${'$'}{TRIGGERED_BY_USERNAME}"
-                FOLDER="manual/${'$'}TC_PROJECT/${'$'}{BRANCH_NAME}"
+                FOLDER="manual/%teamcity.project.id%/${'$'}{BRANCH_NAME}"
             fi
 
             echo "Uploading artifacts to GCS folder: ${'$'}{FOLDER}"
             # Copy logs to GCS
-            gsutil -m cp ./debug* "gs://teamcity-logs/${'$'}FOLDER/${'$'}BUILD_NUMBER/"
+            gsutil -m cp %teamcity.build.checkoutDir%/debug* gs://teamcity-logs/${'$'}{FOLDER}/%env.BUILD_NUMBER%/
 
+            # Cleanup
+            rm google-account.json
+            gcloud auth application-default revoke
+            gcloud auth revoke --all
+
+            BUILD_NUMBER="%system.build.number%"
             echo "BUILD_NUMBER: ${'$'}{BUILD_NUMBER}"
 
             echo "Finished"
@@ -314,9 +291,7 @@ fun BuildSteps.archiveArtifactsIfOverLimit() {
             echo "Post-test step - archive artifacts(debug logs) if there are >=1000 before S3 upload"
 
             # Get number of artifacts created
-            shopt -s nullglob
-            artifacts=(./debug*)
-            ARTIFACT_COUNT=${'$'}{#artifacts[@]}
+            ARTIFACT_COUNT=$(ls %teamcity.build.checkoutDir%/debug* | wc -l | grep -o -E '[0-9]+')
 
             if test ${'$'}ARTIFACT_COUNT -lt "1000"; then
                 echo "Found <1000 debug artifacts; we won't archive them before upload to S3"
@@ -327,15 +302,16 @@ fun BuildSteps.archiveArtifactsIfOverLimit() {
 
             # Make tarball of all debug logs
             # Name should look similar to: debug-google-d2503f7-253644-TerraformProviders_GoogleCloud_GOOGLE_NIGHTLYTESTS_GOOGLE_PACKAGE_ACCESSAPPROVAL.tar.gz
-            ARCHIVE_NAME="debug-${'$'}PROVIDER_NAME-${'$'}BUILD_NUMBER-${'$'}TC_BUILD_TYPE-archive.tar.gz"
-            tar -czf "${'$'}ARCHIVE_NAME" "${'$'}{artifacts[@]}" || exit 1
+            cd %teamcity.build.checkoutDir%
+            ARCHIVE_NAME=debug-%PROVIDER_NAME%-%env.BUILD_NUMBER%-%system.teamcity.buildType.id%-archive.tar.gz
+            tar -cf ${'$'}ARCHIVE_NAME ./debug*
 
             # Fail loudly if archive not made as expected
-            if [ ! -f "${'$'}ARCHIVE_NAME" ]; then
+            if [ ! -f ${'$'}ARCHIVE_NAME ]; then
                 echo "Archive file ${'$'}ARCHIVE_NAME not found!"
 
                 # Allow sanity checking
-                echo "Listing checkout contents"
+                echo "Listing contents of %teamcity.build.checkoutDir%"
                 ls
 
                 exit 1
@@ -345,7 +321,7 @@ fun BuildSteps.archiveArtifactsIfOverLimit() {
             rm ./debug*.txt
 
             # Allow sanity checking
-            echo "Listing debug artifacts"
+            echo "Listing files matching the artifact rule value %teamcity.build.checkoutDir%/debug*"
             ls debug*
 
             echo "Finished"

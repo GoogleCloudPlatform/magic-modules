@@ -217,11 +217,6 @@ fun ParametrizedWithType.acceptanceTestBuildParams(parallelism: Int, prefix: Str
     for (name in listOf("TEST_PREFIX", "PARALLELISM", "TIMEOUT")) {
         hiddenVariable("env.$name", "%$name%", "Input to the test runner")
     }
-    hiddenVariable("env.TC_REVISION", "%system.build.vcs.number%", "Checked out revision")
-    hiddenVariable("env.TC_BRANCH", "%teamcity.build.branch%", "Build branch")
-    hiddenVariable("env.TC_TRIGGER_USER", "%teamcity.build.triggeredBy.username%", "Trigger user")
-    hiddenVariable("env.TC_PROJECT", "%teamcity.project.id%", "Project ID")
-    hiddenVariable("env.TC_BUILD_TYPE", "%system.teamcity.buildType.id%", "Build type ID")
     if (releaseDiffTest) {
         text("env.RELEASE_DIFF", "true")
     } else {
@@ -232,17 +227,15 @@ fun ParametrizedWithType.acceptanceTestBuildParams(parallelism: Int, prefix: Str
 
 // ParametrizedWithType.sweeperParameters sets build parameters that affect how sweepers are run
 fun ParametrizedWithType.sweeperParameters(sweeperRegions: String, sweepRun: String) {
-    hiddenVariable("SWEEPER_REGIONS", sweeperRegions, "Configured sweeper region")
-    hiddenVariable("SWEEP_RUN", sweepRun, "Configured sweeper selection")
-    hiddenVariable("env.SWEEPER_REGIONS", "%SWEEPER_REGIONS%", "Region for the sweeper")
-    hiddenVariable("env.SWEEP_RUN", "%SWEEP_RUN%", "Selection for the sweeper")
+    text("SWEEPER_REGIONS", sweeperRegions)
+    text("SWEEP_RUN", sweepRun)
 }
 
 // ParametrizedWithType.terraformSkipSweeper sets an environment variable used to skip the sweeper for resources
 fun ParametrizedWithType.terraformSkipSweeper(resourceType: String) {
     // Converts "PROJECT" into "env.SKIP_PROJECT_SWEEPER"
     // Converts "FOLDER" into "env.SKIP_FOLDER_SWEEPER"
-    hiddenVariable("env.SKIP_${resourceType.uppercase()}_SWEEPER", "1", "Skip $resourceType cleanup")
+    text("env.SKIP_${resourceType.uppercase()}_SWEEPER", "1")
 }
 
 // BuildType.disableProjectSweep disabled sweeping project resources after a build configuration has been initialised
@@ -257,7 +250,7 @@ fun BuildType.disableProjectSweep(){
 fun ParametrizedWithType.terraformEnableSweeper(resourceType: String) {
     // Converts "PROJECT" into "env.SKIP_PROJECT_SWEEPER"
     // Converts "FOLDER" into "env.SKIP_FOLDER_SWEEPER"
-    hiddenVariable("env.SKIP_${resourceType.uppercase()}_SWEEPER", "", "Enable $resourceType cleanup")
+    text("env.SKIP_${resourceType.uppercase()}_SWEEPER", "")
 }
 
 // BuildType.enableProjectSweep enables sweeping project resources after a build configuration has been initialised
@@ -275,25 +268,24 @@ fun ParametrizedWithType.vcrEnvironmentVariables(config: AccTestConfiguration, p
     hiddenVariable("env.VCR_PATH", "%system.teamcity.build.checkoutDir%/fixtures", "Cassette directory")
     val all = "./${providerName}/services/..."
     select("env.TEST", all, options = listOf(all) + vcrServicePaths)
+    hiddenVariable("env.TC_BRANCH", "%teamcity.build.branch%", "Build branch")
     hiddenVariable("env.GOOGLE_INFRA_PROJECT", config.infraProject, "The project that's linked to the GCS bucket storing VCR cassettes")
     hiddenVariable("env.VCR_BUCKET_NAME", config.vcrBucketName, "The name of the GCS bucket storing VCR cassettes")
 }
 
 // ParametrizedWithType.terraformLoggingParameters sets environment variables and build parameters that
 // affect which logs are shown and allows them to be saved
-val logLevels = listOf("OFF", "ERROR", "WARN", "INFO", "DEBUG", "TRACE")
-
-fun ParametrizedWithType.terraformLoggingParameters(providerName: String) {
+fun ParametrizedWithType.terraformLoggingParameters(config: AccTestConfiguration, providerName: String) {
     // Set logging levels to match old projects
-    select("env.TF_LOG", "DEBUG", options = logLevels)
-    select("env.TF_LOG_CORE", "WARN", options = logLevels)
-    select("env.TF_LOG_SDK_FRAMEWORK", "INFO", options = logLevels)
+    text("env.TF_LOG", "DEBUG")
+    text("env.TF_LOG_CORE", "WARN")
+    text("env.TF_LOG_SDK_FRAMEWORK", "INFO")
 
     // Set where logs are sent
-    hiddenVariable("PROVIDER_NAME", providerName, "Provider for this configuration")
-    hiddenVariable("env.PROVIDER_NAME", "%PROVIDER_NAME%", "Provider for artifact names")
-    hiddenVariable("env.TF_LOG_PATH_MASK", "%system.teamcity.build.checkoutDir%/debug-%PROVIDER_NAME%-%env.BUILD_NUMBER%-%teamcity.build.id%-%s.txt", "Debug log destination")
+    text("PROVIDER_NAME", providerName)
+    text("env.TF_LOG_PATH_MASK", "%system.teamcity.build.checkoutDir%/debug-%PROVIDER_NAME%-%env.BUILD_NUMBER%-%teamcity.build.id%-%s.txt") // .txt extension used to make artifacts open in browser, instead of download
 
+    hiddenPasswordVariable("env.GOOGLE_CREDENTIALS_GCS", config.credentialsGCS, "The Google credentials for copying debug logs to the GCS bucket")
 }
 
 fun ParametrizedWithType.readOnlySettings() {
@@ -303,8 +295,7 @@ fun ParametrizedWithType.readOnlySettings() {
 // ParametrizedWithType.terraformCoreBinaryTesting sets environment variables that control what Terraform version is downloaded
 // and ensures the testing framework uses that downloaded version. The default Terraform core version is used if no argument is supplied.
 fun ParametrizedWithType.terraformCoreBinaryTesting(tfVersion: String = DefaultTerraformCoreVersion) {
-    text("env.TERRAFORM_CORE_VERSION", tfVersion, regex = coreVersionPattern,
-        validationMessage = "Use a Terraform release version such as 1.14.3 or 1.12.0-beta2")
+    text("env.TERRAFORM_CORE_VERSION", tfVersion, "The version of Terraform Core which should be used for testing")
     hiddenVariable("env.TF_ACC_TERRAFORM_PATH", "%system.teamcity.build.checkoutDir%/tools/terraform", "The path where the Terraform Binary is located. Used by the testing framework.")
 }
 

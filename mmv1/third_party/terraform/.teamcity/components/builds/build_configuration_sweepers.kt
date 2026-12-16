@@ -78,7 +78,7 @@ class SweeperDetails(private val sweeperName: String, private val parentProjectN
                 tagBuildToIndicateTriggerMethod()
                 configureGoEnv()
                 downloadTerraformBinary()
-                runSweepers(sweeperName, path, sweeperRegions, sweeperRun)
+                runSweepers(sweeperName)
             }
 
             features {
@@ -99,7 +99,7 @@ class SweeperDetails(private val sweeperName: String, private val parentProjectN
                 configureGoogleSpecificTestParameters(environmentVariables)
                 acceptanceTestBuildParams(parallelism, testPrefix, testTimeout, releaseDiffTest)
                 sweeperParameters(sweeperRegions, sweeperRun)
-                terraformLoggingParameters(providerName)
+                terraformLoggingParameters(environmentVariables, providerName)
                 terraformCoreBinaryTesting()
                 terraformShouldPanicForSchemaErrors()
                 readOnlySettings()
