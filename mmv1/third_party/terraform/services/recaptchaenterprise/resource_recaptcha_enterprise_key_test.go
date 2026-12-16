@@ -22,8 +22,6 @@ func TestAccRecaptchaEnterpriseKey_AndroidKeyNonGoogleAppStore(t *testing.T) {
 	context := map[string]interface{}{
 		"project_name":  envvar.GetTestProjectFromEnv(),
 		"random_suffix": acctest.RandString(t, 10),
-		"private_key_1": testAccRecaptchaEnterpriseKeyDummyPrivateKey("tf-test-apple-dev-placeholder-1"),
-		"private_key_2": testAccRecaptchaEnterpriseKeyDummyPrivateKey("tf-test-apple-dev-placeholder-2"),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
