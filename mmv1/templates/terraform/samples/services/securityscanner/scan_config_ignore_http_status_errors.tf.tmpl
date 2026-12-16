@@ -11,6 +11,6 @@ resource "google_security_scanner_scan_config" "{{$.PrimaryResourceId}}" {
   display_name              = "{{index $.ResourceIdVars "scan_config_name"}}"
   starting_urls             = ["http://${google_compute_address.scanner_static_ip.address}"]
   target_platforms          = ["COMPUTE"]
-  ignore_http_status_errors = true
+  ignore_http_status_errors = {{index $.Vars "ignore_http_status_errors"}}
   depends_on                = [time_sleep.wait_15_seconds]
 }

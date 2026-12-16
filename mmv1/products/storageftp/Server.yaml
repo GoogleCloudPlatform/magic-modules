@@ -49,15 +49,15 @@ samples:
       server_id: 'sftp-ext'
     steps:
       - name: 'storage_ftp_server_external'
-      - name: 'storage_ftp_server_external_logging_disabled'
-        config_path: 'templates/terraform/samples/services/storageftp/storage_ftp_server_external_logging.tf.tmpl'
-        vars:
-          enabled: 'false'
-          verbosity: null
       - name: 'storage_ftp_server_external_logging_enabled'
         config_path: 'templates/terraform/samples/services/storageftp/storage_ftp_server_external_logging.tf.tmpl'
         vars:
           enabled: 'true'
+          verbosity: null
+      - name: 'storage_ftp_server_external_logging_disabled'
+        config_path: 'templates/terraform/samples/services/storageftp/storage_ftp_server_external_logging.tf.tmpl'
+        vars:
+          enabled: 'false'
           verbosity: null
       - name: 'storage_ftp_server_external_logging_errors_only'
         config_path: 'templates/terraform/samples/services/storageftp/storage_ftp_server_external_logging.tf.tmpl'

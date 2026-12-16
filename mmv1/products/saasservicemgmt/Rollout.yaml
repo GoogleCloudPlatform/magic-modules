@@ -108,6 +108,9 @@ samples:
       - name: saas_runtime_rollout_run_params
         vars:
           retry_failed_operations: false
+      - name: saas_runtime_rollout_run_params
+        vars:
+          retry_failed_operations: true
       - name: saas_runtime_rollout_full
         vars:
           rollout_orchestration_strategy: null

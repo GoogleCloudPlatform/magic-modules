@@ -51,8 +51,12 @@ samples:
           similarity_threshold: '0.5'
       - name: dialogflow_generator_agent_coaching
         vars:
-          enable_deduping: 'false'
+          enable_deduping: 'true'
           similarity_threshold: null
+      - name: dialogflow_generator_agent_coaching
+        vars:
+          enable_deduping: null
+          similarity_threshold: '0.5'
   - name: dialogflow_generator_with_tools
     primary_resource_id: generator_with_tools
     steps:
