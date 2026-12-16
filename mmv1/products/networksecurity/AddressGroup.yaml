@@ -74,10 +74,13 @@ samples:
           project: PROJECT_NAME
   - name: network_security_address_groups_cloud_armor
     primary_resource_id: default
-    min_version: beta
     steps:
       - name: network_security_address_groups_cloud_armor
-        min_version: beta
+        resource_id_vars:
+          resource_name: my-address-groups
+        test_env_vars:
+          project: PROJECT_NAME
+      - name: network_security_address_groups_cloud_armor_update
         resource_id_vars:
           resource_name: my-address-groups
         test_env_vars:
@@ -150,7 +153,6 @@ properties:
     type: Array
     description: |
       List of supported purposes of the Address Group.
-    min_version: beta
     default_from_api: true
     item_type:
       type: Enum
