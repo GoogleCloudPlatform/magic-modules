@@ -10,17 +10,17 @@ jobs:
   disallow-submodules:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          persist-credentials: false
-      - name: Check for submodules
-        run: |
-          output=$(git submodule status --recursive 2>&1)
-          if [ -n "$output" ]; then
-            echo "$output"
-            echo "Submodules are not allowed"
-            exit 1
-          else
-            echo "No submodules found"
-          fi
+    - name: Checkout repository
+      uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      with:
+        persist-credentials: false
+    - name: Check for submodules
+      run: |
+        output=$(git submodule status --recursive 2>&1)
+        if [ ! -z $output ]; then
+          echo $output
+          echo "Submodules are not allowed"
+          exit 1
+        else
+          echo "No submodules found"
+        fi

@@ -28,8 +28,7 @@ jobs:
         id: services
         run: |
           git fetch -- origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
-          set -o pipefail
-          newServices=$(git diff --name-only --diff-filter=A "refs/remotes/origin/${GITHUB_BASE_REF}...HEAD" -- ':(glob)mmv1/products/**/product.yaml' | awk 'END {print NR}')
+          newServices=$(($(git diff --name-only --diff-filter=A "refs/remotes/origin/${GITHUB_BASE_REF}...HEAD" -- mmv1/products | grep -P "mmv1/products/.*/product.yaml" | wc -l)))
           echo "services=$newServices" >> "${GITHUB_OUTPUT}"
           if [ "$newServices" = "0" ];then
           echo "No new service found."
@@ -58,12 +57,12 @@ jobs:
           GOOGLE_BETA_REPO_PATH: ${{ steps.generate-beta.outputs.output_path }}
         run: |
           # Create lists of service packages in providers. Need to cd into repos where go.mod is to do this command.
-          cd "${GOOGLE_REPO_PATH}"
-          go list -e -f '{{.Name}}' "${GOOGLE_REPO_PATH}/google/services"/* > "$GITHUB_WORKSPACE/provider_services_ga.txt"
-          cd "${GOOGLE_BETA_REPO_PATH}"
-          go list -e -f '{{.Name}}' "${GOOGLE_BETA_REPO_PATH}/google-beta/services"/* > "$GITHUB_WORKSPACE/provider_services_beta.txt"
+          cd ${GOOGLE_REPO_PATH}
+          go list -e -f '{{.Name}}' ${GOOGLE_REPO_PATH}/google/services/* > $GITHUB_WORKSPACE/provider_services_ga.txt
+          cd ${GOOGLE_BETA_REPO_PATH}
+          go list -e -f '{{.Name}}' ${GOOGLE_BETA_REPO_PATH}/google-beta/services/* > $GITHUB_WORKSPACE/provider_services_beta.txt
 
           # Run tool to compare service packages in the providers vs those listed in TeamCity config files
-          cd "$GITHUB_WORKSPACE"
+          cd $GITHUB_WORKSPACE
           go run ./tools/teamcity-diff-check/main.go -version=ga -provider_services=./provider_services_ga.txt -teamcity_services=./mmv1/third_party/terraform/.teamcity/components/inputs/services_ga.kt
           go run ./tools/teamcity-diff-check/main.go -version=beta -provider_services=./provider_services_beta.txt -teamcity_services=./mmv1/third_party/terraform/.teamcity/components/inputs/services_beta.kt

@@ -33,7 +33,7 @@ jobs:
           GOFMT_OUTPUT="$(gofmt -l .)"
           # Currently no simple way to get a non-0 exit code directly from
           # gofmt
-          if [ -n "$GOFMT_OUTPUT" ]; then
+          if [ -n "$GOFMT_OUTPUT" ]; then 
             echo "The following files are not formatted properly:" >&2
             echo "$GOFMT_OUTPUT" >&2
             exit 1

@@ -3,7 +3,7 @@ permissions: {}
 
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] - validate metadata only, never download PR code or artifacts
-    workflows: [request-reviewer, override-labels]
+    workflows: [PR events]
     types: [completed]
   issue_comment: # zizmor: ignore[dangerous-triggers] - author identity only, no comment text
     types: [created]
@@ -16,8 +16,7 @@ jobs:
         github.event.workflow_run.event == 'pull_request' &&
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.repository.full_name == github.repository &&
-        (github.event.workflow_run.path == '.github/workflows/request-reviewer.yml' ||
-         github.event.workflow_run.path == '.github/workflows/override-labels.yml')) ||
+        github.event.workflow_run.path == '.github/workflows/pr-events.yml') ||
        (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
         github.event.issue.state == 'open' && !github.event.issue.draft &&
         github.event.comment.user.id == github.event.issue.user.id))
@@ -29,7 +28,6 @@ jobs:
       number: ${{ steps.pr.outputs.number }}
       author: ${{ steps.pr.outputs.author }}
       label: ${{ steps.pr.outputs.label }}
-      state: ${{ steps.pr.outputs.state }}
     steps:
       - id: pr
         env:
@@ -48,7 +46,7 @@ jobs:
                 | if length == 0 then "" elif length == 1 then .[0].name | ltrimstr($prefix)
                   else error("Ambiguous PR marker") end')
             if [[ -z "$marker" ]]; then echo "No PR marker for this attempt"; exit 0; fi
-            if ! [[ "$marker" =~ ^([1-9][0-9]*)-(review|(un)?labeled-override-(breaking-change|missing-service-labels))$ ]]; then
+            if ! [[ "$marker" =~ ^([1-9][0-9]*)-(review|override-breaking-change|override-missing-service-labels)$ ]]; then
               echo "Invalid PR marker" >&2
               exit 1
             fi
@@ -66,20 +64,16 @@ jobs:
                        ([$run.pull_requests[] | [.number, .base.ref]] == [[.number, .base.ref]]))
               else select(.user.id == $e.comment.user.id) end |
               if $marker == "review" then
-                select(.draft == false and ($run == null or $run.path == ".github/workflows/request-reviewer.yml")) |
+                select(.draft == false) |
                 "number=\(.number)\nauthor=\(.user.login)"
               else
-                select($run.path == ".github/workflows/override-labels.yml") |
-                ($marker | capture("^(?<action>unlabeled|labeled)-(?<label>.+)$")) as $m |
-                any(.labels[]; .name == $m.label) as $present |
-                select($present == ($m.action == "labeled")) |
-                "label=\($m.label)\nstate=\(if $present then "success" else "failure" end)"
+                "number=\(.number)\nlabel=\($marker)"
               end' >> "$GITHUB_OUTPUT"
           if [[ ! -s "$GITHUB_OUTPUT" ]]; then echo "Skipping stale or ineligible PR event"; fi
 
   request-review:
     needs: resolve
-    if: needs.resolve.outputs.number
+    if: needs.resolve.outputs.author
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -111,8 +105,10 @@ jobs:
   override:
     needs: resolve
     if: needs.resolve.outputs.label
+    concurrency: override-${{ needs.resolve.outputs.number }}-${{ needs.resolve.outputs.label }}
     runs-on: ubuntu-24.04
     permissions:
+      pull-requests: read
       statuses: write
     steps:
       - name: Report override status
@@ -120,13 +116,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.workflow_run.head_sha }}
           LABEL: ${{ needs.resolve.outputs.label }}
-          STATE: ${{ needs.resolve.outputs.state }}
+          NUMBER: ${{ needs.resolve.outputs.number }}
+        shell: bash
         run: |
           case "$LABEL" in
             override-breaking-change) context=terraform-provider-breaking-change-test ;;
             override-missing-service-labels) context=terraform-provider-missing-service-labels ;;
             *) exit 1 ;;
           esac
-          if [[ "$STATE" == success ]]; then action=applied; else action=removed; fi
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$STATE" \
+          state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" |
+            jq -r --arg sha "$SHA" --arg label "$LABEL" '
+              select(.state == "open" and .head.sha == $sha) |
+              if any(.labels[]; .name == $label) then "success" else "failure" end')
+          if [[ -z "$state" ]]; then echo "Skipping closed or superseded PR"; exit 0; fi
+          if [[ "$state" == success ]]; then action=applied; else action=removed; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$state" \
             -f context="$context" -f description="$LABEL $action"

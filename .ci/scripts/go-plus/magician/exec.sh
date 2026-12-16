@@ -3,14 +3,15 @@
 set -e
 
 # Get the directory of the current script
-DIR="$(dirname "$(realpath "$0")")"
+DIR="$(dirname $(realpath $0))"
 
 # Construct the path to the Go program directory and binary
 GO_PROGRAM_DIR="$DIR/../../../magician"
 GO_BINARY="$GO_PROGRAM_DIR/magician_binary"
 
-pushd "$GO_PROGRAM_DIR"
+pushd $GO_PROGRAM_DIR
 
+set -x
 # Check if the binary exists
 if [ ! -f "$GO_BINARY" ]; then
     # If it doesn't exist, compile the binary
@@ -25,4 +26,5 @@ if [ "$#" -eq 0 ]; then
 fi
 
 # Run the binary and pass all arguments
-"$GO_BINARY" "$@"
+$GO_BINARY "$@"
+set +x

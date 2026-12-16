@@ -1,0 +1,23 @@
+name: PR events
+permissions: {}
+
+on:
+  pull_request:
+    branches: [main, 'FEATURE-BRANCH-*']
+    types: [opened, ready_for_review, reopened, synchronize, labeled, unlabeled]
+
+jobs:
+  notify:
+    if: >-
+      (github.event.label && (github.event.label.name == 'override-breaking-change' ||
+       github.event.label.name == 'override-missing-service-labels')) ||
+      (!github.event.label && !github.event.pull_request.draft)
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo event > marker
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-${{ github.run_attempt }}-${{ github.event.number }}-${{ github.event.label.name || 'review' }}
+          path: marker
+          retention-days: 1
+          if-no-files-found: error
