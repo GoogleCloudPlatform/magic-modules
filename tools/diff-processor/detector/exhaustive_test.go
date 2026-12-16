@@ -614,6 +614,67 @@ func TestDetectExhaustiveMissingTests_CoreForceNewOmissionUnset(t *testing.T) {
 	}
 }
 
+func TestDetectExhaustiveMissingTests_ExactlyOneOfImmutableSiblingOmissionUnset(t *testing.T) {
+	newSchemaDiff := func(sharedForceNew bool) diff.SchemaDiff {
+		return diff.SchemaDiff{
+			"google_widget": {
+				Fields: map[string]diff.FieldDiff{
+					"name": {
+						New: &schema.Schema{Type: schema.TypeString, Required: true, ForceNew: true},
+					},
+					"dedicated": {
+						New: &schema.Schema{Type: schema.TypeString, Optional: true, ExactlyOneOf: []string{"dedicated", "shared"}},
+					},
+					"shared": {
+						New: &schema.Schema{Type: schema.TypeString, Optional: true, ForceNew: sharedForceNew, ExactlyOneOf: []string{"dedicated", "shared"}},
+					},
+					"config": {
+						New: &schema.Schema{Type: schema.TypeList, Required: true, ForceNew: true, MaxItems: 1, Elem: &schema.Resource{Schema: map[string]*schema.Schema{}}},
+					},
+					"config.mutable": {
+						New: &schema.Schema{Type: schema.TypeString, Optional: true, ExactlyOneOf: []string{"config.0.mutable", "config.0.fixed"}},
+					},
+					"config.fixed": {
+						New: &schema.Schema{Type: schema.TypeString, Optional: true, ForceNew: true, ExactlyOneOf: []string{"config.0.mutable", "config.0.fixed"}},
+					},
+				},
+			},
+		}
+	}
+	tests := []*reader.Test{
+		{
+			Name: "TestAccWidget_dedicated",
+			Steps: []reader.Step{
+				{reader.ResourceBlock: {"google_widget": {"primary": {"name": "\"n1\"", "dedicated": "\"a\"", "config.mutable": "\"a\""}}}},
+			},
+		},
+		{
+			Name: "TestAccWidget_shared",
+			Steps: []reader.Step{
+				{reader.ResourceBlock: {"google_widget": {"primary": {"name": "\"n1\"", "shared": "\"s\"", "config.fixed": "\"f\""}}}},
+			},
+		},
+	}
+
+	got, err := DetectExhaustiveTests(newSchemaDiff(true), nil, tests, ExhaustiveOptions{IncludeCovered: true})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, fp := range []string{"dedicated", "config.mutable"} {
+		if want, gotUnset := "TestAccWidget_shared (step 1)", got["google_widget"].Fields[fp].Unset; gotUnset.Status != StatusCovered || gotUnset.CoveredBy != want {
+			t.Errorf("expected %s.Unset covered by omission in %q with all-ForceNew ExactlyOneOf siblings, got %+v", fp, want, gotUnset)
+		}
+	}
+
+	got, err = DetectExhaustiveTests(newSchemaDiff(false), nil, tests, ExhaustiveOptions{IncludeCovered: true})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if gotUnset := got["google_widget"].Fields["dedicated"].Unset; gotUnset.Status != StatusMissing {
+		t.Errorf("expected dedicated.Unset MISSING when an ExactlyOneOf sibling is mutable, got %+v", gotUnset)
+	}
+}
+
 func TestDetectExhaustiveMissingTests_PlanCheckRequiredForInPlaceUpdates(t *testing.T) {
 	schemaDiff := diff.SchemaDiff{
 		"google_my_widget": {

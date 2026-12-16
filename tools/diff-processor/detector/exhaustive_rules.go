@@ -53,16 +53,52 @@ func initialUnsetStatus(fieldPath string, field *schema.Schema) TransitionResult
 }
 
 // usesOmissionUnset returns true when a field or block cannot be unset via an in-place
-// update step (e.g. non-updatable resource or ForceNew field) and therefore satisfies
-// UNSET by being omitted in at least one valid apply step where its parent is present.
-func usesOmissionUnset(field *schema.Schema, hasUpdate bool) bool {
+// update step and therefore satisfies UNSET by being omitted in at least one valid
+// apply step where its parent is present. This applies to non-updatable resources,
+// ForceNew fields, and fields whose ExactlyOneOf siblings are all ForceNew (or have
+// a ForceNew ancestor), since unsetting such a field requires replacing the resource.
+func usesOmissionUnset(fieldPath string, field *schema.Schema, fullSchema map[string]*schema.Schema, hasUpdate bool) bool {
 	if !hasUpdate {
 		return true
 	}
-	if field != nil && field.ForceNew {
+	if field == nil {
+		return false
+	}
+	if field.ForceNew {
 		return true
 	}
-	return false
+	return hasOnlyImmutableExactlyOneOfSiblings(fieldPath, field, fullSchema)
+}
+
+// hasOnlyImmutableExactlyOneOfSiblings reports whether field has at least one other
+// ExactlyOneOf member and every other member is ForceNew or has a ForceNew ancestor.
+func hasOnlyImmutableExactlyOneOfSiblings(fieldPath string, field *schema.Schema, fullSchema map[string]*schema.Schema) bool {
+	siblings := 0
+	for _, member := range field.ExactlyOneOf {
+		memberPath := normalizeSDKPath(member)
+		if memberPath == fieldPath {
+			continue
+		}
+		siblings++
+		sch, ok := fullSchema[memberPath]
+		if !ok || sch == nil || (!sch.ForceNew && !hasForceNewAncestor(memberPath, fullSchema)) {
+			return false
+		}
+	}
+	return siblings > 0
+}
+
+// normalizeSDKPath converts an SDK schema path such as `a.0.b` to the detector's
+// dotted key format `a.b`.
+func normalizeSDKPath(path string) string {
+	parts := strings.Split(path, ".")
+	kept := parts[:0]
+	for _, part := range parts {
+		if part != "0" {
+			kept = append(kept, part)
+		}
+	}
+	return strings.Join(kept, ".")
 }
 
 // hasUpdate reports whether a resource supports in-place updates—requiring both

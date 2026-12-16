@@ -229,7 +229,7 @@ func evaluateResourceTests(
 
 	omissionUnset := make(map[string]bool, len(sortedTargets))
 	for _, fieldPath := range sortedTargets {
-		omissionUnset[fieldPath] = usesOmissionUnset(fullSchema[fieldPath], hasUpdate)
+		omissionUnset[fieldPath] = usesOmissionUnset(fieldPath, fullSchema[fieldPath], fullSchema, hasUpdate)
 	}
 
 	var allResourceSteps []stepBlockRecord
