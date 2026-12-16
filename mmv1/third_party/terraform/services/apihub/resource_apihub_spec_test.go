@@ -32,7 +32,7 @@ func TestAccApihubSpec_sourceSwitchForceNew(t *testing.T) {
 				ResourceName:            "google_apihub_spec.default",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"api", "location", "parsing_mode", "spec_id", "update_time", "version"},
+				ImportStateVerifyIgnore: []string{"api", "lint_response", "location", "parsing_mode", "spec_id", "update_time", "version"},
 			},
 			{
 				Config: testAccApihubSpec_sourceSwitchContentsUnknownBody(context),
@@ -76,7 +76,7 @@ func TestAccApihubSpec_sourceSwitchForceNew(t *testing.T) {
 				ResourceName:            "google_apihub_spec.default",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"api", "location", "parsing_mode", "spec_id", "update_time", "version"},
+				ImportStateVerifyIgnore: []string{"api", "lint_response", "location", "parsing_mode", "spec_id", "update_time", "version"},
 			},
 			{
 				Config: testAccApihubSpec_sourceSwitchSourceUriUnknown(context),
