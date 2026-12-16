@@ -24,6 +24,8 @@ references:
 docs:
 api_version:
   ga: '2026-11-01'
+  # Keep beta+ on legacy /compute/beta/ for alpha,beta-only http_filter_configs and http_filter_metadata.
+  beta: ''
 base_url: 'projects/{{project}}/global/urlMaps'
 has_self_link: true
 timeouts:

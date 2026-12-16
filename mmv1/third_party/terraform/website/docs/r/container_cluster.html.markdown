@@ -1871,6 +1871,10 @@ such as `"300ms"`. Valid time units are "ns", "us" (or "µs"), "ms", "s", "m",
 
 * `container_log_max_files` - (Optional) Defines the maximum number of container log files that can be present for a container. The integer must be between 2 and 10, inclusive.
 
+* `container_log_max_workers` - (Optional) Defines the maximum number of concurrent workers to rotate container log files. The integer must be between 1 and 10, inclusive. Defaults to `1` if unspecified.
+
+* `container_log_monitor_interval` - (Optional) Specifies the interval at which the container logs are monitored for performing the log rotate operation. Specified as a duration in seconds terminated by `'s'`, such as `"10s"`, `"30s"`. The value must be between `"3s"` and `"300s"`, inclusive. Defaults to `"10s"` if unspecified.
+
 * `image_gc_low_threshold_percent` - (Optional) Defines the percent of disk usage before which image garbage collection is never run. Lowest disk usage to garbage collect to. The integer must be between 10 and 85, inclusive.
 
 * `image_gc_high_threshold_percent` - (Optional) Defines the percent of disk usage after which image garbage collection is always run. The integer must be between 10 and 85, inclusive.
@@ -1981,6 +1985,10 @@ linux_node_config {
 
 * `custom_node_init` - (Optional) Custom node init settings. Structure is [documented below](#nested_custom_node_init).
 
+* `disk_io_scheduler` - (Optional) Controls the configuration for the disk IO scheduler. Structure is [documented below](#nested_disk_io_scheduler).
+
+* `node_vfio_config` - (Optional) Contains VFIO-related configurations for this node. Structure is [documented below](#nested_node_vfio_config).
+
 * `transparent_hugepage_enabled` - (Optional) The Linux kernel transparent hugepage setting.
     Accepted values are:
     * `TRANSPARENT_HUGEPAGE_ENABLED_ALWAYS`: Transparent hugepage is enabled system wide.
@@ -2058,6 +2066,16 @@ linux_node_config {
 * `gcs_generation` - (Optional) The generation of the init script in Google Cloud Storage. If `gcs_uri` is used, `gcs_generation` is required.
 
 * `gcp_secret_manager_secret_uri` - (Optional) The Google Cloud Secret Manager secret version URI for storing the init script. Format: `projects/PROJECT_ID/secrets/SECRET_NAME/versions/VERSION`. The service account on the nodepool must have access to the secret version. Conflicts with `gcs_uri`.
+
+<a name="nested_disk_io_scheduler"></a>The `disk_io_scheduler` block supports:
+
+* `node_system_io_scheduler` - (Optional) Configures the IO scheduler for the boot disk or ephemeral local SSD that runs node system workloads. Supported values include `mq-deadline`, `bfq`, `kyber`, and `none`. See the [NodeConfig REST reference](https://cloud.google.com/kubernetes-engine/docs/reference/rest/v1/NodeConfig) for details.
+
+* `node_attached_disk_io_scheduler` - (Optional) Configures the IO scheduler for the attached disks. Supported values include `mq-deadline`, `bfq`, `kyber`, and `none`. See the [NodeConfig REST reference](https://cloud.google.com/kubernetes-engine/docs/reference/rest/v1/NodeConfig) for details.
+
+<a name="nested_node_vfio_config"></a>The `node_vfio_config` block supports:
+
+* `dma_entry_limit` - (Optional) Specifies the maximum number of DMA entries (pages) that can be mapped by the VFIO IOMMU type 1 driver for a container. Supported values are integers between `65535` and `4194304`.
 
 <a name="nested_windows_node_config"></a>The `windows_node_config` block supports:
 

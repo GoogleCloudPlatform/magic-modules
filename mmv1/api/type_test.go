@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
 )
 
 func TestTypeMinVersionObj(t *testing.T) {
@@ -475,6 +476,11 @@ func TestApiLineage(t *testing.T) {
 				ApiName: "bazbaz",
 				Type:    "String",
 			},
+			{
+				Name:    "enabled",
+				ApiName: ".",
+				Type:    "Boolean",
+			},
 		},
 	}
 	root.SetDefault(&Resource{})
@@ -540,6 +546,11 @@ func TestApiLineage(t *testing.T) {
 			description: "with api name",
 			obj:         *root.Properties[1],
 			expected:    "root.bazbaz",
+		},
+		{
+			description: "same as parent api name",
+			obj:         *root.Properties[2],
+			expected:    "root",
 		},
 		{
 			description: "fine-grained root type",
@@ -2370,4 +2381,419 @@ func TestTypeValidateRequiredConstraints(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTypeValidateApiNameDot(t *testing.T) {
+	t.Parallel()
+
+	p := &Product{
+		Name: "TestProduct",
+		Versions: []*product.Version{
+			{Name: "ga", BaseUrl: "ga_url"},
+		},
+	}
+
+	cases := []struct {
+		description string
+		prop        *Type
+		wantErrors  []string
+	}{
+		{
+			description: "valid nested child with custom expand and flatten on parent",
+			prop: &Type{
+				Name:          "emptyPolicy",
+				Type:          "NestedObject",
+				CustomExpand:  "templates/terraform/custom_expand/example.tmpl",
+				CustomFlatten: "templates/terraform/custom_flatten/example.tmpl",
+				Properties: []*Type{
+					{Name: "enabled", ApiName: ".", Type: "Boolean"},
+				},
+			},
+		},
+		{
+			description: "invalid at root level",
+			prop: &Type{
+				Name:    "enabled",
+				ApiName: ".",
+				Type:    "Boolean",
+			},
+			wantErrors: []string{"cannot set api_name to '.' at root level"},
+		},
+		{
+			description: "invalid on Map value_type",
+			prop: &Type{
+				Name:    "myMap",
+				Type:    "Map",
+				KeyName: "key",
+				ValueType: &Type{
+					ApiName: ".",
+					Type:    "String",
+				},
+			},
+			wantErrors: []string{"with api_name '.' must have a NestedObject parent"},
+		},
+		{
+			description: "invalid on Array item_type",
+			prop: &Type{
+				Name: "myArray",
+				Type: "Array",
+				ItemType: &Type{
+					ApiName: ".",
+					Type:    "String",
+				},
+			},
+			wantErrors: []string{"with api_name '.' must have a NestedObject parent"},
+		},
+		{
+			description: "invalid when parent missing custom_expand",
+			prop: &Type{
+				Name:          "emptyPolicy",
+				Type:          "NestedObject",
+				CustomFlatten: "templates/terraform/custom_flatten/example.tmpl",
+				Properties: []*Type{
+					{Name: "enabled", ApiName: ".", Type: "Boolean"},
+				},
+			},
+			wantErrors: []string{"requires its parent to set both custom_expand and custom_flatten"},
+		},
+		{
+			description: "invalid when parent missing custom_flatten",
+			prop: &Type{
+				Name:         "emptyPolicy",
+				Type:         "NestedObject",
+				CustomExpand: "templates/terraform/custom_expand/example.tmpl",
+				Properties: []*Type{
+					{Name: "enabled", ApiName: ".", Type: "Boolean"},
+				},
+			},
+			wantErrors: []string{"requires its parent to set both custom_expand and custom_flatten"},
+		},
+		{
+			description: "invalid when parent sets flatten_object",
+			prop: &Type{
+				Name:          "emptyPolicy",
+				Type:          "NestedObject",
+				FlattenObject: true,
+				CustomExpand:  "templates/terraform/custom_expand/example.tmpl",
+				CustomFlatten: "templates/terraform/custom_flatten/example.tmpl",
+				Properties: []*Type{
+					{Name: "enabled", ApiName: ".", Type: "Boolean"},
+				},
+			},
+			wantErrors: []string{"cannot be used with flatten_object on the property or its parent"},
+		},
+		{
+			description: "invalid when property sets flatten_object",
+			prop: &Type{
+				Name:          "emptyPolicy",
+				Type:          "NestedObject",
+				CustomExpand:  "templates/terraform/custom_expand/example.tmpl",
+				CustomFlatten: "templates/terraform/custom_flatten/example.tmpl",
+				Properties: []*Type{
+					{
+						Name:          "inner",
+						ApiName:       ".",
+						Type:          "NestedObject",
+						FlattenObject: true,
+						Properties: []*Type{
+							{Name: "flag", Type: "Boolean"},
+						},
+					},
+				},
+			},
+			wantErrors: []string{"cannot be used with flatten_object on the property or its parent"},
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			res := &Resource{
+				Name:       "TestResource",
+				Properties: []*Type{tc.prop},
+			}
+			res.SetDefault(p)
+
+			errs := tc.prop.Validate(res.Name)
+			if len(tc.wantErrors) == 0 {
+				if len(errs) > 0 {
+					t.Fatalf("expected no errors, got: %v", errs)
+				}
+				return
+			}
+			for _, want := range tc.wantErrors {
+				found := false
+				for _, err := range errs {
+					if strings.Contains(err.Error(), want) {
+						found = true
+						break
+					}
+				}
+				if !found {
+					t.Errorf("expected error containing %q, got: %v", want, errs)
+				}
+			}
+		})
+	}
+}
+
+func TestTypeValidateValueKeyApiName(t *testing.T) {
+	t.Parallel()
+
+	p := &Product{
+		Name:     "TestProduct",
+		Versions: []*product.Version{{Name: "ga", BaseUrl: "ga_url"}},
+	}
+
+	cases := []struct {
+		description string
+		prop        *Type
+		wantError   string
+	}{
+		{
+			description: "valid value_key_api_name on Map",
+			prop: &Type{
+				Name:            "policies",
+				Type:            "Map",
+				KeyName:         "rapid_cache_id",
+				ValueKeyApiName: "rapidCacheId",
+				ValueType: &Type{
+					Type: "NestedObject",
+					Properties: []*Type{
+						{Name: "ingestOnWrite", Type: "String"},
+					},
+				},
+			},
+		},
+		{
+			description: "value_key_api_name on non-Map returns error",
+			prop: &Type{
+				Name:            "name",
+				Type:            "String",
+				ValueKeyApiName: "rapidCacheId",
+			},
+			wantError: "property name value_key_api_name can only be set on Map fields in resource TestResource",
+		},
+		{
+			description: "value_key_api_name with underscore returns error",
+			prop: &Type{
+				Name:            "policies",
+				Type:            "Map",
+				KeyName:         "rapid_cache_id",
+				ValueKeyApiName: "rapid_cache_id",
+				ValueType: &Type{
+					Type: "NestedObject",
+					Properties: []*Type{
+						{Name: "ingestOnWrite", Type: "String"},
+					},
+				},
+			},
+			wantError: `property policies value_key_api_name "rapid_cache_id" cannot contain '_' in resource TestResource`,
+		},
+		{
+			description: "value_key_api_name duplicating value_type property returns error",
+			prop: &Type{
+				Name:            "policies",
+				Type:            "Map",
+				KeyName:         "rapid_cache_id",
+				ValueKeyApiName: "ingestOnWrite",
+				ValueType: &Type{
+					Type: "NestedObject",
+					Properties: []*Type{
+						{Name: "ingestOnWrite", Type: "String"},
+					},
+				},
+			},
+			wantError: `property policies value_key_api_name "ingestOnWrite" duplicates an existing value_type property in resource TestResource`,
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.description, func(t *testing.T) {
+			t.Parallel()
+			res := &Resource{
+				Name:       "TestResource",
+				Properties: []*Type{tc.prop},
+			}
+			res.SetDefault(p)
+
+			errs := tc.prop.Validate(res.Name)
+			if tc.wantError == "" {
+				if len(errs) > 0 {
+					t.Fatalf("expected no errors, got: %v", errs)
+				}
+				return
+			}
+			if len(errs) != 1 || errs[0].Error() != tc.wantError {
+				t.Fatalf("expected error %q, got: %v", tc.wantError, errs)
+			}
+		})
+	}
+}
+
+func TestTypeGetPrefix(t *testing.T) {
+	t.Parallel()
+
+	makeProduct := func(compiler string) *Product {
+		p := &Product{
+			Name:     "TestProduct",
+			Compiler: compiler,
+			Versions: []*product.Version{{Name: "ga", BaseUrl: "https://example.com/v1/"}},
+		}
+		p.Version = p.Versions[0]
+		return p
+	}
+
+	t.Run("default and explicit prefix propagation", func(t *testing.T) {
+		t.Parallel()
+
+		defaultLeaf := &Type{Name: "leaf", Type: "String"}
+		customLeaf := &Type{Name: "customLeaf", Type: "String", Prefix: "CustomLeaf_"}
+		nestedObj := &Type{
+			Name:       "config",
+			Type:       "NestedObject",
+			Prefix:     "CustomTop_",
+			Properties: []*Type{defaultLeaf, customLeaf},
+		}
+		topDefault := &Type{Name: "plain", Type: "String"}
+		topCustom := &Type{Name: "templateDisplayName", Type: "String", Prefix: "TestProductExperiment_"}
+
+		res := &Resource{
+			Name:       "Experiment",
+			Properties: []*Type{topDefault, topCustom, nestedObj},
+		}
+		res.SetDefault(makeProduct("terraform-codegen"))
+
+		if got, want := topDefault.GetPrefix(), "TestProductExperiment"; got != want {
+			t.Errorf("topDefault.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := topCustom.GetPrefix(), "TestProductExperiment_"; got != want {
+			t.Errorf("topCustom.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := nestedObj.GetPrefix(), "CustomTop_"; got != want {
+			t.Errorf("nestedObj.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := defaultLeaf.GetPrefix(), "CustomTop_Config"; got != want {
+			t.Errorf("defaultLeaf.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := customLeaf.GetPrefix(), "CustomLeaf_"; got != want {
+			t.Errorf("customLeaf.GetPrefix() = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("array, map, and flattened object prefix propagation", func(t *testing.T) {
+		t.Parallel()
+
+		arrayDefaultChild := &Type{Name: "defaultItemField", Type: "String"}
+		arrayCustomChild := &Type{Name: "customItemField", Type: "String", Prefix: "CustomArrayLeaf_"}
+		arrayProp := &Type{
+			Name:   "items",
+			Type:   "Array",
+			Prefix: "CustomItems_",
+			ItemType: &Type{
+				Type:       "NestedObject",
+				Properties: []*Type{arrayDefaultChild, arrayCustomChild},
+			},
+		}
+
+		mapDefaultChild := &Type{Name: "defaultMapField", Type: "String"}
+		mapCustomChild := &Type{Name: "customMapField", Type: "String", Prefix: "CustomMapLeaf_"}
+		mapProp := &Type{
+			Name:    "entries",
+			Type:    "Map",
+			KeyName: "entry_key",
+			Prefix:  "CustomEntries_",
+			ValueType: &Type{
+				Type:       "NestedObject",
+				Properties: []*Type{mapDefaultChild, mapCustomChild},
+			},
+		}
+
+		deepFlatLeaf := &Type{Name: "deepLeaf", Type: "String"}
+		nestedFlat := &Type{
+			Name:          "nestedFlat",
+			Type:          "NestedObject",
+			FlattenObject: true,
+			Prefix:        "CustomNestedFlat_",
+			Properties:    []*Type{deepFlatLeaf},
+		}
+		flatDefaultLeaf := &Type{Name: "flatLeaf", Type: "String"}
+		topFlat := &Type{
+			Name:          "flattened",
+			Type:          "NestedObject",
+			FlattenObject: true,
+			Prefix:        "CustomFlat_",
+			Properties:    []*Type{flatDefaultLeaf, nestedFlat},
+		}
+
+		res := &Resource{
+			Name:       "Experiment",
+			Properties: []*Type{arrayProp, mapProp, topFlat},
+		}
+		res.SetDefault(makeProduct("terraform-codegen"))
+
+		cases := []struct {
+			name string
+			prop *Type
+			want string
+		}{
+			{"array", arrayProp, "CustomItems_"},
+			{"array item type", arrayProp.ItemType, "CustomItems_"},
+			{"array default child", arrayDefaultChild, "CustomItems_Items"},
+			{"array custom child", arrayCustomChild, "CustomArrayLeaf_"},
+			{"map", mapProp, "CustomEntries_"},
+			{"map value type", mapProp.ValueType, "CustomEntries_"},
+			{"map default child", mapDefaultChild, "CustomEntries_Entries"},
+			{"map custom child", mapCustomChild, "CustomMapLeaf_"},
+			{"top flattened object", topFlat, "CustomFlat_"},
+			{"flattened default leaf", flatDefaultLeaf, "CustomFlat_Flattened"},
+			{"nested flattened object", nestedFlat, "CustomNestedFlat_"},
+			{"deep flattened leaf", deepFlatLeaf, "CustomNestedFlat_NestedFlat"},
+		}
+		for _, tc := range cases {
+			if got := tc.prop.GetPrefix(); got != tc.want {
+				t.Errorf("%s GetPrefix() = %q, want %q", tc.name, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("nested query prefix respects compiler and explicit override", func(t *testing.T) {
+		t.Parallel()
+
+		tfDefault := &Type{Name: "name", Type: "String"}
+		tfCustom := &Type{Name: "displayName", Type: "String", Prefix: "CustomNested_"}
+		tfRes := &Resource{
+			Name:        "Item",
+			NestedQuery: &resource.NestedQuery{Keys: []string{"items"}},
+			Properties:  []*Type{tfDefault, tfCustom},
+		}
+		tfRes.SetDefault(makeProduct("terraform-codegen"))
+
+		if got, want := tfDefault.GetPrefix(), "NestedTestProductItem"; got != want {
+			t.Errorf("tfDefault.GetPrefix() = %q, want %q", got, want)
+		}
+		if got, want := tfCustom.GetPrefix(), "CustomNested_"; got != want {
+			t.Errorf("tfCustom.GetPrefix() = %q, want %q", got, want)
+		}
+
+		for _, compiler := range []string{"terraformgoogleconversion-codegen", "terraformgoogleconversionnext-codegen"} {
+			tgcDefault := &Type{Name: "name", Type: "String"}
+			tgcCustom := &Type{Name: "displayName", Type: "String", Prefix: "CustomTgcNested_"}
+			tgcRes := &Resource{
+				Name:        "Item",
+				NestedQuery: &resource.NestedQuery{Keys: []string{"items"}},
+				Properties:  []*Type{tgcDefault, tgcCustom},
+			}
+			tgcRes.SetDefault(makeProduct(compiler))
+
+			if got, want := tgcDefault.GetPrefix(), "TestProductItem"; got != want {
+				t.Errorf("%s tgcDefault.GetPrefix() = %q, want %q", compiler, got, want)
+			}
+			if got, want := tgcCustom.GetPrefix(), "CustomTgcNested_"; got != want {
+				t.Errorf("%s tgcCustom.GetPrefix() = %q, want %q", compiler, got, want)
+			}
+		}
+	})
 }

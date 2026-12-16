@@ -430,6 +430,7 @@ properties:
     custom_flatten: templates/terraform/custom_flatten/disk_consistency_group_policy.tmpl
     properties:
       - name: enabled
+        api_name: '.'
         type: Boolean
         required: true
         description: |

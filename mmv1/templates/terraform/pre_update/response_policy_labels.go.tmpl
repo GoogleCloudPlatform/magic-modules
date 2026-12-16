@@ -1,0 +1,40 @@
+if d.HasChange("effective_labels") {
+	oldLabelsRaw, newLabelsRaw := d.GetChange("effective_labels")
+	oldLabels, _ := oldLabelsRaw.(map[string]interface{})
+	newLabels, _ := newLabelsRaw.(map[string]interface{})
+	if len(newLabels) == 0 {
+		// Cloud DNS PATCH ignores empty maps ({}) and only clears labels when set to null.
+		obj["labels"] = nil
+	} else {
+		// Cloud DNS PATCH merges map entries rather than replacing them, so if any label key
+		// was removed we must clear labels via PATCH {"labels": null} before applying the new map.
+		removedKey := false
+		for k := range oldLabels {
+			if _, ok := newLabels[k]; !ok {
+				removedKey = true
+				break
+			}
+		}
+		if removedKey {
+			if bp, err := tpgresource.GetBillingProject(d, config); err == nil {
+				billingProject = bp
+			}
+			clearLabels := map[string]interface{}{
+				"labels": nil,
+			}
+			_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+				Config:    config,
+				Method:    "PATCH",
+				Project:   billingProject,
+				RawURL:    url,
+				UserAgent: userAgent,
+				Body:      clearLabels,
+				Timeout:   d.Timeout(schema.TimeoutUpdate),
+				Headers:   headers,
+			})
+			if err != nil {
+				return fmt.Errorf("Error clearing labels on ResponsePolicy %q: %s", d.Id(), err)
+			}
+		}
+	}
+}

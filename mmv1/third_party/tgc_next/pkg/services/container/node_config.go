@@ -847,6 +847,17 @@ func schemaNodeConfig() *schema.Schema {
 								Optional:    true,
 								Description: `Defines the maximum number of container log files that can be present for a container.`,
 							},
+							"container_log_max_workers": {
+								Type:        schema.TypeInt,
+								Optional:    true,
+								Description: `Defines the maximum number of concurrent workers to rotate container log files.`,
+							},
+							"container_log_monitor_interval": {
+								Type:             schema.TypeString,
+								Optional:         true,
+								DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+								Description:      `Specifies the interval at which the container logs are monitored for performing the log rotate operation.`,
+							},
 							"image_gc_low_threshold_percent": {
 								Type:        schema.TypeInt,
 								Optional:    true,
@@ -1998,6 +2009,12 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 	}
 	if containerLogMaxFiles, ok := cfg["container_log_max_files"]; ok {
 		kConfig.ContainerLogMaxFiles = int64(containerLogMaxFiles.(int))
+	}
+	if containerLogMaxWorkers, ok := cfg["container_log_max_workers"]; ok {
+		kConfig.ContainerLogMaxWorkers = int64(containerLogMaxWorkers.(int))
+	}
+	if containerLogMonitorInterval, ok := cfg["container_log_monitor_interval"]; ok {
+		kConfig.ContainerLogMonitorInterval = containerLogMonitorInterval.(string)
 	}
 	if imageGcLowThresholdPercent, ok := cfg["image_gc_low_threshold_percent"]; ok {
 		kConfig.ImageGcLowThresholdPercent = int64(imageGcLowThresholdPercent.(int))
@@ -3229,6 +3246,8 @@ func flattenKubeletConfig(v interface{}) []map[string]interface{} {
 		"pod_pids_limit":                              c["podPidsLimit"],
 		"container_log_max_size":                      c["containerLogMaxSize"],
 		"container_log_max_files":                     c["containerLogMaxFiles"],
+		"container_log_max_workers":                   c["containerLogMaxWorkers"],
+		"container_log_monitor_interval":              c["containerLogMonitorInterval"],
 		"image_gc_low_threshold_percent":              c["imageGcLowThresholdPercent"],
 		"image_gc_high_threshold_percent":             c["imageGcHighThresholdPercent"],
 		"image_minimum_gc_age":                        c["imageMinimumGcAge"],

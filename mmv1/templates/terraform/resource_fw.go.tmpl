@@ -278,7 +278,7 @@ func (r *{{$.ResourceName}}FWResource) Create(ctx context.Context, req resource.
 		return
 	}
 
-    url := fwtransport.ReplaceVars(ctx, req, &resp.Diagnostics, schemaDefaultVals, r.providerConfig, transport_tpg.BaseUrl(Product, r.providerConfig)+"{{$.CreateUri}}")
+    url := fwtransport.ReplaceVars(ctx, req, &resp.Diagnostics, schemaDefaultVals, r.providerConfig, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, r.providerConfig)+"{{$.CreateUri}}")
     if resp.Diagnostics.HasError() {
         return
     }
@@ -492,7 +492,7 @@ func (r *{{$.ResourceName}}FWResource) Update(ctx context.Context, req resource.
 		return
 	}
 
-    url := fwtransport.ReplaceVars(ctx, req, &resp.Diagnostics, schemaDefaultVals, r.providerConfig, transport_tpg.BaseUrl(Product, r.providerConfig)+"{{$.CreateUri}}")
+    url := fwtransport.ReplaceVars(ctx, req, &resp.Diagnostics, schemaDefaultVals, r.providerConfig, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, r.providerConfig)+"{{$.CreateUri}}")
     if resp.Diagnostics.HasError() {
         return
     }
@@ -634,7 +634,7 @@ func (r *{{$.ResourceName}}FWResource) Delete(ctx context.Context, req resource.
 		return
 	}
 
-    url := fwtransport.ReplaceVars(ctx, req, &resp.Diagnostics, schemaDefaultVals, r.providerConfig, transport_tpg.BaseUrl(Product, r.providerConfig)+"{{$.DeleteUri}}")
+    url := fwtransport.ReplaceVars(ctx, req, &resp.Diagnostics, schemaDefaultVals, r.providerConfig, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, r.providerConfig)+"{{$.DeleteUri}}")
     if resp.Diagnostics.HasError() {
         return
     }
@@ -771,7 +771,7 @@ func (r *{{$.ResourceName}}FWResource) {{$.ResourceName}}FWRefresh(ctx context.C
 	// Use provider_meta to set User-Agent
 	userAgent := fwtransport.GenerateFrameworkUserAgentString(metaData, r.providerConfig.UserAgent)
 
-	url := fwtransport.ReplaceVars(ctx, req, diags, schemaDefaultVals, r.providerConfig, transport_tpg.BaseUrl(Product, r.providerConfig)+"{{$.SelfLinkUri}}{{$.ReadQueryParams}}")
+	url := fwtransport.ReplaceVars(ctx, req, diags, schemaDefaultVals, r.providerConfig, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, r.providerConfig)+"{{$.SelfLinkUri}}{{$.ReadQueryParams}}")
     if diags.HasError() {
         return
     }

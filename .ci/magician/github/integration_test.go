@@ -45,7 +45,6 @@ const (
 	testLabel         = "terraform-3.0"
 	testOrg           = "GoogleCloudPlatform"
 	testTeam          = "terraform"
-	workflowFileName  = "test-tgc.yml"
 )
 
 func skipIfNoToken(t *testing.T) *Client {
@@ -255,27 +254,6 @@ func TestIntegrationPostBuildStatus(t *testing.T) {
 	}
 
 	t.Logf("Successfully posted build status")
-}
-
-func TestIntegrationCreateWorkflowDispatchEvent(t *testing.T) {
-	client := skipIfNoToken(t)
-
-	// Skip this test by default as it can have side effects
-	if os.Getenv("RUN_WORKFLOW_DISPATCH_TEST") != "true" {
-		t.Skip("Skipping workflow dispatch test: set RUN_WORKFLOW_DISPATCH_TEST=true to run")
-	}
-
-	if err := client.CreateWorkflowDispatchEvent(workflowFileName, map[string]any{
-		"owner":     "modular-magician",
-		"repo":      testRepo,
-		"branch":    "main",
-		"pr-number": testPRNumber,
-		"sha":       testPRCommitSha,
-	}); err != nil {
-		t.Errorf("error creating workflow dispatch event: %v", err)
-	}
-
-	t.Logf("Successfully triggered workflow dispatch event")
 }
 
 func TestIntegrationRequestAndRemovePullRequestReviewers(t *testing.T) {

@@ -470,6 +470,13 @@ type Resource struct {
 	// Map of provider version (e.g. ga, beta, nightly) to the MV API version
 	// string to be attached in all request headers.
 	ApiVersions map[string]string `yaml:"api_version,omitempty"`
+
+	// If true, generated tests don't assert that requests matching this
+	// resource's base_url carry its API version header. Set this (with a comment
+	// explaining why) when other resources in the tests send requests to the
+	// same URLs without that header, e.g. a parent resource that isn't using
+	// api_version yet.
+	ExcludeApiVersionTest bool `yaml:"exclude_api_version_test,omitempty"`
 }
 
 type TestConfig struct {
@@ -707,6 +714,23 @@ func (r *Resource) Validate() (es []error) {
 		es = append(es, fmt.Errorf("resource %s: post_*_failure hooks only run when an async operation fails; use post_*_request_failure for resources without async", r.Name))
 	}
 
+	if !r.Exclude {
+		hasUpdate := r.Updatable() || r.RootLabels() || len(r.VirtualFields) > 0
+		es = append(es, r.Timeouts.Validate(r.Name, "timeouts", hasUpdate)...)
+		if async := r.GetAsync(); async != nil && async.Operation != nil && async.Operation.Timeouts != nil {
+			es = append(es, async.Operation.Timeouts.Validate(r.Name, "async.operation.timeouts", hasUpdate)...)
+		}
+	}
+
+	if !r.Exclude && r.GenerateListResource {
+		if r.ExcludeIdentityGeneration {
+			es = append(es, fmt.Errorf("resource %s: generate_list_resource requires identity support; remove exclude_identity_generation or disable generate_list_resource", r.Name))
+		}
+		if r.ExcludeRead {
+			es = append(es, fmt.Errorf("resource %s: generate_list_resource requires read support; remove exclude_read or disable generate_list_resource", r.Name))
+		}
+	}
+
 	return es
 }
 
@@ -787,6 +811,27 @@ func (r Resource) ApiVersion() string {
 		}
 	}
 	return ""
+}
+
+// UseVersionedUrl reports whether this resource should send requests to the
+// product's VersionedUrl instead of the version-specific BaseUrl.
+func (r Resource) UseVersionedUrl() bool {
+	return r.ApiVersion() != ""
+}
+
+// ApiVersionTestEnabled reports whether generated tests should assert that
+// this resource's requests carry its API version header.
+func (r Resource) ApiVersionTestEnabled() bool {
+	return r.ApiVersion() != "" && !r.ExcludeApiVersionTest
+}
+
+// ProductBaseUrl returns the product base URL for this resource, using
+// VersionedUrl when UseVersionedUrl is true and the product defines one.
+func (r Resource) ProductBaseUrl() string {
+	if r.UseVersionedUrl() && r.ProductMetadata != nil && r.ProductMetadata.VersionedUrl != "" {
+		return r.ProductMetadata.VersionedUrl
+	}
+	return r.ProductMetadata.Version.BaseUrl
 }
 
 func extractVersionFromBaseUrl(baseUrl string) string {
@@ -1490,7 +1535,7 @@ func (r *Resource) populateMaxVersionSchema() {
 // In newer resources there is much less standardisation in terms of value.
 // Generally for them though, it's the product.base_url + resource.name
 func (r Resource) SelfLinkUrl() string {
-	s := []string{r.ProductMetadata.Version.BaseUrl, r.SelfLinkUri()}
+	s := []string{r.ProductBaseUrl(), r.SelfLinkUri()}
 	return strings.Join(s, "")
 }
 
@@ -1508,7 +1553,7 @@ func (r Resource) SelfLinkUri() string {
 }
 
 func (r Resource) CollectionUrl() string {
-	s := []string{r.ProductMetadata.Version.BaseUrl, r.collectionUri()}
+	s := []string{r.ProductBaseUrl(), r.collectionUri()}
 	return strings.Join(s, "")
 }
 
@@ -2143,7 +2188,7 @@ func (r Resource) IamImportFormat() string {
 	importFormat := r.IamImportFormatTemplate()
 
 	importFormat = iamFieldMarkerRegexp.ReplaceAllString(importFormat, "%s")
-	return strings.ReplaceAll(importFormat, r.ProductMetadata.Version.BaseUrl, "")
+	return strings.ReplaceAll(importFormat, r.ProductBaseUrl(), "")
 }
 
 func (r Resource) IamImportParams() []string {
@@ -2275,7 +2320,7 @@ func (r Resource) ListUrlTemplate() string {
 }
 
 func (r Resource) DeleteUrlTemplate() string {
-	return fmt.Sprintf("%s%s", r.ProductMetadata.Version.BaseUrl, r.DeleteUri())
+	return fmt.Sprintf("%s%s", r.ProductBaseUrl(), r.DeleteUri())
 }
 
 func (r Resource) LastNestedQueryKey() string {
@@ -2823,30 +2868,39 @@ func (r Resource) ShouldDatasourceSetAnnotations() bool {
 	return false
 }
 
-// DatasourceRequiredFields returns a list of fields from the resource's URI
-// that should be marked as "Required".
-func (r Resource) DatasourceRequiredFields() []string {
-	requiredFields := []string{}
+func isProviderDefaultField(field string) bool {
+	return field == "region" || field == "project" || field == "zone"
+}
 
-	for _, field := range r.ExtractIdentifiers(r.IdFormat) {
-		if field != "region" && field != "project" && field != "zone" {
-			requiredFields = append(requiredFields, field)
-		}
-	}
-	return requiredFields
+// DatasourceRequiredFields returns a list of fields from the resource's URI
+// and product/resource URLs that should be marked as "Required".
+func (r Resource) DatasourceRequiredFields() []string {
+	return google.Reject(r.datasourceUrlFields(), isProviderDefaultField)
 }
 
 // DatasourceOptionalFields returns a list of fields from the resource's URI
-// that should be marked as "Optional".
+// and product/resource URLs that should be marked as "Optional".
 func (r Resource) DatasourceOptionalFields() []string {
-	optionalFields := []string{}
+	return google.Select(r.datasourceUrlFields(), isProviderDefaultField)
+}
 
-	for _, field := range r.ExtractIdentifiers(r.IdFormat) {
-		if field == "region" || field == "project" || field == "zone" {
-			optionalFields = append(optionalFields, field)
+func (r Resource) datasourceUrlFields() []string {
+	var productBaseUrl string
+	if r.ProductMetadata != nil && r.ProductMetadata.Version != nil {
+		productBaseUrl = r.ProductBaseUrl()
+	}
+
+	seen := map[string]bool{}
+	var fields []string
+	for _, url := range []string{r.IdFormat, productBaseUrl, r.BaseUrl, r.SelfLinkUri()} {
+		for _, field := range r.ExtractIdentifiers(url) {
+			if !seen[field] {
+				seen[field] = true
+				fields = append(fields, field)
+			}
 		}
 	}
-	return optionalFields
+	return fields
 }
 
 func (r Resource) ShouldGenerateSweepers() bool {

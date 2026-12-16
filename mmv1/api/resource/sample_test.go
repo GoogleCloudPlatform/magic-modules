@@ -292,3 +292,131 @@ func TestSample_PruneUnusedInheritedVars(t *testing.T) {
 		t.Errorf("expected opt_only_step0 to be pruned from step 1 TestContextVars, got %v", s.Steps[1].TestContextVars)
 	}
 }
+
+func TestSample_SequentialNamingHelpers(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name        string
+		product     string
+		resource    string
+		sample      resource.Sample
+		wantGroup   string
+		wantSubtest string
+		wantHelper  string
+		wantFull    string
+	}{
+		{
+			name:        "single-word group and sample",
+			product:     "Eventarc",
+			resource:    "MessageBus",
+			sample:      resource.Sample{Name: "basic", SequentialTestGroup: "Bus"},
+			wantGroup:   "TestAccEventarcBus",
+			wantSubtest: "MessageBus_basicExample",
+			wantHelper:  "testAccEventarcMessageBus_basicExampleTest",
+			wantFull:    "TestAccEventarcBus/MessageBus_basicExample",
+		},
+		{
+			name:        "multi-word CamelCase group and snake_case sample",
+			product:     "Eventarc",
+			resource:    "GoogleApiSource",
+			sample:      resource.Sample{Name: "with_logging_config", SequentialTestGroup: "MessageBusOps"},
+			wantGroup:   "TestAccEventarcMessageBusOps",
+			wantSubtest: "GoogleApiSource_withLoggingConfigExample",
+			wantHelper:  "testAccEventarcGoogleApiSource_withLoggingConfigExampleTest",
+			wantFull:    "TestAccEventarcMessageBusOps/GoogleApiSource_withLoggingConfigExample",
+		},
+		{
+			name:        "digits and mixed case do not collide with step config helper",
+			product:     "Compute",
+			resource:    "Instance",
+			sample:      resource.Sample{Name: "v2_basicTest", SequentialTestGroup: "Tier2V1"},
+			wantGroup:   "TestAccComputeTier2V1",
+			wantSubtest: "Instance_v2BasicTestExample",
+			wantHelper:  "testAccComputeInstance_v2BasicTestExampleTest",
+			wantFull:    "TestAccComputeTier2V1/Instance_v2BasicTestExample",
+		},
+		{
+			name:        "ungrouped sample returns empty full test name",
+			product:     "Eventarc",
+			resource:    "MessageBus",
+			sample:      resource.Sample{Name: "basic"},
+			wantSubtest: "MessageBus_basicExample",
+			wantHelper:  "testAccEventarcMessageBus_basicExampleTest",
+			wantFull:    "",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if tc.sample.SequentialTestGroup != "" {
+				if got := resource.SequentialGroupTestName(tc.product, tc.sample.SequentialTestGroup); got != tc.wantGroup {
+					t.Errorf("SequentialGroupTestName() = %q, want %q", got, tc.wantGroup)
+				}
+			}
+			if got := tc.sample.SequentialSubtestName(tc.resource); got != tc.wantSubtest {
+				t.Errorf("SequentialSubtestName() = %q, want %q", got, tc.wantSubtest)
+			}
+			if got := tc.sample.SequentialTestFuncName(tc.product, tc.resource); got != tc.wantHelper {
+				t.Errorf("SequentialTestFuncName() = %q, want %q", got, tc.wantHelper)
+			}
+			if got := tc.sample.SequentialFullTestName(tc.product, tc.resource); got != tc.wantFull {
+				t.Errorf("SequentialFullTestName() = %q, want %q", got, tc.wantFull)
+			}
+		})
+	}
+
+	// Verify helper name (ends with ExampleTest) differs from step config helper (ends with Example).
+	s := resource.Sample{Name: "basic", SequentialTestGroup: "Bus"}
+	st := resource.Step{Name: "basic"}
+	if helper, stepFn := s.SequentialTestFuncName("Eventarc", "MessageBus"), "testAcc"+st.TestStepSlug("Eventarc", "MessageBus"); helper == stepFn {
+		t.Errorf("helper %q collides with step config helper %q", helper, stepFn)
+	}
+}
+
+func TestSample_Validate_SequentialTestGroup(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		sample   resource.Sample
+		wantErrs []string
+	}{
+		{name: "ungrouped allows hyphen and exclude_test", sample: resource.Sample{Name: "basic-example", ExcludeTest: true}},
+		{name: "valid UpperCamelCase group and sample", sample: resource.Sample{Name: "basic_v2", SequentialTestGroup: "MessageBus1"}},
+		{name: "invalid group lowerCamelCase", sample: resource.Sample{Name: "basic", SequentialTestGroup: "messageBus"}, wantErrs: []string{"invalid `sequential_test_group`"}},
+		{name: "invalid group snake_case", sample: resource.Sample{Name: "basic", SequentialTestGroup: "message_bus"}, wantErrs: []string{"invalid `sequential_test_group`"}},
+		{name: "invalid group underscore", sample: resource.Sample{Name: "basic", SequentialTestGroup: "Message_Bus"}, wantErrs: []string{"invalid `sequential_test_group`"}},
+		{name: "invalid group hyphen", sample: resource.Sample{Name: "basic", SequentialTestGroup: "Message-Bus"}, wantErrs: []string{"invalid `sequential_test_group`"}},
+		{name: "invalid group space", sample: resource.Sample{Name: "basic", SequentialTestGroup: "Message Bus"}, wantErrs: []string{"invalid `sequential_test_group`"}},
+		{name: "invalid group leading digit", sample: resource.Sample{Name: "basic", SequentialTestGroup: "1Bus"}, wantErrs: []string{"invalid `sequential_test_group`"}},
+		{name: "invalid group leading underscore", sample: resource.Sample{Name: "basic", SequentialTestGroup: "_Bus"}, wantErrs: []string{"invalid `sequential_test_group`"}},
+		{name: "valid group with exclude_test", sample: resource.Sample{Name: "basic", SequentialTestGroup: "MessageBus", ExcludeTest: true}},
+		{name: "invalid grouped sample name hyphen", sample: resource.Sample{Name: "basic-test", SequentialTestGroup: "MessageBus"}, wantErrs: []string{"invalid `name`"}},
+		{name: "invalid grouped sample name slash", sample: resource.Sample{Name: "basic/test", SequentialTestGroup: "MessageBus"}, wantErrs: []string{"invalid `name`"}},
+		{name: "invalid grouped sample name leading digit", sample: resource.Sample{Name: "1basic", SequentialTestGroup: "MessageBus"}, wantErrs: []string{"invalid `name`"}},
+		{name: "invalid grouped sample name leading underscore", sample: resource.Sample{Name: "_basic", SequentialTestGroup: "MessageBus"}, wantErrs: []string{"invalid `name`"}},
+		{name: "empty sample name with valid group yields single error", sample: resource.Sample{Name: "", SequentialTestGroup: "MessageBus"}, wantErrs: []string{"missing `name`"}},
+		{
+			name:     "validates group and name even with exclude_test",
+			sample:   resource.Sample{Name: "bad/name", SequentialTestGroup: "Bad-Group", ExcludeTest: true},
+			wantErrs: []string{"invalid `sequential_test_group`", "invalid `name`"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			errs := tc.sample.Validate("MessageBus")
+			if len(errs) != len(tc.wantErrs) {
+				t.Fatalf("Validate() returned %d error(s) (%v), want %d", len(errs), errs, len(tc.wantErrs))
+			}
+			for i, want := range tc.wantErrs {
+				if !strings.Contains(errs[i].Error(), want) {
+					t.Errorf("errs[%d] = %q, want substring %q", i, errs[i].Error(), want)
+				}
+			}
+		})
+	}
+}

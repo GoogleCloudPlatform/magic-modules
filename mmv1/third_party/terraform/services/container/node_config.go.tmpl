@@ -890,6 +890,17 @@ func schemaNodeConfig() *schema.Schema {
 								Optional:    true,
 								Description: `Defines the maximum number of container log files that can be present for a container.`,
 							},
+							"container_log_max_workers": {
+								Type:        schema.TypeInt,
+								Optional:    true,
+								Description: `Defines the maximum number of concurrent workers to rotate container log files.`,
+							},
+							"container_log_monitor_interval": {
+								Type:             schema.TypeString,
+								Optional:         true,
+								DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+								Description:      `Specifies the interval at which the container logs are monitored for performing the log rotate operation.`,
+							},
 							"image_gc_low_threshold_percent": {
 							        Type:        schema.TypeInt,
 								Optional:    true,
@@ -1282,6 +1293,41 @@ func schemaNodeConfig() *schema.Schema {
 													},
 												},
 											},
+										},
+									},
+								},
+							},
+							"disk_io_scheduler": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								MaxItems:    1,
+								Description: `Controls the configuration for the disk IO scheduler.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"node_system_io_scheduler": {
+											Type:        schema.TypeString,
+											Optional:    true,
+											Description: `Configures the IO scheduler for the boot disk or ephemeral local SSD that runs node system workloads. Supported values are mq-deadline, bfq, kyber, none.`,
+										},
+										"node_attached_disk_io_scheduler": {
+											Type:        schema.TypeString,
+											Optional:    true,
+											Description: `Configures the IO scheduler for the attached disks. Supported values are mq-deadline, bfq, kyber, none.`,
+										},
+									},
+								},
+							},
+							"node_vfio_config": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								MaxItems:    1,
+								Description: `Contains VFIO-related configurations for this node.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"dma_entry_limit": {
+											Type:        schema.TypeInt,
+											Optional:    true,
+											Description: `Specifies the maximum number of DMA entries (pages) that can be mapped by the VFIO IOMMU type 1 driver for a container. Supported values are integers between 65535 and 4194304.`,
 										},
 									},
 								},
@@ -2183,6 +2229,12 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 	if containerLogMaxFiles, ok := cfg["container_log_max_files"]; ok {
     	        kConfig.ContainerLogMaxFiles = int64(containerLogMaxFiles.(int))
         }
+	if containerLogMaxWorkers, ok := cfg["container_log_max_workers"]; ok {
+		kConfig.ContainerLogMaxWorkers = int64(containerLogMaxWorkers.(int))
+	}
+	if containerLogMonitorInterval, ok := cfg["container_log_monitor_interval"]; ok {
+		kConfig.ContainerLogMonitorInterval = containerLogMonitorInterval.(string)
+	}
 	if imageGcLowThresholdPercent, ok := cfg["image_gc_low_threshold_percent"]; ok {
     	        kConfig.ImageGcLowThresholdPercent = int64(imageGcLowThresholdPercent.(int))
 	}
@@ -2400,6 +2452,14 @@ func expandLinuxNodeConfig(v interface{}) *container.LinuxNodeConfig {
 		linuxNodeConfig.CustomNodeInit = expandCustomNodeInit(v)
 	}
 
+	if v, ok := cfg["disk_io_scheduler"]; ok {
+		linuxNodeConfig.DiskIoScheduler = expandDiskIoScheduler(v)
+	}
+
+	if v, ok := cfg["node_vfio_config"]; ok {
+		linuxNodeConfig.NodeVfioConfig = expandNodeVfioConfig(v)
+	}
+
 	return linuxNodeConfig
 }
 
@@ -2578,6 +2638,49 @@ func expandInitScript(v interface{}) *container.InitScript {
 		initScript.GcpSecretManagerSecretUri = v.(string)
 	}
 	return initScript
+}
+
+func expandDiskIoScheduler(v interface{}) *container.DiskIoScheduler {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 {
+		return nil
+	}
+	if ls[0] == nil {
+		return &container.DiskIoScheduler{}
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	diskIoScheduler := &container.DiskIoScheduler{}
+	if v, ok := cfg["node_system_io_scheduler"]; ok {
+		diskIoScheduler.NodeSystemIoScheduler = v.(string)
+	}
+	if v, ok := cfg["node_attached_disk_io_scheduler"]; ok {
+		diskIoScheduler.NodeAttachedDiskIoScheduler = v.(string)
+	}
+	return diskIoScheduler
+}
+
+func expandNodeVfioConfig(v interface{}) *container.NodeVfioConfig {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 {
+		return nil
+	}
+	if ls[0] == nil {
+		return &container.NodeVfioConfig{}
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	vfioConfig := &container.NodeVfioConfig{}
+	if v, ok := cfg["dma_entry_limit"]; ok {
+		vfioConfig.DmaEntryLimit = int64(v.(int))
+	}
+	return vfioConfig
 }
 
 func expandSwapConfig(v interface{}) *container.SwapConfig {
@@ -3533,6 +3636,8 @@ func flattenKubeletConfig(c *container.NodeKubeletConfig) []map[string]interface
 			"pod_pids_limit":                         c.PodPidsLimit,
 			"container_log_max_size":                 c.ContainerLogMaxSize,
 			"container_log_max_files":                c.ContainerLogMaxFiles,
+			"container_log_max_workers":              c.ContainerLogMaxWorkers,
+			"container_log_monitor_interval":         c.ContainerLogMonitorInterval,
 			"image_gc_low_threshold_percent":         c.ImageGcLowThresholdPercent,
 			"image_gc_high_threshold_percent":        c.ImageGcHighThresholdPercent,
 			"image_minimum_gc_age":                   c.ImageMinimumGcAge,
@@ -3651,6 +3756,29 @@ func flattenLinuxNodeConfig(c *container.LinuxNodeConfig) []map[string]interface
 			"swap_config":                  flattenSwapConfig(c.SwapConfig),
 			"accurate_time_config":         flattenAccurateTimeConfig(c.AccurateTimeConfig),
 			"custom_node_init":             flattenCustomNodeInit(c.CustomNodeInit),
+			"disk_io_scheduler":            flattenDiskIoScheduler(c.DiskIoScheduler),
+			"node_vfio_config":             flattenNodeVfioConfig(c.NodeVfioConfig),
+		})
+	}
+	return result
+}
+
+func flattenDiskIoScheduler(c *container.DiskIoScheduler) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"node_system_io_scheduler":        c.NodeSystemIoScheduler,
+			"node_attached_disk_io_scheduler": c.NodeAttachedDiskIoScheduler,
+		})
+	}
+	return result
+}
+
+func flattenNodeVfioConfig(c *container.NodeVfioConfig) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"dma_entry_limit": c.DmaEntryLimit,
 		})
 	}
 	return result

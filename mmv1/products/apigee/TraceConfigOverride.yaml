@@ -47,61 +47,38 @@ samples:
     exclude_basic_doc: true
     external_providers:
       - time
+    resource_id_vars:
+      env_name: my-environment
+      api_proxy_1: my-proxy-1
+      api_proxy_2: my-proxy-2
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
     steps:
       - name: apigee_trace_config_override_minimal_test
-        resource_id_vars:
-          env_name: my-environment
-          api_proxy_1: my-proxy-1
-          api_proxy_2: my-proxy-2
-        test_env_vars:
-          org_id: ORG_ID
-          billing_account: BILLING_ACCT
         vars:
           api_proxy: google_apigee_api.apigee_api_1.name
       - name: apigee_trace_config_override_basic_test
-        resource_id_vars:
-          env_name: my-environment
-          api_proxy_1: my-proxy-1
-          api_proxy_2: my-proxy-2
-        test_env_vars:
-          org_id: ORG_ID
-          billing_account: BILLING_ACCT
         vars:
           api_proxy: google_apigee_api.apigee_api_1.name
           sampler: PROBABILITY
           sampling_rate: '0.3'
       - name: apigee_trace_config_override_basic_test
-        resource_id_vars:
-          env_name: my-environment
-          api_proxy_1: my-proxy-1
-          api_proxy_2: my-proxy-2
-        test_env_vars:
-          org_id: ORG_ID
-          billing_account: BILLING_ACCT
         vars:
           api_proxy: google_apigee_api.apigee_api_2.name
           sampler: PROBABILITY
           sampling_rate: '0.5'
       - name: apigee_trace_config_override_basic_test
-        resource_id_vars:
-          env_name: my-environment
-          api_proxy_1: my-proxy-1
-          api_proxy_2: my-proxy-2
-        test_env_vars:
-          org_id: ORG_ID
-          billing_account: BILLING_ACCT
         vars:
           api_proxy: google_apigee_api.apigee_api_2.name
           sampler: 'OFF'
           sampling_rate: null
+      - name: apigee_trace_config_override_basic_test
+        vars:
+          api_proxy: google_apigee_api.apigee_api_2.name
+          sampler: null
+          sampling_rate: '0.5'
       - name: apigee_trace_config_override_minimal_test
-        resource_id_vars:
-          env_name: my-environment
-          api_proxy_1: my-proxy-1
-          api_proxy_2: my-proxy-2
-        test_env_vars:
-          org_id: ORG_ID
-          billing_account: BILLING_ACCT
         vars:
           api_proxy: google_apigee_api.apigee_api_2.name
 parameters:

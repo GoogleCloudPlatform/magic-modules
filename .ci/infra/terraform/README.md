@@ -3,6 +3,24 @@ There is no automation around this configuration, and it is expected to be run l
 
 Googlers can find record of internal requests at b/268353203.
 
+## Enabling a new GCP service
+
+Editing `main.tf` (`module "project-services".activate_apis`) does **not** enable an API on live CI projects—it only records the service for environment turnup and rebuilds.
+
+When acceptance tests need a GCP service that is not yet listed in `main.tf`:
+
+1. **Manually enable the API on the appropriate live CI projects first** (if you have access), so VCR presubmit and nightly runs on feature PRs do not fail or wait on the `.ci` PR:
+   - `ci-test-project-188019` — Magic Modules PR VCR presubmits
+   - `ci-test-project-nightly-beta` — `google-beta` nightly tests
+   - `ci-test-project-nightly-ga` — `google` (GA) nightly tests (when applicable)
+
+   ```bash
+   gcloud services enable <service>.googleapis.com --project=<project>
+   ```
+
+   If you do not have access to these shared CI projects, ask a reviewer or maintainer to enable the service on the appropriate projects.
+2. **Open a separate PR** adding `<service>.googleapis.com` (in alphabetical order) to `module "project-services".activate_apis` in `main.tf` with a `release-note:none` block. Do not bundle `.ci/` edits into a feature PR—keeping it separate keeps feature PRs single-purpose and avoids blocking them on `.ci/` review or checks. Once the API is enabled live, feature PRs do not need to wait for the `.ci` PR to merge.
+
 Prerequisites:
 - An existing organization
 - A second existing organization (used only for `TestAccOrganizationPolicy`)

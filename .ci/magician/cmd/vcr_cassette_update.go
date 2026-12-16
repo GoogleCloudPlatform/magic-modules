@@ -35,7 +35,6 @@ var vcuRequiredEnvironmentVariables = [...]string{
 	"PATH",
 	"SA_KEY",
 	"USER",
-	"GITHUB_TOKEN_CLASSIC",
 }
 
 var vcuOptionalEnvironmentVariables = [...]string{
@@ -101,7 +100,7 @@ var vcrCassetteUpdateCmd = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("error creating Runner: %w", err)
 		}
-		ctlr := source.NewController(env["GOPATH"], "hashicorp", env["GITHUB_TOKEN_CLASSIC"], rnr)
+		ctlr := source.NewController(env["GOPATH"], "hashicorp", "", rnr)
 
 		vt, err := vcr.NewTester(env, "ci-vcr-cassettes", "", rnr, true)
 		if err != nil {

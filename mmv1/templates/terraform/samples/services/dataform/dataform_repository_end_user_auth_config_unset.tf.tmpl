@@ -1,0 +1,5 @@
+resource "google_dataform_repository" "{{$.PrimaryResourceId}}" {
+  name                         = "{{index $.ResourceIdVars "dataform_repository_name"}}"
+  region                       = "us-central1"
+  set_authenticated_user_admin = true
+}

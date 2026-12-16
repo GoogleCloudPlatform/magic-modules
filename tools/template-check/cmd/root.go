@@ -24,6 +24,7 @@ func newRootCmd() (*cobra.Command, *rootOptions, error) {
 	cmd.AddCommand(newversionGuardCmd(o))
 	cmd.AddCommand(newUnusedTmplCmd(o))
 	cmd.AddCommand(newDisallowLegacyApiaryCmd(o))
+	cmd.AddCommand(newMmv1LintCmd(o))
 	return cmd, o, nil
 }
 

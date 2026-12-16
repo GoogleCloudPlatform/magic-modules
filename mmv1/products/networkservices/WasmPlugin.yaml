@@ -39,7 +39,10 @@ async:
   result:
     resource_inside_response: false
 autogen_async: true
+custom_diff:
+  - customdiff.ForceNewIf("kms_key_name", isWasmPluginKmsKeyAddedOrRemoved)
 custom_code:
+  constants: templates/terraform/constants/network_services_wasm_plugin.go.tmpl
 samples:
   - name: wasm_plugin_basic_docker_repository
     primary_resource_id: wasm_plugin
@@ -95,6 +98,18 @@ properties:
     description: |
       The ID of the WasmPluginVersion resource that is the currently serving one. The version referred to must be a child of this WasmPlugin resource and should be listed in the "versions" field.
     required: true
+  - name: kmsKeyName
+    type: String
+    description: |
+      The name of the customer-managed CryptoKey to be used to encrypt the `WasmPlugin` image and configuration that are stored by the Service Extensions product at rest.
+      Format: `projects/{project}/locations/{location}/keyRings/{keyring}/cryptoKeys/{key}`.
+      By default, Google Cloud automatically encrypts all data at rest using Google-owned and Google-managed encryption keys.
+  - name: kmsKeyVersion
+    type: String
+    description: |
+      The name of the specific CryptoKeyVersion used to encrypt the `WasmPlugin` data, if the `kms_key_name` field is set.
+      Format: `projects/{project}/locations/{location}/keyRings/{keyring}/cryptoKeys/{key}/cryptoKeyVersions/{version}`.
+    output: true
   - name: logConfig
     type: NestedObject
     description: |

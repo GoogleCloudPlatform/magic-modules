@@ -1,0 +1,18 @@
+resource "google_bigquery_dataset" "source" {
+  dataset_id  = "{{index $.ResourceIdVars "source_dataset"}}"
+  description = "Source dataset for linked dataset"
+  location    = "US"
+}
+
+resource "google_bigquery_dataset" "{{$.PrimaryResourceId}}" {
+  dataset_id  = "{{index $.ResourceIdVars "linked_dataset"}}"
+  description = "{{index $.Vars "description"}}"
+  location    = "US"
+
+  linked_dataset_source {
+    source_dataset {
+      dataset_id = google_bigquery_dataset.source.dataset_id
+      project_id = google_bigquery_dataset.source.project
+    }
+  }
+}

@@ -58,6 +58,8 @@ async:
   # actions: ['create', 'update', 'delete']
   operation:
     base_url: 'projects/{{project}}/regions/{{region}}/operations/{{op_id}}'
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: "compute_region_health_source_basic"
     primary_resource_id: "example_test_health_source"

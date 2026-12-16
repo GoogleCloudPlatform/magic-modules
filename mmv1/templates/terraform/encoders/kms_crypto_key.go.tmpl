@@ -22,6 +22,14 @@
 		obj["nextRotationTime"] = nextRotation
 	}
 
+	// Preserve an explicitly configured empty key_access_justifications_policy {} block (deny-all)
+	// on Create, because omitting it allows all access (or uses the default policy).
+	if v, ok := d.Get("key_access_justifications_policy").([]interface{}); ok && len(v) > 0 {
+		if _, exists := obj["keyAccessJustificationsPolicy"]; !exists {
+			obj["keyAccessJustificationsPolicy"] = map[string]interface{}{}
+		}
+	}
+
 	// set to false if it is not true explicitly
 	if !(d.Get("skip_initial_version_creation").(bool)) {
 		if err := d.Set("skip_initial_version_creation", false); err != nil {

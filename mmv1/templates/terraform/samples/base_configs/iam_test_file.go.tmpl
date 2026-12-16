@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 {{- if not $.IamPolicy.ExcludeImportTest }}
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
@@ -20,11 +21,11 @@ import (
 	"{{ $.ImportPath }}/envvar"
 	"{{ $.ImportPath }}/tpgresource"
 {{- $servicePkg := printf "services/%s" (lower $.ProductMetadata.Name) }}
-{{- if $.ApiVersion }}
+{{- if $.ApiVersionTestEnabled }}
 	"{{ $.ImportPath }}/{{ $servicePkg }}"
 {{- end }}
 {{- range $pkg, $alias := ($.FirstTestConfig.Sample.TestDependencies $.Runtime.ResourcePrefixPkgMap) }}
-{{- if or (not $.ApiVersion) (ne $pkg $servicePkg) }}
+{{- if or (not $.ApiVersionTestEnabled) (ne $pkg $servicePkg) }}
 	{{ $alias }} "{{ $.ImportPath  }}/{{ $pkg }}"
 {{- end }}
 {{- end }}
@@ -78,6 +79,11 @@ func TestAcc{{ $.ResourceName }}IamBindingGenerated(t *testing.T) {
 			{
 				// Test Iam Binding update
 				Config: testAcc{{ $.ResourceName }}IamBinding_updateGenerated(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("{{ $.IamTerraformName }}_binding.foo", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 {{- if not $.IamPolicy.ExcludeImportTest }}
 			{
@@ -174,6 +180,11 @@ func TestAcc{{ $.ResourceName }}IamPolicyGenerated(t *testing.T) {
 {{-  end }}
 			{
 				Config: testAcc{{ $.ResourceName }}IamPolicy_emptyBinding(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("{{ $.IamTerraformName }}_policy.foo", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 {{- if not $.IamPolicy.ExcludeImportTest }}
 			{

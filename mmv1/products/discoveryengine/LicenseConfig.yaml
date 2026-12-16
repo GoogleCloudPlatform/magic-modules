@@ -28,6 +28,7 @@ import_format:
 timeouts:
   insert_minutes: 5
   update_minutes: 5
+  delete_minutes: 5
 exclude_delete: true
 samples:
   - name: discoveryengine_licenseconfig_basic

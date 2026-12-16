@@ -24,6 +24,7 @@ base_url: '{{name}}'
 self_link: '{{name}}'
 create_url: '{{namespace}}/services?serviceId={{service_id}}'
 update_verb: PATCH
+update_mask: true
 iam_policy:
   exclude_import_test: true
   method_name_separator: ':'
@@ -38,18 +39,17 @@ timeouts:
 exclude_sweeper: true
 exclude_identity_generation: true
 custom_code:
-  encoder: templates/terraform/encoders/service_directory_metadata_to_annotations.go.tmpl
-  decoder: templates/terraform/decoders/service_directory_metadata_to_annotations.go.tmpl
-  pre_update: templates/terraform/pre_update/service_directory.go.tmpl
   custom_import: templates/terraform/custom_import/service_directory_service.go.tmpl
 samples:
   - name: service_directory_service_basic
     primary_resource_id: example
+    resource_id_vars:
+      service_id: example-service
+      namespace_id: example-namespace
     steps:
       - name: service_directory_service_basic
-        resource_id_vars:
-          service_id: example-service
-          namespace_id: example-namespace
+      - name: service_directory_service_basic_update
+      - name: service_directory_service_basic_unset
 parameters:
   - name: namespace
     type: String
@@ -76,7 +76,17 @@ properties:
       format `projects/*/locations/*/namespaces/*/services/*`.
     output: true
   - name: metadata
+    api_name: annotations
     type: KeyValuePairs
+    exact_version: ga
+    description: |
+      Metadata for the service. This data can be consumed
+      by service clients. The entire metadata dictionary may contain
+      up to 2000 characters, spread across all key-value pairs.
+      Metadata that goes beyond any these limits will be rejected.
+  - name: metadata
+    type: KeyValuePairs
+    exact_version: beta
     description: |
       Metadata for the service. This data can be consumed
       by service clients. The entire metadata dictionary may contain

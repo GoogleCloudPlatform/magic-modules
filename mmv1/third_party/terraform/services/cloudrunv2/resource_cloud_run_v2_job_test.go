@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/cloudrunv2"
@@ -18,7 +19,12 @@ func TestAccCloudRunV2Job_cloudrunv2JobFullUpdate(t *testing.T) {
 	t.Parallel()
 
 	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
+		"random_suffix":  acctest.RandString(t, 10),
+		"base_image_uri": "us-central1-docker.pkg.dev/serverless-runtimes/google-22/runtimes/nodejs22",
+	}
+	contextUnsetBaseImageUri := map[string]interface{}{
+		"random_suffix":  context["random_suffix"],
+		"base_image_uri": nil,
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -37,6 +43,25 @@ func TestAccCloudRunV2Job_cloudrunv2JobFullUpdate(t *testing.T) {
 			},
 			{
 				Config: testAccCloudRunV2Job_cloudrunv2JobFullUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_cloud_run_v2_job.default", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_cloud_run_v2_job.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"location", "launch_stage", "labels", "terraform_labels", "annotations", "deletion_protection"},
+			},
+			{
+				Config: testAccCloudRunV2Job_cloudrunv2JobFullUpdate(contextUnsetBaseImageUri),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_cloud_run_v2_job.default", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:            "google_cloud_run_v2_job.default",
@@ -80,6 +105,7 @@ func testAccCloudRunV2Job_cloudrunv2JobFull(context map[string]interface{}) stri
         containers {
           name = "container-1"
           image = "us-docker.pkg.dev/cloudrun/container/hello"
+          base_image_uri = "us-central1-docker.pkg.dev/serverless-runtimes/google-22-full/runtimes/nodejs22"
           args = ["https://cloud.google.com/run", "www.google.com"]
           command = ["/bin/echo"]
           env {
@@ -155,6 +181,7 @@ resource "google_cloud_run_v2_job" "default" {
       containers {
         name = "container-update"
         image = "us-docker.pkg.dev/cloudrun/container/hello"
+        base_image_uri = "%{base_image_uri}"
         args = ["https://cloud.google.com/run"]
         command = ["printenv"]
         env {

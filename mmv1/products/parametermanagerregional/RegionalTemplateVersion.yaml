@@ -20,7 +20,6 @@ references:
   guides:
     Parameter templates overview: https://cloud.google.com/secret-manager/parameter-manager/docs/parameter-templates-overview
 base_url: projects/{{project}}/locations/{{location}}/templates/{{template}}/versions
-min_version: beta
 self_link: projects/{{project}}/locations/{{location}}/templates/{{template}}/versions/{{template_version_id}}
 create_url: projects/{{project}}/locations/{{location}}/templates/{{template}}/versions?template_version_id={{template_version_id}}
 update_mask: true
@@ -38,7 +37,6 @@ custom_code:
 samples:
   - name: regional_template_version_basic
     primary_resource_id: regional-template-version-basic
-    min_version: beta
     steps:
       - name: regional_template_version_basic
         resource_id_vars:
@@ -76,7 +74,6 @@ samples:
           disabled: null
   - name: regional_template_version_with_json_format
     primary_resource_id: regional-template-version-with-json-format
-    min_version: beta
     steps:
       - name: regional_template_version_with_json_format
         resource_id_vars:
@@ -84,7 +81,6 @@ samples:
           template_version_id: regional-template-version
   - name: regional_template_version_disabled
     primary_resource_id: regional-template-version-disabled
-    min_version: beta
     exclude_basic_doc: true
     steps:
       - name: regional_template_version_disabled

@@ -50,7 +50,7 @@ This document outlines the structured lifecycle for investigating, reproducing, 
 * **Pre-PR Quality Gate:**
   1. **Build Verification:** Run `make build` in downstream provider repository to ensure compilation passes without errors.
   2. **Acceptance Test Verification:** Confirm target acceptance tests pass (`PASS`).
-  3. **Pre-Gen Static Checks:** Run `./.agents/skills/utils/run-pre-gen-checks/scripts/run_pre_gen_checks.sh`.
+  3. **Pre-Gen Static Checks:** Run `make check`.
   4. **Breaking Change Validation:** Run `validate-provider-changes` if schemas changed.
 * **Prepare PR Link:** Execute `prepare-pr-link` (`.agents/skills/operations/prepare-pr-link/`) to push to fork and generate the comparison link.
 * **Workspace Cleanup:** Run `git status --porcelain` and remove any untracked `.log`, `.test`, or temporary test artifacts.

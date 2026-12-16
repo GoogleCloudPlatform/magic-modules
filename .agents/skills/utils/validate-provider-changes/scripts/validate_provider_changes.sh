@@ -188,16 +188,11 @@ sys.exit(1)
 
 # 6. Build current mmv1 binary in the current context (once for all checks)
 echo -e "${BLUE}Building current mmv1 binary...${NC}"
-if [ -f "MODULE.bazel" ] && command -v bazel &> /dev/null; then
-  bazel build //mmv1
-  MM_BINARY="$(pwd)/bazel-bin/mmv1/mmv1_/mmv1"
-else
-  (
-    cd mmv1
-    go build -o ../bin/mmv1 .
-  )
-  MM_BINARY="$(pwd)/bin/mmv1"
-fi
+(
+  cd mmv1
+  go build -o ../bin/mmv1 .
+)
+MM_BINARY="$(pwd)/bin/mmv1"
 
 # 7. Create temporary worktree for base commit (once for all checks)
 echo -e "${BLUE}Creating temporary worktree for base commit ${YELLOW}${BASE_REF}${BLUE}...${NC}"

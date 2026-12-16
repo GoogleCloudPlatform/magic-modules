@@ -40,9 +40,6 @@ async:
     resource_inside_response: true
 autogen_async: true
 include_in_tgc_next: true
-tgc_tests:
-  - name: TestAccEventarcMessageBus/enrollment
-  - name: TestAccEventarcMessageBus/updateEnrollment
 samples:
   - name: eventarc_enrollment_with_pipeline_destination
     primary_resource_id: primary
@@ -56,6 +53,36 @@ samples:
           network_attachment_name: some-network-attachment
         test_env_vars:
           project_id: PROJECT_NAME
+  - name: basic
+    primary_resource_id: primary
+    sequential_test_group: MessageBus
+    exclude_basic_doc: true
+    steps:
+      - name: eventarc_enrollment_basic
+        resource_id_vars:
+          enrollment_id: enrollment
+          topic_name: topic
+          pipeline_id: pipeline
+          message_bus_id: messagebus
+        test_env_vars:
+          region: REGION
+  - name: update
+    primary_resource_id: primary
+    sequential_test_group: MessageBus
+    exclude_basic_doc: true
+    resource_id_vars:
+      enrollment_id: enrollment
+      topic_name: topic
+      pipeline_id: pipeline
+      topic_update_name: topic2
+      pipeline_update_id: pipeline2
+      message_bus_id: messagebus
+    test_env_vars:
+      region: REGION
+    steps:
+      - name: eventarc_enrollment_basic
+      - name: eventarc_enrollment_update
+      - name: eventarc_enrollment_unset
 parameters:
   - name: location
     type: String

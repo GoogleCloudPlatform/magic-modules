@@ -44,6 +44,8 @@ async:
     resource_inside_response: false
 collection_url_key: 'items'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
 samples:
   - name: 'global_network_endpoint_group'

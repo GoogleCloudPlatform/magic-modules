@@ -39,6 +39,8 @@ cai_resource_kind: 'RegionDisk'
 base_url: 'projects/{{project}}/regions/{{region}}/disks'
 api_version:
   ga: '2026-11-01'
+  # Keep beta+ on legacy /compute/beta/ for alpha,beta-only interface and erase_windows_vss_signature.
+  beta: ''
 has_self_link: true
 immutable: true
 timeouts:
@@ -324,6 +326,8 @@ properties:
     output: true
   - name: 'sourceMachineImage'
     type: String
+    # sourceMachineImage is not present in CAI asset
+    is_missing_in_cai: true
     description: |
       The source machine image used to create this disk. If the source machine image is
       encrypted with a customer-managed encryption key, you must also specify the
@@ -339,6 +343,8 @@ properties:
     diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
   - name: 'sourceMachineImageDiskDeviceName'
     type: String
+    # sourceMachineImageDiskDeviceName is not present in CAI asset
+    is_missing_in_cai: true
     description: |
       The device name of the disk in the source machine image to restore from. If
       `source_machine_image` is set, this field is required. Otherwise, setting this

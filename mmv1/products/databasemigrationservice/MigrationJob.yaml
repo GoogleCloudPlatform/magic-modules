@@ -391,3 +391,50 @@ properties:
                         The table name. Required only if the object is a level
                         below database or schema.
                       immutable: true
+          - name: excludedObjectConfigs
+            type: Array
+            description: |
+              The list of objects to be excluded from the migration. Should only
+              be set when `objects_selection_type` is `SPECIFIED_OBJECTS` for
+              PostgreSQL native logical migration jobs. Exclusion takes precedence
+              over inclusion in `object_configs`.
+            immutable: true
+            item_type:
+              type: NestedObject
+              properties:
+                - name: objectIdentifier
+                  type: NestedObject
+                  description: |
+                    The identifier of the migration job object to exclude.
+                  immutable: true
+                  properties:
+                    - name: type
+                      type: Enum
+                      required: true
+                      description: |
+                        The category of the migration job object: `DATABASE`,
+                        `SCHEMA`, or `TABLE`. Note that `DATABASE` level exclusion
+                        is not supported.
+                      immutable: true
+                      enum_values:
+                        - DATABASE
+                        - SCHEMA
+                        - TABLE
+                    - name: database
+                      type: String
+                      description: |
+                        The database name. Required only if the object uses
+                        a database name as part of its unique identifier.
+                      immutable: true
+                    - name: schema
+                      type: String
+                      description: |
+                        The schema name. Required only if the object uses
+                        a schema name as part of its unique identifier.
+                      immutable: true
+                    - name: table
+                      type: String
+                      description: |
+                        The table name. Required only if the object is a level
+                        below database or schema.
+                      immutable: true

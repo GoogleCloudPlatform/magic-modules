@@ -57,7 +57,12 @@ func TestAccCloudRunService_cloudRunServiceCreateHasStatus(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccCloudRunService_cloudRunServiceUpdate(name, project, "10", "600"),
-        Check: resource.TestCheckResourceAttrSet("google_cloud_run_service.default", "status.0.traffic.0.revision_name"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_cloud_run_service.default", "status.0.traffic.0.revision_name"),
+					resource.TestCheckResourceAttrSet("google_cloud_run_service.default", "status.0.address.0.url"),
+					resource.TestCheckResourceAttrSet("google_cloud_run_service.default", "status.0.conditions.0.last_transition_time"),
+					resource.TestCheckResourceAttrSet("google_cloud_run_service.default", "metadata.0.creation_timestamp"),
+				),
 			},
 			{
 				ResourceName:            "google_cloud_run_service.default",

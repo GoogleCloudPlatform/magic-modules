@@ -54,6 +54,19 @@ samples:
     resource_id_vars:
       app_id: app-id
       display_name: my-app-ambient-sound-gcs-uri
+  - name: ces_app_dashboard_settings
+    primary_resource_id: ces_app_dashboard_settings
+    resource_id_vars:
+      app_id: app-id
+      display_name: my-app-dashboard-settings
+    steps:
+      - name: ces_app_dashboard_settings
+        vars:
+          default_dashboard: projects/fake-project/locations/us/dashboards/example-dashboard
+      - name: ces_app_dashboard_settings
+        vars:
+          default_dashboard: projects/fake-project/locations/us/dashboards/updated-dashboard
+      - name: ces_app_dashboard_settings_unset
 parameters:
   - name: location
     type: String
@@ -861,3 +874,16 @@ properties:
             description: |-
               Whether to escalate the session in EndSession. If session is escalated,
               metadata in EndSession will contain session_escalated = true.
+  - name: dashboardSettings
+    type: NestedObject
+    description: |-
+      App-specific dashboard settings for linking and configuring Contact Center
+      Insights dashboards.
+    properties:
+      - name: defaultDashboard
+        type: String
+        description: |-
+          The resource name of the default Contact Center Insights dashboard
+          associated with the app. This is the dashboard that will be displayed when
+          users navigate to the Monitoring view for the app.
+          Format: `projects/{project}/locations/{location}/dashboards/{dashboard}`

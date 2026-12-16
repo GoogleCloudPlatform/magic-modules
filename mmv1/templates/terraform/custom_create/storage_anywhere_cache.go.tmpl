@@ -4,6 +4,12 @@ if err != nil {
 }
 
 obj := make(map[string]interface{})
+bucketProp, err := expandStorageAnywhereCacheBucket(d.Get("bucket"), d, config)
+if err != nil {
+    return err
+} else if v, ok := d.GetOkExists("bucket"); !tpgresource.IsEmptyValue(reflect.ValueOf(bucketProp)) && (ok || !reflect.DeepEqual(v, bucketProp)) {
+    obj["bucket"] = bucketProp
+}
 zoneProp, err := expandStorageAnywhereCacheZone(d.Get("zone"), d, config)
 if err != nil {
     return err

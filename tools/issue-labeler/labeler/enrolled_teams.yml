@@ -408,7 +408,9 @@ service/developerconnect:
 service/dialogflow:
   resources:
   - google_dialogflow_companion_agent
+  - google_dialogflow_conversation_dataset
   - google_dialogflow_conversation_profile
+  - google_dialogflow_knowledge_base
   - google_dialogflow_sip_trunk
 service/dialogflow-cx:
   resources:
@@ -850,6 +852,9 @@ service/translate:
 service/vectorsearch:
   resources:
   - google_vector_search_.*
+service/vmmigration:
+  resources:
+  - google_vmmigration_.*
 service/vmwareengine:
   resources:
   - google_vmwareengine_.*
