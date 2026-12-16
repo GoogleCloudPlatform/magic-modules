@@ -208,16 +208,15 @@ properties:
           type: String
           required: true
           description: |
-            Type of the parameter. See the Application Integration API documentation for possible values
-            (for example, `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`,
-            `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`, `PROTO_VALUE`, `PROTO_ARRAY`,
-            `NON_SERIALIZABLE_OBJECT`, `PROTO_ENUM`, `PROTO_ENUM_ARRAY`, `BYTES`, `BYTES_ARRAY`).
+            Type of the parameter. See the Application Integration API documentation
+            (`IntegrationParameterDataType`) for possible values (for example, `STRING_VALUE`,
+            `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`,
+            `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`).
         - name: defaultValue
           type: NestedObject
           description: |
             Default values for the defined keys. Each value can be a string, integer, double, boolean,
             array of primitives, or JSON value.
-          custom_expand: templates/terraform/custom_expand/integrations_value_type.go.tmpl
           properties:
             - name: stringValue
               type: String
@@ -365,7 +364,6 @@ properties:
               type: NestedObject
               description: |
                 Default value for the config parameter.
-              custom_expand: templates/terraform/custom_expand/integrations_value_type.go.tmpl
               properties:
                 - name: stringValue
                   type: String
@@ -488,7 +486,6 @@ properties:
           type: NestedObject
           description: |
             Value for the config parameter passed to the integration.
-          custom_expand: templates/terraform/custom_expand/integrations_value_type.go.tmpl
           properties:
             - name: stringValue
               type: String

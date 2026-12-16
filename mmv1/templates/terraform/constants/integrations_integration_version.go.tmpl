@@ -64,19 +64,6 @@ func integrationsIntegrationVersionExtractZeroValueType(rawList cty.Value) map[s
 	return nil
 }
 
-func integrationsIntegrationVersionZeroValueByDataType(dataType string) map[string]interface{} {
-	switch dataType {
-	case "BOOLEAN_VALUE":
-		return map[string]interface{}{"booleanValue": false}
-	case "DOUBLE_VALUE":
-		return map[string]interface{}{"doubleValue": float64(0)}
-	case "STRING_VALUE":
-		return map[string]interface{}{"stringValue": ""}
-	default:
-		return nil
-	}
-}
-
 func integrationsIntegrationVersionRawListElems(parent cty.Value, attr string) []cty.Value {
 	parent = integrationsIntegrationVersionUnmarkCty(parent)
 	if parent.IsNull() || !parent.IsKnown() || !parent.Type().IsObjectType() || !parent.Type().HasAttribute(attr) {

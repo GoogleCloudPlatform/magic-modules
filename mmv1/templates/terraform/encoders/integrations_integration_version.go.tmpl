@@ -14,30 +14,26 @@
   limitations under the License. */ -}}
 {{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 rawCfg := integrationsIntegrationVersionUnmarkCty(d.GetRawConfig())
-hasRawCfg := !rawCfg.IsNull() && rawCfg.IsKnown() && rawCfg.Type().IsObjectType()
+
+// MMv1's default expander drops empty ValueType maps, so explicit zero values
+// (boolean_value = false, double_value = 0, string_value = "") arrive as nil in obj.
+// Backfill them from rawCfg whenever the expanded field is nil.
 
 // 1. Disambiguate explicit zero values in integrationParameters[].defaultValue.
 if intParams, ok := obj["integrationParameters"].([]interface{}); ok {
 	rawIntParams := integrationsIntegrationVersionRawListElems(rawCfg, "integration_parameters")
 	for i, raw := range intParams {
 		ip, ok := raw.(map[string]interface{})
-		if !ok || ip["defaultValue"] != nil {
+		if !ok || i >= len(rawIntParams) {
 			continue
 		}
-		var zv map[string]interface{}
-		if i < len(rawIntParams) {
+		if ip["defaultValue"] == nil {
 			rawIp := integrationsIntegrationVersionUnmarkCty(rawIntParams[i])
 			if !rawIp.IsNull() && rawIp.IsKnown() && rawIp.Type().IsObjectType() && rawIp.Type().HasAttribute("default_value") {
-				zv = integrationsIntegrationVersionExtractZeroValueType(rawIp.GetAttr("default_value"))
+				if zv := integrationsIntegrationVersionExtractZeroValueType(rawIp.GetAttr("default_value")); zv != nil {
+					ip["defaultValue"] = zv
+				}
 			}
-		} else if !hasRawCfg {
-			if n, _ := d.Get(fmt.Sprintf("integration_parameters.%d.default_value.#", i)).(int); n > 0 {
-				dt, _ := ip["dataType"].(string)
-				zv = integrationsIntegrationVersionZeroValueByDataType(dt)
-			}
-		}
-		if zv != nil {
-			ip["defaultValue"] = zv
 		}
 	}
 }
@@ -47,51 +43,26 @@ if cfgParams, ok := obj["integrationConfigParameters"].([]interface{}); ok {
 	rawCfgParams := integrationsIntegrationVersionRawListElems(rawCfg, "integration_config_parameters")
 	for i, raw := range cfgParams {
 		cp, ok := raw.(map[string]interface{})
-		if !ok {
+		if !ok || i >= len(rawCfgParams) {
 			continue
 		}
-		var rawCp cty.Value
-		hasRawCp := false
-		if i < len(rawCfgParams) {
-			unmarkedCp := integrationsIntegrationVersionUnmarkCty(rawCfgParams[i])
-			if !unmarkedCp.IsNull() && unmarkedCp.IsKnown() && unmarkedCp.Type().IsObjectType() {
-				rawCp = unmarkedCp
-				hasRawCp = true
-			}
+		rawCp := integrationsIntegrationVersionUnmarkCty(rawCfgParams[i])
+		if rawCp.IsNull() || !rawCp.IsKnown() || !rawCp.Type().IsObjectType() {
+			continue
 		}
 		paramMap, _ := cp["parameter"].(map[string]interface{})
-		paramDataType, _ := paramMap["dataType"].(string)
-
 		if paramMap != nil && paramMap["defaultValue"] == nil {
-			var zv map[string]interface{}
-			if hasRawCp {
-				rawParamElems := integrationsIntegrationVersionRawListElems(rawCp, "parameter")
-				if len(rawParamElems) > 0 {
-					rawParam := integrationsIntegrationVersionUnmarkCty(rawParamElems[0])
-					if !rawParam.IsNull() && rawParam.IsKnown() && rawParam.Type().IsObjectType() && rawParam.Type().HasAttribute("default_value") {
-						zv = integrationsIntegrationVersionExtractZeroValueType(rawParam.GetAttr("default_value"))
+			if rawParamElems := integrationsIntegrationVersionRawListElems(rawCp, "parameter"); len(rawParamElems) > 0 {
+				rawParam := integrationsIntegrationVersionUnmarkCty(rawParamElems[0])
+				if !rawParam.IsNull() && rawParam.IsKnown() && rawParam.Type().IsObjectType() && rawParam.Type().HasAttribute("default_value") {
+					if zv := integrationsIntegrationVersionExtractZeroValueType(rawParam.GetAttr("default_value")); zv != nil {
+						paramMap["defaultValue"] = zv
 					}
 				}
-			} else if !hasRawCfg {
-				if n, _ := d.Get(fmt.Sprintf("integration_config_parameters.%d.parameter.0.default_value.#", i)).(int); n > 0 {
-					zv = integrationsIntegrationVersionZeroValueByDataType(paramDataType)
-				}
-			}
-			if zv != nil {
-				paramMap["defaultValue"] = zv
 			}
 		}
-
-		if cp["value"] == nil {
-			var zv map[string]interface{}
-			if hasRawCp && rawCp.Type().HasAttribute("value") {
-				zv = integrationsIntegrationVersionExtractZeroValueType(rawCp.GetAttr("value"))
-			} else if !hasRawCfg {
-				if n, _ := d.Get(fmt.Sprintf("integration_config_parameters.%d.value.#", i)).(int); n > 0 {
-					zv = integrationsIntegrationVersionZeroValueByDataType(paramDataType)
-				}
-			}
-			if zv != nil {
+		if cp["value"] == nil && rawCp.Type().HasAttribute("value") {
+			if zv := integrationsIntegrationVersionExtractZeroValueType(rawCp.GetAttr("value")); zv != nil {
 				cp["value"] = zv
 			}
 		}
