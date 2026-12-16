@@ -79,7 +79,7 @@ fun BuildSteps.runVcrAcceptanceTests() {
         ${validateVcr.prependIndent("        ").trimStart()}
         if [[ "${'$'}TEST_PREFIX" != TestAcc ]]; then
             listing=$(go test "${'$'}TEST" -list "${'$'}pattern" -ldflags="-X=github.com/hashicorp/terraform-provider-google-beta/version.ProviderVersion=acc")
-            ${checkSelection.prependIndent("            ").trimStart()}
+            ${checkRequestedTests.prependIndent("            ").trimStart()}
         fi
         go test "${'$'}TEST" -v -run="${'$'}pattern" -timeout="${'$'}{TIMEOUT}h" -test.parallel="${'$'}PARALLELISM" -ldflags="-X=github.com/hashicorp/terraform-provider-google-beta/version.ProviderVersion=acc"
         """.trimIndent()

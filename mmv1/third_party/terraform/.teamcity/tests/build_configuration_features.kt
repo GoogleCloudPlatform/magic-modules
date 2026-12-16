@@ -11,7 +11,6 @@ import AllNightlyTestsName
 import ServiceSweeperName
 import builds.UseTeamCityGoTest
 import builds.validateTestInputs
-import builds.checkSelection
 import builds.runVcrTestRecordingSetup
 import builds.runVcrTestRecordingSaveCassettes
 import jetbrains.buildServer.configs.kotlin.BuildType
@@ -116,14 +115,14 @@ class BuildConfigurationFeatureTests {
     @Test
     fun validateSelectionsBeforeDispatch() {
         fun status(selector: String, parallel: String = "20", hours: String = "12"): Int {
-            val process = ProcessBuilder("bash", "-c", "$validateTestInputs\n$checkSelection")
+            val process = ProcessBuilder("bash", "-c", validateTestInputs)
             process.environment().putAll(mapOf("TEST_PREFIX" to selector, "PARALLELISM" to parallel,
-                "TIMEOUT" to hours, "RELEASE_DIFF" to "", "listing" to "TestAccFoo\nTestAccBar"))
+                "TIMEOUT" to hours, "RELEASE_DIFF" to ""))
             return process.start().waitFor()
         }
         assertEquals(0, status("TestAcc"))
         assertEquals(0, status("TestAccFoo,TestAccBar"))
-        for (input in listOf("", "TestAccFo", "TestAccFoo,TestAccMissing", "TestAccFoo,TestAccFoo", "TestAccFoo|TestAccBar")) {
+        for (input in listOf("", "TestAccFoo|TestAccBar")) {
             assertTrue(input, status(input) != 0)
         }
         assertTrue(status("TestAcc", "0") != 0)

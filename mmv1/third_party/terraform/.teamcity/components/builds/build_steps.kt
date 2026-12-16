@@ -140,18 +140,20 @@ val validateTestInputs = """
     fi
 """.trimIndent()
 
-val checkSelection = """
-    if [[ "${'$'}TEST_PREFIX" != TestAcc ]]; then
-        IFS=, read -ra requested <<< "${'$'}TEST_PREFIX"
-        seen=","
-        for name in "${'$'}{requested[@]}"; do
-            if [[ "${'$'}seen" == *",${'$'}name,"* ]] || ! grep -Fxq -- "${'$'}name" <<< "${'$'}listing"; then
-                echo "Missing or duplicate test: ${'$'}name"
-                exit 1
-            fi
-            seen+="${'$'}name,"
-        done
-    fi
+val checkRequestedTests = """
+    IFS=, read -ra requested <<< "${'$'}TEST_PREFIX"
+    seen=","
+    for name in "${'$'}{requested[@]}"; do
+        if [[ "${'$'}seen" == *",${'$'}name,"* ]]; then
+            echo "Duplicate test: ${'$'}name" >&2
+            exit 1
+        fi
+        if ! grep -Fxq -- "${'$'}name" <<< "${'$'}listing"; then
+            echo "Missing test: ${'$'}name" >&2
+            exit 1
+        fi
+        seen+="${'$'}name,"
+    done
 """.trimIndent()
 
 // RunAcceptanceTests runs tests for a given directory, using either:
@@ -176,7 +178,7 @@ private fun BuildSteps.runPackageTests(testStepName: String, runnerName: String,
                 ${checkPackageFiles.prependIndent("                ").trimStart()}
                 if [[ "${'$'}TEST_PREFIX" != TestAcc ]]; then
                     listing=$(go test -list "${'$'}pattern" .)
-                    ${checkSelection.prependIndent("                    ").trimStart()}
+                    ${checkRequestedTests.prependIndent("                    ").trimStart()}
                 fi
                 go test -v . -timeout="${'$'}{TIMEOUT}h" -test.parallel="${'$'}PARALLELISM" -run="${'$'}pattern" -json
             """.trimIndent()
@@ -211,8 +213,9 @@ private fun BuildSteps.runPackageTests(testStepName: String, runnerName: String,
                     exit 1
                 fi
                 listing=$(./test-binary -test.list="${'$'}pattern")
-                ${checkSelection.prependIndent("                ").trimStart()}
-                if [[ -z "${'$'}listing" ]]; then
+                if [[ "${'$'}TEST_PREFIX" != TestAcc ]]; then
+                    ${checkRequestedTests.prependIndent("                    ").trimStart()}
+                elif [[ -z "${'$'}listing" ]]; then
                     echo "No acceptance tests in this package"
                     exit 0
                 fi
