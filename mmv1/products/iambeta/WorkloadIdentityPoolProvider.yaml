@@ -412,6 +412,12 @@ properties:
                   description: |
                     PEM certificate of the PKI used for validation. Must only contain one
                     ca certificate(either root or intermediate cert).
+  - name: expireTime
+    type: String
+    description: |
+      Time after which the workload identity pool provider will be permanently purged and cannot
+      be recovered.
+    output: true
   - name: actorProviders
     type: Array
     description: |
