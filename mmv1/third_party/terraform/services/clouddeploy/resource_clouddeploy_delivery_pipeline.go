@@ -847,7 +847,7 @@ func ClouddeployDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCust
 			"frequency": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "Optional. Frequency of the custom check.",
+				Description: "The frequency at which the custom check will be run, specified as a duration in seconds (for example, \"300s\"). Although optional in the Terraform schema, the Cloud Deploy API enforces a minimum of 5 minutes (\"300s\") and rejects requests that omit or unset it.",
 			},
 
 			"task": {
