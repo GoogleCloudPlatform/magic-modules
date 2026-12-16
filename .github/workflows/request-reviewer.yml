@@ -8,16 +8,35 @@ on:
     types: [completed]
   issue_comment: # zizmor: ignore[dangerous-triggers] - author identity only, no comment text
     types: [created]
+  # GitHub suppresses pull_request events while a PR has merge conflicts.
+  workflow_dispatch:
+    inputs:
+      number:
+        description: PR number
+        required: true
+        type: string
+      sha:
+        description: Full current PR head SHA
+        required: true
+        type: string
+      event:
+        description: Request review or refresh a status from the current labels
+        required: true
+        type: choice
+        options: [review, override-breaking-change, override-missing-service-labels]
 
 jobs:
+  # Verify the PR with read-only access before separate jobs request reviewers
+  # or update statuses. The workflow running PR code needs neither permission.
   resolve:
     if: >-
       github.repository == 'GoogleCloudPlatform/magic-modules' &&
       ((github.event_name == 'workflow_run' &&
         github.event.workflow_run.event == 'pull_request' &&
-        github.event.workflow_run.conclusion == 'success' &&
+        contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion) &&
         github.event.workflow_run.repository.full_name == github.repository &&
         github.event.workflow_run.path == '.github/workflows/basic-pr-checks.yml') ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
        (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
         github.event.issue.state == 'open' && !github.event.issue.draft &&
         github.event.comment.user.id == github.event.issue.user.id))
@@ -29,17 +48,25 @@ jobs:
       number: ${{ steps.pr.outputs.number }}
       author: ${{ steps.pr.outputs.author }}
       label: ${{ steps.pr.outputs.label }}
+      sha: ${{ steps.pr.outputs.sha }}
     steps:
       - id: pr
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          NUMBER: ${{ github.event.issue.number }}
+          NUMBER: ${{ github.event.issue.number || inputs.number }}
+          RECOVERY_EVENT: ${{ inputs.event }}
         shell: bash
         run: |
           api="repos/$GITHUB_REPOSITORY"
           if [[ -n "$RUN_ID" ]]; then
+            # An unrelated check can fail and be retried without rerunning notify.
+            notified=$(gh api "$api/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" --paginate --slurp |
+              jq -r --argjson attempt "$ATTEMPT" '
+                [.[] .jobs[] | select(.name == "notify" and .run_attempt == $attempt)]
+                | length == 1 and .[0].conclusion == "success"')
+            if [[ "$notified" != true ]]; then echo "No successful notification this attempt"; exit 0; fi
             # Fork runs may have no PR association. Treat the marker as a lookup hint only.
             marker=$(gh api "$api/actions/runs/$RUN_ID/artifacts" --paginate --slurp |
               jq -er --arg prefix "pr-$ATTEMPT-" '
@@ -53,17 +80,27 @@ jobs:
             fi
             NUMBER=${BASH_REMATCH[1]}
             marker=${BASH_REMATCH[2]}
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if ! [[ "$NUMBER" =~ ^[1-9][0-9]*$ && "$RECOVERY_EVENT" =~ ^(review|override-breaking-change|override-missing-service-labels)$ ]]; then
+              echo "Invalid recovery request" >&2
+              exit 1
+            fi
+            marker=$RECOVERY_EVENT
           fi
           gh api "$api/pulls/$NUMBER" |
             jq -r --slurpfile event "$GITHUB_EVENT_PATH" --arg marker "${marker:-review}" '
               $event[0] as $e | $e.workflow_run as $run |
               select(.state == "open" and .base.repo.id == $e.repository.id and .head.repo != null) |
+              if $run or $e.inputs then select(.base.ref | test("^(main|FEATURE-BRANCH-[^/]*)$")) else . end |
               if $run then
                 select(.head.repo.id == $run.head_repository.id and .head.ref == $run.head_branch and
-                       .head.sha == $run.head_sha and (.base.ref | test("^(main|FEATURE-BRANCH-[^/]*)$"))) |
+                       .head.sha == $run.head_sha) |
                 select(($run.pull_requests | length) == 0 or
                        ([$run.pull_requests[] | [.number, .base.ref]] == [[.number, .base.ref]]))
+              elif $e.inputs then
+                if .head.sha != $e.inputs.sha then error("PR head changed; verify the current SHA") else . end
               else select(.user.id == $e.comment.user.id) end |
+              "sha=\(.head.sha)",
               if $marker == "review" then
                 select(.draft == false) |
                 "number=\(.number)\nauthor=\(.user.login)"
@@ -80,6 +117,7 @@ jobs:
     with:
       number: ${{ needs.resolve.outputs.number }}
       label: ${{ needs.resolve.outputs.label }}
+      sha: ${{ needs.resolve.outputs.sha }}
     permissions:
       pull-requests: read
       statuses: write
@@ -87,6 +125,7 @@ jobs:
   request-review:
     needs: resolve
     if: needs.resolve.outputs.author
+    concurrency: request-review-${{ needs.resolve.outputs.number }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -115,20 +154,23 @@ jobs:
           cd .ci/magician
           go build .
 
-      - name: Request reviewer
-        if: *use-magician
+      - name: Request reviewer if the PR is still ready
+        shell: bash
         env:
+          HEAD_SHA: ${{ needs.resolve.outputs.sha }}
+          AUTHOR: ${{ needs.resolve.outputs.author }}
+          GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: .ci/magician/magician request-reviewer "${PR_NUMBER}"
-
-      - name: Request reviewer (copybara)
-        if: needs.resolve.outputs.author == 'copybara-service'
-        env:
-          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
-        run: gh pr edit "${PR_NUMBER}" --add-reviewer "melinath"
-
-      - name: Request reviewer (modular-apprentice)
-        if: needs.resolve.outputs.author == 'modular-apprentice'
-        env:
-          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
-        run: gh pr edit "${PR_NUMBER}" --add-reviewer "ScottSuarez,slevenick"
+        run: |
+          pr=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER")
+          ready=$(jq -r --arg sha "$HEAD_SHA" --arg author "$AUTHOR" '
+            .state == "open" and .draft == false and .head.sha == $sha and .user.login == $author' <<< "$pr")
+          if [[ "$ready" != true ]]; then echo "PR changed or is no longer ready"; exit 0; fi
+          case "$AUTHOR" in
+            copybara-service) reviewers=melinath ;;
+            modular-apprentice) reviewers=ScottSuarez,slevenick ;;
+            *) .ci/magician/magician request-reviewer "$PR_NUMBER"; exit 0 ;;
+          esac
+          missing=$(jq -r --arg reviewers "$reviewers" '
+            ($reviewers | split(",")) - [.requested_reviewers[].login] | join(",")' <<< "$pr")
+          if [[ -n "$missing" ]]; then gh pr edit "$PR_NUMBER" --add-reviewer "$missing"; fi

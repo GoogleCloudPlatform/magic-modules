@@ -5,6 +5,9 @@ permissions: {}
 on:
   workflow_call:
     inputs:
+      sha:
+        required: true
+        type: string
       number:
         required: true
         type: string
@@ -13,7 +16,7 @@ on:
         type: string
 
 env:
-  HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+  HEAD_SHA: ${{ inputs.sha }}
   REPO: ${{ github.repository }}
 
 jobs:
