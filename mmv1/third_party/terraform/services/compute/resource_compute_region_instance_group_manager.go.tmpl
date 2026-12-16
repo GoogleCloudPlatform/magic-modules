@@ -434,10 +434,9 @@ When set to "FORCE", deleting the resource is allowed, and graceful shutdown is 
 												},
 
 												"on_update_action": {
-													Type:         schema.TypeString,
-													Optional:     true,
-													ValidateFunc: validation.StringInSlice([]string{"USE_EXISTING_DISK", "RECREATE_DISK", "RECREATE_DISK_IF_SOURCE_CHANGED"}, false),
-													Description:  `Specifies which action to take on instance update with this disk. Default is to use the existing disk. Possible values are: "USE_EXISTING_DISK", "RECREATE_DISK", "RECREATE_DISK_IF_SOURCE_CHANGED".`,
+													Type:        schema.TypeString,
+													Optional:    true,
+													Description: `Specifies which action to take on instance update with this disk. Default is to use the existing disk. Possible values are: "USE_EXISTING_DISK", "RECREATE_DISK", "RECREATE_DISK_IF_SOURCE_CHANGED".`,
 												},
 
 												"replica_zones": {
