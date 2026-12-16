@@ -56,7 +56,6 @@ exported:
 * `max_instances` - The limit on the maximum number of function instances that may coexist at a given time. If unset or set to `0`, the API default will be used. 
 * `source_repository` - The URL of the Cloud Source Repository that the function is deployed from. Structure is [documented below](#nested_source_repository).
 * `source_upload_url` - The Google Cloud Storage signed URL used for source uploading.
-* `source_token` - Input only. An identifier for Firebase function sources.
 * `build_id` - The Cloud Build ID of the latest successful deployment of the function.
 * `build_name` - The Cloud Build Name of the function deployment. Format: `projects/<project>/locations/<location>/builds/<build_id>`.
 * `satisfies_pzi` - Whether the function satisfies PZI.

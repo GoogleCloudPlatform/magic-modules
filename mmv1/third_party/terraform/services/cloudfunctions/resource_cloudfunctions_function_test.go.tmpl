@@ -2,13 +2,11 @@ package cloudfunctions_test
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"testing"
-	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -830,93 +828,6 @@ func TestAccCloudFunctionsFunction_sourceUploadUrl(t *testing.T) {
 	})
 }
 
-func TestAccCloudFunctionsFunction_sourceToken(t *testing.T) {
-	// Deploys and patches an out-of-band helper function before acctest.VcrTest
-	// to obtain fresh OperationMetadataV1.sourceToken UUIDs, which are
-	// non-deterministic and cannot be replayed under VCR.
-	acctest.SkipIfVcr(t)
-	t.Parallel()
-
-	zipFilePath := acctest.CreateZIPArchiveForCloudFunctionSource(t, testHTTPTriggerPath)
-	defer os.Remove(zipFilePath)
-	zipFileUpdatePath := acctest.CreateZIPArchiveForCloudFunctionSource(t, testHTTPTriggerUpdatePath)
-	defer os.Remove(zipFileUpdatePath)
-
-	var sourceToken1, sourceToken2 string
-	if os.Getenv("TF_ACC") != "" {
-		acctest.AccTestPreCheck(t)
-		sourceToken1, sourceToken2 = testAccCloudFunctionsFunctionGenerateSourceTokens(t, zipFilePath, zipFileUpdatePath)
-	}
-
-	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
-		"zip_file_path": zipFilePath,
-		"source_token1": sourceToken1,
-		"source_token2": sourceToken2,
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckCloudFunctionsFunctionDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccCloudFunctionsFunction_sourceToken(context),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttrSet("google_cloudfunctions_function.function", "source_token"),
-					resource.TestCheckResourceAttr("google_cloudfunctions_function.function", "version_id", "1"),
-				),
-			},
-			{
-				ResourceName:      "google_cloudfunctions_function.function",
-				ImportState:       true,
-				ImportStateVerify: true,
-				// source_token is input-only and not returned by projects.locations.functions.get.
-				ImportStateVerifyIgnore: []string{"source_token"},
-			},
-			{
-				Config: testAccCloudFunctionsFunction_sourceTokenUpdate(context),
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_cloudfunctions_function.function", plancheck.ResourceActionUpdate),
-					},
-				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttrSet("google_cloudfunctions_function.function", "source_token"),
-					resource.TestCheckResourceAttr("google_cloudfunctions_function.function", "version_id", "2"),
-				),
-			},
-			{
-				ResourceName:      "google_cloudfunctions_function.function",
-				ImportState:       true,
-				ImportStateVerify: true,
-				// source_token is input-only and not returned by projects.locations.functions.get.
-				ImportStateVerifyIgnore: []string{"source_token"},
-			},
-			{
-				Config: testAccCloudFunctionsFunction_sourceTokenUnset(context),
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_cloudfunctions_function.function", plancheck.ResourceActionUpdate),
-					},
-				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_cloudfunctions_function.function", "source_token", ""),
-					resource.TestCheckResourceAttr("google_cloudfunctions_function.function", "version_id", "3"),
-				),
-			},
-			{
-				ResourceName:      "google_cloudfunctions_function.function",
-				ImportState:       true,
-				ImportStateVerify: true,
-				// source_token is input-only and not returned by projects.locations.functions.get;
-				// after unsetting, state retains "" while import omits the attribute key.
-				ImportStateVerifyIgnore: []string{"source_token"},
-			},
-		},
-	})
-}
-
 func testAccCloudFunctionsFunctionGenerateAndUpload(t *testing.T, zipFilePath string) string {
 	t.Helper()
 
@@ -958,82 +869,6 @@ func testAccCloudFunctionsFunctionGenerateAndUpload(t *testing.T, zipFilePath st
 	}
 
 	return resp.UploadUrl
-}
-
-func testAccCloudFunctionsFunctionGenerateSourceTokens(t *testing.T, zipFilePath, zipFileUpdatePath string) (string, string) {
-	t.Helper()
-
-	config := acctest.GoogleProviderConfig(t)
-	client := tpgcloudfunctions.NewClient(config, config.UserAgent)
-	project := envvar.GetTestProjectFromEnv()
-	region := envvar.GetTestRegionFromEnv()
-	if region == "" {
-		region = "us-central1"
-	}
-	parent := fmt.Sprintf("projects/%s/locations/%s", project, region)
-	helperName := fmt.Sprintf("tf-test-srctok-%s", acctest.RandString(t, 10))
-	fullName := fmt.Sprintf("%s/functions/%s", parent, helperName)
-
-	waitForSourceToken := func(op *cloudfunctions.Operation, activity string) string {
-		if err := tpgcloudfunctions.CloudFunctionsOperationWait(config, op, activity, config.UserAgent, 15*time.Minute); err != nil {
-			t.Fatalf("operation %s failed: %v", op.Name, err)
-		}
-		doneOp, err := client.Operations.Get(op.Name).Do()
-		if err != nil {
-			t.Fatalf("failed to get completed operation %s: %v", op.Name, err)
-		}
-		var meta cloudfunctions.OperationMetadataV1
-		if err := json.Unmarshal(doneOp.Metadata, &meta); err != nil {
-			t.Fatalf("failed to unmarshal operation metadata for %s: %v", op.Name, err)
-		}
-		if meta.SourceToken == "" {
-			t.Fatalf("helper operation %s returned empty sourceToken", op.Name)
-		}
-		return meta.SourceToken
-	}
-
-	uploadUrl1 := testAccCloudFunctionsFunctionGenerateAndUpload(t, zipFilePath)
-	uploadUrl2 := testAccCloudFunctionsFunctionGenerateAndUpload(t, zipFileUpdatePath)
-
-	op1, err := client.Projects.Locations.Functions.Create(parent, &cloudfunctions.CloudFunction{
-		Name:            fullName,
-		Runtime:         "nodejs22",
-		EntryPoint:      "helloGET",
-		HttpsTrigger:    &cloudfunctions.HttpsTrigger{},
-		SourceUploadUrl: uploadUrl1,
-	}).Do()
-	if err != nil {
-		t.Fatalf("failed to create helper function for source_token: %v", err)
-	}
-
-	t.Cleanup(func() {
-		delOp, delErr := client.Projects.Locations.Functions.Delete(fullName).Do()
-		if delErr != nil {
-			t.Logf("failed to delete helper function %s: %v", fullName, delErr)
-			return
-		}
-		if delOp != nil {
-			if waitErr := tpgcloudfunctions.CloudFunctionsOperationWait(config, delOp, "Deleting helper Cloud Function", config.UserAgent, 15*time.Minute); waitErr != nil {
-				t.Logf("failed waiting for helper function %s deletion: %v", fullName, waitErr)
-			}
-		}
-	})
-
-	token1 := waitForSourceToken(op1, "Creating helper Cloud Function")
-
-	op2, err := client.Projects.Locations.Functions.Patch(fullName, &cloudfunctions.CloudFunction{
-		Name:            fullName,
-		Runtime:         "nodejs22",
-		EntryPoint:      "helloGET",
-		HttpsTrigger:    &cloudfunctions.HttpsTrigger{},
-		SourceUploadUrl: uploadUrl2,
-	}).UpdateMask("sourceUploadUrl").Do()
-	if err != nil {
-		t.Fatalf("failed to patch helper function for second source_token: %v", err)
-	}
-	token2 := waitForSourceToken(op2, "Updating helper Cloud Function")
-
-	return token1, token2
 }
 
 func testAccCheckCloudFunctionsFunctionDestroyProducer(t *testing.T) func(s *terraform.State) error {
@@ -2123,97 +1958,6 @@ resource "google_cloudfunctions_function" "function" {
 }
 
 func testAccCloudFunctionsFunction_sourceUploadUrlUnset(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_storage_bucket" "bucket" {
-  name                        = "tf-test-bucket-%{random_suffix}"
-  location                    = "US"
-  uniform_bucket_level_access = true
-}
-
-resource "google_storage_bucket_object" "archive" {
-  name   = "index.zip"
-  bucket = google_storage_bucket.bucket.name
-  source = "%{zip_file_path}"
-}
-
-resource "google_cloudfunctions_function" "function" {
-  name                  = "tf-test-%{random_suffix}"
-  runtime               = "nodejs22"
-  available_memory_mb   = 128
-  source_archive_bucket = google_storage_bucket.bucket.name
-  source_archive_object = google_storage_bucket_object.archive.name
-  trigger_http          = true
-  timeout               = 61
-  entry_point           = "helloGET"
-}
-`, context)
-}
-
-func testAccCloudFunctionsFunction_sourceToken(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-locals {
-  source_token_initial = "%{source_token1}"
-}
-
-resource "google_storage_bucket" "bucket" {
-  name                        = "tf-test-bucket-%{random_suffix}"
-  location                    = "US"
-  uniform_bucket_level_access = true
-}
-
-resource "google_storage_bucket_object" "archive" {
-  name   = "index.zip"
-  bucket = google_storage_bucket.bucket.name
-  source = "%{zip_file_path}"
-}
-
-resource "google_cloudfunctions_function" "function" {
-  name                  = "tf-test-%{random_suffix}"
-  runtime               = "nodejs22"
-  available_memory_mb   = 128
-  source_archive_bucket = google_storage_bucket.bucket.name
-  source_archive_object = google_storage_bucket_object.archive.name
-  source_token          = local.source_token_initial
-  trigger_http          = true
-  timeout               = 61
-  entry_point           = "helloGET"
-}
-`, context)
-}
-
-func testAccCloudFunctionsFunction_sourceTokenUpdate(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-locals {
-  source_token_updated = "%{source_token2}"
-}
-
-resource "google_storage_bucket" "bucket" {
-  name                        = "tf-test-bucket-%{random_suffix}"
-  location                    = "US"
-  uniform_bucket_level_access = true
-}
-
-resource "google_storage_bucket_object" "archive" {
-  name   = "index.zip"
-  bucket = google_storage_bucket.bucket.name
-  source = "%{zip_file_path}"
-}
-
-resource "google_cloudfunctions_function" "function" {
-  name                  = "tf-test-%{random_suffix}"
-  runtime               = "nodejs22"
-  available_memory_mb   = 128
-  source_archive_bucket = google_storage_bucket.bucket.name
-  source_archive_object = google_storage_bucket_object.archive.name
-  source_token          = local.source_token_updated
-  trigger_http          = true
-  timeout               = 61
-  entry_point           = "helloGET"
-}
-`, context)
-}
-
-func testAccCloudFunctionsFunction_sourceTokenUnset(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_storage_bucket" "bucket" {
   name                        = "tf-test-bucket-%{random_suffix}"

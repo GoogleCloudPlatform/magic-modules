@@ -54,7 +54,6 @@ fields:
     field: 'source_archive_object'
   - api_field: 'sourceRepository.deployedUrl'
   - api_field: 'sourceRepository.url'
-  - api_field: 'sourceToken'
   - api_field: 'sourceUploadUrl'
   - api_field: 'status'
   - field: 'terraform_labels'
