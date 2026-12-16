@@ -11,5 +11,38 @@
 	limitations under the License.
 */ -}}
 func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
-  return d.Get("gce_setup.0.vm_image")
+	if v == nil {
+		if d != nil {
+			return d.Get("gce_setup.0.vm_image")
+		}
+		return nil
+	}
+	original, ok := v.(map[string]interface{})
+	if !ok || len(original) == 0 {
+		if d != nil {
+			return d.Get("gce_setup.0.vm_image")
+		}
+		return nil
+	}
+	transformed := make(map[string]interface{})
+	if d != nil {
+		if existing, ok := d.Get("gce_setup.0.vm_image").([]interface{}); ok && len(existing) > 0 {
+			if existingMap, ok := existing[0].(map[string]interface{}); ok {
+				for k, val := range existingMap {
+					transformed[k] = val
+				}
+			}
+		}
+	}
+	hasConfiguredImage := (transformed["project"] != nil && transformed["project"] != "") ||
+		(transformed["name"] != nil && transformed["name"] != "") ||
+		(transformed["family"] != nil && transformed["family"] != "")
+	if !hasConfiguredImage {
+		transformed["project"] = original["project"]
+		transformed["name"] = original["name"]
+		transformed["family"] = original["family"]
+	}
+	transformed["image_description"] = original["imageDescription"]
+	transformed["image_id"] = original["imageId"]
+	return []interface{}{transformed}
 }
