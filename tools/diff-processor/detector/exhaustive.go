@@ -34,10 +34,11 @@ const (
 )
 
 type TransitionResult struct {
-	Status     TransitionStatus `json:"status"`
-	CoveredBy  string           `json:"coveredBy,omitempty"`
-	UnsetMode  UnsetMode        `json:"unsetMode,omitempty"`
-	ExemptCode string           `json:"exemptCode,omitempty"`
+	Status        TransitionStatus `json:"status"`
+	CoveredBy     string           `json:"coveredBy,omitempty"`
+	UnsetMode     UnsetMode        `json:"unsetMode,omitempty"`
+	ExemptCode    string           `json:"exemptCode,omitempty"`
+	MissingDetail string           `json:"missingDetail,omitempty"`
 }
 
 type ExhaustiveFieldStatus struct {
@@ -195,7 +196,7 @@ func getExhaustiveTargetFields(
 		targets[fieldName] = &ExhaustiveFieldStatus{
 			FieldPath:     fieldName,
 			IsNestedBlock: isNestedBlock,
-			Set:           TransitionResult{Status: StatusMissing},
+			Set:           initialSetStatus(newField),
 			Modify:        initialModifyStatus(fieldName, newField, fullSchema, hasUpdate),
 			Unset:         initialUnsetStatus(fieldName, newField),
 		}
@@ -212,9 +213,27 @@ type stepBlockRecord struct {
 }
 
 type skippedUpdateTransition struct {
-	note             string
-	skippedModifyFor []string
-	skippedUnsetFor  []string
+	note              string
+	skippedModifyFor  []string
+	skippedBoolT2FFor []string
+	skippedBoolF2TFor []string
+	skippedUnsetFor   []string
+}
+
+type boolState uint8
+
+const (
+	boolStateUnset boolState = iota
+	boolStateUnknown
+	boolStateTrue
+	boolStateFalse
+)
+
+type boolCoverageTracker struct {
+	trueCoveredBy        string
+	falseCoveredBy       string
+	trueToFalseCoveredBy string
+	falseToTrueCoveredBy string
 }
 
 func evaluateResourceTests(
@@ -228,8 +247,13 @@ func evaluateResourceTests(
 	sortedTargets := sortedFieldPaths(targetFields)
 
 	omissionUnset := make(map[string]bool, len(sortedTargets))
+	boolTrackers := make(map[string]*boolCoverageTracker)
 	for _, fieldPath := range sortedTargets {
-		omissionUnset[fieldPath] = usesOmissionUnset(fullSchema[fieldPath], hasUpdate)
+		fieldSchema := fullSchema[fieldPath]
+		omissionUnset[fieldPath] = usesOmissionUnset(fieldPath, fieldSchema, fullSchema, hasUpdate)
+		if isBoolField(fieldSchema) {
+			boolTrackers[fieldPath] = &boolCoverageTracker{}
+		}
 	}
 
 	var allResourceSteps []stepBlockRecord
@@ -264,14 +288,25 @@ func evaluateResourceTests(
 				instanceSteps[label] = append(instanceSteps[label], rec)
 				allResourceSteps = append(allResourceSteps, rec)
 
+				stepLabel := fmt.Sprintf("%s (step %d)", test.Name, stepIdx+1)
 				// Check SET coverage on this step.
 				for _, fieldPath := range sortedTargets {
+					if tracker, isBool := boolTrackers[fieldPath]; isBool {
+						for _, bs := range getBoolStates(block, fieldPath) {
+							if bs == boolStateTrue && tracker.trueCoveredBy == "" {
+								tracker.trueCoveredBy = stepLabel
+							} else if bs == boolStateFalse && tracker.falseCoveredBy == "" {
+								tracker.falseCoveredBy = stepLabel
+							}
+						}
+						continue
+					}
 					st := targetFields[fieldPath]
 					if isFieldPresent(block, fieldPath) {
 						if st.Set.Status == StatusMissing {
 							st.Set = TransitionResult{
 								Status:    StatusCovered,
-								CoveredBy: fmt.Sprintf("%s (step %d)", test.Name, stepIdx+1),
+								CoveredBy: stepLabel,
 							}
 						}
 					}
@@ -291,23 +326,35 @@ func evaluateResourceTests(
 				curr := recs[i]
 
 				if ok, skipReason := verifyInPlaceUpdateTransition(resourceName, label, prev, curr); !ok {
-					var skippedModify, skippedUnset []string
+					var skippedModify, skippedBoolT2F, skippedBoolF2T, skippedUnset []string
 					for _, fieldPath := range sortedTargets {
 						st := targetFields[fieldPath]
 						prevPresent := isFieldPresent(prev.block, fieldPath)
 						currPresent := isFieldPresent(curr.block, fieldPath)
-						if st.Modify.Status != StatusExempt && isModifiedInUpdateStep(prev.block, curr.block, prevPresent, currPresent, fieldPath, fullSchema) {
-							skippedModify = append(skippedModify, fieldPath)
+						if st.Modify.Status != StatusExempt {
+							if _, isBool := boolTrackers[fieldPath]; isBool {
+								t2f, f2t := detectBoolUpdateDirections(prev.block, curr.block, fieldPath)
+								if t2f {
+									skippedBoolT2F = append(skippedBoolT2F, fieldPath)
+								}
+								if f2t {
+									skippedBoolF2T = append(skippedBoolF2T, fieldPath)
+								}
+							} else if isModifiedInUpdateStep(prev.block, curr.block, prevPresent, currPresent, fieldPath, fullSchema) {
+								skippedModify = append(skippedModify, fieldPath)
+							}
 						}
 						if st.Unset.Status != StatusExempt && !omissionUnset[fieldPath] && prevPresent && !currPresent && isParentOrSoleChildAncestorPresent(curr.block, fieldPath, fullSchema) {
 							skippedUnset = append(skippedUnset, fieldPath)
 						}
 					}
-					if len(skippedModify) > 0 || len(skippedUnset) > 0 {
+					if len(skippedModify) > 0 || len(skippedBoolT2F) > 0 || len(skippedBoolF2T) > 0 || len(skippedUnset) > 0 {
 						skippedUpdates = append(skippedUpdates, skippedUpdateTransition{
-							note:             fmt.Sprintf("%s (step %d -> %d: %s)", test.Name, prev.stepIndex, curr.stepIndex, skipReason),
-							skippedModifyFor: skippedModify,
-							skippedUnsetFor:  skippedUnset,
+							note:              fmt.Sprintf("%s (step %d -> %d: %s)", test.Name, prev.stepIndex, curr.stepIndex, skipReason),
+							skippedModifyFor:  skippedModify,
+							skippedBoolT2FFor: skippedBoolT2F,
+							skippedBoolF2TFor: skippedBoolF2T,
+							skippedUnsetFor:   skippedUnset,
 						})
 					}
 					continue
@@ -321,7 +368,17 @@ func evaluateResourceTests(
 					currPresent := isFieldPresent(curr.block, fieldPath)
 
 					// Check MODIFY.
-					if st.Modify.Status == StatusMissing && isModifiedInUpdateStep(prev.block, curr.block, prevPresent, currPresent, fieldPath, fullSchema) {
+					if tracker, isBool := boolTrackers[fieldPath]; isBool {
+						if st.Modify.Status != StatusExempt {
+							t2f, f2t := detectBoolUpdateDirections(prev.block, curr.block, fieldPath)
+							if t2f && tracker.trueToFalseCoveredBy == "" {
+								tracker.trueToFalseCoveredBy = transitionLabel
+							}
+							if f2t && tracker.falseToTrueCoveredBy == "" {
+								tracker.falseToTrueCoveredBy = transitionLabel
+							}
+						}
+					} else if st.Modify.Status == StatusMissing && isModifiedInUpdateStep(prev.block, curr.block, prevPresent, currPresent, fieldPath, fullSchema) {
 						st.Modify = TransitionResult{
 							Status:    StatusCovered,
 							CoveredBy: transitionLabel,
@@ -342,6 +399,19 @@ func evaluateResourceTests(
 					}
 				}
 			}
+		}
+	}
+
+	// Finalize SET and MODIFY transition results for boolean fields.
+	for _, fieldPath := range sortedTargets {
+		tracker, isBool := boolTrackers[fieldPath]
+		if !isBool {
+			continue
+		}
+		st := targetFields[fieldPath]
+		st.Set = finalizeBoolSetResult(tracker)
+		if st.Modify.Status != StatusExempt {
+			st.Modify = finalizeBoolModifyResult(tracker)
 		}
 	}
 
@@ -380,6 +450,22 @@ func evaluateResourceTests(
 			}
 		}
 		if !stillMissing {
+			for _, fp := range su.skippedBoolT2FFor {
+				if targetFields[fp].Modify.Status == StatusMissing && boolTrackers[fp].trueToFalseCoveredBy == "" {
+					stillMissing = true
+					break
+				}
+			}
+		}
+		if !stillMissing {
+			for _, fp := range su.skippedBoolF2TFor {
+				if targetFields[fp].Modify.Status == StatusMissing && boolTrackers[fp].falseToTrueCoveredBy == "" {
+					stillMissing = true
+					break
+				}
+			}
+		}
+		if !stillMissing {
 			for _, fp := range su.skippedUnsetFor {
 				if targetFields[fp].Unset.Status == StatusMissing {
 					stillMissing = true
@@ -393,6 +479,121 @@ func evaluateResourceTests(
 		}
 	}
 	return relevantSkipped
+}
+
+func finalizeBoolSetResult(tracker *boolCoverageTracker) TransitionResult {
+	switch {
+	case tracker.trueCoveredBy != "" && tracker.falseCoveredBy != "":
+		return TransitionResult{
+			Status:    StatusCovered,
+			CoveredBy: fmt.Sprintf("true: %s; false: %s", tracker.trueCoveredBy, tracker.falseCoveredBy),
+		}
+	case tracker.trueCoveredBy != "":
+		return TransitionResult{
+			Status:        StatusMissing,
+			CoveredBy:     fmt.Sprintf("true: %s", tracker.trueCoveredBy),
+			MissingDetail: "missing false",
+		}
+	case tracker.falseCoveredBy != "":
+		return TransitionResult{
+			Status:        StatusMissing,
+			CoveredBy:     fmt.Sprintf("false: %s", tracker.falseCoveredBy),
+			MissingDetail: "missing true",
+		}
+	default:
+		return TransitionResult{
+			Status:        StatusMissing,
+			MissingDetail: "missing true, false",
+		}
+	}
+}
+
+func finalizeBoolModifyResult(tracker *boolCoverageTracker) TransitionResult {
+	switch {
+	case tracker.trueToFalseCoveredBy != "" && tracker.falseToTrueCoveredBy != "":
+		return TransitionResult{
+			Status:    StatusCovered,
+			CoveredBy: fmt.Sprintf("true -> false: %s; false -> true: %s", tracker.trueToFalseCoveredBy, tracker.falseToTrueCoveredBy),
+		}
+	case tracker.trueToFalseCoveredBy != "":
+		return TransitionResult{
+			Status:        StatusMissing,
+			CoveredBy:     fmt.Sprintf("true -> false: %s", tracker.trueToFalseCoveredBy),
+			MissingDetail: "missing false -> true",
+		}
+	case tracker.falseToTrueCoveredBy != "":
+		return TransitionResult{
+			Status:        StatusMissing,
+			CoveredBy:     fmt.Sprintf("false -> true: %s", tracker.falseToTrueCoveredBy),
+			MissingDetail: "missing true -> false",
+		}
+	default:
+		return TransitionResult{
+			Status:        StatusMissing,
+			MissingDetail: "missing true -> false, false -> true",
+		}
+	}
+}
+
+func parseBoolPart(part string) boolState {
+	switch strings.TrimSpace(part) {
+	case reader.NullValue:
+		return boolStateUnset
+	case "true", `"true"`:
+		return boolStateTrue
+	case "false", `"false"`:
+		return boolStateFalse
+	default:
+		return boolStateUnknown
+	}
+}
+
+func getBoolStates(block reader.Block, fieldPath string) []boolState {
+	raw, ok := block[fieldPath]
+	if !ok {
+		return nil
+	}
+	switch v := raw.(type) {
+	case bool:
+		if v {
+			return []boolState{boolStateTrue}
+		}
+		return []boolState{boolStateFalse}
+	case string:
+		if v == "" {
+			return []boolState{boolStateUnknown}
+		}
+		parts := strings.Split(v, "\x00")
+		states := make([]boolState, len(parts))
+		for i, p := range parts {
+			states[i] = parseBoolPart(p)
+		}
+		return states
+	default:
+		return []boolState{boolStateUnknown}
+	}
+}
+
+// detectBoolUpdateDirections checks paired boolean values across consecutive
+// steps to identify explicit in-place true -> false and false -> true toggles.
+// Absent/null values, unresolvable expressions, quoted-vs-unquoted equivalents
+// ("true" -> true), and repeated-block appends without an element toggle do not
+// count as boolean updates.
+func detectBoolUpdateDirections(prevBlock, currBlock reader.Block, fieldPath string) (trueToFalse, falseToTrue bool) {
+	prevStates := getBoolStates(prevBlock, fieldPath)
+	currStates := getBoolStates(currBlock, fieldPath)
+	n := len(prevStates)
+	if len(currStates) < n {
+		n = len(currStates)
+	}
+	for i := 0; i < n; i++ {
+		if prevStates[i] == boolStateTrue && currStates[i] == boolStateFalse {
+			trueToFalse = true
+		} else if prevStates[i] == boolStateFalse && currStates[i] == boolStateTrue {
+			falseToTrue = true
+		}
+	}
+	return trueToFalse, falseToTrue
 }
 
 func stepPlanChecksAt(planChecks []reader.StepPlanChecks, stepIdx int) *reader.StepPlanChecks {

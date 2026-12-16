@@ -14,11 +14,29 @@ const (
 	enumErrEnd   = "], got " + enumProbeVal
 )
 
+func isBoolField(field *schema.Schema) bool {
+	return field != nil && field.Type == schema.TypeBool
+}
+
+func isForceNewField(fieldPath string, field *schema.Schema, fullSchema map[string]*schema.Schema) bool {
+	if field != nil && field.ForceNew {
+		return true
+	}
+	return hasForceNewAncestor(fieldPath, fullSchema)
+}
+
+func initialSetStatus(field *schema.Schema) TransitionResult {
+	if isBoolField(field) {
+		return TransitionResult{Status: StatusMissing, MissingDetail: "missing true, false"}
+	}
+	return TransitionResult{Status: StatusMissing}
+}
+
 func initialModifyStatus(fieldPath string, field *schema.Schema, fullSchema map[string]*schema.Schema, hasUpdate bool) TransitionResult {
 	if !hasUpdate {
 		return TransitionResult{Status: StatusExempt, ExemptCode: "resource_not_updatable"}
 	}
-	if field.ForceNew {
+	if isForceNewField(fieldPath, field, fullSchema) {
 		return TransitionResult{Status: StatusExempt, ExemptCode: "force_new"}
 	}
 	// Exempt 1-value enums only when Required or backed by a non-empty schema
@@ -35,6 +53,9 @@ func initialModifyStatus(fieldPath string, field *schema.Schema, fullSchema map[
 	// satisfied by an in-place absent -> `{}` transition.
 	if isEmptySingleItemBlock(fieldPath, field, fullSchema) && field.Required {
 		return TransitionResult{Status: StatusExempt, ExemptCode: "empty_block"}
+	}
+	if isBoolField(field) {
+		return TransitionResult{Status: StatusMissing, MissingDetail: "missing true -> false, false -> true"}
 	}
 	return TransitionResult{Status: StatusMissing}
 }
@@ -53,16 +74,13 @@ func initialUnsetStatus(fieldPath string, field *schema.Schema) TransitionResult
 }
 
 // usesOmissionUnset returns true when a field or block cannot be unset via an in-place
-// update step (e.g. non-updatable resource or ForceNew field) and therefore satisfies
-// UNSET by being omitted in at least one valid apply step where its parent is present.
-func usesOmissionUnset(field *schema.Schema, hasUpdate bool) bool {
+// update step (e.g. non-updatable resource or ForceNew field/ancestor) and therefore
+// satisfies UNSET by being omitted in at least one valid apply step where its parent is present.
+func usesOmissionUnset(fieldPath string, field *schema.Schema, fullSchema map[string]*schema.Schema, hasUpdate bool) bool {
 	if !hasUpdate {
 		return true
 	}
-	if field != nil && field.ForceNew {
-		return true
-	}
-	return false
+	return isForceNewField(fieldPath, field, fullSchema)
 }
 
 // hasUpdate reports whether a resource supports in-place updates—requiring both

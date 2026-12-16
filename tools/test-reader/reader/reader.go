@@ -784,6 +784,11 @@ var wholeLineSubPattern = regexp.MustCompile("(?m)^[ \t]*(?:" + subPattern.Strin
 // the verb "%d".
 var sprintfEscapedPercentPattern = regexp.MustCompile("%%|" + subPattern.String())
 
+// UnresolvedPlaceholder is substituted for unresolved fmt/Nprintf placeholders
+// before HCL parsing so expressions parse cleanly outside quotation marks
+// without colliding with HCL boolean or null literals ("true", "false", "null").
+const UnresolvedPlaceholder = "__unresolved__"
+
 // Stands in for a percent sign escaped in a fmt.Sprintf template until the
 // substitutions have been removed, so it isn't read as part of one. It's a
 // private use character, so it doesn't occur in configs.
@@ -808,8 +813,9 @@ func readConfigStr(configStr string) (Step, error) {
 	// counted as covered, but the rest of the config still parses instead of
 	// the whole test step being discarded.
 	configStr = wholeLineSubPattern.ReplaceAllString(configStr, "")
-	// Replace with a value that can be parsed outside quotation marks.
-	configStr = subPattern.ReplaceAllString(configStr, "true")
+	// Replace with an identifier that can be parsed outside quotation marks
+	// without colliding with HCL boolean or null literals.
+	configStr = subPattern.ReplaceAllString(configStr, UnresolvedPlaceholder)
 	configStr = strings.ReplaceAll(configStr, escapedPercent, "%")
 	parser := hclparse.NewParser()
 	file, diagnostics := parser.ParseHCL([]byte(configStr), "config.hcl")

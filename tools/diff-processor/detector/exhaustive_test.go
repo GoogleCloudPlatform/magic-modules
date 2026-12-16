@@ -1864,3 +1864,1060 @@ func TestDetectExhaustiveMissingTests_EmptySingleItemBlock(t *testing.T) {
 		}
 	})
 }
+
+func TestDetectExhaustiveMissingTests_BoolLifecycleAndDirections(t *testing.T) {
+	t.Run("initial statuses for bool schema variants", func(t *testing.T) {
+		schemaDiff := diff.SchemaDiff{
+			"google_example_resource": {
+				Fields: map[string]diff.FieldDiff{
+					"opt_bool": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+					},
+					"req_bool": {
+						New: &schema.Schema{Type: schema.TypeBool, Required: true},
+					},
+					"opt_computed_bool": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true, Computed: true},
+					},
+					"default_false_bool": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true, Default: false},
+					},
+					"default_true_bool": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true, Default: true},
+					},
+					"forcenew_bool": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true, ForceNew: true},
+					},
+					"fn_parent": {
+						New: &schema.Schema{
+							Type:     schema.TypeList,
+							Optional: true,
+							ForceNew: true,
+							MaxItems: 1,
+							Elem:     &schema.Resource{},
+						},
+					},
+					"fn_parent.child_bool": {
+						// Intentionally omits ForceNew on child to verify ForceNew ancestor propagation.
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+					},
+					"output_bool": {
+						New: &schema.Schema{Type: schema.TypeBool, Computed: true},
+					},
+				},
+			},
+		}
+
+		got, err := DetectExhaustiveMissingTests(schemaDiff, nil, nil, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		info := got["google_example_resource"]
+		if info == nil {
+			t.Fatalf("expected google_example_resource in results")
+		}
+		if _, exists := info.Fields["output_bool"]; exists {
+			t.Errorf("expected Computed-only output_bool to be skipped")
+		}
+
+		for _, fp := range []string{"opt_bool", "req_bool", "opt_computed_bool", "default_false_bool", "default_true_bool", "forcenew_bool", "fn_parent.child_bool"} {
+			st := info.Fields[fp]
+			if st.Set.Status != StatusMissing || st.Set.MissingDetail != "missing true, false" {
+				t.Errorf("%s.Set = %+v, want MISSING (missing true, false)", fp, st.Set)
+			}
+		}
+		for _, fp := range []string{"opt_bool", "req_bool", "opt_computed_bool", "default_false_bool", "default_true_bool"} {
+			st := info.Fields[fp]
+			if st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing true -> false, false -> true" {
+				t.Errorf("%s.Modify = %+v, want MISSING (missing true -> false, false -> true)", fp, st.Modify)
+			}
+		}
+		if mod := info.Fields["forcenew_bool"].Modify; mod.Status != StatusExempt || mod.ExemptCode != "force_new" {
+			t.Errorf("forcenew_bool.Modify = %+v, want EXEMPT (force_new)", mod)
+		}
+		if mod := info.Fields["fn_parent.child_bool"].Modify; mod.Status != StatusExempt || mod.ExemptCode != "force_new" {
+			t.Errorf("fn_parent.child_bool.Modify = %+v, want EXEMPT (force_new via ancestor)", mod)
+		}
+		if unset := info.Fields["req_bool"].Unset; unset.Status != StatusExempt || unset.ExemptCode != "required" {
+			t.Errorf("req_bool.Unset = %+v, want EXEMPT (required)", unset)
+		}
+		if unset := info.Fields["opt_computed_bool"].Unset; unset.Status != StatusExempt || unset.ExemptCode != "optional_computed" {
+			t.Errorf("opt_computed_bool.Unset = %+v, want EXEMPT (optional_computed)", unset)
+		}
+	})
+
+	t.Run("mutable bool requires both states and both update directions", func(t *testing.T) {
+		schemaDiff := diff.SchemaDiff{
+			"google_example_bool": {
+				Fields: map[string]diff.FieldDiff{
+					"enabled": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+					},
+					"req_flag": {
+						New: &schema.Schema{Type: schema.TypeBool, Required: true},
+					},
+					"api_default_flag": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true, Computed: true},
+					},
+					"default_false_flag": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true, Default: false},
+					},
+					"default_true_flag": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true, Default: true},
+					},
+				},
+			},
+		}
+
+		// Case 1: Only true + null/omitted -> false is never covered (even with Default: false).
+		trueOnlyTests := []*reader.Test{
+			{
+				Name: "TestAccExampleBool_trueOnly",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":            "true",
+									"req_flag":           "true",
+									"api_default_flag":   "true",
+									"default_false_flag": "true",
+									"default_true_flag":  "true",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":            "null",
+									"req_flag":           "true",
+									"api_default_flag":   "true",
+									"default_false_flag": "null",
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+		gotTrueOnly, err := DetectExhaustiveMissingTests(schemaDiff, nil, trueOnlyTests, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		infoTrueOnly := gotTrueOnly["google_example_bool"]
+		if infoTrueOnly == nil {
+			t.Fatalf("expected all bool fields to be incomplete when false is never tested")
+		}
+		for _, fp := range []string{"enabled", "req_flag", "api_default_flag", "default_false_flag", "default_true_flag"} {
+			st := infoTrueOnly.Fields[fp]
+			if st.Set.Status != StatusMissing || st.Set.MissingDetail != "missing false" || st.Set.CoveredBy != "true: TestAccExampleBool_trueOnly (step 1)" {
+				t.Errorf("%s.Set = %+v, want MISSING (missing false; true: step 1)", fp, st.Set)
+			}
+			if st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing true -> false, false -> true" {
+				t.Errorf("%s.Modify = %+v, want MISSING (both directions)", fp, st.Modify)
+			}
+		}
+
+		// Case 2: Single-direction updates (enabled: true -> false -> null; default_false_flag: null -> true -> false -> null;
+		// req_flag: false -> true) cover SET (both true and false) but still miss the reverse MODIFY direction.
+		oneDirectionTests := []*reader.Test{
+			{
+				Name: "TestAccExampleBool_oneDir",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":           "true",
+									"req_flag":          "false",
+									"api_default_flag":  "true",
+									"default_true_flag": "false",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":            "false",
+									"req_flag":           "true",
+									"api_default_flag":   "false",
+									"default_false_flag": "true",
+									"default_true_flag":  "true",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":            "null",
+									"req_flag":           "true",
+									"api_default_flag":   "false",
+									"default_false_flag": "false",
+									"default_true_flag":  "null",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"req_flag":         "true",
+									"api_default_flag": "false",
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+		gotOneDir, err := DetectExhaustiveMissingTests(schemaDiff, nil, oneDirectionTests, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		infoOneDir := gotOneDir["google_example_bool"]
+		if infoOneDir == nil {
+			t.Fatalf("expected single-direction bool updates to remain incomplete")
+		}
+		if st := infoOneDir.Fields["enabled"]; st.Set.Status != StatusCovered || st.Unset.Status != StatusCovered ||
+			st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing false -> true" ||
+			st.Modify.CoveredBy != "true -> false: TestAccExampleBool_oneDir (step 1 -> 2)" {
+			t.Errorf("enabled = %+v, want SET/UNSET COVERED and MODIFY missing false -> true", st)
+		}
+		if st := infoOneDir.Fields["req_flag"]; st.Set.Status != StatusCovered ||
+			st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing true -> false" ||
+			st.Modify.CoveredBy != "false -> true: TestAccExampleBool_oneDir (step 1 -> 2)" {
+			t.Errorf("req_flag = %+v, want SET COVERED and MODIFY missing true -> false", st)
+		}
+		// default_false_flag did unset -> true -> false -> unset: unset -> true must NOT satisfy false -> true!
+		if st := infoOneDir.Fields["default_false_flag"]; st.Set.Status != StatusCovered || st.Unset.Status != StatusCovered ||
+			st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing false -> true" {
+			t.Errorf("default_false_flag = %+v, want unset -> true rejected for false -> true MODIFY", st)
+		}
+
+		// Verify Markdown and SuggestedTestNote surface MissingDetail clearly.
+		md := FormatExhaustiveMarkdown(gotOneDir)
+		if !strings.Contains(md, "MISSING (missing false -> true; true -> false: TestAccExampleBool_oneDir (step 1 -> 2))") {
+			t.Errorf("expected markdown to show partial bool MODIFY detail, got:\n%s", md)
+		}
+		if !strings.Contains(infoOneDir.SuggestedTestNote, "- enabled: missing MODIFY (missing false -> true)") {
+			t.Errorf("expected SuggestedTestNote to include missing detail, got:\n%s", infoOneDir.SuggestedTestNote)
+		}
+
+		// Case 3: Bidirectional updates (true -> false -> true -> null, false -> true -> false -> null,
+		// and 3-step true -> false -> true for UNSET-exempt Required / Optional+Computed) cover everything.
+		fullTests := []*reader.Test{
+			{
+				Name: "TestAccExampleBool_full",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":            "true",
+									"req_flag":           "true",
+									"api_default_flag":   "false",
+									"default_false_flag": "true",
+									"default_true_flag":  "false",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":            "false",
+									"req_flag":           "false",
+									"api_default_flag":   "true",
+									"default_false_flag": "false",
+									"default_true_flag":  "true",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":            "true",
+									"req_flag":           "true",
+									"api_default_flag":   "false",
+									"default_false_flag": "true",
+									"default_true_flag":  "false",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":            "null",
+									"req_flag":           "true",
+									"api_default_flag":   "false",
+									"default_false_flag": "null",
+									"default_true_flag":  "null",
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+		gotFull, err := DetectExhaustiveMissingTests(schemaDiff, nil, fullTests, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(gotFull) != 0 {
+			t.Errorf("expected all bool fields covered, got:\n%s", FormatExhaustiveMarkdown(gotFull))
+		}
+
+		// Case 4: Directions split across two separate tests also cover MODIFY.
+		splitTests := []*reader.Test{
+			{
+				Name: "TestAccExampleBool_a",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":            "true",
+									"req_flag":           "true",
+									"api_default_flag":   "true",
+									"default_false_flag": "true",
+									"default_true_flag":  "true",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":            "false",
+									"req_flag":           "false",
+									"api_default_flag":   "false",
+									"default_false_flag": "false",
+									"default_true_flag":  "false",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"req_flag":         "false",
+									"api_default_flag": "false",
+								},
+							},
+						},
+					},
+				},
+			},
+			{
+				Name: "TestAccExampleBool_b",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":            "false",
+									"req_flag":           "false",
+									"api_default_flag":   "false",
+									"default_false_flag": "false",
+									"default_true_flag":  "false",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_example_bool": {
+								"primary": {
+									"enabled":            "true",
+									"req_flag":           "true",
+									"api_default_flag":   "true",
+									"default_false_flag": "true",
+									"default_true_flag":  "true",
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+		gotSplit, err := DetectExhaustiveTests(schemaDiff, nil, splitTests, ExhaustiveOptions{IncludeCovered: true})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		splitInfo := gotSplit["google_example_bool"]
+		if splitInfo == nil || len(splitInfo.IncompleteFields) != 0 {
+			t.Fatalf("expected split tests to cover both directions, got: %s", FormatExhaustiveMarkdown(gotSplit))
+		}
+		wantMod := "true -> false: TestAccExampleBool_a (step 1 -> 2); false -> true: TestAccExampleBool_b (step 1 -> 2)"
+		if gotMod := splitInfo.Fields["enabled"].Modify.CoveredBy; gotMod != wantMod {
+			t.Errorf("enabled.Modify.CoveredBy = %q, want %q", gotMod, wantMod)
+		}
+	})
+}
+
+func TestDetectExhaustiveMissingTests_BoolForceNewAndNoUpdate(t *testing.T) {
+	dummyCRUD := func(d *schema.ResourceData, meta interface{}) error { return nil }
+
+	t.Run("ForceNew bools and ForceNew parent blocks require both true and false", func(t *testing.T) {
+		schemaDiff := diff.SchemaDiff{
+			"google_fn_bool_res": {
+				Fields: map[string]diff.FieldDiff{
+					"opt_fn": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true, ForceNew: true},
+					},
+					"req_fn": {
+						New: &schema.Schema{Type: schema.TypeBool, Required: true, ForceNew: true},
+					},
+					"opt_comp_fn": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true, Computed: true, ForceNew: true},
+					},
+					"fn_block": {
+						New: &schema.Schema{
+							Type:     schema.TypeList,
+							Optional: true,
+							ForceNew: true,
+							MaxItems: 1,
+							Elem:     &schema.Resource{},
+						},
+					},
+					"fn_block.flag": {
+						// Only parent has ForceNew: true; child should inherit force_new & omission unset.
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+					},
+				},
+			},
+		}
+
+		// Only true + basic omission test -> all 4 bools still missing explicit false.
+		trueAndBasic := []*reader.Test{
+			{
+				Name: "TestAccFnBoolRes_basic",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_fn_bool_res": {
+								"primary": {
+									"req_fn": "true",
+								},
+							},
+						},
+					},
+				},
+			},
+			{
+				Name: "TestAccFnBoolRes_true",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_fn_bool_res": {
+								"primary": {
+									"opt_fn":        "true",
+									"req_fn":        "true",
+									"opt_comp_fn":   "true",
+									"fn_block.flag": "true",
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+		gotMissing, err := DetectExhaustiveMissingTests(schemaDiff, nil, trueAndBasic, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		info := gotMissing["google_fn_bool_res"]
+		if info == nil {
+			t.Fatalf("expected ForceNew bools to fail without explicit false")
+		}
+		wantIncomplete := []string{"fn_block.flag", "opt_comp_fn", "opt_fn", "req_fn"}
+		if diffStr := cmp.Diff(wantIncomplete, info.IncompleteFields); diffStr != "" {
+			t.Errorf("IncompleteFields mismatch (-want +got):\n%s", diffStr)
+		}
+		if st := info.Fields["fn_block.flag"]; st.Modify.Status != StatusExempt || st.Modify.ExemptCode != "force_new" || st.Unset.Status != StatusCovered {
+			t.Errorf("fn_block.flag = %+v, want MODIFY EXEMPT(force_new) and UNSET COVERED via omission", st)
+		}
+
+		// Adding explicit false test covers all remaining bool SET checks.
+		withFalse := append(append([]*reader.Test{}, trueAndBasic...), &reader.Test{
+			Name: "TestAccFnBoolRes_false",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_fn_bool_res": {
+							"primary": {
+								"opt_fn":        "false",
+								"req_fn":        "false",
+								"opt_comp_fn":   "false",
+								"fn_block.flag": "false",
+							},
+						},
+					},
+				},
+			},
+		})
+		gotComplete, err := DetectExhaustiveMissingTests(schemaDiff, nil, withFalse, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(gotComplete) != 0 {
+			t.Errorf("expected all ForceNew bools covered once both true and false are tested, got:\n%s", FormatExhaustiveMarkdown(gotComplete))
+		}
+	})
+
+	t.Run("non-updatable resource still requires both true and false", func(t *testing.T) {
+		resourceMap := map[string]*schema.Resource{
+			"google_immutable_bool": {
+				Create: dummyCRUD,
+				Read:   dummyCRUD,
+				Delete: dummyCRUD,
+			},
+		}
+		schemaDiff := diff.SchemaDiff{
+			"google_immutable_bool": {
+				Fields: map[string]diff.FieldDiff{
+					"flag": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+					},
+				},
+			},
+		}
+
+		onlyFalseAndOmitted := []*reader.Test{
+			{
+				Name: "TestAccImmutableBool_basic",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_immutable_bool": {
+								"primary": {},
+							},
+						},
+					},
+				},
+			},
+			{
+				Name: "TestAccImmutableBool_false",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_immutable_bool": {
+								"primary": {
+									"flag": "false",
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+		gotMissing, err := DetectExhaustiveMissingTests(schemaDiff, resourceMap, onlyFalseAndOmitted, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		info := gotMissing["google_immutable_bool"]
+		if info == nil {
+			t.Fatalf("expected non-updatable bool to require explicit true as well as false")
+		}
+		st := info.Fields["flag"]
+		if st.Set.Status != StatusMissing || st.Set.MissingDetail != "missing true" {
+			t.Errorf("flag.Set = %+v, want MISSING (missing true)", st.Set)
+		}
+		if st.Modify.Status != StatusExempt || st.Modify.ExemptCode != "resource_not_updatable" {
+			t.Errorf("flag.Modify = %+v, want EXEMPT (resource_not_updatable)", st.Modify)
+		}
+		if st.Unset.Status != StatusCovered {
+			t.Errorf("flag.Unset = %+v, want COVERED", st.Unset)
+		}
+
+		// Second resource instance with flag = true in same test covers true.
+		withTrueInstance := append(append([]*reader.Test{}, onlyFalseAndOmitted...), &reader.Test{
+			Name: "TestAccImmutableBool_true",
+			Steps: []reader.Step{
+				{
+					reader.ResourceBlock: {
+						"google_immutable_bool": {
+							"secondary": {
+								"flag": "true",
+							},
+						},
+					},
+				},
+			},
+		})
+		gotCovered, err := DetectExhaustiveMissingTests(schemaDiff, resourceMap, withTrueInstance, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(gotCovered) != 0 {
+			t.Errorf("expected non-updatable bool covered once both states tested, got:\n%s", FormatExhaustiveMarkdown(gotCovered))
+		}
+	})
+}
+
+func TestDetectExhaustiveMissingTests_BoolNestedAndRepeatedBlocks(t *testing.T) {
+	t.Run("repeated blocks reject append-without-toggle and detect paired toggles", func(t *testing.T) {
+		schemaDiff := diff.SchemaDiff{
+			"google_repeated_bool": {
+				Fields: map[string]diff.FieldDiff{
+					"items": {
+						New: &schema.Schema{
+							Type:     schema.TypeList,
+							Optional: true,
+							Elem:     &schema.Resource{},
+						},
+					},
+					"items.enabled": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+					},
+				},
+			},
+		}
+
+		// Case 1: Pure append-only ([true] -> [true, false]) and null-swap ([true, null] -> [null, true])
+		// cover SET (true and false) but must NOT cover either MODIFY direction.
+		noToggleTests := []*reader.Test{
+			{
+				Name: "TestAccRepeatedBool_noToggle",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_repeated_bool": {
+								"primary": {
+									"items.enabled": "true",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_repeated_bool": {
+								"primary": {
+									"items.enabled": "true\x00false",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_repeated_bool": {
+								"primary": {
+									"items.enabled": "true\x00null",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_repeated_bool": {
+								"primary": {
+									"items.enabled": "null\x00true",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_repeated_bool": {
+								"primary": {},
+							},
+						},
+					},
+				},
+			},
+		}
+		gotNoToggle, err := DetectExhaustiveMissingTests(schemaDiff, nil, noToggleTests, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		info := gotNoToggle["google_repeated_bool"]
+		if info == nil {
+			t.Fatalf("expected items.enabled MODIFY to fail without an element-level toggle")
+		}
+		if st := info.Fields["items.enabled"]; st.Set.Status != StatusCovered ||
+			st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing true -> false, false -> true" {
+			t.Errorf("items.enabled = %+v, want SET COVERED and MODIFY missing both directions", st)
+		}
+
+		// Case 2: Index-1 toggle ([true, true] -> [true, false]) covers true -> false only,
+		// leaving false -> true missing.
+		oneDirRepeatedTests := []*reader.Test{
+			{
+				Name: "TestAccRepeatedBool_oneDir",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_repeated_bool": {
+								"primary": {
+									"items.enabled": "true\x00true",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_repeated_bool": {
+								"primary": {
+									"items.enabled": "true\x00false",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_repeated_bool": {
+								"primary": {},
+							},
+						},
+					},
+				},
+			},
+		}
+		gotOneDirRepeated, err := DetectExhaustiveMissingTests(schemaDiff, nil, oneDirRepeatedTests, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if st := gotOneDirRepeated["google_repeated_bool"].Fields["items.enabled"]; st.Set.Status != StatusCovered ||
+			st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing false -> true" {
+			t.Errorf("one-dir repeated items.enabled = %+v, want SET COVERED and MODIFY missing false -> true", st)
+		}
+
+		// Case 3: Paired toggle ([true, false] -> [false, true] -> unset) covers both directions in one step.
+		pairedToggleTests := []*reader.Test{
+			{
+				Name: "TestAccRepeatedBool_pairedToggle",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_repeated_bool": {
+								"primary": {
+									"items.enabled": "true\x00false",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_repeated_bool": {
+								"primary": {
+									"items.enabled": "false\x00true",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_repeated_bool": {
+								"primary": {},
+							},
+						},
+					},
+				},
+			},
+		}
+		gotPaired, err := DetectExhaustiveMissingTests(schemaDiff, nil, pairedToggleTests, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(gotPaired) != 0 {
+			t.Errorf("expected paired repeated-block toggle to cover everything, got:\n%s", FormatExhaustiveMarkdown(gotPaired))
+		}
+	})
+
+	t.Run("single-child nested bool parent omission shortcut respects schema Default", func(t *testing.T) {
+		schemaDiff := diff.SchemaDiff{
+			"google_nested_bool": {
+				Fields: map[string]diff.FieldDiff{
+					"defaultless_block": {
+						New: &schema.Schema{Type: schema.TypeList, Optional: true, MaxItems: 1, Elem: &schema.Resource{}},
+					},
+					"defaultless_block.enabled": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+					},
+					"defaulted_block": {
+						New: &schema.Schema{Type: schema.TypeList, Optional: true, MaxItems: 1, Elem: &schema.Resource{}},
+					},
+					"defaulted_block.enabled": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true, Default: false},
+					},
+				},
+			},
+		}
+
+		tests := []*reader.Test{
+			{
+				Name: "TestAccNestedBool_parentOmit",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							"google_nested_bool": {
+								"primary": {
+									"defaultless_block.enabled": "true",
+									"defaulted_block.enabled":   "true",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_nested_bool": {
+								"primary": {
+									"defaultless_block.enabled": "false",
+									"defaulted_block.enabled":   "false",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_nested_bool": {
+								"primary": {
+									"defaultless_block.enabled": "true",
+									"defaulted_block.enabled":   "true",
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							"google_nested_bool": {
+								"primary": {},
+							},
+						},
+					},
+				},
+			},
+		}
+
+		got, err := DetectExhaustiveMissingTests(schemaDiff, nil, tests, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		info := got["google_nested_bool"]
+		if info == nil {
+			t.Fatalf("expected defaulted_block.enabled UNSET to remain MISSING when parent omitted directly")
+		}
+		if diffStr := cmp.Diff([]string{"defaulted_block.enabled"}, info.IncompleteFields); diffStr != "" {
+			t.Errorf("IncompleteFields mismatch (-want +got):\n%s", diffStr)
+		}
+		if info.Fields["defaultless_block.enabled"].Unset.Status != StatusCovered {
+			t.Errorf("expected defaultless_block.enabled UNSET covered via single-child parent omission, got %+v", info.Fields["defaultless_block.enabled"].Unset)
+		}
+	})
+}
+
+func TestDetectExhaustiveMissingTests_BoolParsingAndPlanChecksEndToEnd(t *testing.T) {
+	schemaDiff := diff.SchemaDiff{
+		"google_bool_e2e": {
+			Fields: map[string]diff.FieldDiff{
+				"quoted_flag": {
+					New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+				},
+				"dynamic_flag": {
+					New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+				},
+				"sprintf_flag": {
+					New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+				},
+				"skipped_step_flag": {
+					New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+				},
+				"plancheck_flag": {
+					New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+				},
+			},
+		},
+	}
+
+	testFile := filepath.Join(t.TempDir(), "resource_bool_e2e_test.go")
+	src := `package service_test
+
+import (
+	"fmt"
+	"regexp"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-provider-google-beta/google-beta/acctest"
+)
+
+func TestAccBoolE2e_main(t *testing.T) {
+	dynVal := acctest.RandString(t, 4)
+
+	ctx1 := map[string]interface{}{
+		"dynamic_flag": dynVal,
+		"quoted_flag":  "true",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		Steps: []resource.TestStep{
+			{
+				Config: testAccBoolE2e_nprintf(ctx1) + testAccBoolE2e_sprintf(false),
+			},
+			{
+				// quoted "true" -> unquoted true must NOT count as MODIFY;
+				// plancheck_flag does true -> false WITH ResourceActionUpdate.
+				Config: ` + "`" + `
+resource "google_bool_e2e" "primary" {
+  quoted_flag       = true
+  dynamic_flag      = local.flag
+  skipped_step_flag = true
+  plancheck_flag    = false
+}
+` + "`" + `,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bool_e2e.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				// plancheck_flag does false -> true WITHOUT ResourceActionUpdate (must be surfaced in SkippedUpdateSteps).
+				Config: ` + "`" + `
+resource "google_bool_e2e" "primary" {
+  quoted_flag       = "false"
+  dynamic_flag      = var.some_bool
+  skipped_step_flag = true
+  plancheck_flag    = true
+}
+` + "`" + `,
+			},
+			{
+				// ExpectError / PlanOnly steps with false must be ignored completely.
+				Config: ` + "`" + `
+resource "google_bool_e2e" "primary" {
+  skipped_step_flag = false
+  plancheck_flag    = false
+}
+` + "`" + `,
+				ExpectError: regexp.MustCompile("err"),
+			},
+			{
+				Config: ` + "`" + `
+resource "google_bool_e2e" "primary" {
+  skipped_step_flag = false
+}
+` + "`" + `,
+				PlanOnly: true,
+			},
+			{
+				ResourceName:      "google_bool_e2e.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func TestAccBoolE2e_unverifiedT2F(t *testing.T) {
+	acctest.VcrTest(t, resource.TestCase{
+		Steps: []resource.TestStep{
+			{
+				Config: ` + "`" + `
+resource "google_bool_e2e" "primary" {
+  plancheck_flag = true
+}
+` + "`" + `,
+			},
+			{
+				// Unverified true -> false; should NOT appear in SkippedUpdateSteps because
+				// TestAccBoolE2e_main (step 1 -> 2) already verified true -> false.
+				Config: ` + "`" + `
+resource "google_bool_e2e" "primary" {
+  plancheck_flag = false
+}
+` + "`" + `,
+			},
+		},
+	})
+}
+
+func testAccBoolE2e_nprintf(context map[string]interface{}) string {
+	return acctest.Nprintf(` + "`" + `
+resource "google_bool_e2e" "primary" {
+  quoted_flag       = "%{quoted_flag}"
+  dynamic_flag      = %{dynamic_flag}
+  skipped_step_flag = true
+  plancheck_flag    = true
+}
+` + "`" + `, context)
+}
+
+func testAccBoolE2e_sprintf(flag bool) string {
+	return fmt.Sprintf(` + "`" + `
+resource "google_bool_e2e" "secondary" {
+  sprintf_flag = %t
+}
+` + "`" + `, flag)
+}
+`
+
+	if err := os.WriteFile(testFile, []byte(src), 0o600); err != nil {
+		t.Fatalf("error writing temp test file: %v", err)
+	}
+	parsedTests, errs := reader.ReadTestFiles([]string{testFile})
+	if len(errs) > 0 {
+		t.Fatalf("unexpected ReadTestFiles errors: %v", errs)
+	}
+
+	got, err := DetectExhaustiveMissingTests(schemaDiff, nil, parsedTests, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	info := got["google_bool_e2e"]
+	if info == nil {
+		t.Fatalf("expected google_bool_e2e to have incomplete fields")
+	}
+
+	// dynamic_flag (unresolved Nprintf, local.flag, var.some_bool) and sprintf_flag (%t -> __unresolved__)
+	// must NOT have true or false covered.
+	for _, fp := range []string{"dynamic_flag", "sprintf_flag"} {
+		st := info.Fields[fp]
+		if st.Set.Status != StatusMissing || st.Set.MissingDetail != "missing true, false" {
+			t.Errorf("%s.Set = %+v, want MISSING (missing true, false)", fp, st.Set)
+		}
+	}
+
+	// quoted_flag had "true" (step 1) -> true (step 2, verified) -> "false" (step 3, unverified):
+	// SET is covered (both true and false via quoted/unquoted), MODIFY is missing both directions
+	// ("true" -> true is NOT a modify; true -> "false" lacked plancheck).
+	if st := info.Fields["quoted_flag"]; st.Set.Status != StatusCovered ||
+		st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing true -> false, false -> true" {
+		t.Errorf("quoted_flag = %+v, want SET COVERED and MODIFY missing both directions", st)
+	}
+
+	// skipped_step_flag only had false in ExpectError/PlanOnly steps -> missing false!
+	if st := info.Fields["skipped_step_flag"]; st.Set.Status != StatusMissing || st.Set.MissingDetail != "missing false" {
+		t.Errorf("skipped_step_flag.Set = %+v, want MISSING (missing false)", st.Set)
+	}
+
+	// plancheck_flag had verified true -> false (step 1 -> 2), unverified false -> true (step 2 -> 3),
+	// and unverified true -> false in TestAccBoolE2e_unverifiedT2F.
+	// SkippedUpdateSteps must include step 2 -> 3 (missing false -> true + quoted_flag true -> false)
+	// and must NOT include TestAccBoolE2e_unverifiedT2F (whose true -> false is already covered!).
+	if st := info.Fields["plancheck_flag"]; st.Set.Status != StatusCovered ||
+		st.Modify.Status != StatusMissing || st.Modify.MissingDetail != "missing false -> true" {
+		t.Errorf("plancheck_flag = %+v, want SET COVERED and MODIFY missing false -> true", st)
+	}
+	wantSkipped := []string{
+		"TestAccBoolE2e_main (step 2 -> 3: missing plancheck.ResourceActionUpdate on google_bool_e2e.primary)",
+	}
+	if diffStr := cmp.Diff(wantSkipped, info.SkippedUpdateSteps); diffStr != "" {
+		t.Errorf("SkippedUpdateSteps mismatch (-want +got):\n%s", diffStr)
+	}
+}
