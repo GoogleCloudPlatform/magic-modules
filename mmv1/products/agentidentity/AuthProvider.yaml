@@ -248,6 +248,9 @@ properties:
           - name: customIssuer
             type: NestedObject
             description: Configuration for a custom or third-party authorization server issuer.
+            conflicts:
+              - auth_provider_type_params.0.xaa_auth_provider.0.google_account
+              - auth_provider_type_params.0.xaa_auth_provider.0.workforce_identity_federation
             properties:
               - name: issuer
                 type: String
@@ -256,10 +259,37 @@ properties:
                 type: String
                 required: true
                 description: Required. The token endpoint of the target OAuth authorization server to retrieve resource tokens.
+          - name: googleAccount
+            type: NestedObject
+            description: Configuration when using Google Accounts as the issuer.
+            send_empty_value: true
+            allow_empty_object: true
+            conflicts:
+              - auth_provider_type_params.0.xaa_auth_provider.0.custom_issuer
+              - auth_provider_type_params.0.xaa_auth_provider.0.workforce_identity_federation
+            properties: []
+          - name: idJagInput
+            type: NestedObject
+            description: Configuration for when the input is already an ID-JAG.
+            send_empty_value: true
+            allow_empty_object: true
+            conflicts:
+              - auth_provider_type_params.0.xaa_auth_provider.0.id_token_input
+            properties: []
           - name: idTokenInput
             type: NestedObject
             description: Configuration for when the input is an ID token.
+            conflicts:
+              - auth_provider_type_params.0.xaa_auth_provider.0.id_jag_input
             properties:
+              - name: agentIdentityPool
+                type: NestedObject
+                description: Indicates the managed Agent Identity pool should be used to fetch the ID-JAG.
+                send_empty_value: true
+                allow_empty_object: true
+                conflicts:
+                  - auth_provider_type_params.0.xaa_auth_provider.0.id_token_input.0.id_jag_auth_provider
+                properties: []
               - name: idJagAdditionalClaims
                 type: JsonValue
                 description: |-
@@ -268,6 +298,17 @@ properties:
                 type: String
                 description: |-
                   The resource name of the ID-JAG auth provider. Format: `projects/{{project}}/locations/{{location}}/authProviders/{{auth_provider}}`
+                conflicts:
+                  - auth_provider_type_params.0.xaa_auth_provider.0.id_token_input.0.agent_identity_pool
+          - name: workforceIdentityFederation
+            type: NestedObject
+            description: Configuration when using Workforce Identity Federation as the issuer.
+            send_empty_value: true
+            allow_empty_object: true
+            conflicts:
+              - auth_provider_type_params.0.xaa_auth_provider.0.custom_issuer
+              - auth_provider_type_params.0.xaa_auth_provider.0.google_account
+            properties: []
   - name: blockedScopes
     type: Array
     description: |-
@@ -369,3 +410,16 @@ samples:
           auth_provider_id: "xaa-jwt-provider"
         test_env_vars:
           project: "PROJECT_NAME"
+  - name: "agent_identity_auth_provider_xaa_google_account"
+    primary_resource_id: "default"
+    resource_id_vars:
+      auth_provider_id: "xaa-ga-provider"
+    steps:
+      - name: "agent_identity_auth_provider_xaa_google_account"
+      - name: "agent_identity_auth_provider_xaa_google_account_id_jag_auth_provider"
+        test_env_vars:
+          project: "PROJECT_NAME"
+      - name: "agent_identity_auth_provider_xaa_google_account_update"
+      - name: "agent_identity_auth_provider_xaa_workforce_identity_federation"
+      - name: "agent_identity_auth_provider_xaa_google_account_restore"
+        config_path: "templates/terraform/samples/services/agentidentity/agent_identity_auth_provider_xaa_google_account.tf.tmpl"

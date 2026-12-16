@@ -85,6 +85,7 @@ func (t Terraform) Generate(outputFolder, resourceToGenerate string, generateCod
 	if generateCode {
 		t.GenerateProduct(outputFolder)
 		t.GenerateOperation(outputFolder)
+		t.GenerateSequentialTests(outputFolder)
 	}
 }
 
@@ -418,6 +419,63 @@ func (t *Terraform) GenerateOperationFile(object api.Resource, targetFilePath st
 	}
 	templateData := NewTemplateData("", t.TargetVersionName, t.templateFS)
 	templateData.GenerateOperationFile(targetFilePath, object)
+}
+
+// collectSequentialTestGroups gathers active grouped sample tests across all
+// non-excluded objects in t.Product. Groups are sorted by key and members
+// within each group are sorted by SubtestName.
+func (t *Terraform) collectSequentialTestGroups() []SequentialTestGroup {
+	membersByGroup := make(map[string][]SequentialTestMember)
+	for _, object := range t.Product.Objects {
+		if object.IsExcluded() || object.NotInVersion(t.Product.Version) {
+			continue
+		}
+		for _, sample := range object.TestSamples() {
+			if sample.SequentialTestGroup == "" {
+				continue
+			}
+			membersByGroup[sample.SequentialTestGroup] = append(membersByGroup[sample.SequentialTestGroup], SequentialTestMember{
+				SubtestName:  sample.SequentialSubtestName(object.Name),
+				TestFuncName: sample.SequentialTestFuncName(t.Product.Name, object.Name),
+			})
+		}
+	}
+	if len(membersByGroup) == 0 {
+		return nil
+	}
+
+	groups := make([]SequentialTestGroup, 0, len(membersByGroup))
+	for _, key := range slices.Sorted(maps.Keys(membersByGroup)) {
+		members := membersByGroup[key]
+		slices.SortFunc(members, func(a, b SequentialTestMember) int {
+			if c := strings.Compare(a.SubtestName, b.SubtestName); c != 0 {
+				return c
+			}
+			return strings.Compare(a.TestFuncName, b.TestFuncName)
+		})
+		groups = append(groups, SequentialTestGroup{
+			TestFuncName: resource.SequentialGroupTestName(t.Product.Name, key),
+			Members:      members,
+		})
+	}
+	return groups
+}
+
+func (t *Terraform) GenerateSequentialTests(outputFolder string) {
+	groups := t.collectSequentialTestGroups()
+	if len(groups) == 0 {
+		return
+	}
+
+	targetFolder := t.makeFolder(outputFolder, t.FolderName(), "services", t.Product.ApiName)
+	targetFilePath := path.Join(targetFolder, fmt.Sprintf("%s_generated_test.go", google.Underscore(t.Product.Name)))
+	templatePath := "templates/terraform/samples/base_configs/sequential_test_file.go.tmpl"
+	templateData := NewTemplateData(outputFolder, t.TargetVersionName, t.templateFS)
+	templateData.GenerateFile(targetFilePath, templatePath, SequentialTestInput{
+		PackageName: strings.ToLower(t.Product.Name),
+		ImportPath:  t.Product.ImportPath,
+		Groups:      groups,
+	}, true, templatePath)
 }
 
 func (t *Terraform) GenerateIamPolicy(object api.Resource, templateData TemplateData, outputFolder string, generateCode, generateDocs bool) {
@@ -1034,22 +1092,36 @@ func expectedOutputFolder(outputFolder string) bool {
 	return isExpected
 }
 
-// replaceImportPathBytes rewrites GA provider import paths in content to the
-// paths for the target version. It returns the updated content and whether a
-// rewrite was performed (always false for the GA provider). Callers are
-// responsible for running gofmt on Go sources afterwards. It exits if content
-// imports from the beta module directly, which is never allowed.
-func (t Terraform) replaceImportPathBytes(target string, content []byte) ([]byte, bool) {
+// validateImportPathBytes verifies that content uses GA provider import and
+// module paths before version-specific rewriting runs.
+func validateImportPathBytes(target string, content []byte) error {
 	gaImportPath := ImportPathFromVersion("ga")
 	betaImportPath := ImportPathFromVersion("beta")
 
 	if bytes.Contains(content, []byte(betaImportPath)) {
-		log.Fatalf("Importing a package from module %s is not allowed in file %s. Please import a package from module %s.", betaImportPath, filepath.Base(target), gaImportPath)
+		return fmt.Errorf("Importing a package from module %s is not allowed in file %s. Please import a package from module %s.", betaImportPath, filepath.Base(target), gaImportPath)
+	}
+	if bytes.Contains(content, []byte("module "+TERRAFORM_PROVIDER_GA+"-")) {
+		return fmt.Errorf("Declaring a non-GA provider module is not allowed in file %s. Please use module %s.", target, TERRAFORM_PROVIDER_GA)
+	}
+	return nil
+}
+
+// replaceImportPathBytes rewrites GA provider import paths in content to the
+// paths for the target version. It returns the updated content and whether a
+// rewrite was performed (always false for the GA provider). Callers are
+// responsible for running gofmt on Go sources afterwards. It exits if content
+// imports from the beta module directly or declares a non-GA provider module.
+func (t Terraform) replaceImportPathBytes(target string, content []byte) ([]byte, bool) {
+	if err := validateImportPathBytes(target, content); err != nil {
+		log.Fatalf("%v", err)
 	}
 
 	if t.TargetVersionName == "ga" {
 		return content, false
 	}
+
+	gaImportPath := ImportPathFromVersion("ga")
 
 	// Replace the import pathes in utility files
 	var tpg, dir string

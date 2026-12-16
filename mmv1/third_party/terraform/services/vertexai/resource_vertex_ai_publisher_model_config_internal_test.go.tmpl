@@ -1,0 +1,42 @@
+// Copyright 2026 Google Inc.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package vertexai
+{{- if ne $.TargetVersionName "ga" }}
+
+import "testing"
+
+func TestVertexAIPublisherModelConfigOutputUriDiffSuppress(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		old, new string
+		want     bool
+	}{
+		"same table":                 {"bq://p.d.t", "bq://p.d.t", true},
+		"different table":            {"bq://p.d.t", "bq://p.d.t2", false},
+		"dataset, default table":     {"bq://p.d.request_response_logging", "bq://p.d", true},
+		"dataset, other table":       {"bq://p.d.t", "bq://p.d", false},
+		"dataset, different dataset": {"bq://p.d.request_response_logging", "bq://p.d2", false},
+		"project, auto dataset":      {"bq://p.publishers_google_models_gemini_2_5_flash_lite_8880637220046766080.request_response_logging", "bq://p", true},
+		"project, other dataset":     {"bq://p.d.request_response_logging", "bq://p", false},
+		"different project":          {"bq://p.d.request_response_logging", "bq://p2.d", false},
+		"new resource":               {"", "bq://p.d", false},
+	}
+	for name, tc := range cases {
+		if got := vertexAIPublisherModelConfigOutputUriDiffSuppress("", tc.old, tc.new, nil); got != tc.want {
+			t.Errorf("%s: vertexAIPublisherModelConfigOutputUriDiffSuppress(%q, %q) = %t, want %t", name, tc.old, tc.new, got, tc.want)
+		}
+	}
+}
+{{- end }}

@@ -54,6 +54,9 @@ func (gc Controller) URL(repo *Repo) string {
 	if owner == "" {
 		owner = gc.username
 	}
+	if gc.token == "" {
+		return fmt.Sprintf("https://github.com/%s/%s", owner, repo.Name)
+	}
 	return fmt.Sprintf("https://%s:%s@github.com/%s/%s", gc.username, gc.token, owner, repo.Name)
 }
 

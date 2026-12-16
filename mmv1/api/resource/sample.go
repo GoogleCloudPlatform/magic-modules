@@ -16,10 +16,17 @@ package resource
 import (
 	"fmt"
 	"log"
+	"maps"
+	"regexp"
 	"slices"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
+)
+
+var (
+	sequentialTestGroupRegexp  = regexp.MustCompile(`^[A-Z][a-zA-Z0-9]*$`)
+	sequentialSampleNameRegexp = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*$`)
 )
 
 type IamMember struct {
@@ -44,6 +51,13 @@ type Sample struct {
 
 	// Whether to skip generating tests for this resource
 	ExcludeTest bool `yaml:"exclude_test,omitempty"`
+
+	// Optional UpperCamelCase key grouping generated sample tests into a
+	// product-level sequential test runner (`TestAcc<Product><Group>`).
+	// Samples sharing the same key across one or more resources in the same product
+	// execute sequentially relative to one another; ungrouped samples and distinct
+	// groups continue to run in parallel.
+	SequentialTestGroup string `yaml:"sequential_test_group,omitempty"`
 
 	// Whether to EXCLUDE the first step from doc generation
 	ExcludeBasicDoc bool `yaml:"exclude_basic_doc,omitempty"`
@@ -77,6 +91,15 @@ type Sample struct {
 	// object parent
 	PrimaryResourceType string `yaml:"primary_resource_type,omitempty"`
 
+	// Sample-level defaults inherited by steps (step entries override sample entries)
+	ConfigPath        string            `yaml:"config_path,omitempty"`
+	ResourceIdVars    map[string]string `yaml:"resource_id_vars,omitempty"`
+	Vars              StepVars          `yaml:"vars,omitempty"`
+	TestEnvVars       map[string]string `yaml:"test_env_vars,omitempty"`
+	TestVarsOverrides map[string]string `yaml:"test_vars_overrides,omitempty"`
+	OicsVarsOverrides map[string]string `yaml:"oics_vars_overrides,omitempty"`
+	IgnoreReadExtra   []string          `yaml:"ignore_read_extra,omitempty"`
+
 	// Steps
 	Steps []*Step
 
@@ -102,6 +125,35 @@ type Sample struct {
 func (s *Sample) TestSampleSlug(productName, resourceName string) string {
 	ret := fmt.Sprintf("%s%s_%sExample", productName, resourceName, google.Camelize(s.Name, "lower"))
 	return ret
+}
+
+// SequentialGroupTestName returns the exported Go test function name for a
+// product-level sequential test group runner.
+func SequentialGroupTestName(productName, groupKey string) string {
+	return fmt.Sprintf("TestAcc%s%s", productName, groupKey)
+}
+
+// SequentialSubtestName returns the subtest map key for this sample within its
+// sequential test group runner.
+func (s *Sample) SequentialSubtestName(resourceName string) string {
+	return fmt.Sprintf("%s_%sExample", resourceName, google.Camelize(s.Name, "lower"))
+}
+
+// SequentialTestFuncName returns the unexported per-sample test helper function
+// name emitted in the resource's generated test file when this sample belongs
+// to a sequential test group.
+func (s *Sample) SequentialTestFuncName(productName, resourceName string) string {
+	return fmt.Sprintf("testAcc%sTest", s.TestSampleSlug(productName, resourceName))
+}
+
+// SequentialFullTestName returns the full `go test` subtest path
+// (`TestAcc<Product><Group>/<Resource>_<sample>Example`) for a
+// grouped sample, or "" if s.SequentialTestGroup is empty.
+func (s *Sample) SequentialFullTestName(productName, resourceName string) string {
+	if s.SequentialTestGroup == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s/%s", SequentialGroupTestName(productName, s.SequentialTestGroup), s.SequentialSubtestName(resourceName))
 }
 
 func (s *Sample) TestSteps() []*Step {
@@ -143,10 +195,77 @@ func (s *Sample) Validate(rName string) (es []error) {
 	if s.Name == "" {
 		es = append(es, fmt.Errorf("missing `name` for one sample in resource %s", rName))
 	}
+	if s.SequentialTestGroup != "" {
+		if !sequentialTestGroupRegexp.MatchString(s.SequentialTestGroup) {
+			es = append(es, fmt.Errorf("invalid `sequential_test_group` %q for sample %q of resource %q: must be UpperCamelCase matching %s", s.SequentialTestGroup, s.Name, rName, sequentialTestGroupRegexp.String()))
+		}
+		if s.Name != "" && !sequentialSampleNameRegexp.MatchString(s.Name) {
+			es = append(es, fmt.Errorf("invalid `name` %q for sample in `sequential_test_group` %q of resource %q: must match %s", s.Name, s.SequentialTestGroup, rName, sequentialSampleNameRegexp.String()))
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(s.Vars)) {
+		if _, exists := s.ResourceIdVars[k]; exists {
+			es = append(es, fmt.Errorf("variable key '%s' cannot exist in both 'vars' and 'resource_id_vars' for sample '%s' of resource '%s'", k, s.Name, rName))
+		}
+	}
 	es = append(es, s.ValidateExternalProviders()...)
 
+	// TestSampleSetUp skips samples and steps above TargetVersionName (e.g.
+	// min_version: beta during GA builds), and unit tests may call Validate
+	// directly without loading templates; only check sample-level unused
+	// variables when every step's template has been loaded (hclLoaded) so
+	// variables consumed solely by skipped version-gated steps are not flagged.
+	allLoaded := len(s.Steps) > 0
+	usedOrReferenced := make(map[string]bool)
 	for _, step := range s.Steps {
 		es = append(es, step.Validate(rName, s.Name)...)
+		if !step.hclLoaded {
+			allLoaded = false
+			continue
+		}
+		for k := range step.usedPlaceholders() {
+			usedOrReferenced[k] = true
+		}
+	}
+	if allLoaded {
+		isUsed := func(k string) bool {
+			if usedOrReferenced[k] {
+				return true
+			}
+			for _, step := range s.Steps {
+				if step.templateRefsVarKey(k) {
+					return true
+				}
+			}
+			return false
+		}
+		for _, k := range slices.Sorted(maps.Keys(s.Vars)) {
+			if !isUsed(k) {
+				es = append(es, fmt.Errorf("unused variable %q in 'vars' for sample %q of resource %q", k, s.Name, rName))
+			}
+		}
+		for _, k := range slices.Sorted(maps.Keys(s.ResourceIdVars)) {
+			if !isUsed(k) {
+				es = append(es, fmt.Errorf("unused variable %q in 'resource_id_vars' for sample %q of resource %q", k, s.Name, rName))
+			}
+		}
+		for _, k := range slices.Sorted(maps.Keys(s.TestEnvVars)) {
+			if !isUsed(k) {
+				es = append(es, fmt.Errorf("unused variable %q in 'test_env_vars' for sample %q of resource %q", k, s.Name, rName))
+			}
+		}
+		for _, k := range slices.Sorted(maps.Keys(s.TestVarsOverrides)) {
+			if !isUsed(k) {
+				es = append(es, fmt.Errorf("unused variable %q in 'test_vars_overrides' for sample %q of resource %q", k, s.Name, rName))
+			}
+		}
+		for _, k := range slices.Sorted(maps.Keys(s.OicsVarsOverrides)) {
+			_, inVars := s.Vars[k]
+			_, inResourceIdVars := s.ResourceIdVars[k]
+			if (inVars || inResourceIdVars) && !isUsed(k) {
+				es = append(es, fmt.Errorf("unused variable %q in 'oics_vars_overrides' for sample %q of resource %q", k, s.Name, rName))
+			}
+		}
 	}
 
 	return es

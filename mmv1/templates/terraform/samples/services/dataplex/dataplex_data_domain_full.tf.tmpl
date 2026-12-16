@@ -1,0 +1,38 @@
+resource "google_dataplex_data_domain" "parent" {
+  location       = "us-central1"
+  data_domain_id = "{{index $.ResourceIdVars "parent_data_domain_id"}}"
+  display_name   = "Parent Data Domain"
+
+  contacts {
+    identities {
+      contact_name = "Parent Owner"
+      contact_role = "owner"
+      contact_id   = "parent-owner@example.com"
+    }
+  }
+}
+
+resource "google_dataplex_data_domain" "{{$.PrimaryResourceId}}" {
+  location           = "us-central1"
+  data_domain_id     = "{{index $.ResourceIdVars "data_domain_id"}}"
+  display_name       = "Child Data Domain"
+  description        = "A child data domain under the parent data domain"
+  parent_data_domain = google_dataplex_data_domain.parent.name
+
+  labels = {
+    env = "production"
+  }
+
+  contacts {
+    identities {
+      contact_name = "Child Owner"
+      contact_role = "owner"
+      contact_id   = "child-owner@example.com"
+    }
+    identities {
+      contact_name = "Child Steward"
+      contact_role = "steward"
+      contact_id   = "child-steward@example.com"
+    }
+  }
+}

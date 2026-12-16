@@ -111,9 +111,28 @@ properties:
     type: KeyValueLabels
     description: |
       User-defined labels for the EntryGroup.
+  - name: type
+    type: String
+    description: |
+      The type of this EntryGroup. The default value is an empty string.
+      Recognized values include:
+      * `context-set`: EntryGroup containing context set data assets.
+    immutable: true
   - name: transferStatus
     type: String
     description: |
       Denotes the transfer status of the Entry Group. It is unspecified
       for Entry Group created from Dataplex API.
     output: true
+  - name: changeRequestConfig
+    type: NestedObject
+    description: |
+      Specifies the configuration for requesting changes in the metadata belonging to the Entry Group.
+    properties:
+      - name: approverEmails
+        type: Array
+        description: |
+          Specifies the email addresses of users who are potential approvers and are notified when a change request is created for the metadata belonging to the Entry Group. The maximum number of emails allowed is 10.
+        required: true
+        item_type:
+          type: String

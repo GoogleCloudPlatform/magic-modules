@@ -1,0 +1,5 @@
+resource "google_dialogflow_knowledge_base" "{{$.PrimaryResourceId}}" {
+  location      = "global"
+  display_name  = "{{index $.ResourceIdVars "display_name"}}"
+  language_code = "{{index $.Vars "language_code"}}"
+}

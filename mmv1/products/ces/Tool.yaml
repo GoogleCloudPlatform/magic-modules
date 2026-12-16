@@ -46,7 +46,6 @@ samples:
     steps:
       - name: "ces_tool_data_store_tool_engine_source_basic"
         resource_id_vars:
-          tool_display_name: 'ces_tool_data_store_tool_engine_source_basic'
           app_display_name: 'my-app'
           tool_id: 'ces_tool_basic2'
           app_id: 'app-id'
@@ -57,7 +56,6 @@ samples:
     steps:
       - name: "ces_tool_google_search_tool_basic"
         resource_id_vars:
-          tool_display_name: 'ces_tool_google_search_tool_basic'
           app_display_name: 'my-app'
           tool_id: 'ces_tool_basic3'
           app_id: 'app-id'
@@ -66,7 +64,6 @@ samples:
     steps:
       - name: "ces_tool_python_function_basic"
         resource_id_vars:
-          tool_display_name: 'ces_tool_python_function_basic'
           app_display_name: 'my-app'
           tool_id: 'ces_tool_basic4'
           app_id: 'app-id'
@@ -90,13 +87,22 @@ samples:
           app_id: 'app-id'
   - name: "ces_tool_widget_basic"
     primary_resource_id: "ces_tool_widget_basic"
+    resource_id_vars:
+      tool_display_name: 'ces_tool_widget_basic'
+      app_display_name: 'my-app'
+      tool_id: 'ces_tool_basic7'
+      app_id: 'app-id'
     steps:
       - name: "ces_tool_widget_basic"
-        resource_id_vars:
-          tool_display_name: 'ces_tool_widget_basic'
-          app_display_name: 'my-app'
-          tool_id: 'ces_tool_basic7'
-          app_id: 'app-id'
+      - name: "ces_tool_widget_service_directory"
+        config_path: "templates/terraform/samples/services/ces/ces_tool_widget_service_directory.tf.tmpl"
+        vars:
+          service_directory_service: "projects/example/locations/us/namespaces/namespace/services/service"
+      - name: "ces_tool_widget_service_directory_update"
+        config_path: "templates/terraform/samples/services/ces/ces_tool_widget_service_directory.tf.tmpl"
+        vars:
+          service_directory_service: "projects/example/locations/us/namespaces/namespace/services/service-updated"
+      - name: "ces_tool_widget_service_directory_unset"
 autogen_status: VG9vbA==
 parameters:
   - name: location
@@ -705,12 +711,7 @@ properties:
               https://cloud.google.com/generative-ai-app-builder/docs/filter-search-metadata
       - name: filterParameterBehavior
         type: Enum
-        description: |-
-          Optional. The filter parameter behavior.
-          Possible values:
-          FILTER_PARAMETER_BEHAVIOR_UNSPECIFIED
-          ALWAYS_INCLUDE
-          NEVER_INCLUDE
+        description: Optional. The filter parameter behavior.
         enum_values:
           - 'FILTER_PARAMETER_BEHAVIOR_UNSPECIFIED'
           - 'ALWAYS_INCLUDE'
@@ -778,13 +779,7 @@ properties:
                         responses that are more creative.
                     - name: thinkingLevel
                       type: Enum
-                      description: |-
-                        The thinking level of the model.
-                        Possible values:
-                        DEFAULT
-                        LOW
-                        MEDIUM
-                        HIGH
+                      description: The thinking level of the model.
                       enum_values:
                         - 'DEFAULT'
                         - 'LOW'
@@ -832,13 +827,7 @@ properties:
                         responses that are more creative.
                     - name: thinkingLevel
                       type: Enum
-                      description: |-
-                        The thinking level of the model.
-                        Possible values:
-                        DEFAULT
-                        LOW
-                        MEDIUM
-                        HIGH
+                      description: The thinking level of the model.
                       enum_values:
                         - 'DEFAULT'
                         - 'LOW'
@@ -879,12 +868,7 @@ properties:
     properties:
       - name: corpusType
         type: Enum
-        description: |-
-          Optional. The type of the corpus. Default is FULLY_MANAGED.
-          Possible values:
-          CORPUS_TYPE_UNSPECIFIED
-          USER_OWNED
-          FULLY_MANAGED
+        description: Optional. The type of the corpus. Default is FULLY_MANAGED.
         enum_values:
           - 'CORPUS_TYPE_UNSPECIFIED'
           - 'USER_OWNED'
@@ -1287,7 +1271,6 @@ properties:
               token](https://cloud.google.com/docs/authentication/token-types#id) generated
               from service agent.
             allow_empty_object: true
-            send_empty_value: true
             output: true
             properties: [] # Explicitly show no properties
       - name: description
@@ -1400,6 +1383,12 @@ properties:
               The name of Service Directory service.
               Format: projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}
             required: true
+  - name: readOnly
+    type: Boolean
+    description: |-
+      Indicates whether the tool is read-only. If true, the tool cannot be
+      modified by the user.
+    output: true
   - name: updateTime
     type: String
     description: Timestamp when the tool was last updated.
@@ -1622,7 +1611,6 @@ properties:
               token](https://cloud.google.com/docs/authentication/token-types#id) generated
               from service agent.
             allow_empty_object: true
-            send_empty_value: true
             output: true
             properties: [] # Explicitly show no properties
       - name: inputVariableMapping
@@ -1689,22 +1677,7 @@ properties:
         description: Optional. The description of the widget tool.
       - name: widgetType
         type: Enum
-        description: |-
-          Optional. The type of the widget tool. If not specified, the default type will be CUSTOMIZED.
-          Possible values:
-          WIDGET_TYPE_UNSPECIFIED
-          CUSTOM
-          PRODUCT_CAROUSEL
-          PRODUCT_DETAILS
-          QUICK_ACTIONS
-          PRODUCT_COMPARISON
-          ADVANCED_PRODUCT_DETAILS
-          SHORT_FORM
-          OVERALL_SATISFACTION
-          ORDER_SUMMARY
-          APPOINTMENT_DETAILS
-          APPOINTMENT_SCHEDULER
-          CONTACT_FORM
+        description: Optional. The type of the widget tool. If not specified, the default type will be CUSTOMIZED.
         enum_values:
           - 'WIDGET_TYPE_UNSPECIFIED'
           - 'CUSTOM'
@@ -1759,14 +1732,20 @@ properties:
                   The description of the Python function, parsed from the python code's
                   docstring.
                 output: true
+              - name: serviceDirectoryConfig
+                type: NestedObject
+                description: Optional. Service Directory configuration for the tool.
+                properties:
+                  - name: service
+                    type: String
+                    description: |-
+                      The name of [Service Directory](https://cloud.google.com/service-directory) service.
+                      Format: `projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}`.
+                      Location of the service directory must be the same as the location of the app.
+                    required: true
           - name: mode
             type: Enum
-            description: |-
-              Optional. The mode of the data mapping.
-              Possible values:
-              MODE_UNSPECIFIED
-              FIELD_MAPPING
-              PYTHON_SCRIPT
+            description: Optional. The mode of the data mapping.
             enum_values:
               - 'MODE_UNSPECIFIED'
               - 'FIELD_MAPPING'
@@ -1777,13 +1756,7 @@ properties:
         properties:
           - name: type
             type: Enum
-            description: |-
-              Optional. The strategy for providing the text response.
-              Possible values:
-              TYPE_UNSPECIFIED
-              NONE
-              LLM_GENERATED
-              STATIC
+            description: Optional. The strategy for providing the text response.
             enum_values:
               - 'TYPE_UNSPECIFIED'
               - 'NONE'

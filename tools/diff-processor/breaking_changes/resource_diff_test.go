@@ -47,6 +47,24 @@ func TestAddingExactlyOneOfMessages(t *testing.T) {
 
 }
 
+func TestAddingConflictsWithMessages(t *testing.T) {
+	for _, tc := range resourceSchemaRule_AddingConflictsWith_TestCases {
+		gotMessages := AddingConflictsWithMessages("resource", tc.resourceDiff)
+		if len(gotMessages) != len(tc.expectedFields) {
+			t.Errorf("AddingConflictsWithMessages(%v) got %d messages (%v); want %d (%v)", tc.name, len(gotMessages), gotMessages, len(tc.expectedFields), tc.expectedFields)
+			continue
+		}
+		wantFields := append([]string(nil), tc.expectedFields...)
+		sort.Strings(wantFields)
+		sort.Strings(gotMessages)
+		for i, field := range wantFields {
+			if !strings.Contains(gotMessages[i], field) {
+				t.Errorf("AddingConflictsWithMessages(%v) got message %q; want %q", tc.name, gotMessages[i], field)
+			}
+		}
+	}
+}
+
 type resourceSchemaTestCase struct {
 	name           string
 	resourceDiff   diff.ResourceDiff
@@ -480,5 +498,163 @@ var resourceSchemaRule_AddingExactlyOneOf_TestCases = []resourceSchemaTestCase{
 				},
 			},
 		},
+	},
+}
+
+var resourceSchemaRule_AddingConflictsWith_TestCases = []resourceSchemaTestCase{
+	{
+		name: "no changes",
+		resourceDiff: diff.ResourceDiff{
+			Fields: map[string]diff.FieldDiff{
+				"field-a": {
+					Old: &schema.Schema{Optional: true, ConflictsWith: []string{"field-b"}},
+					New: &schema.Schema{Optional: true, ConflictsWith: []string{"field-b"}},
+				},
+			},
+			FlattenedSchema: diff.FlattenedSchemaRaw{
+				Old: map[string]*schema.Schema{
+					"field-a": {Optional: true, ConflictsWith: []string{"field-b"}},
+					"field-b": {Optional: true},
+				},
+			},
+		},
+	},
+	{
+		name: "adding conflict between two existing optional fields (one side)",
+		resourceDiff: diff.ResourceDiff{
+			Fields: map[string]diff.FieldDiff{
+				"field-a": {
+					Old: &schema.Schema{Optional: true},
+					New: &schema.Schema{Optional: true, ConflictsWith: []string{"field-b"}},
+				},
+			},
+			FlattenedSchema: diff.FlattenedSchemaRaw{
+				Old: map[string]*schema.Schema{
+					"field-a": {Optional: true},
+					"field-b": {Optional: true},
+				},
+			},
+		},
+		expectedFields: []string{"`field-a` and `field-b`"},
+	},
+	{
+		name: "adding conflict between two existing optional fields (mutual, deduplicated)",
+		resourceDiff: diff.ResourceDiff{
+			Fields: map[string]diff.FieldDiff{
+				"field-a": {
+					Old: &schema.Schema{Optional: true},
+					New: &schema.Schema{Optional: true, ConflictsWith: []string{"field-b"}},
+				},
+				"field-b": {
+					Old: &schema.Schema{Optional: true},
+					New: &schema.Schema{Optional: true, ConflictsWith: []string{"field-a"}},
+				},
+			},
+			FlattenedSchema: diff.FlattenedSchemaRaw{
+				Old: map[string]*schema.Schema{
+					"field-a": {Optional: true},
+					"field-b": {Optional: true},
+				},
+			},
+		},
+		expectedFields: []string{"`field-a` and `field-b`"},
+	},
+	{
+		name: "adding conflict with a new field is not breaking",
+		resourceDiff: diff.ResourceDiff{
+			Fields: map[string]diff.FieldDiff{
+				"field-a": {
+					Old: &schema.Schema{Optional: true},
+					New: &schema.Schema{Optional: true, ConflictsWith: []string{"field-c"}},
+				},
+				"field-c": {
+					Old: nil,
+					New: &schema.Schema{Optional: true, ConflictsWith: []string{"field-a"}},
+				},
+			},
+			FlattenedSchema: diff.FlattenedSchemaRaw{
+				Old: map[string]*schema.Schema{
+					"field-a": {Optional: true},
+				},
+			},
+		},
+	},
+	{
+		name: "making an existing asymmetric conflict symmetric is not breaking",
+		resourceDiff: diff.ResourceDiff{
+			Fields: map[string]diff.FieldDiff{
+				"field-b": {
+					Old: &schema.Schema{Optional: true},
+					New: &schema.Schema{Optional: true, ConflictsWith: []string{"field-a"}},
+				},
+			},
+			FlattenedSchema: diff.FlattenedSchemaRaw{
+				Old: map[string]*schema.Schema{
+					"field-a": {Optional: true, ConflictsWith: []string{"field-b"}},
+					"field-b": {Optional: true},
+				},
+			},
+		},
+	},
+	{
+		name: "adding conflict with computed-only old field is not breaking",
+		resourceDiff: diff.ResourceDiff{
+			Fields: map[string]diff.FieldDiff{
+				"field-a": {
+					Old: &schema.Schema{Optional: true},
+					New: &schema.Schema{Optional: true, ConflictsWith: []string{"field-b"}},
+				},
+				"field-b": {
+					Old: &schema.Schema{Computed: true},
+					New: &schema.Schema{Optional: true, ConflictsWith: []string{"field-a"}},
+				},
+			},
+			FlattenedSchema: diff.FlattenedSchemaRaw{
+				Old: map[string]*schema.Schema{
+					"field-a": {Optional: true},
+					"field-b": {Computed: true},
+				},
+			},
+		},
+	},
+	{
+		name: "adding conflict with field under computed-only old ancestor is not breaking",
+		resourceDiff: diff.ResourceDiff{
+			Fields: map[string]diff.FieldDiff{
+				"field-a": {
+					Old: &schema.Schema{Optional: true},
+					New: &schema.Schema{Optional: true, ConflictsWith: []string{"parent.0.field-b"}},
+				},
+				"parent.field-b": {
+					Old: &schema.Schema{Optional: true},
+					New: &schema.Schema{Optional: true, ConflictsWith: []string{"field-a"}},
+				},
+			},
+			FlattenedSchema: diff.FlattenedSchemaRaw{
+				Old: map[string]*schema.Schema{
+					"field-a":        {Optional: true},
+					"parent":         {Computed: true},
+					"parent.field-b": {Optional: true},
+				},
+			},
+		},
+	},
+	{
+		name: "relaxing required old field to optional with conflict is breaking",
+		resourceDiff: diff.ResourceDiff{
+			Fields: map[string]diff.FieldDiff{
+				"field-a": {
+					Old: &schema.Schema{Required: true},
+					New: &schema.Schema{Optional: true, ConflictsWith: []string{"field-b"}},
+				},
+			},
+			FlattenedSchema: diff.FlattenedSchemaRaw{
+				Old: map[string]*schema.Schema{
+					"field-a": {Required: true},
+					"field-b": {Optional: true},
+				},
+			},
+		},
+		expectedFields: []string{"`field-a` and `field-b`"},
 	},
 }

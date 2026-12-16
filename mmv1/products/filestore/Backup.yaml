@@ -50,6 +50,19 @@ samples:
         resource_id_vars:
           backup_name: fs-bkup
           instance_name: fs-inst
+  - name: filestore_backup_cmek
+    primary_resource_id: backup
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@cloud-filer.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    steps:
+      - name: filestore_backup_cmek
+        resource_id_vars:
+          backup_name: fs-bkup-cmek
+          instance_name: fs-inst-cmek
+          kms_key_name: kms-key
+        test_vars_overrides:
+          kms_key_name: kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name
 parameters:
   - name: location
     type: String
@@ -122,11 +135,22 @@ properties:
     description: |
       Amount of bytes that will be downloaded if the backup is restored.
     output: true
+  # In Filestore v1 (GA) the backup field is named `kmsKey`, while in v1beta1 (Beta) it is `kmsKeyName`.
   - name: kmsKeyName
+    api_name: kmsKey
+    exact_version: ga
     type: String
     description: |
       KMS key name used for data encryption.
-    output: true
+    immutable: true
+    default_from_api: true
+  - name: kmsKeyName
+    exact_version: beta
+    type: String
+    description: |
+      KMS key name used for data encryption.
+    immutable: true
+    default_from_api: true
   - name: tags
     type: KeyValuePairs
     description: |

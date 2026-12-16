@@ -40,6 +40,11 @@ async:
     resource_inside_response: true
 taint_resource_on_failed_create: true
 include_in_tgc_next: true
+generate_list_resource: true
+custom_code:
+  decoder: templates/terraform/decoders/compute_resource_policy_attachment.go.tmpl
+  # Decoder asserts res["name"].(string), which panics on roundtrip CAI assets where url_param_only name is omitted from data (name is parsed from asset.Name).
+  tgc_ignore_terraform_decoder: true
 samples:
   - name: gkeonprem_vmware_cluster_basic
     primary_resource_id: cluster-basic
@@ -47,24 +52,28 @@ samples:
       - name: gkeonprem_vmware_cluster_basic
         resource_id_vars:
           name: cluster-basic
-        test_env_vars:
-          project: fake-backend-360322
   - name: gkeonprem_vmware_cluster_f5lb
     primary_resource_id: cluster-f5lb
     steps:
       - name: gkeonprem_vmware_cluster_f5lb
         resource_id_vars:
           name: cluster-f5lb
-        test_env_vars:
-          project: fake-backend-360322
+        vars:
+          forward_mode: dsr
+          evaluation_mode: DISABLED
+      - name: gkeonprem_vmware_cluster_f5lb_update
+        config_path: templates/terraform/samples/services/gkeonprem/gkeonprem_vmware_cluster_f5lb.tf.tmpl
+        resource_id_vars:
+          name: cluster-f5lb
+        vars:
+          forward_mode: snat
+          evaluation_mode: PROJECT_SINGLETON_POLICY_ENFORCE
   - name: gkeonprem_vmware_cluster_manuallb
     primary_resource_id: cluster-manuallb
     steps:
       - name: gkeonprem_vmware_cluster_manuallb
         resource_id_vars:
           name: cluster-manuallb
-        test_env_vars:
-          project: fake-backend-360322
 parameters:
   - name: name
     type: String
@@ -432,6 +441,12 @@ properties:
       - name: advancedNetworking
         type: Boolean
         description: Enable advanced networking which requires dataplane_v2_enabled to be set true.
+      - name: forwardMode
+        type: String
+        description: |
+          Configure ForwardMode for Dataplane v2. Allowed values are `dsr` and `snat`.
+          Requires `dataplane_v2_enabled` to be set to `true`.
+          See [API documentation](https://cloud.google.com/kubernetes-engine/distributed-cloud/reference/on-prem-api/rest/v1/projects.locations.vmwareClusters#vmwaredataplanev2config) for details.
   - name: vmTrackingEnabled
     type: Boolean
     description: Enable VM tracking.
@@ -514,6 +529,18 @@ properties:
   - name: enableControlPlaneV2
     type: Boolean
     description: Enable control plane V2. Default to false.
+  - name: binaryAuthorization
+    type: NestedObject
+    description: Binary Authorization related configurations.
+    properties:
+      - name: evaluationMode
+        type: Enum
+        description: |
+          Mode of operation for binauthz policy evaluation.
+        default_value: DISABLED
+        enum_values:
+          - DISABLED
+          - PROJECT_SINGLETON_POLICY_ENFORCE
   - name: enableAdvancedCluster
     type: Boolean
     description: Enable advanced cluster. Default to false.

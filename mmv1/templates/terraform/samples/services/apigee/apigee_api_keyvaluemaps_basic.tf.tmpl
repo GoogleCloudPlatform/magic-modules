@@ -1,0 +1,26 @@
+data "google_client_config" "current" {}
+
+resource "google_apigee_organization" "apigee_org" {
+  analytics_region    = "us-central1"
+  project_id          = data.google_client_config.current.project
+  disable_vpc_peering = true
+}
+
+resource "google_apigee_instance" "apigee_instance" {
+  name     = "example-instance"
+  location = "us-central1"
+  org_id   = google_apigee_organization.apigee_org.id
+}
+
+resource "google_apigee_api" "apigee_api" {
+  name          = "example-api"
+  org_id        = google_apigee_organization.apigee_org.name
+  config_bundle = "bundle.zip"
+}
+
+resource "google_apigee_api_keyvaluemaps" "{{$.PrimaryResourceId}}" {
+  api_id        = google_apigee_api.apigee_api.id
+  name          = "example-api-kvm"
+  masked_values = true
+  depends_on    = [google_apigee_instance.apigee_instance]
+}

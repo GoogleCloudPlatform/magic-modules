@@ -1,0 +1,148 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: SfdcInstance
+api_variant_patterns:
+  - projects/{project}/locations/{location}/sfdcInstances/{sfdcInstance}
+description: |
+  The SfdcInstance resource is used to hold channels and connection config data for Salesforce in Application Integration.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/application-integration/docs/overview
+    Configure Salesforce trigger: https://cloud.google.com/application-integration/docs/configure-salesforce-trigger
+  api: https://cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.sfdcInstances
+base_url: projects/{{project}}/locations/{{location}}/sfdcInstances
+self_link: '{{name}}'
+update_verb: PATCH
+update_mask: true
+id_format: '{{name}}'
+import_format:
+  - '{{project}} {{name}}'
+  - '{{name}}'
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+sweeper:
+  identifier_field: displayName
+  url_substitutions:
+    - region: us-east4
+    - region: asia-east2
+custom_code:
+  custom_import: templates/terraform/custom_import/self_link_as_name.tmpl
+samples:
+  - name: integrations_sfdc_instance_basic
+    primary_resource_id: example
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      # Use asia-east2 rather than us-east4 because SfdcInstances enforces a
+      # per-region unique index on (service_authority, project), and us-east4
+      # may host bootstrapped SFDC instances with an empty service_authority.
+      location: BootstrapIntegrationsClient(t, "asia-east2").Region
+    steps:
+      - name: integrations_sfdc_instance_basic
+        resource_id_vars:
+          auth_config_name: sfdc-authconfig
+          sfdc_instance_name: sfdc-instance
+          service_authority: sfdc-org
+      - name: integrations_sfdc_instance_update
+        resource_id_vars:
+          auth_config_name: sfdc-authconfig
+          auth_config_name_2: sfdc-authconfig-2
+          sfdc_instance_name: sfdc-instance
+          service_authority_updated: sfdc-org-upd
+      - name: integrations_sfdc_instance_update_2
+        resource_id_vars:
+          auth_config_name: sfdc-authconfig
+          auth_config_name_2: sfdc-authconfig-2
+          sfdc_instance_name: sfdc-instance
+          service_authority_updated_2: sfdc-org-upd2
+      - name: integrations_sfdc_instance_unset
+        resource_id_vars:
+          auth_config_name: sfdc-authconfig
+          auth_config_name_2: sfdc-authconfig-2
+          sfdc_instance_name: sfdc-instance
+  - name: integrations_sfdc_instance_full
+    primary_resource_id: example
+    steps:
+      - name: integrations_sfdc_instance_full
+        resource_id_vars:
+          auth_config_name: sfdc-authconfig-full
+          sfdc_instance_name: sfdc-instance-full
+          service_authority: sfdc-org-full
+        vars:
+          location: us-east4
+        test_vars_overrides:
+          location: BootstrapIntegrationsClient(t, "us-east4").Region
+parameters:
+  - name: location
+    type: String
+    description: |
+      Location in which the Salesforce instance is created.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      Resource name of the SFDC instance
+      `projects/{project}/locations/{location}/sfdcInstances/{sfdcInstance}`.
+    output: true
+  - name: displayName
+    type: String
+    description: |
+      User selected unique name/alias to easily reference an instance.
+    required: true
+    immutable: true
+  - name: description
+    type: String
+    description: |
+      A description of the sfdc instance.
+  - name: sfdcOrgId
+    type: String
+    description: |
+      The SFDC Org Id. This is defined in Salesforce.
+    immutable: true
+  - name: authConfigId
+    type: Array
+    description: |
+      A list of AuthConfigs that can be tried to open the channel to SFDC.
+    required: true
+    item_type:
+      type: String
+  - name: serviceAuthority
+    type: String
+    description: |
+      The service authority (host or host:port, without scheme or path, such as
+      `example.my.salesforce.com`) used for API calls after authentication
+      (the login authority is configured within the referenced AuthConfig).
+    validation:
+      regex: '^[^/?#\s]*$'
+  - name: createTime
+    type: Time
+    description: |
+      Time when the instance is created.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Time when the instance was last updated.
+    output: true
+  - name: deleteTime
+    type: Time
+    description: |
+      Time when the instance was deleted. Empty if not deleted.
+    output: true
