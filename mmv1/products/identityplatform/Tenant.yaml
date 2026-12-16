@@ -67,17 +67,16 @@ samples:
           display_name: '"tf-test-anon-tenant"'
   - name: identity_platform_tenant_recaptcha
     primary_resource_id: tenant
-    bootstrap_iam:
-      - member: serviceAccount:service-{project_number}@gcp-sa-identitytoolkit.iam.gserviceaccount.com
-        role: roles/identitytoolkit.serviceAgent
     steps:
       - name: identity_platform_tenant_recaptcha
         resource_id_vars:
           web_key_name: recaptcha-web-key
           ios_key_name: recaptcha-ios-key
         vars:
+          project: null
           display_name: tenant-recaptcha
         test_vars_overrides:
+          project: BootstrapIdentityPlatformServiceAgent(t)
           display_name: '"tf-test-recaptcha"'
       - name: identity_platform_tenant_recaptcha_update
         resource_id_vars:
@@ -85,22 +84,46 @@ samples:
           ios_key_name: recaptcha-ios-key
           android_key_name: recaptcha-android-key
         vars:
+          project: null
           display_name: tenant-recaptcha
         test_vars_overrides:
+          project: BootstrapIdentityPlatformServiceAgent(t)
+          display_name: '"tf-test-recaptcha"'
+      - name: identity_platform_tenant_recaptcha_leaf_unset
+        resource_id_vars:
+          web_key_name: recaptcha-web-key
+        vars:
+          project: null
+          display_name: tenant-recaptcha
+        test_vars_overrides:
+          project: BootstrapIdentityPlatformServiceAgent(t)
           display_name: '"tf-test-recaptcha"'
       - name: identity_platform_tenant_recaptcha_nested_unset
         resource_id_vars:
           web_key_name: recaptcha-web-key
         vars:
+          project: null
           display_name: tenant-recaptcha
         test_vars_overrides:
+          project: BootstrapIdentityPlatformServiceAgent(t)
+          display_name: '"tf-test-recaptcha"'
+      - name: identity_platform_tenant_recaptcha_state_unset
+        resource_id_vars:
+          web_key_name: recaptcha-web-key
+        vars:
+          project: null
+          display_name: tenant-recaptcha
+        test_vars_overrides:
+          project: BootstrapIdentityPlatformServiceAgent(t)
           display_name: '"tf-test-recaptcha"'
       - name: identity_platform_tenant_recaptcha_unset
         resource_id_vars:
           web_key_name: recaptcha-web-key
         vars:
+          project: null
           display_name: tenant-recaptcha
         test_vars_overrides:
+          project: BootstrapIdentityPlatformServiceAgent(t)
           display_name: '"tf-test-recaptcha"'
 parameters:
 properties:

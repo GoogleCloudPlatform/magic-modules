@@ -16,6 +16,7 @@ resource "google_recaptcha_enterprise_key" "ios" {
 }
 
 resource "google_identity_platform_tenant" "{{$.PrimaryResourceId}}" {
+  project               = "{{index $.Vars "project"}}"
   display_name          = "{{index $.Vars "display_name"}}"
   allow_password_signup = true
 

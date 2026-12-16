@@ -8,12 +8,12 @@ resource "google_recaptcha_enterprise_key" "web" {
 }
 
 resource "google_identity_platform_tenant" "{{$.PrimaryResourceId}}" {
+  project               = "{{index $.Vars "project"}}"
   display_name          = "{{index $.Vars "display_name"}}"
   allow_password_signup = true
 
   recaptcha_config {
-    email_password_enforcement_state = "OFF"
-    phone_enforcement_state          = "OFF"
+    phone_enforcement_state = "OFF"
 
     recaptcha_keys {
       key  = google_recaptcha_enterprise_key.web.id
