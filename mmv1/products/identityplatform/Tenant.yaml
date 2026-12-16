@@ -172,6 +172,7 @@ properties:
                 whereas 1.0 indicates the safest request (likely a human).
             - name: action
               type: Enum
+              required: true
               description: |
                 The action taken if the reCAPTCHA score of a request is within the
                 interval [start_score, end_score].
@@ -198,6 +199,7 @@ properties:
                 whereas 1.0 indicates the riskiest request (likely toll fraud).
             - name: action
               type: Enum
+              required: true
               description: |
                 The action taken if the reCAPTCHA score of a request is within the
                 interval [start_score, end_score].
@@ -214,11 +216,13 @@ properties:
           properties:
             - name: key
               type: String
+              required: true
               description: |
                 The reCAPTCHA Enterprise key resource name, e.g.
                 "projects/{project}/keys/{key}".
             - name: type
               type: Enum
+              required: true
               description: |
                 The client's platform type.
               enum_values:
