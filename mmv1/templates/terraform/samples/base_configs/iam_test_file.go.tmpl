@@ -475,7 +475,7 @@ data "{{ $.IamTerraformName }}_policy" "foo" {
 func testAcc{{ $.ResourceName }}IamPolicy_emptyBinding(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 {{ $step.TestHCLText }}
-data "google_iam_policy" "foo" {
+data "google_iam_policy" "empty" {
 {{- if eq $.MinVersionObj.Name "beta" }}
   provider = google-beta
 {{-  end }}
@@ -486,7 +486,7 @@ resource "{{ $.IamTerraformName }}_policy" "foo" {
   provider = google-beta
 {{-  end }}
 {{ customTemplate $ $.IamPolicy.SampleConfigBody false }}
-  policy_data = data.google_iam_policy.foo.policy_data
+  policy_data = data.google_iam_policy.empty.policy_data
 }
 `, context)
 }
