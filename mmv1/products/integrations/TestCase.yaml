@@ -31,7 +31,6 @@ timeouts:
   update_minutes: 20
   delete_minutes: 20
 custom_code:
-  constants: templates/terraform/constants/integrations_test_case.go.tmpl
   encoder: templates/terraform/encoders/integrations_test_case.go.tmpl
   pre_update: templates/terraform/pre_update/integrations_test_case.go.tmpl
 samples:
@@ -421,7 +420,7 @@ properties:
           type: String
           description: |
             Type of the parameter.
-            Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`, `PROTO_VALUE`, `PROTO_ARRAY`, `NON_SERIALIZABLE_OBJECT`, `PROTO_ENUM`, `SERIALIZED_OBJECT_VALUE`, `PROTO_ENUM_ARRAY`, `BYTES`, `BYTES_ARRAY`.
+            Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`.
         - name: defaultValue
           type: NestedObject
           description: |

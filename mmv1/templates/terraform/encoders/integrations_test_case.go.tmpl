@@ -11,32 +11,28 @@
 	limitations under the License.
 */ -}}
 {{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
-rawCfg := unmarkIntegrationsTestCaseCtyValue(d.GetRawConfig())
-hasRawCfg := !rawCfg.IsNull() && rawCfg.IsKnown() && rawCfg.Type().IsObjectType()
-
-// Disambiguate explicit zero-value oneof fields (boolean_value = false,
-// double_value = 0, string_value = "") in testInputParameters[].defaultValue.
-if inputParams, ok := obj["testInputParameters"].([]interface{}); ok {
-	rawInputParams := integrationsTestCaseRawListElems(rawCfg, "test_input_parameters")
-	for i, raw := range inputParams {
-		ip, ok := raw.(map[string]interface{})
-		if !ok || ip["defaultValue"] != nil {
+// default_value is a proto3 oneof, so the generated expander drops explicit
+// zero values (boolean_value = false, double_value = 0, string_value = "").
+// If nothing survived expansion, restore the zero value set in config.
+if params, ok := obj["testInputParameters"].([]interface{}); ok {
+	for i, raw := range params {
+		param, ok := raw.(map[string]interface{})
+		if !ok || param["defaultValue"] != nil {
 			continue
 		}
-		var zv map[string]interface{}
-		if i < len(rawInputParams) {
-			rp := unmarkIntegrationsTestCaseCtyValue(rawInputParams[i])
-			if !rp.IsNull() && rp.IsKnown() && rp.Type().IsObjectType() && rp.Type().HasAttribute("default_value") {
-				zv = extractIntegrationsTestCaseZeroValueType(rp.GetAttr("default_value"))
+		valuePath := cty.GetAttrPath("test_input_parameters").IndexInt(i).GetAttr("default_value").IndexInt(0)
+		for _, zero := range []struct {
+			attr, apiName string
+			value         interface{}
+		}{
+			{"boolean_value", "booleanValue", false},
+			{"double_value", "doubleValue", float64(0)},
+			{"string_value", "stringValue", ""},
+		} {
+			if val, diags := d.GetRawConfigAt(valuePath.GetAttr(zero.attr)); !diags.HasError() && val.IsKnown() && !val.IsNull() {
+				param["defaultValue"] = map[string]interface{}{zero.apiName: zero.value}
+				break
 			}
-		} else if !hasRawCfg {
-			if n, _ := d.Get(fmt.Sprintf("test_input_parameters.%d.default_value.#", i)).(int); n > 0 {
-				dt, _ := ip["dataType"].(string)
-				zv = integrationsTestCaseZeroValueByDataType(dt)
-			}
-		}
-		if zv != nil {
-			ip["defaultValue"] = zv
 		}
 	}
 }
