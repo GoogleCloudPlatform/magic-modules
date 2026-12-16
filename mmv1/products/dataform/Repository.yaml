@@ -121,12 +121,16 @@ samples:
   - name: dataform_repository_kms_and_git_remote
     primary_resource_id: dataform_repository
     exclude_basic_doc: true
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@gcp-sa-dataform.iam.gserviceaccount.com"
+        role: "roles/cloudkms.cryptoKeyEncrypterDecrypter"
     resource_id_vars:
       dataform_repository_name: dataform_repository
       secret_name: my-secret
       data: secret-data
-      key_ring_name: example-key-ring
-      crypto_key_name: example-crypto-key-name
+      kms_key_name: kms-key
+    test_vars_overrides:
+      kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
     steps:
       - name: dataform_repository_kms_and_git_remote
 virtual_fields:
@@ -281,6 +285,7 @@ properties:
               Additional OAuth scopes to use for BigQuery executions.
               Scopes always in use: `https://www.googleapis.com/auth/bigquery`.
             required: true
+            min_size: 1
             item_type:
               type: String
   - name: internalMetadata
