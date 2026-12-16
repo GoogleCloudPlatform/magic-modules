@@ -14,6 +14,9 @@
   limitations under the License. */ -}}
 {{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 rawCfg := integrationsIntegrationVersionUnmarkCty(d.GetRawConfig())
+if err := integrationsIntegrationVersionValidateValueTypes(rawCfg); err != nil {
+	return nil, err
+}
 
 // MMv1's default expander drops empty ValueType maps, so explicit zero values
 // (boolean_value = false, double_value = 0, string_value = "") arrive as nil in obj.

@@ -13,6 +13,18 @@
   See the License for the specific language governing permissions and
   limitations under the License. */ -}}
 {{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+var integrationsIntegrationVersionValueTypeFields = []string{
+	"string_value",
+	"int_value",
+	"double_value",
+	"boolean_value",
+	"string_array",
+	"int_array",
+	"double_array",
+	"boolean_array",
+	"json_value",
+}
+
 func integrationsIntegrationVersionUnmarkCty(v cty.Value) cty.Value {
 	if v.IsMarked() {
 		v, _ = v.Unmark()
@@ -20,25 +32,108 @@ func integrationsIntegrationVersionUnmarkCty(v cty.Value) cty.Value {
 	return v
 }
 
+func integrationsIntegrationVersionRawListSlice(listVal cty.Value) []cty.Value {
+	listVal = integrationsIntegrationVersionUnmarkCty(listVal)
+	if listVal.IsNull() || !listVal.IsKnown() || (!listVal.Type().IsListType() && !listVal.Type().IsTupleType()) {
+		return nil
+	}
+	return listVal.AsValueSlice()
+}
+
+func integrationsIntegrationVersionRawListElems(parent cty.Value, attr string) []cty.Value {
+	parent = integrationsIntegrationVersionUnmarkCty(parent)
+	if parent.IsNull() || !parent.IsKnown() || !parent.Type().IsObjectType() || !parent.Type().HasAttribute(attr) {
+		return nil
+	}
+	return integrationsIntegrationVersionRawListSlice(parent.GetAttr(attr))
+}
+
+func integrationsIntegrationVersionFirstRawObj(elems []cty.Value) (cty.Value, bool) {
+	if len(elems) == 0 {
+		return cty.NilVal, false
+	}
+	elem := integrationsIntegrationVersionUnmarkCty(elems[0])
+	if elem.IsNull() || !elem.IsKnown() || !elem.Type().IsObjectType() {
+		return cty.NilVal, false
+	}
+	return elem, true
+}
+
+func integrationsIntegrationVersionValidateValueType(elems []cty.Value, path string) error {
+	elem, ok := integrationsIntegrationVersionFirstRawObj(elems)
+	if !ok {
+		return nil
+	}
+	var configured []string
+	for _, field := range integrationsIntegrationVersionValueTypeFields {
+		if !elem.Type().HasAttribute(field) {
+			continue
+		}
+		v := integrationsIntegrationVersionUnmarkCty(elem.GetAttr(field))
+		// Skip unknown values so validation defers until apply if an unknown resolves to null.
+		if v.IsNull() || !v.IsKnown() {
+			continue
+		}
+		if v.Type().IsListType() || v.Type().IsTupleType() {
+			if v.LengthInt() > 0 {
+				configured = append(configured, field)
+			}
+			continue
+		}
+		configured = append(configured, field)
+	}
+	if len(configured) > 1 {
+		return fmt.Errorf("%s: only one value field may be set, got %s", path, strings.Join(configured, ", "))
+	}
+	return nil
+}
+
+// integrationsIntegrationVersionValidateValueTypes enforces that each ValueType block
+// configures at most one oneof field. SDKv2's ConflictsWith cannot target fields inside
+// repeated TypeList blocks (integration_parameters and integration_config_parameters),
+// and reading raw config ensures explicit zero values (false, 0, "") are still caught.
+func integrationsIntegrationVersionValidateValueTypes(rawCfg cty.Value) error {
+	for i, rawIp := range integrationsIntegrationVersionRawListElems(rawCfg, "integration_parameters") {
+		if err := integrationsIntegrationVersionValidateValueType(
+			integrationsIntegrationVersionRawListElems(rawIp, "default_value"),
+			fmt.Sprintf("integration_parameters.%d.default_value", i),
+		); err != nil {
+			return err
+		}
+	}
+	for i, rawCp := range integrationsIntegrationVersionRawListElems(rawCfg, "integration_config_parameters") {
+		if rawParam, ok := integrationsIntegrationVersionFirstRawObj(integrationsIntegrationVersionRawListElems(rawCp, "parameter")); ok {
+			if err := integrationsIntegrationVersionValidateValueType(
+				integrationsIntegrationVersionRawListElems(rawParam, "default_value"),
+				fmt.Sprintf("integration_config_parameters.%d.parameter.0.default_value", i),
+			); err != nil {
+				return err
+			}
+		}
+		if err := integrationsIntegrationVersionValidateValueType(
+			integrationsIntegrationVersionRawListElems(rawCp, "value"),
+			fmt.Sprintf("integration_config_parameters.%d.value", i),
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func integrationsIntegrationVersionCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	return integrationsIntegrationVersionValidateValueTypes(diff.GetRawConfig())
+}
+
 // integrationsIntegrationVersionExtractZeroValueType extracts explicit zero-value
 // oneof fields (boolean_value = false, double_value = 0, string_value = "") from a
 // raw cty ValueType block list (MaxItems: 1), because SDKv2's d.Get() map cannot
 // distinguish explicit Go zero values from unset optional attributes.
+// Callers must run integrationsIntegrationVersionValidateValueTypes first so at most
+// one field is configured.
 // Every cty value is unmarked pre-order to handle sensitive variables and marked collections safely.
 func integrationsIntegrationVersionExtractZeroValueType(rawList cty.Value) map[string]interface{} {
-	rawList = integrationsIntegrationVersionUnmarkCty(rawList)
-	if rawList.IsNull() || !rawList.IsKnown() {
-		return nil
-	}
-	if !rawList.Type().IsListType() && !rawList.Type().IsTupleType() {
-		return nil
-	}
-	elems := rawList.AsValueSlice()
-	if len(elems) == 0 {
-		return nil
-	}
-	elem := integrationsIntegrationVersionUnmarkCty(elems[0])
-	if elem.IsNull() || !elem.IsKnown() || !elem.Type().IsObjectType() {
+	elem, ok := integrationsIntegrationVersionFirstRawObj(integrationsIntegrationVersionRawListSlice(rawList))
+	if !ok {
 		return nil
 	}
 	if elem.Type().HasAttribute("boolean_value") {
@@ -62,17 +157,5 @@ func integrationsIntegrationVersionExtractZeroValueType(rawList cty.Value) map[s
 		}
 	}
 	return nil
-}
-
-func integrationsIntegrationVersionRawListElems(parent cty.Value, attr string) []cty.Value {
-	parent = integrationsIntegrationVersionUnmarkCty(parent)
-	if parent.IsNull() || !parent.IsKnown() || !parent.Type().IsObjectType() || !parent.Type().HasAttribute(attr) {
-		return nil
-	}
-	listVal := integrationsIntegrationVersionUnmarkCty(parent.GetAttr(attr))
-	if listVal.IsNull() || !listVal.IsKnown() || (!listVal.Type().IsListType() && !listVal.Type().IsTupleType()) {
-		return nil
-	}
-	return listVal.AsValueSlice()
 }
 {{- end }}

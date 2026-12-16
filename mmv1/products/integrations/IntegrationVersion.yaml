@@ -30,6 +30,8 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+custom_diff:
+  - integrationsIntegrationVersionCustomizeDiff
 # Parent {{integration}} URL parameter prevents automatic sweeper generation.
 exclude_sweeper: true
 custom_code:
@@ -216,7 +218,7 @@ properties:
           type: NestedObject
           description: |
             Default values for the defined keys. Each value can be a string, integer, double, boolean,
-            array of primitives, or JSON value.
+            array of primitives, or JSON value. At most one field may be set.
           properties:
             - name: stringValue
               type: String
@@ -363,7 +365,7 @@ properties:
             - name: defaultValue
               type: NestedObject
               description: |
-                Default value for the config parameter.
+                Default value for the config parameter. At most one field may be set.
               properties:
                 - name: stringValue
                   type: String
@@ -485,7 +487,7 @@ properties:
         - name: value
           type: NestedObject
           description: |
-            Value for the config parameter passed to the integration.
+            Value for the config parameter passed to the integration. At most one field may be set.
           properties:
             - name: stringValue
               type: String
