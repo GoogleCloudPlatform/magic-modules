@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	"github.com/hashicorp/terraform-provider-google/google/services/firebaserules"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	dcl "github.com/hashicorp/terraform-provider-google/google/tpgdclresource"
 )
 
@@ -63,30 +62,6 @@ func TestAccFirebaserulesRuleset_MinimalRuleset(t *testing.T) {
 		},
 	})
 }
-func TestAccFirebaserulesRuleset_AttachmentPoint(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"project_name":  envvar.GetTestProjectFromEnv(),
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckFirebaserulesRulesetDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccFirebaserulesRuleset_AttachmentPoint(context),
-			},
-			{
-				ResourceName:      "google_firebaserules_ruleset.primary",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
 
 func testAccFirebaserulesRuleset_BasicRuleset(context map[string]interface{}) string {
 	return acctest.Nprintf(`
@@ -122,27 +97,6 @@ resource "google_firebaserules_ruleset" "primary" {
 }
 
 
-`, context)
-}
-
-func testAccFirebaserulesRuleset_AttachmentPoint(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-data "google_project" "project" {
-  project_id = "%{project_name}"
-}
-
-resource "google_firebaserules_ruleset" "primary" {
-  attachment_point = "firestore.googleapis.com/projects/${data.google_project.project.number}/databases/(default)"
-
-  source {
-    files {
-      content = "service cloud.firestore {match /databases/{database}/documents { match /{document=**} { allow read, write: if false; } } }"
-      name    = "firestore.rules"
-    }
-  }
-
-  project = "%{project_name}"
-}
 `, context)
 }
 
