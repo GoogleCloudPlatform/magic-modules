@@ -103,6 +103,32 @@ samples:
           dataform_repository_name: dataform_repository
         test_env_vars:
           project_id: PROJECT_NAME
+  - name: dataform_repository_containing_folder
+    primary_resource_id: dataform_repository
+    resource_id_vars:
+      team_folder_name: my-team-folder
+      dataform_repository_name: dataform_repository
+    steps:
+      - name: dataform_repository_containing_folder
+  - name: dataform_repository_end_user_auth_config
+    primary_resource_id: dataform_repository
+    resource_id_vars:
+      dataform_repository_name: dataform_repository
+    steps:
+      - name: dataform_repository_end_user_auth_config
+      - name: dataform_repository_end_user_auth_config_update
+      - name: dataform_repository_end_user_auth_config_unset
+  - name: dataform_repository_kms_and_git_remote
+    primary_resource_id: dataform_repository
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataform_repository_name: dataform_repository
+      secret_name: my-secret
+      data: secret-data
+      key_ring_name: example-key-ring
+      crypto_key_name: example-crypto-key-name
+    steps:
+      - name: dataform_repository_kms_and_git_remote
 virtual_fields:
   - name: deletion_policy
     type: Enum
@@ -147,6 +173,12 @@ properties:
         type: String
         description: The Git remote's default branch name.
         required: true
+      - name: effectiveDefaultBranch
+        type: String
+        description: |
+          The Git remote's effective default branch name.
+          This is the default branch name of the Git remote if it is set, otherwise it is `main`.
+        output: true
       - name: authenticationTokenSecretVersion
         type: String
         description: The name of the Secret Manager secret version to use as an authentication token for Git operations. This secret is for assigning with HTTPS only(for SSH use `ssh_authentication_config`). Must be in the format projects/*/secrets/*/versions/*.
@@ -214,3 +246,60 @@ properties:
     description: |
       Optional. Repository user labels.
       An object containing a list of "key": value pairs. Example: { "name": "wrench", "mass": "1.3kg", "count": "3" }.
+  - name: containingFolder
+    type: String
+    description: |
+      The name of the containing folder of the repository.
+      The field is immutable and it can be modified via a MoveRepository operation.
+      Format: `projects/*/locations/*/folders/*` or `projects/*/locations/*/teamFolders/*`.
+    immutable: true
+  - name: createTime
+    type: Time
+    description: The timestamp of when the repository was created.
+    output: true
+  - name: dataEncryptionState
+    type: NestedObject
+    description: A data encryption state of a Git repository if this Repository is protected by a KMS key.
+    output: true
+    properties:
+      - name: kmsKeyVersionName
+        type: String
+        description: The KMS key version name with which data of a resource is encrypted.
+        output: true
+  - name: endUserAuthConfig
+    type: NestedObject
+    description: Includes configuration options for end user authentication.
+    properties:
+      - name: oauthConfig
+        type: NestedObject
+        description: OAuth configuration for repository end user authentication.
+        required: true
+        properties:
+          - name: additionalOauthScopes
+            type: Array
+            description: |
+              Additional OAuth scopes to use for BigQuery executions.
+              Scopes always in use: `https://www.googleapis.com/auth/bigquery`.
+            required: true
+            item_type:
+              type: String
+  - name: internalMetadata
+    type: String
+    description: |
+      All the metadata information that is used internally to serve the resource.
+      For example: timestamps, flags, status fields, etc. The format of this field is a JSON string.
+    output: true
+  - name: setAuthenticatedUserAdmin
+    type: Boolean
+    description: |
+      If set to true, the authenticated user will be granted the roles/dataform.admin role on the created repository.
+    immutable: true
+    # INPUT_ONLY field in the Dataform API; never returned on read.
+    ignore_read: true
+  - name: teamFolderName
+    type: String
+    description: |
+      The resource name of the TeamFolder that this Repository is associated with.
+      This should take the format: `projects/{project}/locations/{location}/teamFolders/{teamFolder}`.
+      If this is not set, the Repository is not associated with a TeamFolder.
+    output: true
