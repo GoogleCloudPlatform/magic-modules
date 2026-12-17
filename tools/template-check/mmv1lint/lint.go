@@ -33,6 +33,7 @@ var allRules = []Rule{
 	yamlAnchorRule,
 	exactVersionBetaRule,
 	redundantBehaviorPrefixRule,
+	redundantConfigPathRule,
 	unguardedBetaTestRule,
 	timeSleepInTestRule,
 	unjustifiedSkipGoRule,
