@@ -23,6 +23,7 @@ here, upstream — never in the downstream repos.
   comment justifying the API behavior that requires them.
 - **Verify before opening a PR**: generate, build, and run the tests relevant to what you changed.
 - **Validate provider changes**: use [.agents/skills/utils/validate-provider-changes/SKILL.md](.agents/skills/utils/validate-provider-changes/SKILL.md) with `--exhaustive` to verify `SET`/`MODIFY`/`UNSET` test coverage, docs, and schema compatibility.
+- **Check added Cloud docs links**: when adding or modifying `cloud.google.com` or `docs.cloud.google.com` links, run `cd tools/template-check && go run main.go check-cloud-links --base-ref upstream/main --include-untracked` (also run by `make check` / [run-pre-gen-checks](.agents/skills/utils/run-pre-gen-checks/SKILL.md)). It queries live URLs over HTTP(S) and fails only on HTTP 404 (not run in CI).
 - **Prepare PR links with the helper script**: follow [.agents/skills/operations/prepare-pr-link/SKILL.md](.agents/skills/operations/prepare-pr-link/SKILL.md) and always generate compare URLs via `.agents/scripts/build_pr_link.py` (enforces the 63-char hard title cap, target `<= 60`, and release-note syntax).
 - **Prefer adding commits on PR updates**: once a branch is pushed or a PR is open, push new commits for subsequent
   updates rather than amending, rebasing, or force-pushing unless instructed otherwise.

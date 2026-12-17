@@ -6,7 +6,7 @@
 # Checks:
 # 1. Submodule check (disallows git submodules)
 # 2. gofmt formatting check
-# 3. tools/template-check (version-guard, unused-tmpl, disallow-legacy-apiary, and mmv1-lint)
+# 3. tools/template-check (version-guard, unused-tmpl, disallow-legacy-apiary, mmv1-lint, and check-cloud-links)
 # 4. YAML linting check on changed product YAML files (if yamllint is installed)
 # 5. mmv1 unit tests
 # 6. internal tools, magician & agent script unit tests (scoped to touched tools/, .ci/, or .agents/scripts/ files, or all with --all)
@@ -176,6 +176,16 @@ GOFMT_PID=$!
     echo "Base ref '${DIFF_BASE}' could not be verified; skipping mmv1-lint check."
   fi
 
+  # 3e. check-cloud-links on tracked diffs + untracked files (live HTTP(S); no-op when no links added, fails only on 404)
+  echo "--- check-cloud-links ---"
+  if git -C "$REPO_ROOT" rev-parse --verify "$DIFF_BASE" >/dev/null 2>&1; then
+    if ! go run main.go check-cloud-links --base-ref "$DIFF_BASE" --include-untracked; then
+      template_failed=1
+    fi
+  else
+    echo "Base ref '${DIFF_BASE}' could not be verified; skipping check-cloud-links check."
+  fi
+
   if [ "$template_failed" -ne 0 ]; then
     exit 1
   fi
@@ -279,7 +289,7 @@ if [ $SUBMODULE_STATUS -eq 0 ] && [ $GOFMT_STATUS -eq 0 ] && [ $TEMPLATE_STATUS 
   echo -e "\n${GREEN}=== All pre-generation & static checks passed successfully! ===${NC}"
   echo "  ✓ Submodule check passed"
   echo "  ✓ Go formatting check passed (gofmt)"
-  echo "  ✓ Template validation checks passed (version-guard, unused-tmpl, disallow-legacy-apiary, mmv1-lint)"
+  echo "  ✓ Template validation checks passed (version-guard, unused-tmpl, disallow-legacy-apiary, mmv1-lint, check-cloud-links)"
   echo "  ✓ YAML lint check passed"
   echo "  ✓ MMv1 core unit tests passed"
   echo "  ✓ Tool & CI unit tests passed"

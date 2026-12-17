@@ -25,6 +25,7 @@ func newRootCmd() (*cobra.Command, *rootOptions, error) {
 	cmd.AddCommand(newUnusedTmplCmd(o))
 	cmd.AddCommand(newDisallowLegacyApiaryCmd(o))
 	cmd.AddCommand(newMmv1LintCmd(o))
+	cmd.AddCommand(newCheckCloudLinksCmd(o))
 	return cmd, o, nil
 }
 
