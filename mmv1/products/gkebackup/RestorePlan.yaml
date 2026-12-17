@@ -132,6 +132,45 @@ samples:
           cluster: projects/my-project-name/locations/us-east1/clusters/volume-res-cluster
         test_vars_overrides:
           cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+  - name: gkebackup_restoreplan_substitution_rules
+    primary_resource_id: substitution_rules
+    steps:
+      - name: gkebackup_restoreplan_substitution_rules
+        resource_id_vars:
+          name: sub-rules
+          cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
+        test_vars_overrides:
+          cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+      - name: gkebackup_restoreplan_substitution_rules_update
+        resource_id_vars:
+          name: sub-rules
+          cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
+        test_vars_overrides:
+          cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+      - name: gkebackup_restoreplan_substitution_rules_unset_group
+        resource_id_vars:
+          name: sub-rules
+          cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
+        test_vars_overrides:
+          cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+      - name: gkebackup_restoreplan_substitution_rules_unset_kind
+        resource_id_vars:
+          name: sub-rules
+          cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
+        test_vars_overrides:
+          cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+      - name: gkebackup_restoreplan_substitution_rules_unset_nested
+        resource_id_vars:
+          name: sub-rules
+          cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
+        test_vars_overrides:
+          cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+      - name: gkebackup_restoreplan_substitution_rules_unset
+        resource_id_vars:
+          name: sub-rules
+          cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
+        test_vars_overrides:
+          cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
 parameters:
   - name: location
     type: String
