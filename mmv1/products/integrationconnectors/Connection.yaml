@@ -380,6 +380,135 @@ samples:
         vars:
           proxy_key: 'proxy_destination_config_2'
       - name: integration_connectors_connection_eventing_proxy_clear
+  - name: eventing_auth_config
+    primary_resource_id: pubsubconnection
+    sequential_test_group: Connection
+    exclude_basic_doc: true
+    # status.0.description is a volatile API-managed status message that may change between create/update and import.
+    ignore_read_extra:
+      - status.0.description
+    resource_id_vars:
+      connection_name: test-pubsub
+      secret_id: test-secret
+    steps:
+      - name: integration_connectors_connection_eventing_auth_ssh
+        vars:
+          username: sshuser1
+          cert_type: PEMKEY_BLOB
+          secret_ver: '1'
+      - name: integration_connectors_connection_eventing_auth_ssh
+        vars:
+          username: sshuser2
+          cert_type: PEM
+          secret_ver: '2'
+      - name: integration_connectors_connection_eventing_auth_ssh_partial
+        vars:
+          username: sshuser2
+          cert_type: null
+      - name: integration_connectors_connection_eventing_auth_ssh_partial
+        vars:
+          username: null
+          cert_type: PEM
+      - name: integration_connectors_connection_eventing_auth_jwt_bearer
+        vars:
+          secret_ver: '1'
+          issuer: issuer1
+          subject: subject1@example.org
+          audience: audience1
+      - name: integration_connectors_connection_eventing_auth_jwt_bearer
+        vars:
+          secret_ver: '2'
+          issuer: issuer2
+          subject: subject2@example.org
+          audience: audience2
+      - name: integration_connectors_connection_eventing_auth_jwt_bearer_claims
+        vars:
+          issuer: issuer2
+          subject: null
+      - name: integration_connectors_connection_eventing_auth_jwt_bearer_claims
+        vars:
+          issuer: null
+          subject: subject2@example.org
+      - name: integration_connectors_connection_eventing_auth_jwt_bearer_key
+      - name: integration_connectors_connection_eventing_auth_client_creds
+        vars:
+          client_id: testclientid1
+          secret_ver: '1'
+      - name: integration_connectors_connection_eventing_auth_client_creds
+        vars:
+          client_id: testclientid2
+          secret_ver: '2'
+      - name: integration_connectors_connection_eventing_auth_client_creds_id
+      - name: integration_connectors_connection_eventing_auth_client_creds_secret
+      - name: integration_connectors_connection_eventing_auth_code
+        vars:
+          auth_code: sampleauthcode1
+          pkce_verifier: samplepkceverifier1
+          redirect_uri: https://example.com/callback1
+          client_id: sampleclientid1
+          secret_ver: '1'
+          scopes: '["sample_scope_1", "sample_scope_2"]'
+          enable_pkce: 'true'
+          auth_uri: https://example.com/auth1
+      - name: integration_connectors_connection_eventing_auth_code
+        vars:
+          auth_code: sampleauthcode2
+          pkce_verifier: samplepkceverifier2
+          redirect_uri: https://example.com/callback2
+          client_id: sampleclientid2
+          secret_ver: '2'
+          scopes: '["sample_scope_1", "sample_scope_3"]'
+          enable_pkce: 'false'
+          auth_uri: https://example.com/auth2
+      - name: integration_connectors_connection_eventing_auth_code
+        vars:
+          auth_code: sampleauthcode2
+          pkce_verifier: samplepkceverifier2
+          redirect_uri: https://example.com/callback2
+          client_id: sampleclientid2
+          secret_ver: '2'
+          scopes: '["sample_scope_1", "sample_scope_3"]'
+          enable_pkce: 'true'
+          auth_uri: https://example.com/auth2
+      - name: integration_connectors_connection_eventing_auth_code_partial
+        vars:
+          auth_code: null
+          redirect_uri: null
+          client_id: sampleclientid2
+          auth_uri: null
+      - name: integration_connectors_connection_eventing_auth_code_partial
+        vars:
+          auth_code: null
+          redirect_uri: null
+          client_id: null
+          auth_uri: https://example.com/auth2
+      - name: integration_connectors_connection_eventing_auth_code_partial
+        vars:
+          auth_code: sampleauthcode3
+          redirect_uri: https://example.com/callback3
+          client_id: null
+          auth_uri: null
+      - name: integration_connectors_connection_eventing_auth_code_gm
+        vars:
+          auth_code: samplegmauthcode1
+          redirect_uri: https://example.com/gmcallback1
+          scopes: '["gm_scope_1", "gm_scope_2"]'
+      - name: integration_connectors_connection_eventing_auth_code_gm
+        vars:
+          auth_code: samplegmauthcode2
+          redirect_uri: https://example.com/gmcallback2
+          scopes: '["gm_scope_1", "gm_scope_3"]'
+      - name: integration_connectors_connection_eventing_auth_code_gm
+        vars:
+          auth_code: null
+          redirect_uri: null
+          scopes: '["gm_scope_1", "gm_scope_3"]'
+      - name: integration_connectors_connection_eventing_auth_code_gm
+        vars:
+          auth_code: samplegmauthcode3
+          redirect_uri: https://example.com/gmcallback3
+          scopes: '[]'
+      - name: integration_connectors_connection_eventing_auth_google
 parameters:
   - name: location
     type: String
