@@ -155,6 +155,10 @@ samples:
         config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_git_proxy_config.tf.tmpl
         vars:
           enabled: 'false'
+      - name: developer_connect_connection_git_proxy_config_reenabled
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_git_proxy_config.tf.tmpl
+        vars:
+          enabled: 'true'
       - name: developer_connect_connection_git_proxy_config_unset
         config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_git_proxy_config_unset.tf.tmpl
   - name: developer_connect_connection_github_enterprise_organization
