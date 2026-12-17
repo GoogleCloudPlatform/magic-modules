@@ -2269,6 +2269,13 @@ func TestResourceExtraMetadataFields(t *testing.T) {
 			wantErr: "cannot set `api_field` when `provider_only` is true",
 		},
 		{
+			name: "provider_only with json",
+			fields: []api.ExtraMetadataField{
+				{Field: "client_flag", ProviderOnly: true, Json: true},
+			},
+			wantErr: "cannot set `json` when `provider_only` is true",
+		},
+		{
 			name: "underscore in api_field",
 			fields: []api.ExtraMetadataField{
 				{ApiField: "foo_bar"},
@@ -2279,6 +2286,13 @@ func TestResourceExtraMetadataFields(t *testing.T) {
 			name: "redundant field matching underscore(api_field)",
 			fields: []api.ExtraMetadataField{
 				{ApiField: "fooBar", Field: "foo_bar"},
+			},
+			wantErr: "must be omitted because it can be inferred from `api_field`",
+		},
+		{
+			name: "redundant nested field matching underscore(api_field)",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "nested.fooBar", Field: "nested.foo_bar"},
 			},
 			wantErr: "must be omitted because it can be inferred from `api_field`",
 		},

@@ -764,12 +764,21 @@ func (r *Resource) validateExtraMetadataFields() (es []error) {
 			if f.Field == "" {
 				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] must set `field` when `provider_only` is true", r.Name, i))
 			}
+			if f.Json {
+				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] cannot set `json` when `provider_only` is true", r.Name, i))
+			}
 		}
 		if strings.Contains(f.ApiField, "_") {
 			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] `api_field` %q cannot contain '_' characters", r.Name, i, f.ApiField))
 		}
-		if f.Field != "" && f.ApiField != "" && f.Field == google.Underscore(f.ApiField) {
-			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] `field` %q must be omitted because it can be inferred from `api_field`", r.Name, i, f.Field))
+		if f.Field != "" && f.ApiField != "" {
+			parts := strings.Split(f.ApiField, ".")
+			for j, part := range parts {
+				parts[j] = google.Underscore(part)
+			}
+			if f.Field == strings.Join(parts, ".") {
+				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] `field` %q must be omitted because it can be inferred from `api_field`", r.Name, i, f.Field))
+			}
 		}
 		if f.MinVersion != "" && !slices.Contains(product.ORDER, f.MinVersion) {
 			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] has invalid `min_version` %q; must be one of %v", r.Name, i, f.MinVersion, product.ORDER))
