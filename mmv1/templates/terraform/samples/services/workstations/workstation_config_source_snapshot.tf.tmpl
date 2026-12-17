@@ -60,6 +60,8 @@ resource "google_workstations_workstation_config" "{{$.PrimaryResourceId}}" {
     gce_pd {
       source_snapshot = google_compute_snapshot.my_source_snapshot2.id
       reclaim_policy  = "RETAIN"
+      archive_timeout = "{{index $.Vars "archive_timeout"}}"
+      max_size_gb     = {{index $.Vars "max_size_gb"}}
     }
   }
 }
