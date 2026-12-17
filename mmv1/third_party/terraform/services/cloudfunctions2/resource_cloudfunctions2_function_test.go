@@ -198,7 +198,7 @@ func TestAccCloudFunctions2Function_fullUpdate(t *testing.T) {
 		"function_name":         "tf-test-gcf-function" + randomSuffix,
 		"primary_resource_id":   "terraform-test",
 		"service_account":       "tf-test-gcf-sa" + randomSuffix,
-		"zip_path":              "./test-fixtures/function-source-eventarc-gcs.zip",
+		"zip_path":              "test-fixtures/function-source-eventarc-gcs.zip",
 		"random_suffix":         randomSuffix,
 	}
 

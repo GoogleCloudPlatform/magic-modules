@@ -267,6 +267,41 @@ func vcrFileName(name string) string {
 var createDurationRegex = regexp.MustCompile(`create_duration\s*=\s*"\d+[smh]"`)
 var destroyDurationRegex = regexp.MustCompile(`destroy_duration\s*=\s*"\d+[smh]"`)
 
+// parentTestFixturesRegex matches quoted parent-relative paths pointing into a
+// test-fixtures directory (e.g. "../../test-fixtures/cert.pem").
+// terraform-plugin-testing only symlinks immediate child directories of the
+// test package into its temporary working directory, so parent-relative paths
+// fail when evaluated by Terraform HCL functions like file() and filebase64().
+var parentTestFixturesRegex = regexp.MustCompile(`"((?:\./)?(?:\.\./)+(?:[^"\n]*/)?test-fixtures/[^"\n]+)"`)
+
+// ResolveTestFixturePaths rewrites quoted parent-relative test-fixtures paths
+// in a Terraform config to absolute paths resolved against the current working
+// directory (the Go test package directory), so Terraform CLI can read them
+// from terraform-plugin-testing's isolated temporary working directory.
+func ResolveTestFixturePaths(config string) string {
+	if !strings.Contains(config, "test-fixtures/") {
+		return config
+	}
+	return parentTestFixturesRegex.ReplaceAllStringFunc(config, func(match string) string {
+		relPath := match[1 : len(match)-1]
+		absPath, err := filepath.Abs(relPath)
+		if err != nil {
+			return match
+		}
+		if _, err := os.Stat(absPath); err != nil {
+			resolved, evalErr := filepath.EvalSymlinks(relPath)
+			if evalErr != nil {
+				return match
+			}
+			absPath, err = filepath.Abs(resolved)
+			if err != nil {
+				return match
+			}
+		}
+		return strconv.Quote(filepath.ToSlash(absPath))
+	})
+}
+
 // VcrTest is a wrapper for resource.Test to swap out providers for VCR providers and handle VCR specific things
 // Can be called when VCR is not enabled, and it will behave as normal
 func VcrTest(t *testing.T, c resource.TestCase) {
@@ -296,6 +331,9 @@ func VcrTest(t *testing.T, c resource.TestCase) {
 	// terraform_labels.
 	var steps []resource.TestStep
 	for _, s := range c.Steps {
+		if s.Config != "" {
+			s.Config = ResolveTestFixturePaths(s.Config)
+		}
 		if s.ImportStateVerify && !slices.Contains(s.ImportStateVerifyIgnore, "terraform_labels") {
 			s.ImportStateVerifyIgnore = append(s.ImportStateVerifyIgnore, "terraform_labels")
 		}
