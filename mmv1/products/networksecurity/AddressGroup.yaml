@@ -15,11 +15,10 @@
 name: AddressGroup
 description: |
   AddressGroup is a resource that specifies how a collection of IP/DNS used in Firewall Policy.
-# TODO: change the url to GA once it is available.
 references:
   guides:
     Use AddressGroups: https://cloud.google.com/vpc/docs/use-address-groups-firewall-policies
-  api: https://cloud.google.com/traffic-director/docs/reference/network-security/rest/v1beta1/organizations.locations.addressGroups
+  api: https://docs.cloud.google.com/firewall/docs/reference/network-security/rest/v1/organizations.locations.addressGroups
 docs:
 base_url: '{{parent}}/locations/{{location}}/addressGroups'
 self_link: '{{parent}}/locations/{{location}}/addressGroups/{{name}}'
