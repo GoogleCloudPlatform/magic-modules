@@ -2276,6 +2276,68 @@ resource "google_cloud_run_v2_service" "default" {
 `, context)
 }
 
+// TestAccCloudRunV2Service_noPermadiffWithEquivalentCpuLimit verifies that the same
+// cpu limit in a different format ("1000m" vs "1") does not produce a perpetual diff.
+// Regression test for:
+// https://github.com/hashicorp/terraform-provider-google/issues/28253
+func TestAccCloudRunV2Service_noPermadiffWithEquivalentCpuLimit(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+		"cpu":           "1000m",
+	}
+	contextCores := map[string]interface{}{
+		"random_suffix": context["random_suffix"],
+		"cpu":           "1",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudRunV2ServiceDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCloudRunV2Service_cpuLimit(context),
+			},
+			{
+				ResourceName:            "google_cloud_run_v2_service.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"name", "location", "annotations", "labels", "terraform_labels", "deletion_protection"},
+			},
+			// The same cpu limit written as "1" must produce no diff.
+			{
+				Config:   testAccCloudRunV2Service_cpuLimit(contextCores),
+				PlanOnly: true,
+			},
+		},
+	})
+}
+
+func testAccCloudRunV2Service_cpuLimit(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_cloud_run_v2_service" "default" {
+  name                = "tf-test-cloudrun-service%{random_suffix}"
+  location            = "us-central1"
+  deletion_protection = false
+  ingress             = "INGRESS_TRAFFIC_ALL"
+
+  template {
+    containers {
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
+      resources {
+        limits = {
+          cpu    = "%{cpu}"
+          memory = "1Gi"
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
 func TestAccCloudRunV2Service_cloudrunv2ServiceWorkloadIdentityConfigUpdate(t *testing.T) {
 	t.Parallel()
 
