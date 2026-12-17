@@ -37,6 +37,43 @@ import_format:
 autogen_status: RGVwZW5kZW5jeUF1dG9nZW5WMkFnZW50
 custom_code:
   update_encoder: templates/terraform/update_encoder/apihub_dependency.go.tmpl
+samples:
+  - name: apihub_dependency_basic
+    primary_resource_id: default
+    resource_id_vars:
+      dependency_id: example-dependency-basic
+    vars:
+      project: null
+      consumer_external_api: projects/my-project/locations/us-central1/externalApis/my-external-api
+      supplier_operation: projects/my-project/locations/us-central1/apis/my-api/versions/my-version/operations/my-operation
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+      consumer_external_api: BootstrapApihubExternalApi(t, "tf-boot-dep-ext-api")
+      supplier_operation: BootstrapApihubApiOperation(t, "tf-boot-dep-api", "tf-boot-dep-ver", "tf-boot-dep-op")
+    steps:
+      - name: apihub_dependency_basic
+  - name: apihub_dependency_full
+    primary_resource_id: default
+    resource_id_vars:
+      dependency_id: example-dependency-full
+      enum_attribute_id: dep-enum-attr
+      string_attribute_id: dep-string-attr
+      json_attribute_id: dep-json-attr
+      uri_attribute_id: dep-uri-attr
+    vars:
+      project: null
+      consumer_operation: projects/my-project/locations/us-central1/apis/my-api/versions/my-version/operations/my-operation
+      supplier_external_api: projects/my-project/locations/us-central1/externalApis/my-external-api
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+      consumer_operation: BootstrapApihubApiOperation(t, "tf-boot-dep-api", "tf-boot-dep-ver", "tf-boot-dep-op")
+      supplier_external_api: BootstrapApihubExternalApi(t, "tf-boot-dep-ext-api")
+    steps:
+      - name: apihub_dependency_full
+      - name: apihub_dependency_full_update
+      - name: apihub_dependency_full_unset_rest
+      - name: apihub_dependency_full_unset_first
+      - name: apihub_dependency_full_unset_all
 parameters:
   - name: location
     type: String
