@@ -47,6 +47,7 @@ samples:
           data-store: datastore-page-full
   - name: dialogflowcx_page_entry_fulfillment_full
     primary_resource_id: basic_page
+    exclude_basic_doc: true
     resource_id_vars:
       agent_name: dialogflowcx-agent-ef
     steps:
@@ -257,6 +258,8 @@ properties:
         type: String
         description: |
           The webhook to call. Format: projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/webhooks/<Webhook ID>.
+        conflicts:
+          - entry_fulfillment.0.code_block_function
       - name: returnPartialResponses
         type: Boolean
         description: |
@@ -269,6 +272,9 @@ properties:
         type: String
         description: |
           The name of the code block function to execute, if this is a code block fulfillment. The code block itself is implied by the fulfillment's parent, e.g. a playbook.
+          Mutually exclusive with `webhook`.
+        conflicts:
+          - entry_fulfillment.0.webhook
       - name: setParameterActions
         type: Array
         description: |
@@ -321,6 +327,7 @@ properties:
                 description: |
                   Timeout before detecting no speech.
                   A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.500s".
+                diff_suppress_func: 'tpgresource.DurationDiffSuppress'
               - name: useTimeoutBasedEndpointing
                 type: Boolean
                 description: |
@@ -356,11 +363,13 @@ properties:
                 description: |
                   Interdigit timeout setting for matching dtmf input to regex.
                   A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.500s".
+                diff_suppress_func: 'tpgresource.DurationDiffSuppress'
               - name: endpointingTimeoutDuration
                 type: String
                 description: |
                   Endpoint timeout setting for matching dtmf input to regex.
                   A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.500s".
+                diff_suppress_func: 'tpgresource.DurationDiffSuppress'
       - name: enableGenerativeFallback
         type: Boolean
         description: |
