@@ -59,7 +59,6 @@ Use a single `.tf.tmpl` with `vars:` for `SET -> MODIFY -> UNSET`. Setting a `va
 samples:
   - name: example_widget_update
     primary_resource_id: default
-    config_path: templates/terraform/samples/services/example/example_widget_update.tf.tmpl
     resource_id_vars:
       widget_id: my-widget
     steps:
