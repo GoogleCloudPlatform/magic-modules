@@ -37,6 +37,13 @@ Marks the field (and any subfields) as beta-only. Ensure a beta version block
 is present in provider.yaml. Do not use if an ancestor field (or the overall
 resource) is already marked as beta-only.
 
+### `exact_version`
+Pins a field definition to a single provider version (for example,
+`exact_version: ga` when the GA API differs in `api_name` or schema from beta
+and newer providers). Do **not** use `exact_version: beta`—it silently omits the
+field from `nightly`, `private`, and `internal` providers; pair
+`exact_version: ga` with `min_version: beta` instead.
+
 ### `immutable`
 If true, the field is considered immutable - that is, only settable on create. If
 unset or false, the field is considered to support update-in-place.
