@@ -84,6 +84,36 @@ samples:
       - name: healthcare_fhir_store_deidentified_stream_config_update5
       - name: healthcare_fhir_store_deidentified_stream_config_update6
       - name: healthcare_fhir_store_deidentified_stream_config_update7
+  - name: healthcare_fhir_store_deidentified_stream_config_text
+    primary_resource_id: default
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-healthcare.iam.gserviceaccount.com
+        role: roles/healthcare.fhirResourceEditor
+      - member: serviceAccount:service-{project_number}@gcp-sa-healthcare.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyDecrypter
+    resource_id_vars:
+      dataset_name: example-dataset
+      fhir_store_name: example-fhir-store
+      dest_fhir_store_name: example-dest-fhir-store
+    steps:
+      - name: healthcare_fhir_store_deidentified_stream_config_text
+        vars:
+          key_ring_name: my-keyring
+          crypto_key_name: my-key
+        test_vars_overrides:
+          key_ring_name: kms.SharedKeyRing
+          crypto_key_name: tpgresource.GetResourceNameFromSelfLink(kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-healthcare-fhir-key1").CryptoKey.Name)
+      - name: healthcare_fhir_store_deidentified_stream_config_text_update1
+        vars:
+          key_ring_name: my-keyring
+          crypto_key_name_updated: my-key-2
+        test_vars_overrides:
+          key_ring_name: kms.SharedKeyRing
+          crypto_key_name_updated: tpgresource.GetResourceNameFromSelfLink(kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-healthcare-fhir-key2").CryptoKey.Name)
+      - name: healthcare_fhir_store_deidentified_stream_config_text_update2
+      - name: healthcare_fhir_store_deidentified_stream_config_text_update3
+      - name: healthcare_fhir_store_deidentified_stream_config_text_update4
+      - name: healthcare_fhir_store_deidentified_stream_config_text_update5
   - name: healthcare_fhir_store_notification_config
     primary_resource_id: default
     exclude_basic_doc: true
@@ -504,6 +534,128 @@ properties:
                               - TRANSFORM
                               - INSPECT_AND_TRANSFORM
                               - DO_NOT_TRANSFORM
+                - name: text
+                  type: NestedObject
+                  description: |
+                    Configures de-identification of text wherever it is found in the source store.
+                  allow_empty_object: true
+                  send_empty_value: true
+                  properties:
+                    - name: transformations
+                      type: Array
+                      description: |
+                        The transformations to apply to the detected data.
+                      item_type:
+                        type: NestedObject
+                        properties:
+                          - name: infoTypes
+                            type: Array
+                            description: |
+                              InfoTypes to apply this transformation to. If this is not specified, the
+                              transformation applies to any info_type.
+                            item_type:
+                              type: String
+                          - name: redactConfig
+                            type: NestedObject
+                            description: |
+                              Config for text redaction. Default behaviour is erase. For example,
+                              "My name is Jane." becomes "My name is .".
+                              Only one of `redact_config`, `character_mask_config`, `date_shift_config`,
+                              `crypto_hash_config`, or `replace_with_info_type_config` may be specified.
+                            allow_empty_object: true
+                            send_empty_value: true
+                            properties: []
+                          - name: characterMaskConfig
+                            type: NestedObject
+                            description: |
+                              Config for character mask. Mask a string by replacing its characters with a
+                              fixed character.
+                              Only one of `redact_config`, `character_mask_config`, `date_shift_config`,
+                              `crypto_hash_config`, or `replace_with_info_type_config` may be specified.
+                            allow_empty_object: true
+                            send_empty_value: true
+                            properties:
+                              - name: maskingCharacter
+                                type: String
+                                description: |
+                                  Character to mask the sensitive values. If not supplied, defaults to "*".
+                          - name: dateShiftConfig
+                            type: NestedObject
+                            description: |
+                              Config for date shift. Shift a date forward or backward in time by a random
+                              amount which is consistent for a given patient and crypto key combination.
+                              Only one of `redact_config`, `character_mask_config`, `date_shift_config`,
+                              `crypto_hash_config`, or `replace_with_info_type_config` may be specified.
+                            allow_empty_object: true
+                            send_empty_value: true
+                            properties:
+                              - name: kmsWrapped
+                                type: NestedObject
+                                description: |
+                                  KMS wrapped key. Include to use an existing data crypto key wrapped by KMS.
+                                  The wrapped key must be a 128-, 192-, or 256-bit key. The key must grant the
+                                  Cloud IAM permission `cloudkms.cryptoKeyVersions.useToDecrypt` to the
+                                  project's Cloud Healthcare Service Agent service account. If not set, a
+                                  default key is generated for each de-identify operation.
+                                properties:
+                                  - name: wrappedKey
+                                    type: String
+                                    description: |
+                                      The wrapped data crypto key.
+
+                                      A base64-encoded string.
+                                    required: true
+                                  - name: cryptoKey
+                                    type: String
+                                    description: |
+                                      The resource name of the KMS CryptoKey to use for unwrapping. For example,
+                                      `projects/{project_id}/locations/{location_id}/keyRings/{keyring}/cryptoKeys/{key}`.
+                                    required: true
+                          - name: cryptoHashConfig
+                            type: NestedObject
+                            description: |
+                              Config for crypto hash. Pseudonymization method that generates surrogates via
+                              cryptographic hashing using SHA-256. Outputs a base64-encoded representation of
+                              the hashed output.
+                              Only one of `redact_config`, `character_mask_config`, `date_shift_config`,
+                              `crypto_hash_config`, or `replace_with_info_type_config` may be specified.
+                            allow_empty_object: true
+                            send_empty_value: true
+                            properties:
+                              - name: kmsWrapped
+                                type: NestedObject
+                                description: |
+                                  KMS wrapped key. Include to use an existing data crypto key wrapped by KMS.
+                                  The wrapped key must be a 128-, 192-, or 256-bit key. The key must grant the
+                                  Cloud IAM permission `cloudkms.cryptoKeyVersions.useToDecrypt` to the
+                                  project's Cloud Healthcare Service Agent service account. If not set, a
+                                  default key is generated for each de-identify operation.
+                                properties:
+                                  - name: wrappedKey
+                                    type: String
+                                    description: |
+                                      The wrapped data crypto key.
+
+                                      A base64-encoded string.
+                                    required: true
+                                  - name: cryptoKey
+                                    type: String
+                                    description: |
+                                      The resource name of the KMS CryptoKey to use for unwrapping. For example,
+                                      `projects/{project_id}/locations/{location_id}/keyRings/{keyring}/cryptoKeys/{key}`.
+                                    required: true
+                          - name: replaceWithInfoTypeConfig
+                            type: NestedObject
+                            description: |
+                              Config for replace with InfoType. When using the `INSPECT_AND_TRANSFORM`
+                              action, each match is replaced with the name of the info_type. For example,
+                              "My name is Jane" becomes "My name is [PERSON_NAME].". The `TRANSFORM` action
+                              is equivalent to redacting.
+                              Only one of `redact_config`, `character_mask_config`, `date_shift_config`,
+                              `crypto_hash_config`, or `replace_with_info_type_config` may be specified.
+                            allow_empty_object: true
+                            send_empty_value: true
+                            properties: []
   - name: defaultSearchHandlingStrict
     type: Boolean
     description: |
