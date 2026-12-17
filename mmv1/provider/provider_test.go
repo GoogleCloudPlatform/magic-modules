@@ -50,7 +50,7 @@ func TestTerraformVerboseLogging(t *testing.T) {
 		},
 	}
 
-	fsys := templateRootFS(t)
+	fsys := fstest.MapFS{}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			google.VerboseLogging = tc.verbose
@@ -548,20 +548,19 @@ func templateRootFS(t *testing.T) fs.FS {
 	if _, file, _, ok := runtime.Caller(0); ok {
 		relRoot := filepath.Dir(filepath.Dir(file))
 		candidates = append(candidates, relRoot)
-		if srcdir, ws := os.Getenv("TEST_SRCDIR"), os.Getenv("TEST_WORKSPACE"); srcdir != "" && ws != "" {
-			candidates = append(candidates, filepath.Join(srcdir, ws, relRoot))
+		if !filepath.IsAbs(relRoot) {
+			if srcdir, ws := os.Getenv("TEST_SRCDIR"), os.Getenv("TEST_WORKSPACE"); srcdir != "" && ws != "" {
+				candidates = append(candidates, filepath.Join(srcdir, ws, relRoot))
+			}
 		}
 	}
-	candidates = append(candidates, "..", ".", "mmv1")
-	if srcdir, ws := os.Getenv("TEST_SRCDIR"), os.Getenv("TEST_WORKSPACE"); srcdir != "" && ws != "" {
-		candidates = append(candidates, filepath.Join(srcdir, ws, "mmv1"))
-	}
+	candidates = append(candidates, "..")
 	for _, dir := range candidates {
 		if _, err := os.Stat(filepath.Join(dir, probe)); err == nil {
 			return os.DirFS(dir)
 		}
 	}
-	t.Fatalf("could not locate %s from working directory or TEST_SRCDIR", probe)
+	t.Fatalf("could not locate %s (tried %v)", probe, candidates)
 	return nil
 }
 
