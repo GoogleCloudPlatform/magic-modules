@@ -1,0 +1,438 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Deployment
+description: |-
+  Details of the deployment where APIs are hosted. A deployment could represent
+  an Apigee proxy, API gateway, other Google Cloud services, or non-Google
+  Cloud services as well. A deployment entity is a root-level entity in API Hub
+  and exists independent of any API.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/apigee/docs/apihub/what-is-api-hub
+  api: https://cloud.google.com/apigee/docs/reference/apis/apihub/rest/v1/projects.locations.deployments
+docs:
+  note: |-
+    An API Hub instance (`google_apihub_api_hub_instance`) must already exist
+    in the project and location.
+base_url: projects/{{project}}/locations/{{location}}/deployments
+self_link: projects/{{project}}/locations/{{location}}/deployments/{{deployment_id}}
+create_url: projects/{{project}}/locations/{{location}}/deployments?deploymentId={{deployment_id}}
+id_format: projects/{{project}}/locations/{{location}}/deployments/{{deployment_id}}
+update_mask: true
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/deployments/{{deployment_id}}
+autogen_status: RGVwbG95bWVudEF1dG9nZW5WMkFnZW50
+parameters:
+  - name: location
+    type: String
+    required: true
+    description: The location of the API Hub instance, for example `us-central1`.
+    immutable: true
+    url_param_only: true
+  - name: deployment_id
+    type: String
+    required: true
+    description: |-
+      The ID to use for the deployment resource, which becomes the final
+      component of the deployment's resource name. It must be unique within the
+      API Hub instance, 4-500 characters long, and can contain letters, numbers,
+      hyphens (`-`), and underscores (`_`).
+    immutable: true
+    url_param_only: true
+properties:
+  - name: name
+    type: String
+    description: |-
+      The resource name of the deployment, in the format
+      `projects/{project}/locations/{location}/deployments/{deployment}`.
+    output: true
+  - name: displayName
+    type: String
+    required: true
+    description: The display name of the deployment.
+  - name: description
+    type: String
+    description: The description of the deployment.
+  - name: documentation
+    type: NestedObject
+    description: The documentation of the deployment.
+    properties:
+      - name: externalUri
+        type: String
+        required: true
+        description: The URI of the externally hosted documentation.
+  - name: deploymentType
+    type: NestedObject
+    required: true
+    description: |-
+      The type of deployment. This maps to the system-defined attribute
+      `projects/{project}/locations/{location}/attributes/system-deployment-type`.
+      All values must be from the list of allowed values defined for that
+      attribute.
+    properties:
+      - name: attribute
+        type: String
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+        output: true
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The enum attribute values for the deployment type.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The attribute values when the attribute data type is enum.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value.
+                - name: displayName
+                  type: String
+                  description: The display name of the allowed value.
+                  output: true
+                - name: description
+                  type: String
+                  description: The detailed description of the allowed value.
+                  output: true
+                - name: immutable
+                  type: Boolean
+                  description: Whether the allowed value is immutable.
+                  output: true
+  - name: resourceUri
+    type: String
+    required: true
+    description: |-
+      The resource URI identifies the deployment within its gateway. For Apigee
+      gateways, the recommended format is
+      `organizations/{org}/environments/{env}/apis/{api}`.
+  - name: endpoints
+    type: Array
+    required: true
+    description: |-
+      The endpoints at which this deployment resource is listening for API
+      requests. This can be a list of complete URIs, hostnames, or IP
+      addresses.
+    item_type:
+      type: String
+  - name: apiVersions
+    type: Array
+    description: |-
+      The API versions linked to this deployment. A particular deployment can
+      be linked to multiple different API versions (of the same or different
+      APIs).
+    output: true
+    item_type:
+      type: String
+  - name: createTime
+    type: String
+    description: The time at which the deployment was created.
+    output: true
+  - name: updateTime
+    type: String
+    description: The time at which the deployment was last updated.
+    output: true
+  - name: slo
+    type: NestedObject
+    description: |-
+      The SLO for this deployment. This maps to the system-defined attribute
+      `projects/{project}/locations/{location}/attributes/system-slo`.
+      All values must be from the list of allowed values defined for that
+      attribute.
+    properties:
+      - name: attribute
+        type: String
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+        output: true
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The enum attribute values for the SLO.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The attribute values when the attribute data type is enum.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value.
+                - name: displayName
+                  type: String
+                  description: The display name of the allowed value.
+                  output: true
+                - name: description
+                  type: String
+                  description: The detailed description of the allowed value.
+                  output: true
+                - name: immutable
+                  type: Boolean
+                  description: Whether the allowed value is immutable.
+                  output: true
+  - name: environment
+    type: NestedObject
+    description: |-
+      The environment mapping to this deployment. This maps to the
+      system-defined attribute
+      `projects/{project}/locations/{location}/attributes/system-environment`.
+      All values must be from the list of allowed values defined for that
+      attribute.
+    properties:
+      - name: attribute
+        type: String
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+        output: true
+      - name: enumValues
+        type: NestedObject
+        required: true
+        description: The enum attribute values for the environment.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The attribute values when the attribute data type is enum.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: id
+                  type: String
+                  required: true
+                  description: The ID of the allowed value.
+                - name: displayName
+                  type: String
+                  description: The display name of the allowed value.
+                  output: true
+                - name: description
+                  type: String
+                  description: The detailed description of the allowed value.
+                  output: true
+                - name: immutable
+                  type: Boolean
+                  description: Whether the allowed value is immutable.
+                  output: true
+  - name: attributes
+    type: Map
+    description: |-
+      The list of user-defined attributes associated with the deployment
+      resource. The key (`attribute`) is the attribute resource name in the
+      format `projects/{project}/locations/{location}/attributes/{attribute}`.
+      Exactly one of `enum_values`, `string_values`, `json_values`, or
+      `uri_values` must be set according to the attribute's data type.
+    key_name: attribute
+    value_type:
+      type: NestedObject
+      properties:
+        - name: enumValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the deployment when the
+            attribute data type is enum.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The attribute values when the attribute data type is enum.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: id
+                    type: String
+                    required: true
+                    description: The ID of the allowed value.
+                  - name: displayName
+                    type: String
+                    description: The display name of the allowed value.
+                    output: true
+                  - name: description
+                    type: String
+                    description: The detailed description of the allowed value.
+                    output: true
+                  - name: immutable
+                    type: Boolean
+                    description: Whether the allowed value is immutable.
+                    output: true
+        - name: stringValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the deployment when the
+            attribute data type is string.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The attribute values when the attribute data type is string.
+              item_type:
+                type: String
+        - name: jsonValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the deployment when the
+            attribute data type is JSON.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The attribute values when the attribute data type is JSON.
+              item_type:
+                type: String
+        - name: uriValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the deployment when the
+            attribute data type is URI.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The attribute values when the attribute data type is URI.
+              item_type:
+                type: String
+  - name: sourceMetadata
+    type: Array
+    description: |-
+      The list of sources and metadata from the sources of the deployment.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: pluginInstanceActionSource
+          type: NestedObject
+          description: The source of the resource is a plugin instance action.
+          output: true
+          properties:
+            - name: pluginInstance
+              type: String
+              description: |-
+                The resource name of the source plugin instance, in the format
+                `projects/{project}/locations/{location}/plugins/{plugin}/instances/{instance}`.
+              output: true
+            - name: actionId
+              type: String
+              description: The ID of the plugin instance action.
+              output: true
+        - name: sourceType
+          type: String
+          description: |-
+            The type of the source. Possible values include `PLUGIN`.
+          output: true
+        - name: originalResourceId
+          type: String
+          description: The unique identifier of the resource at the source.
+          output: true
+        - name: originalResourceCreateTime
+          type: String
+          description: The time at which the resource was created at the source.
+          output: true
+        - name: originalResourceUpdateTime
+          type: String
+          description: The time at which the resource was last updated at the source.
+          output: true
+  - name: managementUrl
+    type: NestedObject
+    description: |-
+      The URI where users can navigate to for the management of the deployment.
+      This maps to the system-defined attribute
+      `projects/{project}/locations/{location}/attributes/system-management-url`.
+      The value must be a valid URL.
+    properties:
+      - name: attribute
+        type: String
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+        output: true
+      - name: uriValues
+        type: NestedObject
+        required: true
+        description: The URI attribute values for the management URL.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The attribute values when the attribute data type is URI.
+            item_type:
+              type: String
+  - name: sourceUri
+    type: NestedObject
+    description: |-
+      The URI where additional source-specific information for this deployment
+      can be found. This maps to the system-defined attribute
+      `projects/{project}/locations/{location}/attributes/system-source-uri`.
+      The value must be a valid URI, and for a Cloud Storage URI it must point
+      to a Cloud Storage object rather than a directory.
+    properties:
+      - name: attribute
+        type: String
+        description: |-
+          The name of the attribute, in the format
+          `projects/{project}/locations/{location}/attributes/{attribute}`.
+        output: true
+      - name: uriValues
+        type: NestedObject
+        required: true
+        description: The URI attribute values for the source URI.
+        properties:
+          - name: values
+            type: Array
+            required: true
+            description: The attribute values when the attribute data type is URI.
+            item_type:
+              type: String
+  - name: sourceProject
+    type: String
+    description: |-
+      The project to which the deployment belongs. For Google Cloud gateways,
+      this refers to the project identifier. For others like Edge or OPDK, this
+      refers to the organization identifier.
+  - name: sourceEnvironment
+    type: String
+    description: |-
+      The environment at source for the deployment, for example `prod`, `dev`,
+      or `staging`.
+  - name: specs
+    type: Array
+    description: |-
+      The specs linked directly to this deployment. A deployment can serve
+      multiple specs (for example, across different revisions of the same
+      underlying gateway configuration).
+    output: true
+    item_type:
+      type: String
+  - name: apiOperations
+    type: Array
+    description: The API operations linked directly to this deployment.
+    output: true
+    item_type:
+      type: String
+  - name: sourceRevision
+    type: String
+    description: |-
+      A revision identifier for the underlying gateway configuration that this
+      deployment serves. For Apigee gateway variants, this is typically the
+      proxy revision number populated automatically when the deployment is
+      discovered.
