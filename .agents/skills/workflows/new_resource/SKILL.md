@@ -42,6 +42,7 @@ There are two ways to generate the initial YAML definition for the resource:
 *   Follow `docs/content/test/exhaustive-testing.md` and `docs/content/reference/sample.md`.
 *   For MMv1 resources, do not add a handwritten `*_test.go` when multi-step `samples` cover it (`vars:` with `null` for scalar unsets; separate `.tf.tmpl` steps for nested blocks; separate minimal sample for `ForceNew` omission). Reserve handwritten `*_test.go` strictly for tests requiring custom Go `Check` functions or dynamic logic that `samples` cannot express.
 *   When extending or authoring a handwritten update test, consider collapsing step functions into a single `context`/`Nprintf` template helper, using `nil` in `context` and `plancheck.ResourceActionUpdate` between `Config` steps (unless testing other actions explicitly). This modernizes the test and avoids new full HCL functions per step.
+*   When tests need PEM certificates, public keys, or private keys, reuse committed fixtures under `mmv1/third_party/terraform/services/<product>/test-fixtures/` via `file("test-fixtures/...")` or `filebase64("test-fixtures/...")` (adding a fixture file there if the service has none) rather than inventing fake placeholders or split `"-----BEGIN " + "PRIVATE KEY-----"` strings.
 
 ---
 

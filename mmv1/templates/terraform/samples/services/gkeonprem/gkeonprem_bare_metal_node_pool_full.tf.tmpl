@@ -86,5 +86,16 @@ resource "google_gkeonprem_bare_metal_node_pool" "{{$.PrimaryResourceId}}" {
       value = "test-value"
       effect = "NO_EXECUTE"
     }
+    kubelet_config {
+      registry_pull_qps = {{index $.Vars "registry_pull_qps"}}
+      registry_burst = {{index $.Vars "registry_burst"}}
+      serialize_image_pulls_disabled = {{index $.Vars "serialize_image_pulls_disabled"}}
+    }
+  }
+  upgrade_policy {
+    parallel_upgrade_config {
+      concurrent_nodes = {{index $.Vars "concurrent_nodes"}}
+      minimum_available_nodes = {{index $.Vars "minimum_available_nodes"}}
+    }
   }
 }

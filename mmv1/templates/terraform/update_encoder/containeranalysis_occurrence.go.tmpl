@@ -11,7 +11,7 @@
 	limitations under the License.
 */ -}}
 // Note is required, even for PATCH
-noteNameProp, err := expandContainerAnalysisOccurrenceNoteName(d.Get("note_name"), d, meta.(*transport_tpg.Config))
+noteNameProp, err := expand{{$.ResourceName}}NoteName(d.Get("note_name"), d, meta.(*transport_tpg.Config))
 if err != nil {
 	return nil, err
 } else if v, ok := d.GetOkExists("note_name"); !tpgresource.IsEmptyValue(reflect.ValueOf(noteNameProp)) && (ok || !reflect.DeepEqual(v, noteNameProp)) {

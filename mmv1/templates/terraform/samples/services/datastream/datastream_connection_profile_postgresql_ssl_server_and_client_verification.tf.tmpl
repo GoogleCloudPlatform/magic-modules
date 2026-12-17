@@ -1,0 +1,22 @@
+resource "google_datastream_connection_profile" "{{$.PrimaryResourceId}}" {
+  display_name              = "PostgreSQL SSL server and client verification"
+  location                  = "us-central1"
+  connection_profile_id     = "{{index $.ResourceIdVars "connection_profile_id"}}"
+  create_without_validation = true
+
+  postgresql_profile {
+    hostname = "1.1.1.1"
+    port     = 5432
+    username = "user"
+    password = "password"
+    database = "db"
+    ssl_config {
+      server_and_client_verification {
+        client_certificate          = file("text-fixtures/cert.pem")
+        client_key                  = file("text-fixtures/private-key.pem")
+        ca_certificate              = file("text-fixtures/ca-cert.pem")
+        server_certificate_hostname = "{{index $.Vars "server_certificate_hostname"}}"
+      }
+    }
+  }
+}

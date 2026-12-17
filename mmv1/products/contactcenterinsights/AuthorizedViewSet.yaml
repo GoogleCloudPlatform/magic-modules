@@ -17,8 +17,8 @@ description: |
   An AuthorizedViewSet contains a set of AuthorizedView resources.
 references:
   guides:
-    Official Documentation: https://cloud.google.com/contact-center/insights/docs
-  api: https://cloud.google.com/contact-center/insights/docs/reference/rest/v1/projects.locations.authorizedViewSets
+    Official Documentation: https://docs.cloud.google.com/contact-center/insights/docs
+  api: https://docs.cloud.google.com/contact-center/insights/docs/reference/rest/v1/projects.locations.authorizedViewSets
 base_url: projects/{{project}}/locations/{{location}}/authorizedViewSets
 generate_list_resource: true
 self_link: projects/{{project}}/locations/{{location}}/authorizedViewSets/{{authorized_view_set_id}}

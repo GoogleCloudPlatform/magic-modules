@@ -15,11 +15,50 @@ import (
 func TestAccComputeFutureReservation_update(t *testing.T) {
 	t.Parallel()
 
-	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
-		"project":       envvar.GetTestProjectFromEnv(),
-		"end_time":      time.Date(time.Now().Year(), 12, 31, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 10).Format(time.RFC3339),
-		"start_time":    time.Date(time.Now().Year(), 12, 31, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1).Format(time.RFC3339),
+	randomSuffix := acctest.RandString(t, 10)
+	project := envvar.GetTestProjectFromEnv()
+	endTime := time.Date(time.Now().Year(), 12, 31, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 10).Format(time.RFC3339)
+	startTime := time.Date(time.Now().Year(), 12, 31, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1).Format(time.RFC3339)
+
+	contextCreate := map[string]interface{}{
+		"random_suffix":                         randomSuffix,
+		"project":                               project,
+		"end_time":                              endTime,
+		"start_time":                            startTime,
+		"name_prefix":                           "fr-" + randomSuffix,
+		"planning_status":                       "DRAFT",
+		"auto_delete_auto_created_reservations": true,
+		"description":                           "test future reservation",
+	}
+	contextDisable := map[string]interface{}{
+		"random_suffix":                         randomSuffix,
+		"project":                               project,
+		"end_time":                              endTime,
+		"start_time":                            startTime,
+		"name_prefix":                           "fru-" + randomSuffix,
+		"planning_status":                       "DRAFT",
+		"auto_delete_auto_created_reservations": false,
+		"description":                           "test updated future reservation",
+	}
+	contextEnable := map[string]interface{}{
+		"random_suffix":                         randomSuffix,
+		"project":                               project,
+		"end_time":                              endTime,
+		"start_time":                            startTime,
+		"name_prefix":                           "fru-" + randomSuffix,
+		"planning_status":                       "DRAFT",
+		"auto_delete_auto_created_reservations": true,
+		"description":                           "test updated future reservation",
+	}
+	contextSubmitUnset := map[string]interface{}{
+		"random_suffix":                         randomSuffix,
+		"project":                               project,
+		"end_time":                              endTime,
+		"start_time":                            startTime,
+		"name_prefix":                           "fru-" + randomSuffix,
+		"planning_status":                       "SUBMITTED",
+		"auto_delete_auto_created_reservations": nil,
+		"description":                           "test updated future reservation",
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -27,16 +66,17 @@ func TestAccComputeFutureReservation_update(t *testing.T) {
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccComputeFutureReservation_full(context),
+				Config: testAccComputeFutureReservation_updateConfig(contextCreate),
 			},
 			{
-				ResourceName:            "google_compute_future_reservation.gce_future_reservation",
-				ImportState:             true,
-				ImportStateVerify:       true,
+				ResourceName:      "google_compute_future_reservation.gce_future_reservation",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// auto_delete_auto_created_reservations is ignore_read: the API does not return it.
 				ImportStateVerifyIgnore: []string{"auto_delete_auto_created_reservations"},
 			},
 			{
-				Config: testAccComputeFutureReservation_update(context),
+				Config: testAccComputeFutureReservation_updateConfig(contextDisable),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_compute_future_reservation.gce_future_reservation", plancheck.ResourceActionUpdate),
@@ -44,54 +84,61 @@ func TestAccComputeFutureReservation_update(t *testing.T) {
 				},
 			},
 			{
-				ResourceName:            "google_compute_future_reservation.gce_future_reservation",
-				ImportState:             true,
-				ImportStateVerify:       true,
+				ResourceName:      "google_compute_future_reservation.gce_future_reservation",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// auto_delete_auto_created_reservations is ignore_read: the API does not return it.
+				ImportStateVerifyIgnore: []string{"auto_delete_auto_created_reservations"},
+			},
+			{
+				Config: testAccComputeFutureReservation_updateConfig(contextEnable),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_compute_future_reservation.gce_future_reservation", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_compute_future_reservation.gce_future_reservation",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// auto_delete_auto_created_reservations is ignore_read: the API does not return it.
+				ImportStateVerifyIgnore: []string{"auto_delete_auto_created_reservations"},
+			},
+			{
+				Config: testAccComputeFutureReservation_updateConfig(contextSubmitUnset),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_compute_future_reservation.gce_future_reservation", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_compute_future_reservation.gce_future_reservation",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// auto_delete_auto_created_reservations is ignore_read: the API does not return it.
 				ImportStateVerifyIgnore: []string{"auto_delete_auto_created_reservations"},
 			},
 		},
 	})
 }
 
-func testAccComputeFutureReservation_full(context map[string]interface{}) string {
+func testAccComputeFutureReservation_updateConfig(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_compute_future_reservation" "gce_future_reservation" {
   name     = "tf-test-fr%{random_suffix}"
-  name_prefix = "fr-%{random_suffix}"
+  name_prefix = "%{name_prefix}"
   project  = "%{project}"
   zone     = "us-central1-a"
-  planning_status = "DRAFT"
-  auto_delete_auto_created_reservations = true
-  description      = "test future reservation"
+  planning_status = "%{planning_status}"
+  auto_delete_auto_created_reservations = %{auto_delete_auto_created_reservations}
+  description      = "%{description}"
   time_window {
     start_time = "%{start_time}"
     end_time   = "%{end_time}"
   }
 
-  specific_sku_properties {
-    total_count = "1"
-    instance_properties {
-      machine_type = "e2-standard-2"
-    }
-  }
-}
-`, context)
-}
-
-func testAccComputeFutureReservation_update(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_compute_future_reservation" "gce_future_reservation" {
-  name     = "tf-test-fr%{random_suffix}"
-  name_prefix = "fru-%{random_suffix}"
-  project  = "%{project}"
-  zone     = "us-central1-a"
-  planning_status = "SUBMITTED"
-  auto_delete_auto_created_reservations = false
-  description      = "test updated future reservation"
-  time_window {
-    start_time = "%{start_time}"
-    end_time   = "%{end_time}"
-  }
   specific_sku_properties {
     total_count = "1"
     instance_properties {

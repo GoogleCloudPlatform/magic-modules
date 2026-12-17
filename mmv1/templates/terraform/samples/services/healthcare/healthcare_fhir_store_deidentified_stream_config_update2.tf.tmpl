@@ -9,6 +9,7 @@ resource "google_healthcare_fhir_store" "{{$.PrimaryResourceId}}" {
       store = google_healthcare_fhir_store.secondary_destination.id
       config {
         fhir {
+          default_keep_extensions = true
           field_metadata_list {
             paths = ["Patient.name"]
           }

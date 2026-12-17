@@ -293,6 +293,19 @@ samples:
           dc_dest_path: 'deps/dc-repo-updated'
           artifact_resource: 'projects/my-project/locations/us-central1/repositories/my-repo/packages/my-pkg/versions/v2'
           artifact_dest_path: 'deps/artifact-updated'
+      - name: 'cloudbuild_trigger_build_dependencies'
+        vars:
+          git_url: 'https://github.com/myorg/myrepo-updated.git'
+          git_revision: 'develop'
+          git_dest_path: 'deps/repo-updated'
+          git_depth: '-1'
+          git_recurse_submodules: 'true'
+          git_fetch_tags: 'true'
+          dc_link: 'projects/my-project/locations/us-central1/connections/my-conn/gitRepositoryLinks/my-link-updated'
+          dc_revision: 'develop'
+          dc_dest_path: 'deps/dc-repo-updated'
+          artifact_resource: 'projects/my-project/locations/us-central1/repositories/my-repo/packages/my-pkg/versions/v2'
+          artifact_dest_path: 'deps/artifact-updated'
       - name: 'cloudbuild_trigger_build_dependencies_git'
         vars:
           url: null
@@ -311,6 +324,9 @@ samples:
       - name: 'cloudbuild_trigger_build_dependencies_empty'
         vars:
           dep_empty: 'false'
+      - name: 'cloudbuild_trigger_build_dependencies_empty'
+        vars:
+          dep_empty: 'true'
       - name: 'cloudbuild_trigger_build_dependencies_generic'
       - name: 'cloudbuild_trigger_build_minimal'
 parameters:

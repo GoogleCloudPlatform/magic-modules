@@ -1,0 +1,43 @@
+resource "google_data_loss_prevention_inspect_template" "custom_type" {
+  parent       = "projects/{{index $.TestEnvVars "project"}}"
+  description  = "Description"
+  display_name = "Display"
+
+  inspect_config {
+    custom_info_types {
+      info_type {
+        name = "MY_CUSTOM_TYPE"
+      }
+
+      likelihood = "UNLIKELY"
+
+      regex {
+        pattern = "test*"
+      }
+    }
+    info_types {
+      name = "EMAIL_ADDRESS"
+    }
+  }
+}
+
+resource "google_data_loss_prevention_discovery_config" "{{$.PrimaryResourceId}}" {
+  parent   = "projects/{{index $.TestEnvVars "project"}}/locations/{{index $.TestEnvVars "location"}}"
+  location = "{{index $.TestEnvVars "location"}}"
+  status   = "RUNNING"
+
+  targets {
+    big_query_target {
+      filter {
+        other_tables {}
+      }
+      conditions {
+        or_conditions {
+          min_row_count = 10
+          min_age       = "10800s"
+        }
+      }
+    }
+  }
+  inspect_templates = ["projects/{{index $.TestEnvVars "project"}}/inspectTemplates/${google_data_loss_prevention_inspect_template.custom_type.name}"]
+}

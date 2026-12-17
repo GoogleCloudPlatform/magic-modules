@@ -1206,6 +1206,7 @@ func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandard(des, initi
 	cDes.Predeploy = canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardPredeploy(des.Predeploy, initial.Predeploy, opts...)
 	cDes.Postdeploy = canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardPostdeploy(des.Postdeploy, initial.Postdeploy, opts...)
 	cDes.VerifyConfig = canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig(des.VerifyConfig, initial.VerifyConfig, opts...)
+	cDes.Analysis = canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis(des.Analysis, initial.Analysis, opts...)
 
 	return cDes
 }
@@ -1258,6 +1259,7 @@ func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandard(c *Clie
 	nw.Predeploy = canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardPredeploy(c, des.Predeploy, nw.Predeploy)
 	nw.Postdeploy = canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardPostdeploy(c, des.Postdeploy, nw.Postdeploy)
 	nw.VerifyConfig = canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfig(c, des.VerifyConfig, nw.VerifyConfig)
+	nw.Analysis = canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis(c, des.Analysis, nw.Analysis)
 
 	return nw
 }
@@ -1705,6 +1707,252 @@ func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyCo
 	}
 	nw.Tasks = canonicalizeNewDeliveryPipelineTaskSlice(c, des.Tasks, nw.Tasks)
 	return nw
+}
+
+func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis(des, initial *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis, opts ...dcl.ApplyOption) *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+	if initial == nil {
+		return des
+	}
+	cDes := &DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis{}
+	if dcl.StringCanonicalize(des.Duration, initial.Duration) || dcl.IsZeroValue(des.Duration) {
+		cDes.Duration = initial.Duration
+	} else {
+		cDes.Duration = des.Duration
+	}
+	cDes.GoogleCloud = canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud(des.GoogleCloud, initial.GoogleCloud, opts...)
+	cDes.CustomChecks = canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecksSlice(des.CustomChecks, initial.CustomChecks, opts...)
+	return cDes
+}
+
+func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis(c *Client, des, nw *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis) *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis {
+	if des == nil {
+		return nw
+	}
+	if nw == nil {
+		if dcl.IsEmptyValueIndirect(des) {
+			c.Config.Logger.Info("Found explicitly empty value for DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis while comparing non-nil desired to nil actual.  Returning desired object.")
+			return des
+		}
+		return nil
+	}
+	if dcl.StringCanonicalize(des.Duration, nw.Duration) {
+		nw.Duration = des.Duration
+	}
+	nw.GoogleCloud = canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud(c, des.GoogleCloud, nw.GoogleCloud)
+	nw.CustomChecks = canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecksSlice(c, des.CustomChecks, nw.CustomChecks)
+	return nw
+}
+
+func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud(des, initial *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud, opts ...dcl.ApplyOption) *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+	if initial == nil {
+		return des
+	}
+	cDes := &DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud{}
+	cDes.AlertPolicyChecks = canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheckSlice(des.AlertPolicyChecks, initial.AlertPolicyChecks, opts...)
+	return cDes
+}
+
+func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud(c *Client, des, nw *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud) *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud {
+	if des == nil {
+		return nw
+	}
+	if nw == nil {
+		if dcl.IsEmptyValueIndirect(des) {
+			c.Config.Logger.Info("Found explicitly empty value for DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud while comparing non-nil desired to nil actual.  Returning desired object.")
+			return des
+		}
+		return nil
+	}
+	nw.AlertPolicyChecks = canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheckSlice(c, des.AlertPolicyChecks, nw.AlertPolicyChecks)
+	return nw
+}
+
+func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck(des, initial *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck, opts ...dcl.ApplyOption) *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+	if initial == nil {
+		return des
+	}
+	cDes := &DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck{}
+	if dcl.StringCanonicalize(des.Id, initial.Id) || dcl.IsZeroValue(des.Id) {
+		cDes.Id = initial.Id
+	} else {
+		cDes.Id = des.Id
+	}
+	if dcl.StringArrayCanonicalize(des.AlertPolicies, initial.AlertPolicies) {
+		cDes.AlertPolicies = initial.AlertPolicies
+	} else {
+		cDes.AlertPolicies = des.AlertPolicies
+	}
+	if dcl.IsZeroValue(des.Labels) || (dcl.IsEmptyValueIndirect(des.Labels) && dcl.IsEmptyValueIndirect(initial.Labels)) {
+		cDes.Labels = initial.Labels
+	} else {
+		cDes.Labels = des.Labels
+	}
+	return cDes
+}
+
+func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheckSlice(des, initial []DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck, opts ...dcl.ApplyOption) []DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck {
+	if des == nil {
+		return initial
+	}
+	if len(des) != len(initial) {
+		items := make([]DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck, 0, len(des))
+		for _, d := range des {
+			cd := canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck(&d, nil, opts...)
+			if cd != nil {
+				items = append(items, *cd)
+			}
+		}
+		return items
+	}
+	items := make([]DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck, 0, len(des))
+	for i, d := range des {
+		cd := canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck(&d, &initial[i], opts...)
+		if cd != nil {
+			items = append(items, *cd)
+		}
+	}
+	return items
+}
+
+func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck(c *Client, des, nw *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck) *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck {
+	if des == nil {
+		return nw
+	}
+	if nw == nil {
+		if dcl.IsEmptyValueIndirect(des) {
+			c.Config.Logger.Info("Found explicitly empty value for DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck while comparing non-nil desired to nil actual.  Returning desired object.")
+			return des
+		}
+		return nil
+	}
+	if dcl.StringCanonicalize(des.Id, nw.Id) {
+		nw.Id = des.Id
+	}
+	if dcl.StringArrayCanonicalize(des.AlertPolicies, nw.AlertPolicies) {
+		nw.AlertPolicies = des.AlertPolicies
+	}
+	if dcl.IsEmptyValueIndirect(nw.Labels) && dcl.IsEmptyValueIndirect(des.Labels) {
+		nw.Labels = des.Labels
+	}
+	return nw
+}
+
+func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheckSlice(c *Client, des, nw []DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck) []DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck {
+	if des == nil {
+		return nw
+	}
+	if len(des) != len(nw) {
+		return nw
+	}
+	var items []DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck
+	for i, d := range des {
+		n := nw[i]
+		items = append(items, *canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck(c, &d, &n))
+	}
+	return items
+}
+
+func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks(des, initial *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks, opts ...dcl.ApplyOption) *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks {
+	if des == nil {
+		return initial
+	}
+	if des.empty {
+		return des
+	}
+	if initial == nil {
+		return des
+	}
+	cDes := &DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks{}
+	if dcl.StringCanonicalize(des.Id, initial.Id) || dcl.IsZeroValue(des.Id) {
+		cDes.Id = initial.Id
+	} else {
+		cDes.Id = des.Id
+	}
+	if dcl.StringCanonicalize(des.Frequency, initial.Frequency) || dcl.IsZeroValue(des.Frequency) {
+		cDes.Frequency = initial.Frequency
+	} else {
+		cDes.Frequency = des.Frequency
+	}
+	cDes.Task = canonicalizeDeliveryPipelineTask(des.Task, initial.Task, opts...)
+	return cDes
+}
+
+func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecksSlice(des, initial []DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks, opts ...dcl.ApplyOption) []DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks {
+	if des == nil {
+		return initial
+	}
+	if len(des) != len(initial) {
+		items := make([]DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks, 0, len(des))
+		for _, d := range des {
+			cd := canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks(&d, nil, opts...)
+			if cd != nil {
+				items = append(items, *cd)
+			}
+		}
+		return items
+	}
+	items := make([]DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks, 0, len(des))
+	for i, d := range des {
+		cd := canonicalizeDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks(&d, &initial[i], opts...)
+		if cd != nil {
+			items = append(items, *cd)
+		}
+	}
+	return items
+}
+
+func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks(c *Client, des, nw *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks) *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks {
+	if des == nil {
+		return nw
+	}
+	if nw == nil {
+		if dcl.IsEmptyValueIndirect(des) {
+			c.Config.Logger.Info("Found explicitly empty value for DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks while comparing non-nil desired to nil actual.  Returning desired object.")
+			return des
+		}
+		return nil
+	}
+	if dcl.StringCanonicalize(des.Id, nw.Id) {
+		nw.Id = des.Id
+	}
+	if dcl.StringCanonicalize(des.Frequency, nw.Frequency) {
+		nw.Frequency = des.Frequency
+	}
+	nw.Task = canonicalizeNewDeliveryPipelineTask(c, des.Task, nw.Task)
+	return nw
+}
+
+func canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecksSlice(c *Client, des, nw []DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks) []DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks {
+	if des == nil {
+		return nw
+	}
+	if len(des) != len(nw) {
+		return nw
+	}
+	var items []DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks
+	for i, d := range des {
+		n := nw[i]
+		items = append(items, *canonicalizeNewDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks(c, &d, &n))
+	}
+	return items
 }
 
 func canonicalizeDeliveryPipelineSerialPipelineStagesStrategyCanary(des, initial *DeliveryPipelineSerialPipelineStagesStrategyCanary, opts ...dcl.ApplyOption) *DeliveryPipelineSerialPipelineStagesStrategyCanary {
@@ -4432,6 +4680,13 @@ func compareDeliveryPipelineSerialPipelineStagesStrategyStandardNewStyle(d, a in
 		}
 		diffs = append(diffs, ds...)
 	}
+
+	if ds, err := dcl.Diff(desired.Analysis, actual.Analysis, dcl.DiffInfo{ObjectFunction: compareDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisNewStyle, EmptyObject: EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis, OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Analysis")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
 	return diffs, nil
 }
 
@@ -4607,6 +4862,164 @@ func compareDeliveryPipelineSerialPipelineStagesStrategyStandardVerifyConfigNewS
 	}
 
 	if ds, err := dcl.Diff(desired.Tasks, actual.Tasks, dcl.DiffInfo{ObjectFunction: compareDeliveryPipelineTaskNewStyle, EmptyObject: EmptyDeliveryPipelineTask, OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Tasks")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+	return diffs, nil
+}
+
+func compareDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis)
+	if !ok {
+		desiredNotPointer, ok := d.(DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis or *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis)
+	if !ok {
+		actualNotPointer, ok := a.(DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.Duration, actual.Duration, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Duration")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.GoogleCloud, actual.GoogleCloud, dcl.DiffInfo{ObjectFunction: compareDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloudNewStyle, EmptyObject: EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud, OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("GoogleCloud")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.CustomChecks, actual.CustomChecks, dcl.DiffInfo{ObjectFunction: compareDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecksNewStyle, EmptyObject: EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks, OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("CustomChecks")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+	return diffs, nil
+}
+
+func compareDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloudNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud)
+	if !ok {
+		desiredNotPointer, ok := d.(DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud or *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud)
+	if !ok {
+		actualNotPointer, ok := a.(DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.AlertPolicyChecks, actual.AlertPolicyChecks, dcl.DiffInfo{ObjectFunction: compareDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheckNewStyle, EmptyObject: EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck, OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("AlertPolicyChecks")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+	return diffs, nil
+}
+
+func compareDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheckNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck)
+	if !ok {
+		desiredNotPointer, ok := d.(DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck or *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck)
+	if !ok {
+		actualNotPointer, ok := a.(DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.Id, actual.Id, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Id")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.AlertPolicies, actual.AlertPolicies, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("AlertPolicies")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.Labels, actual.Labels, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Labels")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+	return diffs, nil
+}
+
+func compareDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecksNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
+	var diffs []*dcl.FieldDiff
+
+	desired, ok := d.(*DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks)
+	if !ok {
+		desiredNotPointer, ok := d.(DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks or *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks", d)
+		}
+		desired = &desiredNotPointer
+	}
+	actual, ok := a.(*DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks)
+	if !ok {
+		actualNotPointer, ok := a.(DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks)
+		if !ok {
+			return nil, fmt.Errorf("obj %v is not a DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks", a)
+		}
+		actual = &actualNotPointer
+	}
+
+	if ds, err := dcl.Diff(desired.Id, actual.Id, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Id")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.Frequency, actual.Frequency, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Frequency")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.Task, actual.Task, dcl.DiffInfo{ObjectFunction: compareDeliveryPipelineTaskNewStyle, EmptyObject: EmptyDeliveryPipelineTask, OperationSelector: dcl.TriggersOperation("updateDeliveryPipelineUpdateDeliveryPipelineOperation")}, fn.AddNest("Task")); len(ds) != 0 || err != nil {
 		if err != nil {
 			return nil, err
 		}
@@ -5992,6 +6405,11 @@ func expandDeliveryPipelineSerialPipelineStagesStrategyStandard(c *Client, f *De
 	} else if !dcl.IsEmptyValueIndirect(v) {
 		m["verifyConfig"] = v
 	}
+	if v, err := expandDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis(c, f.Analysis, res); err != nil {
+		return nil, fmt.Errorf("error expanding Analysis into analysis: %w", err)
+	} else if !dcl.IsEmptyValueIndirect(v) {
+		m["analysis"] = v
+	}
 
 	return m, nil
 }
@@ -6011,6 +6429,7 @@ func flattenDeliveryPipelineSerialPipelineStagesStrategyStandard(c *Client, i in
 	r.Predeploy = flattenDeliveryPipelineSerialPipelineStagesStrategyStandardPredeploy(c, m["predeploy"], res)
 	r.Postdeploy = flattenDeliveryPipelineSerialPipelineStagesStrategyStandardPostdeploy(c, m["postdeploy"], res)
 	r.VerifyConfig = flattenDeliveryPipelineVerifyConfig(c, m["verifyConfig"], res)
+	r.Analysis = flattenDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis(c, m["analysis"], res)
 
 	return r
 }
@@ -7211,7 +7630,7 @@ func flattenDeliveryPipelineSerialPipelineStagesStrategyCanaryCanaryDeploymentSl
 }
 
 func expandDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis(c *Client, f *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis, res *DeliveryPipeline) (map[string]interface{}, error) {
-	if f == nil {
+	if dcl.IsEmptyValueIndirect(f) {
 		return nil, nil
 	}
 	m := make(map[string]interface{})
@@ -7225,20 +7644,20 @@ func expandDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis(c *Clien
 	}
 	if v, err := expandDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecksSlice(c, f.CustomChecks, res); err != nil {
 		return nil, fmt.Errorf("error expanding CustomChecks into customChecks: %w", err)
-	} else if v != nil {
+	} else if !dcl.IsEmptyValueIndirect(v) {
 		m["customChecks"] = v
 	}
 	return m, nil
 }
 
 func expandDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud(c *Client, f *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud, res *DeliveryPipeline) (map[string]interface{}, error) {
-	if f == nil {
+	if dcl.IsEmptyValueIndirect(f) {
 		return nil, nil
 	}
 	m := make(map[string]interface{})
 	if v, err := expandDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheckSlice(c, f.AlertPolicyChecks, res); err != nil {
 		return nil, fmt.Errorf("error expanding AlertPolicyChecks into alertPolicyChecks: %w", err)
-	} else if v != nil {
+	} else if !dcl.IsEmptyValueIndirect(v) {
 		m["alertPolicyChecks"] = v
 	}
 	return m, nil
@@ -7260,17 +7679,17 @@ func expandDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPoli
 }
 
 func expandDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck(c *Client, f *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck, res *DeliveryPipeline) (map[string]interface{}, error) {
-	if f == nil {
+	if dcl.IsEmptyValueIndirect(f) {
 		return nil, nil
 	}
 	m := make(map[string]interface{})
 	if v := f.Id; !dcl.IsEmptyValueIndirect(v) {
 		m["id"] = v
 	}
-	if v := f.AlertPolicies; v != nil {
+	if v := f.AlertPolicies; !dcl.IsEmptyValueIndirect(v) {
 		m["alertPolicies"] = v
 	}
-	if v := f.Labels; v != nil {
+	if v := f.Labels; !dcl.IsEmptyValueIndirect(v) {
 		m["labels"] = v
 	}
 	return m, nil
@@ -7292,7 +7711,7 @@ func expandDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChe
 }
 
 func expandDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks(c *Client, f *DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks, res *DeliveryPipeline) (map[string]interface{}, error) {
-	if f == nil {
+	if dcl.IsEmptyValueIndirect(f) {
 		return nil, nil
 	}
 	m := make(map[string]interface{})
@@ -7317,7 +7736,7 @@ func flattenDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis(c *Clie
 	}
 	r := &DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis{}
 	if dcl.IsEmptyValueIndirect(i) {
-		return nil
+		return EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysis
 	}
 	r.Duration = dcl.FlattenString(m["duration"])
 	r.GoogleCloud = flattenDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud(c, m["googleCloud"], res)
@@ -7332,7 +7751,7 @@ func flattenDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCl
 	}
 	r := &DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud{}
 	if dcl.IsEmptyValueIndirect(i) {
-		return nil
+		return EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisGoogleCloud
 	}
 	r.AlertPolicyChecks = flattenDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheckSlice(c, m["alertPolicyChecks"], res)
 	return r
@@ -7360,7 +7779,7 @@ func flattenDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPol
 	}
 	r := &DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck{}
 	if dcl.IsEmptyValueIndirect(i) {
-		return nil
+		return EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisAlertPolicyCheck
 	}
 	r.Id = dcl.FlattenString(m["id"])
 	r.AlertPolicies = dcl.FlattenStringSlice(m["alertPolicies"])
@@ -7390,7 +7809,7 @@ func flattenDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomCh
 	}
 	r := &DeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks{}
 	if dcl.IsEmptyValueIndirect(i) {
-		return nil
+		return EmptyDeliveryPipelineSerialPipelineStagesStrategyStandardAnalysisCustomChecks
 	}
 	r.Id = dcl.FlattenString(m["id"])
 	r.Frequency = dcl.FlattenString(m["frequency"])

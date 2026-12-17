@@ -91,8 +91,18 @@ resource "google_bigquery_routine" "sproc" {
 func TestAccBigQueryRoutine_bigQueryRoutineSparkJar_Update(t *testing.T) {
 	t.Parallel()
 
+	randomSuffix := acctest.RandString(t, 10)
 	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
+		"random_suffix": randomSuffix,
+		"strict_mode":   false,
+	}
+	contextUpdate := map[string]interface{}{
+		"random_suffix": randomSuffix,
+		"strict_mode":   true,
+	}
+	contextUnset := map[string]interface{}{
+		"random_suffix": randomSuffix,
+		"strict_mode":   nil,
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -109,7 +119,25 @@ func TestAccBigQueryRoutine_bigQueryRoutineSparkJar_Update(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
-				Config: testAccBigQueryRoutine_bigQueryRoutineSparkJar_Update(context),
+				Config: testAccBigQueryRoutine_bigQueryRoutineSparkJar_Update(contextUpdate),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bigquery_routine.spark_jar", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_bigquery_routine.spark_jar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccBigQueryRoutine_bigQueryRoutineSparkJar_Update(contextUnset),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bigquery_routine.spark_jar", plancheck.ResourceActionUpdate),
+					},
+				},
 			},
 			{
 				ResourceName:      "google_bigquery_routine.spark_jar",
@@ -138,6 +166,7 @@ resource "google_bigquery_routine" "spark_jar" {
   routine_type    = "PROCEDURE"
   language        = "SCALA"
   definition_body = ""
+  strict_mode     = %{strict_mode}
   spark_options {
     connection      = google_bigquery_connection.test.name
     runtime_version = "2.0"
@@ -166,6 +195,7 @@ resource "google_bigquery_routine" "spark_jar" {
   routine_type    = "PROCEDURE"
   language        = "SCALA"
   definition_body = ""
+  strict_mode     = %{strict_mode}
   spark_options {
     connection      = google_bigquery_connection.test_updated.name
     runtime_version = "2.1"

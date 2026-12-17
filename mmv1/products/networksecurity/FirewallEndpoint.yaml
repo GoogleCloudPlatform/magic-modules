@@ -142,6 +142,38 @@ properties:
     output: true
     item_type:
       type: String
+  - name: associations
+    type: Array
+    description: |
+      List of firewall endpoint association resources that are associated with
+      this endpoint. An association only appears in this list after traffic
+      routing is fully configured.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: name
+          type: String
+          description: |
+            The resource name of the FirewallEndpointAssociation.
+            Format: projects/{project}/locations/{location}/firewallEndpointAssociations/{id}.
+          output: true
+        - name: network
+          type: String
+          description: |
+            The associated VPC network.
+            Format: projects/{project}/global/networks/{name}.
+          output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: |
+      Reserved for future use.
+    output: true
+  - name: satisfiesPzi
+    type: Boolean
+    description: |
+      Reserved for future use.
+    output: true
   - name: state
     type: String
     description: The current state of the endpoint.

@@ -22,8 +22,21 @@ func formatTransitionCell(tr TransitionResult) string {
 		}
 		return "EXEMPT"
 	default:
+		if tr.MissingDetail != "" {
+			if tr.CoveredBy != "" {
+				return fmt.Sprintf("MISSING (%s; %s)", tr.MissingDetail, tr.CoveredBy)
+			}
+			return fmt.Sprintf("MISSING (%s)", tr.MissingDetail)
+		}
 		return "MISSING"
 	}
+}
+
+func formatMissingTransition(t TransitionType, tr TransitionResult) string {
+	if tr.MissingDetail != "" {
+		return fmt.Sprintf("%s (%s)", t, tr.MissingDetail)
+	}
+	return string(t)
 }
 
 func buildSuggestedTestNote(
@@ -38,13 +51,13 @@ func buildSuggestedTestNote(
 		st := fields[fp]
 		var missing []string
 		if st.Set.Status == StatusMissing {
-			missing = append(missing, string(TransitionSet))
+			missing = append(missing, formatMissingTransition(TransitionSet, st.Set))
 		}
 		if st.Modify.Status == StatusMissing {
-			missing = append(missing, string(TransitionModify))
+			missing = append(missing, formatMissingTransition(TransitionModify, st.Modify))
 		}
 		if st.Unset.Status == StatusMissing {
-			missing = append(missing, string(TransitionUnset))
+			missing = append(missing, formatMissingTransition(TransitionUnset, st.Unset))
 		}
 		fmt.Fprintf(&b, "- %s: missing %s\n", fp, strings.Join(missing, ", "))
 	}

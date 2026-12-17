@@ -21,7 +21,7 @@ base_url: projects/{{project}}/locations/{{location}}/userStores
 generate_list_resource: true
 self_link: projects/{{project}}/locations/{{location}}/userStores/{{user_store_id}}
 # Update API is also used as create API.
-create_url: projects/{{project}}/locations/{{location}}/userStores/{{user_store_id}}?updateMask=defaultLicenseConfig,enableLicenseAutoRegister,enableExpiredLicenseAutoUpdate
+create_url: projects/{{project}}/locations/{{location}}/userStores/{{user_store_id}}
 update_mask: true
 create_verb: PATCH
 update_verb: PATCH
@@ -32,6 +32,8 @@ timeouts:
   update_minutes: 5
   delete_minutes: 5
 exclude_delete: true
+custom_code:
+  pre_create: templates/terraform/pre_create/discoveryengine_user_store.go.tmpl
 samples:
   - name: discoveryengine_userstore_basic
     primary_resource_id: basic
@@ -63,6 +65,11 @@ properties:
       The unique full resource name of the user store. Values are of the format
       `projects/{project}/locations/{location}/userStores/{user_store_id}`.
     output: true
+  - name: displayName
+    type: String
+    default_from_api: true
+    description: |
+      The display name of the user store.
   - name: defaultLicenseConfig
     type: String
     description: |

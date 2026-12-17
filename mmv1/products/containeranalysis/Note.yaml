@@ -18,7 +18,7 @@ description: |
   describes a type of analysis that can be done for a resource.
 references:
   guides:
-    Official Documentation: https://cloud.google.com/container-analysis/
+    Official Documentation: https://docs.cloud.google.com/container-analysis/
     Creating Attestations (Occurrences): https://cloud.google.com/binary-authorization/docs/making-attestations
   api: https://cloud.google.com/container-analysis/api/reference/rest/
 docs:

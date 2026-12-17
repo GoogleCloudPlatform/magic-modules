@@ -128,6 +128,7 @@ func TestUnitApihubSpec_customizeDiff(t *testing.T) {
 			"additional_spec_contents.#":            "0",
 			"details.#":                             "0",
 			"documentation.#":                       "0",
+			"lint_response.#":                       "0",
 			"source_metadata.#":                     "0",
 			"spec_type.#":                           "1",
 			"spec_type.0.enum_values.#":             "1",

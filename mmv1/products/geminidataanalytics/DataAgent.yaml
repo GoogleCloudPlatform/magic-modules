@@ -25,7 +25,7 @@ description: |-
   instead.
 references:
   guides:
-    'Conversational Analytics API overview': 'https://cloud.google.com/gemini/data-agents/conversational-analytics-api/overview'
+    'Conversational Analytics API overview': 'https://docs.cloud.google.com/gemini/data-agents/conversational-analytics-api/overview'
   api: 'https://cloud.google.com/gemini/docs/conversational-analytics-api/reference/rest/v1/projects.locations.dataAgents'
 base_url: 'projects/{{project}}/locations/{{location}}/dataAgents'
 self_link: 'projects/{{project}}/locations/{{location}}/dataAgents/{{data_agent_id}}'
