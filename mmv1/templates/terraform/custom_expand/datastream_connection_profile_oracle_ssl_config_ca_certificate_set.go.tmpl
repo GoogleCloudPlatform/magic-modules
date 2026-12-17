@@ -1,0 +1,4 @@
+func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
+	// Output-only field; the API returns an internal error on PATCH if caCertificateSet is populated.
+	return nil, nil
+}

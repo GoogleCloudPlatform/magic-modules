@@ -392,6 +392,107 @@ properties:
       - name: connectionAttributes
         type: KeyValuePairs
         description: Connection string attributes
+      - name: oracleSslConfig
+        type: NestedObject
+        description: |
+          SSL configuration for the Oracle connection.
+        properties:
+          - name: caCertificate
+            type: String
+            description: |
+              PEM-encoded certificate of the CA that signed the source database
+              server's certificate.
+            sensitive: true
+            is_missing_in_cai: true
+            # The Datastream API does not return caCertificate on read (input-only).
+            ignore_read: true
+          - name: caCertificateSet
+            type: Boolean
+            description: |
+              Indicates whether the ca_certificate field has been set for
+              this Connection-Profile.
+            output: true
+            custom_expand: templates/terraform/custom_expand/datastream_connection_profile_oracle_ssl_config_ca_certificate_set.go.tmpl
+          - name: serverCertificateDistinguishedName
+            type: String
+            description: |
+              The distinguished name (DN) mentioned in the server certificate.
+              This corresponds to SSL_SERVER_CERT_DN sqlnet parameter.
+              If this field is not provided, the DN matching is not enforced.
+      - name: oracleAsmConfig
+        type: NestedObject
+        description: |
+          Configuration for Oracle Automatic Storage Management (ASM) connection.
+        properties:
+          - name: hostname
+            type: String
+            description: |
+              Hostname for the Oracle ASM connection.
+            required: true
+          - name: port
+            type: Integer
+            description: |
+              Port for the Oracle ASM connection.
+            required: true
+          - name: username
+            type: String
+            description: |
+              Username for the Oracle ASM connection.
+            required: true
+          - name: password
+            type: String
+            description: |
+              Password for the Oracle ASM connection. Mutually exclusive with the
+              `secret_manager_stored_password` field.
+            sensitive: true
+            is_missing_in_cai: true
+            # The Datastream API does not return password on read.
+            ignore_read: true
+            conflicts:
+              - oracle_profile.0.oracle_asm_config.0.secret_manager_stored_password
+          - name: secretManagerStoredPassword
+            type: String
+            description: |
+              A reference to a Secret Manager resource name storing the Oracle ASM
+              connection password. Mutually exclusive with the `password` field.
+            conflicts:
+              - oracle_profile.0.oracle_asm_config.0.password
+          - name: asmService
+            type: String
+            description: |
+              ASM service name for the Oracle ASM connection.
+            required: true
+          - name: connectionAttributes
+            type: KeyValuePairs
+            description: |
+              Connection string attributes.
+          - name: oracleSslConfig
+            type: NestedObject
+            description: |
+              SSL configuration for the Oracle ASM connection.
+            properties:
+              - name: caCertificate
+                type: String
+                description: |
+                  PEM-encoded certificate of the CA that signed the source database
+                  server's certificate.
+                sensitive: true
+                is_missing_in_cai: true
+                # The Datastream API does not return caCertificate on read (input-only).
+                ignore_read: true
+              - name: caCertificateSet
+                type: Boolean
+                description: |
+                  Indicates whether the ca_certificate field has been set for
+                  this Connection-Profile.
+                output: true
+                custom_expand: templates/terraform/custom_expand/datastream_connection_profile_oracle_ssl_config_ca_certificate_set.go.tmpl
+              - name: serverCertificateDistinguishedName
+                type: String
+                description: |
+                  The distinguished name (DN) mentioned in the server certificate.
+                  This corresponds to SSL_SERVER_CERT_DN sqlnet parameter.
+                  If this field is not provided, the DN matching is not enforced.
   - name: gcsProfile
     type: NestedObject
     description: |
