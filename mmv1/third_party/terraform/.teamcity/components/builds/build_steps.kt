@@ -127,13 +127,13 @@ private val compileDiffRunner = """
     (cd "${'$'}root" && go build -o teamcity-diff-test ./scripts/teamcitytestscripts)
 """.trimIndent()
 
-val validateTestInputs = """
+fun testInputChecks(maxParallelism: Int) = """
     set -euo pipefail
     unset GOOGLE_CREDENTIALS_GCS
     export LC_ALL=C
-    [[ "${'$'}PARALLELISM" =~ ^$positiveNumberPattern$ ]] || { echo "Invalid PARALLELISM"; exit 1; }
-    [[ "${'$'}TIMEOUT" =~ ^$positiveNumberPattern$ ]] || { echo "Invalid TIMEOUT"; exit 1; }
-    [[ "${'$'}TEST_PREFIX" =~ ^($testSelectorPattern)$ ]] || { echo "Invalid TEST_PREFIX"; exit 1; }
+    [[ "${'$'}PARALLELISM" =~ ^[1-9][0-9]?$ && "${'$'}PARALLELISM" -le $maxParallelism ]] || { echo "Expected PARALLELISM 1-$maxParallelism"; exit 1; }
+    [[ "${'$'}TIMEOUT" =~ ^[1-9][0-9]?$ && "${'$'}TIMEOUT" -le $maxTestHours ]] || { echo "Expected TIMEOUT 1-$maxTestHours"; exit 1; }
+    [[ ${'$'}{#TEST_PREFIX} -le 4096 && "${'$'}TEST_PREFIX" =~ ^($testSelectorPattern)$ ]] || { echo "Invalid TEST_PREFIX"; exit 1; }
     pattern='^TestAcc'
     if [[ "${'$'}TEST_PREFIX" != TestAcc ]]; then
         pattern="^(${'$'}{TEST_PREFIX//,/|})$"
@@ -167,7 +167,8 @@ fun directGoTest(target: String, output: String = "") = """
     go test $target -v -run="${'$'}pattern" -timeout="${'$'}{TIMEOUT}h" -test.parallel="${'$'}PARALLELISM" $output
 """.trimIndent()
 
-private fun BuildSteps.runPackageTests(testStepName: String, runnerName: String, runner: String, setup: String = "") {
+private fun BuildSteps.runPackageTests(maxParallelism: Int, testStepName: String, runnerName: String, runner: String, setup: String = "") {
+    val validateTestInputs = testInputChecks(maxParallelism)
     if (UseTeamCityGoTest) {
         step(ScriptBuildStep {
             name = testStepName
@@ -225,7 +226,7 @@ private fun BuildSteps.runPackageTests(testStepName: String, runnerName: String,
     }
 }
 
-fun BuildSteps.runAcceptanceTests() = runPackageTests("Run Tests", "Run via jen20/teamcity-go-test", "teamcity-go-test")
+fun BuildSteps.runAcceptanceTests(parallelism: Int) = runPackageTests(parallelism, "Run Tests", "Run via jen20/teamcity-go-test", "teamcity-go-test")
 
 fun BuildSteps.saveArtifactsToGCS() {
     step(ScriptBuildStep {
@@ -331,7 +332,7 @@ fun BuildSteps.archiveArtifactsIfOverLimit() {
     })
 }
 
-fun BuildSteps.runDiffTests() = runPackageTests(
-    "Run Diff Tests", "Run via scripts/teamcitytestscripts/teamcity-diff-test",
+fun BuildSteps.runDiffTests(parallelism: Int) = runPackageTests(
+    parallelism, "Run Diff Tests", "Run via scripts/teamcitytestscripts/teamcity-diff-test",
     "\"${'$'}root/teamcity-diff-test\"", compileDiffRunner
 )

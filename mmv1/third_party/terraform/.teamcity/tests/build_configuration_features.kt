@@ -10,7 +10,7 @@ package tests
 import AllNightlyTestsName
 import ServiceSweeperName
 import builds.UseTeamCityGoTest
-import builds.validateTestInputs
+import builds.testInputChecks
 import jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep
 import org.junit.Assert.assertEquals
 import jetbrains.buildServer.configs.kotlin.BuildTypeSettings
@@ -31,6 +31,23 @@ class BuildConfigurationFeatureTests {
         assertEquals(0, status("./google-beta/services/compute", "RECORDING"))
         assertTrue(status("./google-beta/services/unknown_service", "RECORDING") != 0)
         assertTrue(status("./google-beta/services/...", "unknown") != 0)
+    }
+
+    @Test
+    fun vcrChecksSelectionBeforeRunningGoTests() {
+        val build = getSubProject(googleCloudRootProject(testContextParameters()), betaProjectName)
+            .subProjects.single { it.name == "VCR Recording" }.buildTypes.first()
+        val script = build.steps.items.filterIsInstance<ScriptBuildStep>().single { it.name == "Run Tests" }.scriptContent!!
+        val stub = """go() { if [[ " ${'$'}* " == *" -list "* ]]; then echo TestAccFoo; else echo dispatched; fi; }"""
+        for (selector in listOf("TestAcc", "TestAccFoo", "TestAccFoo,TestAccBar")) {
+            val builder = ProcessBuilder("bash", "-c", "$stub\nVCR_PATH=\"\$PWD/fixtures\"\n$script")
+            builder.environment().putAll(mapOf("TEST" to "./google-beta/services/compute", "VCR_MODE" to "REPLAYING",
+                "TESTARGS" to "", "TEST_PREFIX" to selector, "PARALLELISM" to "1", "TIMEOUT" to "1"))
+            val process = builder.start()
+            val dispatched = process.inputStream.bufferedReader().readText().contains("dispatched")
+            assertEquals(selector, !selector.contains(','), process.waitFor() == 0)
+            assertEquals(selector, !selector.contains(','), dispatched)
+        }
     }
 
     @Test
@@ -86,8 +103,8 @@ class BuildConfigurationFeatureTests {
 
     @Test
     fun validateSelectionsBeforeDispatch() {
-        fun status(selector: String, parallel: String = "20", hours: String = "12", mode: String? = null): Int {
-            val process = ProcessBuilder("bash", "-c", validateTestInputs)
+        fun status(selector: String, parallel: String = "5", hours: String = "12", mode: String? = null): Int {
+            val process = ProcessBuilder("bash", "-c", testInputChecks(5))
             process.environment().putAll(mapOf("TEST_PREFIX" to selector, "PARALLELISM" to parallel,
                 "TIMEOUT" to hours))
             if (mode == null) process.environment().remove("RELEASE_DIFF") else process.environment()["RELEASE_DIFF"] = mode
@@ -98,9 +115,13 @@ class BuildConfigurationFeatureTests {
             assertTrue(status("TestAcc", "0", mode = mode) != 0)
         }
         assertEquals(0, status("TestAccFoo,TestAccBar"))
-        for (input in listOf("", "TestAccFoo|TestAccBar")) {
+        assertEquals(0, status((1..100).joinToString(",") { "TestAcc$it" }))
+        for (input in listOf("", "TestAccFoo|TestAccBar", "TestAcc" + "a".repeat(4096), (1..101).joinToString(",") { "TestAcc$it" })) {
             assertTrue(input, status(input) != 0)
         }
+        assertTrue(status("TestAcc", "6") != 0)
+        assertTrue(status("TestAcc", "9".repeat(30)) != 0)
+        assertTrue(status("TestAcc", hours = "13") != 0)
         assertTrue(status("TestAcc", hours = "1h") != 0)
     }
 

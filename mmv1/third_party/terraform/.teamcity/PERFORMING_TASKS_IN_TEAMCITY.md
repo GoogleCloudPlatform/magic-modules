@@ -80,9 +80,9 @@ To do this you should:
   * Change parameters for the Custom Build you're preparing to launch
     * Click the `Parameters` tab
     * Edit the value of configuration parameters or environment variables as needed.
-      * `TEST_PREFIX` - for non-sweeper builds, use `TestAcc` or exact acceptance test names separated by commas, without spaces. Missing or duplicate names fail the selection.
-      * `TIMEOUT` - enter a positive whole number of hours.
-      * `PARALLELISM` - controls the number of tests run in parallel. Service-package builds default to 20, with lower per-service limits defined in `components/inputs/per_service_parallelism.kt`. Set a positive integer in a Custom Build to override the default or a package limit.
+      * `TEST_PREFIX` - for non-sweeper builds, use `TestAcc` or up to 100 comma-separated exact acceptance test names (4096 bytes total, no spaces). Missing or duplicate names fail the selection.
+      * `TIMEOUT` - choose 1 to 12 hours.
+      * `PARALLELISM` - custom runs can reduce concurrency, not exceed the configured value. Service packages allow up to 20 unless [a lower limit applies](components/inputs/per_service_parallelism.kt). VCR allows up to 6.
       * `The version of Terraform Core which should be...` - change this to a valid version number of Terraform to be downloaded and used in the build.
 * When you've finished customising your build, click "Run Build" at the bottom of the modal.
 

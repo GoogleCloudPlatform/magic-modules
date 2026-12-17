@@ -10,7 +10,9 @@ package builds
 import jetbrains.buildServer.configs.kotlin.BuildStep
 import jetbrains.buildServer.configs.kotlin.BuildSteps
 import jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep
+import DefaultParallelism
 
+private val validateTestInputs = testInputChecks(DefaultParallelism)
 val vcrServicePaths = generated.ServicesListBeta.values.map { it.getValue("path") }.distinct().sorted()
 
 val validateVcr = """
