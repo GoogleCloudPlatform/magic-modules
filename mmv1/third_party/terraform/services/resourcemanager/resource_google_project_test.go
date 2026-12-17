@@ -113,7 +113,19 @@ func TestAccProject_create(t *testing.T) {
 				Config: testAccProject(pid, org),
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckGoogleProjectExists("google_project.acceptance", pid),
+					resource.TestCheckResourceAttrSet("google_project.acceptance", "create_time"),
+					resource.TestCheckResourceAttr("google_project.acceptance", "lifecycle_state", "ACTIVE"),
+					resource.TestCheckResourceAttr("google_project.acceptance", "is_management_project", "false"),
+					resource.TestCheckResourceAttr("google_project.acceptance", "configured_capabilities.#", "0"),
+					resource.TestCheckResourceAttr("google_project.acceptance", "management_type", ""),
 				),
+			},
+			{
+				ResourceName:      "google_project.acceptance",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_policy is a client-side field not returned by the API.
+				ImportStateVerifyIgnore: []string{"deletion_policy"},
 			},
 		},
 	})
