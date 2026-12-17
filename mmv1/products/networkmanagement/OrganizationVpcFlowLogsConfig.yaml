@@ -50,7 +50,6 @@ custom_code:
 samples:
   - name: network_management_org_vpc_flow_logs_config_basic
     primary_resource_id: org-test
-    config_path: templates/terraform/samples/services/networkmanagement/network_management_org_vpc_flow_logs_config_basic.tf.tmpl
     resource_id_vars:
       vpc_flow_logs_config_id: basic-org-test-id
     test_env_vars:
