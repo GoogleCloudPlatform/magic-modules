@@ -352,17 +352,19 @@ func (c *Config) LoadAndValidate(ctx context.Context) error {
 // getExternalAccountConfig returns an externalaccount.Config based on the Config object.
 // The external account config is intended to be used to create a token source.
 func (c *Config) getExternalAccountConfig(clientScopes []string) externalaccount.Config {
+	universeDomain := "googleapis.com"
 	eaConfig := externalaccount.Config{
-		Audience:         c.ExternalCredentials.Audience,
-		SubjectTokenType: "urn:ietf:params:oauth:token-type:jwt",
-		ServiceAccountImpersonationURL: fmt.Sprintf("https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/%s:generateAccessToken", c.ExternalCredentials.ServiceAccountEmail),
+		Audience:             c.ExternalCredentials.Audience,
+		SubjectTokenType:     "urn:ietf:params:oauth:token-type:jwt",
 		Scopes:               clientScopes,
 		SubjectTokenSupplier: c.ExternalCredentials,
 	}
 	// If UniverseDomain is set, the externalaccount package will use it to set the TokenURL (https://sts.UNIVERSE_DOMAIN/v1/token). Otherwise TokenURL defaults to https://sts.googleapis.com/v1/token
 	if c.UniverseDomain != "" && c.UniverseDomain != "googleapis.com" {
+		universeDomain = c.UniverseDomain
 		eaConfig.UniverseDomain = c.UniverseDomain
 	}
+	eaConfig.ServiceAccountImpersonationURL = fmt.Sprintf("https://iamcredentials.%s/v1/projects/-/serviceAccounts/%s:generateAccessToken", universeDomain, c.ExternalCredentials.ServiceAccountEmail)
 	return eaConfig
 }
 
@@ -532,6 +534,7 @@ func (c *Config) GetCredentials(clientScopes []string, initialCredentialsOnly bo
 			return nil, fmt.Errorf("error unmarshaling credentials: %s", err)
 		}
 
+		configuredUniverseDomain := c.UniverseDomain
 		if content["universe_domain"] != nil {
 			c.UniverseDomain = content["universe_domain"].(string)
 		} else {
@@ -555,7 +558,9 @@ func (c *Config) GetCredentials(clientScopes []string, initialCredentialsOnly bo
 				Credentials:     jsonCreds,
 			}
 
-			if c.UniverseDomain != "" && c.UniverseDomain != "googleapis.com" {
+			if configuredUniverseDomain != "" {
+				impersonateOpts.UniverseDomain = configuredUniverseDomain
+			} else if c.UniverseDomain != "" {
 				impersonateOpts.UniverseDomain = c.UniverseDomain
 			}
 
@@ -564,11 +569,7 @@ func (c *Config) GetCredentials(clientScopes []string, initialCredentialsOnly bo
 				return nil, fmt.Errorf("error loading credentials: %s", err)
 			}
 
-			creds := oauth2adapt.Oauth2CredentialsFromAuthCredentials(authCred)
-			if err != nil {
-				return nil, fmt.Errorf("error loading credentials: %s", err)
-			}
-			return creds, nil
+			return oauth2adapt.Oauth2CredentialsFromAuthCredentials(authCred), nil
 		}
 
 		if c.UniverseDomain != "" && c.UniverseDomain != "googleapis.com" {
@@ -608,7 +609,7 @@ func (c *Config) GetCredentials(clientScopes []string, initialCredentialsOnly bo
 			Credentials:     defaultCreds,
 		}
 
-		if c.UniverseDomain != "" && c.UniverseDomain != "googleapis.com" {
+		if c.UniverseDomain != "" {
 			impersonateOpts.UniverseDomain = c.UniverseDomain
 		}
 
@@ -617,11 +618,7 @@ func (c *Config) GetCredentials(clientScopes []string, initialCredentialsOnly bo
 			return nil, fmt.Errorf("error loading credentials: %s", err)
 		}
 
-		creds := oauth2adapt.Oauth2CredentialsFromAuthCredentials(authCred)
-		if err != nil {
-			return nil, fmt.Errorf("error loading credentials: %s", err)
-		}
-		return creds, nil
+		creds = oauth2adapt.Oauth2CredentialsFromAuthCredentials(authCred)
 	} else {
 		log.Printf("[INFO] Authenticating using DefaultClient...")
 		log.Printf("[INFO]   -- Scopes: %s", clientScopes)
@@ -661,7 +658,7 @@ func (c *Config) GetCredentials(clientScopes []string, initialCredentialsOnly bo
 			c.UniverseDomain = ""
 		}
 	} else {
-		// creds.GetUniverseDomain may retrieve a domain from the metadata server
+		// creds.GetUniverseDomain may retrieve a domain from impersonated credentials or the metadata server
 		ud, err := creds.GetUniverseDomain()
 		if err != nil {
 			log.Printf("[WARN] Error retrieving universe domain: %s", err)

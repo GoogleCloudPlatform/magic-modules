@@ -38,12 +38,24 @@ timeouts:
   update_minutes: 20
   delete_minutes: 20
 include_in_tgc_next: true
+error_retry_predicates:
+  - 'IsBigQueryDatasetBackfillError'
+custom_diff:
+  - 'resourceBigQueryDatasetFailoverReplicasCustomizeDiff'
 custom_code:
   constants: 'templates/terraform/constants/bigquery_dataset.go.tmpl'
+  pre_create: 'templates/terraform/pre_create/bigquery_dataset.go.tmpl'
+  post_create: 'templates/terraform/post_create/bigquery_dataset.go.tmpl'
   pre_read: 'templates/terraform/pre_read/bigquery_dataset.go.tmpl'
+  pre_update: 'templates/terraform/pre_update/bigquery_dataset.go.tmpl'
+  post_update: 'templates/terraform/post_update/bigquery_dataset.go.tmpl'
   update_encoder: 'templates/terraform/update_encoder/bigquery_dataset.go.tmpl'
+  pre_delete: 'templates/terraform/pre_delete/bigquery_dataset.go.tmpl'
 generate_list_resource: true
 exclude_sweeper: true
+extra_metadata_fields:
+  - api_field: 'datasetReference.projectId'
+    field: 'project'
 samples:
   - name: 'bigquery_dataset_basic'
     primary_resource_id: 'dataset'
@@ -159,12 +171,29 @@ samples:
           # BigQuery dataset ids only allow letters, numbers and underscores, so
           # the sweepable tf_test prefix is set explicitly here.
           dataset_id: '"tf_test_dataset" + randomSuffix'
+  - name: 'bigquery_dataset_linked_dataset'
+    primary_resource_id: 'linked_dataset'
+    config_path: 'templates/terraform/samples/services/bigquery/bigquery_dataset_linked_dataset.tf.tmpl'
+    resource_id_vars:
+      source_dataset: 'source_dataset'
+      linked_dataset: 'linked_dataset'
+    steps:
+      - name: 'bigquery_dataset_linked_dataset'
+        vars:
+          description: 'A linked dataset'
+      - name: 'bigquery_dataset_linked_dataset_update'
+        vars:
+          description: 'An updated linked dataset'
 virtual_fields:
   - name: 'delete_contents_on_destroy'
     description: |
       If set to `true`, delete all the tables in the
       dataset when destroying the resource; otherwise,
       destroying the resource will fail if tables are present.
+      For replicated datasets, secondary replicas are dropped and any
+      failover reservation is disassociated prior to deletion; when set
+      to `false`, this cleanup is skipped and deletion fails if tables,
+      routines, or models are present.
     type: Boolean
     default_value: false
 parameters:
@@ -521,3 +550,183 @@ properties:
         description: |
           The storage location URI for all tables in the dataset. Equivalent to hive metastore's
           database locationUri. Maximum length of 1024 characters.
+  - name: 'failoverReservationId'
+    type: String
+    # failoverReservationId is only returned with datasetView=BASIC_REPLICA_METADATA_VIEW and is absent from CAI assets
+    is_missing_in_cai: true
+    description: |
+      The failover reservation associated with the dataset, in regionless format.
+      For example, `{admin_project}.{failover_reservation}`.
+      See [Managed disaster recovery overview](https://cloud.google.com/bigquery/docs/managed-disaster-recovery#overview)
+      for more information.
+  - name: 'replicas'
+    type: Array
+    is_set: true
+    default_from_api: true
+    # replicas is only returned with datasetView=BASIC_REPLICA_METADATA_VIEW and is absent from CAI assets
+    is_missing_in_cai: true
+    set_hash_func: 'resourceBigqueryDatasetReplicasHash'
+    custom_expand: 'templates/terraform/custom_expand/bigquery_dataset_replicas.go.tmpl'
+    custom_flatten: 'templates/terraform/custom_flatten/bigquery_dataset_replicas.go.tmpl'
+    description: |
+      The list of replicas in a cross-region replicated or disaster recovery dataset.
+      When adding replicas, the primary replica in the dataset's location must be included.
+      Once a dataset has replicas configured, the primary replica cannot be dropped; to drop
+      all secondary replicas, specify only the primary replica in `replicas`.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: 'id'
+          type: String
+          required: true
+          description: |
+            The user-visible string identifier for this dataset replica. For example, `us-east4-replica`.
+        - name: 'location'
+          type: String
+          required: true
+          diff_suppress_func: 'tpgresource.CaseDiffSuppress'
+          description: |
+            The logical BigQuery region where this replica is located. This is uppercase if `US` or `EU`,
+            otherwise a lowercase cloud region like `asia-northeast1`.
+            See [Dataset locations](https://cloud.google.com/bigquery/docs/locations) for more information.
+        - name: 'replicaOptions'
+          type: NestedObject
+          is_missing_in_cai: true
+          description: |
+            Contains modification options for the replica when creating or adding the replica,
+            such as setting a Cloud KMS encryption key. These options are write-only in the
+            BigQuery API (not populated on `terraform import` or `google_bigquery_dataset`
+            data source reads) and immutable after the replica is created.
+          properties:
+            - name: 'defaultKmsKeyName'
+              type: String
+              description: |
+                The default Cloud KMS encryption key resource name for the replica.
+                When `default_encryption_configuration` is set on the dataset, a KMS key
+                must be provided on all replicas (including the primary replica) when
+                creating the dataset with `replicas` in a single step, and on each newly
+                added secondary replica when adding replicas to an existing dataset via
+                update; otherwise this field must not be set. This value is immutable after
+                the replica is created (changing a non-empty value on an existing replica
+                forces dataset replacement) and write-only in the BigQuery API (not returned
+                on `terraform import` or `google_bigquery_dataset` data source reads).
+        - name: 'replicaState'
+          type: String
+          output: true
+          description: |
+            The current replication state of the replica. Possible values include `PRIMARY`, `SECONDARY`,
+            `ASSIGNED_PRIMARY`, `PREVIOUSLY_ASSIGNED_PRIMARY`, and `BACKFILLING`.
+            See the [API documentation](https://cloud.google.com/bigquery/docs/reference/rest/v2/datasets#ReplicaState)
+            for more information.
+        - name: 'creationTime'
+          type: String
+          output: true
+          description: |
+            The timestamp when the replica was created, in RFC3339 format.
+        - name: 'backfillCompletionTime'
+          type: String
+          output: true
+          description: |
+            The time when the backfill was completed and the replica is ready to use, in RFC3339 format.
+        - name: 'primaryAssignmentTime'
+          type: String
+          output: true
+          description: |
+            The time at which the replica was assigned primary, in RFC3339 format.
+            Only one replica has this field populated at any point.
+        - name: 'primaryAssignmentCompletionTime'
+          type: String
+          output: true
+          description: |
+            After a new primary assignment is made, the time that the dataset's data has been
+            fully replicated to the replica, in RFC3339 format.
+        - name: 'failoverReservationUri'
+          type: String
+          output: true
+          description: |
+            The failover reservation resource name for the replica's region if this replica is
+            used for disaster recovery (DR), in the format
+            `projects/{project}/locations/{location}/reservations/{reservation}`.
+  - name: 'catalogSource'
+    type: String
+    output: true
+    description: |
+      The origin of the dataset. Possible values include `BIGLAKE` (dataset is backed by a
+      namespace stored natively in BigLake). If unset, the dataset is a native BigQuery dataset.
+  - name: 'linkedDatasetMetadata'
+    type: NestedObject
+    output: true
+    description: |
+      Metadata about the LinkedDataset. Filled out when the dataset type is `LINKED`.
+    properties:
+      - name: 'linkState'
+        type: String
+        output: true
+        description: |
+          Specifies whether Linked Dataset is currently in a linked state or not.
+          Possible values include `LINKED` and `UNLINKED`.
+          See the [API documentation](https://cloud.google.com/bigquery/docs/reference/rest/v2/datasets#LinkState)
+          for more information.
+  - name: 'linkedDatasetSource'
+    type: NestedObject
+    immutable: true
+    description: |
+      The source dataset reference when the dataset is of type `LINKED`. For all other dataset
+      types it is not set. This field cannot be updated once it is set.
+    properties:
+      - name: 'sourceDataset'
+        type: NestedObject
+        required: true
+        immutable: true
+        description: |
+          The source dataset reference.
+        properties:
+          - name: 'datasetId'
+            type: String
+            required: true
+            immutable: true
+            description: |
+              The ID of the source dataset, without the project name.
+          - name: 'projectId'
+            type: String
+            required: true
+            immutable: true
+            diff_suppress_func: 'tpgresource.CompareProjectNames'
+            description: |
+              The project ID or project number of the project containing the source dataset.
+              The BigQuery API always returns the project number in responses.
+  - name: 'restrictions'
+    type: NestedObject
+    output: true
+    description: |
+      Restriction config for all tables and dataset. If set, restrict certain accesses on the
+      dataset and all its tables based on the config. See
+      [Data egress](https://cloud.google.com/bigquery/docs/analytics-hub-introduction#data_egress)
+      for more details.
+    properties:
+      - name: 'type'
+        type: String
+        output: true
+        description: |
+          Specifies the type of dataset/table restriction. Possible values include
+          `RESTRICTED_DATA_EGRESS`.
+          See the [API documentation](https://cloud.google.com/bigquery/docs/reference/rest/v2/datasets#RestrictionType)
+          for more information.
+  - name: 'satisfiesPzi'
+    type: Boolean
+    output: true
+    description: |
+      Reserved for future use.
+  - name: 'satisfiesPzs'
+    type: Boolean
+    output: true
+    description: |
+      Reserved for future use.
+  - name: 'type'
+    type: String
+    output: true
+    description: |
+      The type of the dataset. Possible values include `DEFAULT`, `PUBLIC`, `LINKED`,
+      `EXTERNAL`, `BIGLAKE_ICEBERG`, and `BIGLAKE_HIVE`.
+      See the [API documentation](https://cloud.google.com/bigquery/docs/reference/rest/v2/datasets#resource:-dataset)
+      for more information.

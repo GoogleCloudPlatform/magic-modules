@@ -525,6 +525,103 @@ var FieldDefaultModificationTestCases = []fieldTestCase{
 		expectedViolation: true,
 		messageRegex:      " default value changed from `\"\"` to `<nil>` on",
 	},
+	{
+		name: "default removed and relaxed to optional + computed (default_from_api)",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  "foo",
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			Computed: true,
+		},
+		expectedViolation: false,
+	},
+	{
+		name: "falsey default removed and relaxed to optional + computed (default_from_api)",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  false,
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			Computed: true,
+		},
+		expectedViolation: false,
+	},
+	{
+		name: "empty string default removed and relaxed to optional + computed (default_from_api)",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  "",
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			Computed: true,
+		},
+		expectedViolation: false,
+	},
+	{
+		name: "default removed without computed (optional only)",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  "foo",
+		},
+		newField: &schema.Schema{
+			Optional: true,
+		},
+		expectedViolation: true,
+		messageRegex:      "default value changed from `foo` to `<nil>` on",
+	},
+	{
+		name: "default removed to computed only (output)",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  "foo",
+		},
+		newField: &schema.Schema{
+			Computed: true,
+		},
+		expectedViolation: true,
+	},
+	{
+		name: "default removed to required",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  "foo",
+		},
+		newField: &schema.Schema{
+			Required: true,
+		},
+		expectedViolation: true,
+	},
+	{
+		name: "default replaced with DefaultFunc on optional + computed",
+		oldField: &schema.Schema{
+			Optional: true,
+			Default:  "foo",
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			Computed: true,
+			DefaultFunc: func() (interface{}, error) {
+				return "bar", nil
+			},
+		},
+		expectedViolation: true,
+	},
+	{
+		name: "optional + computed to optional with default",
+		oldField: &schema.Schema{
+			Optional: true,
+			Computed: true,
+		},
+		newField: &schema.Schema{
+			Optional: true,
+			Default:  "foo",
+		},
+		expectedViolation: true,
+	},
 }
 
 func TestFieldBecomingComputedOnly(t *testing.T) {

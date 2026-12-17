@@ -1,0 +1,17 @@
+resource "google_apihub_spec" "{{$.PrimaryResourceId}}" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  api          = "{{index $.Vars "api"}}"
+  version      = "{{index $.Vars "version"}}"
+  spec_id      = "{{index $.ResourceIdVars "spec_id"}}"
+  display_name = "{{index $.Vars "display_name"}}"
+  source_uri   = "{{index $.Vars "source_uri"}}"
+
+  spec_type {
+    enum_values {
+      values {
+        id = "{{index $.Vars "spec_type_id"}}"
+      }
+    }
+  }
+}

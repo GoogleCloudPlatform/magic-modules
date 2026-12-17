@@ -2,6 +2,7 @@ package sql_test
 
 import (
 	"fmt"
+	"strconv"
 	"testing"
 	"time"
 
@@ -134,6 +135,16 @@ func testAccCheckGoogleSqlDatabaseEquals(n string, database *sqladmin.Database) 
 
 		if collation != database.Collation {
 			return fmt.Errorf("Error collation mismatch, (%s, %s)", collation, database.Collation)
+		}
+
+		if database.SqlserverDatabaseDetails != nil {
+			expectedCompatLevel := strconv.FormatInt(database.SqlserverDatabaseDetails.CompatibilityLevel, 10)
+			if got := rs.Primary.Attributes["sqlserver_database_details.0.compatibility_level"]; got != expectedCompatLevel {
+				return fmt.Errorf("Error compatibility_level mismatch, (%s, %s)", got, expectedCompatLevel)
+			}
+			if got := rs.Primary.Attributes["sqlserver_database_details.0.recovery_model"]; got != database.SqlserverDatabaseDetails.RecoveryModel {
+				return fmt.Errorf("Error recovery_model mismatch, (%s, %s)", got, database.SqlserverDatabaseDetails.RecoveryModel)
+			}
 		}
 
 		return nil
@@ -336,4 +347,84 @@ resource "google_sql_database" "database" {
   instance = google_sql_database_instance.instance.name
 }
 `, instanceName, dbName)
+}
+
+func TestAccSqlDatabase_sqlserver(t *testing.T) {
+	t.Parallel()
+
+	var database sqladmin.Database
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+		"root_password": acctest.RandString(t, 15),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccSqlDatabaseDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccSqlDatabase_sqlserver(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckGoogleSqlDatabaseExists(t, "google_sql_database.database", &database),
+					testAccCheckGoogleSqlDatabaseEquals("google_sql_database.database", &database),
+					resource.TestCheckResourceAttr("google_sql_database.database", "sqlserver_database_details.#", "1"),
+					resource.TestCheckResourceAttrSet("google_sql_database.database", "sqlserver_database_details.0.compatibility_level"),
+					resource.TestCheckResourceAttrSet("google_sql_database.database", "sqlserver_database_details.0.recovery_model"),
+					acctest.CheckDataSourceStateMatchesResourceStateWithIgnores(
+						"data.google_sql_database.qa",
+						"google_sql_database.database",
+						[]string{"deletion_policy"},
+					),
+					checkDatabasesListDataSourceStateMatchesResourceStateWithIgnores(
+						"data.google_sql_databases.qa",
+						"google_sql_database.database",
+						"google_sql_database.database",
+						map[string]struct{}{
+							"deletion_policy": {},
+							"id":              {},
+						},
+					),
+				),
+			},
+			{
+				ResourceName:      "google_sql_database.database",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccSqlDatabase_sqlserver(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_sql_database_instance" "instance" {
+  name                = "tf-test-sqlserver-%{random_suffix}"
+  region              = "us-central1"
+  database_version    = "SQLSERVER_2022_STANDARD"
+  root_password       = "%{root_password}"
+  deletion_protection = false
+  settings {
+    tier = "db-custom-1-3840"
+  }
+}
+
+resource "google_sql_database" "database" {
+  name     = "tf-test-db-%{random_suffix}"
+  instance = google_sql_database_instance.instance.name
+}
+
+data "google_sql_database" "qa" {
+  name     = google_sql_database.database.name
+  instance = google_sql_database_instance.instance.name
+}
+
+data "google_sql_databases" "qa" {
+  instance = google_sql_database_instance.instance.name
+  depends_on = [
+    google_sql_database.database,
+  ]
+}
+`, context)
 }

@@ -35,13 +35,16 @@ samples:
           toolset_id: toolset-id
   - name: ces_agent_remote_a2a_agent
     primary_resource_id: ces_agent_remote_a2a_agent
+    resource_id_vars:
+      agent_display_name: my-agent
+      agent_id: agent-id
+      app_display_name: my-app
+      app_id: app-id
     steps:
       - name: ces_agent_remote_a2a_agent
-        resource_id_vars:
-          agent_display_name: my-agent
-          agent_id: agent-id
-          app_display_name: my-app
-          app_id: app-id
+      - name: ces_agent_remote_a2a_agent_service_agent_id_token_auth
+      - name: ces_agent_remote_a2a_agent_unset_service_agent_id_token_auth
+        config_path: templates/terraform/samples/services/ces/ces_agent_remote_a2a_agent.tf.tmpl
   - name: ces_agent_remote_dialogflow_agent
     primary_resource_id: ces_agent_remote_dialogflow_agent
     steps:
@@ -562,6 +565,15 @@ properties:
                       `roles/iam.serviceAccountTokenCreator` role granted to the
                       CES service agent
                       `service-@gcp-sa-ces.iam.gserviceaccount.com`.
+              - name: serviceAgentIdTokenAuthConfig
+                type: NestedObject
+                description: |-
+                  Configurations for authentication with [ID
+                  token](https://cloud.google.com/docs/authentication/token-types#id) generated
+                  from service agent.
+                allow_empty_object: true
+                send_empty_value: true
+                properties: []
           - name: contextId
             type: String
             description: |-
@@ -718,3 +730,10 @@ properties:
     type: String
     description: Timestamp when the agent was last updated.
     output: true
+  - name: validationErrors
+    type: Array
+    description: |-
+      Misconfigurations or errors in the agent that may affect agent quality.
+    output: true
+    item_type:
+      type: String

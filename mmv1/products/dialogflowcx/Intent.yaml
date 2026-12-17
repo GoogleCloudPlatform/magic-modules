@@ -37,6 +37,7 @@ custom_code:
   pre_update: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
   pre_delete: templates/terraform/pre_delete/dialogflowcx_set_location_skip_default_obj.go.tmpl
   custom_import: templates/terraform/custom_import/dialogflowcx_intent.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/dialogflow_cx_set_location.go.tmpl
 samples:
   - name: dialogflowcx_intent_full
     primary_resource_id: basic_intent
@@ -195,3 +196,7 @@ properties:
       Human readable description for better understanding an intent like its scope, content, result etc. Maximum character limit: 140 characters.
     validation:
       function: validation.StringLenBetween(0, 140)
+  - name: dtmfPattern
+    type: String
+    description: |
+      Matching DTMF pattern for the intent.

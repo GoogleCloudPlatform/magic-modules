@@ -1,0 +1,11 @@
+resource "google_integrations_certificate" "{{$.PrimaryResourceId}}" {
+  location           = "{{index $.Vars "location"}}"
+  display_name       = "{{index $.ResourceIdVars "certificate_name"}}"
+  description        = "Initial expired certificate"
+  certificate_status = "EXPIRED"
+
+  raw_certificate {
+    ssl_certificate       = file("test-fixtures/cert.pem")
+    encrypted_private_key = file("test-fixtures/private-key.pem")
+  }
+}

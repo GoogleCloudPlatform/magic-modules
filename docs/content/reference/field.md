@@ -21,10 +21,28 @@ is not declared using the corresponding property.
 ### `type`
 Sets the expected data type of the field. All valid types are declared [here](https://github.com/GoogleCloudPlatform/magic-modules/blob/d7777055cb7618648725abd16d3b05e5c138fc56/mmv1/api/type.go#L673).
 
+### `description`
+Sets the human-readable description for the field in the provider schema and
+generated Registry documentation.
+
+Omit leading field-behavior tags (`Optional.`, `Required.`, `Output only.`,
+`Response only.`, `Input only.`, `Immutable.`, `Non-empty default.`,
+`Unordered list.`, and `Deprecated.`, plus `[...]` and `:` variants;
+`Identifier.` is allowed). MMv1 generates markers like `(Optional)`,
+`(Required)`, `(Output)`, and `(Deprecated)` from the field's schema attributes,
+so keeping them duplicates text like `(Optional) Optional. ...`.
+
 ### `min_version: beta`
 Marks the field (and any subfields) as beta-only. Ensure a beta version block
 is present in provider.yaml. Do not use if an ancestor field (or the overall
 resource) is already marked as beta-only.
+
+### `exact_version`
+Pins a field definition to a single provider version (for example,
+`exact_version: ga` when the GA API differs in `api_name` or schema from beta
+and newer providers). Do **not** use `exact_version: beta`—it silently omits the
+field from `nightly`, `private`, and `internal` providers; pair
+`exact_version: ga` with `min_version: beta` instead.
 
 ### `immutable`
 If true, the field is considered immutable - that is, only settable on create. If
@@ -69,6 +87,41 @@ Example:
 
 ```yaml
 update_verb: 'POST'
+```
+
+### `update_mask_fields`
+Overrides the field path(s) added to the `updateMask` query parameter when this
+field changes on a resource with [`update_mask: true`]({{< ref "/reference/resource#update_mask" >}}).
+
+By default, MMv1 adds the top-level field's API name to `updateMask` whenever
+any subfield inside it changes. Some APIs reject a top-level mask on nested
+objects—for example, when the object contains immutable or `OUTPUT_ONLY`
+subfields, or when the API only accepts leaf paths in `updateMask`. Setting
+`update_mask_fields` lets you declare the mutable leaf paths directly in YAML
+and is preferred over writing a [`pre_update`]({{< ref "/develop/custom-code#pre_post_injection" >}})
+hook to rewrite `updateMask`.
+
+Notes and trade-offs:
+
+- Only supported on top-level fields (or fields directly inside a
+  `flatten_object: true` parent); setting `update_mask_fields` on nested fields
+  fails validation.
+- Whenever any part of the field changes, **all** listed paths are included in
+  `updateMask`. This force-sets those subfields on update, which is generally
+  fine when Terraform sends the full object values. Only fall back to a
+  `pre_update` hook if the API rejects unchanged leaf paths or requires
+  per-subfield change detection.
+
+Example:
+
+```yaml
+- name: 'cacheParameters'
+  type: NestedObject
+  update_mask_fields:
+    - 'cache_parameters.cache_config.cifs_change_notify_enabled'
+    - 'cache_parameters.cache_config.writeback_enabled'
+  properties:
+    ...
 ```
 
 ### `required`
@@ -137,9 +190,10 @@ ignore_read: true
 
 ### `default_value`
 Sets a client-side default value for the field. This should be used if the
-API has a default value that applies in all cases and is stable. Removing
-or changing a default value is a breaking change. If unset, the field defaults
-to an "empty" value (such as zero, false, or an empty string).
+API has a default value that applies in all cases and is stable. Changing a
+default value, or removing it without switching to `default_from_api: true`,
+is a breaking change. If unset, the field defaults to an "empty" value (such
+as zero, false, or an empty string).
 
 Example:
 
@@ -234,9 +288,9 @@ Example:
 ```
 
 ### `at_least_one_of`
-Specifies a list of fields (including the current field) that cannot be
-specified at the same time (but at least one of which must be set). Must be
-set separately on all listed fields. Not supported within
+Specifies a list of fields (including the current field) of which at least one
+must be set (more than one may be set at the same time). Must be set separately
+on all listed fields. Not supported within
 [lists of nested objects](https://github.com/hashicorp/terraform-plugin-sdk/issues/470#issue-630928923).
 
 Example:
@@ -349,6 +403,14 @@ understand how the resource maps to the underlying API.
   api_name: otherFieldName
 ```
 
+Setting `api_name: '.'` on a nested property maps it to its parent's API field
+in generated resource metadata (`_generated_meta.yaml`), which is useful for
+synthetic child fields representing an empty API object (for example, an
+`enabled` boolean inside a nested block). Because `api_name` is also used during
+code generation, `api_name: '.'` is restricted to children of a `NestedObject`
+that sets both `custom_expand` and `custom_flatten`, and cannot be used with
+`flatten_object` on the property or its parent.
+
 ### `url_param_only`
 If true, the field is not sent in the resource body, and the provider does
 not read the field value from the API response. If unset or false, the field
@@ -362,8 +424,7 @@ url_param_only: true
 ## `Enum` properties
 
 ### `enum_values`
-Enum only. If the allowed values may change in the future, use a String field instead and link to API documentation
-stating the current allowed values in the String field's description. 
+Enum only. Use `Enum` when new values require new config or values change less than yearly (excluding external versions/catalogs); otherwise use `String` and link API docs in the description.
 See [Best practices: Validation]({{< ref "/best-practices/validation" >}}) for more information.
 
 Do not include UNSPECIFIED values in this list.

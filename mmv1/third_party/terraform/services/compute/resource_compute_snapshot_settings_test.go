@@ -13,6 +13,8 @@ import (
 )
 
 func TestAccComputeSnapshotSettings_snapshotSettings_update(t *testing.T) {
+	// Skip until GCE JITA provisioning bug for compute.snapshotSettings.patch is resolved (b/595679134).
+	acctest.SkipTestUntil(t, "2027-02-01")
 	t.Parallel()
 
 	context := map[string]interface{}{

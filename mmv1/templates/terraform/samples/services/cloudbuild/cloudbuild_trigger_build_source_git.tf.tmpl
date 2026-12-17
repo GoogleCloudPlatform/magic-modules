@@ -1,0 +1,19 @@
+resource "google_cloudbuild_trigger" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "cloudbuild_trigger_name"}}"
+  location = "us-central1"
+
+  build {
+    step {
+      name = "gcr.io/cloud-builders/gcloud"
+      args = ["version"]
+    }
+
+    source {
+      git_source {
+        url      = "{{index $.Vars "url"}}"
+        dir      = "{{index $.Vars "dir"}}"
+        revision = "{{index $.Vars "revision"}}"
+      }
+    }
+  }
+}

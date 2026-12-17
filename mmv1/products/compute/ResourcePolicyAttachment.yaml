@@ -38,6 +38,12 @@ id_format: '{{project}}/{{zone}}/{{instance}}/{{name}}'
 async:
   operation:
     base_url: '{{op_id}}'
+api_version:
+  ga: '2026-11-01'
+# base_url is the parent instance's self link, which google_compute_instance also
+# calls in tests without an API version header. Remove once google_compute_instance
+# uses api_version.
+exclude_api_version_test: true
 custom_code:
   encoder: templates/terraform/encoders/compute_resource_policy_attachment.go.tmpl
   decoder: templates/terraform/decoders/compute_resource_policy_attachment.go.tmpl

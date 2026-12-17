@@ -75,15 +75,28 @@ samples:
           - force_destroy
   - name: vertex_ai_featurestore_scaling
     primary_resource_id: featurestore
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: terraform_featurestore_3
+    ignore_read_extra:
+      - force_destroy
     steps:
       - name: vertex_ai_featurestore_scaling
-        resource_id_vars:
-          name: terraform_featurestore_3
-          kms_key_name: kms-name
-        test_vars_overrides:
-          kms_key_name: kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name
-        ignore_read_extra:
-          - force_destroy
+        vars:
+          label_value: bar
+          cpu_utilization_target: null
+          online_storage_ttl_days: null
+      - name: vertex_ai_featurestore_scaling
+        include_step_doc: true
+        vars:
+          label_value: bar
+          cpu_utilization_target: 60
+          online_storage_ttl_days: 30
+      - name: vertex_ai_featurestore_scaling
+        vars:
+          label_value: updated
+          cpu_utilization_target: 70
+          online_storage_ttl_days: 60
 virtual_fields:
   - name: force_destroy
     description: If set to true, any EntityTypes and Features for this Featurestore will also be deleted
@@ -152,12 +165,16 @@ properties:
             description: |
               The maximum number of nodes to scale up to. Must be greater than minNodeCount, and less than or equal to 10 times of 'minNodeCount'.
             required: true
+          - name: cpuUtilizationTarget
+            type: Integer
+            description: |
+              The cpu utilization that the Autoscaler should be trying to achieve. This number is on a scale from 0 (no utilization) to 100 (total utilization), and is limited between 10 and 80. When a cluster's CPU utilization exceeds the target that you have set, Bigtable immediately adds nodes to the cluster. When CPU utilization is substantially lower than the target, Bigtable removes nodes. If not set or set to 0, default to 50.
+            default_from_api: true
   - name: onlineStorageTtlDays
     type: Integer
     description: |
       TTL in days for feature values that will be stored in online serving storage. The Feature Store online storage periodically removes obsolete feature values older than onlineStorageTtlDays since the feature generation time. Note that onlineStorageTtlDays should be less than or equal to offlineStorageTtlDays for each EntityType under a featurestore. If not set, default to 4000 days
-    min_version: beta
-    default_value: 4000
+    default_from_api: true
   - name: encryptionSpec
     type: NestedObject
     description: |

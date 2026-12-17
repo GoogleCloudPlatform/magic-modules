@@ -22,8 +22,7 @@ references:
   api: https://cloud.google.com/apigee/docs/reference/apis/apigee/rest/v1/organizations.environments.keyvaluemaps/create
 docs:
 base_url: '{{env_id}}/keyvaluemaps'
-immutable: true
-self_link: '{{env_id}}/keyvaluemaps/{{name}}/entries'
+self_link: '{{env_id}}/keyvaluemaps/{{name}}'
 create_url: '{{env_id}}/keyvaluemaps'
 delete_url: '{{env_id}}/keyvaluemaps/{{name}}'
 import_format:
@@ -33,13 +32,12 @@ generate_list_resource: true
 list_response_is_array: true
 timeouts:
   insert_minutes: 1
-  update_minutes: 20
+  update_minutes: 1
   delete_minutes: 1
 exclude_sweeper: true
 autogen_async: true
 custom_code:
   decoder: templates/terraform/decoders/apigee_environment_keyvaluemaps.go.tmpl
-  custom_create: templates/terraform/custom_create/apigee_environment_keyvaluemaps.go.tmpl
   custom_import: templates/terraform/custom_import/apigee_environment_keyvaluemaps.go.tmpl
 samples:
   - name: apigee_environment_keyvaluemaps_basic
@@ -56,6 +54,20 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+        vars:
+          masked_values: false
+      - name: apigee_environment_keyvaluemaps_test
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+        vars:
+          masked_values: true
+      - name: apigee_environment_keyvaluemaps_test
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+        vars:
+          masked_values: null
   - name: apigee_environment_keyvaluemaps_beta_test
     primary_resource_id: apigee_environment_keyvaluemaps
     min_version: beta
@@ -67,6 +79,22 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+        vars:
+          masked_values: false
+      - name: apigee_environment_keyvaluemaps_beta_test
+        min_version: beta
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+        vars:
+          masked_values: true
+      - name: apigee_environment_keyvaluemaps_beta_test
+        min_version: beta
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+        vars:
+          masked_values: null
 parameters:
   - name: envId
     type: String
@@ -83,3 +111,13 @@ properties:
       Required. ID of the key value map.
     required: true
     immutable: true
+  - name: encrypted
+    type: Boolean
+    description: |
+      Flag that specifies whether entry values will be encrypted. This field is retained for backward compatibility and the value of encrypted will always be `true`. Apigee X and hybrid do not support unencrypted key value maps.
+    output: true
+  - name: maskedValues
+    type: Boolean
+    description: |
+      Flag that specifies whether entry values will be masked when returned.
+    send_empty_value: true

@@ -361,7 +361,6 @@ func TestAccComputeRegionBackendService_UDPFailOverPolicyUpdate(t *testing.T) {
 	})
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func TestAccComputeRegionBackendService_subsettingUpdate(t *testing.T) {
 	t.Parallel()
 
@@ -391,6 +390,7 @@ func TestAccComputeRegionBackendService_subsettingUpdate(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+{{ if ne $.TargetVersionName `ga` -}}
 			{
 				Config: testAccComputeRegionBackendService_imlbWithSubsettingSubsetSize(backendName, checkName, 3),
 			},
@@ -403,6 +403,7 @@ func TestAccComputeRegionBackendService_subsettingUpdate(t *testing.T) {
 				Config:      testAccComputeRegionBackendService_imlbWithSubsettingSubsetSize(backendName, checkName, -1),
 				ExpectError: regexp.MustCompile("Must be greater than or equal to 1"),
 			},
+{{- end }}
 		},
 	})
 }
@@ -548,7 +549,6 @@ func TestAccComputeRegionBackendService_withTrafficDuration(t *testing.T) {
 		},
 	})
 }
-{{- end }}
 
 func TestAccComputeRegionBackendService_withLogConfig(t *testing.T) {
 	t.Parallel()
@@ -1822,7 +1822,6 @@ resource "google_compute_health_check" "health_check" {
 `, serviceName, checkName)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeRegionBackendService_ilbWithSubsetting(serviceName, checkName string) string {
 	return fmt.Sprintf(`
 resource "google_compute_region_backend_service" "foobar" {
@@ -1862,6 +1861,7 @@ resource "google_compute_health_check" "health_check" {
 `, serviceName, checkName)
 }
 
+{{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeRegionBackendService_imlbWithSubsettingSubsetSize(serviceName, checkName string, subsetSize int64) string {
 	return fmt.Sprintf(`
 resource "google_compute_region_backend_service" "foobar" {
@@ -2010,7 +2010,6 @@ resource "google_compute_region_backend_service" "foobar" {
 `, ddosPolName, edgeSecName, polName, serviceName, polLink)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeRegionBackendService_withMaxInFlightRequests(
 	serviceName, igName, itName, checkName string, maxInFlight int64) string {
 	return fmt.Sprintf(`
@@ -2293,7 +2292,6 @@ resource "google_compute_region_health_check" "hc1" {
 }
 `, serviceName, duration, igName, itName, checkName)
 }
-{{- end }}
 
 func testAccComputeRegionBackendService_withLogConfig(serviceName, checkName string) string {
 	return fmt.Sprintf(`

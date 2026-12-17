@@ -134,6 +134,8 @@ properties:
       the latest fingerprint, make a `get()` request to retrieve the
       CompositeHealthCheck.
     output: true
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: "compute_region_composite_health_check_basic"
     primary_resource_id: "example_test_composite_health_check"

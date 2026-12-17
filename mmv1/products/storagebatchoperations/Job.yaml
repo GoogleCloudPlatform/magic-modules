@@ -36,6 +36,7 @@ async:
   result:
     resource_inside_response: true
 autogen_async: true
+generate_list_resource: true
 custom_code:
   custom_update: templates/terraform/custom_update/storage_batch_operations_job.go.tmpl
   pre_delete: templates/terraform/pre_delete/storage_batch_operations_job.go.tmpl
@@ -59,6 +60,45 @@ samples:
         resource_id_vars:
           bucket_name: tf-sample-bucket
           job_id: tf-job
+  - name: storage_batch_operations_rewrite_storage_class
+    primary_resource_id: tf-job
+    exclude_basic_doc: true
+    steps:
+      - name: storage_batch_operations_rewrite_storage_class
+        ignore_read_extra:
+          - delete_protection
+        resource_id_vars:
+          bucket_name: tf-sample-bucket
+          job_id: tf-job
+  - name: storage_batch_operations_project_source_basic
+    primary_resource_id: tf-job
+    steps:
+      - name: storage_batch_operations_project_source_basic
+        ignore_read_extra:
+          - delete_protection
+        resource_id_vars:
+          dataset_config_id: tf_sample_dc_basic
+          job_id: tf-job
+  - name: storage_batch_operations_project_source_filters
+    primary_resource_id: tf-job
+    exclude_basic_doc: true
+    steps:
+      - name: storage_batch_operations_project_source_filters
+        ignore_read_extra:
+          - delete_protection
+        resource_id_vars:
+          dataset_config_id: tf_sample_dc_filters
+          job_id: tf-job
+  - name: storage_batch_operations_project_source_full
+    primary_resource_id: tf-job
+    exclude_basic_doc: true
+    steps:
+      - name: storage_batch_operations_project_source_full
+        ignore_read_extra:
+          - delete_protection
+        resource_id_vars:
+          dataset_config_id: tf_sample_dc_full
+          job_id: tf-job
 virtual_fields:
   - name: delete_protection
     type: Boolean
@@ -70,6 +110,7 @@ parameters:
   - name: jobId
     type: String
     description: The ID of the job.
+    api_name: name
     immutable: true
     url_param_only: true
     validation:
@@ -150,6 +191,130 @@ properties:
                   type: String
                   description: Specifies objects in a manifest file.
                   immutable: true
+  - name: projectSource
+    type: NestedObject
+    description: |
+      Specifies a project source and filters to identify objects to be transformed.
+    immutable: true
+    conflicts:
+      - bucket_list
+    properties:
+      - name: project
+        type: String
+        required: true
+        immutable: true
+        description: |
+          Project name of the objects to be transformed. e.g. `projects/my-project` or `projects/123456`.
+      - name: insightsDatasetConfig
+        type: String
+        required: true
+        immutable: true
+        description: |
+          The resource identifier of the Storage Insights dataset configuration.
+          Storage batch operations uses the latest snapshot from this dataset as the
+          source to list and filter target objects. Format:
+          `projects/{project_id}/locations/{location}/datasetConfigs/{dataset_config}`.
+      - name: bucketFilters
+        type: NestedObject
+        immutable: true
+        description: |
+          Filters expressed in Common Expression Language (CEL) to apply to buckets
+          to identify buckets with objects to be transformed.
+        properties:
+          - name: expression
+            type: String
+            required: true
+            immutable: true
+            description: |
+              Textual representation of an expression in Common Expression Language syntax.
+          - name: title
+            type: String
+            immutable: true
+            description: |
+              Title for the expression, i.e. a short string describing its purpose.
+              This can be used e.g. in UIs which allow to enter the expression.
+          - name: description
+            type: String
+            immutable: true
+            description: |
+              Description of the expression. This is a longer text which describes the expression,
+              e.g. when hovered over it in a UI.
+          - name: location
+            type: String
+            immutable: true
+            description: |
+              String indicating the location of the expression for error reporting, e.g. a file
+              name and a position in the file.
+      - name: objectFilters
+        type: NestedObject
+        immutable: true
+        description: |
+          Filters expressed in Common Expression Language (CEL) to apply to objects
+          to identify objects to be transformed.
+        properties:
+          - name: expression
+            type: String
+            required: true
+            immutable: true
+            description: |
+              Textual representation of an expression in Common Expression Language syntax.
+          - name: title
+            type: String
+            immutable: true
+            description: |
+              Title for the expression, i.e. a short string describing its purpose.
+              This can be used e.g. in UIs which allow to enter the expression.
+          - name: description
+            type: String
+            immutable: true
+            description: |
+              Description of the expression. This is a longer text which describes the expression,
+              e.g. when hovered over it in a UI.
+          - name: location
+            type: String
+            immutable: true
+            description: |
+              String indicating the location of the expression for error reporting, e.g. a file
+              name and a position in the file.
+      - name: targetLocations
+        type: NestedObject
+        immutable: true
+        description: |
+          Specifies the Cloud Storage locations to include in the job.
+          If provided, only buckets and objects within these locations will be
+          discovered from the Storage Insights dataset as configured in the
+          `insights_dataset_config`.
+          If omitted, the job will discover buckets and objects from all locations
+          configured in the `insights_dataset_config`.
+        properties:
+          - name: locations
+            type: Array
+            required: true
+            immutable: true
+            min_size: 1
+            description: |
+              A list of Cloud Storage locations (e.g., `us-central1`) to include in the job.
+              If `snapshot_time` is omitted, the job automatically defaults to the most recent
+              snapshot timestamp that is successfully populated in both the `object_attributes_view`
+              and `bucket_attributes_view` across all specified locations.
+            item_type:
+              type: String
+          - name: snapshotTime
+            type: String
+            immutable: true
+            description: |
+              The exact Storage Insights snapshot timestamp to use for the job compatible
+              with the RFC 3339 format (e.g., `2024-01-02T03:04:05Z`).
+              If specified, this exact snapshot must exist in both the `object_attributes_view`
+              and `bucket_attributes_view` for every location listed in `locations`. If the
+              snapshot is missing from either view in any of the locations, the job fails.
+      - name: snapshotTime
+        type: String
+        output: true
+        description: |
+          The snapshot time used by the job to read the Storage Insights dataset for bucket
+          and object discovery. This field is populated by the service and reflects the exact
+          timestamp of the dataset snapshot used.
   - name: deleteObject
     type: NestedObject
     description: allows batch operations to delete objects in bucket
@@ -273,9 +438,26 @@ properties:
     properties:
       - name: kmsKey
         type: String
-        required: true
         description: valid kms key
         immutable: true
+        at_least_one_of:
+          - rewrite_object.0.kms_key
+          - rewrite_object.0.storage_class
+      - name: storageClass
+        type: Enum
+        description: |
+          Rewrites the object to the specified storage class.
+          Setting this field will perform a full byte copy of the object if the storage class is different from the object's current storage class.
+          If Autoclass is enabled on the bucket, storage class changes are ignored by Cloud Storage.
+        immutable: true
+        at_least_one_of:
+          - rewrite_object.0.kms_key
+          - rewrite_object.0.storage_class
+        enum_values:
+          - STANDARD
+          - NEARLINE
+          - COLDLINE
+          - ARCHIVE
   - name: putObjectHold
     type: NestedObject
     description: allows to update temporary hold or eventBased hold for objects in bucket.

@@ -198,6 +198,9 @@ func listAndAction{{ $.ResourceName }}(action sweeper.ResourceAction) error {
 				Project:   config.Project,
 				RawURL:    pageUrl,
 				UserAgent: config.UserAgent,
+{{- if $.ApiVersion }}
+				ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 			})
 			if err != nil {
 				log.Printf("[INFO][SWEEPER_LOG] Error in response from request %s: %s", pageUrl, err)
@@ -518,6 +521,9 @@ func deleteResource{{ $.ResourceName }}(config *transport_tpg.Config, d *tpgreso
 			RawURL:    updateURL,
 			UserAgent: config.UserAgent,
 			Body:      updateObj,
+{{- if $.ApiVersion }}
+			ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 		})
 
 		if err != nil {
@@ -578,6 +584,9 @@ func deleteResource{{ $.ResourceName }}(config *transport_tpg.Config, d *tpgreso
 		Project:   config.Project,
 		RawURL:    url,
 		UserAgent: config.UserAgent,
+{{- if $.ApiVersion }}
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 	})
 	if err != nil {
 		log.Printf("[INFO][SWEEPER_LOG] Error deleting for url %s : %s", url, err)

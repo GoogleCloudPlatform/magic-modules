@@ -1,0 +1,76 @@
+data "google_project" "test_project" {
+}
+
+resource "google_secret_manager_secret" "secret-basic" {
+  secret_id = "{{index $.ResourceIdVars "secret_id"}}"
+  replication {
+    user_managed {
+      replicas {
+        location = "us-central1"
+      }
+    }
+  }
+}
+
+resource "google_secret_manager_secret_version" "secret-version-1" {
+  secret      = google_secret_manager_secret.secret-basic.id
+  secret_data = "dummypassword1"
+}
+
+resource "google_secret_manager_secret_version" "secret-version-2" {
+  secret      = google_secret_manager_secret.secret-basic.id
+  secret_data = "dummypassword2"
+  depends_on  = [google_secret_manager_secret_version.secret-version-1]
+}
+
+resource "google_secret_manager_secret_iam_member" "secret_iam" {
+  secret_id = google_secret_manager_secret.secret-basic.id
+  role      = "roles/secretmanager.admin"
+  member    = "serviceAccount:${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  depends_on = [
+    google_secret_manager_secret_version.secret-version-1,
+    google_secret_manager_secret_version.secret-version-2,
+  ]
+}
+
+resource "google_integration_connectors_connection" "{{$.PrimaryResourceId}}" {
+  name              = "{{index $.ResourceIdVars "connection_name"}}"
+  description       = "tf listener auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/pubsub/versions/1"
+  config_variable {
+    key          = "project_id"
+    string_value = "connectors-example"
+  }
+  config_variable {
+    key          = "topic_id"
+    string_value = "test"
+  }
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+      destination {
+        host = "https://test.zendesk.com"
+      }
+    }
+    listener_auth_config {
+      auth_type = "SSH_PUBLIC_KEY"
+      ssh_public_key {
+        username  = "sshuser1"
+        cert_type = "PEMKEY_BLOB"
+        ssh_client_cert {
+          secret_version = google_secret_manager_secret_version.secret-version-1.name
+        }
+        ssh_client_cert_pass {
+          secret_version = google_secret_manager_secret_version.secret-version-1.name
+        }
+      }
+      additional_variables {
+        key          = "sample_string_updated"
+        string_value = "sampleString2"
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}

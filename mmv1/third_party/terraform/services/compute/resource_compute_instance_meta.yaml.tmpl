@@ -148,10 +148,10 @@ fields:
     field: 'network_interface.access_config.network_tier'
   - api_field: 'networkInterfaces.accessConfigs.publicPtrDomainName'
     field: 'network_interface.access_config.public_ptr_domain_name'
-{{- if ne $.TargetVersionName "ga" }}
+  - api_field: 'networkInterfaces.accessConfigs.setPublicPtr'
+    field: 'network_interface.access_config.public_ptr_domain_name'
   - api_field: 'networkInterfaces.accessConfigs.securityPolicy'
     field: 'network_interface.access_config.security_policy'
-{{- end }}
   - api_field: 'networkInterfaces.aliasIpRanges.ipCidrRange'
     field: 'network_interface.alias_ip_range.ip_cidr_range'
   - api_field: 'networkInterfaces.aliasIpRanges.subnetworkRangeName'
@@ -174,10 +174,8 @@ fields:
     field: 'network_interface.ipv6_access_config.network_tier'
   - api_field: 'networkInterfaces.ipv6AccessConfigs.publicPtrDomainName'
     field: 'network_interface.ipv6_access_config.public_ptr_domain_name'
-{{- if ne $.TargetVersionName "ga" }}
   - api_field: 'networkInterfaces.ipv6AccessConfigs.securityPolicy'
     field: 'network_interface.ipv6_access_config.security_policy'
-{{- end }}
   - api_field: 'networkInterfaces.ipv6AccessType'
     field: 'network_interface.ipv6_access_type'
   - api_field: 'networkInterfaces.ipv6Address'
@@ -208,10 +206,8 @@ fields:
     field: 'network_interface.igmp_query'
   - api_field: 'networkInterfaces.queueCount'
     field: 'network_interface.queue_count'
-{{- if ne $.TargetVersionName "ga" }}
   - api_field: 'networkInterfaces.accessConfigs.securityPolicy'
     field: 'network_interface.security_policy'
-{{- end }}
   - api_field: 'networkInterfaces.stackType'
     field: 'network_interface.stack_type'
   - api_field: 'networkInterfaces.subnetwork'
@@ -236,11 +232,9 @@ fields:
   - api_field: 'resourcePolicies'
   - api_field: 'scheduling.automaticRestart'
   - api_field: 'scheduling.availabilityDomain'
-{{- if ne $.TargetVersionName "ga" }}
   - api_field: 'scheduling.gracefulShutdown.enabled'
   - api_field: 'scheduling.gracefulShutdown.maxDuration.nanos'
   - api_field: 'scheduling.gracefulShutdown.maxDuration.seconds'
-{{- end }}
   - api_field: 'scheduling.hostErrorTimeoutSeconds'
   - api_field: 'scheduling.instanceTerminationAction'
   - api_field: 'scheduling.localSsdRecoveryTimeout.nanos'
@@ -258,9 +252,7 @@ fields:
   - api_field: 'scheduling.onInstanceStopAction.discardLocalSsd'
   - api_field: 'scheduling.preemptible'
   - api_field: 'scheduling.provisioningModel'
-{{- if ne $.TargetVersionName "ga" }}
   - api_field: 'scheduling.skipGuestOsShutdown'
-{{- end }}
   - api_field: 'scheduling.preemptionNoticeDuration.nanos'
   - api_field: 'scheduling.preemptionNoticeDuration.seconds'
   - api_field: 'scheduling.terminationTime'

@@ -109,7 +109,7 @@ The following arguments are supported:
 * `enable_display` - Enable [Virtual Displays](https://cloud.google.com/compute/docs/instances/enable-instance-virtual-display#verify_display_driver) on this instance.
 **Note**: [`allow_stopping_for_update`](#allow_stopping_for_update) must be set to true in order to update this field.
 
-* `confidential_instance_config` - Enable [Confidential Mode](https://cloud.google.com/compute/confidential-vm/docs/about-cvm) on this VM. Structure is [documented below](#nested_confidential_instance_config)
+* `confidential_instance_config` - Enable [Confidential Mode](https://docs.cloud.google.com/compute/confidential-vm/docs/about-cvm) on this VM. Structure is [documented below](#nested_confidential_instance_config)
 
 * `key_revocation_action_type` - Action to be taken when a customer's encryption key is revoked.
 
@@ -268,6 +268,20 @@ The `disk_encryption_key` block supports:
 * `provisioning_model` - Describe the type of provisioning model for the instance. Can be `STANDARD`, `SPOT`, `FLEX_START`, or `RESERVATION_BOUND`.
 
 * `instance_termination_action` - Describe the type of termination action for `SPOT` VM. Can be `STOP` or `DELETE`.  Read more on [here](https://cloud.google.com/compute/docs/instances/create-use-spot) 
+
+* `graceful_shutdown` - Settings for the instance to perform a graceful shutdown. Structure is [documented below](#nested_graceful_shutdown).
+
+<a name="nested_graceful_shutdown"></a>The `graceful_shutdown` block supports:
+
+* `enabled` - Opts-in for graceful shutdown.
+
+* `max_duration` - The time allotted for the instance to gracefully shut down. Structure is [documented below](#nested_max_duration).
+
+<a name="nested_max_duration"></a>The `max_duration` block supports:
+
+* `seconds` - Span of time at a resolution of a second.
+
+* `nanos` - Span of time that's a fraction of a second at nanosecond resolution.
 
 <a name="nested_guest_accelerator"></a>The `guest_accelerator` block supports:
 

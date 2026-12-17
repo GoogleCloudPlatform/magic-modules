@@ -1,0 +1,177 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: DataDomain
+description: |
+  A DataDomain is a logical grouping of data resources for governance,
+  discovery, and management at scale.
+references:
+  guides:
+    About data domains: https://cloud.google.com/dataplex/docs/data-domains-overview
+  api: https://cloud.google.com/dataplex/docs/reference/rest/v1/projects.locations.dataDomains
+base_url: projects/{{project}}/locations/{{location}}/dataDomains
+self_link: projects/{{project}}/locations/{{location}}/dataDomains/{{data_domain_id}}
+create_url: projects/{{project}}/locations/{{location}}/dataDomains?dataDomainId={{data_domain_id}}
+update_mask: true
+update_verb: PATCH
+id_format: projects/{{project}}/locations/{{location}}/dataDomains/{{data_domain_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/dataDomains/{{data_domain_id}}
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+async:
+  actions: ['create', 'delete', 'update']
+  type: OpAsync
+  operation:
+    base_url: '{{op_id}}'
+  result:
+    resource_inside_response: true
+autogen_async: true
+# User-provided label cannot start with goog-
+exclude_attribution_label: true
+samples:
+  - name: dataplex_data_domain_basic
+    primary_resource_id: primary
+    resource_id_vars:
+      data_domain_id: data-domain-basic
+    steps:
+      - name: dataplex_data_domain_basic
+  - name: dataplex_data_domain_full
+    primary_resource_id: primary
+    resource_id_vars:
+      parent_data_domain_id: data-domain-parent
+      data_domain_id: data-domain-child
+    steps:
+      - name: dataplex_data_domain_full
+      - name: dataplex_data_domain_full_update
+      - name: dataplex_data_domain_full_unset
+parameters:
+  - name: location
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |
+      The location where the data domain will be created.
+  - name: dataDomainId
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |
+      DataDomain identifier.
+      * Must contain only lowercase letters, numbers and hyphens.
+      * Must start with a letter.
+      * Must be between 1-63 characters.
+      * Must end with a number or a letter.
+      * Must be unique within the project and location.
+properties:
+  - name: name
+    type: String
+    output: true
+    description: |
+      The relative resource name of the DataDomain, of the form:
+      `projects/{project_id_or_number}/locations/{location_id}/dataDomains/{data_domain_id}`.
+  - name: uid
+    type: String
+    output: true
+    description: |
+      System-generated globally unique ID for the DataDomain.
+  - name: displayName
+    type: String
+    required: true
+    description: |
+      User-friendly display name.
+  - name: description
+    type: String
+    description: |
+      User-provided description of the DataDomain.
+  - name: parentDataDomain
+    type: String
+    immutable: true
+    diff_suppress_func: tpgresource.ProjectNumberDiffSuppress
+    description: |
+      The resource name of the parent DataDomain.
+      Empty if this is a top-level DataDomain.
+      Format: `projects/{project_id_or_number}/locations/{location}/dataDomains/{parent_data_domain_id}`.
+      This field is immutable after creation.
+  - name: labels
+    type: KeyValueLabels
+    description: |
+      User-defined labels for the DataDomain.
+  - name: contacts
+    type: NestedObject
+    required: true
+    description: |
+      Contact info for the Data Domains.
+    properties:
+      - name: identities
+        type: Array
+        required: true
+        description: |
+          Identities of the business contacts.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: contactName
+              type: String
+              required: true
+              description: |
+                Name of the contact person for the Data Domain; unvalidated freeform text.
+            - name: contactRole
+              type: String
+              required: true
+              diff_suppress_func: tpgresource.CaseDiffSuppress
+              description: |
+                Designation of the person, such as Data Steward or Data Analyst.
+                Example values: `owner`, `steward`, `producer`, `admin`.
+                At least one contact must have the role `owner`. The API stores
+                the role in lowercase, so the value is compared case-insensitively.
+            - name: contactId
+              type: String
+              description: |
+                Email ID or freeform ID of the contact person.
+  - name: policyMember
+    type: NestedObject
+    output: true
+    description: |
+      Policy member strings of this resource.
+    properties:
+      - name: iamPolicyUidPrincipal
+        type: String
+        output: true
+        description: |
+          IAM policy binding member referring to a Google Cloud resource by
+          system-assigned unique identifier. If a resource is deleted and
+          recreated with the same name, the binding will not be applicable to
+          the new resource.
+      - name: iamPolicyNamePrincipal
+        type: String
+        output: true
+        description: |
+          IAM policy binding member referring to a Google Cloud resource by
+          user-assigned name. If a resource is deleted and recreated with the
+          same name, the binding will not be applicable to the new resource.
+  - name: createTime
+    type: String
+    output: true
+    description: |
+      The time at which the DataDomain was created.
+  - name: updateTime
+    type: String
+    output: true
+    description: |
+      The time at which the DataDomain was last updated.

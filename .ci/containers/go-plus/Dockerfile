@@ -31,11 +31,7 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-RUN wget https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip \
-    && echo "178b2a602251bb68b94732aceca2cc1023d87597cb83dba92cab31b6689edb4d  terraform_1.14.3_linux_amd64.zip" | sha256sum -c - \
-    && unzip terraform_1.14.3_linux_amd64.zip \
-    && rm terraform_1.14.3_linux_amd64.zip \
-    && mv ./terraform /bin/terraform
+COPY --from=hashicorp/terraform:1.14.3@sha256:20056ea0d2706f2a944e202befa8a558dbcc5798da0b64f884b2647aab82a4ef /bin/terraform /bin/terraform
 
 # Copy Go dependencies and Go build cache
 COPY --from=builder /go/pkg/mod /go/pkg/mod

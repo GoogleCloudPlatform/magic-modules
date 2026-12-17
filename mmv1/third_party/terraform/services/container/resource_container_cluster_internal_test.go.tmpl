@@ -12,6 +12,9 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/hashicorp/go-cty/cty"
+{{- if ne $.TargetVersionName "ga" }}
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
+{{- end }}
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
@@ -1494,6 +1497,26 @@ func TestUnitContainerCluster_expandControlPlaneEndpointsAndManConfig(t *testing
 			isCreate:  true,
 			wantJSON:  `{"dnsEndpointConfig":{"allowExternalTraffic":true,"enableK8sCertsViaDns":false,"enableK8sTokensViaDns":false},"ipEndpointsConfig":{"authorizedNetworksConfig":{},"enablePublicEndpoint":true,"enabled":true,"globalAccess":false,"privateEndpointSubnetwork":""}}`,
 		},
+		"create with ip endpoints disabled sends private_endpoint_subnetwork": {
+			attrs: map[string]string{
+				"id":                       "id",
+				"private_cluster_config.#": "1",
+				"private_cluster_config.0.private_endpoint_subnetwork": "psc-subnet",
+			},
+			rawConfig: cpecRawConfig(cty.NullVal(cty.Bool), cty.False),
+			isCreate:  true,
+			wantJSON:  `{"dnsEndpointConfig":{"enableK8sCertsViaDns":false,"enableK8sTokensViaDns":false},"ipEndpointsConfig":{"enabled":false,"privateEndpointSubnetwork":"psc-subnet"}}`,
+		},
+		"update with ip endpoints disabled omits private_endpoint_subnetwork": {
+			attrs: map[string]string{
+				"id":                       "id",
+				"private_cluster_config.#": "1",
+				"private_cluster_config.0.private_endpoint_subnetwork": "psc-subnet",
+			},
+			rawConfig: cpecRawConfig(cty.NullVal(cty.Bool), cty.False),
+			isCreate:  false,
+			wantJSON:  `{"dnsEndpointConfig":{"enableK8sCertsViaDns":false,"enableK8sTokensViaDns":false},"ipEndpointsConfig":{"enabled":false}}`,
+		},
 		"update with omitted ip_endpoints_config when disabled in state": {
 			attrs: map[string]string{
 				"id": "id",
@@ -1582,6 +1605,453 @@ func TestUnitContainerCluster_expandControlPlaneEndpointsAndManConfig(t *testing
 			}
 			if string(got) != tc.wantJSON {
 				t.Errorf("got %s, want %s", got, tc.wantJSON)
+			}
+		})
+	}
+}
+{{- if ne $.TargetVersionName "ga" }}
+
+func TestUnitContainerCluster_wizSensorSecretSyncOrdering(t *testing.T) {
+	t.Parallel()
+
+	clusterSchema := ResourceContainerCluster().Schema
+	r := &schema.Resource{Schema: map[string]*schema.Schema{
+		"addons_config":            clusterSchema["addons_config"],
+		"min_master_version":       clusterSchema["min_master_version"],
+		"secret_sync_config":       clusterSchema["secret_sync_config"],
+		"workload_identity_config": clusterSchema["workload_identity_config"],
+	}}
+
+	// simulateUpdateOrder mirrors the ordering of the four relevant steps in
+	// resourceContainerClusterUpdate.
+	simulateUpdateOrder := func(d *schema.ResourceData) []string {
+		var steps []string
+		workloadIdentityUpdated := false
+		secretSyncUpdated := false
+
+		if wizSensorNeedsSecretSync(d) {
+			if isEnablingWorkloadIdentity(d) {
+				steps = append(steps, "workload_identity_config:enable")
+				workloadIdentityUpdated = true
+			}
+			if isTransitioningSecretSyncToEnabled(d) {
+				steps = append(steps, "secret_sync_config:enable")
+				secretSyncUpdated = true
+			}
+		}
+
+		if d.HasChange("addons_config") {
+			if _, ok := d.GetOk("addons_config"); ok {
+				steps = append(steps, "addons_config")
+			}
+		}
+
+		if ver := d.Get("min_master_version").(string); d.HasChange("min_master_version") && ver != "" {
+			steps = append(steps, "min_master_version")
+		}
+
+		if !workloadIdentityUpdated && isEnablingWorkloadIdentity(d) {
+			steps = append(steps, "workload_identity_config:enable")
+			workloadIdentityUpdated = true
+		}
+
+		if d.HasChange("secret_sync_config") && !secretSyncUpdated {
+			steps = append(steps, "secret_sync_config")
+		}
+
+		if d.HasChange("workload_identity_config") && !workloadIdentityUpdated {
+			steps = append(steps, "workload_identity_config")
+		}
+
+		return steps
+	}
+
+	const (
+		pool   = "my-proj.svc.id.goog"
+		regURI = "projects/my-proj/secrets/wiz-reg/versions/1"
+		keyURI = "projects/my-proj/secrets/wiz-key/versions/1"
+	)
+
+	baseState := func(wiPool string, ssEnabled bool, wizEnabled bool, withURIs bool) *terraform.InstanceState {
+		attrs := map[string]string{
+			"id":                                          "projects/my-proj/locations/us-east1-b/clusters/c1",
+			"min_master_version":                          "1.36.4-gke.1495000",
+			"workload_identity_config.#":                  "1",
+			"workload_identity_config.0.workload_pool":    wiPool,
+			"secret_sync_config.#":                        "1",
+			"secret_sync_config.0.enabled":                "false",
+			"secret_sync_config.0.rotation_config.#":      "0",
+			"addons_config.#":                             "1",
+			"addons_config.0.http_load_balancing.#":       "1",
+			"addons_config.0.http_load_balancing.0.disabled": "false",
+			"addons_config.0.wiz_sensor_config.#":         "1",
+			"addons_config.0.wiz_sensor_config.0.enabled": "false",
+			"addons_config.0.wiz_sensor_config.0.registry_secret_uri": "",
+			"addons_config.0.wiz_sensor_config.0.api_key_secret_uri":  "",
+			"addons_config.0.wiz_sensor_config.0.proxy_secret_uri":    "",
+		}
+		if ssEnabled {
+			attrs["secret_sync_config.0.enabled"] = "true"
+		}
+		if wizEnabled {
+			attrs["addons_config.0.wiz_sensor_config.0.enabled"] = "true"
+		}
+		if withURIs {
+			attrs["addons_config.0.wiz_sensor_config.0.registry_secret_uri"] = regURI
+			attrs["addons_config.0.wiz_sensor_config.0.api_key_secret_uri"] = keyURI
+		}
+		return &terraform.InstanceState{ID: attrs["id"], Attributes: attrs}
+	}
+
+	cases := []struct {
+		name      string
+		prior     *terraform.InstanceState
+		config    map[string]interface{}
+		wantOrder []string
+	}{
+		{
+			name:  "enable WI + secret_sync + wiz secret URIs in single step",
+			prior: baseState("", false, true, false),
+			config: map[string]interface{}{
+				"min_master_version":       "1.36.4-gke.1495000",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled":             true,
+						"registry_secret_uri": regURI,
+						"api_key_secret_uri":  keyURI,
+					}},
+				}},
+			},
+			wantOrder: []string{
+				"workload_identity_config:enable",
+				"secret_sync_config:enable",
+				"addons_config",
+			},
+		},
+		{
+			name:  "enable secret_sync + wiz secret URIs when WI already enabled",
+			prior: baseState(pool, false, true, false),
+			config: map[string]interface{}{
+				"min_master_version":       "1.36.4-gke.1495000",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled":             true,
+						"registry_secret_uri": regURI,
+						"api_key_secret_uri":  keyURI,
+					}},
+				}},
+			},
+			wantOrder: []string{
+				"secret_sync_config:enable",
+				"addons_config",
+			},
+		},
+		{
+			name:  "non-Wiz min_master_version upgrade + WI enable + secret_sync enable stays after master upgrade",
+			prior: baseState("", false, false, false),
+			config: map[string]interface{}{
+				"min_master_version":       "1.37.0-gke.100",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
+			},
+			wantOrder: []string{
+				"min_master_version",
+				"workload_identity_config:enable",
+				"secret_sync_config",
+			},
+		},
+		{
+			name:  "wiz already enabled with URIs: rotation_config update stays after min_master_version",
+			prior: baseState(pool, true, true, true),
+			config: map[string]interface{}{
+				"min_master_version":       "1.37.0-gke.100",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config": []interface{}{map[string]interface{}{
+					"enabled":         true,
+					"rotation_config": []interface{}{map[string]interface{}{"enabled": true, "rotation_interval": "120s"}},
+				}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"http_load_balancing": []interface{}{map[string]interface{}{"disabled": true}},
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled":             true,
+						"registry_secret_uri": regURI,
+						"api_key_secret_uri":  keyURI,
+					}},
+				}},
+			},
+			wantOrder: []string{
+				"addons_config",
+				"min_master_version",
+				"secret_sync_config",
+			},
+		},
+		{
+			name:  "teardown disables addons_config then secret_sync_config then workload_identity_config",
+			prior: baseState(pool, true, true, true),
+			config: map[string]interface{}{
+				"min_master_version":       "1.36.4-gke.1495000",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": ""}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": false}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled": false,
+					}},
+				}},
+			},
+			wantOrder: []string{
+				"addons_config",
+				"secret_sync_config",
+				"workload_identity_config",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			diff, err := r.SimpleDiff(context.Background(), tc.prior, terraform.NewResourceConfigRaw(tc.config), nil)
+			if err != nil {
+				t.Fatalf("SimpleDiff: %v", err)
+			}
+			d, err := schema.InternalMap(r.SchemaMap()).Data(tc.prior, diff)
+			if err != nil {
+				t.Fatalf("Data: %v", err)
+			}
+
+			got := simulateUpdateOrder(d)
+			if diff := cmp.Diff(tc.wantOrder, got); diff != "" {
+				t.Errorf("unexpected update order (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestUnitContainerCluster_stackTypeIpv6ForceNew(t *testing.T) {
+	t.Parallel()
+
+	clusterSchema := ResourceContainerCluster().Schema
+	r := &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"name":                 clusterSchema["name"],
+			"ip_allocation_policy": clusterSchema["ip_allocation_policy"],
+		},
+		CustomizeDiff: customdiff.ForceNewIfChange("ip_allocation_policy.0.stack_type", isStackTypeIpv6Change),
+	}
+
+	cases := map[string]struct {
+		oldStackType string
+		newStackType string
+		wantForceNew bool
+	}{
+		"IPV4 to IPV4_IPV6 stays in-place": {
+			oldStackType: "IPV4",
+			newStackType: "IPV4_IPV6",
+			wantForceNew: false,
+		},
+		"IPV4_IPV6 to IPV4 stays in-place": {
+			oldStackType: "IPV4_IPV6",
+			newStackType: "IPV4",
+			wantForceNew: false,
+		},
+		"IPV4 to IPV6 forces replacement": {
+			oldStackType: "IPV4",
+			newStackType: "IPV6",
+			wantForceNew: true,
+		},
+		"IPV4_IPV6 to IPV6 forces replacement": {
+			oldStackType: "IPV4_IPV6",
+			newStackType: "IPV6",
+			wantForceNew: true,
+		},
+		"IPV6 to IPV4 forces replacement": {
+			oldStackType: "IPV6",
+			newStackType: "IPV4",
+			wantForceNew: true,
+		},
+		"IPV6 to IPV4_IPV6 forces replacement": {
+			oldStackType: "IPV6",
+			newStackType: "IPV4_IPV6",
+			wantForceNew: true,
+		},
+		"IPV6 unchanged does not force replacement": {
+			oldStackType: "IPV6",
+			newStackType: "IPV6",
+			wantForceNew: false,
+		},
+	}
+
+	for name, tc := range cases {
+		tc := tc
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := isStackTypeIpv6Change(context.Background(), tc.oldStackType, tc.newStackType, nil); got != tc.wantForceNew {
+				t.Errorf("isStackTypeIpv6Change(%q, %q) = %v, want %v", tc.oldStackType, tc.newStackType, got, tc.wantForceNew)
+			}
+
+			prior := &terraform.InstanceState{
+				ID: "projects/p/locations/us-central1-c/clusters/c",
+				Attributes: map[string]string{
+					"id":                                "projects/p/locations/us-central1-c/clusters/c",
+					"name":                              "c",
+					"ip_allocation_policy.#":            "1",
+					"ip_allocation_policy.0.stack_type": tc.oldStackType,
+				},
+			}
+			cfg := map[string]interface{}{
+				"name": "c",
+				"ip_allocation_policy": []interface{}{
+					map[string]interface{}{
+						"stack_type": tc.newStackType,
+					},
+				},
+			}
+
+			diff, err := r.SimpleDiff(context.Background(), prior, terraform.NewResourceConfigRaw(cfg), nil)
+			if err != nil {
+				t.Fatalf("SimpleDiff: %v", err)
+			}
+
+			var gotForceNew bool
+			if diff != nil {
+				if attr, ok := diff.Attributes["ip_allocation_policy.0.stack_type"]; ok {
+					gotForceNew = attr.RequiresNew
+				}
+			}
+			if gotForceNew != tc.wantForceNew {
+				t.Errorf("ip_allocation_policy.0.stack_type RequiresNew = %v, want %v (diff: %+v)", gotForceNew, tc.wantForceNew, diff)
+			}
+		})
+	}
+}
+{{- end }}
+
+func TestUnitContainerCluster_flattenIPAllocationPolicy(t *testing.T) {
+	t.Parallel()
+
+	r := ResourceContainerCluster()
+
+	cases := map[string]struct {
+		cluster            *container.Cluster
+		wantNetworkingMode string
+		wantStackType      string
+		wantNil            bool
+	}{
+		"routes cluster with use_ip_aliases=false and IPV4 returns nil": {
+			cluster: &container.Cluster{
+				IpAllocationPolicy: &container.IPAllocationPolicy{
+					UseIpAliases: false,
+					StackType:    "IPV4",
+				},
+			},
+			wantNetworkingMode: "ROUTES",
+			wantNil:            true,
+		},
+		"single-stack IPV6 cluster with use_ip_aliases=false preserves block": {
+			cluster: &container.Cluster{
+				IpAllocationPolicy: &container.IPAllocationPolicy{
+					UseIpAliases: false,
+					StackType:    "IPV6",
+				},
+			},
+			wantNetworkingMode: "VPC_NATIVE",
+			wantStackType:      "IPV6",
+			wantNil:            false,
+		},
+		"vpc-native cluster with empty stack_type defaults to IPV4": {
+			cluster: &container.Cluster{
+				IpAllocationPolicy: &container.IPAllocationPolicy{
+					UseIpAliases: true,
+				},
+			},
+			wantNetworkingMode: "VPC_NATIVE",
+			wantStackType:      "IPV4",
+			wantNil:            false,
+		},
+	}
+
+	for name, tc := range cases {
+		tc := tc
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			d := r.TestResourceData()
+			got, err := flattenIPAllocationPolicy(tc.cluster, d, &transport_tpg.Config{})
+			if err != nil {
+				t.Fatalf("flattenIPAllocationPolicy: %v", err)
+			}
+			if gotMode := d.Get("networking_mode").(string); gotMode != tc.wantNetworkingMode {
+				t.Errorf("networking_mode = %q, want %q", gotMode, tc.wantNetworkingMode)
+			}
+			if tc.wantNil {
+				if got != nil {
+					t.Errorf("got %v, want nil", got)
+				}
+				return
+			}
+			if len(got) != 1 {
+				t.Fatalf("len(got) = %d, want 1", len(got))
+			}
+			if gotStack := got[0]["stack_type"]; gotStack != tc.wantStackType {
+				t.Errorf("stack_type = %v, want %q", gotStack, tc.wantStackType)
+			}
+		})
+	}
+}
+
+func TestContainerStatusMessage(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		statusMessage string
+		conditions    []*container.StatusCondition
+		want          string
+	}{
+		"prefers statusMessage when present": {
+			statusMessage: "GCE stockout in zone",
+			conditions: []*container.StatusCondition{
+				{Code: "GCE_STOCKOUT", CanonicalCode: "UNAVAILABLE", Message: "duplicate condition"},
+			},
+			want: "GCE stockout in zone",
+		},
+		"falls back to conditions with code": {
+			conditions: []*container.StatusCondition{
+				{Code: "GCE_STOCKOUT", CanonicalCode: "UNAVAILABLE", Message: "zone out of resources"},
+			},
+			want: "[GCE_STOCKOUT]: zone out of resources",
+		},
+		"prefers canonicalCode over UNKNOWN code": {
+			conditions: []*container.StatusCondition{
+				{Code: "UNKNOWN", CanonicalCode: "INTERNAL", Message: "internal error"},
+			},
+			want: "[INTERNAL]: internal error",
+		},
+		"joins multiple conditions and skips nil": {
+			conditions: []*container.StatusCondition{
+				nil,
+				{CanonicalCode: "FAILED_PRECONDITION", Message: "first issue"},
+				{Message: "second issue"},
+				{CanonicalCode: "UNAVAILABLE"},
+			},
+			want: "[FAILED_PRECONDITION]: first issue; second issue; UNAVAILABLE",
+		},
+		"empty when neither statusMessage nor conditions set": {
+			want: "",
+		},
+	}
+
+	for name, tc := range cases {
+		tc := tc
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := containerStatusMessage(tc.statusMessage, tc.conditions); got != tc.want {
+				t.Errorf("containerStatusMessage() = %q, want %q", got, tc.want)
 			}
 		})
 	}

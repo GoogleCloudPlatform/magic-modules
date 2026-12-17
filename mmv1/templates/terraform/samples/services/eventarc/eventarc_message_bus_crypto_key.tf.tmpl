@@ -1,0 +1,8 @@
+resource "google_eventarc_message_bus" "{{$.PrimaryResourceId}}" {
+  location        = "{{index $.TestEnvVars "region"}}"
+  message_bus_id  = "{{index $.ResourceIdVars "message_bus_id"}}"
+  crypto_key_name = "{{index $.Vars "key"}}"
+  logging_config {
+    log_severity = "ALERT"
+  }
+}

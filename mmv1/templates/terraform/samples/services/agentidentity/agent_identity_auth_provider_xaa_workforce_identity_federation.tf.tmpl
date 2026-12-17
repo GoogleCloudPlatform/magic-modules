@@ -1,0 +1,12 @@
+resource "google_agent_identity_auth_provider" "{{$.PrimaryResourceId}}" {
+  location         = "us-central1"
+  auth_provider_id = "{{index $.ResourceIdVars "auth_provider_id"}}"
+  description      = "Cross-App Access auth provider with Workforce Identity Federation and direct ID-JAG input"
+
+  auth_provider_type_params {
+    xaa_auth_provider {
+      workforce_identity_federation {}
+      id_jag_input {}
+    }
+  }
+}

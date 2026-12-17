@@ -84,6 +84,7 @@ service/artifactregistry:
 service/assuredworkloads:
   resources:
   - google_assured_workloads_workload
+  - google_assured_workloads_v2_.*
 service/backupdr:
   resources:
   - google_backup_dr_.*
@@ -407,7 +408,10 @@ service/developerconnect:
 service/dialogflow:
   resources:
   - google_dialogflow_companion_agent
+  - google_dialogflow_conversation_dataset
   - google_dialogflow_conversation_profile
+  - google_dialogflow_knowledge_base
+  - google_dialogflow_regional_document
   - google_dialogflow_sip_trunk
 service/dialogflow-cx:
   resources:
@@ -812,6 +816,7 @@ service/spanner:
   - google_spanner_.*
 service/speech:
   resources:
+  - google_speech_.*
   - google_speech_to_text_.*
 service/sqladmin-cp:
   resources:
@@ -843,9 +848,15 @@ service/tpu:
 service/transcoder:
   resources:
   - google_transcoder_.*
+service/translate:
+  resources:
+  - google_translate_.*
 service/vectorsearch:
   resources:
   - google_vector_search_.*
+service/vmmigration:
+  resources:
+  - google_vmmigration_.*
 service/vmwareengine:
   resources:
   - google_vmwareengine_.*

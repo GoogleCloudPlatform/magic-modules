@@ -1,11 +1,15 @@
 package cloudfunctions_test
 
 import (
+	"bytes"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/secretmanager"
@@ -92,6 +96,16 @@ func TestAccCloudFunctionsFunction_basic(t *testing.T) {
 						"trigger_http", "true"),
 					resource.TestCheckResourceAttr(funcResourceName,
 						"version_id", "1"),
+					resource.TestCheckResourceAttrSet(funcResourceName,
+						"build_id"),
+					resource.TestCheckResourceAttrSet(funcResourceName,
+						"build_name"),
+					resource.TestCheckResourceAttrSet(funcResourceName,
+						"update_time"),
+					resource.TestCheckResourceAttrSet(funcResourceName,
+						"satisfies_pzi"),
+					resource.TestCheckResourceAttrSet(funcResourceName,
+						"satisfies_pzs"),
 					testAccCloudFunctionsFunctionHasLabel("my-label", "my-label-value", &function),
 					testAccCloudFunctionsFunctionHasEnvironmentVariable("TEST_ENV_VARIABLE",
 						"test-env-variable-value", &function),
@@ -701,6 +715,160 @@ func TestAccCloudFunctionsFunction_abiuCRUD(t *testing.T) {
 			},
 		},
 	})
+}
+
+func TestAccCloudFunctionsFunction_eventTriggerService(t *testing.T) {
+	t.Parallel()
+
+	zipFilePath := acctest.CreateZIPArchiveForCloudFunctionSource(t, testBucketTriggerPath)
+	defer os.Remove(zipFilePath)
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+		"zip_file_path": zipFilePath,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudFunctionsFunctionDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCloudFunctionsFunction_eventTriggerService(context),
+				Check: resource.TestCheckResourceAttr(
+					"google_cloudfunctions_function.function", "event_trigger.0.service", "storage.googleapis.com"),
+			},
+			{
+				ResourceName:      "google_cloudfunctions_function.function",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func TestAccCloudFunctionsFunction_sourceUploadUrl(t *testing.T) {
+	// Calls GenerateUploadUrl and uploads a zip archive via a short-lived signed
+	// URL out-of-band before acctest.VcrTest, which is non-deterministic and
+	// cannot be replayed under VCR.
+	acctest.SkipIfVcr(t)
+	t.Parallel()
+
+	zipFilePath := acctest.CreateZIPArchiveForCloudFunctionSource(t, testHTTPTriggerPath)
+	defer os.Remove(zipFilePath)
+	zipFileUpdatePath := acctest.CreateZIPArchiveForCloudFunctionSource(t, testHTTPTriggerUpdatePath)
+	defer os.Remove(zipFileUpdatePath)
+
+	var uploadUrl1, uploadUrl2 string
+	if os.Getenv("TF_ACC") != "" {
+		acctest.AccTestPreCheck(t)
+		uploadUrl1 = testAccCloudFunctionsFunctionGenerateAndUpload(t, zipFilePath)
+		uploadUrl2 = testAccCloudFunctionsFunctionGenerateAndUpload(t, zipFileUpdatePath)
+	}
+
+	context := map[string]interface{}{
+		"random_suffix":      acctest.RandString(t, 10),
+		"zip_file_path":      zipFilePath,
+		"source_upload_url1": uploadUrl1,
+		"source_upload_url2": uploadUrl2,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudFunctionsFunctionDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCloudFunctionsFunction_sourceUploadUrl(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_cloudfunctions_function.function", "source_upload_url"),
+					resource.TestCheckResourceAttr("google_cloudfunctions_function.function", "version_id", "1"),
+				),
+			},
+			{
+				ResourceName:      "google_cloudfunctions_function.function",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccCloudFunctionsFunction_sourceUploadUrlUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_cloudfunctions_function.function", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_cloudfunctions_function.function", "source_upload_url"),
+					resource.TestCheckResourceAttr("google_cloudfunctions_function.function", "version_id", "2"),
+				),
+			},
+			{
+				ResourceName:      "google_cloudfunctions_function.function",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccCloudFunctionsFunction_sourceUploadUrlUnset(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_cloudfunctions_function.function", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_cloudfunctions_function.function", "source_upload_url", ""),
+					resource.TestCheckResourceAttr("google_cloudfunctions_function.function", "version_id", "3"),
+				),
+			},
+			{
+				ResourceName:      "google_cloudfunctions_function.function",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccCloudFunctionsFunctionGenerateAndUpload(t *testing.T, zipFilePath string) string {
+	t.Helper()
+
+	config := acctest.GoogleProviderConfig(t)
+	project := envvar.GetTestProjectFromEnv()
+	region := envvar.GetTestRegionFromEnv()
+	if region == "" {
+		region = "us-central1"
+	}
+	parent := fmt.Sprintf("projects/%s/locations/%s", project, region)
+
+	resp, err := tpgcloudfunctions.NewClient(config, config.UserAgent).Projects.Locations.Functions.GenerateUploadUrl(
+		parent, &cloudfunctions.GenerateUploadUrlRequest{},
+	).Do()
+	if err != nil {
+		t.Fatalf("failed to generate upload url: %v", err)
+	}
+
+	zipBytes, err := os.ReadFile(zipFilePath)
+	if err != nil {
+		t.Fatalf("failed to read zip archive %s: %v", zipFilePath, err)
+	}
+
+	req, err := http.NewRequest(http.MethodPut, resp.UploadUrl, bytes.NewReader(zipBytes))
+	if err != nil {
+		t.Fatalf("failed to create upload request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/zip")
+	req.Header.Set("x-goog-content-length-range", "0,104857600")
+
+	httpResp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("failed to upload zip archive: %v", err)
+	}
+	defer httpResp.Body.Close()
+	if httpResp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(httpResp.Body)
+		t.Fatalf("failed to upload zip archive: status=%d body=%s", httpResp.StatusCode, string(body))
+	}
+
+	return resp.UploadUrl
 }
 
 func testAccCheckCloudFunctionsFunctionDestroyProducer(t *testing.T) func(s *terraform.State) error {
@@ -1691,4 +1859,127 @@ resource "google_cloudfunctions_function" "function" {
   min_instances = 3
 }
 `, bucketName, zipFilePath, functionName)
+}
+
+func testAccCloudFunctionsFunction_eventTriggerService(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_client_config" "current" {}
+
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-bucket-%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_object" "archive" {
+  name   = "index.zip"
+  bucket = google_storage_bucket.bucket.name
+  source = "%{zip_file_path}"
+}
+
+resource "google_cloudfunctions_function" "function" {
+  name                  = "tf-test-%{random_suffix}"
+  runtime               = "nodejs22"
+  available_memory_mb   = 128
+  source_archive_bucket = google_storage_bucket.bucket.name
+  source_archive_object = google_storage_bucket_object.archive.name
+  timeout               = 61
+  entry_point           = "helloGCS"
+  event_trigger {
+    event_type = "google.storage.object.finalize"
+    resource   = "projects/${data.google_client_config.current.project}/buckets/${google_storage_bucket.bucket.name}"
+    service    = "storage.googleapis.com"
+    failure_policy {
+      retry = false
+    }
+  }
+}
+`, context)
+}
+
+func testAccCloudFunctionsFunction_sourceUploadUrl(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+locals {
+  source_upload_url_initial = "%{source_upload_url1}"
+}
+
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-bucket-%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_object" "archive" {
+  name   = "index.zip"
+  bucket = google_storage_bucket.bucket.name
+  source = "%{zip_file_path}"
+}
+
+resource "google_cloudfunctions_function" "function" {
+  name                = "tf-test-%{random_suffix}"
+  runtime             = "nodejs22"
+  available_memory_mb = 128
+  source_upload_url   = local.source_upload_url_initial
+  trigger_http        = true
+  timeout             = 61
+  entry_point         = "helloGET"
+}
+`, context)
+}
+
+func testAccCloudFunctionsFunction_sourceUploadUrlUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+locals {
+  source_upload_url_updated = "%{source_upload_url2}"
+}
+
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-bucket-%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_object" "archive" {
+  name   = "index.zip"
+  bucket = google_storage_bucket.bucket.name
+  source = "%{zip_file_path}"
+}
+
+resource "google_cloudfunctions_function" "function" {
+  name                = "tf-test-%{random_suffix}"
+  runtime             = "nodejs22"
+  available_memory_mb = 128
+  source_upload_url   = local.source_upload_url_updated
+  trigger_http        = true
+  timeout             = 61
+  entry_point         = "helloGET"
+}
+`, context)
+}
+
+func testAccCloudFunctionsFunction_sourceUploadUrlUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_storage_bucket" "bucket" {
+  name                        = "tf-test-bucket-%{random_suffix}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_object" "archive" {
+  name   = "index.zip"
+  bucket = google_storage_bucket.bucket.name
+  source = "%{zip_file_path}"
+}
+
+resource "google_cloudfunctions_function" "function" {
+  name                  = "tf-test-%{random_suffix}"
+  runtime               = "nodejs22"
+  available_memory_mb   = 128
+  source_archive_bucket = google_storage_bucket.bucket.name
+  source_archive_object = google_storage_bucket_object.archive.name
+  trigger_http          = true
+  timeout               = 61
+  entry_point           = "helloGET"
+}
+`, context)
 }

@@ -1,0 +1,25 @@
+resource "google_vmmigration_source" "{{$.PrimaryResourceId}}" {
+  location  = "us-central1"
+  source_id = "{{index $.ResourceIdVars "source_id"}}"
+
+  aws {
+    aws_region = "us-east-1"
+
+    access_key_creds {
+      access_key_id     = "my-aws-access-key-id"
+      secret_access_key = "my-aws-secret-access-key"
+      session_token     = "initial-session-token"
+    }
+
+    inventory_tag_list {
+      key   = "env"
+      value = "staging"
+    }
+
+    inventory_security_group_names = ["sg-initial"]
+
+    migration_resources_user_tags = {
+      team = "infra"
+    }
+  }
+}

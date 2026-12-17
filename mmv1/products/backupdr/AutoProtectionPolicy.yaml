@@ -34,6 +34,8 @@ timeouts:
   update_minutes: 20
   delete_minutes: 20
 autogen_async: true
+custom_code:
+  decoder: templates/terraform/decoders/backup_dr_auto_protection_policy.go.tmpl
 samples:
   - name: backup_dr_auto_protection_policy_basic
     primary_resource_id: my-auto-protection-policy
@@ -55,7 +57,7 @@ samples:
         resource_id_vars:
           backup_vault_id: bv-app-update
           instance_backup_plan_id: bp-app-update-vm
-          disk_backup_plan_id: bp-app-update-disk
+          updated_instance_backup_plan_id: bp-app-update-vm-2
           auto_protection_policy_id: app-update
 parameters:
   - name: location
@@ -129,13 +131,13 @@ properties:
         - name: resourceType
           type: String
           required: true
+          immutable: true
           description: |
             The type of resource that this policy automatically protects, for example
             `compute.googleapis.com/Instance` or `compute.googleapis.com/Disk`.
         - name: backupPlan
           type: String
           required: true
-          diff_suppress_func: tpgresource.ProjectNumberDiffSuppress
           description: |
             The resource name of the backup plan to apply to the matching resources, in the format
             `projects/{project}/locations/{location}/backupPlans/{backup_plan_id}`. The backup plan
@@ -150,7 +152,7 @@ properties:
     type: String
     output: true
     description: |
-      The etag of the auto protection policy, used for optimistic concurrency control.
+      The etag of the auto protection policy.
   - name: createTime
     type: String
     output: true
@@ -164,32 +166,38 @@ properties:
   - name: policyEvaluationSummary
     type: NestedObject
     output: true
+    allow_empty_object: true
     description: |
       A summary of the last run of the job that applies the policy to matching resources.
     properties:
       - name: matchingResourceCount
         type: String
         output: true
+        custom_flatten: templates/terraform/custom_flatten/default_zero_string.go.tmpl
         description: |
           The number of resources that currently match the policy's criteria.
       - name: protectedResourceCount
         type: String
         output: true
+        custom_flatten: templates/terraform/custom_flatten/default_zero_string.go.tmpl
         description: |
           The number of matching resources that are successfully protected.
       - name: failedResourceCount
         type: String
         output: true
+        custom_flatten: templates/terraform/custom_flatten/default_zero_string.go.tmpl
         description: |
           The number of matching resources whose protection failed during the last job run.
   - name: bindingSummary
     type: NestedObject
     output: true
+    allow_empty_object: true
     description: |
       A summary of the scopes that the policy is applied to through bindings.
     properties:
       - name: projectCount
         type: String
         output: true
+        custom_flatten: templates/terraform/custom_flatten/default_zero_string.go.tmpl
         description: |
           The total number of projects protected by the policy.

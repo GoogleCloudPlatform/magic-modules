@@ -154,6 +154,7 @@ properties:
       type: NestedObject
       properties:
         - name: aspectKey
+          api_name: key
           type: String
           required: true
           validation:
@@ -164,6 +165,7 @@ properties:
             If the aspect is attached directly to the entry: {project_number}.{locationId}.{aspectTypeId}
             If the aspect is attached to an entry's path: {project_number}.{locationId}.{aspectTypeId}@{path}
         - name: aspect
+          api_name: value
           type: NestedObject
           required: true
           properties:
@@ -192,6 +194,27 @@ properties:
               required: true
               description: |
                 The content of the aspect in JSON form, according to its aspect type schema. The maximum size of the field is 120KB (encoded as UTF-8).
+            - name: aspectSource
+              type: NestedObject
+              description: |
+                Information related to the source system of the aspect.
+              properties:
+                - name: createTime
+                  type: Time
+                  validation:
+                    function: validation.IsRFC3339Time
+                  description: |
+                    The time the aspect was created in the source system.
+                - name: updateTime
+                  type: Time
+                  validation:
+                    function: validation.IsRFC3339Time
+                  description: |
+                    The time the aspect was last updated in the source system.
+                - name: dataVersion
+                  type: String
+                  description: |
+                    The version of the data format used to produce this data. This field is used to indicated when the underlying data format changes (e.g., schema modifications, changes to the source URL format definition, etc).
   - name: parentEntry
     type: String
     immutable: true
@@ -268,3 +291,10 @@ properties:
           Location of the resource in the source system. You can search the entry by this location.
           By default, this should match the location of the entry group containing this entry.
           A different value allows capturing the source location for data external to Google Cloud.
+  - name: entryGroupType
+    type: String
+    output: true
+    description: |
+      The type of the EntryGroup that this entry belongs to. The default value is an empty string.
+      Recognized values include:
+      * `context-set`: EntryGroup containing context set data assets.
