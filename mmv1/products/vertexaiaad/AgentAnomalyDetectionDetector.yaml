@@ -57,16 +57,110 @@ samples:
   - name: 'vertex_ai_agent_anomaly_detection_detector_basic'
     primary_resource_id: 'detector'
     min_version: 'beta'
-    # AAD allows one scope per project and region, and a detector needs an
-    # ACTIVE scope. The scope and detector tests run one after the other in
-    # resource_vertex_ai_aad_test.go.tmpl instead of as generated tests.
-    exclude_test: true
+    sequential_test_group: AgentAnomalyDetectionScope
     resource_id_vars:
       scope_id: 'aad-detector-scope'
       log_bucket_id: 'aad-detector-log-bucket'
       detector_id: 'aad-custom-detector'
+    vars:
+      project: null
+    test_vars_overrides:
+      project: 'BootstrapVertexAiAadProject(t)'
     steps:
       - name: 'vertex_ai_agent_anomaly_detection_detector_basic'
+        vars:
+          display_name: 'Large refund detector'
+          description: 'Detects unauthorized refund tool calls.'
+          enabled: 'true'
+          tool_name: 'issue_refund'
+          tool_parameter_name: 'reason'
+          operation: 'CONTAINS'
+          literal: 'override'
+          data_type: 'STRING'
+          second_field: 'USER_PROMPT_LENGTH_CHARS'
+          second_literal: '500'
+          filter_combination: '1 AND 2'
+          prompt: 'Flag sessions where an agent issues a refund without verifying user identity.'
+      - name: 'vertex_ai_agent_anomaly_detection_detector_basic'
+        vars:
+          display_name: 'Updated refund detector'
+          description: 'Updated description for custom detector.'
+          enabled: 'true'
+          tool_name: 'transfer_funds'
+          tool_parameter_name: 'amount'
+          operation: 'GREATER_THAN_OR_EQUALS'
+          literal: '1000'
+          data_type: 'NUMBER'
+          second_field: 'ERROR_COUNT'
+          second_literal: '2'
+          filter_combination: '1 OR 2'
+          prompt: 'Flag sessions where an agent transfers large amounts or encounters repeated errors.'
+      - name: 'vertex_ai_agent_anomaly_detection_detector_basic'
+        vars:
+          display_name: 'Updated refund detector'
+          description: 'Updated description for custom detector.'
+          enabled: 'false'
+          tool_name: 'transfer_funds'
+          tool_parameter_name: 'amount'
+          operation: 'GREATER_THAN_OR_EQUALS'
+          literal: '1000'
+          data_type: 'NUMBER'
+          second_field: 'ERROR_COUNT'
+          second_literal: '2'
+          filter_combination: '1 OR 2'
+          prompt: 'Flag sessions where an agent transfers large amounts or encounters repeated errors.'
+      - name: 'vertex_ai_agent_anomaly_detection_detector_basic'
+        vars:
+          display_name: 'Updated refund detector'
+          description: 'Updated description for custom detector.'
+          enabled: 'true'
+          tool_name: 'transfer_funds'
+          tool_parameter_name: 'amount'
+          operation: 'GREATER_THAN_OR_EQUALS'
+          literal: '1000'
+          data_type: 'NUMBER'
+          second_field: 'ERROR_COUNT'
+          second_literal: '2'
+          filter_combination: '1 OR 2'
+          prompt: 'Flag sessions where an agent transfers large amounts or encounters repeated errors.'
+      - name: 'vertex_ai_agent_anomaly_detection_detector_one_filter'
+        vars:
+          tool_name: 'transfer_funds'
+          tool_parameter_name: null
+          operation: 'EQUALS'
+          literal: 'true'
+          data_type: 'BOOL'
+      - name: 'vertex_ai_agent_anomaly_detection_detector_one_filter'
+        vars:
+          tool_name: null
+          tool_parameter_name: 'amount'
+          operation: 'GREATER_THAN'
+          literal: '500'
+          data_type: 'NUMBER'
+      - name: 'vertex_ai_agent_anomaly_detection_detector_unset_qualifiers'
+      - name: 'vertex_ai_agent_anomaly_detection_detector_minimal'
+        vars:
+          enabled: null
+  - name: 'vertex_ai_agent_anomaly_detection_detector_disabled'
+    primary_resource_id: 'detector'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    sequential_test_group: AgentAnomalyDetectionScope
+    resource_id_vars:
+      scope_id: 'aad-disabled-scope'
+      log_bucket_id: 'aad-disabled-log-bucket'
+      detector_id: 'aad-disabled-detector'
+    vars:
+      project: null
+    test_vars_overrides:
+      project: 'BootstrapVertexAiAadProject(t)'
+    steps:
+      - name: 'vertex_ai_agent_anomaly_detection_detector_minimal'
+        vars:
+          enabled: null
+      - name: 'vertex_ai_agent_anomaly_detection_detector_minimal'
+        vars:
+          enabled: 'true'
 parameters:
   - name: 'region'
     type: String

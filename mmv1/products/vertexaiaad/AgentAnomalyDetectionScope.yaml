@@ -49,19 +49,32 @@ async:
 samples:
   - name: 'vertex_ai_agent_anomaly_detection_scope_basic'
     primary_resource_id: 'scope'
-    # AAD allows one scope per project and region, and the detector test also
-    # needs a scope. The scope (including auto_enroll = false) and detector
-    # tests run one after the other in resource_vertex_ai_aad_test.go.tmpl
-    # instead of as generated tests.
-    exclude_test: true
+    sequential_test_group: AgentAnomalyDetectionScope
     steps:
       - name: 'vertex_ai_agent_anomaly_detection_scope_basic'
         resource_id_vars:
           scope_id: 'agent-anomaly-detection-scope'
           log_bucket_id: 'aad-log-bucket'
         vars:
+          project: null
           kms_key_name: 'projects/keys-project/locations/us/keyRings/key-ring/cryptoKeys/crypto-key'
         test_vars_overrides:
+          project: 'BootstrapVertexAiAadProject(t)'
+          kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us").CryptoKey.Name'
+  - name: 'vertex_ai_agent_anomaly_detection_scope_auto_enroll_false'
+    primary_resource_id: 'scope'
+    exclude_basic_doc: true
+    sequential_test_group: AgentAnomalyDetectionScope
+    steps:
+      - name: 'vertex_ai_agent_anomaly_detection_scope_auto_enroll_false'
+        resource_id_vars:
+          scope_id: 'agent-anomaly-detection-scope'
+          log_bucket_id: 'aad-log-bucket'
+        vars:
+          project: null
+          kms_key_name: 'projects/keys-project/locations/us/keyRings/key-ring/cryptoKeys/crypto-key'
+        test_vars_overrides:
+          project: 'BootstrapVertexAiAadProject(t)'
           kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us").CryptoKey.Name'
 parameters:
   - name: 'region'
