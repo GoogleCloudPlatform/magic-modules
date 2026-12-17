@@ -86,6 +86,9 @@ To do this you should:
 * When you've finished customising your build, click "Run Build" at the bottom of the modal.
 
 Select `OFF`, `ERROR`, `WARN`, `INFO`, `DEBUG` or `TRACE` for Terraform logging. Only package builds need the debug upload identity.
+The upload step tags the build `debug-logs-uploaded`, `debug-logs-not-produced` or `debug-logs-failed`.
+Authentication or transfer failures produce a warning, not a test failure. A missing tag means no delivery report.
+Tags describe a build's upload attempt, not the existence of a particular file.
 
 
 

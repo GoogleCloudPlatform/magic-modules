@@ -87,16 +87,10 @@ fun BuildSteps.tagBuildToIndicateTriggerMethod() {
         name = "Set build tag to indicate if build is run automatically or manually triggered"
         scriptContent = """
             #!/bin/bash
-            TRIGGERED_BY_USERNAME="${'$'}TC_TRIGGER_USER"
-
-            if [[ "${'$'}TRIGGERED_BY_USERNAME" = "n/a" ]] ; then
-                echo "Build was triggered as part of automated testing. We know this because the \`triggeredBy.username\` value was \`n/a\`, value: ${'$'}{TRIGGERED_BY_USERNAME}"
-                TAG="cron-trigger"
-                echo "##teamcity[addBuildTag '${'$'}{TAG}']"
+            if [[ "${'$'}TC_TRIGGER_USER" == "n/a" ]]; then
+                echo "##teamcity[addBuildTag 'cron-trigger']"
             else
-                echo "Build was triggered manually. We know this because \`triggeredBy.username\` has a non- \`n/a\` value: ${'$'}{TRIGGERED_BY_USERNAME}"
-                TAG="manual-trigger"
-                echo "##teamcity[addBuildTag '${'$'}{TAG}']"
+                echo "##teamcity[addBuildTag 'manual-trigger']"
             fi
         """.trimIndent()
         // ${'$'} is required to allow creating a script in TeamCity that contains
@@ -185,11 +179,24 @@ fun BuildSteps.saveArtifactsToGCS() {
             #!/bin/bash
             set -eu
             unset GOOGLE_CREDENTIALS
-            echo "Post-test step - storage artifacts(debug logs) to GCS"
-
-            if ! compgen -G "./debug*" > /dev/null; then
-                echo "No debug artifacts found; skipping GCS upload"
+            shopt -s nullglob
+            logs=(./debug-*.txt)
+            if (( ${'$'}{#logs[@]} == 0 )); then
+                echo "##teamcity[addBuildTag 'debug-logs-not-produced']"
                 exit 0
+            fi
+            for log in "${'$'}{logs[@]}"; do
+                [[ -f "${'$'}log" && ! -L "${'$'}log" && "${'$'}log" =~ ^\./debug-[A-Za-z0-9_.-]+\.txt$ ]] ||
+                    { echo "Unexpected debug log file" >&2; exit 1; }
+            done
+            [[ "${'$'}TC_PROJECT" =~ ^[A-Za-z0-9_-]+$ && "${'$'}BUILD_NUMBER" =~ ^[A-Za-z0-9_-]+$ ]] ||
+                { echo "Invalid project or build number" >&2; exit 1; }
+            if [[ "${'$'}TC_TRIGGER_USER" == "n/a" ]]; then
+                folder="nightly/${'$'}TC_PROJECT/$(date +%%Y-%%m-%%d)"
+            else
+                [[ "${'$'}TC_BRANCH" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$ ]] ||
+                    { echo "Invalid log branch" >&2; exit 1; }
+                folder="manual/${'$'}TC_PROJECT/${'$'}TC_BRANCH"
             fi
 
             # Authenticate gcloud CLI
@@ -199,30 +206,13 @@ fun BuildSteps.saveArtifactsToGCS() {
             trap 'rm -rf -- "${'$'}CLOUDSDK_CONFIG"' EXIT
             echo "${'$'}{GOOGLE_CREDENTIALS_GCS}" > "${'$'}CLOUDSDK_CONFIG/account.json"
             unset GOOGLE_CREDENTIALS_GCS
-            gcloud auth activate-service-account --key-file="${'$'}CLOUDSDK_CONFIG/account.json"
-
-            # Get current date for nightly tests
-            CURRENT_DATE=$(date +"%%Y-%%m-%%d") 
-            # "%%" is used to escape "%" see details at https://www.jetbrains.com/help/teamcity/9.0/defining-and-using-build-parameters-in-build-configuration.html#using-build-parameters-in-build-configuration-settings
-
-            # Detect Trigger Method 
-            TRIGGERED_BY_USERNAME="${'$'}TC_TRIGGER_USER"
-            BRANCH_NAME="${'$'}TC_BRANCH"
-            if [[ "${'$'}TRIGGERED_BY_USERNAME" = "n/a" ]] ; then
-                echo "Build was triggered as part of automated testing. We know this because the \`triggeredBy.username\` value was \`n/a\`, value: ${'$'}{TRIGGERED_BY_USERNAME}"
-                FOLDER="nightly/${'$'}TC_PROJECT/${'$'}{CURRENT_DATE}"
+            if gcloud auth activate-service-account --key-file="${'$'}CLOUDSDK_CONFIG/account.json" &&
+                gsutil -m cp "${'$'}{logs[@]}" "gs://teamcity-logs/${'$'}folder/${'$'}BUILD_NUMBER/"; then
+                echo "##teamcity[addBuildTag 'debug-logs-uploaded']"
             else
-                echo "Build was triggered manually. We know this because \`triggeredBy.username\` has a non- \`n/a\` value: ${'$'}{TRIGGERED_BY_USERNAME}"
-                FOLDER="manual/${'$'}TC_PROJECT/${'$'}{BRANCH_NAME}"
+                echo "##teamcity[addBuildTag 'debug-logs-failed']"
+                echo "##teamcity[message text='Debug log delivery failed' status='WARNING']"
             fi
-
-            echo "Uploading artifacts to GCS folder: ${'$'}{FOLDER}"
-            # Copy logs to GCS
-            gsutil -m cp ./debug* "gs://teamcity-logs/${'$'}FOLDER/${'$'}BUILD_NUMBER/"
-
-            echo "BUILD_NUMBER: ${'$'}{BUILD_NUMBER}"
-
-            echo "Finished"
         """.trimIndent()
         // ${'$'} is required to allow creating a script in TeamCity that contains
         // parts like ${GIT_HASH_SHORT} without having Kotlin syntax issues. For more info see:
@@ -242,7 +232,7 @@ fun BuildSteps.archiveArtifactsIfOverLimit() {
 
             # Get number of artifacts created
             shopt -s nullglob
-            artifacts=(./debug*)
+            artifacts=(./debug-*.txt)
             ARTIFACT_COUNT=${'$'}{#artifacts[@]}
 
             if test ${'$'}ARTIFACT_COUNT -lt "1000"; then
@@ -254,6 +244,8 @@ fun BuildSteps.archiveArtifactsIfOverLimit() {
 
             # Make tarball of all debug logs
             # Name should look similar to: debug-google-d2503f7-253644-TerraformProviders_GoogleCloud_GOOGLE_NIGHTLYTESTS_GOOGLE_PACKAGE_ACCESSAPPROVAL.tar.gz
+            [[ "${'$'}PROVIDER_NAME" =~ ^google(-beta)?$ && "${'$'}BUILD_NUMBER" =~ ^[A-Za-z0-9_-]+$ &&
+                "${'$'}TC_BUILD_TYPE" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "Invalid archive metadata"; exit 1; }
             ARCHIVE_NAME="debug-${'$'}PROVIDER_NAME-${'$'}BUILD_NUMBER-${'$'}TC_BUILD_TYPE-archive.tar.gz"
             tar -czf "${'$'}ARCHIVE_NAME" "${'$'}{artifacts[@]}" || exit 1
 
@@ -269,7 +261,7 @@ fun BuildSteps.archiveArtifactsIfOverLimit() {
             fi
 
             # Remove all debug logs. These are all .txt files due to the effects of TF_LOG_PATH_MASK.
-            rm ./debug*.txt
+            rm -- "${'$'}{artifacts[@]}"
 
             # Allow sanity checking
             echo "Listing debug artifacts"
