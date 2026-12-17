@@ -1,0 +1,108 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google LLC. All Rights Reserved.
+
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at
+
+	    http://www.apache.org/licenses/LICENSE-2.0
+
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+// preserveDlpDeidentifyTemplateEmptyValues restores explicitly configured
+// zero values inside DLP Value blocks (a proto3 oneof). The generated
+// expanders drop Go zero values (false, 0, "", and midnight time_value), and
+// send_empty_value cannot be set on oneof siblings without failing API
+// validation.
+func preserveDlpDeidentifyTemplateEmptyValues(d *schema.ResourceData, obj map[string]interface{}) {
+	deid, ok := obj["deidentifyConfig"].(map[string]interface{})
+	if !ok {
+		return
+	}
+	rawDeid, diags := d.GetRawConfigAt(cty.GetAttrPath("deidentify_config").IndexInt(0))
+	if diags.HasError() {
+		return
+	}
+	rawDeid, _ = rawDeid.UnmarkDeep()
+	restoreDlpZeroValues(deid, rawDeid)
+}
+
+func restoreDlpZeroValues(obj map[string]interface{}, raw cty.Value) {
+	if !raw.IsKnown() || raw.IsNull() || !raw.Type().IsObjectType() {
+		return
+	}
+	for attr, attrVal := range raw.AsValueMap() {
+		if !attrVal.IsKnown() || attrVal.IsNull() || !attrVal.Type().IsListType() {
+			continue
+		}
+		elems := attrVal.AsValueSlice()
+		if len(elems) == 0 {
+			continue
+		}
+		apiKey := dlpSnakeToCamel(attr)
+		switch existing := obj[apiKey].(type) {
+		case []interface{}:
+			for i, item := range existing {
+				if m, ok := item.(map[string]interface{}); ok && i < len(elems) {
+					restoreDlpZeroValues(m, elems[i])
+				}
+			}
+		case map[string]interface{}:
+			restoreDlpZeroValues(existing, elems[0])
+		case nil:
+			if len(elems) != 1 {
+				continue
+			}
+			if v := extractZeroDlpValue(elems[0]); v != nil {
+				obj[apiKey] = v
+			} else {
+				child := make(map[string]interface{})
+				restoreDlpZeroValues(child, elems[0])
+				if len(child) > 0 {
+					obj[apiKey] = child
+				}
+			}
+		}
+	}
+}
+
+func extractZeroDlpValue(valObj cty.Value) map[string]interface{} {
+	if !valObj.IsKnown() || valObj.IsNull() || !valObj.Type().IsObjectType() || !valObj.Type().HasAttribute("float_value") {
+		return nil
+	}
+	attrs := valObj.AsValueMap()
+	for _, zero := range []struct {
+		attr, apiName string
+		value         interface{}
+	}{
+		{"boolean_value", "booleanValue", false},
+		{"float_value", "floatValue", float64(0)},
+		{"integer_value", "integerValue", 0},
+		{"string_value", "stringValue", ""},
+	} {
+		if val, ok := attrs[zero.attr]; ok && val.IsKnown() && !val.IsNull() {
+			return map[string]interface{}{zero.apiName: zero.value}
+		}
+	}
+	if tv, ok := attrs["time_value"]; ok && tv.IsKnown() && !tv.IsNull() && tv.LengthInt() > 0 {
+		return map[string]interface{}{"timeValue": map[string]interface{}{}}
+	}
+	return nil
+}
+
+func dlpSnakeToCamel(s string) string {
+	parts := strings.Split(s, "_")
+	for i := 1; i < len(parts); i++ {
+		if len(parts[i]) > 0 {
+			parts[i] = strings.ToUpper(parts[i][:1]) + parts[i][1:]
+		}
+	}
+	return strings.Join(parts, "")
+}
+{{- end }}

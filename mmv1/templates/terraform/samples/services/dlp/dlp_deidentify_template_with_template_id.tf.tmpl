@@ -1,5 +1,5 @@
 resource "google_data_loss_prevention_deidentify_template" "{{$.PrimaryResourceId}}" {
-  parent = "projects/{{index $.TestEnvVars "project"}}"
+  parent      = "projects/{{index $.TestEnvVars "project"}}"
   template_id = "{{index $.ResourceIdVars "name"}}"
 
   deidentify_config {
@@ -8,14 +8,135 @@ resource "google_data_loss_prevention_deidentify_template" "{{$.PrimaryResourceI
         info_types {
           name = "PHONE_NUMBER"
         }
+        primitive_transformation {
+          redact_config {}
+        }
+      }
+      transformations {
         info_types {
           name = "AGE"
         }
-
         primitive_transformation {
           replace_config {
             new_value {
-              integer_value = 9
+              boolean_value = false
+            }
+          }
+        }
+      }
+      transformations {
+        info_types {
+          name = "CREDIT_CARD_NUMBER"
+        }
+        primitive_transformation {
+          replace_config {
+            new_value {
+              integer_value = 0
+            }
+          }
+        }
+      }
+      transformations {
+        info_types {
+          name = "IBAN_CODE"
+        }
+        primitive_transformation {
+          replace_config {
+            new_value {
+              float_value = 0
+            }
+          }
+        }
+      }
+      transformations {
+        info_types {
+          name = "EMAIL_ADDRESS"
+        }
+        primitive_transformation {
+          replace_config {
+            new_value {
+              string_value = ""
+            }
+          }
+        }
+      }
+      transformations {
+        info_types {
+          name = "TIME"
+        }
+        primitive_transformation {
+          replace_config {
+            new_value {
+              time_value {
+                hours = 0
+              }
+            }
+          }
+        }
+      }
+      transformations {
+        info_types {
+          name = "IP_ADDRESS"
+        }
+        primitive_transformation {
+          fixed_size_bucketing_config {
+            bucket_size = 5
+            lower_bound {
+              float_value = 0
+            }
+            upper_bound {
+              float_value = 10
+            }
+          }
+        }
+      }
+      transformations {
+        info_types {
+          name = "STREET_ADDRESS"
+        }
+        primitive_transformation {
+          bucketing_config {
+            buckets {
+              max {
+                float_value = 0
+              }
+              replacement_value {
+                boolean_value = {{index $.Vars "bucket_0_boolean_value"}}
+                string_value  = "{{index $.Vars "bucket_0_string_value"}}"
+              }
+            }
+            buckets {
+              min {
+                float_value = 0
+              }
+              max {
+                float_value = 10
+              }
+              replacement_value {
+                boolean_value = {{index $.Vars "bucket_1_boolean_value"}}
+                string_value  = "{{index $.Vars "bucket_1_string_value"}}"
+              }
+            }
+            buckets {
+              min {
+                float_value = 10
+              }
+              max {
+                float_value = 20
+              }
+              replacement_value {
+                string_value = ""
+              }
+            }
+            buckets {
+              min {
+                float_value = 20
+              }
+              replacement_value {
+                time_value {
+                  hours = 0
+                }
+              }
             }
           }
         }
