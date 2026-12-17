@@ -17,7 +17,7 @@ func TestAccCloudFunctions2Function_update(t *testing.T) {
 	t.Parallel()
 
 	context := map[string]interface{}{
-		"zip_path":      "./test-fixtures/function-source.zip",
+		"zip_path":      "../../test-fixtures/function-source.zip",
 		"random_suffix": acctest.RandString(t, 10),
 	}
 
@@ -340,7 +340,7 @@ func TestAccCloudFunctions2Function_updateAbiuFull(t *testing.T) {
 	t.Parallel()
 
 	context := map[string]interface{}{
-		"zip_path":      "./test-fixtures/function-source.zip",
+		"zip_path":      "../../test-fixtures/function-source.zip",
 		"random_suffix": acctest.RandString(t, 10),
 	}
 
@@ -508,7 +508,7 @@ func TestAccCloudFunctions2Function_generation(t *testing.T) {
 	t.Parallel()
 
 	context := map[string]interface{}{
-		"zip_path":      "./test-fixtures/function-source.zip",
+		"zip_path":      "../../test-fixtures/function-source.zip",
 		"random_suffix": acctest.RandString(t, 10),
 	}
 
@@ -578,7 +578,7 @@ func TestAccCloudFunctions2Function_binAuthPolicy(t *testing.T) {
 	t.Parallel()
 
 	context := map[string]interface{}{
-		"zip_path":      "./test-fixtures/function-source.zip",
+		"zip_path":      "../../test-fixtures/function-source.zip",
 		"random_suffix": acctest.RandString(t, 10),
 	}
 
@@ -661,7 +661,7 @@ func TestAccCloudfunctions2function_cloudfunctions2DirectvpcExample_update(t *te
 	context := map[string]interface{}{
 		"project":       envvar.GetTestProjectFromEnv(),
 		"location":      "us-central1",
-		"zip_path":      "./test-fixtures/function-source.zip",
+		"zip_path":      "../../test-fixtures/function-source.zip",
 		"random_suffix": acctest.RandString(t, 10),
 	}
 

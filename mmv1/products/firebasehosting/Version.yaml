@@ -109,7 +109,7 @@ samples:
         test_env_vars:
           project_id: PROJECT_NAME
         test_vars_overrides:
-          zip_path: '"./test-fixtures/function-source.zip"'
+          zip_path: '"../../test-fixtures/function-source.zip"'
 parameters:
   - name: site_id
     type: String

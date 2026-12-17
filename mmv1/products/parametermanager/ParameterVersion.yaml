@@ -77,7 +77,7 @@ samples:
           parameter_version_id: parameter_version
           data: parameter-json-data.json
         test_vars_overrides:
-          data: '"./test-fixtures/parameter_data_json_format.json"'
+          data: '"../../test-fixtures/parameter_data_json_format.json"'
   - name: parameter_version_with_yaml_format_with_file
     primary_resource_id: parameter-version-with-yaml-format-with-file
     steps:
@@ -87,7 +87,7 @@ samples:
           parameter_version_id: parameter_version
           data: parameter-yaml-data.yaml
         test_vars_overrides:
-          data: '"./test-fixtures/parameter_data_yaml_format.yaml"'
+          data: '"../../test-fixtures/parameter_data_yaml_format.yaml"'
   - name: parameter_version_with_data_crc32c
     primary_resource_id: parameter-version-with-data-crc32c
     steps:

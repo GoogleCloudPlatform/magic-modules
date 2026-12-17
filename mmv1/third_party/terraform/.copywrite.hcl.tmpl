@@ -17,8 +17,10 @@ project {
     "examples/**",
     "scripts/**",
 {{- if or (eq $.TargetVersionName "") (eq $.TargetVersionName "ga") }}
+    "google/test-fixtures/**",
     "google/**/test-fixtures/**",
 {{- else }}
+    "google-{{ $.TargetVersionName }}/test-fixtures/**",
     "google-{{ $.TargetVersionName }}/**/test-fixtures/**",
 {{- end }}
     ".golangci.yml",

@@ -600,3 +600,118 @@ oics_vars_overrides:
 		}
 	})
 }
+
+func TestStep_SetHCLText_SharedTestFixtures(t *testing.T) {
+	t.Parallel()
+
+	sysfs := fstest.MapFS{
+		"third_party/terraform/test-fixtures/cert.pem":                        &fstest.MapFile{Data: []byte("shared-cert")},
+		"third_party/terraform/test-fixtures/hello-world.zip":                 &fstest.MapFile{Data: []byte("shared-zip")},
+		"third_party/terraform/services/integrations/test-fixtures/cert.pem":  &fstest.MapFile{Data: []byte("local-cert")},
+		"third_party/terraform/services/certmgr/test-fixtures/local-only.pem": &fstest.MapFile{Data: []byte("local-only")},
+		"templates/terraform/samples/services/certmgr/sample.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`resource "google_example" "{{$.PrimaryResourceId}}" {
+  shared_cert    = file("test-fixtures/cert.pem")
+  shared_zip     = "./test-fixtures/hello-world.zip"
+  local_only     = file("test-fixtures/local-only.pem")
+  already_rel    = file("../../test-fixtures/cert.pem")
+  cross_service  = file("../other/test-fixtures/cert.pem")
+  missing_file   = file("test-fixtures/does-not-exist.pem")
+  var_shared     = file("{{index $.Vars "shared_var"}}")
+  var_local      = file("{{index $.Vars "local_var"}}")
+}
+`),
+		},
+		"templates/terraform/samples/services/integrations/local_override.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`resource "google_example" "{{$.PrimaryResourceId}}" {
+  cert = file("test-fixtures/cert.pem")
+  zip  = "./test-fixtures/hello-world.zip"
+  var_cert = file("{{index $.Vars "cert_var"}}")
+}
+`),
+		},
+	}
+
+	t.Run("rewrites shared fixtures in test HCL and vars while preserving docs", func(t *testing.T) {
+		t.Parallel()
+		st := &resource.Step{
+			Name:              "sample",
+			ConfigPath:        "templates/terraform/samples/services/certmgr/sample.tf.tmpl",
+			PrimaryResourceId: "primary",
+			ServiceName:       "certmgr",
+			Vars: resource.StepVars{
+				"shared_var": "test-fixtures/cert.pem",
+				"local_var":  "test-fixtures/local-only.pem",
+			},
+		}
+		st.SetHCLText(sysfs)
+
+		wantDoc := `resource "google_example" "primary" {
+  shared_cert    = file("test-fixtures/cert.pem")
+  shared_zip     = "./test-fixtures/hello-world.zip"
+  local_only     = file("test-fixtures/local-only.pem")
+  already_rel    = file("../../test-fixtures/cert.pem")
+  cross_service  = file("../other/test-fixtures/cert.pem")
+  missing_file   = file("test-fixtures/does-not-exist.pem")
+  var_shared     = file("test-fixtures/cert.pem")
+  var_local      = file("test-fixtures/local-only.pem")
+}
+`
+		wantTest := `resource "google_example" "primary" {
+  shared_cert    = file("../../test-fixtures/cert.pem")
+  shared_zip     = "../../test-fixtures/hello-world.zip"
+  local_only     = file("test-fixtures/local-only.pem")
+  already_rel    = file("../../test-fixtures/cert.pem")
+  cross_service  = file("../other/test-fixtures/cert.pem")
+  missing_file   = file("test-fixtures/does-not-exist.pem")
+  var_shared     = file("%{shared_var}")
+  var_local      = file("%{local_var}")
+}
+`
+		wantContext := map[string]string{
+			"shared_var": `"../../test-fixtures/cert.pem"`,
+			"local_var":  `"test-fixtures/local-only.pem"`,
+		}
+
+		if diff := cmp.Diff(wantDoc, st.DocumentationHCLText); diff != "" {
+			t.Errorf("DocumentationHCLText mismatch (-want +got):\n%s", diff)
+		}
+		if diff := cmp.Diff(wantTest, st.TestHCLText); diff != "" {
+			t.Errorf("TestHCLText mismatch (-want +got):\n%s", diff)
+		}
+		if diff := cmp.Diff(wantContext, st.TestContextVars); diff != "" {
+			t.Errorf("TestContextVars mismatch (-want +got):\n%s", diff)
+		}
+	})
+
+	t.Run("service-local fixture takes precedence over shared fixture with same name", func(t *testing.T) {
+		t.Parallel()
+		st := &resource.Step{
+			Name:              "local_override",
+			ConfigPath:        "templates/terraform/samples/services/integrations/local_override.tf.tmpl",
+			PrimaryResourceId: "primary",
+			ServiceName:       "integrations",
+			Vars: resource.StepVars{
+				"cert_var": "test-fixtures/cert.pem",
+			},
+		}
+		st.SetHCLText(sysfs)
+
+		wantTest := `resource "google_example" "primary" {
+  cert = file("test-fixtures/cert.pem")
+  zip  = "../../test-fixtures/hello-world.zip"
+  var_cert = file("%{cert_var}")
+}
+`
+		wantContext := map[string]string{
+			"cert_var": `"test-fixtures/cert.pem"`,
+		}
+
+		if diff := cmp.Diff(wantTest, st.TestHCLText); diff != "" {
+			t.Errorf("TestHCLText mismatch (-want +got):\n%s", diff)
+		}
+		if diff := cmp.Diff(wantContext, st.TestContextVars); diff != "" {
+			t.Errorf("TestContextVars mismatch (-want +got):\n%s", diff)
+		}
+	})
+}

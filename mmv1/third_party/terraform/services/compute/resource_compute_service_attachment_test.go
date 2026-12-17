@@ -623,8 +623,8 @@ resource "google_certificate_manager_certificate" "default" {
   name        = "tf-test-sa-certificate-%{random_suffix}"
   location    = "us-east1"
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 

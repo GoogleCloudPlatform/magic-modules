@@ -55,8 +55,8 @@ resource "google_certificate_manager_certificate" "certificate" {
   name     = "tf-test-my-certificate%{random_suffix}"
   location    = "global"
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
   scope       = "CLIENT_AUTH"
 }
@@ -68,10 +68,10 @@ resource "google_certificate_manager_trust_config" "trust_config" {
 
   trust_stores {
     trust_anchors { 
-      pem_certificate = file("test-fixtures/cert.pem")
+      pem_certificate = file("../../test-fixtures/cert.pem")
     }
     intermediate_cas { 
-      pem_certificate = file("test-fixtures/cert.pem")
+      pem_certificate = file("../../test-fixtures/cert.pem")
     }
   }
 }
@@ -93,8 +93,8 @@ resource "google_certificate_manager_certificate" "certificate" {
   name     = "tf-test-my-certificate%{random_suffix}"
   location    = "global"
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
   scope       = "CLIENT_AUTH"
 }
@@ -106,10 +106,10 @@ resource "google_certificate_manager_trust_config" "trust_config" {
 
   trust_stores {
     trust_anchors { 
-      pem_certificate = file("test-fixtures/cert.pem")
+      pem_certificate = file("../../test-fixtures/cert.pem")
     }
     intermediate_cas { 
-      pem_certificate = file("test-fixtures/cert.pem")
+      pem_certificate = file("../../test-fixtures/cert.pem")
     }
   }
 }
