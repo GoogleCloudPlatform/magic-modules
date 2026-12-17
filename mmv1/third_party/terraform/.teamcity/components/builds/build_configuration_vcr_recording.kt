@@ -51,9 +51,9 @@ class VcrDetails(private val providerName: String, private val buildId: String, 
                 tagBuildToIndicateVcrMode()
                 configureGoEnv()
                 downloadTerraformBinary()
-                runVcrTestRecordingSetup()
+                runVcrTestRecordingSetup(environmentVariables.vcrBucketName)
                 runVcrAcceptanceTests()
-                runVcrTestRecordingSaveCassettes()
+                runVcrTestRecordingSaveCassettes(environmentVariables.vcrBucketName)
             }
 
             features {

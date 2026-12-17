@@ -7,9 +7,6 @@
 
 package tests
 
-import builds.runVcrTestRecordingSetup
-import builds.runVcrTestRecordingSaveCassettes
-import jetbrains.buildServer.configs.kotlin.BuildType
 import AllNightlyTestsName
 import ServiceSweeperName
 import builds.UseTeamCityGoTest
@@ -17,6 +14,9 @@ import jetbrains.buildServer.configs.kotlin.BuildTypeSettings
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import builds.runVcrTestRecordingSetup
+import builds.runVcrTestRecordingSaveCassettes
+import jetbrains.buildServer.configs.kotlin.BuildType
 import projects.googleCloudRootProject
 
 class BuildConfigurationFeatureTests {
@@ -42,14 +42,14 @@ class BuildConfigurationFeatureTests {
     fun vcrTransfersOnlyAllowMissingBranchFixtures() {
         val steps = BuildType {
             steps {
-                runVcrTestRecordingSetup()
-                runVcrTestRecordingSaveCassettes()
+                runVcrTestRecordingSetup("bucket")
+                runVcrTestRecordingSaveCassettes("bucket")
             }
         }.steps.items.filterIsInstance<jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep>()
         val mocks = """
-            gcloud() { return 0; }
+            gcloud() { touch authenticated; test -f "${'$'}CLOUDSDK_CONFIG/account.json"; }
             gsutil() {
-                case "${'$'}scenario:${'$'}1:${'$'}3" in
+                case "${'$'}scenario:${'$'}1:${'$'}{3:-}" in
                     missing:ls:*) echo "CommandException: One or more URLs matched no objects." >&2; return 1 ;;
                     denied:ls:*) echo "Access denied" >&2; return 1 ;;
                     base:-m:gs://bucket/beta/fixtures/*|branch:-m:gs://bucket/beta/topic/fixtures/*|upload:-m:*) return 1 ;;
@@ -58,20 +58,34 @@ class BuildConfigurationFeatureTests {
             }
         """.trimIndent()
         fun run(scenario: String, recording: Boolean = false): Int {
-            val dir = kotlin.io.path.createTempDirectory("vcr-test").toFile()
+            val dir = kotlin.io.path.createTempDirectory("vcr-test").toFile().canonicalFile
             try {
                 val path = dir.resolve("fixtures")
                 if (recording) {
                     path.mkdir()
-                    path.resolve("sample").createNewFile()
+                    if (scenario != "empty") path.resolve("TestAccExample.seed").createNewFile()
+                    if (scenario != "empty" && scenario != "seed") path.resolve("TestAccExample.yaml").createNewFile()
+                    if (scenario == "unexpected") path.resolve("notes.txt").createNewFile()
+                    if (scenario == "link") java.nio.file.Files.createSymbolicLink(
+                        path.resolve("TestAccLink.yaml").toPath(), path.resolve("TestAccExample.yaml").toPath())
                 }
                 val step = if (recording) steps.last() else steps.first()
                 val process = ProcessBuilder("bash", "-c", "$mocks\n${step.scriptContent}").directory(dir)
                 process.environment().putAll(mapOf("scenario" to scenario, "VCR_PATH" to path.absolutePath,
                     "VCR_MODE" to if (recording) "RECORDING" else "REPLAYING", "TC_BRANCH" to "topic",
-                    "VCR_BUCKET_NAME" to "bucket", "GOOGLE_CREDENTIALS" to "{}"))
+                    "VCR_BUCKET_NAME" to "bucket", "GOOGLE_CREDENTIALS" to "{}", "TMPDIR" to dir.path))
+                when (scenario) {
+                    "bucket" -> process.environment()["VCR_BUCKET_NAME"] = "other"
+                    "mode" -> process.environment()["VCR_MODE"] = "other"
+                    "path" -> process.environment()["VCR_PATH"] = dir.path
+                    "branch-name" -> process.environment()["TC_BRANCH"] = ""
+                }
                 val result = process.start().waitFor()
                 assertTrue(!dir.resolve("google-account.json").exists())
+                assertTrue(dir.listFiles()!!.none { it.isDirectory && it != path })
+                if (scenario in listOf("bucket", "mode", "path", "branch-name", "empty", "seed", "unexpected", "link")) {
+                    assertTrue(!dir.resolve("authenticated").exists())
+                }
                 return result
             } finally {
                 dir.deleteRecursively()
@@ -81,7 +95,11 @@ class BuildConfigurationFeatureTests {
         org.junit.Assert.assertEquals(0, run("missing"))
         org.junit.Assert.assertEquals(0, run("success", recording = true))
         for (scenario in listOf("denied", "base", "branch")) assertTrue(scenario, run(scenario) != 0)
-        assertTrue(run("upload", recording = true) != 0)
+        for (scenario in listOf("upload", "empty", "seed", "unexpected", "link")) assertTrue(scenario, run(scenario, true) != 0)
+        for (scenario in listOf("bucket", "mode", "path", "branch-name")) {
+            assertTrue(scenario, run(scenario) != 0)
+            assertTrue(scenario, run(scenario, true) != 0)
+        }
     }
 
     @Test

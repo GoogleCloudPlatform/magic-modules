@@ -85,32 +85,37 @@ fun BuildSteps.runVcrAcceptanceTests() {
     })
 }
 
+private fun checkTransfer(bucket: String): String {
+    // Local settings generation has no context parameters. Actual transfers require a configured bucket.
+    require(bucket.matches(Regex("[A-Za-z0-9._-]*"))) { "Invalid VCR bucket configuration" }
+    return """
+        set -eu
+        [[ "${'$'}VCR_MODE" == REPLAYING || "${'$'}VCR_MODE" == RECORDING ]] || { echo "Invalid VCR mode"; exit 1; }
+        [[ "${'$'}VCR_PATH" == "${'$'}PWD/fixtures" && ! -L "${'$'}VCR_PATH" ]] || { echo "Invalid fixture directory"; exit 1; }
+        [[ -n "${'$'}VCR_BUCKET_NAME" && "${'$'}VCR_BUCKET_NAME" == "$bucket" ]] || { echo "Unexpected VCR bucket"; exit 1; }
+        [[ "${'$'}TC_BRANCH" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$ ]] ||
+            { echo "Invalid cassette branch"; exit 1; }
+    """.trimIndent()
+}
+
 private val authenticateVcrStorage = """
-    set -e
-    cleanup() {
-        set +e
-        rm -f google-account.json
-        gcloud auth application-default revoke
-        gcloud auth revoke --all
-    }
-    trap cleanup EXIT
-    echo "${'$'}{GOOGLE_CREDENTIALS}" > google-account.json
-    chmod 600 google-account.json
-    gcloud auth activate-service-account --key-file=google-account.json
+    umask 077
+    export CLOUDSDK_CONFIG
+    CLOUDSDK_CONFIG=$(mktemp -d)
+    trap 'rm -rf -- "${'$'}CLOUDSDK_CONFIG"' EXIT
+    echo "${'$'}{GOOGLE_CREDENTIALS}" > "${'$'}CLOUDSDK_CONFIG/account.json"
+    unset GOOGLE_CREDENTIALS
+    gcloud auth activate-service-account --key-file="${'$'}CLOUDSDK_CONFIG/account.json"
 """.trimIndent()
 
-fun BuildSteps.runVcrTestRecordingSetup() {
+fun BuildSteps.runVcrTestRecordingSetup(bucket: String) {
     step(ScriptBuildStep {
         name = "Setup for running VCR tests: if in REPLAY mode, download existing cassettes"
         scriptContent = """
             #!/bin/bash
-            echo "VCR Testing: Pre-test setup"
-            echo "VCR_MODE: ${'$'}{VCR_MODE}"
-            echo "VCR_PATH: ${'$'}{VCR_PATH}"
-            
-            # Ensure directory exists regardless of VCR mode
-            mkdir -p "${'$'}VCR_PATH" || exit 1
-            
+            ${checkTransfer(bucket).prependIndent("            ").trimStart()}
+            mkdir -p "${'$'}VCR_PATH"
+
             if [ "${'$'}VCR_MODE" = "RECORDING" ]; then
                 echo "RECORDING MODE - skipping this build step; nothing needed from Cloud Storage bucket"
                 exit 0
@@ -141,32 +146,30 @@ fun BuildSteps.runVcrTestRecordingSetup() {
     })
 }
 
-fun BuildSteps.runVcrTestRecordingSaveCassettes() {
+fun BuildSteps.runVcrTestRecordingSaveCassettes(bucket: String) {
     step(ScriptBuildStep {
         name = "Tasks after running VCR tests: if in RECORDING mode, push new cassettes to GCS"
         scriptContent = """
             #!/bin/bash
-            echo "VCR Testing: Post-test steps"
-            echo "VCR_MODE: ${'$'}{VCR_MODE}"
-            echo "VCR_PATH: ${'$'}{VCR_PATH}"
-
+            ${checkTransfer(bucket).prependIndent("            ").trimStart()}
             if [ "${'$'}VCR_MODE" = "REPLAYING" ]; then
-            echo "REPLAYING MODE - skipping this build step; nothing to be done"
-            exit 0
+                echo "REPLAYING MODE - skipping upload"
+                exit 0
             fi
 
-            echo "RECORDING MODE - push new cassettes to Cloud Storage bucket"
-
-            ${authenticateVcrStorage.prependIndent("            ").trimStart()}
-
-            # Fail early & explicitly if no files were created in the previous step
             shopt -s nullglob
             files=("${'$'}VCR_PATH"/*)
-            if (( ${'$'}{#files[@]} == 0 )); then
+            recordings=("${'$'}VCR_PATH"/*.yaml)
+            if (( ${'$'}{#recordings[@]} == 0 )); then
                 echo "No cassette files found locally to upload to Cloud Storage bucket"
                 exit 1
             fi
 
+            for file in "${'$'}{files[@]}"; do
+                [[ -f "${'$'}file" && ! -L "${'$'}file" && "${'$'}{file##*/}" =~ ^TestAcc[A-Za-z0-9_.-]*\.(yaml|seed)$ ]] ||
+                    { echo "Unexpected cassette file" >&2; exit 1; }
+            done
+            ${authenticateVcrStorage.prependIndent("            ").trimStart()}
             destination="gs://${'$'}VCR_BUCKET_NAME/beta"
             if [[ "${'$'}TC_BRANCH" != refs/heads/main ]]; then
                 destination+="/${'$'}TC_BRANCH"
