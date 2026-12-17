@@ -20,6 +20,8 @@ timeouts:
   update_minutes: 40
   delete_minutes: 20
 exclude_sweeper: true
+custom_code:
+  decoder: templates/terraform/decoders/dialogflow_environment.go.tmpl
 samples:
   - name: dialogflow_environment_basic
     primary_resource_id: basic_environment
@@ -32,6 +34,28 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_acct: BILLING_ACCT
+  - name: dialogflow_environment_full
+    primary_resource_id: full_environment
+    resource_id_vars:
+      environment_id: env
+    steps:
+      - name: dialogflow_environment_full
+        ignore_read_extra:
+          - state
+      - name: dialogflow_environment_full_update
+        ignore_read_extra:
+          - fulfillment
+          - state
+      - name: dialogflow_environment_full_unset_rest
+        ignore_read_extra:
+          - state
+      - name: dialogflow_environment_full_unset_first
+        ignore_read_extra:
+          - fulfillment
+          - state
+      - name: dialogflow_environment_full_unset_parent
+        ignore_read_extra:
+          - state
 parameters:
   - name: environmentid
     type: String
@@ -61,6 +85,11 @@ properties:
     type: String
     description: |
       The state of this environment.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      The last update time of this environment. This field is read-only, i.e., it cannot be set by create and update methods.
     output: true
   - name: textToSpeechSettings
     type: NestedObject
@@ -131,6 +160,29 @@ properties:
                     - SSML_VOICE_GENDER_MALE
                     - SSML_VOICE_GENDER_FEMALE
                     - SSML_VOICE_GENDER_NEUTRAL
+            - type: Array
+              name: pronunciations
+              description: |
+                The custom pronunciations for the synthesized audio.
+              item_type:
+                type: NestedObject
+                properties:
+                  - type: String
+                    name: phrase
+                    description: |
+                      The phrase to which the customization is applied.
+                      The phrase can be multiple words, such as proper nouns, but shouldn't span the length of the sentence.
+                  - type: Enum
+                    name: phoneticEncoding
+                    description: |
+                      The phonetic encoding of the phrase.
+                    enum_values:
+                      - PHONETIC_ENCODING_IPA
+                      - PHONETIC_ENCODING_X_SAMPA
+                  - type: String
+                    name: pronunciation
+                    description: |
+                      The pronunciation of the phrase. This must be in the phonetic encoding specified above.
   - name: fulfillment
     type: NestedObject
     description: |
@@ -146,6 +198,10 @@ properties:
         type: String
         description: |
           The human-readable name of the fulfillment, unique within the agent.
+      - name: enabled
+        type: Boolean
+        description: |
+          Whether fulfillment is enabled.
       - name: features
         type: Array
         description: |
