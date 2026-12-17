@@ -92,8 +92,8 @@ var (
 		"melinath": {
 			vacations: []Vacation{
 				{
-					startDate: newDate(2026, 11, 19),
-					endDate:   newDate(2026, 11, 29),
+					startDate: newDate(2026, 12, 19),
+					endDate:   newDate(2027, 1, 3),
 				},
 			},
 		},
