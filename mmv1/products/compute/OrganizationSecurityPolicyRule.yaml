@@ -52,7 +52,13 @@ samples:
       org_id: 'ORG_TARGET'
     steps:
       - name: 'organization_security_policy_rule_basic'
-      - name: 'organization_security_policy_rule_basic_update'
+        vars:
+          description: null
+          src_ip_range: '192.168.0.0/16'
+      - name: 'organization_security_policy_rule_basic'
+        vars:
+          description: 'Updated description'
+          src_ip_range: '172.16.0.0/12'
   - name: 'organization_security_policy_rule_expression'
     primary_resource_id: 'policy'
     sequential_test_group: 'OrganizationSecurityPolicyRule'
@@ -60,7 +66,11 @@ samples:
       org_id: 'ORG_TARGET'
     steps:
       - name: 'organization_security_policy_rule_expression'
-      - name: 'organization_security_policy_rule_expression_update'
+        vars:
+          expression: "request.path.contains('/folder/test/')"
+      - name: 'organization_security_policy_rule_expression'
+        vars:
+          expression: "request.path.contains('/folder/')"
   - name: 'organization_security_policy_rule_with_preconfigured_waf_config'
     primary_resource_id: 'policy'
     sequential_test_group: 'OrganizationSecurityPolicyRule'
@@ -77,7 +87,17 @@ samples:
       org_id: 'ORG_TARGET'
     steps:
       - name: 'organization_security_policy_rule_with_header_action'
-      - name: 'organization_security_policy_rule_header_action_update'
+        vars:
+          header_name_1: 'X-Forwarded-For'
+          header_value_1: 'true'
+          header_name_2: 'X-Custom-Header'
+          header_value_2: 'custom-value'
+      - name: 'organization_security_policy_rule_with_header_action'
+        vars:
+          header_name_1: 'X-Custom-Header'
+          header_value_1: 'updated-value'
+          header_name_2: 'X-Extra-Header'
+          header_value_2: 'extra'
   - name: 'organization_security_policy_rule_with_redirect'
     primary_resource_id: 'policy'
     sequential_test_group: 'OrganizationSecurityPolicyRule'
@@ -85,7 +105,13 @@ samples:
       org_id: 'ORG_TARGET'
     steps:
       - name: 'organization_security_policy_rule_with_redirect'
-      - name: 'organization_security_policy_rule_redirect_update'
+        vars:
+          src_ip_range: '10.0.1.0/24'
+          target: 'https://www.example.com/blocked'
+      - name: 'organization_security_policy_rule_with_redirect'
+        vars:
+          src_ip_range: '172.16.1.0/24'
+          target: 'https://www.example.com/new-blocked'
   - name: 'organization_security_policy_rule_firewall'
     min_version: 'beta'
     primary_resource_id: 'policy'
