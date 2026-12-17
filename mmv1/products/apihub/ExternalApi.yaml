@@ -36,6 +36,35 @@ import_format:
   - '{{project}}/{{location}}/{{external_api_id}}'
   - '{{location}}/{{external_api_id}}'
 autogen_status: RXh0ZXJuYWxBcGlBdXRvZ2VuVjJBZ2VudA==
+samples:
+  - name: apihub_external_api_basic
+    primary_resource_id: default
+    resource_id_vars:
+      external_api_id: example-external-api
+    vars:
+      project: null
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+    steps:
+      - name: apihub_external_api_basic
+  - name: apihub_external_api_full
+    primary_resource_id: default
+    resource_id_vars:
+      external_api_id: example-external-api-full
+      string_attribute_id: ext-api-str-attr
+      enum_attribute_id: ext-api-enum-attr
+      json_attribute_id: ext-api-json-attr
+      uri_attribute_id: ext-api-uri-attr
+    vars:
+      project: null
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+    steps:
+      - name: apihub_external_api_full
+      - name: apihub_external_api_full_update
+      - name: apihub_external_api_full_unset_attributes_subset
+      - name: apihub_external_api_full_unset_string_attribute
+      - name: apihub_external_api_full_unset_all
 parameters:
   - name: location
     type: String
