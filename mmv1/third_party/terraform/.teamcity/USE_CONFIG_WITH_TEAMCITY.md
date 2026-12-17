@@ -10,7 +10,50 @@ Contents:
 
 ## Permissions
 
-Actions in this file require Project Administrator permissions - ask for these if you are unsure if you have them.
+Administration requires a Project Administrator. Running tests does not require permission to edit settings.
+
+### Before enabling a cloud-backed workload
+
+Record the following decisions with the TeamCity and Google Cloud owners. Keep the
+effective grants and approvals in the restricted operations record, not this repository.
+
+* **Settings and source:** load reviewed settings from the GA provider's `main` for both
+  providers. Verify the effective settings revision for custom runs and reruns, including
+  child overrides. Approve the exact code revision separately. An unapproved revision
+  belongs on a credential-free worker, including during compilation and discovery.
+* **Roles:** distinguish viewing results, starting a fixed build, changing inputs,
+  approving a privileged run and administering settings. Check inherited and guest
+  access. Apply the same rules to the UI and API. Restrict custom runs to maintainers
+  if the service cannot enforce the intended set of overrides.
+* **Agents:** assign separate pools for unreviewed code, trusted tests and publication
+  or cleanup. Do not share writable tool caches, homes or workspaces between trust
+  levels. Verify teardown on cancellation as well as normal completion.
+* **Identity:** record the project, permitted operations, owner and expiry per workload.
+  Prefer short-lived identities bound to the approved job. Only use federation when
+  the issuer and workload attributes are independently verified. A hidden parameter
+  or a clean checkout does not isolate one step from another.
+* **Cleanup:** restrict service cleanup to owned test resources. Keep project and folder
+  cleanup separately authorized. Check ownership, age, active runs and shared locks
+  before deletion. Keep scheduled cleanup available after failed tests; require a
+  separate review for exceptional manual work.
+* **Fixtures:** separate read-only replay from recording in a test project. Review
+  sanitized candidate fixtures before shared publication. Keep the last approved
+  version until the new set has been read back successfully.
+* **Diagnostics:** approve readers and retention separately for console output,
+  TeamCity artifacts, GCS objects and ticket excerpts. Never use a public link as a
+  fallback. Verify access for both a reader and a non-reader before removing a copy.
+
+Pilot on disposable GA and Beta targets: confirm an approved run uses the expected
+identity, a changed revision requires a fresh decision, and a simulated delivery
+failure is visible independently of the test outcome. Record the build ID and both
+SHAs, not the environment or raw logs. A separate publisher requires a private
+handoff keyed to the original build ID; a finish trigger alone does not move files.
+
+If approval or scope is uncertain, stop the privileged run. For a rollback, suspend
+the affected trigger, assign an owner for pending cleanup, revoke new grants and
+restore the last reviewed settings through Magic Modules. Restrict any affected
+outputs and follow the incident process for rotation and recovery. Recheck inherited
+permissions and expiring exceptions quarterly.
 
 
 ## Using configuration files for the first time in a project
@@ -50,14 +93,10 @@ The next step is provide some input values that the configuration needs to fully
     * You should see that, from the previous steps, versioned settings is active and `Synchronization enabled` is selected.
 * Click on the `Context Parameters` tab at the top of the page
     * On this page you can add key:value pairs, which are used as input to the configuration in `.teamcity/settings.kts`
-* First, we need to enter credentials information in a special way that keeps the values secure. Here is the process for the credentials to the GA nightly test project:
-    * Find the credentials JSON file for that project, ensure that the value has no newlines (Running `cat CREDENTIALS.json | tr -s '\n' ' '` will remove newline characters from your JSON key file)
-    * Click the dropdown menu next to `Actions` in the top right and click `Generate token for a secure value...`
-    * Paste the credentials JSON string into the `Secure value` field nd click `Generate Token`.
-    * Copy the value shown below the field, which should look like `credentialsJSON:<uuid>`
-    * Click `Close`
-    * Still on the `Context Parameters` page, create a new entry where the key is `credentialsGa` and the value is that secure token
-* Repeat the above process for all 3 GCP projects, one for each row below:
+* Have the identity owner provision each of the following **secure references** through
+  the approved TeamCity administration process. Never print credential material or
+  include it in a PR, build log, ticket or screenshot. Verify the reference names
+  and target projects without displaying their contents.
 
 <br/>
 
@@ -66,7 +105,7 @@ The next step is provide some input values that the configuration needs to fully
 | credentialsGa | USE SECURE TOKENS TO ENTER THIS VALUE. Used to set the [GOOGLE_CREDENTIALS](https://github.com/GoogleCloudPlatform/magic-modules/blob/94a3f91d75ee823c521a0d8d3984a1493fa0926a/mmv1/third_party/terraform/envvar/envvar_utils.go#L15) environment variable in acceptance tests - GA nightly test project specific |
 | credentialsBeta | USE SECURE TOKENS TO ENTER THIS VALUE. Used to set the [GOOGLE_CREDENTIALS](https://github.com/GoogleCloudPlatform/magic-modules/blob/94a3f91d75ee823c521a0d8d3984a1493fa0926a/mmv1/third_party/terraform/envvar/envvar_utils.go#L15) environment variable in acceptance tests - Beta nightly test project specific |
 | credentialsVcr | USE SECURE TOKENS TO ENTER THIS VALUE. Used to set the [GOOGLE_CREDENTIALS](https://github.com/GoogleCloudPlatform/magic-modules/blob/94a3f91d75ee823c521a0d8d3984a1493fa0926a/mmv1/third_party/terraform/envvar/envvar_utils.go#L15) environment variable in acceptance tests - VCR test project specific |
-| credentialsGCS | USE SECURE TOKENS TO ENTER THIS VALUE. Used to upload debug logs to VCS |
+| credentialsGCS | Use a secure reference for the debug-log uploader to Google Cloud Storage. |
 
 
 <br/>
