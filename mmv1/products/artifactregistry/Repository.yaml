@@ -619,7 +619,10 @@ properties:
               - name: uri
                 type: String
                 description: An http/https uri reference to the custom remote repository, e.g. `"https://deb.debian.org/debian/dists/bookworm"`.
+                required: true
                 immutable: true
+                validation:
+                  function: 'validation.StringMatch(regexp.MustCompile("^https?://.*[^/]$"), "must start with http:// or https:// and must not end with /")'
       - name: dockerRepository
         type: NestedObject
         description: Specific settings for a Docker remote repository.
@@ -795,7 +798,10 @@ properties:
               - name: uri
                 type: String
                 description: An http/https uri reference to the custom remote repository, e.g. `"https://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os"`.
+                required: true
                 immutable: true
+                validation:
+                  function: 'validation.StringMatch(regexp.MustCompile("^https?://.*[^/]$"), "must start with http:// or https:// and must not end with /")'
       - name: commonRepository
         type: NestedObject
         description: Specific settings for an Artifact Registory remote repository.
