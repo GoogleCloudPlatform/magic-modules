@@ -91,6 +91,37 @@ samples:
           address_name: 'compute.BootstrapSharedTestGlobalAddress(t, "vertex-pr-network")'
           network_attachment_name: 'compute.BootstrapNetworkAttachmentInRegion(t, "tf-bootstrap-vertex-pr-na", compute.BootstrapSubnetInRegion(t, "tf-bootstrap-vertex-pr-subnet", compute.BootstrapSharedTestNetwork(t, "vertex-pr-network"), "us-central1", "10.77.0.0/20"), "us-central1")'
           kms_key_name: 'kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-pr-key1").CryptoKey.Name'
+  - name: vertex_ai_persistent_resource_ray
+    primary_resource_id: persistent_resource
+    steps:
+      - name: vertex_ai_persistent_resource_ray
+        resource_id_vars:
+          persistent_resource_id: example-persistent-resource
+          service_account_id: ray-sa
+  - name: vertex_ai_persistent_resource_ray_autoscaling
+    primary_resource_id: persistent_resource
+    steps:
+      - name: vertex_ai_persistent_resource_ray_autoscaling
+        resource_id_vars:
+          persistent_resource_id: example-persistent-resource
+  - name: vertex_ai_persistent_resource_ray_autoscaling_idle_timeout
+    primary_resource_id: persistent_resource
+    steps:
+      - name: vertex_ai_persistent_resource_ray_autoscaling_idle_timeout
+        resource_id_vars:
+          persistent_resource_id: example-persistent-resource
+  - name: vertex_ai_persistent_resource_ray_minimal
+    primary_resource_id: persistent_resource
+    steps:
+      - name: vertex_ai_persistent_resource_ray_minimal
+        resource_id_vars:
+          persistent_resource_id: example-persistent-resource
+  - name: vertex_ai_persistent_resource_tpu
+    primary_resource_id: persistent_resource
+    steps:
+      - name: vertex_ai_persistent_resource_tpu
+        resource_id_vars:
+          persistent_resource_id: example-persistent-resource
 parameters:
   - name: location
     type: String
@@ -178,8 +209,15 @@ properties:
               type: Integer
               description: The number of accelerators to attach to the machine.
               immutable: true
+            - name: tpuTopology
+              type: String
+              immutable: true
+              description: |-
+                The topology of the TPUs. Corresponds to the TPU topologies available from
+                GKE. (Example: tpu_topology: "2x2x1").
         - name: replicaCount
           type: String
+          default_from_api: true
           description: The total number of machines to use for this resource pool.
         - name: usedReplicaCount
           type: String
@@ -347,6 +385,18 @@ properties:
               workloads (for example, Vertex Jobs) on the resource.
               Otherwise, uses the [Vertex AI Custom Code Service
               Agent](https://cloud.google.com/vertex-ai/docs/general/access-control#service-agents).
+          - name: serviceAccount
+            type: String
+            immutable: true
+            description: |-
+              Service account to run the workloads on the PersistentResource.
+              Required when `enable_custom_service_account` is true and any runtime
+              is specified via `resource_runtime_spec` on creation time (for example, Ray).
+              The users must have `iam.serviceAccounts.actAs` permission on this service
+              account and then the specified runtime containers will run as it.
+              Do not set this field if you want to submit jobs using custom service
+              account to this PersistentResource after creation, but only specify the
+              `service_account` inside the job.
       - name: raySpec
         type: NestedObject
         immutable: true
@@ -362,6 +412,67 @@ properties:
               Either this or the resource_pool_images is required. Use this field if
               you need all the resource pools to have the same Ray image. Otherwise, use
               the `resource_pool_images` field.
+          - name: resourcePoolImages
+            type: KeyValuePairs
+            immutable: true
+            description: |-
+              A map of resource_pool_id to prebuilt Ray image if user needs to use
+              different images for different head/worker pools. Required if `image_uri`
+              isn't set. This map needs to cover all the resource pool ids.
+          - name: headNodeResourcePoolId
+            type: String
+            immutable: true
+            description: |-
+              Indicates which resource pool will serve as the Ray head node (the first
+              node within that pool). Will use the machine from the first workerpool as
+              the head node by default if this field isn't set.
+          - name: rayMetricSpec
+            type: NestedObject
+            immutable: true
+            allow_empty_object: true
+            description: Ray metrics configurations.
+            properties:
+              - name: disabled
+                type: Boolean
+                immutable: true
+                send_empty_value: true
+                description: Flag to disable the Ray metrics collection.
+              - name: enableUsageStatsCollection
+                type: Boolean
+                immutable: true
+                send_empty_value: true
+                description: |-
+                  Flag to enable the Ray usage stats collection by Anyscale.
+                  Disabled by default.
+          - name: rayClusterAutoscalingSpec
+            type: NestedObject
+            immutable: true
+            description: Ray autoscaling configurations.
+            properties:
+              - name: upscalingSpeed
+                type: Integer
+                required: true
+                immutable: true
+                description: |-
+                  The number of nodes allowed to be pending as a multiple of the current
+                  number of nodes. Must be >= 1.
+              - name: idleTimeoutMinutes
+                type: Integer
+                immutable: true
+                description: |-
+                  The number of minutes that need to pass before an idle worker node is
+                  removed by the autoscaler. Default is 5 mins.
+          - name: rayLogsSpec
+            type: NestedObject
+            immutable: true
+            allow_empty_object: true
+            description: OSS Ray logging configurations.
+            properties:
+              - name: disabled
+                type: Boolean
+                immutable: true
+                send_empty_value: true
+                description: Flag to disable the export of Ray OSS logs to Cloud Logging.
   - name: reservedIpRanges
     type: Array
     immutable: true
@@ -411,6 +522,14 @@ properties:
           A developer-facing error message, which should be in English. Any
           user-facing error message should be localized and sent in the
           google.rpc.Status.details field, or localized by the client.
+      - name: details
+        type: Array
+        output: true
+        description: |-
+          A list of messages that carry the error details. There is a common set of
+          message types for APIs to use.
+        item_type:
+          type: KeyValuePairs
   - name: createTime
     type: String
     description: Time when the PersistentResource was created.
