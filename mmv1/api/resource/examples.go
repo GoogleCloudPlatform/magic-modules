@@ -318,6 +318,7 @@ func (e *Examples) LoadHCLText(sysfs fs.FS) (err error) {
 	re2 := regionTagTrailingRegexp
 	e.DocumentationHCLText = re1.ReplaceAllString(e.DocumentationHCLText, "")
 	e.DocumentationHCLText = re2.ReplaceAllString(e.DocumentationHCLText, "")
+	e.DocumentationHCLText = SubstituteDocPaths(e.DocumentationHCLText)
 
 	testVars := make(map[string]string)
 	testTestEnvVars := make(map[string]string)

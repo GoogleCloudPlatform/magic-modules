@@ -105,7 +105,7 @@ samples:
         resource_id_vars:
           site_id: site-id
           cloud_function_id: cloud-function-via-hosting
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
         test_env_vars:
           project_id: PROJECT_NAME
         test_vars_overrides:

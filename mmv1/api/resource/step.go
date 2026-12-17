@@ -50,11 +50,13 @@ var hclResourceRegexp = regexp.MustCompile(`(?:resource|data|list|ephemeral) "(?
 // Regular expressions used when rendering sample/step HCL. Compiled once at
 // init as they are applied to every step of every sample, several times each.
 var (
-	trailingBlankLineRegexp = regexp.MustCompile(`\n\n$`)
-	regionTagLineRegexp     = regexp.MustCompile(`# \[[a-zA-Z_ ]+\]\n`)
-	regionTagTrailingRegexp = regexp.MustCompile(`\n# \[[a-zA-Z_ ]+\]`)
-	testPlaceholderRegexp   = regexp.MustCompile(`%\{([^{}]+)\}`)
-	testFixturePathRegexp   = regexp.MustCompile(`"(\./)?test-fixtures/([^"]+)"`)
+	trailingBlankLineRegexp          = regexp.MustCompile(`\n\n$`)
+	regionTagLineRegexp              = regexp.MustCompile(`# \[[a-zA-Z_ ]+\]\n`)
+	regionTagTrailingRegexp          = regexp.MustCompile(`\n# \[[a-zA-Z_ ]+\]`)
+	testPlaceholderRegexp            = regexp.MustCompile(`%\{([^{}]+)\}`)
+	testFixturePathRegexp            = regexp.MustCompile(`"(\./)?test-fixtures/([^"]+)"`)
+	docTestFixturePathRegexp         = regexp.MustCompile(`"(?:\./|(?:\.\./)+(?:[a-zA-Z0-9_-]+/)?)?test-fixtures/([^"]+)"`)
+	docRelativePlaceholderPathRegexp = regexp.MustCompile(`"path/to/([^"]+)"`)
 )
 
 type Step struct {
@@ -498,6 +500,7 @@ func (s *Step) SetHCLText(sysfs fs.FS) {
 	re2 := regionTagTrailingRegexp
 	s.DocumentationHCLText = re1.ReplaceAllString(s.DocumentationHCLText, "")
 	s.DocumentationHCLText = re2.ReplaceAllString(s.DocumentationHCLText, "")
+	s.DocumentationHCLText = SubstituteDocPaths(s.DocumentationHCLText)
 
 	testResourceIdVars := make(map[string]string)
 	testVars := make(map[string]string)
@@ -692,6 +695,17 @@ func SubstituteExamplePaths(config string) string {
 	return config
 }
 
+// SubstituteDocPaths rewrites all local test-fixture and relative placeholder
+// paths in generated documentation HCL to "/path/to/<file>" regardless of
+// whether the source fixture is service-local, shared, cross-service, or a
+// legacy static/placeholder path.
+func SubstituteDocPaths(config string) string {
+	config = strings.ReplaceAll(config, `"../static/img/header-logo.png"`, `"/path/to/header-logo.png"`)
+	config = docTestFixturePathRegexp.ReplaceAllString(config, `"/path/to/$1"`)
+	config = docRelativePlaceholderPathRegexp.ReplaceAllString(config, `"/path/to/$1"`)
+	return config
+}
+
 func SubstituteTestPaths(config string) string {
 	config = strings.ReplaceAll(config, "../static/img/header-logo.png", "test-fixtures/header-logo.png")
 	config = strings.ReplaceAll(config, "path/to/private.key", "test-fixtures/test.key")
@@ -706,8 +720,8 @@ func SubstituteTestPaths(config string) string {
 // "./test-fixtures/<file>" paths in generated test HCL to
 // "../../test-fixtures/<file>" when the fixture is not present in the service's
 // local test-fixtures directory and exists in the shared
-// third_party/terraform/test-fixtures directory. Sample docs keep the clean
-// relative "test-fixtures/..." path.
+// third_party/terraform/test-fixtures directory. Sample docs render all fixture
+// paths as "/path/to/<file>" via SubstituteDocPaths.
 func SubstituteSharedTestFixtures(config string, sysfs fs.FS, serviceName string) string {
 	if sysfs == nil {
 		return config

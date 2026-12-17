@@ -83,7 +83,7 @@ samples:
           bucket_name: gcf-source
           display_name: synthetic_monitor
           function_name: synthetic_function
-          zip_path: synthetic-fn-source.zip
+          zip_path: /path/to/synthetic-fn-source.zip
         test_env_vars:
           project_id: PROJECT_NAME
         test_vars_overrides:

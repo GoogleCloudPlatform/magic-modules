@@ -69,7 +69,7 @@ samples:
         resource_id_vars:
           function: function-v2
           bucket_name: gcf-source
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
         test_env_vars:
           project: PROJECT_NAME
         test_vars_overrides:
@@ -87,7 +87,7 @@ samples:
           service_account: gcf-sa
           topic: functions2-topic
           function: gcf-function
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
         test_env_vars:
           project: PROJECT_NAME
         test_vars_overrides:
@@ -105,7 +105,7 @@ samples:
           bucket_name: gcf-source
           service_account: gcf-sa
           function: gcf-function
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
         test_env_vars:
           project: PROJECT_NAME
         test_vars_overrides:
@@ -126,7 +126,7 @@ samples:
           bucket_name_trigger: gcf-trigger-bucket
           service_account: gcf-sa
           function_name: gcf-function
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
         test_env_vars:
           project: PROJECT_NAME
         test_vars_overrides:
@@ -147,7 +147,7 @@ samples:
           bucket_name_auditlogs: gcf-auditlog-bucket
           service_account: gcf-sa
           function_name: gcf-function
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
         test_env_vars:
           project: PROJECT_NAME
         test_vars_overrides:
@@ -164,7 +164,7 @@ samples:
         resource_id_vars:
           function: function-v2
           bucket_name: gcf-source
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
           service_account: gcf-sa
         test_env_vars:
           project: PROJECT_NAME
@@ -184,7 +184,7 @@ samples:
         resource_id_vars:
           function: function-secret
           bucket_name: gcf-source
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
           secret: secret
         test_env_vars:
           project: PROJECT_NAME
@@ -206,7 +206,7 @@ samples:
         resource_id_vars:
           function: function-secret
           bucket_name: gcf-source
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
           secret: secret
         test_env_vars:
           project: PROJECT_NAME
@@ -225,7 +225,7 @@ samples:
         resource_id_vars:
           function: function-workerpool
           bucket_name: gcf-source
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
           pool: workerpool
         test_env_vars:
           project: PROJECT_NAME
@@ -249,7 +249,7 @@ samples:
         resource_id_vars:
           function: function-cmek
           bucket_name: gcf-source
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
           cmek-repo: cmek-repo
           unencoded-ar-repo: ar-repo
           kms_key_name: cmek-key
@@ -273,7 +273,7 @@ samples:
         resource_id_vars:
           function: function-cmek
           bucket_name: gcf-source
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
           cmek-repo: cmek-repo
           unencoded-ar-repo: ar-repo
           kms_key_name: cmek-key
@@ -289,7 +289,7 @@ samples:
           service_account: gcf-sa
           topic: functions2-topic
           function: gcf-function
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
         test_env_vars:
           project: PROJECT_NAME
         test_vars_overrides:
@@ -309,7 +309,7 @@ samples:
           service_account: gcf-sa
           topic: functions2-topic
           function: gcf-function
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
         test_env_vars:
           project: PROJECT_NAME
         test_vars_overrides:
@@ -325,7 +325,7 @@ samples:
         resource_id_vars:
           function: function-v2
           bucket_name: gcf-source
-          zip_path: function-source.zip
+          zip_path: /path/to/function-source.zip
         test_env_vars:
           project: PROJECT_NAME
         test_vars_overrides:

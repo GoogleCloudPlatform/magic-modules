@@ -614,9 +614,14 @@ func TestStep_SetHCLText_SharedTestFixtures(t *testing.T) {
   shared_cert    = file("test-fixtures/cert.pem")
   shared_zip     = "./test-fixtures/hello-world.zip"
   local_only     = file("test-fixtures/local-only.pem")
+  nested_local   = "./test-fixtures/hello-world-flask/main.py"
   already_rel    = file("../../test-fixtures/cert.pem")
   cross_service  = file("../other/test-fixtures/cert.pem")
   missing_file   = file("test-fixtures/does-not-exist.pem")
+  legacy_key     = file("path/to/private.key")
+  legacy_logo    = "../static/img/header-logo.png"
+  gcs_uri        = "gs://bucket/path/to/somewhere/"
+  git_repo_dir   = "mmv1/third_party/terraform/services/vertexai/test-fixtures/mds_agent_src"
   var_shared     = file("{{index $.Vars "shared_var"}}")
   var_local      = file("{{index $.Vars "local_var"}}")
 }
@@ -632,7 +637,7 @@ func TestStep_SetHCLText_SharedTestFixtures(t *testing.T) {
 		},
 	}
 
-	t.Run("rewrites shared fixtures in test HCL and vars while preserving docs", func(t *testing.T) {
+	t.Run("rewrites fixtures to /path/to in docs and resolves shared fixtures in tests", func(t *testing.T) {
 		t.Parallel()
 		st := &resource.Step{
 			Name:              "sample",
@@ -647,23 +652,33 @@ func TestStep_SetHCLText_SharedTestFixtures(t *testing.T) {
 		st.SetHCLText(sysfs)
 
 		wantDoc := `resource "google_example" "primary" {
-  shared_cert    = file("test-fixtures/cert.pem")
-  shared_zip     = "./test-fixtures/hello-world.zip"
-  local_only     = file("test-fixtures/local-only.pem")
-  already_rel    = file("../../test-fixtures/cert.pem")
-  cross_service  = file("../other/test-fixtures/cert.pem")
-  missing_file   = file("test-fixtures/does-not-exist.pem")
-  var_shared     = file("test-fixtures/cert.pem")
-  var_local      = file("test-fixtures/local-only.pem")
+  shared_cert    = file("/path/to/cert.pem")
+  shared_zip     = "/path/to/hello-world.zip"
+  local_only     = file("/path/to/local-only.pem")
+  nested_local   = "/path/to/hello-world-flask/main.py"
+  already_rel    = file("/path/to/cert.pem")
+  cross_service  = file("/path/to/cert.pem")
+  missing_file   = file("/path/to/does-not-exist.pem")
+  legacy_key     = file("/path/to/private.key")
+  legacy_logo    = "/path/to/header-logo.png"
+  gcs_uri        = "gs://bucket/path/to/somewhere/"
+  git_repo_dir   = "mmv1/third_party/terraform/services/vertexai/test-fixtures/mds_agent_src"
+  var_shared     = file("/path/to/cert.pem")
+  var_local      = file("/path/to/local-only.pem")
 }
 `
 		wantTest := `resource "google_example" "primary" {
   shared_cert    = file("../../test-fixtures/cert.pem")
   shared_zip     = "../../test-fixtures/hello-world.zip"
   local_only     = file("test-fixtures/local-only.pem")
+  nested_local   = "./test-fixtures/hello-world-flask/main.py"
   already_rel    = file("../../test-fixtures/cert.pem")
   cross_service  = file("../other/test-fixtures/cert.pem")
   missing_file   = file("test-fixtures/does-not-exist.pem")
+  legacy_key     = file("test-fixtures/test.key")
+  legacy_logo    = "test-fixtures/header-logo.png"
+  gcs_uri        = "gs://bucket/path/to/somewhere/"
+  git_repo_dir   = "mmv1/third_party/terraform/services/vertexai/test-fixtures/mds_agent_src"
   var_shared     = file("%{shared_var}")
   var_local      = file("%{local_var}")
 }
@@ -697,6 +712,12 @@ func TestStep_SetHCLText_SharedTestFixtures(t *testing.T) {
 		}
 		st.SetHCLText(sysfs)
 
+		wantDoc := `resource "google_example" "primary" {
+  cert = file("/path/to/cert.pem")
+  zip  = "/path/to/hello-world.zip"
+  var_cert = file("/path/to/cert.pem")
+}
+`
 		wantTest := `resource "google_example" "primary" {
   cert = file("test-fixtures/cert.pem")
   zip  = "../../test-fixtures/hello-world.zip"
@@ -707,6 +728,9 @@ func TestStep_SetHCLText_SharedTestFixtures(t *testing.T) {
 			"cert_var": `"test-fixtures/cert.pem"`,
 		}
 
+		if diff := cmp.Diff(wantDoc, st.DocumentationHCLText); diff != "" {
+			t.Errorf("DocumentationHCLText mismatch (-want +got):\n%s", diff)
+		}
 		if diff := cmp.Diff(wantTest, st.TestHCLText); diff != "" {
 			t.Errorf("TestHCLText mismatch (-want +got):\n%s", diff)
 		}
