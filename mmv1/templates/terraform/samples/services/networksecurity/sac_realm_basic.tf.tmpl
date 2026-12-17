@@ -1,0 +1,4 @@
+resource "google_network_security_sac_realm" "{{$.PrimaryResourceId}}" {
+  name             = "{{index $.ResourceIdVars "resource_name"}}"
+  security_service = "PALO_ALTO_PRISMA_ACCESS"
+}
