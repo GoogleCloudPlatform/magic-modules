@@ -85,6 +85,8 @@ Computed-only (`output: true` in MMv1, or `Computed: true` without `Optional`/`R
 - The field is only populated when an optional parent block or feature is configured—extend an existing acceptance test to enable it rather than adding a new one.
 - The field has non-trivial `custom_flatten` or decoder logic—prefer a focused [unit test]({{< ref "#add-unit-tests" >}}) (and run an existing acceptance test to verify live API responses).
 
+When an acceptance test needs PEM certificates, public keys, or private keys, reuse committed fixtures under `mmv1/third_party/terraform/services/<product>/test-fixtures/` via `file("test-fixtures/...")` or `filebase64("test-fixtures/...")` (adding a fixture file there if the service has none) rather than inline fake placeholders or split `"-----BEGIN " + "PRIVATE KEY-----"` strings.
+
 {{% tabs "add-acceptance-test" %}}
 {{< tab "MMv1" >}}
 
