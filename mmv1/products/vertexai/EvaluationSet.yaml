@@ -31,6 +31,9 @@ update_mask: true
 generate_list_resource: true
 sweeper:
   identifier_field: displayName
+  url_substitutions:
+    - region: us-central1
+    - region: us-east1
 async:
   type: OpAsync
   operation:
