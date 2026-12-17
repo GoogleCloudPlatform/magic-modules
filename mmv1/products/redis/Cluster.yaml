@@ -127,7 +127,6 @@ include_in_tgc_next: true
 custom_code:
   encoder: templates/terraform/encoders/redis_cluster.go.tmpl
   decoder: templates/terraform/decoders/redis_cluster.go.tmpl
-  pre_update: templates/terraform/pre_update/redis_cluster.go.tmpl
   tgc_ignore_terraform_decoder: true
 samples:
   - name: redis_cluster_ha_with_labels
@@ -275,16 +274,6 @@ samples:
         vars:
           automated_backup_mode: ENABLED
           start_time_hours: "20"
-          start_time_minutes: "0"
-          start_time_seconds: "0"
-          start_time_nanos: "0"
-      - name: redis_cluster_automated_backup_config
-        vars:
-          automated_backup_mode: ENABLED
-          start_time_hours: "21"
-          start_time_minutes: null
-          start_time_seconds: null
-          start_time_nanos: null
       - name: redis_cluster_automated_backup_config_disabled
         # API returns automatedBackupMode=DISABLED identically whether automated_backup_config was omitted or set to DISABLED, so import flattens to omitted.
         exclude_import_test: true
@@ -292,38 +281,7 @@ samples:
         vars:
           automated_backup_mode: null
           start_time_hours: "22"
-          start_time_minutes: null
-          start_time_seconds: null
-          start_time_nanos: null
       - name: redis_cluster_automated_backup_config_without
-  - name: redis_cluster_rotate_server_certificate
-    primary_resource_id: cluster-rotate
-    bootstrap_iam:
-      - member: serviceAccount:service-{project_number}@cloud-redis.iam.gserviceaccount.com
-        role: roles/privateca.certificateRequester
-    resource_id_vars:
-      cluster_name: rot-cluster
-      policy_name: rot-policy
-      subnet_name: rot-subnet
-      network_name: rot-network
-      ca_pool_name: rot-ca-pool
-      ca_auth_id: rot-ca-auth
-    vars:
-      deletion_protection_enabled: "true"
-    test_vars_overrides:
-      deletion_protection_enabled: "false"
-    oics_vars_overrides:
-      deletion_protection_enabled: "false"
-    steps:
-      - name: redis_cluster_rotate_server_certificate
-        vars:
-          rotate_server_certificate: "false"
-      - name: redis_cluster_rotate_server_certificate
-        vars:
-          rotate_server_certificate: "true"
-      - name: redis_cluster_rotate_server_certificate
-        vars:
-          rotate_server_certificate: null
   - name: redis_cluster_cluster_endpoints
     primary_resource_id: cluster-endpoints
     resource_id_vars:
@@ -339,17 +297,6 @@ samples:
       deletion_protection_enabled: "false"
     steps:
       - name: redis_cluster_cluster_endpoints
-        vars:
-          async_cluster_endpoints_deletion_enabled: "true"
-          simulate_maintenance_event: "false"
-      - name: redis_cluster_cluster_endpoints
-        vars:
-          async_cluster_endpoints_deletion_enabled: "false"
-          simulate_maintenance_event: "true"
-      - name: redis_cluster_cluster_endpoints
-        vars:
-          async_cluster_endpoints_deletion_enabled: null
-          simulate_maintenance_event: null
 parameters:
   - name: name
     type: String
@@ -459,25 +406,6 @@ properties:
                   Hours of a day in 24 hour format. Must be greater than or equal to 0 and typically must be less than or equal to 23.
                   An API may choose to allow the value "24:00:00" for scenarios like business closing time.
                 required: true
-              - name: minutes
-                type: Integer
-                description: |
-                  Minutes of hour of day. Must be from 0 to 59.
-                validation:
-                  function: validation.IntBetween(0,59)
-              - name: seconds
-                type: Integer
-                description: |
-                  Seconds of minutes of the time. Must normally be from 0 to 59.
-                  An API may allow the value 60 if it allows leap-seconds.
-                validation:
-                  function: validation.IntBetween(0,60)
-              - name: nanos
-                type: Integer
-                description: |
-                  Fractions of seconds in nanoseconds. Must be from 0 to 999,999,999.
-                validation:
-                  function: validation.IntBetween(0,999999999)
       - name: retention
         type: String
         description: |
@@ -1053,13 +981,6 @@ properties:
       The resource name of the server CA pool for an instance with SERVER_CA_MODE_CUSTOMER_MANAGED_CAS_CA
       as the server_ca_mode.
       Format: projects/{project}/locations/{region}/caPools/{caPoolId}
-  - name: asyncClusterEndpointsDeletionEnabled
-    type: Boolean
-    description: |
-      Optional. If true, cluster endpoints that are created and registered by customers can be deleted asynchronously.
-      That is, such a cluster endpoint can be de-registered before the forwarding rules in the cluster endpoint are deleted.
-    # Not returned in GET responses from the Redis Cluster API.
-    ignore_read: true
   - name: clusterEndpoints
     type: Array
     description: |
@@ -1107,15 +1028,3 @@ properties:
                       Required. The consumer project_id where the forwarding rule is created from.
                     required: true
                     immutable: true
-  - name: rotateServerCertificate
-    type: Boolean
-    description: |
-      Optional. Input only. Rotate the server certificates.
-    # Input-only field not returned in GET responses from the Redis Cluster API.
-    ignore_read: true
-  - name: simulateMaintenanceEvent
-    type: Boolean
-    description: |
-      Optional. Input only. Simulate a maintenance event.
-    # Input-only field not returned in GET responses from the Redis Cluster API.
-    ignore_read: true

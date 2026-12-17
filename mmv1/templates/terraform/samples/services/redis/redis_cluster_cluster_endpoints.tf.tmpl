@@ -1,13 +1,11 @@
 data "google_project" "project" {}
 
 resource "google_redis_cluster" "{{$.PrimaryResourceId}}" {
-  name                                     = "{{index $.ResourceIdVars "cluster_name"}}"
-  shard_count                              = 1
-  region                                   = "northamerica-south1"
-  node_type                                = "REDIS_SHARED_CORE_NANO"
-  deletion_protection_enabled              = {{index $.Vars "deletion_protection_enabled"}}
-  async_cluster_endpoints_deletion_enabled = {{index $.Vars "async_cluster_endpoints_deletion_enabled"}}
-  simulate_maintenance_event               = {{index $.Vars "simulate_maintenance_event"}}
+  name                        = "{{index $.ResourceIdVars "cluster_name"}}"
+  shard_count                 = 1
+  region                      = "northamerica-south1"
+  node_type                   = "REDIS_SHARED_CORE_NANO"
+  deletion_protection_enabled = {{index $.Vars "deletion_protection_enabled"}}
 
   cluster_endpoints {
     connections {

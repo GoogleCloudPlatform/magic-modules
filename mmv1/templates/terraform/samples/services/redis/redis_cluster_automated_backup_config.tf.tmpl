@@ -10,10 +10,7 @@ resource "google_redis_cluster" "{{$.PrimaryResourceId}}" {
     retention             = "259200s"
     fixed_frequency_schedule {
       start_time {
-        hours   = {{index $.Vars "start_time_hours"}}
-        minutes = {{index $.Vars "start_time_minutes"}}
-        seconds = {{index $.Vars "start_time_seconds"}}
-        nanos   = {{index $.Vars "start_time_nanos"}}
+        hours = {{index $.Vars "start_time_hours"}}
       }
     }
   }
