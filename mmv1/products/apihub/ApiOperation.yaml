@@ -39,6 +39,115 @@ import_format:
 autogen_status: QXBpT3BlcmF0aW9uQXV0b2dlblYyQWdlbnQ=
 custom_code:
   pre_update: templates/terraform/pre_update/apihub_api_operation.go.tmpl
+samples:
+  - name: apihub_api_operation_basic
+    primary_resource_id: default
+    steps:
+      - name: apihub_api_operation_basic
+        resource_id_vars:
+          api_operation_id: example-operation
+          path_segment: pets
+        vars:
+          project: null
+          api: my-api
+          version: my-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationHttpApi(t)
+          version: BootstrapApihubApiOperationHttpVersion(t)
+  - name: apihub_api_operation_http_full
+    primary_resource_id: default
+    steps:
+      - name: apihub_api_operation_http_full
+        resource_id_vars:
+          api_operation_id: http-full-op
+          path_segment: items
+          enum_attr_id: op-enum-attr
+          string_attr_id: op-string-attr
+          json_attr_id: op-json-attr
+          uri_attr_id: op-uri-attr
+        vars:
+          project: null
+          api: my-api
+          version: my-version
+          deployment_1: projects/my-project/locations/us-central1/deployments/my-deployment-1
+          deployment_2: projects/my-project/locations/us-central1/deployments/my-deployment-2
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationHttpApi(t)
+          version: BootstrapApihubApiOperationHttpVersion(t)
+          deployment_1: BootstrapApihubApiOperationDeployment(t, 1)
+          deployment_2: BootstrapApihubApiOperationDeployment(t, 2)
+      - name: apihub_api_operation_http_full_update
+        resource_id_vars:
+          api_operation_id: http-full-op
+          path_segment: items
+          enum_attr_id: op-enum-attr
+          string_attr_id: op-string-attr
+          json_attr_id: op-json-attr
+          uri_attr_id: op-uri-attr
+        vars:
+          project: null
+          api: my-api
+          version: my-version
+          deployment_2: projects/my-project/locations/us-central1/deployments/my-deployment-2
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationHttpApi(t)
+          version: BootstrapApihubApiOperationHttpVersion(t)
+          deployment_2: BootstrapApihubApiOperationDeployment(t, 2)
+      - name: apihub_api_operation_http_full_unset_attrs
+        resource_id_vars:
+          api_operation_id: http-full-op
+          path_segment: items
+          enum_attr_id: op-enum-attr
+          string_attr_id: op-string-attr
+          json_attr_id: op-json-attr
+          uri_attr_id: op-uri-attr
+        vars:
+          project: null
+          api: my-api
+          version: my-version
+          deployment_2: projects/my-project/locations/us-central1/deployments/my-deployment-2
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationHttpApi(t)
+          version: BootstrapApihubApiOperationHttpVersion(t)
+          deployment_2: BootstrapApihubApiOperationDeployment(t, 2)
+      - name: apihub_api_operation_http_full_swap_attr
+        resource_id_vars:
+          api_operation_id: http-full-op
+          path_segment: items
+          enum_attr_id: op-enum-attr
+          string_attr_id: op-string-attr
+          json_attr_id: op-json-attr
+          uri_attr_id: op-uri-attr
+        vars:
+          project: null
+          api: my-api
+          version: my-version
+          deployment_2: projects/my-project/locations/us-central1/deployments/my-deployment-2
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationHttpApi(t)
+          version: BootstrapApihubApiOperationHttpVersion(t)
+          deployment_2: BootstrapApihubApiOperationDeployment(t, 2)
+      - name: apihub_api_operation_http_full_unset
+        resource_id_vars:
+          api_operation_id: http-full-op
+          path_segment: items
+          enum_attr_id: op-enum-attr
+          string_attr_id: op-string-attr
+          json_attr_id: op-json-attr
+          uri_attr_id: op-uri-attr
+        vars:
+          project: null
+          api: my-api
+          version: my-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationHttpApi(t)
+          version: BootstrapApihubApiOperationHttpVersion(t)
 parameters:
   - name: location
     type: String
