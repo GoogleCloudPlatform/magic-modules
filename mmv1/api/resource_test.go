@@ -2208,3 +2208,116 @@ func TestResourceValidateListResource(t *testing.T) {
 		}
 	})
 }
+
+func TestResourceExtraMetadataFields(t *testing.T) {
+	t.Parallel()
+
+	baseResource := func(fields []api.ExtraMetadataField) *api.Resource {
+		r := &api.Resource{
+			Name:        "Widget",
+			Description: "A widget.",
+			Exclude:     true,
+			CreateVerb:  "POST",
+			ReadVerb:    "GET",
+			UpdateVerb:  "PUT",
+			DeleteVerb:  "DELETE",
+			ProductMetadata: &api.Product{
+				Name: "Test",
+				Version: &product.Version{
+					Name:    "ga",
+					BaseUrl: "https://example.googleapis.com/v1/",
+				},
+			},
+			ExtraMetadataFields: fields,
+		}
+		return r
+	}
+
+	validationCases := []struct {
+		name    string
+		fields  []api.ExtraMetadataField
+		wantErr string
+	}{
+		{
+			name: "valid mapped project field",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "ref.projectId", Field: "project"},
+			},
+		},
+		{
+			name: "valid provider_only field",
+			fields: []api.ExtraMetadataField{
+				{Field: "client_flag", ProviderOnly: true, MinVersion: "beta"},
+			},
+		},
+		{
+			name: "valid inferred field name",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "nested.someField", Json: true},
+			},
+		},
+		{
+			name:    "missing api_field and field",
+			fields:  []api.ExtraMetadataField{{}},
+			wantErr: "must set at least one of `api_field` or `field`",
+		},
+		{
+			name: "provider_only with api_field",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "foo", Field: "foo", ProviderOnly: true},
+			},
+			wantErr: "cannot set `api_field` when `provider_only` is true",
+		},
+		{
+			name: "provider_only with json",
+			fields: []api.ExtraMetadataField{
+				{Field: "client_flag", ProviderOnly: true, Json: true},
+			},
+			wantErr: "cannot set `json` when `provider_only` is true",
+		},
+		{
+			name: "underscore in api_field",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "foo_bar"},
+			},
+			wantErr: "cannot contain '_' characters",
+		},
+		{
+			name: "redundant field matching underscore(api_field)",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "fooBar", Field: "foo_bar"},
+			},
+			wantErr: "must be omitted because it can be inferred from `api_field`",
+		},
+		{
+			name: "redundant nested field matching underscore(api_field)",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "nested.fooBar", Field: "nested.foo_bar"},
+			},
+			wantErr: "must be omitted because it can be inferred from `api_field`",
+		},
+		{
+			name: "invalid min_version",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "foo", MinVersion: "v1"},
+			},
+			wantErr: "invalid `min_version`",
+		},
+	}
+
+	for _, tc := range validationCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			errs := baseResource(tc.fields).Validate()
+			if tc.wantErr == "" {
+				if len(errs) != 0 {
+					t.Fatalf("Validate() = %v, want no errors", errs)
+				}
+				return
+			}
+			if len(errs) == 0 || !strings.Contains(errs[0].Error(), tc.wantErr) {
+				t.Errorf("Validate() = %v, want error containing %q", errs, tc.wantErr)
+			}
+		})
+	}
+}

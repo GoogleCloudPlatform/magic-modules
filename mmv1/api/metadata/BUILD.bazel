@@ -10,6 +10,7 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//mmv1/api",
+        "//mmv1/api/product",
         "//mmv1/google",
     ],
 )
