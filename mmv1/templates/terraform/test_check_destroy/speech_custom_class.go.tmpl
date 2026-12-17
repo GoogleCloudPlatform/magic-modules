@@ -10,16 +10,10 @@ if config.BillingProject != "" {
 	billingProject = config.BillingProject
 }
 
-location := rs.Primary.Attributes["location"]
-universeDomain := config.UniverseDomain
-
-if universeDomain != "" && universeDomain != "googleapis.com" {
-	url = strings.Replace(url, "googleapis.com", universeDomain, 1)
-}
-
-if strings.HasPrefix(url, "https://speech") {
-	if location != "" && location != "global" {
-		url = strings.Replace(url, "https://speech", fmt.Sprintf("https://%s-speech", location), 1)
+if config.CustomEndpoints[speech.Product.CustomEndpointField] == "" {
+	location := rs.Primary.Attributes["location"]
+	if location != "" && location != "global" && strings.HasPrefix(url, "https://speech.") {
+		url = strings.Replace(url, "https://speech.", fmt.Sprintf("https://%s-speech.", location), 1)
 	}
 }
 
