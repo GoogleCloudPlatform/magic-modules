@@ -38,10 +38,12 @@ const (
 
 	checkCloudLinksShort = "Check added cloud.google.com links in a diff for HTTP 404s."
 	checkCloudLinksLong  = `Check added http(s) links on cloud.google.com and docs.cloud.google.com in a
-unified diff (skips explicit ports, other subdomains, *_test.go, vendor/, and
-placeholders; upgrades http to https, strips queries, and caps at 200 URLs).
-Follows https redirects within those two hosts, retries transient 204/429/5xx
-(except 501) and network errors, and fails only on final HTTP 404; others warn.
+unified diff (skips explicit ports, other subdomains, *_test.go,
+*_test.go.tmpl, vendor/, and placeholders; upgrades http to https, strips
+queries, and caps at 200 URLs). In git-diff mode, scopes checks to repository
+source and doc files. Follows https redirects within those two hosts, retries
+transient 204/429/5xx (except 501) and network errors, and fails only on final
+HTTP 404; others warn.
 
 Examples:
   template-check check-cloud-links --base-ref upstream/main --include-untracked
@@ -59,7 +61,31 @@ var (
 	ghaPropEscaper        = strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A", ":", "%3A", ",", "%2C")
 	errDisallowedRedirect = errors.New("redirect to disallowed host/scheme skipped")
 	errTooManyRedirects   = errors.New("stopped after too many redirects")
+
+	// Scope git diff and --include-untracked to source/doc paths so unrelated
+	// untracked scratch files, logs, or built binaries are not scanned or
+	// rejected by git_diff size limits.
+	cloudLinkPathspecs = buildCloudLinkPathspecs(
+		[]string{"mmv1", "docs", ".agents", "tools", ".ci", ".github", "scripts"},
+		[]string{"*.yaml", "*.yml", "*.md", "*.markdown", "*.tmpl", "*.go", "*.sh", "*.py"},
+	)
 )
+
+func buildCloudLinkPathspecs(dirs, exts []string) []string {
+	specs := make([]string, 0, len(dirs)*len(exts)+5)
+	for _, d := range dirs {
+		for _, e := range exts {
+			specs = append(specs, d+"/"+e)
+		}
+	}
+	return append(specs,
+		":(top,glob)*.md",
+		":(exclude)vendor/*",
+		":(exclude)*/vendor/*",
+		":(exclude)*_test.go",
+		":(exclude)*_test.go.tmpl",
+	)
+}
 
 type linkLoc struct {
 	file string
@@ -105,7 +131,7 @@ func (o *checkCloudLinksOptions) run(ctx context.Context) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	r, closeDiff, err := o.diff.open(0, nil)
+	r, closeDiff, err := o.diff.open(0, cloudLinkPathspecs)
 	if err != nil {
 		return err
 	}
@@ -201,7 +227,7 @@ func extractDiffLinks(r io.Reader) (map[string][]linkLoc, error) {
 				lineNo++
 			}
 			clean := path.Clean(strings.ReplaceAll(file, `\`, "/"))
-			if file == "" || strings.HasPrefix(clean, "vendor/") || strings.Contains(clean, "/vendor/") || strings.HasSuffix(clean, "_test.go") {
+			if file == "" || strings.HasPrefix(clean, "vendor/") || strings.Contains(clean, "/vendor/") || strings.HasSuffix(clean, "_test.go") || strings.HasSuffix(clean, "_test.go.tmpl") {
 				continue
 			}
 			for _, u := range extractURLs(line[1:]) {

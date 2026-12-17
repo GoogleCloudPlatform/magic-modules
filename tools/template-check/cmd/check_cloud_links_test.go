@@ -84,6 +84,10 @@ diff --git a/a_test.go b/a_test.go
 +++ b/a_test.go
 @@ -1,0 +2,1 @@
 +https://cloud.google.com/ignored-test
+diff --git a/a_test.go.tmpl b/a_test.go.tmpl
++++ b/a_test.go.tmpl
+@@ -1,0 +2,1 @@
++https://cloud.google.com/ignored-test-tmpl
 diff --git a/vendor/p/d.go b/vendor/p/d.go
 +++ b/vendor/p/d.go
 @@ -1,0 +2,1 @@
@@ -272,7 +276,13 @@ func TestFormatAndEndToEnd(t *testing.T) {
 	runGit("add", ".")
 	runGit("commit", "-m", "initial")
 	write("docs/ok.md", "https://cloud.google.com/ok\nhttps://cloud.google.com/ok\nhttps://cloud.google.com/warn\n")
-	write("pkg/foo_test.go", "// https://cloud.google.com/missing\n")
+	write("mmv1/products/storage/Bucket.yaml", "description: https://cloud.google.com/warn\n")
+	write("README.md", "https://cloud.google.com/ok\n")
+	write("mmv1/third_party/terraform/services/foo/foo_test.go", "// https://cloud.google.com/missing\n")
+	write("mmv1/third_party/terraform/services/foo/foo_test.go.tmpl", "// https://cloud.google.com/missing\n")
+	write("mmv1/vendor/p/d.go", "// https://cloud.google.com/missing\n")
+	write("mmv1/untracked-binary", "https://cloud.google.com/missing\n")
+	write("tmp/ignored.md", "https://cloud.google.com/missing\n")
 
 	var stdout, stderr bytes.Buffer
 	opts := &checkCloudLinksOptions{
@@ -283,13 +293,21 @@ func TestFormatAndEndToEnd(t *testing.T) {
 	if err := opts.run(context.Background()); err != nil {
 		t.Fatalf("unexpected error: %v\nstderr:\n%s", err, stderr.String())
 	}
-	if okHits != 1 || !strings.Contains(stderr.String(), "WARNING docs/ok.md:3:") || !strings.Contains(stdout.String(), "2 unique") {
+	if okHits != 1 || !strings.Contains(stderr.String(), "WARNING docs/ok.md:3:") || !strings.Contains(stderr.String(), "WARNING mmv1/products/storage/Bucket.yaml:1:") || !strings.Contains(stdout.String(), "2 unique") {
 		t.Errorf("okHits=%d stdout=%q stderr=%q", okHits, stdout.String(), stderr.String())
 	}
 	write("docs/bad.md", "https://cloud.google.com/missing\n")
 	stderr.Reset()
 	if err := opts.run(context.Background()); err == nil || !strings.Contains(stderr.String(), "ERROR docs/bad.md:1:") || strings.Contains(stderr.String(), "existing.md") {
 		t.Errorf("expected 404 for docs/bad.md only, err=%v stderr=%q", err, stderr.String())
+	}
+	if err := os.Remove(filepath.Join(repo, "docs/bad.md")); err != nil {
+		t.Fatal(err)
+	}
+	write("README.md", "https://cloud.google.com/missing\n")
+	stderr.Reset()
+	if err := opts.run(context.Background()); err == nil || !strings.Contains(stderr.String(), "ERROR README.md:1:") {
+		t.Errorf("expected 404 for root README.md, err=%v stderr=%q", err, stderr.String())
 	}
 }
 
@@ -443,6 +461,11 @@ func TestHardening(t *testing.T) {
 			`+++ "b/foo_test.go\t.md"`,
 			`@@ -0,0 +1,1 @@`,
 			`+https://cloud.google.com/miss-tab`,
+			`diff --git "a/foo_test.go.tmpl\t.md" "b/foo_test.go.tmpl\t.md"`,
+			`--- /dev/null`,
+			`+++ "b/foo_test.go.tmpl\t.md"`,
+			`@@ -0,0 +1,1 @@`,
+			`+https://cloud.google.com/miss-tmpl-tab`,
 			`diff --git "a/y\n+++ /dev/null" "b/y\n+++ /dev/null"`,
 			`--- /dev/null`,
 			`+++ "b/y\n+++ /dev/null"`,
@@ -455,6 +478,7 @@ func TestHardening(t *testing.T) {
 		}
 		for _, tc := range []struct{ url, file string }{
 			{"https://cloud.google.com/miss-tab", "foo_test.go\t.md"},
+			{"https://cloud.google.com/miss-tmpl-tab", "foo_test.go.tmpl\t.md"},
 			{"https://cloud.google.com/miss-nl", "y\n+++ /dev/null"},
 		} {
 			if len(refs[tc.url]) != 1 || refs[tc.url][0].file != tc.file {
