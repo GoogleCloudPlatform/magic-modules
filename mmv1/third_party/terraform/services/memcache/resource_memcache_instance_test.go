@@ -172,7 +172,7 @@ func TestAccMemcacheInstance_outputFields(t *testing.T) {
 
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
-		"network_name":  servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "default-vpc"),
+		"network_name":  servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "memcache-instance-update-1"),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -287,7 +287,7 @@ func TestAccMemcacheInstance_basicOutputFields(t *testing.T) {
 
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
-		"network_name":  servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "default-vpc"),
+		"network_name":  servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "vpc-network-1"),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
