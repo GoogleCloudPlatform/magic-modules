@@ -10,53 +10,29 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-if obj, ok := res["credentials"]; ok {
-	credList, ok := obj.([]interface{})
-	if !ok {
-		return nil, fmt.Errorf("Unable to decode credentials block from API response: unexpected type %T.", obj)
-	}
-	if len(credList) == 0 {
-		log.Printf("[DEBUG] AppGroupApp credentials array is empty; skipping credential-derived field population.")
-		return res, nil
-	}
-
-	// Populate top-level apiProducts and scopes from the primary (credentials[0])
-	// credential so reads stay consistent with in-place updates via the keys API.
-	// All credentials remain exposed in the computed credentials attribute.
-	primaryCred, ok := credList[0].(map[string]interface{})
-	if !ok {
-		return nil, fmt.Errorf("Unable to decode primary credential from API response: unexpected type %T.", credList[0])
-	}
-
-	productSeen := make(map[string]bool)
-	scopeSeen := make(map[string]bool)
-	var primaryProducts []interface{}
-	var primaryScopes []interface{}
-
-	if scopesObj, ok := primaryCred["scopes"]; ok {
-		if scopesList, ok := scopesObj.([]interface{}); ok {
-			for _, scope := range scopesList {
-				if s, ok := scope.(string); ok && !scopeSeen[s] {
-					scopeSeen[s] = true
-					primaryScopes = append(primaryScopes, s)
-				}
-			}
-		}
-	}
-	if apiProductsObj, ok := primaryCred["apiProducts"]; ok {
-		if apiProductList, ok := apiProductsObj.([]interface{}); ok {
-			for _, productObj := range apiProductList {
-				if productMap, ok := productObj.(map[string]interface{}); ok {
-					if productName, ok := productMap["apiproduct"].(string); ok && !productSeen[productName] {
-						productSeen[productName] = true
-						primaryProducts = append(primaryProducts, productName)
-					}
-				}
-			}
-		}
-	}
-
-	res["apiProducts"] = primaryProducts
-	res["scopes"] = primaryScopes
+creds, ok := res["credentials"].([]interface{})
+if !ok || len(creds) == 0 {
+	return res, nil
 }
+
+// Populate top-level apiProducts and scopes from the primary (credentials[0])
+// credential because GET does not return them at the top level.
+primaryCred, ok := creds[0].(map[string]interface{})
+if !ok {
+	return res, nil
+}
+
+var products []interface{}
+if rawProducts, ok := primaryCred["apiProducts"].([]interface{}); ok {
+	for _, p := range rawProducts {
+		if pm, ok := p.(map[string]interface{}); ok {
+			if name, ok := pm["apiproduct"].(string); ok {
+				products = append(products, name)
+			}
+		}
+	}
+}
+res["apiProducts"] = products
+res["scopes"] = primaryCred["scopes"]
+
 return res, nil

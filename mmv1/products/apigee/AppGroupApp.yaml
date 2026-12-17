@@ -31,12 +31,12 @@ exclude_sweeper: true
 error_retry_predicates:
   - 'transport_tpg.IsApigeeRetryableError'
 import_format:
-  - '{{org_id}}/appgroups/{{app_group}}/apps/{{name}}'
+  - '{{%org_id}}/appgroups/{{app_group}}/apps/{{name}}'
+  - '{{%org_id}}/{{app_group}}/{{name}}'
 custom_code:
   decoder: templates/terraform/decoders/apigee_app_group_app.go.tmpl
-  constants: templates/terraform/constants/apigee_app_group_app.go.tmpl
-  custom_update: templates/terraform/custom_update/apigee_app_group_app.go.tmpl
-  custom_import: templates/terraform/custom_import/apigee_app_group_app.go.tmpl
+  update_encoder: templates/terraform/update_encoder/apigee_app_group_app.go.tmpl
+  post_update: templates/terraform/post_update/apigee_app_group_app.go.tmpl
 samples:
   - name: apigee_app_group_app_basic
     primary_resource_id: apigee_app_group_app
