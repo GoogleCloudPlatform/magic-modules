@@ -21,6 +21,7 @@ import jetbrains.buildServer.configs.kotlin.BuildTypeSettings
 import jetbrains.buildServer.configs.kotlin.ReuseBuilds
 import jetbrains.buildServer.configs.kotlin.FailureAction
 import jetbrains.buildServer.configs.kotlin.SharedResources
+import jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep
 import jetbrains.buildServer.configs.kotlin.triggers.FinishBuildTrigger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,6 +29,24 @@ import org.junit.Test
 import projects.googleCloudRootProject
 
 class SweeperTests {
+    private fun checkSweeperStep(build: BuildType) {
+        val script = build.steps.items.filterIsInstance<ScriptBuildStep>().single { it.name == build.name }.scriptContent!!
+        val process = ProcessBuilder("bash", "-c", "go() { echo \"\$@\"; }\n$script").redirectErrorStream(true)
+        val env = process.environment()
+        env.clear()
+        for (param in build.params.params.filter { it.name.startsWith("env.") }) {
+            val value = param.value ?: continue
+            env[param.name.removePrefix("env.")] = if (value.startsWith("%") && value.endsWith("%"))
+                build.params.findRawParam(value.trim('%'))?.value ?: value else value
+        }
+        val run = process.start()
+        val output = run.inputStream.bufferedReader().readText()
+        assertEquals(output, 0, run.waitFor())
+        assertTrue(output, output.contains("-run=TestAcc -sweep=us-central1"))
+        env["SWEEPER_TEST_PREFIX"] = "TestAccOther"
+        assertTrue(process.start().waitFor() != 0)
+    }
+
     @Test
     fun globalSweepersConfig() {
         val root = googleCloudRootProject(testContextParameters())
@@ -38,6 +57,7 @@ class SweeperTests {
         // The composite gate has no sweeper steps or environment parameters.
         listOf("Project Sweeper", "Folder Sweeper").forEach { name ->
             val bt = getBuildFromProject(globalSweepersProject, name)
+            checkSweeperStep(bt)
             val skipProjectSweeper = bt.params.findRawParam("env.SKIP_PROJECT_SWEEPER")!!.value
             assertTrue("env.SKIP_PROJECT_SWEEPER should be set to an empty value in the ${globalSweepersProject.name} project. Value = `${skipProjectSweeper}` ", skipProjectSweeper == "")
 
@@ -55,6 +75,7 @@ class SweeperTests {
 
         // Find sweeper inside
         val sweeper = getBuildFromProject(project, ServiceSweeperName)
+        checkSweeperStep(sweeper)
 
         // Check PACKAGE_PATH is in google (not google-beta)
         val value = sweeper.params.findRawParam("PACKAGE_PATH")!!.value
@@ -77,6 +98,7 @@ class SweeperTests {
 
         // Find sweeper inside
         val sweeper: BuildType = getBuildFromProject(project, ServiceSweeperName)
+        checkSweeperStep(sweeper)
 
         // Check PACKAGE_PATH is in google-beta
         val value = sweeper.params.findRawParam("PACKAGE_PATH")!!.value

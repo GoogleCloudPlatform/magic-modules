@@ -221,6 +221,7 @@ fun ParametrizedWithType.acceptanceTestBuildParams(parallelism: Int, prefix: Str
 
 // ParametrizedWithType.sweeperParameters sets build parameters that affect how sweepers are run
 fun ParametrizedWithType.sweeperParameters(sweeperRegions: String, sweepRun: String) {
+    hiddenVariable("env.SWEEPER_TEST_PREFIX", "%TEST_PREFIX%", "Test selection for the sweeper")
     hiddenVariable("SWEEPER_REGIONS", sweeperRegions, "Configured sweeper region")
     hiddenVariable("SWEEP_RUN", sweepRun, "Configured sweeper selection")
     hiddenVariable("env.SWEEPER_REGIONS", "%SWEEPER_REGIONS%", "Region for the sweeper")

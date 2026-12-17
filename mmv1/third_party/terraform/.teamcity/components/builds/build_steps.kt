@@ -126,7 +126,7 @@ fun BuildSteps.runSweepers(sweeperStepName: String, path: String, region: String
             set -euo pipefail
             if [[ "${'$'}SWEEPER_REGIONS" != "$region" || "${'$'}{SWEEP_RUN:-}" != "$selector" ||
                   "${'$'}{SKIP_PROJECT_SWEEPER:-}" != "$skipGlobal" || "${'$'}{SKIP_FOLDER_SWEEPER:-}" != "$skipGlobal" ||
-                  "${'$'}TEST_PREFIX" != TestAcc ]]; then
+                  "${'$'}SWEEPER_TEST_PREFIX" != TestAcc ]]; then
                 echo "Sweeper settings do not match this build configuration"
                 exit 1
             fi
