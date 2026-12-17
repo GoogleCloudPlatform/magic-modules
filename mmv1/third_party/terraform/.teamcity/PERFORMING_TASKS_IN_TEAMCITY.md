@@ -39,6 +39,10 @@ Google Cloud/
 
 ### Looking at nightly test results
 
+Package builds upload Terraform debug logs to `gs://teamcity-logs` rather than the TeamCity Artifacts tab.
+With bucket access, use `nightly/<project-id>/<date>/<build-number>/` or `manual/<project-id>/<branch>/<build-number>/`.
+The TeamCity Build Log is unchanged. Sweepers and VCR builds still publish debug files as TeamCity artifacts.
+
 What is the `nightly-test` branch?:
 * A branch created by the [`TeamCity - nightly` Github Action](https://github.com/hashicorp/terraform-provider-google/actions/workflows/teamcity-nightly-workflow.yaml) as a way to select a recent commit on main that all tests should run on
 * The branch is recreated each night

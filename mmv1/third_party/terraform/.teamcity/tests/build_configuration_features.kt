@@ -11,6 +11,7 @@ import AllNightlyTestsName
 import ServiceSweeperName
 import builds.UseTeamCityGoTest
 import jetbrains.buildServer.configs.kotlin.BuildTypeSettings
+import jetbrains.buildServer.configs.kotlin.BuildStep
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -73,16 +74,12 @@ class BuildConfigurationFeatureTests {
         var betaMMUpstreamProject = getNestedProjectFromRoot(root, betaProjectName, mmUpstreamProjectName)
 
         (gaNightlyTestProject.buildTypes + gaMMUpstreamProject.buildTypes + betaNightlyTestProject.buildTypes + betaMMUpstreamProject.buildTypes).forEach{bt ->
-            var found: Boolean = false
-            for (item in bt.steps.items) {
-                if (item.name == "Tasks after running nightly tests: push artifacts(debug logs) to GCS") {
-                    found = true
-                    break
-                }
-            }
-            // service sweeper and composite builds do not contain push artifacts to GCS step
-            if (!bt.name.startsWith(ServiceSweeperName) && bt.name != AllNightlyTestsName) {
-                assertTrue("Build configuration `${bt.name}` contains a build step that pushes artifacts to GCS", found)
+            if (bt.name.startsWith(ServiceSweeperName)) {
+                assertTrue(bt.name, bt.artifactRules.orEmpty().contains("debug*"))
+            } else if (bt.name != AllNightlyTestsName) {
+                val upload = bt.steps.items.single { it.name == "Tasks after running nightly tests: push artifacts(debug logs) to GCS" }
+                assertTrue(bt.name, upload.executionMode == BuildStep.ExecutionMode.RUN_ON_FAILURE)
+                assertTrue(bt.name, !bt.artifactRules.orEmpty().contains("debug*"))
             }
         }
     }
