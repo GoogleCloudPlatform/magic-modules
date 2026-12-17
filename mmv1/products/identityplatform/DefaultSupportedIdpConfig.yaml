@@ -105,10 +105,16 @@ properties:
           A list of Bundle IDs usable by this project.
         item_type:
           type: String
+        at_least_one_of:
+          - apple_sign_in_config.0.bundle_ids
+          - apple_sign_in_config.0.code_flow_config
       - name: codeFlowConfig
         type: NestedObject
         description: |
           Additional config for Apple for code flow.
+        at_least_one_of:
+          - apple_sign_in_config.0.bundle_ids
+          - apple_sign_in_config.0.code_flow_config
         properties:
           - name: keyId
             type: String

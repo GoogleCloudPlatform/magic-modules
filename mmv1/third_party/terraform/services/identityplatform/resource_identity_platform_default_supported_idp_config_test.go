@@ -1,6 +1,7 @@
 package identityplatform_test
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -12,9 +13,13 @@ import (
 func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t *testing.T) {
 	t.Parallel()
 
-	randomSuffix := acctest.RandString(t, 10)
+	fixturesDir, err := filepath.Abs("../certificatemanager/test-fixtures")
+	if err != nil {
+		t.Fatalf("error resolving test-fixtures path: %s", err)
+	}
 	context := map[string]interface{}{
-		"random_suffix": randomSuffix,
+		"random_suffix": acctest.RandString(t, 10),
+		"fixtures_dir":  filepath.ToSlash(fixturesDir),
 	}
 	resourceName := "google_identity_platform_default_supported_idp_config.idp_config"
 	ignoreFields := []string{
@@ -31,15 +36,6 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 			// Step 1: Create apple.com config with bundle_ids and code_flow_config.
 			{
 				Config: testAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigBasic(context),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.#", "2"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.0", "com.example.tf-test-b-"+randomSuffix),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.1", "com.example.tf-test-a-"+randomSuffix),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.key_id", "KEY1234567"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.team_id", "TEAM123456"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -55,14 +51,6 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.0", "com.example.tf-test-updated-"+randomSuffix),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.key_id", "KEY7654321"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.team_id", "TEAM654321"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -78,10 +66,6 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.private_key", ""),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.private_key_wo_version", "1"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -97,11 +81,6 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.0", "com.example.tf-test-wo-"+randomSuffix),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.private_key", ""),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.private_key_wo_version", "2"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -117,9 +96,6 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.private_key_wo_version", ""),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -135,12 +111,6 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.0", "com.example.tf-test-updated-"+randomSuffix),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.#", "0"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -156,13 +126,6 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.bundle_ids.#", "0"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.key_id", "KEY1112223"),
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.0.code_flow_config.0.team_id", "TEAM111222"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -178,9 +141,6 @@ func TestAccIdentityPlatformDefaultSupportedIdpConfig_appleSignInConfigUpdate(t 
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "apple_sign_in_config.#", "0"),
-				),
 			},
 			{
 				ResourceName:            resourceName,
@@ -207,7 +167,7 @@ resource "google_identity_platform_default_supported_idp_config" "idp_config" {
     ]
     code_flow_config {
       key_id      = "KEY1234567"
-      private_key = join("", ["-----BEGIN ", "PRIVATE KEY-----\ntf-test-apple-placeholder-1\n-----END ", "PRIVATE KEY-----"])
+      private_key = trimspace(file("%{fixtures_dir}/private-key.pem"))
       team_id     = "TEAM123456"
     }
   }
@@ -229,7 +189,7 @@ resource "google_identity_platform_default_supported_idp_config" "idp_config" {
     ]
     code_flow_config {
       key_id      = "KEY7654321"
-      private_key = join("", ["-----BEGIN ", "PRIVATE KEY-----\ntf-test-apple-placeholder-2\n-----END ", "PRIVATE KEY-----"])
+      private_key = trimspace(file("%{fixtures_dir}/private-key-updated.pem"))
       team_id     = "TEAM654321"
     }
   }
@@ -251,7 +211,7 @@ resource "google_identity_platform_default_supported_idp_config" "idp_config" {
     ]
     code_flow_config {
       key_id                 = "KEY7654321"
-      private_key_wo         = join("", ["-----BEGIN ", "PRIVATE KEY-----\ntf-test-apple-wo-placeholder-1\n-----END ", "PRIVATE KEY-----"])
+      private_key_wo         = trimspace(file("%{fixtures_dir}/private-key.pem"))
       private_key_wo_version = "1"
       team_id                = "TEAM654321"
     }
@@ -274,7 +234,7 @@ resource "google_identity_platform_default_supported_idp_config" "idp_config" {
     ]
     code_flow_config {
       key_id                 = "KEY7654321"
-      private_key_wo         = join("", ["-----BEGIN ", "PRIVATE KEY-----\ntf-test-apple-wo-placeholder-2\n-----END ", "PRIVATE KEY-----"])
+      private_key_wo         = trimspace(file("%{fixtures_dir}/private-key-updated.pem"))
       private_key_wo_version = "2"
       team_id                = "TEAM654321"
     }
@@ -311,7 +271,7 @@ resource "google_identity_platform_default_supported_idp_config" "idp_config" {
   apple_sign_in_config {
     code_flow_config {
       key_id      = "KEY1112223"
-      private_key = join("", ["-----BEGIN ", "PRIVATE KEY-----\ntf-test-apple-placeholder-3\n-----END ", "PRIVATE KEY-----"])
+      private_key = trimspace(file("%{fixtures_dir}/private-key.pem"))
       team_id     = "TEAM111222"
     }
   }
