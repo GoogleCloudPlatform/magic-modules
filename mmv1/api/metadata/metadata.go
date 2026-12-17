@@ -1,7 +1,10 @@
 package metadata
 
 import (
+	"slices"
+
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api"
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
 )
 
@@ -42,7 +45,17 @@ func FromResource(r api.Resource) Metadata {
 			ProviderOnly: true,
 		})
 	}
-	for _, f := range r.ActiveExtraMetadataFields() {
+	targetVersion := r.TargetVersionName
+	if targetVersion == "" && r.ProductMetadata != nil && r.ProductMetadata.Version != nil {
+		targetVersion = r.ProductMetadata.Version.Name
+	}
+	targetIdx := slices.Index(product.ORDER, targetVersion)
+	for _, f := range r.ExtraMetadataFields {
+		if f.MinVersion != "" && targetIdx >= 0 {
+			if minIdx := slices.Index(product.ORDER, f.MinVersion); minIdx >= 0 && targetIdx < minIdx {
+				continue
+			}
+		}
 		m.Fields = append(m.Fields, Field{
 			ApiField:     f.ApiField,
 			Field:        f.Field,

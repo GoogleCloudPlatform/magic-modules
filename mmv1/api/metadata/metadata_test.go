@@ -148,7 +148,7 @@ func TestFromResource(t *testing.T) {
 						ApiName: "field",
 					},
 				},
-				ExtraMetadataFields: []*api.ExtraMetadataField{
+				ExtraMetadataFields: []api.ExtraMetadataField{
 					{
 						ApiField: "nestedRef.projectId",
 						Field:    "project",
@@ -162,8 +162,8 @@ func TestFromResource(t *testing.T) {
 						MinVersion: "beta",
 					},
 					{
-						ApiField: "excludedField",
-						Exclude:  true,
+						ApiField:   "nightlyOnlyField",
+						MinVersion: "nightly",
 					},
 				},
 			},
@@ -202,7 +202,7 @@ func TestFromResource(t *testing.T) {
 						ApiName: "field",
 					},
 				},
-				ExtraMetadataFields: []*api.ExtraMetadataField{
+				ExtraMetadataFields: []api.ExtraMetadataField{
 					{
 						ApiField:   "betaOnlyField",
 						MinVersion: "beta",

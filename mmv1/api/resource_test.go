@@ -2212,7 +2212,7 @@ func TestResourceValidateListResource(t *testing.T) {
 func TestResourceExtraMetadataFields(t *testing.T) {
 	t.Parallel()
 
-	baseResource := func(fields []*api.ExtraMetadataField) *api.Resource {
+	baseResource := func(fields []api.ExtraMetadataField) *api.Resource {
 		r := &api.Resource{
 			Name:        "Widget",
 			Description: "A widget.",
@@ -2235,61 +2235,56 @@ func TestResourceExtraMetadataFields(t *testing.T) {
 
 	validationCases := []struct {
 		name    string
-		fields  []*api.ExtraMetadataField
+		fields  []api.ExtraMetadataField
 		wantErr string
 	}{
 		{
 			name: "valid mapped project field",
-			fields: []*api.ExtraMetadataField{
+			fields: []api.ExtraMetadataField{
 				{ApiField: "ref.projectId", Field: "project"},
 			},
 		},
 		{
 			name: "valid provider_only field",
-			fields: []*api.ExtraMetadataField{
+			fields: []api.ExtraMetadataField{
 				{Field: "client_flag", ProviderOnly: true, MinVersion: "beta"},
 			},
 		},
 		{
 			name: "valid inferred field name",
-			fields: []*api.ExtraMetadataField{
+			fields: []api.ExtraMetadataField{
 				{ApiField: "nested.someField", Json: true},
 			},
 		},
 		{
-			name:    "nil entry",
-			fields:  []*api.ExtraMetadataField{nil},
-			wantErr: "must not be empty",
-		},
-		{
 			name:    "missing api_field and field",
-			fields:  []*api.ExtraMetadataField{{}},
+			fields:  []api.ExtraMetadataField{{}},
 			wantErr: "must set at least one of `api_field` or `field`",
 		},
 		{
 			name: "provider_only with api_field",
-			fields: []*api.ExtraMetadataField{
+			fields: []api.ExtraMetadataField{
 				{ApiField: "foo", Field: "foo", ProviderOnly: true},
 			},
 			wantErr: "cannot set `api_field` when `provider_only` is true",
 		},
 		{
 			name: "underscore in api_field",
-			fields: []*api.ExtraMetadataField{
+			fields: []api.ExtraMetadataField{
 				{ApiField: "foo_bar"},
 			},
 			wantErr: "cannot contain '_' characters",
 		},
 		{
 			name: "redundant field matching underscore(api_field)",
-			fields: []*api.ExtraMetadataField{
+			fields: []api.ExtraMetadataField{
 				{ApiField: "fooBar", Field: "foo_bar"},
 			},
 			wantErr: "must be omitted because it can be inferred from `api_field`",
 		},
 		{
 			name: "invalid min_version",
-			fields: []*api.ExtraMetadataField{
+			fields: []api.ExtraMetadataField{
 				{ApiField: "foo", MinVersion: "v1"},
 			},
 			wantErr: "invalid `min_version`",
@@ -2311,36 +2306,4 @@ func TestResourceExtraMetadataFields(t *testing.T) {
 			}
 		})
 	}
-
-	t.Run("ExcludeIfNotInVersion filters by min_version", func(t *testing.T) {
-		t.Parallel()
-
-		makeRes := func() *api.Resource {
-			return baseResource([]*api.ExtraMetadataField{
-				{ApiField: "gaField", Field: "project"},
-				{ApiField: "betaField", MinVersion: "beta"},
-				{ApiField: "nightlyField", MinVersion: "nightly"},
-			})
-		}
-
-		gaRes := makeRes()
-		gaRes.ExcludeIfNotInVersion(&product.Version{Name: "ga"})
-		var gotGA []string
-		for _, f := range gaRes.ActiveExtraMetadataFields() {
-			gotGA = append(gotGA, f.ApiField)
-		}
-		if diff := cmp.Diff([]string{"gaField"}, gotGA); diff != "" {
-			t.Errorf("GA ActiveExtraMetadataFields() mismatch (-want +got):\n%s", diff)
-		}
-
-		betaRes := makeRes()
-		betaRes.ExcludeIfNotInVersion(&product.Version{Name: "beta"})
-		var gotBeta []string
-		for _, f := range betaRes.ActiveExtraMetadataFields() {
-			gotBeta = append(gotBeta, f.ApiField)
-		}
-		if diff := cmp.Diff([]string{"gaField", "betaField"}, gotBeta); diff != "" {
-			t.Errorf("Beta ActiveExtraMetadataFields() mismatch (-want +got):\n%s", diff)
-		}
-	})
 }
