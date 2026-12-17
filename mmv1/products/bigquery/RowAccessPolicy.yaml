@@ -22,6 +22,9 @@ custom_code:
   pre_delete: 'templates/terraform/pre_delete/bigquery_row_access_policy.go.tmpl'
 # exluding resource_identity due to dataset_id fields
 exclude_identity_generation: true
+extra_metadata_fields:
+  - api_field: 'rowAccessPolicyReference.projectId'
+    field: 'project'
 samples:
   - name: 'bigquery_row_access_policy_basic'
     primary_resource_id: 'example'

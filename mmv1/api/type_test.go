@@ -150,6 +150,48 @@ func TestTypeFieldType(t *testing.T) {
 			expected: []string{"Optional", "[Beta](../guides/provider_versions.html.markdown)"},
 		},
 		{
+			description: "Beta definition of a field with a GA-only definition",
+			obj: Type{
+				Name:       "metadata",
+				MinVersion: "beta",
+				ResourceMetadata: &Resource{
+					MinVersion: "ga",
+					Properties: []*Type{
+						{Name: "metadata", ExactVersion: "ga"},
+					},
+				},
+			},
+			expected: []string{"Optional"},
+		},
+		{
+			description: "Nested beta definition of a field with a GA-only definition",
+			obj: Type{
+				Name:             "version",
+				MinVersion:       "beta",
+				ResourceMetadata: &Resource{MinVersion: "ga"},
+				ParentMetadata: &Type{
+					Properties: []*Type{
+						{Name: "version", ExactVersion: "ga"},
+					},
+				},
+			},
+			expected: []string{"Optional"},
+		},
+		{
+			description: "Beta field with a differently named GA-only sibling",
+			obj: Type{
+				Name:       "newField",
+				MinVersion: "beta",
+				ResourceMetadata: &Resource{
+					MinVersion: "ga",
+					Properties: []*Type{
+						{Name: "oldField", ExactVersion: "ga"},
+					},
+				},
+			},
+			expected: []string{"Optional", "[Beta](../guides/provider_versions.html.markdown)"},
+		},
+		{
 			description: "Beta field in Beta resource",
 			obj: Type{
 				MinVersion: "beta",

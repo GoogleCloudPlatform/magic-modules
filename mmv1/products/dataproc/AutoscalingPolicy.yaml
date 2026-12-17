@@ -69,6 +69,15 @@ samples:
           scale_up_min_worker_fraction: '0.2'
           scale_down_min_worker_fraction: '0.2'
           remove_only_idle_workers: 'false'
+      - name: dataproc_autoscaling_policy_spark_standalone
+        vars:
+          label_env: 'prod'
+          graceful_decommission_timeout: '60s'
+          scale_up_factor: '0.8'
+          scale_down_factor: '0.2'
+          scale_up_min_worker_fraction: '0.2'
+          scale_down_min_worker_fraction: '0.2'
+          remove_only_idle_workers: 'true'
       - name: dataproc_autoscaling_policy_spark_standalone_unset
       - name: dataproc_autoscaling_policy_spark_standalone_unset_config
   - name: dataproc_autoscaling_policy

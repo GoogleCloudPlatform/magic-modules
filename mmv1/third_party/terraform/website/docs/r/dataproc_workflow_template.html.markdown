@@ -210,7 +210,7 @@ The following arguments are supported:
 
 <a name="nested_encryption_config"></a>The `encryption_config` block supports:
 
-* `kms_key` - (Optional) The Cloud KMS key name to use for encrypting workflow template [job arguments](https://docs.docs.cloud.google.com/dataproc/docs/concepts/workflows/use-workflows).
+* `kms_key` - (Optional) The Cloud KMS key name to use for encrypting workflow template [job arguments](https://docs.cloud.google.com/dataproc/docs/concepts/workflows/use-workflows).
 
 When this this key is provided, the following workflow template job arguments, if present, are [CMEK encrypted](https://docs.cloud.google.com/dataproc/docs/concepts/configuring-clusters/customer-managed-encryption#use_cmek_with_workflow_template_data):
 

@@ -158,6 +158,46 @@ samples:
       - name: datastream_connection_profile_mongodb
         resource_id_vars:
           source_connection_profile_id: source-profile
+  - name: datastream_connection_profile_postgresql_ssl_server_verification
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_profile_id: pg-ssl-sv
+    ignore_read_extra:
+      - postgresql_profile.0.password
+    steps:
+      - name: datastream_connection_profile_postgresql_ssl_server_verification
+        vars:
+          server_certificate_hostname: null
+      - name: datastream_connection_profile_postgresql_ssl_server_verification
+        vars:
+          server_certificate_hostname: pg-server.example.com
+      - name: datastream_connection_profile_postgresql_ssl_server_verification
+        vars:
+          server_certificate_hostname: pg-server-updated.example.com
+      - name: datastream_connection_profile_postgresql_ssl_server_verification
+        vars:
+          server_certificate_hostname: null
+  - name: datastream_connection_profile_postgresql_ssl_server_and_client_verification
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_profile_id: pg-ssl-sacv
+    ignore_read_extra:
+      - postgresql_profile.0.password
+    steps:
+      - name: datastream_connection_profile_postgresql_ssl_server_and_client_verification
+        vars:
+          server_certificate_hostname: null
+      - name: datastream_connection_profile_postgresql_ssl_server_and_client_verification
+        vars:
+          server_certificate_hostname: pg-mutual.example.com
+      - name: datastream_connection_profile_postgresql_ssl_server_and_client_verification
+        vars:
+          server_certificate_hostname: pg-mutual-updated.example.com
+      - name: datastream_connection_profile_postgresql_ssl_server_and_client_verification
+        vars:
+          server_certificate_hostname: null
 parameters:
   - name: connectionProfileId
     type: String
@@ -431,6 +471,7 @@ properties:
             description: |
               If this field is set, the communication will be encrypted with TLS encryption
               and the server identity will be authenticated.
+            allow_empty_object: true
             properties:
               - name: caCertificate
                 type: String
@@ -439,12 +480,17 @@ properties:
                 immutable: true
                 sensitive: true
                 ignore_read: true
+              - name: serverCertificateHostname
+                type: String
+                description: |
+                  The hostname mentioned in the Subject or SAN extension of the server certificate.
+                  If this field is not provided, the hostname in the server certificate is not validated.
           - name: serverAndClientVerification
             type: NestedObject
             description: |
               If this field is set, the communication will be encrypted with TLS encryption
               and both the server identity and the client identity will be authenticated.
-            ignore_read: true
+            allow_empty_object: true
             properties:
               - name: clientCertificate
                 type: String
@@ -477,6 +523,11 @@ properties:
                 required: true
                 sensitive: true
                 ignore_read: true
+              - name: serverCertificateHostname
+                type: String
+                description: |
+                  The hostname mentioned in the Subject or SAN extension of the server certificate.
+                  If this field is not provided, the hostname in the server certificate is not validated.
   - name: salesforceProfile
     min_version: beta
     type: NestedObject

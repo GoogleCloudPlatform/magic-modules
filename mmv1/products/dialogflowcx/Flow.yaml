@@ -37,6 +37,7 @@ custom_code:
   pre_update: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
   pre_delete: templates/terraform/pre_delete/dialogflowcx_set_location_skip_default_obj.go.tmpl
   custom_import: templates/terraform/custom_import/dialogflowcx_flow.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/dialogflow_cx_set_location.go.tmpl
 samples:
   - name: dialogflowcx_flow_basic
     primary_resource_id: basic_flow
@@ -76,6 +77,7 @@ samples:
     steps:
       - name: dialogflowcx_flow_transition_routes_full
       - name: dialogflowcx_flow_transition_routes_update
+      - name: dialogflowcx_flow_transition_routes_full
       - name: dialogflowcx_flow_transition_routes_unset_rest
       - name: dialogflowcx_flow_transition_routes_unset_first
       - name: dialogflowcx_flow_transition_routes_unset_dtmf

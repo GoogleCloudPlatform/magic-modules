@@ -22,7 +22,7 @@ references:
 docs:
 base_url: projects/{{project}}/apps/{{app_id}}/recaptchaEnterpriseConfig
 self_link: projects/{{project}}/apps/{{app_id}}/recaptchaEnterpriseConfig
-create_url: projects/{{project}}/apps/{{app_id}}/recaptchaEnterpriseConfig?updateMask=tokenTtl,siteKey
+create_url: projects/{{project}}/apps/{{app_id}}/recaptchaEnterpriseConfig?updateMask=tokenTtl,siteKey,riskAnalysis
 update_mask: true
 create_verb: PATCH
 update_verb: PATCH
@@ -55,6 +55,27 @@ samples:
         test_vars_overrides:
           token_ttl: '"7200s"'
           site_key: '"6LdpMXIpAAAAANkwWQPgEdjEhal7ugkH9RK9ytuw"'
+  - name: firebase_app_check_recaptcha_enterprise_config_risk_analysis
+    primary_resource_id: default
+    min_version: beta
+    external_providers: [time]
+    resource_id_vars:
+      display_name: Web App for reCAPTCHA Enterprise
+    test_env_vars:
+      project_id: PROJECT_NAME
+    steps:
+      - name: firebase_app_check_recaptcha_enterprise_config_risk_analysis
+        min_version: beta
+        vars:
+          min_valid_score: '0.7'
+      - name: firebase_app_check_recaptcha_enterprise_config_risk_analysis
+        min_version: beta
+        vars:
+          min_valid_score: '0'
+      - name: firebase_app_check_recaptcha_enterprise_config_risk_analysis
+        min_version: beta
+        vars:
+          min_valid_score: null
 parameters:
   - name: app_id
     type: String
@@ -85,3 +106,17 @@ properties:
 
       **Important**: This is not the siteSecret (as it is in reCAPTCHA v3), but rather your score-based reCAPTCHA Enterprise site key.
     required: true
+  - name: riskAnalysis
+    type: NestedObject
+    description: |
+      Specifies risk tolerance and requirements for your application. These settings correspond to requirements on the [**`riskAnalysis`**](https://cloud.google.com/recaptcha/docs/interpret-assessment-website#interpret_assessment) tuple in the assessment obtained from reCAPTCHA Enterprise. The default values for these settings work for most apps, and are recommended.
+    default_from_api: true
+    properties:
+      - name: minValidScore
+        type: Double
+        description: |
+          Specifies a minimum score required for a reCAPTCHA token to be considered valid. If its score is greater than or equal to this value, it will be accepted; otherwise, it will be rejected.
+
+          The value must be between 0.0 and 1.0. The default value is 0.5.
+        default_value: 0.5
+        send_empty_value: true

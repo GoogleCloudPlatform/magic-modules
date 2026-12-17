@@ -6,9 +6,11 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -48,7 +50,7 @@ func TestTerraformVerboseLogging(t *testing.T) {
 		},
 	}
 
-	fsys := os.DirFS("..")
+	fsys := fstest.MapFS{}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			google.VerboseLogging = tc.verbose
@@ -537,7 +539,33 @@ func makeCustomPrefixProduct(compiler string, res *api.Resource) *api.Product {
 	return p
 }
 
+// templateRootFS locates the mmv1 directory containing templates/ so tests
+// work under both `go test` and Bazel runfiles regardless of working directory.
+func templateRootFS(t *testing.T) fs.FS {
+	t.Helper()
+	const probe = "templates/terraform/resource.go.tmpl"
+	var candidates []string
+	if _, file, _, ok := runtime.Caller(0); ok {
+		relRoot := filepath.Dir(filepath.Dir(file))
+		candidates = append(candidates, relRoot)
+		if !filepath.IsAbs(relRoot) {
+			if srcdir, ws := os.Getenv("TEST_SRCDIR"), os.Getenv("TEST_WORKSPACE"); srcdir != "" && ws != "" {
+				candidates = append(candidates, filepath.Join(srcdir, ws, relRoot))
+			}
+		}
+	}
+	candidates = append(candidates, "..")
+	for _, dir := range candidates {
+		if _, err := os.Stat(filepath.Join(dir, probe)); err == nil {
+			return os.DirFS(dir)
+		}
+	}
+	t.Fatalf("could not locate %s (tried %v)", probe, candidates)
+	return nil
+}
+
 func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
+	fsys := templateRootFS(t)
 	t.Run("terraform_resource_sync_and_nested_types", func(t *testing.T) {
 		res := &api.Resource{
 			Name:       "Experiment",
@@ -549,7 +577,7 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		p := makeCustomPrefixProduct("terraform-codegen", res)
 
 		outFile := filepath.Join(t.TempDir(), "resource_compute_experiment.go")
-		providerObj := NewTerraform(p, "ga", time.Now(), os.DirFS(".."))
+		providerObj := NewTerraform(p, "ga", time.Now(), fsys)
 		providerObj.GenerateResourceFile(*res, outFile)
 
 		assertGeneratedPrefixCallsMatchDecls(t, outFile,
@@ -678,7 +706,7 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		p := makeCustomPrefixProduct("terraform-codegen", res)
 
 		outFile := filepath.Join(t.TempDir(), "resource_compute_async_experiment.go")
-		providerObj := NewTerraform(p, "ga", time.Now(), os.DirFS(".."))
+		providerObj := NewTerraform(p, "ga", time.Now(), fsys)
 		providerObj.GenerateResourceFile(*res, outFile)
 
 		assertGeneratedPrefixCallsMatchDecls(t, outFile,
@@ -722,7 +750,7 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		p := makeCustomPrefixProduct("terraform-codegen", res)
 
 		outFile := filepath.Join(t.TempDir(), "resource_compute_nested_item.go")
-		providerObj := NewTerraform(p, "ga", time.Now(), os.DirFS(".."))
+		providerObj := NewTerraform(p, "ga", time.Now(), fsys)
 		providerObj.GenerateResourceFile(*res, outFile)
 
 		assertGeneratedPrefixCallsMatchDecls(t, outFile,
@@ -764,7 +792,7 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		makeCustomPrefixProduct("terraformgoogleconversion-codegen", res)
 
 		outFile := filepath.Join(t.TempDir(), "compute_experiment.go")
-		NewTemplateData("", "ga", os.DirFS("..")).GenerateTGCResourceFile(
+		NewTemplateData("", "ga", fsys).GenerateTGCResourceFile(
 			"templates/tgc/resource_converter.go.tmpl",
 			outFile,
 			*res,
@@ -820,7 +848,7 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		makeCustomPrefixProduct("terraformgoogleconversionnext-codegen", res)
 
 		outFile := filepath.Join(t.TempDir(), "compute_experiment_tfplan2cai.go")
-		NewTemplateData("", "ga", os.DirFS("..")).GenerateTGCResourceFile(
+		NewTemplateData("", "ga", fsys).GenerateTGCResourceFile(
 			"templates/tgc_next/tfplan2cai/resource_converter.go.tmpl",
 			outFile,
 			*res,
@@ -876,7 +904,7 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		makeCustomPrefixProduct("terraformgoogleconversionnext-codegen", res)
 
 		outFile := filepath.Join(t.TempDir(), "compute_experiment_cai2hcl.go")
-		NewTemplateData("", "ga", os.DirFS("..")).GenerateTGCResourceFile(
+		NewTemplateData("", "ga", fsys).GenerateTGCResourceFile(
 			"templates/tgc_next/cai2hcl/resource_converter.go.tmpl",
 			outFile,
 			*res,

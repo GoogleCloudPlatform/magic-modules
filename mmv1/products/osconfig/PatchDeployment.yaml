@@ -50,6 +50,12 @@ samples:
       - name: os_config_patch_deployment_daily_midnight
         resource_id_vars:
           patch_deployment_id: patch-deploy
+  - name: os_config_patch_deployment_weekly
+    primary_resource_id: patch
+    steps:
+      - name: os_config_patch_deployment_weekly
+        resource_id_vars:
+          patch_deployment_id: patch-deploy
   - name: os_config_patch_deployment_instance
     primary_resource_id: patch
     steps:
@@ -866,6 +872,12 @@ properties:
         description: |
           The time the next patch job is scheduled to run.
           A timestamp in RFC3339 UTC "Zulu" format, accurate to nanoseconds. Example: "2014-10-02T15:01:23.045123456Z".
+        output: true
+      - name: frequency
+        type: String
+        description: |
+          The frequency unit of this recurring schedule.
+          Possible values are `DAILY`, `WEEKLY`, and `MONTHLY`.
         output: true
       - name: weekly
         type: NestedObject

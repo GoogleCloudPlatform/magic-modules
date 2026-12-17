@@ -61,6 +61,18 @@ samples:
           enable_anonymous_user: false
         test_vars_overrides:
           display_name: '"tf-test-anon-tenant"'
+      - name: identity_platform_tenant_anonymous
+        vars:
+          display_name: tenant
+          enable_anonymous_user: true
+        test_vars_overrides:
+          display_name: '"tf-test-anon-tenant"'
+      - name: identity_platform_tenant_anonymous
+        vars:
+          display_name: tenant
+          enable_anonymous_user: null
+        test_vars_overrides:
+          display_name: '"tf-test-anon-tenant"'
 parameters:
 properties:
   - name: name

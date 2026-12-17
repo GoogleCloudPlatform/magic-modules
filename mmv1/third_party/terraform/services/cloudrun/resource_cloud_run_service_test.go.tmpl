@@ -1774,6 +1774,9 @@ resource "google_cloud_run_service" "default" {
 
   metadata {
     namespace = "%s"
+    annotations = {
+      "run.googleapis.com/maxScale" = "1"
+    }
   }
 
   template {
@@ -1807,6 +1810,9 @@ resource "google_cloud_run_service" "default" {
 
   metadata {
     namespace = "%s"
+    annotations = {
+      "run.googleapis.com/maxScale" = "1"
+    }
   }
 
   template {

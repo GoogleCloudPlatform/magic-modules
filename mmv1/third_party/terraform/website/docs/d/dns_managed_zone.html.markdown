@@ -10,7 +10,7 @@ Provides access to a zone's attributes within Google Cloud DNS.
 For more information see
 [the official documentation](https://cloud.google.com/dns/zones/)
 and
-[API](https://cloud.google.com/dns/api/v1/managedZones).
+[API](https://docs.cloud.google.com/dns/api/v1/managedZones).
 
 ```hcl
 data "google_dns_managed_zone" "env_dns_zone" {

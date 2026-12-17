@@ -25,16 +25,24 @@ Sets the expected data type of the field. All valid types are declared [here](ht
 Sets the human-readable description for the field in the provider schema and
 generated Registry documentation.
 
-Strip redundant API/proto field-behavior prefixes—such as `Optional.`,
-`Required.`, and `Output only.`—from the start of descriptions. MMv1
-automatically prepends `(Optional)`, `(Required)`, or `(Output)` based on the
-field's schema attributes, so keeping those prefixes produces duplicated text
-(for example, `(Optional) Optional. ...`).
+Omit leading field-behavior tags (`Optional.`, `Required.`, `Output only.`,
+`Response only.`, `Input only.`, `Immutable.`, `Non-empty default.`,
+`Unordered list.`, and `Deprecated.`, plus `[...]` and `:` variants;
+`Identifier.` is allowed). MMv1 generates markers like `(Optional)`,
+`(Required)`, `(Output)`, and `(Deprecated)` from the field's schema attributes,
+so keeping them duplicates text like `(Optional) Optional. ...`.
 
 ### `min_version: beta`
 Marks the field (and any subfields) as beta-only. Ensure a beta version block
 is present in provider.yaml. Do not use if an ancestor field (or the overall
 resource) is already marked as beta-only.
+
+### `exact_version`
+Pins a field definition to a single provider version (for example,
+`exact_version: ga` when the GA API differs in `api_name` or schema from beta
+and newer providers). Do **not** use `exact_version: beta`—it silently omits the
+field from `nightly`, `private`, and `internal` providers; pair
+`exact_version: ga` with `min_version: beta` instead.
 
 ### `immutable`
 If true, the field is considered immutable - that is, only settable on create. If
@@ -280,9 +288,9 @@ Example:
 ```
 
 ### `at_least_one_of`
-Specifies a list of fields (including the current field) that cannot be
-specified at the same time (but at least one of which must be set). Must be
-set separately on all listed fields. Not supported within
+Specifies a list of fields (including the current field) of which at least one
+must be set (more than one may be set at the same time). Must be set separately
+on all listed fields. Not supported within
 [lists of nested objects](https://github.com/hashicorp/terraform-plugin-sdk/issues/470#issue-630928923).
 
 Example:

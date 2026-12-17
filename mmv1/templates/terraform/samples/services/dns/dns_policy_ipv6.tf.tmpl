@@ -1,0 +1,19 @@
+resource "google_dns_policy" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "policy_name"}}"
+
+  alternative_name_server_config {
+    target_name_servers {
+      ipv6_address    = "{{index $.Vars "ipv6_address"}}"
+      forwarding_path = "{{index $.Vars "forwarding_path"}}"
+    }
+  }
+
+  networks {
+    network_url = google_compute_network.network-1.id
+  }
+}
+
+resource "google_compute_network" "network-1" {
+  name                    = "{{index $.ResourceIdVars "network_1_name"}}"
+  auto_create_subnetworks = false
+}

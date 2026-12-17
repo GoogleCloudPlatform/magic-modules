@@ -233,6 +233,107 @@ samples:
           # The plaintext password is redacted by the API on read, so it cannot
           # be verified against the original config.
           - configuration.0.authentication.0.username_password.0.password
+  - name: bigquery_connection_connector_configuration_tls
+    primary_resource_id: connection
+    steps:
+      # Create with Web PKI and full certificate + hostname verification.
+      - name: bigquery_connection_connector_configuration_tls
+        resource_id_vars:
+          connection_id: my-connection
+          network_attachment_name: my-network-attachment
+        test_env_vars:
+          project_id: PROJECT_NAME
+        test_vars_overrides:
+          network_attachment_name: compute.BootstrapNetworkAttachmentInRegion(t, "tf-bootstrap-bq-conn-tls-na", compute.BootstrapSubnetInRegion(t, "tf-bootstrap-bq-conn-tls-subnet", compute.BootstrapSharedTestNetwork(t, "bq-conn-tls"), "us-central1", "10.77.0.0/20"), "us-central1")
+        ignore_read_extra:
+          # The plaintext password is redacted by the API on read, so it cannot
+          # be verified against the original config.
+          - configuration.0.authentication.0.username_password.0.password
+      # Update in-place to Private PKI with throwaway self-signed test CA cert 1.
+      - name: bigquery_connection_connector_configuration_tls_private_pki
+        resource_id_vars:
+          connection_id: my-connection
+          network_attachment_name: my-network-attachment
+        test_env_vars:
+          project_id: PROJECT_NAME
+        test_vars_overrides:
+          network_attachment_name: compute.BootstrapNetworkAttachmentInRegion(t, "tf-bootstrap-bq-conn-tls-na", compute.BootstrapSubnetInRegion(t, "tf-bootstrap-bq-conn-tls-subnet", compute.BootstrapSharedTestNetwork(t, "bq-conn-tls"), "us-central1", "10.77.0.0/20"), "us-central1")
+        vars:
+          trusted_certificates_pem: |-
+            -----BEGIN CERTIFICATE-----
+            MIIBkjCCATmgAwIBAgIUdzCy0Hkhxi+dWkJMt4+m+Zvp8zAwCgYIKoZIzj0EAwIw
+            HzEdMBsGA1UEAwwUZXhhbXBsZS1jYS0xLmludmFsaWQwHhcNMjYxMjE1MjEzMTUx
+            WhcNMzYxMjEyMjEzMTUxWjAfMR0wGwYDVQQDDBRleGFtcGxlLWNhLTEuaW52YWxp
+            ZDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABBo6knIlLCH85pYAHEv52wWjSU10
+            cuBjgKtQ8nEfPtRa9By0BpisZmCGcMjHlmRgypepHCZjrML4pm5XvQUWDICjUzBR
+            MB0GA1UdDgQWBBToeB28plndNgNp0K20dmLhgexk2zAfBgNVHSMEGDAWgBToeB28
+            plndNgNp0K20dmLhgexk2zAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0cA
+            MEQCIC8byJCBZteiYvGoOTLnRxOE8SJLgHF0Pio7eD0Pvq7HAiBeKPEPqUv3tnC9
+            mJ0ZD98/ye1aHv2kVSoeNQePfkJokg==
+            -----END CERTIFICATE-----
+        ignore_read_extra:
+          - configuration.0.authentication.0.username_password.0.password
+      # Rotate Private PKI certificate in-place to throwaway self-signed test CA cert 2.
+      - name: bigquery_connection_connector_configuration_tls_private_pki
+        resource_id_vars:
+          connection_id: my-connection
+          network_attachment_name: my-network-attachment
+        test_env_vars:
+          project_id: PROJECT_NAME
+        test_vars_overrides:
+          network_attachment_name: compute.BootstrapNetworkAttachmentInRegion(t, "tf-bootstrap-bq-conn-tls-na", compute.BootstrapSubnetInRegion(t, "tf-bootstrap-bq-conn-tls-subnet", compute.BootstrapSharedTestNetwork(t, "bq-conn-tls"), "us-central1", "10.77.0.0/20"), "us-central1")
+        vars:
+          trusted_certificates_pem: |-
+            -----BEGIN CERTIFICATE-----
+            MIIBlDCCATmgAwIBAgIUdowJluneh2HbjsXN5+3fgFCXytowCgYIKoZIzj0EAwIw
+            HzEdMBsGA1UEAwwUZXhhbXBsZS1jYS0yLmludmFsaWQwHhcNMjYxMjE1MjEzMTUx
+            WhcNMzYxMjEyMjEzMTUxWjAfMR0wGwYDVQQDDBRleGFtcGxlLWNhLTIuaW52YWxp
+            ZDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABEQBLixfn1xo7izXPT06fSUE/pGW
+            Aw5rqUwGEZ9AHXc8BIbUyuuCaKfuitXlTsvBlTu1ngv6KJmEC+x8Kc12Q6qjUzBR
+            MB0GA1UdDgQWBBR2uhqA8wvwBRtZB13U86S2O3A1bjAfBgNVHSMEGDAWgBR2uhqA
+            8wvwBRtZB13U86S2O3A1bjAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0kA
+            MEYCIQCe34Sg5tSpOAh7zLSA+VqKnYGeWRdESZ0hnTPZDTluyAIhALRagqHoo8sF
+            zj4S3NMCGu/vCI9XdKNhONu6ihG659y2
+            -----END CERTIFICATE-----
+        ignore_read_extra:
+          - configuration.0.authentication.0.username_password.0.password
+      # Switch back to Web PKI in-place before transitioning to PKI-less modes.
+      - name: bigquery_connection_connector_configuration_tls
+        resource_id_vars:
+          connection_id: my-connection
+          network_attachment_name: my-network-attachment
+        test_env_vars:
+          project_id: PROJECT_NAME
+        test_vars_overrides:
+          network_attachment_name: compute.BootstrapNetworkAttachmentInRegion(t, "tf-bootstrap-bq-conn-tls-na", compute.BootstrapSubnetInRegion(t, "tf-bootstrap-bq-conn-tls-subnet", compute.BootstrapSharedTestNetwork(t, "bq-conn-tls"), "us-central1", "10.77.0.0/20"), "us-central1")
+        ignore_read_extra:
+          - configuration.0.authentication.0.username_password.0.password
+      # Clear PKI and switch to ENCRYPT_VERIFY_NONE in-place.
+      - name: bigquery_connection_connector_configuration_tls_mode
+        resource_id_vars:
+          connection_id: my-connection
+          network_attachment_name: my-network-attachment
+        test_env_vars:
+          project_id: PROJECT_NAME
+        test_vars_overrides:
+          network_attachment_name: compute.BootstrapNetworkAttachmentInRegion(t, "tf-bootstrap-bq-conn-tls-na", compute.BootstrapSubnetInRegion(t, "tf-bootstrap-bq-conn-tls-subnet", compute.BootstrapSharedTestNetwork(t, "bq-conn-tls"), "us-central1", "10.77.0.0/20"), "us-central1")
+        vars:
+          tls_mode: ENCRYPT_VERIFY_NONE
+        ignore_read_extra:
+          - configuration.0.authentication.0.username_password.0.password
+      # Switch to DISABLE in-place.
+      - name: bigquery_connection_connector_configuration_tls_mode
+        resource_id_vars:
+          connection_id: my-connection
+          network_attachment_name: my-network-attachment
+        test_env_vars:
+          project_id: PROJECT_NAME
+        test_vars_overrides:
+          network_attachment_name: compute.BootstrapNetworkAttachmentInRegion(t, "tf-bootstrap-bq-conn-tls-na", compute.BootstrapSubnetInRegion(t, "tf-bootstrap-bq-conn-tls-subnet", compute.BootstrapSharedTestNetwork(t, "bq-conn-tls"), "us-central1", "10.77.0.0/20"), "us-central1")
+        vars:
+          tls_mode: DISABLE
+        ignore_read_extra:
+          - configuration.0.authentication.0.username_password.0.password
 parameters:
 properties:
   - name: name
@@ -624,3 +725,43 @@ properties:
               The full resource name of the Google Cloud resource.
               For AlloyDB, this is in the format of
               `//alloydb.googleapis.com/projects/{project}/locations/{region}/clusters/{cluster}/instances/{instance}`.
+      - name: tls
+        type: NestedObject
+        description: TLS configuration options for the connector.
+        properties:
+          - name: mode
+            type: Enum
+            required: true
+            description: |
+              The mode of TLS configuration.
+              `DISABLE` disables TLS; `ENCRYPT_VERIFY_NONE` encrypts traffic without verifying
+              the server certificate; `ENCRYPT_VERIFY_CA` verifies the server certificate;
+              `ENCRYPT_VERIFY_CA_AND_HOST` verifies both the server certificate and hostname.
+            enum_values:
+              - DISABLE
+              - ENCRYPT_VERIFY_NONE
+              - ENCRYPT_VERIFY_CA
+              - ENCRYPT_VERIFY_CA_AND_HOST
+          - name: webPki
+            type: NestedObject
+            description: |
+              Uses the Web PKI (publicly trusted certificate authorities) to verify the server certificate.
+              Cannot be specified together with `private_pki`.
+            allow_empty_object: true
+            send_empty_value: true
+            conflicts:
+              - configuration.0.tls.0.private_pki
+            # Empty object with no properties.
+            properties: []
+          - name: privatePki
+            type: NestedObject
+            description: |
+              Uses a Private PKI with custom trusted certificates to verify the server certificate.
+              Only allowed when `mode` is `ENCRYPT_VERIFY_CA` or `ENCRYPT_VERIFY_CA_AND_HOST`.
+              Cannot be specified together with `web_pki`.
+            conflicts:
+              - configuration.0.tls.0.web_pki
+            properties:
+              - name: trustedCertificatesPem
+                type: String
+                description: A PEM-encoded list of certificates to trust when verifying the server certificate.

@@ -2,6 +2,7 @@ package dataplex_test
 
 import (
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -194,8 +195,8 @@ func TestInverseTransformEntryLinkAspects(t *testing.T) {
 		{"aspects key is absent", map[string]interface{}{"otherKey": "value"}, nil, true, false, ""},
 		{"aspects value is nil", map[string]interface{}{"aspects": nil}, nil, true, false, ""},
 		{"aspects is empty map", map[string]interface{}{"aspects": map[string]interface{}{}}, []interface{}{}, false, false, ""},
-		{"aspects with one entry", map[string]interface{}{"aspects": map[string]interface{}{"key1": map[string]interface{}{"data": "value1"}}}, []interface{}{map[string]interface{}{"aspectKey": "key1", "aspect": map[string]interface{}{"data": "value1"}}}, false, false, ""},
-		{"aspects with multiple entries", map[string]interface{}{"aspects": map[string]interface{}{"key2": map[string]interface{}{"data": "value2"}, "key1": map[string]interface{}{"data": "value1"}}}, []interface{}{map[string]interface{}{"aspectKey": "key1", "aspect": map[string]interface{}{"data": "value1"}}, map[string]interface{}{"aspectKey": "key2", "aspect": map[string]interface{}{"data": "value2"}}}, false, false, ""},
+		{"aspects with one entry", map[string]interface{}{"aspects": map[string]interface{}{"key1": map[string]interface{}{"data": "value1"}}}, []interface{}{map[string]interface{}{"key": "key1", "value": map[string]interface{}{"data": "value1"}}}, false, false, ""},
+		{"aspects with multiple entries", map[string]interface{}{"aspects": map[string]interface{}{"key2": map[string]interface{}{"data": "value2"}, "key1": map[string]interface{}{"data": "value1"}}}, []interface{}{map[string]interface{}{"key": "key1", "value": map[string]interface{}{"data": "value1"}}, map[string]interface{}{"key": "key2", "value": map[string]interface{}{"data": "value2"}}}, false, false, ""},
 		{"aspects is wrong type (not map)", map[string]interface{}{"aspects": "not a map"}, nil, false, true, "InverseTransformEntryLinkAspects: 'aspects' field is not a map[string]interface{}, got string"},
 		{"aspect value is not a map", map[string]interface{}{"aspects": map[string]interface{}{"key1": "not a map value"}}, nil, false, true, "InverseTransformEntryLinkAspects: value for key 'key1' is not a map[string]interface{}, got string"},
 	}
@@ -248,10 +249,10 @@ func TestInverseTransformEntryLinkAspects(t *testing.T) {
 			}
 
 			if actualAspectsSlice != nil {
-				sortAspectSlice(actualAspectsSlice)
+				sortEntryLinkAspectSlice(actualAspectsSlice)
 			}
 			if tc.expectedAspects != nil {
-				sortAspectSlice(tc.expectedAspects)
+				sortEntryLinkAspectSlice(tc.expectedAspects)
 			}
 
 			if !reflect.DeepEqual(actualAspectsSlice, tc.expectedAspects) {
@@ -273,15 +274,15 @@ func TestTransformEntryLinkAspects(t *testing.T) {
 		{"aspects key is absent", map[string]interface{}{"otherKey": "value"}, nil, true, false, ""},
 		{"aspects value is nil", map[string]interface{}{"aspects": nil}, nil, true, false, ""},
 		{"aspects is empty slice", map[string]interface{}{"aspects": []interface{}{}}, map[string]interface{}{}, false, false, ""},
-		{"aspects with one item", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"aspectKey": "key1", "aspect": map[string]interface{}{"data": "value1"}}}}, map[string]interface{}{"key1": map[string]interface{}{"data": "value1"}}, false, false, ""},
-		{"aspects with one item that has no aspect", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"aspectKey": "key1"}}}, map[string]interface{}{"key1": map[string]interface{}{"data": map[string]interface{}{}}}, false, false, ""},
-		{"aspects with multiple items", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"aspectKey": "key1", "aspect": map[string]interface{}{"data": "value1"}}, map[string]interface{}{"aspectKey": "key2", "aspect": map[string]interface{}{"data": "value2"}}}}, map[string]interface{}{"key1": map[string]interface{}{"data": "value1"}, "key2": map[string]interface{}{"data": "value2"}}, false, false, ""},
-		{"aspects with duplicate aspectKey", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"aspectKey": "key1", "aspect": map[string]interface{}{"data": "value_first"}}, map[string]interface{}{"aspectKey": "key2", "aspect": map[string]interface{}{"data": "value2"}}, map[string]interface{}{"aspectKey": "key1", "aspect": map[string]interface{}{"data": "value_last"}}}}, map[string]interface{}{"key1": map[string]interface{}{"data": "value_last"}, "key2": map[string]interface{}{"data": "value2"}}, false, false, ""},
+		{"aspects with one item", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"key": "key1", "value": map[string]interface{}{"data": "value1"}}}}, map[string]interface{}{"key1": map[string]interface{}{"data": "value1"}}, false, false, ""},
+		{"aspects with one item that has no aspect", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"key": "key1"}}}, map[string]interface{}{"key1": map[string]interface{}{"data": map[string]interface{}{}}}, false, false, ""},
+		{"aspects with multiple items", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"key": "key1", "value": map[string]interface{}{"data": "value1"}}, map[string]interface{}{"key": "key2", "value": map[string]interface{}{"data": "value2"}}}}, map[string]interface{}{"key1": map[string]interface{}{"data": "value1"}, "key2": map[string]interface{}{"data": "value2"}}, false, false, ""},
+		{"aspects with duplicate key", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"key": "key1", "value": map[string]interface{}{"data": "value_first"}}, map[string]interface{}{"key": "key2", "value": map[string]interface{}{"data": "value2"}}, map[string]interface{}{"key": "key1", "value": map[string]interface{}{"data": "value_last"}}}}, map[string]interface{}{"key1": map[string]interface{}{"data": "value_last"}, "key2": map[string]interface{}{"data": "value2"}}, false, false, ""},
 		{"aspects is wrong type (not slice)", map[string]interface{}{"aspects": "not a slice"}, nil, false, true, "TransformEntryLinkAspects: 'aspects' field is not a []interface{}, got string"},
 		{"item in slice is not a map", map[string]interface{}{"aspects": []interface{}{"not a map"}}, nil, false, true, "TransformEntryLinkAspects: item in 'aspects' slice at index 0 is not a map[string]interface{}, got string"},
-		{"item map missing aspectKey", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"wrongKey": "k1", "aspect": map[string]interface{}{}}}}, nil, false, true, "TransformEntryLinkAspects: 'aspectKey' not found in aspect item at index 0"},
-		{"aspectKey is not a string", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"aspectKey": 123, "aspect": map[string]interface{}{}}}}, nil, false, true, "TransformEntryLinkAspects: 'aspectKey' in item at index 0 is not a string, got int"},
-		{"aspect is present but wrong type", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"aspectKey": "key1", "aspect": "not a map"}}}, map[string]interface{}{"key1": map[string]interface{}{"data": map[string]interface{}{}}}, false, false, ""},
+		{"item map missing key", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"wrongKey": "k1", "value": map[string]interface{}{}}}}, nil, false, true, "TransformEntryLinkAspects: 'key' not found in aspect item at index 0"},
+		{"key is not a string", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"key": 123, "value": map[string]interface{}{}}}}, nil, false, true, "TransformEntryLinkAspects: 'key' in item at index 0 is not a string, got int"},
+		{"value is present but wrong type", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"key": "key1", "value": "not a map"}}}, map[string]interface{}{"key1": map[string]interface{}{"data": map[string]interface{}{}}}, false, false, ""},
 	}
 
 	for _, tc := range testCases {
@@ -336,6 +337,33 @@ func TestTransformEntryLinkAspects(t *testing.T) {
 			}
 		})
 	}
+}
+
+func sortEntryLinkAspectSlice(slice []interface{}) {
+	if slice == nil {
+		return
+	}
+	sort.SliceStable(slice, func(i, j int) bool {
+		mapI, okI := slice[i].(map[string]interface{})
+		mapJ, okJ := slice[j].(map[string]interface{})
+		if !okI || !okJ {
+			return false
+		}
+
+		keyIRaw, keyIExists := mapI["key"]
+		keyJRaw, keyJExists := mapJ["key"]
+
+		if !keyIExists || !keyJExists {
+			return false
+		}
+
+		keyI, okI := keyIRaw.(string)
+		keyJ, okJ := keyJRaw.(string)
+		if !okI || !okJ {
+			return false
+		}
+		return keyI < keyJ
+	})
 }
 
 func TestAccDataplexEntryLink_update(t *testing.T) {

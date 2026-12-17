@@ -41,19 +41,35 @@ samples:
   - name: scan_config_ignore_http_status_errors
     primary_resource_id: scan-config
     external_providers: [time]
+    resource_id_vars:
+      address_name: scan-ignore-http-ip
+      scan_config_name: terraform-scan-config
     steps:
       - name: scan_config_ignore_http_status_errors
-        resource_id_vars:
-          address_name: scan-ignore-http-ip
-          scan_config_name: terraform-scan-config
+        vars:
+          ignore_http_status_errors: 'true'
+      - name: scan_config_ignore_http_status_errors
+        vars:
+          ignore_http_status_errors: 'false'
+      - name: scan_config_ignore_http_status_errors
+        vars:
+          ignore_http_status_errors: 'true'
   - name: scan_config_static_ip
     primary_resource_id: scan-config
     external_providers: [time]
+    resource_id_vars:
+      address_name: scan-static-ip
+      scan_config_name: terraform-scan-config
     steps:
       - name: scan_config_static_ip
-        resource_id_vars:
-          address_name: scan-static-ip
-          scan_config_name: terraform-scan-config
+        vars:
+          static_ip_scan: 'true'
+      - name: scan_config_static_ip
+        vars:
+          static_ip_scan: 'false'
+      - name: scan_config_static_ip
+        vars:
+          static_ip_scan: 'true'
 properties:
   - name: name
     type: String

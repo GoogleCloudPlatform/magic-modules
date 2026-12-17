@@ -144,7 +144,7 @@ properties:
     type: Enum
     description: |
       The FHIR specification version.
-    exact_version: beta
+    min_version: beta
     required: false
     immutable: true
     default_value: STU3

@@ -20,7 +20,7 @@ description: |
 references:
   guides:
     Managing Zones: https://cloud.google.com/dns/zones/
-  api: https://cloud.google.com/dns/api/v1/managedZones
+  api: https://docs.cloud.google.com/dns/api/v1/managedZones
 docs:
 base_url: projects/{{project}}/managedZones
 iam_policy:
@@ -136,13 +136,12 @@ samples:
           network_target_name: network-target
   - name: dns_managed_zone_service_directory
     primary_resource_id: sd-zone
-    min_version: beta
     steps:
       - name: dns_managed_zone_service_directory
-        min_version: beta
         resource_id_vars:
           zone_name: peering-zone
           network_name: network
+          namespace_id: example-namespace
   - name: dns_managed_zone_cloud_logging
     primary_resource_id: cloud-logging-enabled-zone
     steps:
@@ -453,6 +452,15 @@ properties:
             required: true
             diff_suppress_func: tpgresource.CompareSelfLinkOrResourceName
             custom_expand: templates/terraform/custom_expand/network_full_url.tmpl
+          - name: deactivateTime
+            type: Time
+            description: |
+              The time at which the zone was deactivated, in RFC 3339 date-time
+              format. An empty string indicates that the peering connection is
+              active. The producer network can deactivate a zone. The zone is
+              automatically deactivated if the producer network that the zone
+              targeted is deleted.
+            output: true
   - name: reverseLookup
     type: Boolean
     description: |
@@ -460,7 +468,6 @@ properties:
       lookup queries using automatically configured records for VPC resources. This only applies
       to networks listed under `private_visibility_config`.
     api_name: reverseLookupConfig
-    min_version: beta
     immutable: true
     custom_flatten: templates/terraform/custom_flatten/object_to_bool.go.tmpl
     # THIS TEMPLATE IS DEPRECATED, DO NOT USE FOR NEW FIELDS
@@ -468,7 +475,6 @@ properties:
   - name: serviceDirectoryConfig
     type: NestedObject
     description: The presence of this field indicates that this zone is backed by Service Directory. The value of this field contains information related to the namespace associated with the zone.
-    min_version: beta
     immutable: true
     properties:
       - name: namespace
@@ -487,6 +493,12 @@ properties:
             required: true
             custom_flatten: templates/terraform/custom_flatten/full_to_relative_path.tmpl
             custom_expand: templates/terraform/custom_expand/sd_full_url.tmpl
+          - name: deletionTime
+            type: Time
+            description: |
+              The time that the namespace backing this zone was deleted; an empty
+              string if it still exists. This is in RFC3339 text format.
+            output: true
   - name: cloudLoggingConfig
     type: NestedObject
     description: Cloud logging configuration

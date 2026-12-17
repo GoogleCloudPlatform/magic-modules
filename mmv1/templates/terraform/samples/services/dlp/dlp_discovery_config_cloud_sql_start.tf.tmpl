@@ -1,0 +1,54 @@
+resource "google_data_loss_prevention_inspect_template" "basic" {
+  parent       = "projects/{{index $.TestEnvVars "project"}}"
+  description  = "Description"
+  display_name = "Display"
+
+  inspect_config {
+    info_types {
+      name = "EMAIL_ADDRESS"
+    }
+  }
+}
+
+resource "google_data_loss_prevention_discovery_config" "{{$.PrimaryResourceId}}" {
+  parent   = "projects/{{index $.TestEnvVars "project"}}/locations/{{index $.TestEnvVars "location"}}"
+  location = "{{index $.TestEnvVars "location"}}"
+  status   = "RUNNING"
+
+  targets {
+    cloud_sql_target {
+      filter {
+        collection {
+          include_regexes {
+            patterns {
+              project_id_regex             = ".*"
+              instance_regex               = ".*"
+              database_regex               = "do-not-scan.*"
+              database_resource_name_regex = ".*"
+            }
+          }
+        }
+      }
+      conditions {
+        database_engines = ["MYSQL", "POSTGRES"]
+        types            = ["DATABASE_RESOURCE_TYPE_ALL_SUPPORTED_TYPES"]
+      }
+      disabled {}
+    }
+  }
+  targets {
+    cloud_sql_target {
+      filter {
+        others {}
+      }
+      generation_cadence {
+        schema_modified_cadence {
+          types     = ["NEW_COLUMNS"]
+          frequency = "UPDATE_FREQUENCY_MONTHLY"
+        }
+        refresh_frequency = "UPDATE_FREQUENCY_MONTHLY"
+      }
+    }
+  }
+  inspect_templates = ["projects/{{index $.TestEnvVars "project"}}/inspectTemplates/${google_data_loss_prevention_inspect_template.basic.name}"]
+}

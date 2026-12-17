@@ -150,6 +150,157 @@ samples:
 			},
 		},
 		{
+			name: "unjustified skip_func fails for scalar forms and empty hash comments",
+			files: []ChangedFile{
+				{
+					Path: "mmv1/products/foo/Bar.yaml",
+					After: []byte(`name: Bar
+samples:
+  - name: 'bar_plain'
+    skip_func: acctest.SkipTestUntil(t, "2026-03-05")
+  - name: 'bar_quoted'
+    skip_func: 't.Skip("broken")'
+  - name: 'bar_block'
+    skip_func: |
+      t.Skip("broken")
+  - name: 'bar_empty_comment'
+    #
+    skip_func: acctest.SkipTestUntil(t, "2026-03-05") #
+  - name: 'bar_quoted_null'
+    skip_func: "null"
+`),
+				},
+			},
+			wantFindings: []Finding{
+				{
+					Rule:    "unjustified-skip",
+					File:    "mmv1/products/foo/Bar.yaml",
+					LineNum: 4,
+					Line:    `    skip_func: acctest.SkipTestUntil(t, "2026-03-05")`,
+					Message: "`skip_func` requires an adjacent `#` comment justifying the API/test constraint",
+				},
+				{
+					Rule:    "unjustified-skip",
+					File:    "mmv1/products/foo/Bar.yaml",
+					LineNum: 6,
+					Line:    `    skip_func: 't.Skip("broken")'`,
+					Message: "`skip_func` requires an adjacent `#` comment justifying the API/test constraint",
+				},
+				{
+					Rule:    "unjustified-skip",
+					File:    "mmv1/products/foo/Bar.yaml",
+					LineNum: 8,
+					Line:    "    skip_func: |",
+					Message: "`skip_func` requires an adjacent `#` comment justifying the API/test constraint",
+				},
+				{
+					Rule:    "unjustified-skip",
+					File:    "mmv1/products/foo/Bar.yaml",
+					LineNum: 12,
+					Line:    `    skip_func: acctest.SkipTestUntil(t, "2026-03-05") #`,
+					Message: "`skip_func` requires an adjacent `#` comment justifying the API/test constraint",
+				},
+				{
+					Rule:    "unjustified-skip",
+					File:    "mmv1/products/foo/Bar.yaml",
+					LineNum: 14,
+					Line:    `    skip_func: "null"`,
+					Message: "`skip_func` requires an adjacent `#` comment justifying the API/test constraint",
+				},
+			},
+		},
+		{
+			name: "commented skip_func passes with inline, above, next-line, block, and sample header comments",
+			files: []ChangedFile{
+				{
+					Path: "mmv1/products/iamworkforcepool/WorkforcePoolProvider.yaml",
+					After: []byte(`name: WorkforcePoolProvider
+samples:
+  - name: 'bar_inline'
+    skip_func: acctest.SkipTestUntil(t, "2026-03-05") # waiting for rollout
+  - name: 'bar_above'
+    # Feature rolls out in March
+    skip_func: acctest.SkipTestUntil(t, "2026-03-05")
+  # Waiting for upstream feature launch
+  - name: 'bar_sample_header'
+    primary_resource_id: 'example'
+    skip_func: acctest.SkipTestUntil(t, "2026-03-05")
+  - name: 'bar_block_inline'
+    skip_func: | # waiting for rollout
+      acctest.SkipTestUntil(t, "2026-03-05")
+  - name: 'bar_nextline_comment'
+    skip_func:
+      # waiting for rollout
+      acctest.SkipTestUntil(t, "2026-03-05")
+`),
+				},
+			},
+		},
+		{
+			name: "unchanged pre-existing skip_func and examples->samples migration pass",
+			files: []ChangedFile{
+				{
+					Path: "mmv1/products/foo/Bar.yaml",
+					Before: []byte(`name: Bar
+examples:
+  - name: 'bar_legacy_example'
+    skip_func: acctest.SkipTestUntil(t, "2026-03-05")
+samples:
+  - name: 'bar_legacy_sample'
+    skip_func: acctest.SkipTestUntil(t, "2026-03-05")
+`),
+					After: []byte(`name: Bar
+samples:
+  - name: 'bar_legacy_example'
+    skip_func: acctest.SkipTestUntil(t, "2026-03-05")
+  - name: 'bar_legacy_sample'
+    skip_func: acctest.SkipTestUntil(t, "2026-03-05")
+  - name: 'bar_new_ok'
+    primary_resource_id: 'ok'
+`),
+				},
+			},
+		},
+		{
+			name: "empty and null skip_func pass while transitioning from empty to non-empty fails",
+			files: []ChangedFile{
+				{
+					Path: "mmv1/products/foo/Bar.yaml",
+					Before: []byte(`name: Bar
+samples:
+  - name: 'bar_filled'
+    skip_func: ""
+`),
+					After: []byte(`name: Bar
+samples:
+  - name: 'bar_empty_double'
+    skip_func: ""
+  - name: 'bar_empty_single'
+    skip_func: ''
+  - name: 'bar_whitespace'
+    skip_func: "   "
+  - name: 'bar_bare'
+    skip_func:
+  - name: 'bar_null'
+    skip_func: null
+  - name: 'bar_tilde'
+    skip_func: ~
+  - name: 'bar_filled'
+    skip_func: acctest.SkipTestUntil(t, "2026-03-05")
+`),
+				},
+			},
+			wantFindings: []Finding{
+				{
+					Rule:    "unjustified-skip",
+					File:    "mmv1/products/foo/Bar.yaml",
+					LineNum: 16,
+					Line:    `    skip_func: acctest.SkipTestUntil(t, "2026-03-05")`,
+					Message: "`skip_func` requires an adjacent `#` comment justifying the API/test constraint",
+				},
+			},
+		},
+		{
 			name: "invalid YAML returns parse error",
 			files: []ChangedFile{
 				{

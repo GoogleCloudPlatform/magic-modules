@@ -156,6 +156,32 @@ func ResourceGoogleProject() *schema.Resource {
 				Elem:        &schema.Schema{Type: schema.TypeString},
 				Description: `A map of resource manager tags. Resource manager tag keys and values have the same definition as resource manager tags. Keys must be in the format tagKeys/{tag_key_id}, and values are in the format tagValues/456. The field is ignored when empty. This field is only set at create time and modifying this field after creation will trigger recreation. To apply tags to an existing resource, see the google_tags_tag_value resource.`,
 			},
+			"configured_capabilities": {
+				Type:        schema.TypeList,
+				Computed:    true,
+				Elem:        &schema.Schema{Type: schema.TypeString},
+				Description: `If this project is a Management Project, list of capabilities configured on the parent folder. Note, presence of any capability implies that this is a Management Project. Example: 'folders/123/capabilities/app-management'.`,
+			},
+			"create_time": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `Creation time in RFC3339 UTC "Zulu" format.`,
+			},
+			"is_management_project": {
+				Type:        schema.TypeBool,
+				Computed:    true,
+				Description: `If true, this project is a Management Project. A Management Project manages dedicated project groups for specific purposes (e.g., agent management or app management).`,
+			},
+			"lifecycle_state": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `The Project lifecycle state.`,
+			},
+			"management_type": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `The type of Management Project. This field is only populated if is_management_project is true. Possible values are: "MANAGEMENT_TYPE_UNSPECIFIED", "SELF_MANAGED", "HUB".`,
+			},
 		},
 		UseJSONNumber: true,
 	}
@@ -400,6 +426,21 @@ func populateGoogleProjectResourceData(d *schema.ResourceData, p *cloudresourcem
 	}
 	if err := d.Set("effective_labels", p.Labels); err != nil {
 		return fmt.Errorf("Error setting effective_labels: %s", err)
+	}
+	if err := d.Set("configured_capabilities", p.ConfiguredCapabilities); err != nil {
+		return fmt.Errorf("Error setting configured_capabilities: %s", err)
+	}
+	if err := d.Set("create_time", p.CreateTime); err != nil {
+		return fmt.Errorf("Error setting create_time: %s", err)
+	}
+	if err := d.Set("is_management_project", p.IsManagementProject); err != nil {
+		return fmt.Errorf("Error setting is_management_project: %s", err)
+	}
+	if err := d.Set("lifecycle_state", p.LifecycleState); err != nil {
+		return fmt.Errorf("Error setting lifecycle_state: %s", err)
+	}
+	if err := d.Set("management_type", p.ManagementType); err != nil {
+		return fmt.Errorf("Error setting management_type: %s", err)
 	}
 
 	if p.Parent != nil {

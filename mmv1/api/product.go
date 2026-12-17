@@ -435,6 +435,16 @@ func DeepMerge(arr1, arr2 reflect.Value, version string) {
 		return
 	}
 
+	// Struct slices without a Name field (e.g. ExtraMetadataFields) cannot be keyed by Name; append entries.
+	firstElem := arr1.Index(0)
+	if firstElem.Kind() == reflect.Ptr {
+		firstElem = firstElem.Elem()
+	}
+	if firstElem.Kind() == reflect.Struct && !firstElem.FieldByName("Name").IsValid() {
+		arr1.Set(reflect.AppendSlice(arr1, arr2))
+		return
+	}
+
 	// Merge any elements that exist in both
 	for i := 0; i < arr1.Len(); i++ {
 		currentVal := arr1.Index(i)

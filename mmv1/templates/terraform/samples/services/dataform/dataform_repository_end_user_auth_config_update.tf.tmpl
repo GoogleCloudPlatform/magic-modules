@@ -1,0 +1,14 @@
+resource "google_dataform_repository" "{{$.PrimaryResourceId}}" {
+  name                         = "{{index $.ResourceIdVars "dataform_repository_name"}}"
+  region                       = "us-central1"
+  set_authenticated_user_admin = true
+
+  end_user_auth_config {
+    oauth_config {
+      additional_oauth_scopes = [
+        "https://www.googleapis.com/auth/drive.readonly",
+        "https://www.googleapis.com/auth/bigtable.data.readonly",
+      ]
+    }
+  }
+}

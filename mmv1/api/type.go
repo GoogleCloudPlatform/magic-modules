@@ -1166,7 +1166,7 @@ func (t *Type) FieldType() []string {
 		ret = append(ret, "Write-Only")
 	}
 
-	if t.MinVersion == "beta" && t.ResourceMetadata.MinVersion != "beta" {
+	if t.MinVersion == "beta" && t.ResourceMetadata.MinVersion != "beta" && !t.hasGaDefinition() {
 		ret = append(ret, "[Beta](../guides/provider_versions.html.markdown)")
 	}
 
@@ -1175,6 +1175,21 @@ func (t *Type) FieldType() []string {
 	}
 
 	return ret
+}
+
+// hasGaDefinition reports whether a sibling definition with the same name is
+// GA-only (`exact_version: ga`), meaning the field also exists in GA even though
+// this definition sets `min_version: beta`.
+func (t *Type) hasGaDefinition() bool {
+	var siblings []*Type
+	if t.ParentMetadata != nil {
+		siblings = t.ParentMetadata.Properties
+	} else {
+		siblings = t.ResourceMetadata.AllProperties()
+	}
+	return slices.ContainsFunc(siblings, func(p *Type) bool {
+		return p.Name == t.Name && p.ExactVersion == "ga"
+	})
 }
 
 // TODO rewrite: validation
