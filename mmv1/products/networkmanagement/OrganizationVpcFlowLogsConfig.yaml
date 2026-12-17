@@ -50,12 +50,18 @@ custom_code:
 samples:
   - name: network_management_org_vpc_flow_logs_config_basic
     primary_resource_id: org-test
+    config_path: templates/terraform/samples/services/networkmanagement/network_management_org_vpc_flow_logs_config_basic.tf.tmpl
+    resource_id_vars:
+      vpc_flow_logs_config_id: basic-org-test-id
+    test_env_vars:
+      org_id: ORG_ID
     steps:
-      - name: network_management_org_vpc_flow_logs_config_basic
-        resource_id_vars:
-          vpc_flow_logs_config_id: basic-org-test-id
-        test_env_vars:
-          org_id: ORG_ID
+      - vars:
+          connection_logging: null
+      - vars:
+          connection_logging: CONNECTION_LOGGING_ENABLED
+      - vars:
+          connection_logging: CONNECTION_LOGGING_DISABLED
 parameters:
   - name: organization
     type: String
@@ -153,3 +159,12 @@ properties:
     enum_values:
       - CROSS_PROJECT_METADATA_ENABLED
       - CROSS_PROJECT_METADATA_DISABLED
+  - name: connectionLogging
+    type: Enum
+    default_from_api: true
+    description: |-
+      Configures whether connection logging is enabled for VPC Flow Logs.
+      If not specified, will default to CONNECTION_LOGGING_DISABLED.
+    enum_values:
+      - CONNECTION_LOGGING_ENABLED
+      - CONNECTION_LOGGING_DISABLED
