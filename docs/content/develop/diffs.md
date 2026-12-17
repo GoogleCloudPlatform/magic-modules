@@ -14,6 +14,17 @@ In a general sense, diffs appear when the API response is detected by Terraform 
 - API returns a normalized version of the input
 - API returns server-side defaults if the field is unset
 - API does not return all the fields set on a resource (for example, secrets)
+- API distinguishes or omits zero/empty values (such as `{}` empty blocks, `false`, `0`, or proto3 `int64` `"0"` strings)
+
+### Empty objects (`{}`) and explicit zero values {#empty-objects-and-zeros}
+
+If a user configures an empty `NestedObject` block (such as `block {}` or a block where all optional child attributes are unset) and Terraform either omits `{}` from the request or flattens an API `{}` response back to `nil`, you will see a permadiff (`block {}` vs absent). On a `NestedObject` field, set `allow_empty_object: true` (and `send_empty_value: true` if outgoing requests would otherwise prune the empty object key) — see [`allow_empty_object`]({{< ref "/reference/field#allow_empty_object" >}}) and [`send_empty_value`]({{< ref "/reference/field#send_empty_value" >}}).
+
+Similarly, if explicit `false`, `0`, or `int64`-as-`String` `"0"` values trigger a permadiff or fail to take effect:
+
+- First confirm on the wire whether the API accepts and returns explicit zero/`false` values.
+- If the API distinguishes explicit `false`/`0` from unset, set `send_empty_value: true` rather than `ignore_read` (which hides drift instead of sending the user's configured value).
+- If a proto3 API omits `"0"` / `0` / `false` in responses and treats unset identically, add a targeted `diff_suppress_func` (such as `tpgresource.EmptyOrDefaultStringSuppress("0")` when appropriate) so configured zero values do not permadiff.
 
 The sections below describe in more detail how to address a number of different causes of diffs.
 

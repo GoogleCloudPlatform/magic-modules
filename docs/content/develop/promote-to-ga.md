@@ -58,7 +58,7 @@ For more information about types of resources and the generation process overall
 2. Remove version guards from any handwritten code related to fields and resources that are present in the `google` provider.
 3. Delete `provider = google-beta` from any test configurations (from MMv1 samples or handwritten) which have been promoted. Don't replace it with `provider = google`.
 4. Replace `ProtoV5ProviderBetaFactories` with `ProtoV5ProviderFactories` in all promoted handwritten tests.
-5. Ensure that there is at least one test that will run for the `google` provider that covers any promoted fields and resources.
+5. Ensure that there is at least one test that will run for the `google` provider that covers any promoted fields and resources. Prefer removing `min_version: beta` from an existing sample or extending a promoted handwritten test rather than creating duplicate GA-only samples or tests.
 6. Run the promoted tests against the `google` provider (see [Run tests]({{< ref "/test/run-tests" >}})) and include the results in your pull request. Presubmit VCR tests only run against `google-beta`.
 
 ## Promote documentation

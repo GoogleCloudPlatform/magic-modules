@@ -94,6 +94,14 @@ the field values from the resource at runtime.
 self_link: 'projects/{{project}}/locations/{{location}}/resourcenames/{{name}}'
 ```
 
+### `read_query_params`
+
+Additional query parameters to append to `GET` requests (for example, `view=FULL` when the default view omits fields).
+
+```yaml
+read_query_params: 'view=FULL'
+```
+
 ### `immutable`
 
 If true, the resource and all its fields are considered immutable - that is,
@@ -270,6 +278,16 @@ An array of function names that determine whether an error is not retryable.
 ```yaml
 error_abort_predicates:
   - 'transport_tpg.Is429QuotaError'
+```
+
+### `import_format`
+
+Specifies custom import ID patterns when the resource uses `custom_import` or parameters that cannot be derived from `base_url`. See [`import_format` in `resource.go`](https://github.com/GoogleCloudPlatform/magic-modules/blob/main/mmv1/api/resource.go).
+
+```yaml
+import_format:
+  - 'projects/{{project}}/locations/{{location}}/resourcenames/{{name}}'
+  - '{{name}}'
 ```
 
 ## IAM resources

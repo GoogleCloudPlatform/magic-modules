@@ -87,6 +87,13 @@ Computed-only (`output: true` in MMv1, or `Computed: true` without `Optional`/`R
 
 When an acceptance test needs PEM certificates, public keys, or private keys, reuse committed fixtures under `mmv1/third_party/terraform/services/<product>/test-fixtures/` via `file("test-fixtures/...")` or `filebase64("test-fixtures/...")` (adding a fixture file there if the service has none) rather than inline fake placeholders or split `"-----BEGIN " + "PRIVATE KEY-----"` strings.
 
+Keep tests concise and low-maintenance:
+- **Extend existing tests or samples** when adding fields to an already-covered resource instead of duplicating whole test configs or creating near-identical `.tf.tmpl` files.
+- **Let `ImportStateVerify: true` check round-trip state** rather than adding `TestCheckResourceAttr` / `TestCheckResourceAttrSet` assertions that simply echo values already set in config. Reserve explicit `Check` functions for values or behaviors import verification cannot prove (such as values in `ImportStateVerifyIgnore`, `ExpectError` on provider-side validation, or out-of-band side effects).
+- **Avoid `ExpectError` steps that only test server-side validation**; focus negative tests on client/provider validation logic.
+- **Avoid `google_project_service` on the shared test project**, since toggling services on a shared project races with concurrent tests (see [Enable new APIs in CI](#enable-apis); use `google_project_service` only inside an isolated [per-test `google_project`](#create-test-projects)).
+- **Leave `pre_delete` blockers enabled in the final step**: if a resource uses `pre_delete` to disable a deletion blocker (such as `deletion_protection` or `state = "ENABLED"`), leave that blocker enabled in the final test step so `CheckDestroy` exercises `pre_delete`.
+
 {{% tabs "add-acceptance-test" %}}
 {{< tab "MMv1" >}}
 
@@ -552,7 +559,7 @@ For waits inside Terraform HCL configurations (such as waiting for API enablemen
 
 ## Skip tests in VCR replaying mode {#skip-vcr}
 
-Acceptance tests are run in VCR replaying mode on PRs (using pre-recorded HTTP requests and responses) to reduce the time it takes to present results to contributors. However, not all resources or tests are possible to run in replaying mode. Incompatible tests should be skipped during VCR replaying mode. They will still run in our nightly test suite.
+Acceptance tests are run in VCR replaying mode on PRs (using pre-recorded HTTP requests and responses) to reduce the time it takes to present results to contributors. However, not all resources or tests are possible to run in replaying mode. Incompatible tests should be skipped during VCR replaying mode. They will still run in our nightly test suite. Prefer current VCR-safe patterns (`acctest.Sleep`, `depends_on` ordering, deterministic `acctest.RandString` suffixes) rather than copying `SkipIfVcr` from older tests unless the underlying API interaction itself cannot replay deterministically.
 
 {{% tabs "skipping-tests-in-vcr-replaying" %}}
 {{< tab "Skip a generated test" >}}
