@@ -1,0 +1,277 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: ApiOperation
+description: |-
+  An API operation represents a single operation (such as an HTTP operation)
+  within an API version in API Hub. Operations managed by Terraform
+  must belong to a version that has no parsed operations from a spec.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/apigee/docs/apihub/what-is-api-hub
+    Manage operations: https://cloud.google.com/apigee/docs/apihub/manage-operations
+  api: https://cloud.google.com/apigee/docs/reference/apis/apihub/rest/v1/projects.locations.apis.versions.operations
+docs:
+  note: |-
+    An API Hub instance (`google_apihub_api_hub_instance`), parent API, and
+    parent version without parsed operations must already exist in the project
+    and location.
+id_format: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations/{{api_operation_id}}
+base_url: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations
+self_link: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations/{{api_operation_id}}
+create_url: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations?apiOperationId={{api_operation_id}}
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations/{{api_operation_id}}
+  - '{{project}}/{{location}}/{{api}}/{{version}}/{{api_operation_id}}'
+  - '{{location}}/{{api}}/{{version}}/{{api_operation_id}}'
+autogen_status: QXBpT3BlcmF0aW9uQXV0b2dlblYyQWdlbnQ=
+custom_code:
+  pre_update: templates/terraform/pre_update/apihub_api_operation.go.tmpl
+parameters:
+  - name: location
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |-
+      The location of the API Hub instance, for example `us-central1`.
+  - name: api
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |-
+      The ID of the parent API resource.
+  - name: version
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |-
+      The ID of the parent version resource.
+  - name: api_operation_id
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |-
+      The ID to use for the API operation, which becomes the final component of
+      the operation's resource name. It must be 4-500 characters long, start
+      with a letter or number, and contain only lowercase letters, numbers,
+      hyphens (`-`), and underscores (`_`).
+properties:
+  - name: name
+    type: String
+    output: true
+    description: |-
+      Identifier. The name of the operation, in the format
+      `projects/{project}/locations/{location}/apis/{api}/versions/{version}/operations/{operation}`.
+  - name: spec
+    type: String
+    output: true
+    description: |-
+      The name of the spec from which this operation was parsed, in the format
+      `projects/{project}/locations/{location}/apis/{api}/versions/{version}/specs/{spec}`.
+      Empty for operations created via the CreateApiOperation API.
+  - name: createTime
+    type: String
+    output: true
+    description: The time at which the operation was created.
+  - name: updateTime
+    type: String
+    output: true
+    description: The time at which the operation was last updated.
+  - name: sourceMetadata
+    type: Array
+    output: true
+    description: |-
+      The list of sources and metadata from the sources of the API operation.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: sourceType
+          type: String
+          output: true
+          description: |-
+            The possible types of a source. Possible values include `PLUGIN`.
+        - name: originalResourceId
+          type: String
+          output: true
+          description: |-
+            The unique identifier of the resource at the source.
+        - name: originalResourceCreateTime
+          type: String
+          output: true
+          description: |-
+            The time at which the resource was created at the source.
+        - name: originalResourceUpdateTime
+          type: String
+          output: true
+          description: |-
+            The time at which the resource was last updated at the source.
+        - name: pluginInstanceActionSource
+          type: NestedObject
+          output: true
+          description: |-
+            The source information for a plugin instance action.
+          properties:
+            - name: pluginInstance
+              type: String
+              output: true
+              description: |-
+                The resource name of the source plugin instance, in the format
+                `projects/{project}/locations/{location}/plugins/{plugin}/instances/{instance}`.
+            - name: actionId
+              type: String
+              output: true
+              description: |-
+                The ID of the plugin instance action.
+  - name: deployments
+    type: Array
+    is_set: true
+    description: |-
+      The deployments linked directly to this API operation. Format is
+      `projects/{project}/locations/{location}/deployments/{deployment}`.
+    item_type:
+      type: String
+  - name: attributes
+    type: Map
+    key_name: attribute
+    description: |-
+      The list of user-defined attributes associated with the API operation
+      resource. The key (`attribute`) is the full attribute resource name
+      in the format
+      `projects/{project}/locations/{location}/attributes/{attribute}`.
+    value_type:
+      type: NestedObject
+      properties:
+        - name: enumValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the resource when the
+            attribute data type is `ENUM`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: |-
+                The allowed values for the enum attribute.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: id
+                    type: String
+                    required: true
+                    description: The ID of the allowed value.
+                  - name: displayName
+                    type: String
+                    output: true
+                    description: The display name of the allowed value.
+                  - name: description
+                    type: String
+                    output: true
+                    description: The detailed description of the allowed value.
+                  - name: immutable
+                    type: Boolean
+                    output: true
+                    description: Whether the allowed value is immutable.
+        - name: stringValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the resource when the
+            attribute data type is `STRING`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The string values for the attribute.
+              item_type:
+                type: String
+        - name: jsonValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the resource when the
+            attribute data type is `JSON`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The JSON string values for the attribute.
+              item_type:
+                type: String
+        - name: uriValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the resource when the
+            attribute data type is `URI`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: |-
+                The URI, URL, or IP string values for the attribute.
+              item_type:
+                type: String
+  - name: details
+    type: NestedObject
+    required: true
+    description: The details of the API operation.
+    properties:
+      - name: description
+        type: String
+        description: Description of the operation behavior.
+      - name: documentation
+        type: NestedObject
+        description: Additional external documentation for this operation.
+        properties:
+          - name: externalUri
+            type: String
+            required: true
+            description: The URI of the externally hosted documentation.
+      - name: deprecated
+        type: Boolean
+        send_empty_value: true
+        description: Whether the operation is marked as deprecated.
+      - name: httpOperation
+        type: NestedObject
+        required: true
+        description: The HTTP operation details.
+        properties:
+          - name: path
+            type: NestedObject
+            required: true
+            description: The path details for the HTTP operation.
+            properties:
+              - name: path
+                type: String
+                required: true
+                description: Complete path relative to the server endpoint.
+              - name: description
+                type: String
+                description: |-
+                  A short description for the path applicable to all operations.
+          - name: method
+            type: Enum
+            required: true
+            description: The HTTP method of the operation.
+            enum_values:
+              - GET
+              - PUT
+              - POST
+              - DELETE
+              - OPTIONS
+              - HEAD
+              - PATCH
+              - TRACE
