@@ -201,9 +201,8 @@ properties:
       The list of schemas in this service. Only a single `main` schema with a
       PostgreSQL datasource can be configured on the service.
 
-      Schemas returned on the service are a summary view: lifecycle metadata
-      (`create_time`, `update_time`, `uid`, `reconciling`, `etag`), `labels`,
-      `annotations`, and `display_name` are omitted from it.
+      Schemas returned on the service are a summary view that only includes
+      each schema's `name`, `datasources`, and `source`.
     default_from_api: true
     item_type:
       type: NestedObject
@@ -216,57 +215,6 @@ properties:
             projects/{project}/locations/{location}/services/{service}/schemas/{schema}
             ```
             Right now, the only supported schema is "main".
-          output: true
-        - name: createTime
-          type: String
-          description: |-
-            Create time stamp.
-            Note: Omitted from the summary view returned on the Service resource.
-          output: true
-        - name: updateTime
-          type: String
-          description: |-
-            Update time stamp.
-            Note: Omitted from the summary view returned on the Service resource.
-          output: true
-        - name: labels
-          type: KeyValuePairs
-          description: |-
-            Labels as key value pairs.
-            Note: Omitted from the summary view returned on the Service resource.
-          output: true
-        - name: annotations
-          type: KeyValuePairs
-          description: |-
-            Stores small amounts of arbitrary data.
-            Note: Omitted from the summary view returned on the Service resource.
-          output: true
-        - name: displayName
-          type: String
-          description: |-
-            Mutable human-readable name. 63 character limit.
-            Note: Omitted from the summary view returned on the Service resource.
-          output: true
-        - name: uid
-          type: String
-          description: |-
-            System-assigned, unique identifier.
-            Note: Omitted from the summary view returned on the Service resource.
-          output: true
-        - name: reconciling
-          type: Boolean
-          description: |-
-            A field that if true, indicates that the system is working to compile
-            and deploy the schema.
-            Note: Omitted from the summary view returned on the Service resource.
-          output: true
-        - name: etag
-          type: String
-          description: |-
-            This checksum is computed by the server based on the value of other
-            fields, and may be sent on update and delete requests to ensure the
-            client has an up-to-date value before proceeding.
-            Note: Omitted from the summary view returned on the Service resource.
           output: true
         - name: source
           type: NestedObject
