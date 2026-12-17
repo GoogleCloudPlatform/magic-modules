@@ -196,24 +196,6 @@ samples:
         vars:
           cpu_utilization: null
       - name: 'cloudrunv2_worker_pool_cpu_scaling_unset'
-  - name: 'cloudrunv2_worker_pool_source_deploy'
-    primary_resource_id: 'default'
-    resource_id_vars:
-      cloud_run_worker_pool_name: 'cloudrun-worker-pool'
-      source_bucket_name: 'cloudrun-wp-source'
-      source_bucket_update_name: 'cloudrun-wp-source-update'
-    ignore_read_extra:
-      - 'deletion_protection'
-    steps:
-      - name: 'cloudrunv2_worker_pool_source_deploy'
-      - name: 'cloudrunv2_worker_pool_source_deploy_update'
-        vars:
-          generation: 'google_storage_bucket_object.source_tar_update.generation'
-      - name: 'cloudrunv2_worker_pool_source_deploy_update'
-        vars:
-          generation: null
-      # Unset base_image_uri and source_code by switching back to a prebuilt image.
-      - name: 'cloudrunv2_worker_pool_basic'
 virtual_fields:
   - name: 'deletion_protection'
     description: |
@@ -818,10 +800,6 @@ properties:
                       description: |-
                         Optional. Service is the name of the service to place in the gRPC HealthCheckRequest (see https://github.com/grpc/grpc/blob/master/doc/health-checking.md ). If this is not specified, the default behavior is defined by gRPC
                       type: String
-            - name: 'baseImageUri'
-              type: String
-              description: |-
-                Base image for this container. If set, it indicates that the worker pool is enrolled into automatic base image update.
             - name: 'buildInfo'
               type: NestedObject
               description: |-
@@ -838,30 +816,6 @@ properties:
                   description: |-
                     Source code location of the image.
                   output: true
-            - name: 'sourceCode'
-              type: NestedObject
-              description: |-
-                Location of the source.
-              properties:
-                - name: 'cloudStorageSource'
-                  type: NestedObject
-                  description: |-
-                    Cloud Storage source.
-                  properties:
-                    - name: 'bucket'
-                      type: String
-                      description: |-
-                        The Cloud Storage bucket name.
-                      required: true
-                    - name: 'object'
-                      type: String
-                      description: |-
-                        The Cloud Storage object name.
-                      required: true
-                    - name: 'generation'
-                      type: String
-                      description: |-
-                        The Cloud Storage object generation. This is an int64 value. As with most Google APIs, its JSON representation will be a string instead of an integer.
       - name: 'volumes'
         type: Array
         description: |-
