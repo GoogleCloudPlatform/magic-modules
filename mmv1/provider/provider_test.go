@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -539,21 +540,21 @@ func makeCustomPrefixProduct(compiler string, res *api.Resource) *api.Product {
 }
 
 // templateRootFS locates the mmv1 directory containing templates/ so tests
-// work under both `go test` (CWD mmv1/provider) and Bazel/Blaze runfiles.
+// work under both `go test` and Bazel runfiles regardless of working directory.
 func templateRootFS(t *testing.T) fs.FS {
 	t.Helper()
 	const probe = "templates/terraform/resource.go.tmpl"
-	candidates := []string{
-		"..",
-		".",
-		"mmv1",
-		"third_party/magic_modules/v0/mmv1",
+	var candidates []string
+	if _, file, _, ok := runtime.Caller(0); ok {
+		relRoot := filepath.Dir(filepath.Dir(file))
+		candidates = append(candidates, relRoot)
+		if srcdir, ws := os.Getenv("TEST_SRCDIR"), os.Getenv("TEST_WORKSPACE"); srcdir != "" && ws != "" {
+			candidates = append(candidates, filepath.Join(srcdir, ws, relRoot))
+		}
 	}
+	candidates = append(candidates, "..", ".", "mmv1")
 	if srcdir, ws := os.Getenv("TEST_SRCDIR"), os.Getenv("TEST_WORKSPACE"); srcdir != "" && ws != "" {
-		candidates = append(candidates,
-			filepath.Join(srcdir, ws, "mmv1"),
-			filepath.Join(srcdir, ws, "third_party/magic_modules/v0/mmv1"),
-		)
+		candidates = append(candidates, filepath.Join(srcdir, ws, "mmv1"))
 	}
 	for _, dir := range candidates {
 		if _, err := os.Stat(filepath.Join(dir, probe)); err == nil {
