@@ -1,6 +1,3 @@
-data "google_project" "project" {
-}
-
 resource "google_data_loss_prevention_inspect_template" "basic" {
   parent       = "projects/{{index $.TestEnvVars "project"}}"
   description  = "Description"
