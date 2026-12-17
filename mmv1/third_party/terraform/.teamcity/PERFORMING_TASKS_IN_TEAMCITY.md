@@ -123,6 +123,11 @@ In REPLAYING mode the build will download VCR cassettes from a GCS Bucket and ru
 
 ## Sweepers
 
+Provider roots track named branches (`refs/heads/...`), not pull request refs or tags.
+Nightly and global cleanup use their default branch. Scheduled upstream cleanup uses
+the downstream `nightly-test` branch. To test a sweeper change, use the manual
+Upstream MM Testing configuration with an approved revision and test project.
+
 ### Sweeping the Nightly Test Projects
 
 The Service Sweepers in [`Google > Nightly Tests`](https://hashicorp.teamcity.com/project/TerraformProviders_GoogleCloud_GOOGLE_NIGHTLYTESTS?mode=builds#all-projects) and [`Google Beta > Nightly Tests`](https://hashicorp.teamcity.com/project/TerraformProviders_GoogleCloud_GOOGLE_BETA_NIGHTLYTESTS#all-projects) run from the global nightly sweeper gate after testing completes. They have no snapshot dependencies, so manual runs remain independent.

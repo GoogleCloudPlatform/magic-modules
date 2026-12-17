@@ -9,6 +9,9 @@ package tests
 
 import AllProvidersNightlyTestsName
 import DefaultBranchName
+import ServiceSweeperCronName
+import ServiceSweeperManualName
+import ServiceSweeperName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,6 +32,10 @@ class VcsTests {
             assertTrue("Nightly VCS root should be registered", root.roots.contains(vcsRoot))
             assertEquals(DefaultBranchName, vcsRoot.branch)
             val project = getNestedProjectFromRoot(root, provider, nightlyTestsProjectName)
+            assertEquals("+:<default>", getBuildFromProject(project, ServiceSweeperName).vcs.branchFilter)
+            val upstream = getNestedProjectFromRoot(root, provider, mmUpstreamProjectName)
+            assertEquals("+:$DefaultBranchName", getBuildFromProject(upstream, ServiceSweeperCronName).vcs.branchFilter)
+            assertEquals("+:refs/heads/*", getBuildFromProject(upstream, ServiceSweeperManualName).vcs.branchFilter)
             project.buildTypes.forEach { build ->
                 assertEquals("${build.name} should use its provider's nightly VCS root", vcsRoot.id, build.vcs.entries.single().root.id)
             }
@@ -39,6 +46,7 @@ class VcsTests {
         assertTrue("Gate should be branchless", getBuildFromProject(globalSweepers, "Nightly Sweeper Gate").vcs.entries.isEmpty())
         listOf("Project Sweeper", "Folder Sweeper").forEach { name ->
             val sweeper = getBuildFromProject(globalSweepers, name)
+            assertEquals("+:<default>", sweeper.vcs.branchFilter)
             assertEquals(HashiCorpVCSRootGaNightly.id, sweeper.vcs.entries.single().root.id)
         }
         assertEquals("refs/heads/main", HashiCorpVCSRootGa.branch)
