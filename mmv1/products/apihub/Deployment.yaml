@@ -35,6 +35,35 @@ update_verb: PATCH
 import_format:
   - projects/{{project}}/locations/{{location}}/deployments/{{deployment_id}}
 autogen_status: RGVwbG95bWVudEF1dG9nZW5WMkFnZW50
+samples:
+  - name: apihub_deployment_basic
+    primary_resource_id: default
+    resource_id_vars:
+      deployment_id: example-deployment
+    vars:
+      project: null
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+    steps:
+      - name: apihub_deployment_basic
+  - name: apihub_deployment_full
+    primary_resource_id: default
+    resource_id_vars:
+      deployment_id: example-deployment-full
+      enum_attr_id: deploy-enum-attr
+      string_attr_id: deploy-string-attr
+      json_attr_id: deploy-json-attr
+      uri_attr_id: deploy-uri-attr
+    vars:
+      project: null
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+    steps:
+      - name: apihub_deployment_full
+      - name: apihub_deployment_full_update
+      - name: apihub_deployment_full_unset_some
+      - name: apihub_deployment_full_unset_enum
+      - name: apihub_deployment_full_unset_all
 parameters:
   - name: location
     type: String
