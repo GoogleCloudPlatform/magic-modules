@@ -2507,6 +2507,7 @@ func disambiguateStepSlug(sampleName, stepName string, activeIdx int, seenCamel 
 }
 
 func (r Resource) TestSampleSetUp(sysfs fs.FS) {
+	packageName := filepath.Base(filepath.Dir(r.SourceYamlFile))
 	for _, sample := range r.Samples {
 		sample.TargetVersionName = r.TargetVersionName
 		if len(sample.Steps) == 0 {
@@ -2517,6 +2518,7 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 				st.Name = sample.Name
 			}
 		}
+		sample.CheckRedundantConfigPaths(packageName, r.Name)
 	}
 	var firstStep *resource.Step
 	var iamSampleBody string
@@ -2528,7 +2530,6 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 	}
 	seenHCLByCamelSlug := make(map[string]string)
 	slugByBaseAndHCL := make(map[string]string)
-	packageName := filepath.Base(filepath.Dir(r.SourceYamlFile))
 	for _, sample := range r.Samples {
 		sample.NewConfigFuncs = nil
 		if sample.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, sample.MinVersion) {

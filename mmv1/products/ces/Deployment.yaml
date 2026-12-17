@@ -88,7 +88,6 @@ samples:
   - name: ces_deployment_google_telephony_full
     primary_resource_id: my-deployment
     exclude_basic_doc: true
-    config_path: templates/terraform/samples/services/ces/ces_deployment_google_telephony_full.tf.tmpl
     resource_id_vars:
       app_display_name: my-app
       app_id: app-id
