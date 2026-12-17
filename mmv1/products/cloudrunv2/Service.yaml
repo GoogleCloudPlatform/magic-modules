@@ -233,7 +233,6 @@ samples:
       # Cloud Run returns inlined source as a Cloud Storage source, so it can't be imported.
       - name: 'cloudrunv2_service_inlined_source'
         min_version: 'beta'
-        include_step_doc: true
         vars:
           filename: 'index.js'
           message: 'Hello'
