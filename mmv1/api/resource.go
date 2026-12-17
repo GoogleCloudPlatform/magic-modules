@@ -2476,10 +2476,6 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 	seenHCLByCamelSlug := make(map[string]string)
 	slugByBaseAndHCL := make(map[string]string)
 	packageName := filepath.Base(filepath.Dir(r.SourceYamlFile))
-	serviceName := ""
-	if r.ProductMetadata != nil {
-		serviceName = r.ProductMetadata.ApiName
-	}
 	for _, sample := range r.Samples {
 		sample.NewConfigFuncs = nil
 		if sample.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, sample.MinVersion) {
@@ -2491,7 +2487,6 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 				continue
 			}
 			step.PrimaryResourceId = sample.PrimaryResourceId
-			step.ServiceName = serviceName
 			step.InheritFromSample(sample)
 			if step.ConfigPath == "" {
 				step.ConfigPath = fmt.Sprintf("templates/terraform/samples/services/%s/%s.tf.tmpl", packageName, step.Name)

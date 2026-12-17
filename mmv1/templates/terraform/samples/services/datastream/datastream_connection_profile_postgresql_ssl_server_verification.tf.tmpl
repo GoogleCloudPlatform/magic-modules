@@ -12,7 +12,7 @@ resource "google_datastream_connection_profile" "{{$.PrimaryResourceId}}" {
     database = "db"
     ssl_config {
       server_verification {
-        ca_certificate              = file("test-fixtures/cert.pem")
+        ca_certificate              = file("../../test-fixtures/cert.pem")
         server_certificate_hostname = "{{index $.Vars "server_certificate_hostname"}}"
       }
     }
