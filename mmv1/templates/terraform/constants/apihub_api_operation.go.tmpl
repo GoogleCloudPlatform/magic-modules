@@ -1,0 +1,34 @@
+type apihubApiOperationResourceDiff interface {
+	tpgresource.TerraformResourceDiff
+	Id() string
+}
+
+// apihubApiOperationCustomizeDiff forces replacement when switching an existing
+// operation between HTTP and MCP tool types, since the API does not allow
+// changing operation type in place.
+func apihubApiOperationCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	return apihubApiOperationCustomizeDiffFunc(diff)
+}
+
+func apihubApiOperationCustomizeDiffFunc(diff apihubApiOperationResourceDiff) error {
+	if diff.Id() == "" {
+		return nil
+	}
+	oldHTTP, newHTTP := diff.GetChange("details.0.http_operation.#")
+	oldH, _ := oldHTTP.(int)
+	newH, _ := newHTTP.(int)
+	if (oldH > 0) != (newH > 0) {
+		if err := diff.ForceNew("details.0.http_operation"); err != nil {
+			return err
+		}
+	}
+	oldMCP, newMCP := diff.GetChange("details.0.mcp_tool.#")
+	oldM, _ := oldMCP.(int)
+	newM, _ := newMCP.(int)
+	if (oldM > 0) != (newM > 0) {
+		if err := diff.ForceNew("details.0.mcp_tool"); err != nil {
+			return err
+		}
+	}
+	return nil
+}

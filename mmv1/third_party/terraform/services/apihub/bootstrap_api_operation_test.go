@@ -13,21 +13,37 @@ import (
 const (
 	bootstrapApihubApiOpHttpApiID      = "tf-boot-api-op-http-api"
 	bootstrapApihubApiOpHttpVersionID  = "tf-boot-api-op-http-ver"
+	bootstrapApihubApiOpMcpApiID       = "tf-boot-api-op-mcp-api"
+	bootstrapApihubApiOpMcpVersionID   = "tf-boot-api-op-mcp-ver"
 	bootstrapApihubApiOpDeploymentPref = "tf-boot-api-op-dep-"
 )
 
-// BootstrapApihubApiOperationHttpApi returns a persistent API ID in
+// BootstrapApihubApiOperationHttpApi returns a persistent non-MCP API ID in
 // the bootstrapped API Hub instance for testing HTTP ApiOperation resources.
 func BootstrapApihubApiOperationHttpApi(t *testing.T) string {
 	t.Helper()
-	return bootstrapApihubApi(t, bootstrapApihubApiOpHttpApiID)
+	return bootstrapApihubApi(t, bootstrapApihubApiOpHttpApiID, false)
 }
 
 // BootstrapApihubApiOperationHttpVersion returns a persistent spec-free Version
 // ID under the bootstrapped HTTP API for testing HTTP ApiOperation resources.
 func BootstrapApihubApiOperationHttpVersion(t *testing.T) string {
 	t.Helper()
-	return bootstrapApihubVersion(t, bootstrapApihubApiOpHttpApiID, bootstrapApihubApiOpHttpVersionID)
+	return bootstrapApihubVersion(t, bootstrapApihubApiOpHttpApiID, bootstrapApihubApiOpHttpVersionID, false)
+}
+
+// BootstrapApihubApiOperationMcpApi returns a persistent MCP-styled API ID in
+// the bootstrapped API Hub instance for testing MCP Tool ApiOperation resources.
+func BootstrapApihubApiOperationMcpApi(t *testing.T) string {
+	t.Helper()
+	return bootstrapApihubApi(t, bootstrapApihubApiOpMcpApiID, true)
+}
+
+// BootstrapApihubApiOperationMcpVersion returns a persistent spec-free Version
+// ID under the bootstrapped MCP API for testing MCP Tool ApiOperation resources.
+func BootstrapApihubApiOperationMcpVersion(t *testing.T) string {
+	t.Helper()
+	return bootstrapApihubVersion(t, bootstrapApihubApiOpMcpApiID, bootstrapApihubApiOpMcpVersionID, true)
 }
 
 // BootstrapApihubApiOperationDeployment returns the full resource name of a
@@ -88,7 +104,7 @@ func BootstrapApihubApiOperationDeployment(t *testing.T, index int) string {
 	return fullName
 }
 
-func bootstrapApihubApi(t *testing.T, apiID string) string {
+func bootstrapApihubApi(t *testing.T, apiID string, isMCP bool) string {
 	t.Helper()
 
 	if os.Getenv("VCR_MODE") == "REPLAYING" {
@@ -120,6 +136,15 @@ func bootstrapApihubApi(t *testing.T, apiID string) string {
 		body := map[string]interface{}{
 			"displayName": fmt.Sprintf("Terraform Bootstrap API %s", apiID),
 		}
+		if isMCP {
+			body["apiStyle"] = map[string]interface{}{
+				"enumValues": map[string]interface{}{
+					"values": []map[string]interface{}{
+						{"id": "mcp-api"},
+					},
+				},
+			}
+		}
 		log.Printf("[DEBUG] Creating bootstrapped API Hub API %s in %s", apiID, project)
 		_, err = apihubBootstrapRequest(config, project, "POST", createURL, body)
 		if err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 409) {
@@ -131,7 +156,7 @@ func bootstrapApihubApi(t *testing.T, apiID string) string {
 	return apiID
 }
 
-func bootstrapApihubVersion(t *testing.T, apiID, versionID string) string {
+func bootstrapApihubVersion(t *testing.T, apiID, versionID string, isMCP bool) string {
 	t.Helper()
 
 	if os.Getenv("VCR_MODE") == "REPLAYING" {
@@ -139,7 +164,7 @@ func bootstrapApihubVersion(t *testing.T, apiID, versionID string) string {
 	}
 
 	project := BootstrapApihubInstanceProject(t)
-	bootstrapApihubApi(t, apiID)
+	bootstrapApihubApi(t, apiID, isMCP)
 	config := transport_tpg.BootstrapConfig(t)
 	if config == nil {
 		return ""
