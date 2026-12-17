@@ -1169,7 +1169,10 @@ func TestAccDataplexEntry_entryGroupType(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckDataplexEntryDestroyProducer(t),
+		ExternalProviders: map[string]resource.ExternalProvider{
+			"time": {},
+		},
+		CheckDestroy: testAccCheckDataplexEntryDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDataplexEntry_entryGroupType(context),
@@ -1196,6 +1199,11 @@ resource "google_dataplex_entry_group" "entry-group-context-set" {
   type           = "context-set"
 }
 
+resource "time_sleep" "wait_120_seconds" {
+  depends_on      = [google_dataplex_entry_group.entry-group-context-set]
+  create_duration = "120s"
+}
+
 resource "google_dataplex_entry_type" "entry-type-context-set" {
   entry_type_id = "tf-test-et-cs%{random_suffix}"
   project       = "%{project_number}"
@@ -1208,6 +1216,8 @@ resource "google_dataplex_entry" "test_entry_context_set" {
   location       = "us-central1"
   entry_id       = "tf-test-entry-cs%{random_suffix}"
   entry_type     = google_dataplex_entry_type.entry-type-context-set.name
+
+  depends_on = [time_sleep.wait_120_seconds]
 }
 `, context)
 }
