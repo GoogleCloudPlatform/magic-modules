@@ -205,7 +205,7 @@ func execTestEAPVCR(changeNumber, genPath, kokoroArtifactsDir string, rnr ExecRu
 		return fmt.Errorf("error adding comment: %w", err)
 	}
 	if len(replayingResult.FailedTests) > 0 {
-		recordingResult, recordingErr := vt.RunParallel(vcr.RunOptions{
+		recordingResult, recordingErr := vt.Run(vcr.RunOptions{
 			Mode:     vcr.Recording,
 			Version:  provider.Private,
 			TestDirs: testDirs,
@@ -221,10 +221,10 @@ func execTestEAPVCR(changeNumber, genPath, kokoroArtifactsDir string, rnr ExecRu
 		}
 
 		if err := vt.UploadLogs(vcr.UploadLogsOptions{
-			Head:     head,
-			Parallel: true,
-			Mode:     vcr.Recording,
-			Version:  provider.Private,
+			Head:             head,
+			PerTestBuildLogs: true,
+			Mode:             vcr.Recording,
+			Version:          provider.Private,
 		}); err != nil {
 			return fmt.Errorf("error uploading recording logs: %w", err)
 		}
@@ -237,18 +237,18 @@ func execTestEAPVCR(changeNumber, genPath, kokoroArtifactsDir string, rnr ExecRu
 
 		replayingAfterRecordingResult := vcr.Result{}
 		if len(recordingResult.PassedTests) > 0 {
-			replayingAfterRecordingResult, _ = vt.RunParallel(vcr.RunOptions{
+			replayingAfterRecordingResult, _ = vt.Run(vcr.RunOptions{
 				Mode:     vcr.Replaying,
 				Version:  provider.Private,
 				TestDirs: testDirs,
 				Tests:    recordingResult.PassedTests,
 			})
 			if err := vt.UploadLogs(vcr.UploadLogsOptions{
-				Head:           head,
-				Parallel:       true,
-				AfterRecording: true,
-				Mode:           vcr.Replaying,
-				Version:        provider.Private,
+				Head:             head,
+				PerTestBuildLogs: true,
+				AfterRecording:   true,
+				Mode:             vcr.Replaying,
+				Version:          provider.Private,
 			}); err != nil {
 				return fmt.Errorf("error uploading replaying after recording logs: %w", err)
 			}

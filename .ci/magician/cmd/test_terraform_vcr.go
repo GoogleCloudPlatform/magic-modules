@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -339,7 +338,7 @@ func execTestTerraformVCR(prNumber, mmCommitSha, buildID, projectID, buildStep, 
 			return nil
 		}
 
-		recordingResult, recordingErr := vt.RunParallel(vcr.RunOptions{
+		recordingResult, recordingErr := vt.Run(vcr.RunOptions{
 			Mode:             vcr.Recording,
 			Version:          provider.Beta,
 			TestDirs:         testDirs,
@@ -357,11 +356,11 @@ func execTestTerraformVCR(prNumber, mmCommitSha, buildID, projectID, buildStep, 
 		}
 
 		if err := vt.UploadLogs(vcr.UploadLogsOptions{
-			Head:     newBranch,
-			BuildID:  buildID,
-			Parallel: true,
-			Mode:     vcr.Recording,
-			Version:  provider.Beta,
+			Head:             newBranch,
+			BuildID:          buildID,
+			PerTestBuildLogs: true,
+			Mode:             vcr.Recording,
+			Version:          provider.Beta,
 		}); err != nil {
 			return fmt.Errorf("error uploading recording logs: %w", err)
 		}
@@ -381,7 +380,7 @@ func execTestTerraformVCR(prNumber, mmCommitSha, buildID, projectID, buildStep, 
 		replayingAfterRecordingResult := vcr.Result{}
 		var replayingAfterRecordingErr error
 		if len(recordingResult.PassedTests) > 0 {
-			replayingAfterRecordingResult, replayingAfterRecordingErr = vt.RunParallel(vcr.RunOptions{
+			replayingAfterRecordingResult, replayingAfterRecordingErr = vt.Run(vcr.RunOptions{
 				Mode:     vcr.Replaying,
 				Version:  provider.Beta,
 				TestDirs: testDirs,
@@ -392,12 +391,12 @@ func execTestTerraformVCR(prNumber, mmCommitSha, buildID, projectID, buildStep, 
 			}
 
 			if err := vt.UploadLogs(vcr.UploadLogsOptions{
-				Head:           newBranch,
-				BuildID:        buildID,
-				AfterRecording: true,
-				Parallel:       true,
-				Mode:           vcr.Replaying,
-				Version:        provider.Beta,
+				Head:             newBranch,
+				BuildID:          buildID,
+				AfterRecording:   true,
+				PerTestBuildLogs: true,
+				Mode:             vcr.Replaying,
+				Version:          provider.Beta,
 			}); err != nil {
 				return fmt.Errorf("error uploading recording logs: %w", err)
 			}
@@ -587,20 +586,14 @@ func runReplaying(runFullVCR bool, version provider.Version, services map[string
 			servicePath := "./" + filepath.Join(version.ProviderName(), "services", service)
 			testDirs = append(testDirs, servicePath)
 		}
+		sort.Strings(testDirs)
 
 		fmt.Printf("run VCR tests in %v\n", testDirs)
-		serviceResult, serviceReplayingErr := vt.Run(vcr.RunOptions{
+		result, replayingErr = vt.Run(vcr.RunOptions{
 			Mode:     vcr.Replaying,
 			Version:  version,
 			TestDirs: testDirs,
 		})
-
-		replayingErr = errors.Join(replayingErr, serviceReplayingErr)
-		result.PassedTests = append(result.PassedTests, serviceResult.PassedTests...)
-		result.SkippedTests = append(result.SkippedTests, serviceResult.SkippedTests...)
-		result.FailedTests = append(result.FailedTests, serviceResult.FailedTests...)
-		result.Panics = append(result.Panics, serviceResult.Panics...)
-		result.BuildFailures = append(result.BuildFailures, serviceResult.BuildFailures...)
 	} else {
 		fmt.Println("runReplaying: no impacted services")
 	}

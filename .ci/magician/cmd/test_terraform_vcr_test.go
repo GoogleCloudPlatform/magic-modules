@@ -951,7 +951,9 @@ exit 0`)
 if [ "$1" = "test" ]; then
   echo > "%s/go_test_$VCR_MODE"
   if [ "$VCR_MODE" = "REPLAYING" ]; then
-    echo "--- FAIL: TestAccComputeInstance_basic (1.00s)"
+    echo '{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute","Test":"TestAccComputeInstance_basic","Output":"--- FAIL: TestAccComputeInstance_basic (1.00s)\n"}'
+    echo '{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute","Test":"TestAccComputeInstance_basic"}'
+    echo '{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute"}'
     exit 1
   fi
 fi
@@ -1090,6 +1092,209 @@ func TestHasVCRDiffs(t *testing.T) {
 				pullRequestComments: []github.PullRequestComment{{ID: 456, Body: tc.diffCommentBody}},
 			}
 			assert.Equal(t, tc.want, hasVCRDiffs(sb.Dir, gh, sb.Runner))
+		})
+	}
+}
+
+func TestExecTestTerraformVCR_UnifiedRun(t *testing.T) {
+	const (
+		pkgRoot    = "github.com/hashicorp/terraform-provider-google-beta"
+		pkgCompute = "github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute"
+		pkgStorage = "github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage"
+		pkgVertex  = "github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai"
+	)
+
+	cases := map[string]struct {
+		diffFiles         []string
+		wantStep1Services []string
+	}{
+		"runFullVCR true runs single go test -json invocation per phase": {
+			diffFiles:         []string{"google-beta/provider/provider.go"},
+			wantStep1Services: []string{"All service packages are affected"},
+		},
+		"runFullVCR false with multiple services runs single go test -json invocation per phase and preserves subtests": {
+			diffFiles: []string{
+				"google-beta/services/compute/resource_compute_instance.go",
+				"google-beta/services/vertexai/resource_vertex_ai_endpoint.go",
+			},
+			wantStep1Services: []string{"* compute", "* vertexai"},
+		},
+	}
+
+	for tn, tc := range cases {
+		t.Run(tn, func(t *testing.T) {
+			sb := newSandbox(t)
+			sb.RequireAllowlist()
+			writeScript := func(name, script string) {
+				if err := os.WriteFile(filepath.Join(sb.Dir, name), []byte(script), 0755); err != nil {
+					t.Fatalf("Failed to write fake %s: %v", name, err)
+				}
+			}
+
+			var diffLines strings.Builder
+			for _, f := range tc.diffFiles {
+				fmt.Fprintf(&diffLines, "      echo %q\n", f)
+			}
+			writeScript("git", fmt.Sprintf(`#!/bin/bash
+case "$1" in
+  clone) mkdir -p "${@: -1}" ;;
+  diff)
+    if [[ " $* " == *" --name-only "* ]]; then
+%s    fi
+    ;;
+esac
+exit 0`, diffLines.String()))
+
+			gcloudLogFile := filepath.Join(sb.Dir, "gcloud_calls.log")
+			writeScript("gcloud", fmt.Sprintf(`#!/bin/bash
+echo "$*" >> %q
+exit 0`, gcloudLogFile))
+
+			goLogFile := filepath.Join(sb.Dir, "go_calls.log")
+			writeScript("go", fmt.Sprintf(`#!/bin/bash
+LOG_FILE=%q
+if [ "$1" = "list" ]; then
+  printf '%%s\n' %q %q %q %q
+  exit 0
+fi
+if [ "$1" = "test" ]; then
+  RUN_ARG=""
+  P_ARG=""
+  PAR_ARG=""
+  HAS_JSON="false"
+  prev=""
+  for arg in "$@"; do
+    case "$prev" in
+      -p) P_ARG="$arg" ;;
+      -parallel) PAR_ARG="$arg" ;;
+    esac
+    case "$arg" in
+      -json) HAS_JSON="true" ;;
+      -run=*) RUN_ARG="$arg" ;;
+    esac
+    prev="$arg"
+  done
+  echo "${VCR_MODE}|json=${HAS_JSON}|p=${P_ARG}|parallel=${PAR_ARG}|${RUN_ARG}" >> "$LOG_FILE"
+  if [ "$RUN_ARG" = "-run=TestAcc" ]; then
+    cat <<'JSON'
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta","Output":"?   \tgithub.com/hashicorp/terraform-provider-google-beta\t[no test files]\n"}
+{"Action":"skip","Package":"github.com/hashicorp/terraform-provider-google-beta"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage","Test":"TestAccStorageBucket_basic","Output":"=== RUN   TestAccStorageBucket_basic\n--- PASS: TestAccStorageBucket_basic (1.00s)\n"}
+{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage","Test":"TestAccStorageBucket_basic"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage","Output":"ok  \tgithub.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage\t1.01s\n"}
+{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute","Test":"TestAccComputeInstance_basic","Output":"=== RUN   TestAccComputeInstance_basic\n--- FAIL: TestAccComputeInstance_basic (1.00s)\n"}
+{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute","Test":"TestAccComputeInstance_basic"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute","Output":"FAIL\tgithub.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute\t1.02s\n"}
+{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint","Output":"=== RUN   TestAccVertexAiEndpoint\n"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint/step1","Output":"--- PASS: TestAccVertexAiEndpoint/step1 (1.00s)\n"}
+{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint/step1"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint/step2","Output":"--- FAIL: TestAccVertexAiEndpoint/step2 (1.00s)\n"}
+{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint/step2"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint","Output":"--- FAIL: TestAccVertexAiEndpoint (2.00s)\n"}
+{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Output":"FAIL\tgithub.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai\t2.03s\n"}
+{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai"}
+JSON
+    exit 1
+  fi
+  cat <<'JSON'
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta","Output":"?   \tgithub.com/hashicorp/terraform-provider-google-beta\t[no test files]\n"}
+{"Action":"skip","Package":"github.com/hashicorp/terraform-provider-google-beta"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage","Output":"ok  \tgithub.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage\t0.01s [no tests to run]\n"}
+{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute","Test":"TestAccComputeInstance_basic","Output":"=== RUN   TestAccComputeInstance_basic\n--- PASS: TestAccComputeInstance_basic (1.00s)\n"}
+{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute","Test":"TestAccComputeInstance_basic"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute","Output":"ok  \tgithub.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute\t1.01s\n"}
+{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint","Output":"=== RUN   TestAccVertexAiEndpoint\n"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint/step1","Output":"--- PASS: TestAccVertexAiEndpoint/step1 (0.50s)\n"}
+{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint/step1"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint/step2","Output":"--- PASS: TestAccVertexAiEndpoint/step2 (0.50s)\n"}
+{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint/step2"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint","Output":"--- PASS: TestAccVertexAiEndpoint (1.00s)\n"}
+{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Test":"TestAccVertexAiEndpoint"}
+{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai","Output":"ok  \tgithub.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai\t1.01s\n"}
+{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/vertexai"}
+JSON
+  exit 0
+fi
+exit 0`, goLogFile, pkgRoot, pkgCompute, pkgStorage, pkgVertex))
+
+			sb.Runner.WriteFile("diff_comment_id.txt", "456")
+			gh := &mockGithub{
+				calledMethods:       make(map[string][][]any),
+				pullRequest:         github.PullRequest{HeadSha: "mm-sha"},
+				pullRequestComments: []github.PullRequestComment{{ID: 456, Body: "Diff report"}},
+			}
+			ctlr := source.NewController(filepath.Join(sb.Dir, "gopath"), "modular-magician", "token", sb.Runner)
+			vt, err := vcr.NewTester(map[string]string{"SA_KEY": "sa_key"}, "ci-vcr-cassettes", "ci-vcr-logs", sb.Runner.(vcr.ExecRunner), false)
+			if err != nil {
+				t.Fatalf("Failed to create VCR tester: %v", err)
+			}
+
+			err = execTestTerraformVCR("123", "mm-sha", "build-1", "project-1", "22", "main", sb.Dir, gh, sb.Runner, ctlr, vt, &fakeGCS{objects: map[string][]byte{}})
+			assert.NoError(t, err)
+
+			rawGoLog, err := os.ReadFile(goLogFile)
+			if err != nil {
+				t.Fatalf("Failed to read go_calls.log: %v", err)
+			}
+			gotCalls := strings.Split(strings.TrimSpace(string(rawGoLog)), "\n")
+			assert.Equal(t, []string{
+				"REPLAYING|json=true|p=16|parallel=32|-run=TestAcc",
+				"RECORDING|json=true|p=4|parallel=16|-run=^(TestAccComputeInstance_basic|TestAccVertexAiEndpoint)$",
+				"REPLAYING|json=true|p=16|parallel=32|-run=^(TestAccComputeInstance_basic|TestAccVertexAiEndpoint)$",
+			}, gotCalls)
+
+			// Verify per-test build logs exist, are cleanly demuxed, and omit [no tests to run].
+			for _, logPath := range []string{
+				filepath.Join(sb.Dir, "testlogs", "recording_build", "TestAccComputeInstance_basic_recording_test.log"),
+				filepath.Join(sb.Dir, "testlogs", "recording_build", "TestAccVertexAiEndpoint_recording_test.log"),
+				filepath.Join(sb.Dir, "testlogs", "replaying_build", "TestAccComputeInstance_basic_replaying_test.log"),
+				filepath.Join(sb.Dir, "testlogs", "replaying_build", "TestAccVertexAiEndpoint_replaying_test.log"),
+			} {
+				content, readErr := os.ReadFile(logPath)
+				assert.NoError(t, readErr, "expected log file %s", logPath)
+				assert.NotContains(t, string(content), "[no tests to run]")
+			}
+			vertexRecLog, err := os.ReadFile(filepath.Join(sb.Dir, "testlogs", "recording_build", "TestAccVertexAiEndpoint_recording_test.log"))
+			assert.NoError(t, err)
+			assert.Contains(t, string(vertexRecLog), "TestAccVertexAiEndpoint/step1")
+			assert.Contains(t, string(vertexRecLog), "TestAccVertexAiEndpoint/step2")
+			assert.NotContains(t, string(vertexRecLog), "TestAccComputeInstance_basic")
+
+			// Verify Step 2b overwrote replaying_test.log (no Step 1 failure leaked).
+			rarLog, err := os.ReadFile(filepath.Join(sb.Dir, "testlogs", "replaying_test.log"))
+			assert.NoError(t, err)
+			assert.NotContains(t, string(rarLog), "--- FAIL: TestAccComputeInstance_basic")
+			assert.NotContains(t, string(rarLog), "[no tests to run]")
+
+			// Verify GCS upload paths for per-test build logs are preserved.
+			gcloudLog, err := os.ReadFile(gcloudLogFile)
+			assert.NoError(t, err)
+			assert.Contains(t, string(gcloudLog), "build-log/recording_build/")
+			assert.Contains(t, string(gcloudLog), "build-log/replaying_build_after_recording/")
+
+			// Verify Step 1 and Step 2 comments and final success status.
+			if assert.Len(t, gh.calledMethods["UpdateComment"], 2) {
+				step1Comment := gh.calledMethods["UpdateComment"][0][1].(string)
+				step2Comment := gh.calledMethods["UpdateComment"][1][1].(string)
+				for _, wantSvc := range tc.wantStep1Services {
+					assert.Contains(t, step1Comment, wantSvc)
+				}
+				assert.Contains(t, step1Comment, "TestAccVertexAiEndpoint__step2")
+				assert.Contains(t, step2Comment, "TestAccComputeInstance_basic")
+				assert.Contains(t, step2Comment, "TestAccVertexAiEndpoint/step1")
+				assert.Contains(t, step2Comment, "TestAccVertexAiEndpoint/step2")
+				assert.Contains(t, step2Comment, "All tests passed!")
+			}
+			var statuses []string
+			for _, call := range gh.calledMethods["PostBuildStatus"] {
+				statuses = append(statuses, call[2].(string))
+			}
+			assert.Equal(t, []string{"pending", "success"}, statuses)
 		})
 	}
 }
