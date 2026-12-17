@@ -31,7 +31,7 @@ import projects.googleCloudRootProject
 class SweeperTests {
     private fun checkSweeperStep(build: BuildType) {
         val script = build.steps.items.filterIsInstance<ScriptBuildStep>().single { it.name == build.name }.scriptContent!!
-        val process = ProcessBuilder("bash", "-c", "go() { echo \"\$@\"; }\n$script").redirectErrorStream(true)
+        val process = ProcessBuilder("bash", "-c", "go() { echo \"go \$*\"; }\n$script").redirectErrorStream(true)
         val env = process.environment()
         env.clear()
         for (param in build.params.params.filter { it.name.startsWith("env.") }) {
@@ -42,9 +42,20 @@ class SweeperTests {
         val run = process.start()
         val output = run.inputStream.bufferedReader().readText()
         assertEquals(output, 0, run.waitFor())
-        assertTrue(output, output.contains("-run=TestAcc -sweep=us-central1"))
-        env["SWEEPER_TEST_PREFIX"] = "TestAccOther"
-        assertTrue(process.start().waitFor() != 0)
+        val path = build.params.findRawParam("PACKAGE_PATH")!!.value
+        val selector = when (build.name) {
+            "Project Sweeper" -> "GoogleProject"
+            "Folder Sweeper" -> "GoogleFolder"
+            else -> ""
+        }
+        assertEquals("go test -v $path -run=TestAcc -sweep=us-central1 -sweep-allow-failures -sweep-run=$selector -timeout 30m -json", output.trim())
+        for (key in listOf("SWEEPER_TEST_PREFIX", "SWEEPER_REGIONS", "SWEEP_RUN", "SKIP_PROJECT_SWEEPER", "SKIP_FOLDER_SWEEPER")) {
+            val configured = env.put(key, "different")!!
+            val rejected = process.start()
+            val message = rejected.inputStream.bufferedReader().readText()
+            assertTrue("${build.name}: $key", rejected.waitFor() != 0 && !message.contains("go test"))
+            env[key] = configured
+        }
     }
 
     @Test
