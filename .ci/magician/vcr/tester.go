@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"io/fs"
 	"magician/provider"
+	"maps"
 	"math"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -79,8 +80,11 @@ const (
 	replayingTestParallelism    = 32
 	recordingPackageParallelism = 4
 	recordingTestParallelism    = 16
-	maxRunArgBytes              = 64 * 1024
 )
+
+// maxTestsPerRun caps the number of test names in a single `-run=^(...)$` flag
+// so the argument stays safely under Linux's 128 KiB MAX_ARG_STRLEN limit.
+var maxTestsPerRun = 500
 
 const testTimeout = "360m"
 
@@ -249,12 +253,7 @@ func (vt *Tester) Run(opt RunOptions) (Result, error) {
 	if err := vt.rnr.PushDir(repoPath); err != nil {
 		return Result{}, err
 	}
-	popped := false
-	defer func() {
-		if !popped {
-			_ = vt.rnr.PopDir()
-		}
-	}()
+	defer vt.rnr.PopDir()
 
 	if len(opt.TestDirs) == 0 {
 		var err error
@@ -329,9 +328,17 @@ func (vt *Tester) Run(opt RunOptions) (Result, error) {
 		printedEnv += fmt.Sprintf("%s=%s\n", ev, val)
 	}
 
-	collector := newJSONResultCollector(targeted)
+	runPatterns := []string{"-run=TestAcc"}
+	if targeted {
+		runPatterns = nil
+		for chunk := range slices.Chunk(opt.Tests, maxTestsPerRun) {
+			runPatterns = append(runPatterns, "-run=^("+strings.Join(chunk, "|")+")$")
+		}
+	}
+
+	var allOut strings.Builder
 	var testErr error
-	for _, runPattern := range buildRunPatterns(opt.Tests, maxRunArgBytes) {
+	for _, runPattern := range runPatterns {
 		args := []string{"test"}
 		args = append(args, opt.TestDirs...)
 		// Explicitly cap -p (package parallelism) and -parallel (in-package test parallelism)
@@ -355,98 +362,32 @@ func (vt *Tester) Run(opt RunOptions) (Result, error) {
 %s
 `, printedEnv, strings.Join(args, " "))
 		rawOut, batchErr := vt.rnr.Run("go", args, env)
-		sawJSON := collector.consume(rawOut)
 		if batchErr != nil {
 			testErr = errors.Join(testErr, batchErr)
-			if !sawJSON {
-				collector.appendRawError(fmt.Sprintf("Error %s tests:\n%v\n", opt.Mode.Lower(), batchErr))
-			} else if stderr := extractStderr(rawOut, batchErr); stderr != "" {
-				collector.appendRawError("stderr:\n" + stderr)
+			if strings.TrimSpace(rawOut) == "" {
+				rawOut = fmt.Sprintf("Error %s tests:\n%v\n", opt.Mode.Lower(), batchErr)
 			}
+		}
+		if rawOut != "" {
+			if allOut.Len() > 0 && !strings.HasSuffix(allOut.String(), "\n") {
+				allOut.WriteByte('\n')
+			}
+			allOut.WriteString(rawOut)
 		}
 	}
 
-	// Leave repo directory.
-	popped = true
-	if err := vt.rnr.PopDir(); err != nil {
-		return Result{}, err
-	}
-
+	result, buildLog, perTestLogs := parseTestJSON(allOut.String(), targeted)
 	logFileName := filepath.Join(vt.baseDir, "testlogs", fmt.Sprintf("%s_test.log", opt.Mode.Lower()))
-	buildLog := collector.buildLog.String()
 	if err := vt.rnr.WriteFile(logFileName, buildLog); err != nil {
 		return Result{}, fmt.Errorf("error writing log: %v, test output: %v", err, buildLog)
 	}
-	if targeted {
-		testNames := make([]string, 0, len(collector.testLogs))
-		for testName := range collector.testLogs {
-			testNames = append(testNames, testName)
-		}
-		sort.Strings(testNames)
-		for _, testName := range testNames {
-			perTestLog := filepath.Join(perTestBuildLogDir, fmt.Sprintf("%s_%s_test.log", testName, opt.Mode.Lower()))
-			content := collector.testLogs[testName].String()
-			if err := vt.rnr.WriteFile(perTestLog, content); err != nil {
-				return Result{}, fmt.Errorf("error writing log for %s: %v", testName, err)
-			}
+	for _, testName := range slices.Sorted(maps.Keys(perTestLogs)) {
+		perTestLog := filepath.Join(perTestBuildLogDir, fmt.Sprintf("%s_%s_test.log", testName, opt.Mode.Lower()))
+		if err := vt.rnr.WriteFile(perTestLog, perTestLogs[testName]); err != nil {
+			return Result{}, fmt.Errorf("error writing log for %s: %v", testName, err)
 		}
 	}
-	return collector.result(), testErr
-}
-
-// buildRunPatterns formats `-run=...` flags for `go test`, chunking explicit
-// test lists so each argument stays within maxBytes (well below Linux's
-// 128 KiB MAX_ARG_STRLEN limit).
-func buildRunPatterns(tests []string, maxBytes int) []string {
-	if len(tests) == 0 {
-		return []string{"-run=TestAcc"}
-	}
-	const prefix = "-run=^("
-	const suffix = ")$"
-	const overhead = len(prefix) + len(suffix)
-
-	var patterns []string
-	var batch []string
-	batchBytes := overhead
-
-	flush := func() {
-		if len(batch) == 0 {
-			return
-		}
-		patterns = append(patterns, prefix+strings.Join(batch, "|")+suffix)
-		batch = nil
-		batchBytes = overhead
-	}
-
-	for _, t := range tests {
-		quoted := regexp.QuoteMeta(t)
-		added := len(quoted)
-		if len(batch) > 0 {
-			added++ // "|" separator
-		}
-		if len(batch) > 0 && batchBytes+added > maxBytes {
-			flush()
-			added = len(quoted)
-		}
-		batch = append(batch, quoted)
-		batchBytes += added
-	}
-	flush()
-	return patterns
-}
-
-// extractStderr pulls any non-empty stderr section out of an exec.Runner exit error
-// without duplicating raw JSON stdout into the reconstructed human-readable log.
-func extractStderr(rawOut string, err error) string {
-	if err == nil {
-		return ""
-	}
-	marker := "stdout:\n" + rawOut + "stderr:\n"
-	_, stderr, ok := strings.Cut(err.Error(), marker)
-	if !ok || strings.TrimSpace(stderr) == "" {
-		return ""
-	}
-	return stderr
+	return result, testErr
 }
 
 func (vt *Tester) makeLogPath(mode Mode, version provider.Version) (string, error) {
@@ -464,12 +405,12 @@ func (vt *Tester) makeLogPath(mode Mode, version provider.Version) (string, erro
 }
 
 type UploadLogsOptions struct {
-	Head             string
-	BuildID          string
-	PerTestBuildLogs bool
-	AfterRecording   bool
-	Mode             Mode
-	Version          provider.Version
+	Head           string
+	BuildID        string
+	Parallel       bool // upload per-test build logs from <mode>_build/
+	AfterRecording bool
+	Mode           Mode
+	Version        provider.Version
 }
 
 func (vt *Tester) UploadLogs(opts UploadLogsOptions) error {
@@ -503,7 +444,7 @@ func (vt *Tester) UploadLogs(opts UploadLogsOptions) error {
 	} else {
 		fmt.Println("gcloud output: ", out)
 	}
-	if opts.PerTestBuildLogs {
+	if opts.Parallel {
 		args := []string{
 			"storage",
 			"cp",
@@ -644,16 +585,12 @@ func (vt *Tester) Cleanup() error {
 // Returns a list of all directories to run tests in.
 // Must be called after changing into the provider dir.
 func (vt *Tester) googleTestDirectory() ([]string, error) {
-	var testDirs []string
 	allPackages, err := vt.rnr.Run("go", []string{"list", "./..."}, nil)
 	if err != nil {
 		return nil, err
 	}
-	for dir := range strings.SplitSeq(allPackages, "\n") {
-		dir = strings.TrimSpace(dir)
-		if dir == "" {
-			continue
-		}
+	var testDirs []string
+	for _, dir := range strings.Fields(allPackages) {
 		if !strings.Contains(dir, "github.com/hashicorp/terraform-provider-google-beta/scripts") {
 			testDirs = append(testDirs, dir)
 		}
@@ -686,60 +623,26 @@ func (vt *Tester) printLogs(logPath string) {
 type testEvent struct {
 	Action      string `json:"Action"`
 	Package     string `json:"Package"`
-	ImportPath  string `json:"ImportPath"`
 	Test        string `json:"Test"`
 	Output      string `json:"Output"`
 	FailedBuild string `json:"FailedBuild"`
 }
 
-type jsonResultCollector struct {
-	targeted bool
+// parseTestJSON parses a `go test -json` stdout stream, returning structured
+// test outcomes, an un-interleaved human-readable build log, and (when targeted)
+// per-test build logs keyed by top-level test name.
+func parseTestJSON(output string, targeted bool) (Result, string, map[string]string) {
+	tests := map[string]map[string]struct{}{"pass": {}, "fail": {}, "skip": {}}
+	subtests := map[string]map[string]struct{}{"pass": {}, "fail": {}, "skip": {}}
+	buildFailures := make(map[string]struct{})
+	var panics []string
 
-	passedTests     map[string]struct{}
-	skippedTests    map[string]struct{}
-	failedTests     map[string]struct{}
-	passedSubtests  map[string]struct{}
-	skippedSubtests map[string]struct{}
-	failedSubtests  map[string]struct{}
-	panics          []string
-	buildFailures   map[string]struct{}
-
-	buildLog strings.Builder
-	testLogs map[string]*strings.Builder
-}
-
-func newJSONResultCollector(targeted bool) *jsonResultCollector {
-	return &jsonResultCollector{
-		targeted:        targeted,
-		passedTests:     make(map[string]struct{}),
-		skippedTests:    make(map[string]struct{}),
-		failedTests:     make(map[string]struct{}),
-		passedSubtests:  make(map[string]struct{}),
-		skippedSubtests: make(map[string]struct{}),
-		failedSubtests:  make(map[string]struct{}),
-		buildFailures:   make(map[string]struct{}),
-		testLogs:        make(map[string]*strings.Builder),
-	}
-}
-
-func (c *jsonResultCollector) appendRawError(msg string) {
-	if c.buildLog.Len() > 0 && !strings.HasSuffix(c.buildLog.String(), "\n") {
-		c.buildLog.WriteByte('\n')
-	}
-	c.buildLog.WriteString(msg)
-}
-
-// consume parses one `go test -json` stdout stream, updating test outcomes,
-// reconstructing an un-interleaved human-readable build log, and (when targeted)
-// demuxing per-test output keyed by the top-level test name. It returns whether
-// any JSON test events were observed.
-func (c *jsonResultCollector) consume(output string) bool {
+	var buildLog strings.Builder
 	pkgBuf := make(map[string]*strings.Builder)
 	pkgHadTests := make(map[string]bool)
-	buildBuf := make(map[string]*strings.Builder)
-	sawJSON := false
+	testLogs := make(map[string]*strings.Builder)
 
-	appendMapBuf := func(m map[string]*strings.Builder, key, s string) {
+	appendBuf := func(m map[string]*strings.Builder, key, s string) {
 		b, ok := m[key]
 		if !ok {
 			b = &strings.Builder{}
@@ -755,47 +658,36 @@ func (c *jsonResultCollector) consume(output string) bool {
 		}
 		var ev testEvent
 		if err := json.Unmarshal([]byte(line), &ev); err != nil || ev.Action == "" {
-			c.buildLog.WriteString(line)
-			c.buildLog.WriteByte('\n')
+			buildLog.WriteString(line)
+			buildLog.WriteByte('\n')
 			if strings.HasPrefix(line, "panic: ") {
-				c.panics = append(c.panics, line)
+				panics = append(panics, line)
 			}
 			continue
 		}
-		sawJSON = true
 
 		switch ev.Action {
 		case "build-output":
-			appendMapBuf(buildBuf, ev.ImportPath, ev.Output)
-		case "build-fail":
-			if b, ok := buildBuf[ev.ImportPath]; ok {
-				c.buildLog.WriteString(b.String())
-				delete(buildBuf, ev.ImportPath)
-			}
+			buildLog.WriteString(ev.Output)
 		case "output":
 			for outLine := range strings.SplitSeq(ev.Output, "\n") {
-				outLine = strings.TrimRight(outLine, "\r")
-				if strings.HasPrefix(outLine, "panic: ") {
-					c.panics = append(c.panics, outLine)
+				if outLine = strings.TrimRight(outLine, "\r"); strings.HasPrefix(outLine, "panic: ") {
+					panics = append(panics, outLine)
 				}
 			}
 			if ev.Package != "" {
-				appendMapBuf(pkgBuf, ev.Package, ev.Output)
+				appendBuf(pkgBuf, ev.Package, ev.Output)
 			} else {
-				c.buildLog.WriteString(ev.Output)
+				buildLog.WriteString(ev.Output)
 			}
 			if ev.Test != "" {
 				if ev.Package != "" {
 					pkgHadTests[ev.Package] = true
 				}
-				if c.targeted {
+				if targeted {
 					rootTest, _, _ := strings.Cut(ev.Test, "/")
-					appendMapBuf(c.testLogs, rootTest, ev.Output)
+					appendBuf(testLogs, rootTest, ev.Output)
 				}
-			}
-		case "run", "cont", "pause":
-			if ev.Test != "" && ev.Package != "" {
-				pkgHadTests[ev.Package] = true
 			}
 		case "pass", "fail", "skip":
 			if ev.Test != "" {
@@ -807,35 +699,20 @@ func (c *jsonResultCollector) consume(output string) bool {
 					continue
 				}
 				if !hasSub {
-					switch ev.Action {
-					case "pass":
-						c.passedTests[parent] = struct{}{}
-					case "fail":
-						c.failedTests[parent] = struct{}{}
-					case "skip":
-						c.skippedTests[parent] = struct{}{}
-					}
+					tests[ev.Action][parent] = struct{}{}
 				} else if !strings.Contains(sub, "/") {
-					subtestName := fmt.Sprintf("%s__%s", parent, sub)
-					switch ev.Action {
-					case "pass":
-						c.passedSubtests[subtestName] = struct{}{}
-					case "fail":
-						c.failedSubtests[subtestName] = struct{}{}
-					case "skip":
-						c.skippedSubtests[subtestName] = struct{}{}
-					}
+					subtests[ev.Action][parent+"__"+sub] = struct{}{}
 				}
 				continue
 			}
 
 			// Package-level completion event (ev.Test == "").
 			if ev.Action == "fail" && ev.FailedBuild != "" && ev.Package != "" {
-				c.buildFailures[filepath.Base(ev.Package)] = struct{}{}
+				buildFailures[filepath.Base(ev.Package)] = struct{}{}
 			}
 			if b, ok := pkgBuf[ev.Package]; ok {
-				if !c.targeted || pkgHadTests[ev.Package] || ev.Action == "fail" || ev.FailedBuild != "" {
-					c.buildLog.WriteString(b.String())
+				if !targeted || pkgHadTests[ev.Package] || ev.Action == "fail" {
+					buildLog.WriteString(b.String())
 				}
 				delete(pkgBuf, ev.Package)
 			}
@@ -843,63 +720,26 @@ func (c *jsonResultCollector) consume(output string) bool {
 		}
 	}
 
-	// Flush any remaining buffers (e.g., if a process exited before emitting a final event).
-	if len(buildBuf) > 0 {
-		keys := make([]string, 0, len(buildBuf))
-		for k := range buildBuf {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			c.buildLog.WriteString(buildBuf[k].String())
-		}
+	for _, pkg := range slices.Sorted(maps.Keys(pkgBuf)) {
+		buildLog.WriteString(pkgBuf[pkg].String())
 	}
-	if len(pkgBuf) > 0 {
-		keys := make([]string, 0, len(pkgBuf))
-		for k := range pkgBuf {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			c.buildLog.WriteString(pkgBuf[k].String())
-		}
-	}
+	slices.Sort(panics)
 
-	return sawJSON
-}
-
-func sortedKeys(m map[string]struct{}) []string {
-	if len(m) == 0 {
-		return nil
-	}
-	res := make([]string, 0, len(m))
-	for k := range m {
-		res = append(res, k)
-	}
-	sort.Strings(res)
-	return res
-}
-
-func (c *jsonResultCollector) result() Result {
-	var panics []string
-	if len(c.panics) > 0 {
-		panics = append([]string(nil), c.panics...)
-		sort.Strings(panics)
+	var perTestLogs map[string]string
+	if len(testLogs) > 0 {
+		perTestLogs = make(map[string]string, len(testLogs))
+		for k, b := range testLogs {
+			perTestLogs[k] = b.String()
+		}
 	}
 	return Result{
-		PassedTests:     sortedKeys(c.passedTests),
-		SkippedTests:    sortedKeys(c.skippedTests),
-		FailedTests:     sortedKeys(c.failedTests),
-		PassedSubtests:  sortedKeys(c.passedSubtests),
-		SkippedSubtests: sortedKeys(c.skippedSubtests),
-		FailedSubtests:  sortedKeys(c.failedSubtests),
+		PassedTests:     slices.Sorted(maps.Keys(tests["pass"])),
+		SkippedTests:    slices.Sorted(maps.Keys(tests["skip"])),
+		FailedTests:     slices.Sorted(maps.Keys(tests["fail"])),
+		PassedSubtests:  slices.Sorted(maps.Keys(subtests["pass"])),
+		SkippedSubtests: slices.Sorted(maps.Keys(subtests["skip"])),
+		FailedSubtests:  slices.Sorted(maps.Keys(subtests["fail"])),
 		Panics:          panics,
-		BuildFailures:   sortedKeys(c.buildFailures),
-	}
-}
-
-func collectResult(output string) Result {
-	c := newJSONResultCollector(false)
-	c.consume(output)
-	return c.result()
+		BuildFailures:   slices.Sorted(maps.Keys(buildFailures)),
+	}, buildLog.String(), perTestLogs
 }

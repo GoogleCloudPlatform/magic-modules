@@ -355,11 +355,13 @@ exec /usr/bin/git "$@"`
 			sb.Runner.MustRun("chmod", []string{"+x", "git"}, nil)
 
 			// Simulates go list and integration tests natively via environment variables.
-			fakeGo := `#!/bin/bash
+			goLog := sb.Dir + "/go.log"
+			fakeGo := fmt.Sprintf(`#!/bin/bash
 				if [ "$1" = "list" ]; then
-					echo "github.com/hashicorp/terraform-provider-google-beta/google-beta"
+					printf '%%s\n' "github.com/hashicorp/terraform-provider-google-beta/google-beta" "github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage"
 					exit 0
 				elif [ "$1" = "test" ]; then
+					echo "${VCR_MODE}|$*" >> %q
 					if [ "$VCR_MODE" = "REPLAYING" ] && [ "$SIMULATE_REPLAY_FAILURE" = "true" ]; then
 						echo '{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta","Test":"TestAccContainerNodePool_defaultDriverInstallation","Output":"--- FAIL: TestAccContainerNodePool_defaultDriverInstallation (590.29s)\n"}'
 						echo '{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta","Test":"TestAccContainerNodePool_defaultDriverInstallation"}'
@@ -374,7 +376,7 @@ exec /usr/bin/git "$@"`
 						exit 0
 					fi
 					exit 0
-				fi`
+				fi`, goLog)
 			sb.Runner.WriteFile("go", fakeGo)
 			sb.Runner.MustRun("chmod", []string{"+x", "go"}, nil)
 
@@ -405,6 +407,14 @@ exec /usr/bin/git "$@"`
 			if tc.simulateReplayFailure {
 				if _, err := os.Stat(sb.Dir + "/gs/ci-vcr-cassettes/beta/fixtures/new-cassette.txt"); os.IsNotExist(err) {
 					t.Fatalf("Expected newly recorded cassettes to be copied back to gs/ci-vcr-cassettes/beta/fixtures/")
+				}
+				rawGo, err := os.ReadFile(goLog)
+				if err != nil {
+					t.Fatalf("Failed to read go.log: %v", err)
+				}
+				calls := strings.Split(strings.TrimSpace(string(rawGo)), "\n")
+				if len(calls) != 2 || !strings.Contains(calls[1], "RECORDING|") || !strings.Contains(calls[1], "-p 4 -parallel 16 -run=^(TestAccContainerNodePool_defaultDriverInstallation)$") {
+					t.Errorf("Expected 1 REPLAYING + 1 targeted RECORDING call, got: %v", calls)
 				}
 			} else {
 				if _, err := os.Stat(sb.Dir + "/gs/vcr-nightly/beta/2024-07-08/buildID/logs/replaying/replaying_test.log"); os.IsNotExist(err) {
@@ -465,88 +475,5 @@ func TestExecVCRCassetteUpdate_BuildFailure(t *testing.T) {
 
 	if !strings.Contains(err.Error(), "provider failed to build during VCR tests in REPLAYING mode") {
 		t.Errorf("Unexpected error message: %v", err)
-	}
-}
-
-func TestExecVCRCassetteUpdate_SingleRecordingInvocation(t *testing.T) {
-	sb := newSandbox(t)
-	sb.RequireAllowlist()
-
-	sb.Runner.WriteFile("gcloud", "#!/bin/bash\nexit 0\n")
-	sb.Runner.MustRun("chmod", []string{"+x", "gcloud"}, nil)
-
-	sb.Runner.WriteFile("git", `#!/bin/bash
-if [ "$1" = "clone" ]; then
-  mkdir -p "$3"
-  exit 0
-fi
-exec /usr/bin/git "$@"`)
-	sb.Runner.MustRun("chmod", []string{"+x", "git"}, nil)
-
-	goLogFile := sb.Dir + "/go_calls.log"
-	fakeGo := fmt.Sprintf(`#!/bin/bash
-LOG_FILE=%q
-if [ "$1" = "list" ]; then
-  printf '%%s\n' \
-    "github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute" \
-    "github.com/hashicorp/terraform-provider-google-beta/google-beta/services/container" \
-    "github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage"
-  exit 0
-elif [ "$1" = "test" ]; then
-  RUN_ARG=""
-  P_ARG=""
-  PAR_ARG=""
-  prev=""
-  for arg in "$@"; do
-    case "$prev" in
-      -p) P_ARG="$arg" ;;
-      -parallel) PAR_ARG="$arg" ;;
-    esac
-    case "$arg" in
-      -run=*) RUN_ARG="$arg" ;;
-    esac
-    prev="$arg"
-  done
-  echo "${VCR_MODE}|p=${P_ARG}|parallel=${PAR_ARG}|${RUN_ARG}" >> "$LOG_FILE"
-  if [ "$VCR_MODE" = "REPLAYING" ]; then
-    echo '{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute","Test":"TestAccComputeInstance_basic"}'
-    echo '{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute"}'
-    echo '{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/container","Test":"TestAccContainerNodePool_basic"}'
-    echo '{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/container"}'
-    echo '{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage","Test":"TestAccStorageBucket_basic"}'
-    echo '{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage"}'
-    exit 1
-  elif [ "$VCR_MODE" = "RECORDING" ]; then
-    echo '{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/container","Test":"TestAccContainerNodePool_basic"}'
-    echo '{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/container"}'
-    echo '{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage","Test":"TestAccStorageBucket_basic"}'
-    echo '{"Action":"pass","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/storage"}'
-    exit 0
-  fi
-fi`, goLogFile)
-	sb.Runner.WriteFile("go", fakeGo)
-	sb.Runner.MustRun("chmod", []string{"+x", "go"}, nil)
-
-	ctlr := source.NewController("gopath", "hashicorp", "token", sb.Runner)
-	vt, err := vcr.NewTester(map[string]string{"SA_KEY": "sa_key"}, "ci-vcr-cassettes", "", sb.Runner.(vcr.ExecRunner), false)
-	if err != nil {
-		t.Fatalf("Failed to create new tester: %v", err)
-	}
-
-	if err := execVCRCassetteUpdate("buildID", "2024-07-08", sb.Runner, ctlr, vt); err != nil {
-		t.Fatalf("execVCRCassetteUpdate returned error: %v", err)
-	}
-
-	rawLog, err := os.ReadFile(goLogFile)
-	if err != nil {
-		t.Fatalf("Failed to read go_calls.log: %v", err)
-	}
-	wantLines := []string{
-		"REPLAYING|p=16|parallel=32|-run=TestAcc",
-		"RECORDING|p=4|parallel=16|-run=^(TestAccContainerNodePool_basic|TestAccStorageBucket_basic)$",
-	}
-	gotLines := strings.Split(strings.TrimSpace(string(rawLog)), "\n")
-	if diff := cmp.Diff(wantLines, gotLines); diff != "" {
-		t.Errorf("go calls diff (-want +got):\n%s", diff)
 	}
 }

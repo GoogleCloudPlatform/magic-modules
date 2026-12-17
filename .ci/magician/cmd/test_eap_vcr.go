@@ -221,10 +221,10 @@ func execTestEAPVCR(changeNumber, genPath, kokoroArtifactsDir string, rnr ExecRu
 		}
 
 		if err := vt.UploadLogs(vcr.UploadLogsOptions{
-			Head:             head,
-			PerTestBuildLogs: true,
-			Mode:             vcr.Recording,
-			Version:          provider.Private,
+			Head:     head,
+			Parallel: true,
+			Mode:     vcr.Recording,
+			Version:  provider.Private,
 		}); err != nil {
 			return fmt.Errorf("error uploading recording logs: %w", err)
 		}
@@ -244,11 +244,11 @@ func execTestEAPVCR(changeNumber, genPath, kokoroArtifactsDir string, rnr ExecRu
 				Tests:    recordingResult.PassedTests,
 			})
 			if err := vt.UploadLogs(vcr.UploadLogsOptions{
-				Head:             head,
-				PerTestBuildLogs: true,
-				AfterRecording:   true,
-				Mode:             vcr.Replaying,
-				Version:          provider.Private,
+				Head:           head,
+				Parallel:       true,
+				AfterRecording: true,
+				Mode:           vcr.Replaying,
+				Version:        provider.Private,
 			}); err != nil {
 				return fmt.Errorf("error uploading replaying after recording logs: %w", err)
 			}

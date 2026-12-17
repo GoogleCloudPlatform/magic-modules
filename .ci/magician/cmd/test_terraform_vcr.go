@@ -356,11 +356,11 @@ func execTestTerraformVCR(prNumber, mmCommitSha, buildID, projectID, buildStep, 
 		}
 
 		if err := vt.UploadLogs(vcr.UploadLogsOptions{
-			Head:             newBranch,
-			BuildID:          buildID,
-			PerTestBuildLogs: true,
-			Mode:             vcr.Recording,
-			Version:          provider.Beta,
+			Head:     newBranch,
+			BuildID:  buildID,
+			Parallel: true,
+			Mode:     vcr.Recording,
+			Version:  provider.Beta,
 		}); err != nil {
 			return fmt.Errorf("error uploading recording logs: %w", err)
 		}
@@ -391,12 +391,12 @@ func execTestTerraformVCR(prNumber, mmCommitSha, buildID, projectID, buildStep, 
 			}
 
 			if err := vt.UploadLogs(vcr.UploadLogsOptions{
-				Head:             newBranch,
-				BuildID:          buildID,
-				AfterRecording:   true,
-				PerTestBuildLogs: true,
-				Mode:             vcr.Replaying,
-				Version:          provider.Beta,
+				Head:           newBranch,
+				BuildID:        buildID,
+				AfterRecording: true,
+				Parallel:       true,
+				Mode:           vcr.Replaying,
+				Version:        provider.Beta,
 			}); err != nil {
 				return fmt.Errorf("error uploading recording logs: %w", err)
 			}
