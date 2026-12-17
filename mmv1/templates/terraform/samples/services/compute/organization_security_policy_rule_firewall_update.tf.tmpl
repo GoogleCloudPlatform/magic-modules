@@ -1,20 +1,13 @@
-resource "google_folder" "security_policy_target" {
-  provider            = google-beta
-  display_name        = "{{index $.ResourceIdVars "folder_name"}}"
-  parent              = "organizations/{{index $.TestEnvVars "org_id"}}"
-  deletion_protection = false
-}
-
-resource "google_compute_organization_security_policy" "policy" {
+resource "google_compute_organization_security_policy" "{{$.PrimaryResourceId}}" {
   provider     = google-beta
-  display_name = "{{index $.ResourceIdVars "policy_name"}}"
-  parent       = google_folder.security_policy_target.name
+  display_name = "tf-test%{random_suffix}"
+  parent       = "organizations/{{index $.TestEnvVars "org_id"}}"
   type         = "FIREWALL"
 }
 
 resource "google_compute_organization_security_policy_rule" "{{$.PrimaryResourceId}}" {
   provider       = google-beta
-  policy_id      = google_compute_organization_security_policy.policy.id
+  policy_id      = google_compute_organization_security_policy.{{$.PrimaryResourceId}}.id
   action         = "deny"
   direction      = "INGRESS"
   enable_logging = false
