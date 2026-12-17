@@ -1993,6 +1993,8 @@ linux_node_config {
 
 * `disk_io_scheduler` - (Optional) Controls the configuration for the disk IO scheduler. Structure is [documented below](#nested_disk_io_scheduler).
 
+* `kernel_overrides` - (Optional) Defines the kernel overrides to be applied to the nodes. Structure is [documented below](#nested_kernel_overrides).
+
 * `node_vfio_config` - (Optional) Contains VFIO-related configurations for this node. Structure is [documented below](#nested_node_vfio_config).
 
 * `time_zone` - (Optional) Configures the IANA time zone of the node (for example, `UTC` or `America/New_York`). See the [NodeConfig REST reference](https://cloud.google.com/kubernetes-engine/docs/reference/rest/v1/NodeConfig) for details.
@@ -2098,6 +2100,28 @@ linux_node_config {
 * `node_system_io_scheduler` - (Optional) Configures the IO scheduler for the boot disk or ephemeral local SSD that runs node system workloads. Supported values include `mq-deadline`, `bfq`, `kyber`, and `none`. See the [NodeConfig REST reference](https://cloud.google.com/kubernetes-engine/docs/reference/rest/v1/NodeConfig) for details.
 
 * `node_attached_disk_io_scheduler` - (Optional) Configures the IO scheduler for the attached disks. Supported values include `mq-deadline`, `bfq`, `kyber`, and `none`. See the [NodeConfig REST reference](https://cloud.google.com/kubernetes-engine/docs/reference/rest/v1/NodeConfig) for details.
+
+<a name="nested_kernel_overrides"></a>The `kernel_overrides` block supports:
+
+* `kernel_commandline_overrides` - (Optional) Allows setting optional kernel command line argument overrides. Structure is [documented below](#nested_kernel_commandline_overrides).
+
+* `lru_gen` - (Optional) Multi-Gen LRU (`lrugen`) options. Structure is [documented below](#nested_lru_gen). Omitting this block or setting `enabled = false` (with `min_ttl_ms` unset or `0`) clears `lru_gen` on the node pool, because GKE rejects disabled `lru_gen` payloads. Setting `enabled = false` with a non-zero `min_ttl_ms` is rejected by GKE.
+
+<a name="nested_kernel_commandline_overrides"></a>The `kernel_commandline_overrides` block supports:
+
+* `init_on_alloc` - (Optional) Defines the change of `init_on_alloc`.
+    Accepted values are:
+    * `INIT_ON_ALLOC_OFF`: Disable `init_on_alloc`.
+
+* `spec_rstack_overflow` - (Optional) Defines the change of `spec_rstack_overflow`.
+    Accepted values are:
+    * `SPEC_RSTACK_OVERFLOW_OFF`: Disable `spec_rstack_overflow`.
+
+<a name="nested_lru_gen"></a>The `lru_gen` block supports:
+
+* `enabled` - (Optional) Enables `lrugen`.
+
+* `min_ttl_ms` - (Optional) Minimum TTL in milliseconds to prevent the working set from getting evicted.
 
 <a name="nested_node_vfio_config"></a>The `node_vfio_config` block supports:
 

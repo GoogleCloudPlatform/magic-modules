@@ -8705,6 +8705,7 @@ func TestAccContainerNodePool_withLinuxNodeConfigFields(t *testing.T) {
 	}
 
 	resourceName := "google_container_node_pool.np"
+	prefix := "node_config.0.linux_node_config.0."
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -8748,6 +8749,7 @@ func TestAccContainerNodePool_withLinuxNodeConfigFields(t *testing.T) {
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.TestCheckResourceAttr(resourceName, prefix+"kernel_overrides.0.lru_gen.#", "0"),
 			},
 			{
 				ResourceName:            resourceName,
@@ -8772,6 +8774,37 @@ func TestAccContainerNodePool_withLinuxNodeConfigFields(t *testing.T) {
 			},
 			{
 				Config: testAccContainerNodePool_withLinuxNodeConfigFieldsStep5(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr(resourceName, prefix+"kernel_overrides.#", "0"),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"initial_node_count", "cluster"},
+			},
+			{
+				Config: testAccContainerNodePool_withLinuxNodeConfigFieldsStep6(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"initial_node_count", "cluster"},
+			},
+			{
+				Config: testAccContainerNodePool_withLinuxNodeConfigFieldsStep7(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						acctest.ExpectNoDelete(),
@@ -8828,6 +8861,15 @@ resource "google_container_node_pool" "np" {
         node_system_io_scheduler        = "mq-deadline"
         node_attached_disk_io_scheduler = "bfq"
       }
+      kernel_overrides {
+        kernel_commandline_overrides {
+          init_on_alloc = "INIT_ON_ALLOC_OFF"
+        }
+        lru_gen {
+          enabled    = true
+          min_ttl_ms = 1000
+        }
+      }
       node_vfio_config {
         dma_entry_limit = 65535
       }
@@ -8877,6 +8919,16 @@ resource "google_container_node_pool" "np" {
         node_system_io_scheduler        = "kyber"
         node_attached_disk_io_scheduler = "none"
       }
+      kernel_overrides {
+        kernel_commandline_overrides {
+          init_on_alloc        = "INIT_ON_ALLOC_OFF"
+          spec_rstack_overflow = "SPEC_RSTACK_OVERFLOW_OFF"
+        }
+        lru_gen {
+          enabled    = true
+          min_ttl_ms = 2000
+        }
+      }
       node_vfio_config {
         dma_entry_limit = 131072
       }
@@ -8919,6 +8971,14 @@ resource "google_container_node_pool" "np" {
       disk_io_scheduler {
         node_attached_disk_io_scheduler = "none"
       }
+      kernel_overrides {
+        kernel_commandline_overrides {
+          spec_rstack_overflow = "SPEC_RSTACK_OVERFLOW_OFF"
+        }
+        lru_gen {
+          enabled = false
+        }
+      }
       time_zone = "America/New_York"
     }
   }
@@ -8952,6 +9012,14 @@ resource "google_container_node_pool" "np" {
       disk_io_scheduler {
         node_system_io_scheduler = "kyber"
       }
+      kernel_overrides {
+        kernel_commandline_overrides {
+          init_on_alloc = "INIT_ON_ALLOC_OFF"
+        }
+        lru_gen {
+          enabled = true
+        }
+      }
       time_zone = "America/New_York"
     }
   }
@@ -8960,6 +9028,74 @@ resource "google_container_node_pool" "np" {
 }
 
 func testAccContainerNodePool_withLinuxNodeConfigFieldsStep5(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "cluster" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+}
+
+resource "google_container_node_pool" "np" {
+  name               = "%{node_pool}"
+  location           = "us-east1-b"
+  cluster            = google_container_cluster.cluster.name
+  initial_node_count = 1
+  node_config {
+    image_type = "COS_CONTAINERD"
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform",
+    ]
+    linux_node_config {
+      kernel_overrides {
+        lru_gen {}
+      }
+      time_zone = "America/Los_Angeles"
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerNodePool_withLinuxNodeConfigFieldsStep6(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "cluster" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+}
+
+resource "google_container_node_pool" "np" {
+  name               = "%{node_pool}"
+  location           = "us-east1-b"
+  cluster            = google_container_cluster.cluster.name
+  initial_node_count = 1
+  node_config {
+    image_type = "COS_CONTAINERD"
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform",
+    ]
+    linux_node_config {
+      kernel_overrides {
+        kernel_commandline_overrides {
+          init_on_alloc = "INIT_ON_ALLOC_OFF"
+        }
+      }
+      time_zone = "America/Los_Angeles"
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerNodePool_withLinuxNodeConfigFieldsStep7(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_container_cluster" "cluster" {
   name                = "%{cluster}"
