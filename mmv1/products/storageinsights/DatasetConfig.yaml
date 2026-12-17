@@ -51,6 +51,21 @@ samples:
       - name: storage_insights_dataset_config_excludes
         resource_id_vars:
           dataset_config_id: my_config_excludes
+  - name: storage_insights_dataset_config_object_path
+    primary_resource_id: config_object_path
+    resource_id_vars:
+      dataset_config_id: my_config_object_path
+      bucket_name: my-source-projects-bucket
+    steps:
+      - name: storage_insights_dataset_config_object_path
+        # On import cloud_storage_object_path is unset, so the decoder keeps API-expanded source_projects.
+        ignore_read_extra:
+          - source_projects
+      - name: storage_insights_dataset_config_object_path_update
+        # On import cloud_storage_object_path is unset, so the decoder keeps API-expanded source_projects.
+        ignore_read_extra:
+          - source_projects
+      - name: storage_insights_dataset_config_object_path_unset
 virtual_fields:
   - name: link_dataset
     type: Boolean
