@@ -461,10 +461,10 @@ var ServicesListBeta = mapOf(
         "displayName" to "Eventarc",
         "path" to "./google-beta/services/eventarc"
     ),
-    "faultinjectiontesting" to mapOf(
-        "name" to "faultinjectiontesting",
+    "faulttesting" to mapOf(
+        "name" to "faulttesting",
         "displayName" to "Fault Injection Testing",
-        "path" to "./google-beta/services/faultinjectiontesting"
+        "path" to "./google-beta/services/faulttesting"
     ),
     "filestore" to mapOf(
         "name" to "filestore",

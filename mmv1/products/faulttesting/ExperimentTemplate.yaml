@@ -34,122 +34,122 @@ timeouts:
   update_minutes: 20
   delete_minutes: 20
 samples:
-  - name: fault_injection_testing_experiment_template_basic
+  - name: fault_testing_experiment_template_basic
     primary_resource_id: default
     steps:
-      - name: fault_injection_testing_experiment_template_basic
+      - name: fault_testing_experiment_template_basic
         resource_id_vars:
           experiment_template_id: template
-  - name: fault_injection_testing_experiment_template_full
+  - name: fault_testing_experiment_template_full
     primary_resource_id: default
     resource_id_vars:
       experiment_template_id: template
     steps:
-      - name: fault_injection_testing_experiment_template_full
+      - name: fault_testing_experiment_template_full
         vars:
           display_name: My Experiment Template
           description: Fail over the primary Cloud SQL instance
           duration: 3600s
           instance_name: my-sql-instance
-      - name: fault_injection_testing_experiment_template_full_update
-        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_full.tf.tmpl
+      - name: fault_testing_experiment_template_full_update
+        config_path: templates/terraform/samples/services/faulttesting/fault_testing_experiment_template_full.tf.tmpl
         vars:
           display_name: Updated Experiment Template
           description: Updated Cloud SQL failover description
           duration: 7200s
           instance_name: my-sql-instance-updated
-      - name: fault_injection_testing_experiment_template_full_unset
-        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_full.tf.tmpl
+      - name: fault_testing_experiment_template_full_unset
+        config_path: templates/terraform/samples/services/faulttesting/fault_testing_experiment_template_full.tf.tmpl
         vars:
           display_name: null
           description: null
           duration: 1800s
           instance_name: my-sql-instance-updated
-      - name: fault_injection_testing_experiment_template_full_unset_action
-        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_gce_location.tf.tmpl
+      - name: fault_testing_experiment_template_full_unset_action
+        config_path: templates/terraform/samples/services/faulttesting/fault_testing_experiment_template_gce_location.tf.tmpl
         vars:
           target_location: us-central1-a
-  - name: fault_injection_testing_experiment_template_l7_lb_http_fault
+  - name: fault_testing_experiment_template_l7_lb_http_fault
     primary_resource_id: default
     resource_id_vars:
       experiment_template_id: l7lb-template
     steps:
-      - name: fault_injection_testing_experiment_template_l7_lb_abort
+      - name: fault_testing_experiment_template_l7_lb_abort
         vars:
           forwarding_rule_name: my-forwarding-rule
           backend_service_name: my-backend-service
           status_code: '503'
           percentage: '50'
-      - name: fault_injection_testing_experiment_template_l7_lb_abort_update
-        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_l7_lb_abort.tf.tmpl
+      - name: fault_testing_experiment_template_l7_lb_abort_update
+        config_path: templates/terraform/samples/services/faulttesting/fault_testing_experiment_template_l7_lb_abort.tf.tmpl
         vars:
           forwarding_rule_name: my-forwarding-rule-updated
           backend_service_name: my-backend-service-updated
           status_code: '500'
           percentage: '0'
-      - name: fault_injection_testing_experiment_template_l7_lb_delay_no_backend
+      - name: fault_testing_experiment_template_l7_lb_delay_no_backend
         vars:
           forwarding_rule_name: my-forwarding-rule-updated
           percentage: '25'
           delay: 2s
-      - name: fault_injection_testing_experiment_template_l7_lb_delay
+      - name: fault_testing_experiment_template_l7_lb_delay
         vars:
           forwarding_rule_name: my-forwarding-rule-updated
           backend_service_name: my-backend-service-updated
           percentage: '75'
           delay: 5s
-      - name: fault_injection_testing_experiment_template_l7_lb_unset_delay
-        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_l7_lb_abort.tf.tmpl
+      - name: fault_testing_experiment_template_l7_lb_unset_delay
+        config_path: templates/terraform/samples/services/faulttesting/fault_testing_experiment_template_l7_lb_abort.tf.tmpl
         vars:
           forwarding_rule_name: my-forwarding-rule-updated
           backend_service_name: my-backend-service-updated
           status_code: '500'
           percentage: '0'
-      - name: fault_injection_testing_experiment_template_l7_lb_unset_action
-        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_basic.tf.tmpl
-  - name: fault_injection_testing_experiment_template_gce_fail_compute
+      - name: fault_testing_experiment_template_l7_lb_unset_action
+        config_path: templates/terraform/samples/services/faulttesting/fault_testing_experiment_template_basic.tf.tmpl
+  - name: fault_testing_experiment_template_gce_fail_compute
     primary_resource_id: default
     resource_id_vars:
       experiment_template_id: gce-template
     steps:
-      - name: fault_injection_testing_experiment_template_gce_location
+      - name: fault_testing_experiment_template_gce_location
         vars:
           target_location: us-central1-a
-      - name: fault_injection_testing_experiment_template_gce_location_update
-        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_gce_location.tf.tmpl
+      - name: fault_testing_experiment_template_gce_location_update
+        config_path: templates/terraform/samples/services/faulttesting/fault_testing_experiment_template_gce_location.tf.tmpl
         vars:
           target_location: us-central1-b
-      - name: fault_injection_testing_experiment_template_gce_mig
+      - name: fault_testing_experiment_template_gce_mig
         vars:
           mig_name: my-mig
-      - name: fault_injection_testing_experiment_template_gce_mig_update
-        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_gce_mig.tf.tmpl
+      - name: fault_testing_experiment_template_gce_mig_update
+        config_path: templates/terraform/samples/services/faulttesting/fault_testing_experiment_template_gce_mig.tf.tmpl
         vars:
           mig_name: my-mig-updated
-      - name: fault_injection_testing_experiment_template_gce_instances
+      - name: fault_testing_experiment_template_gce_instances
         vars:
           instance_name: my-instance-1
-      - name: fault_injection_testing_experiment_template_gce_instances_update
-        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_gce_instances.tf.tmpl
+      - name: fault_testing_experiment_template_gce_instances_update
+        config_path: templates/terraform/samples/services/faulttesting/fault_testing_experiment_template_gce_instances.tf.tmpl
         vars:
           instance_name: my-instance-2
-      - name: fault_injection_testing_experiment_template_gce_secure_tag
+      - name: fault_testing_experiment_template_gce_secure_tag
         vars:
           tag_value: env-staging
-      - name: fault_injection_testing_experiment_template_gce_secure_tag_update
-        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_gce_secure_tag.tf.tmpl
+      - name: fault_testing_experiment_template_gce_secure_tag_update
+        config_path: templates/terraform/samples/services/faulttesting/fault_testing_experiment_template_gce_secure_tag.tf.tmpl
         vars:
           tag_value: env-prod
-      - name: fault_injection_testing_experiment_template_gce_unset_secure_tag
-        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_gce_location.tf.tmpl
+      - name: fault_testing_experiment_template_gce_unset_secure_tag
+        config_path: templates/terraform/samples/services/faulttesting/fault_testing_experiment_template_gce_location.tf.tmpl
         vars:
           target_location: us-central1-a
-      - name: fault_injection_testing_experiment_template_gce_unset_action
-        config_path: templates/terraform/samples/services/faultinjectiontesting/fault_injection_testing_experiment_template_basic.tf.tmpl
-  - name: fault_injection_testing_experiment_template_tags
+      - name: fault_testing_experiment_template_gce_unset_action
+        config_path: templates/terraform/samples/services/faulttesting/fault_testing_experiment_template_basic.tf.tmpl
+  - name: fault_testing_experiment_template_tags
     primary_resource_id: default
     steps:
-      - name: fault_injection_testing_experiment_template_tags
+      - name: fault_testing_experiment_template_tags
         resource_id_vars:
           experiment_template_id: template-tags
           tag_key: tag_key

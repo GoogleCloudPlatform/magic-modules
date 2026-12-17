@@ -1,6 +1,6 @@
 data "google_project" "project" {}
 
-resource "google_fault_injection_testing_experiment_template" "{{$.PrimaryResourceId}}" {
+resource "google_fault_testing_experiment_template" "{{$.PrimaryResourceId}}" {
   location               = "us-central1"
   experiment_template_id = "{{index $.ResourceIdVars "experiment_template_id"}}"
   duration               = "3600s"
