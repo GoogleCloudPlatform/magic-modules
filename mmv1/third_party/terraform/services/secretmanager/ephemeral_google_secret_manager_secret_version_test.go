@@ -56,6 +56,61 @@ func TestAccEphemeralSecretManagerSecretVersion_base64(t *testing.T) {
 	})
 }
 
+func TestAccEphemeralSecretManagerSecretVersion_fetchSecretDataFalse(t *testing.T) {
+	t.Parallel()
+	// Skipped in VCR like the other tests in this file, whose replay fails even though recording passes:
+	// https://github.com/hashicorp/terraform-provider-google/issues/15427
+	acctest.SkipIfVcr(t)
+
+	secret := "tf-test-secret-" + acctest.RandString(t, 10)
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccEphemeralSecretManagerSecretVersion_fetchSecretDataFalse(secret, "secret-data"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet(acctest.EchoResourceName, "data.name"),
+					resource.TestCheckResourceAttrSet(acctest.EchoResourceName, "data.create_time"),
+					resource.TestCheckResourceAttr(acctest.EchoResourceName, "data.enabled", "true"),
+					resource.TestCheckNoResourceAttr(acctest.EchoResourceName, "data.secret_data"),
+				),
+			},
+		},
+	})
+}
+
+func testAccEphemeralSecretManagerSecretVersion_fetchSecretDataFalse(secret, secretData string) string {
+	return fmt.Sprintf(`
+resource "google_secret_manager_secret" "secret" {
+  secret_id = "%s"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "version" {
+  secret      = google_secret_manager_secret.secret.id
+  secret_data = "%s"
+}
+
+ephemeral "google_secret_manager_secret_version" "ephemeral" {
+  secret            = google_secret_manager_secret.secret.id
+  version           = google_secret_manager_secret_version.version.version
+  fetch_secret_data = false
+}
+
+provider "echo" {
+  data = ephemeral.google_secret_manager_secret_version.ephemeral
+}
+
+resource "echo" "test" {}
+`, secret, secretData)
+}
+
 func testAccEphemeralSecretManagerSecretVersion_basic(secret, secretData string) string {
 	return fmt.Sprintf(`
 resource "google_secret_manager_secret" "secret" {
