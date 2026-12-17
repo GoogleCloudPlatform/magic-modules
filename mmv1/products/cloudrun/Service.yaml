@@ -170,7 +170,6 @@ samples:
     steps:
       - name: 'cloud_run_service_sandbox'
       - name: 'cloud_run_service_sandbox_templates'
-        include_step_doc: true
         vars:
           sandbox_name: 'sandbox-1'
           sandbox_image: 'us-docker.pkg.dev/cloudrun/container/hello'
