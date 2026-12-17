@@ -851,6 +851,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Spanner",
         "path" to "./google/services/spanner"
     ),
+    "speech" to mapOf(
+        "name" to "speech",
+        "displayName" to "Cloud Speech-to-Text",
+        "path" to "./google/services/speech"
+    ),
     "sql" to mapOf(
         "name" to "sql",
         "displayName" to "Sql",
