@@ -111,10 +111,23 @@ fun BuildSteps.downloadTerraformBinary() {
         [[ "${'$'}TF_ACC_TERRAFORM_PATH" == "${'$'}PWD/tools/terraform" ]] || { echo "Unexpected Terraform path"; exit 1; }
         url="https://releases.hashicorp.com/terraform/${'$'}version"
         archive="terraform_${'$'}{version}_linux_amd64.zip"
+        [[ ! -L tools ]] || { echo "Unexpected Terraform tools directory"; exit 1; }
         mkdir -p tools
         tmp=$(mktemp -d tools/core.XXXXXXXX)
-        trap 'rm -f "${'$'}tmp/sums" "${'$'}tmp/download.zip" "${'$'}tmp/terraform"; rmdir "${'$'}tmp"' EXIT
+        trap 'rm -rf -- "${'$'}tmp"' EXIT
+        # Verify the manifest against the reviewed primary key, including releases signed by its subkeys.
+        signer=C874011F0AB405110D02105534365D9472D7468F
         wget -nv -O "${'$'}tmp/sums" "${'$'}url/terraform_${'$'}{version}_SHA256SUMS"
+        wget -nv -O "${'$'}tmp/sums.sig" "${'$'}url/terraform_${'$'}{version}_SHA256SUMS.sig"
+        wget -nv -O "${'$'}tmp/release.asc" https://www.hashicorp.com/.well-known/pgp-key.txt
+        gpg=(gpg --no-options --batch --no-autostart --homedir "${'$'}tmp" --no-auto-key-retrieve)
+        "${'$'}{gpg[@]}" --import "${'$'}tmp/release.asc"
+        "${'$'}{gpg[@]}" --status-fd=1 --verify "${'$'}tmp/sums.sig" "${'$'}tmp/sums" |
+            awk -v signer="${'$'}signer" '
+                ${'$'}2 == "GOODSIG" { good++ }
+                ${'$'}2 == "VALIDSIG" && ${'$'}NF == signer { valid++ }
+                END { exit !(good == 1 && valid == 1) }
+            ' || { echo "Unverified Terraform release manifest" >&2; exit 1; }
         expected=$(awk -v name="${'$'}archive" '${'$'}2 == name {print ${'$'}1}' "${'$'}tmp/sums")
         [[ "${'$'}expected" =~ ^[0-9a-f]{64}$ ]] || { echo "Expected one Terraform checksum"; exit 1; }
         wget -nv -O "${'$'}tmp/download.zip" "${'$'}url/${'$'}archive"

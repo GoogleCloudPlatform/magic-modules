@@ -66,6 +66,12 @@ To view all the failed tests for a given commit:
 
 ### Ad-hoc testing of branches in the downstream repositories
 
+For custom Terraform Core versions, set `env.TERRAFORM_CORE_VERSION` to a published release or prerelease
+such as `1.14.3` or `1.12.0-beta2`. Linux agents need GnuPG to authenticate `SHA256SUMS` before checking
+the archive. For primary key rotations, confirm the new fingerprint with the release owner using
+[the vendor's guidance](https://developer.hashicorp.com/terraform/tutorials/cli/verify-archive)
+and review the pin change with release and prerelease tests.
+
 In preparation for a release you may need to run tests on a release branch present in the downstream hashicorp/terraform-provider-google(-beta) repos.
 
 To do this you should:
@@ -82,7 +88,7 @@ To do this you should:
     * Edit the value of configuration parameters or environment variables as needed.
       * `TEST_PREFIX` - change this to restrict which tests are run
       * `PARALLELISM` - controls the number of tests run in parallel. Service-package builds default to 20, with lower per-service limits defined in `components/inputs/per_service_parallelism.kt`. Set a positive integer in a Custom Build to override the default or a package limit.
-      * `env.TERRAFORM_CORE_VERSION` - enter a published release (e.g. `1.14.3` or `1.12.0-beta2`). The Linux agent verifies the archive against the release SHA256SUMS before installing Terraform.
+      * `The version of Terraform Core which should be...` - change this to a valid version number of Terraform to be downloaded and used in the build.
 * When you've finished customising your build, click "Run Build" at the bottom of the modal.
 
 
