@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/firestore"
@@ -191,6 +192,104 @@ resource "google_firestore_field" "%{resource_name}" {
 			query_scope = "COLLECTION_GROUP"
 		}
 	}
+}
+`, context)
+}
+
+func TestAccFirestoreField_indexConfigOutputs(t *testing.T) {
+	t.Parallel()
+
+	randomSuffix := acctest.RandString(t, 10)
+	fieldName := fmt.Sprintf("tf_test_%s", randomSuffix)
+	context := map[string]interface{}{
+		"project_id":    envvar.GetTestProjectFromEnv(),
+		"random_suffix": randomSuffix,
+		"field_name":    fieldName,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckFirestoreFieldDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccFirestoreField_indexConfigOutputsCreate(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_firestore_field.index_config_outputs", "index_config.0.ancestor_field"),
+					resource.TestCheckResourceAttr("google_firestore_field.index_config_outputs", "index_config.0.uses_ancestor_config", "false"),
+					resource.TestCheckResourceAttr("google_firestore_field.index_config_outputs", "index_config.0.reverting", "false"),
+					resource.TestCheckTypeSetElemNestedAttrs("google_firestore_field.index_config_outputs", "index_config.0.indexes.*", map[string]string{
+						"order":       "ASCENDING",
+						"query_scope": "COLLECTION_GROUP",
+						"field_path":  fieldName,
+						"state":       "READY",
+					}),
+					resource.TestCheckTypeSetElemNestedAttrs("google_firestore_field.index_config_outputs", "index_config.0.indexes.*", map[string]string{
+						"array_config": "CONTAINS",
+						"query_scope":  "COLLECTION",
+						"field_path":   fieldName,
+						"state":        "READY",
+					}),
+				),
+			},
+			{
+				ResourceName:      "google_firestore_field.index_config_outputs",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccFirestoreField_indexConfigOutputsEmpty(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_firestore_field.index_config_outputs", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_firestore_field.index_config_outputs", "index_config.0.ancestor_field"),
+					resource.TestCheckResourceAttr("google_firestore_field.index_config_outputs", "index_config.0.uses_ancestor_config", "false"),
+					resource.TestCheckResourceAttr("google_firestore_field.index_config_outputs", "index_config.0.reverting", "false"),
+					resource.TestCheckResourceAttr("google_firestore_field.index_config_outputs", "index_config.0.indexes.#", "0"),
+				),
+			},
+			{
+				ResourceName:      "google_firestore_field.index_config_outputs",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccFirestoreField_indexConfigOutputsCreate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_firestore_field" "index_config_outputs" {
+	project    = "%{project_id}"
+	database   = "(default)"
+	collection = "chatrooms_%{random_suffix}"
+	field      = "%{field_name}"
+
+	index_config {
+		indexes {
+			order       = "ASCENDING"
+			query_scope = "COLLECTION_GROUP"
+		}
+		indexes {
+			array_config = "CONTAINS"
+		}
+	}
+}
+`, context)
+}
+
+func testAccFirestoreField_indexConfigOutputsEmpty(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_firestore_field" "index_config_outputs" {
+	project    = "%{project_id}"
+	database   = "(default)"
+	collection = "chatrooms_%{random_suffix}"
+	field      = "%{field_name}"
+
+	index_config {}
 }
 `, context)
 }
