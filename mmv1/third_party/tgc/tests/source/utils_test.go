@@ -19,8 +19,16 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/hashicorp/terraform-provider-google-beta/google-beta/registry"
 	transport_tpg "github.com/hashicorp/terraform-provider-google-beta/google-beta/transport"
+	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest"
 )
+
+func newTestLogger(t *testing.T) *zap.Logger {
+	if testing.Verbose() {
+		return zaptest.NewLogger(t)
+	}
+	return zaptest.NewLogger(t, zaptest.Level(zap.ErrorLevel))
+}
 
 func defaultCompareConverterOutput(t *testing.T, expected []caiasset.Asset, actual []caiasset.Asset, offline bool) {
 	expectedAssets := normalizeAssets(t, expected, offline)
@@ -112,7 +120,7 @@ func tfvConvert(t *testing.T, dir, tfPlanFile string, offline bool, withProject 
 	ctx := context.Background()
 	opts := &tfplan2cai.Options{
 		ConvertUnchanged: false,
-		ErrorLogger:      zaptest.NewLogger(t),
+		ErrorLogger:      newTestLogger(t),
 		Offline:          offline,
 		DefaultRegion:    "",
 		DefaultZone:      "",
@@ -137,20 +145,25 @@ func run(t *testing.T, cmd *exec.Cmd, wantError bool) ([]byte, []byte) {
 	cmd.Stderr, cmd.Stdout = &stderr, &stdout
 	err := cmd.Run()
 	if gotError := (err != nil); gotError != wantError {
-		t.Fatalf("running %s: \nerror=%v \nstderr=%s \nstdout=%s", cmdToString(cmd), err, stderr.String(), stdout.String())
+		if stderr.Len() > 0 && !testing.Verbose() {
+			t.Fatalf("running %s:\nerror=%v\nstderr=%s", cmdToString(cmd), err, stderr.String())
+		}
+		t.Fatalf("running %s:\nerror=%v\nstderr=%s\nstdout=%s", cmdToString(cmd), err, stderr.String(), stdout.String())
 	}
 	// Print env, stdout and stderr if verbose flag is used.
-	if len(cmd.Env) != 0 {
-		t.Logf("=== Environment Variable of %s ===", cmdToString(cmd))
-		t.Log(strings.Join(cmd.Env, "\n"))
-	}
-	if stdout.String() != "" {
-		t.Logf("=== STDOUT of %s ===", cmdToString(cmd))
-		t.Log(stdout.String())
-	}
-	if stderr.String() != "" {
-		t.Logf("=== STDERR of %s ===", cmdToString(cmd))
-		t.Log(stderr.String())
+	if testing.Verbose() {
+		if len(cmd.Env) != 0 {
+			t.Logf("=== Environment Variable of %s ===", cmdToString(cmd))
+			t.Log(strings.Join(cmd.Env, "\n"))
+		}
+		if stdout.String() != "" {
+			t.Logf("=== STDOUT of %s ===", cmdToString(cmd))
+			t.Log(stdout.String())
+		}
+		if stderr.String() != "" {
+			t.Logf("=== STDERR of %s ===", cmdToString(cmd))
+			t.Log(stderr.String())
+		}
 	}
 	return stdout.Bytes(), stderr.Bytes()
 }

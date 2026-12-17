@@ -80,6 +80,27 @@ samples:
           - end_time
         resource_id_vars:
           bucket_name: transcoder-job
+  - name: transcoder_job_h265
+    primary_resource_id: default
+    steps:
+      - name: transcoder_job_h265
+        ignore_read_extra:
+          - state
+          - start_time
+          - end_time
+        resource_id_vars:
+          bucket_name: transcoder-job
+  - name: transcoder_job_h265_minimal
+    primary_resource_id: default
+    exclude_basic_doc: true
+    steps:
+      - name: transcoder_job_h265_minimal
+        ignore_read_extra:
+          - state
+          - start_time
+          - end_time
+        resource_id_vars:
+          bucket_name: transcoder-job
 parameters:
   - name: location
     type: String
@@ -263,6 +284,137 @@ properties:
                     - name: hlg
                       type: NestedObject
                       description: HLG color format setting for H264.
+                      send_empty_value: true
+                      allow_empty_object: true
+                      properties: []
+                - name: h265
+                  type: NestedObject
+                  description: |
+                    H265 codec settings.
+                  properties:
+                    - name: widthPixels
+                      type: Integer
+                      description: |
+                        The width of the video in pixels. Must be an even integer.
+                        When not specified, the width is adjusted to match the specified height and input aspect ratio.
+                        If both are omitted, the input width is used.
+                      default_from_api: true
+                    - name: heightPixels
+                      type: Integer
+                      description: |
+                        The height of the video in pixels. Must be an even integer.
+                        When not specified, the height is adjusted to match the specified width and input aspect ratio.
+                        If both are omitted, the input height is used.
+                      default_from_api: true
+                    - name: frameRate
+                      type: Double
+                      required: true
+                      description: |
+                        The target video frame rate in frames per second (FPS). Must be less than or equal to 120.
+                    - name: frameRateConversionStrategy
+                      type: Enum
+                      description: |
+                        Frame rate conversion strategy for desired frame rate. The default is `DOWNSAMPLE`.
+                      enum_values:
+                        - DOWNSAMPLE
+                        - DROP_DUPLICATE
+                      default_from_api: true
+                    - name: bitrateBps
+                      type: Integer
+                      required: true
+                      description: |
+                        The video bitrate in bits per second. The minimum value is 1,000.
+                        The maximum value is 800,000,000.
+                    - name: pixelFormat
+                      type: String
+                      description: |
+                        Pixel format to use. The default is `yuv420p`.
+                        Supported pixel formats: `yuv420p`, `yuv422p`, `yuv444p`, `yuv420p10`, `yuv422p10`, `yuv444p10`, `yuv420p12`, `yuv422p12`, `yuv444p12`.
+                      default_from_api: true
+                    - name: rateControlMode
+                      type: String
+                      description: |
+                        Specify the mode. The default is `vbr`.
+                        Supported rate control modes: `vbr` (variable bitrate), `crf` (constant rate factor).
+                      default_from_api: true
+                    - name: crfLevel
+                      type: Integer
+                      description: |
+                        Target CRF level. Must be between 10 and 36, where 10 is the highest quality and 36 is the most efficient compression. The default is 21.
+                      default_from_api: true
+                    - name: allowOpenGop
+                      type: Boolean
+                      description: |
+                        Specifies whether an open Group of Pictures (GOP) structure should be allowed or not. The default is `false`.
+                    - name: gopFrameCount
+                      type: Integer
+                      description: |
+                        Select the GOP size based on the specified frame count. Must be greater than zero.
+                        Cannot be set together with `gop_duration`.
+                    - name: gopDuration
+                      type: Time
+                      description: |
+                        Select the GOP size based on the specified duration. The default is `3s`.
+                        Cannot be set together with `gop_frame_count`.
+                      default_from_api: true
+                    - name: enableTwoPass
+                      type: Boolean
+                      description: |
+                        Use two-pass encoding strategy to achieve better video quality. `rate_control_mode` must be `vbr`. The default is `false`.
+                    - name: vbvSizeBits
+                      type: Integer
+                      description: |
+                        Size of the Video Buffering Verifier (VBV) buffer in bits. Must be greater than zero. The default is equal to `bitrate_bps`.
+                      default_from_api: true
+                    - name: vbvFullnessBits
+                      type: Integer
+                      description: |
+                        Initial fullness of the Video Buffering Verifier (VBV) buffer in bits. Must be greater than zero. The default is equal to 90% of `vbv_size_bits`.
+                      default_from_api: true
+                    - name: bPyramid
+                      type: Boolean
+                      description: |
+                        Allow B-pyramid for reference frame selection. This may not be supported on all decoders. The default is `false`.
+                    - name: bFrameCount
+                      type: Integer
+                      description: |
+                        The number of consecutive B-frames. Must be greater than or equal to zero. Must be less than `gop_frame_count` if set. The default is 0.
+                    - name: aqStrength
+                      type: Double
+                      description: |
+                        Specify the intensity of the adaptive quantizer (AQ). Must be between 0 and 1, where 0 disables the quantizer and 1 maximizes the quantizer. The default is 0.
+                    - name: profile
+                      type: String
+                      description: |
+                        Enforces the specified codec profile.
+                        Supported 8-bit profiles: `main` (default), `main-intra`, `mainstillpicture`.
+                        Supported 10-bit profiles: `main10` (default), `main10-intra`, `main422-10`, `main422-10-intra`, `main444-10`, `main444-10-intra`.
+                        Supported 12-bit profiles: `main12` (default), `main12-intra`, `main422-12`, `main422-12-intra`, `main444-12`, `main444-12-intra`.
+                      default_from_api: true
+                    - name: tune
+                      type: String
+                      description: |
+                        Enforces the specified codec tune. The available options are FFmpeg-compatible.
+                    - name: preset
+                      type: String
+                      description: |
+                        Enforces the specified codec preset. The default is `veryfast`. The available options are FFmpeg-compatible.
+                      default_from_api: true
+                    - name: sdr
+                      type: NestedObject
+                      description: SDR color format setting for H265.
+                      send_empty_value: true
+                      allow_empty_object: true
+                      properties: []
+                    - name: hlg
+                      type: NestedObject
+                      description: HLG color format setting for H265.
+                      send_empty_value: true
+                      allow_empty_object: true
+                      properties: []
+                    - name: hdr10
+                      type: NestedObject
+                      description: HDR10 color format setting for H265.
                       send_empty_value: true
                       allow_empty_object: true
                       properties: []

@@ -34,7 +34,8 @@ import (
 // after the other within a single test suite.
 func TestAccVertexAiAad(t *testing.T) {
 	testCases := map[string]func(t *testing.T){
-		"scope": testAccVertexAiAadAgentAnomalyDetectionScope_basicTest,
+		"scope":                   testAccVertexAiAadAgentAnomalyDetectionScope_basicTest,
+		"scope_auto_enroll_false": testAccVertexAiAadAgentAnomalyDetectionScope_autoEnrollFalseTest,
 {{- if ne $.TargetVersionName "ga" }}
 		"detector": testAccVertexAiAadAgentAnomalyDetectionDetector_updateTest,
 {{- end }}
@@ -201,6 +202,39 @@ func testAccVertexAiAadAgentAnomalyDetectionScope_basicTest(t *testing.T) {
 	context := map[string]interface{}{
 		"project":       testAccVertexAiAadBootstrapProject(t),
 		"kms_key_name":  kms.BootstrapKMSKeyInLocation(t, "us").CryptoKey.Name,
+		"auto_enroll":   true,
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckVertexAiAadAgentAnomalyDetectionScopeDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccVertexAiAadAgentAnomalyDetectionScope_basic(context),
+			},
+			{
+				ResourceName:            "google_vertex_ai_agent_anomaly_detection_scope.scope",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"agent_anomaly_detection_scope_id", "region"},
+			},
+			{
+				ResourceName:       "google_vertex_ai_agent_anomaly_detection_scope.scope",
+				ImportState:        true,
+				ExpectNonEmptyPlan: true,
+				ImportStateKind:    resource.ImportBlockWithResourceIdentity,
+			},
+		},
+	})
+}
+
+func testAccVertexAiAadAgentAnomalyDetectionScope_autoEnrollFalseTest(t *testing.T) {
+	context := map[string]interface{}{
+		"project":       testAccVertexAiAadBootstrapProject(t),
+		"kms_key_name":  kms.BootstrapKMSKeyInLocation(t, "us").CryptoKey.Name,
+		"auto_enroll":   false,
 		"random_suffix": acctest.RandString(t, 10),
 	}
 
@@ -243,7 +277,7 @@ resource "google_vertex_ai_agent_anomaly_detection_scope" "scope" {
   region                           = "us"
   agent_anomaly_detection_scope_id = "tf-test-agent-anomaly-detection-scope%{random_suffix}"
   display_name                     = "Basic AAD scope"
-  auto_enroll                      = true
+  auto_enroll                      = %{auto_enroll}
   log_buckets = [
     google_logging_project_bucket_config.log_bucket.id,
   ]

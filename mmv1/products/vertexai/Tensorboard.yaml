@@ -113,3 +113,12 @@ properties:
     type: KeyValueLabels
     description: |
       The labels with user-defined metadata to organize your Tensorboards.
+  - name: isDefault
+    type: Boolean
+    description: |
+      Used to indicate if the TensorBoard instance is the default one.
+      Each project & region can have at most one default TensorBoard instance.
+      Creation of a default TensorBoard instance and updating an existing
+      TensorBoard instance to be default will mark all other TensorBoard
+      instances (if any) as non default.
+    send_empty_value: true

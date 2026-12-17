@@ -1,0 +1,6 @@
+resource "google_translate_dataset" "{{$.PrimaryResourceId}}" {
+  location             = "us-central1"
+  display_name         = "{{index $.ResourceIdVars "display_name"}}"
+  source_language_code = "en"
+  target_language_code = "es"
+}

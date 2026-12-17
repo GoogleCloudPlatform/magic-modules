@@ -30,10 +30,15 @@ type Rule struct {
 var allRules = []Rule{
 	unspecifiedEnumRule,
 	unjustifiedSkipYAMLRule,
+	yamlAnchorRule,
+	redundantBehaviorPrefixRule,
 	unguardedBetaTestRule,
 	timeSleepInTestRule,
 	unjustifiedSkipGoRule,
 	defaultLoggingMutationRule,
+	testFuncNamingRule,
+	fragmentPackageDeclRule,
+	duplicateConstantFuncRule,
 }
 
 // Pathspecs returns the deduplicated git pathspecs required by all registered rules.

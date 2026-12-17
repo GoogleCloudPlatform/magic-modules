@@ -64,6 +64,26 @@ samples:
           prefix_padding_ms: '800'
           start_of_speech_sensitivity: 'START_SENSITIVITY_HIGH'
           end_of_speech_sensitivity: 'END_SENSITIVITY_HIGH'
+      - name: 'dialogflow_conversation_profile_basic'
+        resource_id_vars:
+          profile_name: 'dialogflow-profile'
+        vars:
+          profanity_filter: 'true'
+          use_gemini_asr: 'false'
+          silence_duration_ms: '2000'
+          prefix_padding_ms: '800'
+          start_of_speech_sensitivity: 'START_SENSITIVITY_HIGH'
+          end_of_speech_sensitivity: 'END_SENSITIVITY_HIGH'
+      - name: 'dialogflow_conversation_profile_basic'
+        resource_id_vars:
+          profile_name: 'dialogflow-profile'
+        vars:
+          profanity_filter: null
+          use_gemini_asr: 'false'
+          silence_duration_ms: '2000'
+          prefix_padding_ms: '800'
+          start_of_speech_sensitivity: 'START_SENSITIVITY_HIGH'
+          end_of_speech_sensitivity: 'END_SENSITIVITY_HIGH'
   - name: 'dialogflow_conversation_profile_recognition_result_notification'
     primary_resource_id: 'recognition_result_notification_profile'
     steps:

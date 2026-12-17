@@ -202,16 +202,16 @@ properties:
   - name: 'pairingKey'
     type: String
     description: |
-      [Output only for type PARTNER. Not present for DEDICATED]. The opaque
-      identifier of an PARTNER attachment used to initiate provisioning with
-      a selected partner. Of the form "XXXXX/region/domain"
+      The opaque identifier of an PARTNER attachment used to initiate
+      provisioning with a selected partner. Of the form "XXXXX/region/domain".
+      Only populated for type `PARTNER`; not present for `DEDICATED`.
     output: true
   - name: 'partnerAsn'
     type: String
     description: |
-      [Output only for type PARTNER. Not present for DEDICATED]. Optional
-      BGP ASN for the router that should be supplied by a layer 3 Partner if
-      they configured BGP on behalf of the customer.
+      Optional BGP ASN for the router that should be supplied by a layer 3
+      Partner if they configured BGP on behalf of the customer. Only populated
+      for type `PARTNER`; not present for `DEDICATED`.
     output: true
   - name: 'privateInterconnectInfo'
     type: NestedObject

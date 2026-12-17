@@ -50,8 +50,9 @@ samples:
   - name: 'vertex_ai_agent_anomaly_detection_scope_basic'
     primary_resource_id: 'scope'
     # AAD allows one scope per project and region, and the detector test also
-    # needs a scope. The scope and detector tests run one after the other in
-    # resource_vertex_ai_aad_test.go.tmpl instead of as generated tests.
+    # needs a scope. The scope (including auto_enroll = false) and detector
+    # tests run one after the other in resource_vertex_ai_aad_test.go.tmpl
+    # instead of as generated tests.
     exclude_test: true
     steps:
       - name: 'vertex_ai_agent_anomaly_detection_scope_basic'

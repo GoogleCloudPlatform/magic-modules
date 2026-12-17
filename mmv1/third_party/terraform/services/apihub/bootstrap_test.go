@@ -64,9 +64,63 @@ func BootstrapApihubInstanceProject(t *testing.T) string {
 	}
 
 	ensureApihubInstance(t, config, p.ProjectId)
+	ensureApihubSystemAttributeAllowedValues(t, config, p.ProjectId, "system-team", []map[string]interface{}{
+		{"id": "example-team", "displayName": "Example Team", "description": "Example team allowed value"},
+		{"id": "example-team-2", "displayName": "Example Team 2", "description": "Second team allowed value for Terraform tests"},
+	})
+	ensureApihubSystemAttributeAllowedValues(t, config, p.ProjectId, "system-business-unit", []map[string]interface{}{
+		{"id": "example-business-unit", "displayName": "Example Business Unit", "description": "Example business unit allowed value"},
+		{"id": "example-business-unit-2", "displayName": "Example Business Unit 2", "description": "Second business unit allowed value for Terraform tests"},
+	})
 
 	bootstrapApihubCache[bootstrapApihubProjectPrefix] = p.ProjectId
 	return p.ProjectId
+}
+
+func ensureApihubSystemAttributeAllowedValues(t *testing.T, config *transport_tpg.Config, project, attributeID string, requiredValues []map[string]interface{}) {
+	t.Helper()
+
+	baseURL := transport_tpg.BaseUrl(apihub.Product, config)
+	attrURL := fmt.Sprintf("%sprojects/%s/locations/%s/attributes/%s", baseURL, project, bootstrapApihubLocation, attributeID)
+	res, err := apihubBootstrapRequest(config, project, "GET", attrURL, nil)
+	if err != nil {
+		t.Fatalf("Bootstrapping failed. Error getting API Hub system attribute %s in %s: %s", attributeID, project, err)
+	}
+
+	existingIDs := make(map[string]bool)
+	var updatedValues []interface{}
+	if rawVals, ok := res["allowedValues"].([]interface{}); ok {
+		for _, raw := range rawVals {
+			updatedValues = append(updatedValues, raw)
+			if m, ok := raw.(map[string]interface{}); ok {
+				if id, ok := m["id"].(string); ok {
+					existingIDs[id] = true
+				}
+			}
+		}
+	}
+
+	changed := false
+	for _, reqVal := range requiredValues {
+		id := reqVal["id"].(string)
+		if !existingIDs[id] {
+			updatedValues = append(updatedValues, reqVal)
+			existingIDs[id] = true
+			changed = true
+		}
+	}
+	if !changed {
+		return
+	}
+
+	patchURL := attrURL + "?updateMask=allowedValues"
+	log.Printf("[DEBUG] Updating API Hub system attribute %s in %s to ensure test allowed values", attributeID, project)
+	_, err = apihubBootstrapRequest(config, project, "PATCH", patchURL, map[string]interface{}{
+		"allowedValues": updatedValues,
+	})
+	if err != nil {
+		t.Fatalf("Bootstrapping failed. Error updating API Hub system attribute %s in %s: %s", attributeID, project, err)
+	}
 }
 
 func ensureApihubInstance(t *testing.T, config *transport_tpg.Config, project string) {

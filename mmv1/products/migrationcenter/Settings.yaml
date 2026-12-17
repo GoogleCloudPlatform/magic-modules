@@ -37,13 +37,24 @@ custom_code:
 samples:
   - name: migration_center_settings_basic
     primary_resource_id: default
-    # Exclude basic test as this is a singleton and conflicts with the update test
-    # The update test covers this scenario
-    exclude_test: true
+    sequential_test_group: Settings
+    resource_id_vars:
+      pref_set_id: pref-set-test
     steps:
-      - name: migration_center_settings_basic
-        resource_id_vars:
-          pref_set_id: pref-set-test
+      - vars:
+          disable_cloud_logging: true
+          preference_set: google_migration_center_preference_set.default.id
+      - vars:
+          disable_cloud_logging: false
+          preference_set: google_migration_center_preference_set.default.id
+      - vars:
+          disable_cloud_logging: true
+          preference_set: google_migration_center_preference_set.default.id
+      - vars:
+          disable_cloud_logging: true
+          preference_set: null
+        # Cleanup step unsets preference_set before destroy; handwritten test omitted import here.
+        exclude_import_test: true
 parameters:
   - name: location
     type: String

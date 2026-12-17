@@ -194,6 +194,47 @@ samples:
           name: 're-traffic-cfg'
         ignore_read_extra:
           - 'deletion_policy'
+  - name: 'vertex_ai_reasoning_engine_tool_call'
+    primary_resource_id: 'reasoning_engine'
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: 're-tool-call'
+    ignore_read_extra:
+      - 'deletion_policy'
+    vars:
+      tool_call_id: 'tc-1'
+      tool_call_type: 'GOOGLE_SEARCH_WEB'
+      tool_call_args: 'jsonencode({ query = "pepperoni pizza" })'
+      tool_response_id: 'tc-1'
+      tool_response_type: 'GOOGLE_SEARCH_WEB'
+      tool_response_body: 'jsonencode({ result = "found pizza" })'
+    steps:
+      - name: 'vertex_ai_reasoning_engine_tool_call'
+      - name: 'vertex_ai_reasoning_engine_tool_call'
+        vars:
+          tool_call_id: 'tc-2'
+          tool_call_type: 'URL_CONTEXT'
+          tool_call_args: 'jsonencode({ url = "https://example.com" })'
+          tool_response_id: 'tc-2'
+          tool_response_type: 'URL_CONTEXT'
+          tool_response_body: 'jsonencode({ status = "ok" })'
+      - name: 'vertex_ai_reasoning_engine_tool_call'
+        vars:
+          tool_call_id: 'tc-2'
+          tool_call_type: null
+          tool_call_args: null
+          tool_response_id: 'tc-2'
+          tool_response_type: null
+          tool_response_body: null
+      - name: 'vertex_ai_reasoning_engine_tool_call'
+        vars:
+          tool_call_id: null
+          tool_call_type: 'URL_CONTEXT'
+          tool_call_args: 'jsonencode({ url = "https://example.com" })'
+          tool_response_id: null
+          tool_response_type: 'URL_CONTEXT'
+          tool_response_body: 'jsonencode({ status = "ok" })'
+      - name: 'vertex_ai_reasoning_engine_tool_call_unset_blocks'
 custom_code:
   constants: 'templates/terraform/constants/vertex_ai_reasoning_engine.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/reasoning_engine_deletion_policy.go.tmpl'
@@ -1340,6 +1381,40 @@ properties:
                                                 type: String
                                                 description: |-
                                                   Natural language description of the vocal style (e.g., "cheerful").
+                                          - name: 'toolCall'
+                                            type: NestedObject
+                                            description: |-
+                                              Server-side tool call. This field is populated when the model predicts a tool invocation that should be executed on the server. The client is expected to echo this message back to the API.
+                                            properties:
+                                              - name: 'id'
+                                                type: String
+                                                description: |-
+                                                  Unique identifier of the tool call. The server returns the tool response with the matching `id`.
+                                              - name: 'toolType'
+                                                type: String
+                                                description: |-
+                                                  The type of tool that was called. Possible values: ["GOOGLE_SEARCH_WEB", "GOOGLE_SEARCH_IMAGE", "URL_CONTEXT", "GOOGLE_MAPS", "MEDIA_PROCESSING"]. See the [API documentation](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest/v1/projects.locations.reasoningEngines#tooltype) for all supported values.
+                                              - name: 'args'
+                                                type: JsonValue
+                                                description: |-
+                                                  The tool call arguments in JSON object format.
+                                          - name: 'toolResponse'
+                                            type: NestedObject
+                                            description: |-
+                                              The output from a server-side `ToolCall` execution. This field is populated by the client with the results of executing the corresponding `ToolCall`.
+                                            properties:
+                                              - name: 'id'
+                                                type: String
+                                                description: |-
+                                                  The identifier of the tool call this response is for.
+                                              - name: 'toolType'
+                                                type: String
+                                                description: |-
+                                                  The type of tool that was called, matching the `tool_type` in the corresponding `ToolCall`. Possible values: ["GOOGLE_SEARCH_WEB", "GOOGLE_SEARCH_IMAGE", "URL_CONTEXT", "GOOGLE_MAPS", "MEDIA_PROCESSING"]. See the [API documentation](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest/v1/projects.locations.reasoningEngines#tooltype) for all supported values.
+                                              - name: 'response'
+                                                type: JsonValue
+                                                description: |-
+                                                  The tool response in JSON object format.
                       - name: 'generatedMemories'
                         type: Array
                         description: |-
