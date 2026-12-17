@@ -24,42 +24,25 @@ jobs:
       contents: read
       pull-requests: write
     steps:
+      - name: Checkout Repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .ci/magician
+            tools/issue-labeler
+
       - name: Set up Go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
           go-version: '1.26.10'
           cache: false
 
-      - name: Fetch magician from pinned main commit
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          MAIN_SHA="$(
-            gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" \
-              --jq 'select(type == "object" and .ref == "refs/heads/main" and .object.type == "commit") | .object.sha'
-          )"
-          if [[ ! "${MAIN_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "Invalid main commit SHA: ${MAIN_SHA}" >&2
-            exit 1
-          fi
-          SRC_DIR="${RUNNER_TEMP:?RUNNER_TEMP must be set}/magician-src"
-          rm -rf -- "${SRC_DIR}"
-          mkdir -p -- "${SRC_DIR}"
-          gh api "repos/${GITHUB_REPOSITORY}/tarball/${MAIN_SHA}" |
-            tar -xz -C "${SRC_DIR}" --strip-components=1 --wildcards --no-wildcards-match-slash \
-              '*/.ci/magician' '*/tools/issue-labeler'
-          if [[ ! -f "${SRC_DIR}/.ci/magician/go.mod" || ! -f "${SRC_DIR}/tools/issue-labeler/go.mod" ]]; then
-            echo "Expected magician source directories missing after tarball extraction" >&2
-            exit 1
-          fi
-
       - name: Build magician
         shell: bash
         run: |
           set -euo pipefail
-          cd "${RUNNER_TEMP:?RUNNER_TEMP must be set}/magician-src/.ci/magician"
+          cd .ci/magician
           GOWORK=off go build .
 
       - name: Run Magician Command Parser
@@ -77,6 +60,6 @@ jobs:
           fi
           # Execute the parse-comment subcommand
           # The comment body is passed via the COMMENT_BODY environment variable
-          "${RUNNER_TEMP:?RUNNER_TEMP must be set}/magician-src/.ci/magician/magician" parse-comment -- \
+          .ci/magician/magician parse-comment -- \
             "${ISSUE_NUMBER}" \
             "${GITHUB_EVENT_COMMENT_USER_LOGIN}"
