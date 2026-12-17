@@ -729,7 +729,21 @@ func TestAccClouddeployTarget_associatedEntities(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
 			},
 			{
-				Config: testAccClouddeployTarget_associatedEntitiesUpdate(context),
+				Config: testAccClouddeployTarget_associatedEntitiesUpdateFalse(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_target.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_target.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployTarget_associatedEntitiesUpdateTrue(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_clouddeploy_target.primary", plancheck.ResourceActionUpdate),
@@ -783,7 +797,7 @@ resource "google_clouddeploy_target" "primary" {
 
     gke_clusters {
       cluster      = "projects/%{project_name}/locations/%{region}/clusters/cluster-a"
-      dns_endpoint = false
+      dns_endpoint = true
       internal_ip  = false
       proxy_url    = "http://10.0.0.1"
     }
@@ -797,7 +811,44 @@ resource "google_clouddeploy_target" "primary" {
 `, context)
 }
 
-func testAccClouddeployTarget_associatedEntitiesUpdate(context map[string]interface{}) string {
+func testAccClouddeployTarget_associatedEntitiesUpdateFalse(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_target" "primary" {
+  location = "%{region}"
+  name     = "tf-test-target%{random_suffix}"
+
+  description = "associated entities description"
+
+  gke {
+    cluster = "projects/%{project_name}/locations/%{region}/clusters/example-cluster-name"
+  }
+
+  project          = "%{project_name}"
+  require_approval = false
+
+  associated_entities {
+    entity_id = "test-entity"
+    anthos_clusters {
+      membership = "projects/%{project_name}/locations/%{region}/memberships/membership-b"
+    }
+
+    gke_clusters {
+      cluster      = "projects/%{project_name}/locations/%{region}/clusters/cluster-a"
+      dns_endpoint = false
+      internal_ip  = false
+      proxy_url    = "http://10.0.0.2"
+    }
+
+    gke_clusters {
+      cluster     = "projects/%{project_name}/locations/%{region}/clusters/cluster-b"
+      internal_ip = false
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployTarget_associatedEntitiesUpdateTrue(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_clouddeploy_target" "primary" {
   location = "%{region}"

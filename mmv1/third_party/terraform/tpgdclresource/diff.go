@@ -467,6 +467,9 @@ func bools(d, i any) (*bool, *bool, error) {
 func boolean(d any) (*bool, error) {
 	dPtr, dOk := d.(*bool)
 	if !dOk {
+		if dBool, dOk2 := d.(bool); dOk2 {
+			return Bool(dBool), nil
+		}
 		return nil, nil
 	}
 	return dPtr, nil
