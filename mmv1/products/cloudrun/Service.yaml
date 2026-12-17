@@ -165,16 +165,12 @@ samples:
           cloud_run_service_name: 'cloudrun-srv'
   - name: 'cloud_run_service_sandbox'
     primary_resource_id: 'default'
-    steps:
-      - name: 'cloud_run_service_sandbox'
-        resource_id_vars:
-          cloud_run_service_name: 'cloudrun-srv'
-  - name: 'cloud_run_service_sandbox_templates'
-    primary_resource_id: 'default'
     resource_id_vars:
       cloud_run_service_name: 'cloudrun-srv'
     steps:
+      - name: 'cloud_run_service_sandbox'
       - name: 'cloud_run_service_sandbox_templates'
+        include_step_doc: true
         vars:
           sandbox_name: 'sandbox-1'
           sandbox_image: 'us-docker.pkg.dev/cloudrun/container/hello'
@@ -214,7 +210,7 @@ samples:
           read_only: null
           sub_path: null
       - name: 'cloud_run_service_sandbox_templates_unset_blocks'
-      - name: 'cloud_run_service_sandbox_templates_unset_sandboxes'
+      - name: 'cloud_run_service_sandbox'
 virtual_fields:
   - name: 'autogenerate_revision_name'
     description: |
