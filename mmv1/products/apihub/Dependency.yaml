@@ -1,0 +1,235 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Dependency
+description: |-
+  A dependency resource defined in the API Hub describes a dependency directed
+  from a consumer to a supplier entity. A dependency can be defined between two
+  API operations or between an API operation and an external API.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/apigee/docs/apihub/what-is-api-hub
+    Manage dependencies: https://cloud.google.com/apigee/docs/apihub/manage-dependencies
+  api: https://cloud.google.com/apigee/docs/reference/apis/apihub/rest/v1/projects.locations.dependencies
+docs:
+  note: |-
+    An API Hub instance (`google_apihub_api_hub_instance`) must already exist
+    in the project and location, and the referenced consumer and supplier
+    entities must already exist in that instance.
+base_url: projects/{{project}}/locations/{{location}}/dependencies
+self_link: projects/{{project}}/locations/{{location}}/dependencies/{{dependency_id}}
+create_url: projects/{{project}}/locations/{{location}}/dependencies?dependencyId={{dependency_id}}
+update_mask: true
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/dependencies/{{dependency_id}}
+autogen_status: RGVwZW5kZW5jeUF1dG9nZW5WMkFnZW50
+custom_code:
+  update_encoder: templates/terraform/update_encoder/apihub_dependency.go.tmpl
+parameters:
+  - name: location
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: The location of the API Hub instance, for example `us-central1`.
+  - name: dependency_id
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |-
+      The ID to use for the dependency resource, which becomes the final
+      component of the dependency's resource name. It must be unique within the
+      API Hub instance, 4-500 characters long, and can contain letters, numbers,
+      hyphens (`-`), and underscores (`_`).
+properties:
+  - name: name
+    type: String
+    output: true
+    description: |-
+      The resource name of the dependency in the API Hub, in the format
+      `projects/{project}/locations/{location}/dependencies/{dependency}`.
+  - name: consumer
+    type: NestedObject
+    required: true
+    immutable: true
+    description: The entity acting as the consumer in the dependency.
+    properties:
+      - name: operationResourceName
+        type: String
+        immutable: true
+        exactly_one_of:
+          - consumer.0.operation_resource_name
+          - consumer.0.external_api_resource_name
+        description: |-
+          The resource name of an operation in the API Hub, in the format
+          `projects/{project}/locations/{location}/apis/{api}/versions/{version}/operations/{operation}`.
+      - name: externalApiResourceName
+        type: String
+        immutable: true
+        exactly_one_of:
+          - consumer.0.operation_resource_name
+          - consumer.0.external_api_resource_name
+        description: |-
+          The resource name of an external API in the API Hub, in the format
+          `projects/{project}/locations/{location}/externalApis/{external_api}`.
+      - name: displayName
+        type: String
+        output: true
+        description: Display name of the entity.
+  - name: supplier
+    type: NestedObject
+    required: true
+    immutable: true
+    description: The entity acting as the supplier in the dependency.
+    properties:
+      - name: operationResourceName
+        type: String
+        immutable: true
+        exactly_one_of:
+          - supplier.0.operation_resource_name
+          - supplier.0.external_api_resource_name
+        description: |-
+          The resource name of an operation in the API Hub, in the format
+          `projects/{project}/locations/{location}/apis/{api}/versions/{version}/operations/{operation}`.
+      - name: externalApiResourceName
+        type: String
+        immutable: true
+        exactly_one_of:
+          - supplier.0.operation_resource_name
+          - supplier.0.external_api_resource_name
+        description: |-
+          The resource name of an external API in the API Hub, in the format
+          `projects/{project}/locations/{location}/externalApis/{external_api}`.
+      - name: displayName
+        type: String
+        output: true
+        description: Display name of the entity.
+  - name: state
+    type: String
+    output: true
+    description: |-
+      State of the dependency. Possible values are `STATE_UNSPECIFIED`,
+      `PROPOSED`, and `VALIDATED`.
+  - name: description
+    type: String
+    description: Human-readable description of the dependency.
+  - name: discoveryMode
+    type: String
+    output: true
+    description: |-
+      Discovery mode of the dependency. Possible values are
+      `DISCOVERY_MODE_UNSPECIFIED` and `MANUAL`.
+  - name: errorDetail
+    type: NestedObject
+    output: true
+    description: |-
+      Error details of a dependency if the system has detected it internally.
+    properties:
+      - name: error
+        type: String
+        output: true
+        description: |-
+          Error in the dependency. Possible values are `ERROR_UNSPECIFIED`,
+          `SUPPLIER_NOT_FOUND`, and `SUPPLIER_RECREATED`.
+      - name: errorTime
+        type: String
+        output: true
+        description: Timestamp at which the error was found.
+  - name: createTime
+    type: String
+    output: true
+    description: The time at which the dependency was created.
+  - name: updateTime
+    type: String
+    output: true
+    description: The time at which the dependency was last updated.
+  - name: attributes
+    type: Map
+    key_name: attribute
+    description: |-
+      The list of user-defined attributes associated with the dependency
+      resource. The key (`attribute`) is the attribute resource name in
+      the format `projects/{project}/locations/{location}/attributes/{attribute}`.
+    value_type:
+      type: NestedObject
+      properties:
+        - name: enumValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the dependency when the
+            attribute data type is `ENUM`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The allowed values for an `ENUM` attribute.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: id
+                    type: String
+                    required: true
+                    description: The ID of the allowed value.
+                  - name: displayName
+                    type: String
+                    output: true
+                    description: The display name of the allowed value.
+                  - name: description
+                    type: String
+                    output: true
+                    description: The detailed description of the allowed value.
+                  - name: immutable
+                    type: Boolean
+                    output: true
+                    description: |-
+                      Whether the allowed value is immutable and cannot be
+                      updated or deleted.
+        - name: stringValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the dependency when the
+            attribute data type is `STRING`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The attribute values when the data type is `STRING`.
+              item_type:
+                type: String
+        - name: jsonValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the dependency when the
+            attribute data type is `JSON`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The attribute values when the data type is `JSON`.
+              item_type:
+                type: String
+        - name: uriValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the dependency when the
+            attribute data type is `URI`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The attribute values when the data type is `URI`.
+              item_type:
+                type: String
