@@ -586,6 +586,8 @@ The optional `settings.backup_configuration` subblock supports:
 
 * `backup_tier` - (Computed) The backup tier that manages the backups for the instance.
 
+* `transactional_log_storage_state` - (Computed) The storage location of transactional logs used for point-in-time recovery (PITR) for the instance.
+
 * `start_time` - (Optional) `HH:MM` format time indicating when backup
     configuration starts.
 * `point_in_time_recovery_enabled` - (Optional) True if Point-in-time recovery is enabled. Will restart database if enabled after instance creation. Valid only for PostgreSQL and SQL Server instances. Enabled by default for PostgreSQL Enterprise Plus and SQL Server Enterprise Plus instances.
@@ -872,6 +874,8 @@ The optional `settings.connection_pool_config` subblock supports:
 
 * `connection_pooling_enabled`: (Optional) True if the manager connection pooling configuration is enabled.
 
+* `pooler_count` - (Computed) The number of running poolers per instance.
+
 The optional `settings.connection_pool_config.flags` sublist supports:
 
 * `name` - (Required) Name of the flag.
@@ -984,6 +988,10 @@ performing filtering in a Terraform config.
 
 * `settings.version` - Used to make sure changes to the `settings` block are
     atomic.
+
+* `settings.backup_configuration.transactional_log_storage_state` - (Output) The storage location of transactional logs used for point-in-time recovery (PITR) for the instance.
+
+* `settings.connection_pool_config.pooler_count` - (Output) The number of running poolers per instance.
 
 * `settings.0.effective_availability_type` - (Computed) The availability type of
   the Cloud SQL instance, high availability (REGIONAL) or single zone

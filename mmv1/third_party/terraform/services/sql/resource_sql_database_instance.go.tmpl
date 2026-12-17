@@ -545,6 +545,11 @@ API (for read pools, effective_availability_type may differ from availability_ty
 										Computed:     true,
 										Description:  `Backup tier that manages the backups for the instance.`,
 									},
+									"transactional_log_storage_state": {
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: `The storage location of transactional logs used for point-in-time recovery (PITR) for the instance.`,
+									},
 								},
 							},
 						},
@@ -636,6 +641,11 @@ API (for read pools, effective_availability_type may differ from availability_ty
 										Set:          schema.HashResource(sqlDatabaseFlagSchemaElem),
 										Elem:         sqlDatabaseFlagSchemaElem,
 										Description:  `List of connection pool configuration flags`,
+									},
+									"pooler_count": {
+										Type:        schema.TypeInt,
+										Computed:    true,
+										Description: `The number of running poolers per instance.`,
 									},
 								},
 							},
@@ -3813,8 +3823,9 @@ func flattenBackupConfiguration(backupConfiguration *sqladmin.BackupConfiguratio
 		"location":                       backupConfiguration.Location,
 		"point_in_time_recovery_enabled": backupConfiguration.PointInTimeRecoveryEnabled,
 		"backup_retention_settings":      flattenBackupRetentionSettings(backupConfiguration.BackupRetentionSettings),
-		"transaction_log_retention_days": backupConfiguration.TransactionLogRetentionDays,
-		"backup_tier":                    backupConfiguration.BackupTier,
+		"transaction_log_retention_days":  backupConfiguration.TransactionLogRetentionDays,
+		"backup_tier":                     backupConfiguration.BackupTier,
+		"transactional_log_storage_state": backupConfiguration.TransactionalLogStorageState,
 	}
 
 	return []map[string]interface{}{data}
@@ -3965,12 +3976,14 @@ func flattenConnectionPoolConfig(connectionPoolConfig *sqladmin.ConnectionPoolCo
             map[string]interface{}{
                 "connection_pooling_enabled": false,
                 "flags":                      make([]interface{}, 0), // Default to empty flags
+                "pooler_count":               0,
             },
         }
     }
     data := map[string]interface{}{
         "connection_pooling_enabled": connectionPoolConfig.ConnectionPoolingEnabled, // Corrected key
         "flags":                      flattenConnectionPoolFlags(connectionPoolConfig.Flags), // Corrected key
+        "pooler_count":               int(connectionPoolConfig.PoolerCount),
     }
     return []interface{}{data}
 }
