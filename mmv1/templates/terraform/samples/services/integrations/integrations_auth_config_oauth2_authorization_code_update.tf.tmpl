@@ -48,6 +48,18 @@ resource "google_integrations_auth_config" "{{$.PrimaryResourceId}}" {
                 entries {
                     key {
                         literal_value {
+                            boolean_value = true
+                        }
+                    }
+                    value {
+                        literal_value {
+                            boolean_value = true
+                        }
+                    }
+                }
+                entries {
+                    key {
+                        literal_value {
                             int_value = "300"
                         }
                     }
