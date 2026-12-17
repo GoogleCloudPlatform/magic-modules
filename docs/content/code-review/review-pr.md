@@ -35,7 +35,7 @@ to review by repository maintainers. For community members, this is not required
       * Computed-only (`output: true`) fields generally do not need new acceptance tests; see [write tests]({{< ref "/test/test#add-an-acceptance-test" >}}) for exceptions.
    1. all mutable fields are tested in at least one update test, and handwritten update steps include `ConfigPlanChecks` verifying `plancheck.ResourceActionUpdate` (so updates are confirmed in-place rather than silently recreating or no-oping).
    1. all resources in the acceptance tests have a `tf-test` or `tf_test` prefix in their primary id field.
-   1. all handwritten test Config steps include import steps following them
+   1. all handwritten test Config steps for importable resources include import steps following them
    1. handwritten Go tests use `acctest.Sleep` (or `acctest.SleepTestCheckFunc`) rather than `time.Sleep` so sleeps remain VCR-safe.
    1. all related tests pass in GA for features promoted from beta to GA.
       > [!NOTE]
@@ -51,7 +51,7 @@ to review by repository maintainers. For community members, this is not required
       * VCR-test
       > [!NOTE]
       > Note:
-      > Some acceptance tests may be skipped in VCR and manual testing is required.
+      > Some acceptance tests may be skipped in VCR and manual testing is required. Additionally, `tgc-test-integration` (`terraform-google-conversion-test-integration`) is configured as `allowFailure: true` in Cloud Build, so its failure is non-blocking.
    1. a significant number of preexisting tests have not been modified. Changing old tests often indicates a change is backwards incompatible.
 1. Check documentation to ensure
    1. resource-level and field-level documentation are generated correctly for MMv1-based resource
