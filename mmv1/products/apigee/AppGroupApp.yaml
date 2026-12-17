@@ -188,7 +188,7 @@ properties:
   - name: credentials
     type: Array
     description: |
-      Output only. Set of credentials for the AppGroup app consisting of
+      Set of credentials for the AppGroup app consisting of
       the consumer key/secret pairs associated with the API products.
     output: true
     item_type:
