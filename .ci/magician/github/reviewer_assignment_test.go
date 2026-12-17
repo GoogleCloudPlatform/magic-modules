@@ -136,8 +136,8 @@ func TestFormatReviewerComment(t *testing.T) {
 			if !strings.Contains(comment, fmt.Sprintf("@%s", tc.Reviewer)) {
 				t.Errorf("wanted comment to contain @%s; does not.", tc.Reviewer)
 			}
-			if !strings.Contains(comment, "go/terraform-auto-test-runs") {
-				t.Errorf("wanted comment to say go/terraform-auto-test-runs; does not")
+			if strings.Contains(comment, "go/terraform-auto-test-runs") {
+				t.Errorf("wanted comment not to say go/terraform-auto-test-runs; got %q", comment)
 			}
 		})
 
