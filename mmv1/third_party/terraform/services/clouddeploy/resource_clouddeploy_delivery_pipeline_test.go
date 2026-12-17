@@ -39,6 +39,76 @@ func TestAccClouddeployDeliveryPipeline_withAnalysis(t *testing.T) {
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
 			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_withAnalysis_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_withAnalysis_unsetOptionals(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_withAnalysis_unsetGoogleCloud(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_withAnalysis_unsetCustomChecks(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_withAnalysis_unsetAnalysis(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
 		},
 	})
 }
@@ -87,6 +157,233 @@ resource "google_clouddeploy_delivery_pipeline" "primary" {
                 }
               }
             }
+          }
+          runtime_config {
+            cloud_run {
+              automatic_traffic_control = true
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_withAnalysis_update(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location = "%{region}"
+  name     = "tf-test-pipeline%{random_suffix}"
+
+  description = "basic description"
+
+  project = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        canary {
+          canary_deployment {
+            percentages = [50]
+            verify      = true
+            analysis {
+              duration = "1800s"
+              google_cloud {
+                alert_policy_checks {
+                  id             = "alert-check-2"
+                  alert_policies = ["projects/%{project_name}/alertPolicies/my-policy-2"]
+                  labels = {
+                    env = "staging"
+                  }
+                }
+              }
+              custom_checks {
+                id        = "custom-check-2"
+                frequency = "600s"
+                task {
+                  container {
+                    image   = "my-image-v2"
+                    command = ["sh"]
+                    args    = ["-c", "echo hello-v2"]
+                    env = {
+                      KEY = "VALUE2"
+                    }
+                  }
+                }
+              }
+            }
+          }
+          runtime_config {
+            cloud_run {
+              automatic_traffic_control = true
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_withAnalysis_unsetOptionals(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location = "%{region}"
+  name     = "tf-test-pipeline%{random_suffix}"
+
+  description = "basic description"
+
+  project = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        canary {
+          canary_deployment {
+            percentages = [50]
+            verify      = true
+            analysis {
+              duration = "1800s"
+              google_cloud {
+                alert_policy_checks {
+                  id             = "alert-check-2"
+                  alert_policies = ["projects/%{project_name}/alertPolicies/my-policy-2"]
+                }
+              }
+              custom_checks {
+                id = "custom-check-2"
+                # Cloud Deploy rejects omitted frequency with "custom check frequency of 0 seconds is less than the minimum of 300 seconds".
+                frequency = "600s"
+                task {
+                  container {
+                    image = "my-image-v2"
+                  }
+                }
+              }
+            }
+          }
+          runtime_config {
+            cloud_run {
+              automatic_traffic_control = true
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_withAnalysis_unsetGoogleCloud(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location = "%{region}"
+  name     = "tf-test-pipeline%{random_suffix}"
+
+  description = "basic description"
+
+  project = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        canary {
+          canary_deployment {
+            percentages = [50]
+            verify      = true
+            analysis {
+              duration = "1800s"
+              custom_checks {
+                id = "custom-check-2"
+                # Cloud Deploy rejects omitted frequency with "custom check frequency of 0 seconds is less than the minimum of 300 seconds".
+                frequency = "600s"
+                task {
+                  container {
+                    image = "my-image-v2"
+                  }
+                }
+              }
+            }
+          }
+          runtime_config {
+            cloud_run {
+              automatic_traffic_control = true
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_withAnalysis_unsetCustomChecks(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location = "%{region}"
+  name     = "tf-test-pipeline%{random_suffix}"
+
+  description = "basic description"
+
+  project = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        canary {
+          canary_deployment {
+            percentages = [50]
+            verify      = true
+            analysis {
+              duration = "1800s"
+              google_cloud {
+                alert_policy_checks {
+                  id             = "alert-check-2"
+                  alert_policies = ["projects/%{project_name}/alertPolicies/my-policy-2"]
+                }
+              }
+            }
+          }
+          runtime_config {
+            cloud_run {
+              automatic_traffic_control = true
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_withAnalysis_unsetAnalysis(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location = "%{region}"
+  name     = "tf-test-pipeline%{random_suffix}"
+
+  description = "basic description"
+
+  project = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        canary {
+          canary_deployment {
+            percentages = [50]
+            verify      = true
           }
           runtime_config {
             cloud_run {
@@ -731,6 +1028,334 @@ resource "google_clouddeploy_delivery_pipeline" "primary" {
       strategy {
         standard {
           verify = true
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func TestAccClouddeployDeliveryPipeline_canaryDeploymentTaskHooks(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"project_name":  envvar.GetTestProjectFromEnv(),
+		"region":        envvar.GetTestRegionFromEnv(),
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckClouddeployDeliveryPipelineDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccClouddeployDeliveryPipeline_canaryDeploymentTaskHooks_full(context),
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_canaryDeploymentTaskHooks_update(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_canaryDeploymentTaskHooks_unsetOptionals(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_canaryDeploymentTaskHooks_unsetTasks(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+			{
+				Config: testAccClouddeployDeliveryPipeline_canaryDeploymentTaskHooks_unsetHooks(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_clouddeploy_delivery_pipeline.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_clouddeploy_delivery_pipeline.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels", "annotations"},
+			},
+		},
+	})
+}
+
+func testAccClouddeployDeliveryPipeline_canaryDeploymentTaskHooks_full(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-canary-tasks%{random_suffix}"
+  description = "canary deployment task hooks"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        canary {
+          canary_deployment {
+            percentages = [50]
+            predeploy {
+              tasks {
+                container {
+                  image   = "gcr.io/my-project/predeploy-v1"
+                  command = ["echo"]
+                  args    = ["predeploy-v1"]
+                  env = {
+                    STAGE = "pre"
+                  }
+                }
+              }
+            }
+            postdeploy {
+              tasks {
+                container {
+                  image   = "gcr.io/my-project/postdeploy-v1"
+                  command = ["echo"]
+                  args    = ["postdeploy-v1"]
+                  env = {
+                    STAGE = "post"
+                  }
+                }
+              }
+            }
+            verify_config {
+              tasks {
+                container {
+                  image   = "gcr.io/my-project/verify-v1"
+                  command = ["echo"]
+                  args    = ["verify-v1"]
+                  env = {
+                    STAGE = "verify"
+                  }
+                }
+              }
+            }
+          }
+          runtime_config {
+            cloud_run {
+              automatic_traffic_control = true
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_canaryDeploymentTaskHooks_update(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-canary-tasks%{random_suffix}"
+  description = "canary deployment task hooks"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        canary {
+          canary_deployment {
+            percentages = [50]
+            predeploy {
+              tasks {
+                container {
+                  image   = "gcr.io/my-project/predeploy-v2"
+                  command = ["sh"]
+                  args    = ["-c", "echo predeploy-v2"]
+                  env = {
+                    STAGE = "pre-v2"
+                  }
+                }
+              }
+            }
+            postdeploy {
+              tasks {
+                container {
+                  image   = "gcr.io/my-project/postdeploy-v2"
+                  command = ["sh"]
+                  args    = ["-c", "echo postdeploy-v2"]
+                  env = {
+                    STAGE = "post-v2"
+                  }
+                }
+              }
+            }
+            verify_config {
+              tasks {
+                container {
+                  image   = "gcr.io/my-project/verify-v2"
+                  command = ["sh"]
+                  args    = ["-c", "echo verify-v2"]
+                  env = {
+                    STAGE = "verify-v2"
+                  }
+                }
+              }
+            }
+          }
+          runtime_config {
+            cloud_run {
+              automatic_traffic_control = true
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_canaryDeploymentTaskHooks_unsetOptionals(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-canary-tasks%{random_suffix}"
+  description = "canary deployment task hooks"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        canary {
+          canary_deployment {
+            percentages = [50]
+            predeploy {
+              tasks {
+                container {
+                  image = "gcr.io/my-project/predeploy-v2"
+                }
+              }
+            }
+            postdeploy {
+              tasks {
+                container {
+                  image = "gcr.io/my-project/postdeploy-v2"
+                }
+              }
+            }
+            verify_config {
+              tasks {
+                container {
+                  image = "gcr.io/my-project/verify-v2"
+                }
+              }
+            }
+          }
+          runtime_config {
+            cloud_run {
+              automatic_traffic_control = true
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_canaryDeploymentTaskHooks_unsetTasks(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-canary-tasks%{random_suffix}"
+  description = "canary deployment task hooks"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        canary {
+          canary_deployment {
+            percentages = [50]
+            predeploy {
+              actions = ["predeploy-action"]
+            }
+            postdeploy {
+              actions = ["postdeploy-action"]
+            }
+          }
+          runtime_config {
+            cloud_run {
+              automatic_traffic_control = true
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccClouddeployDeliveryPipeline_canaryDeploymentTaskHooks_unsetHooks(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_clouddeploy_delivery_pipeline" "primary" {
+  location    = "%{region}"
+  name        = "tf-test-canary-tasks%{random_suffix}"
+  description = "canary deployment task hooks"
+  project     = "%{project_name}"
+
+  serial_pipeline {
+    stages {
+      target_id = "my-target"
+      strategy {
+        canary {
+          canary_deployment {
+            percentages = [50]
+            verify      = true
+          }
+          runtime_config {
+            cloud_run {
+              automatic_traffic_control = true
+            }
+          }
         }
       }
     }
