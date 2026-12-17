@@ -308,6 +308,20 @@ samples:
           refresh_token_raw: null
           refresh_token_raw_wo: null
           refresh_token_raw_wo_version: null
+  - name: datastream_connection_profile_oracle_asm_and_ssl
+    primary_resource_id: default
+    resource_id_vars:
+      connection_profile_id: my-profile
+    # The Datastream API does not return oracle_profile.password on read.
+    ignore_read_extra:
+      - oracle_profile.0.password
+    steps:
+      - name: datastream_connection_profile_oracle_asm_and_ssl
+      - name: datastream_connection_profile_oracle_asm_and_ssl_update
+      - name: datastream_connection_profile_oracle_asm_and_ssl_switch_secret
+      - name: datastream_connection_profile_oracle_asm_and_ssl_update_secret
+      - name: datastream_connection_profile_oracle_asm_and_ssl_unset_ssl
+      - name: datastream_connection_profile_oracle_asm_and_ssl_unset_asm
 parameters:
   - name: connectionProfileId
     type: String
