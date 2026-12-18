@@ -384,7 +384,7 @@ properties:
       - name: automatedBackupMode
         type: Enum
         description: |
-          Optional. The automated backup mode. If the mode is disabled, the other fields will be ignored.
+          The automated backup mode. If the mode is disabled, the other fields will be ignored.
         default_value: ENABLED
         enum_values:
           - DISABLED
@@ -984,7 +984,7 @@ properties:
   - name: clusterEndpoints
     type: Array
     description: |
-      Optional. A list of cluster endpoints for configuring auto-created Private Service Connect (PSC)
+      A list of cluster endpoints for configuring auto-created Private Service Connect (PSC)
       connections during cluster creation. Mutually exclusive with `psc_configs`.
       For user-registered PSC connections, use the `google_redis_cluster_user_created_connections` resource.
       This field is non-authoritative on read: only auto-created (`psc_auto_connection`) endpoints are
@@ -1002,7 +1002,7 @@ properties:
         - name: connections
           type: Array
           description: |
-            Required. A group of PSC connections. They are created in the same VPC network, one for each service attachment in the cluster.
+            A group of PSC connections. They are created in the same VPC network, one for each service attachment in the cluster.
           required: true
           immutable: true
           item_type:
@@ -1018,13 +1018,13 @@ properties:
                   - name: network
                     type: String
                     description: |
-                      Required. The consumer network where the IP address resides, in the form of
+                      The consumer network where the IP address resides, in the form of
                       projects/{project_id}/global/networks/{network_id}.
                     required: true
                     immutable: true
                   - name: projectId
                     type: String
                     description: |
-                      Required. The consumer project_id where the forwarding rule is created from.
+                      The consumer project_id where the forwarding rule is created from.
                     required: true
                     immutable: true
