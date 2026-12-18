@@ -1,0 +1,591 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: ApiOperation
+description: |-
+  An API operation represents a single operation (such as an HTTP operation or
+  an MCP tool) within an API version in API Hub. Operations managed by Terraform
+  must belong to a version that has no parsed operations from a spec.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/apigee/docs/apihub/what-is-api-hub
+    Manage operations: https://cloud.google.com/apigee/docs/apihub/manage-operations
+  api: https://cloud.google.com/apigee/docs/reference/apis/apihub/rest/v1/projects.locations.apis.versions.operations
+docs:
+  note: |-
+    An API Hub instance (`google_apihub_api_hub_instance`), parent API, and
+    parent version without parsed operations must already exist in the project
+    and location. For MCP tool operations (`details.mcp_tool`), the parent API
+    must have the `mcp-api` API style (`system-api-style`).
+  warning: |-
+    Switching an operation between `details.http_operation` and
+    `details.mcp_tool`, or changing `details.mcp_tool.name`, recreates the
+    operation.
+id_format: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations/{{api_operation_id}}
+base_url: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations
+self_link: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations/{{api_operation_id}}
+create_url: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations?apiOperationId={{api_operation_id}}
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version}}/operations/{{api_operation_id}}
+  - '{{project}}/{{location}}/{{api}}/{{version}}/{{api_operation_id}}'
+  - '{{location}}/{{api}}/{{version}}/{{api_operation_id}}'
+autogen_status: QXBpT3BlcmF0aW9uQXV0b2dlblYyQWdlbnQ=
+custom_diff:
+  - apihubApiOperationCustomizeDiff
+custom_code:
+  constants: templates/terraform/constants/apihub_api_operation.go.tmpl
+  pre_update: templates/terraform/pre_update/apihub_api_operation.go.tmpl
+samples:
+  - name: apihub_api_operation_basic
+    primary_resource_id: default
+    steps:
+      - name: apihub_api_operation_basic
+        resource_id_vars:
+          api_operation_id: example-operation
+          path_segment: pets
+        vars:
+          project: null
+          api: my-api
+          version: my-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationHttpApi(t)
+          version: BootstrapApihubApiOperationHttpVersion(t)
+  - name: apihub_api_operation_http_full
+    primary_resource_id: default
+    steps:
+      - name: apihub_api_operation_http_full
+        resource_id_vars:
+          api_operation_id: http-full-op
+          path_segment: items
+          enum_attr_id: op-enum-attr
+          string_attr_id: op-string-attr
+          json_attr_id: op-json-attr
+          uri_attr_id: op-uri-attr
+        vars:
+          project: null
+          api: my-api
+          version: my-version
+          deployment_1: projects/my-project/locations/us-central1/deployments/my-deployment-1
+          deployment_2: projects/my-project/locations/us-central1/deployments/my-deployment-2
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationHttpApi(t)
+          version: BootstrapApihubApiOperationHttpVersion(t)
+          deployment_1: BootstrapApihubApiOperationDeployment(t, 1)
+          deployment_2: BootstrapApihubApiOperationDeployment(t, 2)
+      - name: apihub_api_operation_http_full_update
+        resource_id_vars:
+          api_operation_id: http-full-op
+          path_segment: items
+          enum_attr_id: op-enum-attr
+          string_attr_id: op-string-attr
+          json_attr_id: op-json-attr
+          uri_attr_id: op-uri-attr
+        vars:
+          project: null
+          api: my-api
+          version: my-version
+          deployment_2: projects/my-project/locations/us-central1/deployments/my-deployment-2
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationHttpApi(t)
+          version: BootstrapApihubApiOperationHttpVersion(t)
+          deployment_2: BootstrapApihubApiOperationDeployment(t, 2)
+      - name: apihub_api_operation_http_full_unset_attrs
+        resource_id_vars:
+          api_operation_id: http-full-op
+          path_segment: items
+          enum_attr_id: op-enum-attr
+          string_attr_id: op-string-attr
+          json_attr_id: op-json-attr
+          uri_attr_id: op-uri-attr
+        vars:
+          project: null
+          api: my-api
+          version: my-version
+          deployment_2: projects/my-project/locations/us-central1/deployments/my-deployment-2
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationHttpApi(t)
+          version: BootstrapApihubApiOperationHttpVersion(t)
+          deployment_2: BootstrapApihubApiOperationDeployment(t, 2)
+      - name: apihub_api_operation_http_full_swap_attr
+        resource_id_vars:
+          api_operation_id: http-full-op
+          path_segment: items
+          enum_attr_id: op-enum-attr
+          string_attr_id: op-string-attr
+          json_attr_id: op-json-attr
+          uri_attr_id: op-uri-attr
+        vars:
+          project: null
+          api: my-api
+          version: my-version
+          deployment_2: projects/my-project/locations/us-central1/deployments/my-deployment-2
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationHttpApi(t)
+          version: BootstrapApihubApiOperationHttpVersion(t)
+          deployment_2: BootstrapApihubApiOperationDeployment(t, 2)
+      - name: apihub_api_operation_http_full_unset
+        resource_id_vars:
+          api_operation_id: http-full-op
+          path_segment: items
+          enum_attr_id: op-enum-attr
+          string_attr_id: op-string-attr
+          json_attr_id: op-json-attr
+          uri_attr_id: op-uri-attr
+        vars:
+          project: null
+          api: my-api
+          version: my-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationHttpApi(t)
+          version: BootstrapApihubApiOperationHttpVersion(t)
+  - name: apihub_api_operation_mcp_tool
+    primary_resource_id: default
+    steps:
+      - name: apihub_api_operation_mcp_tool
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
+      - name: apihub_api_operation_mcp_tool_update
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
+      - name: apihub_api_operation_mcp_tool_unset_title
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
+      - name: apihub_api_operation_mcp_tool_unset_children
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
+      - name: apihub_api_operation_mcp_tool_unset_all
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
+      - name: apihub_api_operation_mcp_tool_false_only
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
+parameters:
+  - name: location
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |-
+      The location of the API Hub instance, for example `us-central1`.
+  - name: api
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |-
+      The ID of the parent API resource.
+  - name: version
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |-
+      The ID of the parent version resource.
+  - name: api_operation_id
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |-
+      The ID to use for the API operation, which becomes the final component of
+      the operation's resource name. It must be 4-500 characters long, start
+      with a letter or number, and contain only lowercase letters, numbers,
+      hyphens (`-`), and underscores (`_`).
+properties:
+  - name: name
+    type: String
+    output: true
+    description: |-
+      Identifier. The name of the operation, in the format
+      `projects/{project}/locations/{location}/apis/{api}/versions/{version}/operations/{operation}`.
+  - name: spec
+    type: String
+    output: true
+    description: |-
+      The name of the spec from which this operation was parsed, in the format
+      `projects/{project}/locations/{location}/apis/{api}/versions/{version}/specs/{spec}`.
+      Empty for operations created via the CreateApiOperation API.
+  - name: createTime
+    type: String
+    output: true
+    description: The time at which the operation was created.
+  - name: updateTime
+    type: String
+    output: true
+    description: The time at which the operation was last updated.
+  - name: sourceMetadata
+    type: Array
+    output: true
+    description: |-
+      The list of sources and metadata from the sources of the API operation.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: sourceType
+          type: String
+          output: true
+          description: |-
+            The possible types of a source. Possible values include `PLUGIN`.
+        - name: originalResourceId
+          type: String
+          output: true
+          description: |-
+            The unique identifier of the resource at the source.
+        - name: originalResourceCreateTime
+          type: String
+          output: true
+          description: |-
+            The time at which the resource was created at the source.
+        - name: originalResourceUpdateTime
+          type: String
+          output: true
+          description: |-
+            The time at which the resource was last updated at the source.
+        - name: pluginInstanceActionSource
+          type: NestedObject
+          output: true
+          description: |-
+            The source information for a plugin instance action.
+          properties:
+            - name: pluginInstance
+              type: String
+              output: true
+              description: |-
+                The resource name of the source plugin instance, in the format
+                `projects/{project}/locations/{location}/plugins/{plugin}/instances/{instance}`.
+            - name: actionId
+              type: String
+              output: true
+              description: |-
+                The ID of the plugin instance action.
+  - name: deployments
+    type: Array
+    is_set: true
+    description: |-
+      The deployments linked directly to this API operation. Format is
+      `projects/{project}/locations/{location}/deployments/{deployment}`.
+    item_type:
+      type: String
+  - name: attributes
+    type: Map
+    key_name: attribute
+    description: |-
+      The list of user-defined attributes associated with the API operation
+      resource. The key (`attribute`) is the full attribute resource name
+      in the format
+      `projects/{project}/locations/{location}/attributes/{attribute}`.
+    value_type:
+      type: NestedObject
+      properties:
+        - name: enumValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the resource when the
+            attribute data type is `ENUM`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: |-
+                The allowed values for the enum attribute.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: id
+                    type: String
+                    required: true
+                    description: The ID of the allowed value.
+                  - name: displayName
+                    type: String
+                    output: true
+                    description: The display name of the allowed value.
+                  - name: description
+                    type: String
+                    output: true
+                    description: The detailed description of the allowed value.
+                  - name: immutable
+                    type: Boolean
+                    output: true
+                    description: Whether the allowed value is immutable.
+        - name: stringValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the resource when the
+            attribute data type is `STRING`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The string values for the attribute.
+              item_type:
+                type: String
+        - name: jsonValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the resource when the
+            attribute data type is `JSON`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: The JSON string values for the attribute.
+              item_type:
+                type: String
+        - name: uriValues
+          type: NestedObject
+          description: |-
+            The attribute values associated with the resource when the
+            attribute data type is `URI`.
+          properties:
+            - name: values
+              type: Array
+              required: true
+              description: |-
+                The URI, URL, or IP string values for the attribute.
+              item_type:
+                type: String
+  - name: details
+    type: NestedObject
+    required: true
+    description: The details of the API operation.
+    properties:
+      - name: description
+        type: String
+        description: Description of the operation behavior.
+      - name: documentation
+        type: NestedObject
+        description: Additional external documentation for this operation.
+        properties:
+          - name: externalUri
+            type: String
+            required: true
+            description: The URI of the externally hosted documentation.
+      - name: deprecated
+        type: Boolean
+        send_empty_value: true
+        description: Whether the operation is marked as deprecated.
+      - name: httpOperation
+        type: NestedObject
+        description: The HTTP operation details.
+        exactly_one_of:
+          - details.0.http_operation
+          - details.0.mcp_tool
+        properties:
+          - name: path
+            type: NestedObject
+            required: true
+            description: The path details for the HTTP operation.
+            properties:
+              - name: path
+                type: String
+                required: true
+                description: Complete path relative to the server endpoint.
+              - name: description
+                type: String
+                description: |-
+                  A short description for the path applicable to all operations.
+          - name: method
+            type: Enum
+            required: true
+            description: The HTTP method of the operation.
+            enum_values:
+              - GET
+              - PUT
+              - POST
+              - DELETE
+              - OPTIONS
+              - HEAD
+              - PATCH
+              - TRACE
+      - name: mcpTool
+        type: NestedObject
+        description: The MCP tool operation details.
+        exactly_one_of:
+          - details.0.http_operation
+          - details.0.mcp_tool
+        properties:
+          - name: name
+            type: String
+            required: true
+            immutable: true
+            description: |-
+              The name of the MCP tool, unique within its parent version.
+          - name: title
+            type: String
+            description: Human-readable title for the tool.
+          - name: description
+            type: String
+            description: Description of what the tool does.
+          - name: annotations
+            type: NestedObject
+            # Do not set allow_empty_object: true: GET returns explicit false for
+            # set optional bool hints, while clearing all leaf paths leaves
+            # "annotations": {} on the wire (which must flatten to nil).
+            # Child fields use at_least_one_of so empty annotations {} blocks are
+            # rejected instead of producing a permadiff.
+            description: |-
+              Annotations for the tool. Omitted boolean hints default to `false`
+              when this block is set.
+            properties:
+              - name: title
+                type: String
+                description: |-
+                  A human-readable title for the tool, if different from
+                  `mcp_tool.title`.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
+              - name: readOnlyHint
+                type: Boolean
+                send_empty_value: true
+                description: Hint indicating whether the tool is read-only.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
+              - name: destructiveHint
+                type: Boolean
+                send_empty_value: true
+                description: |-
+                  Hint indicating whether the tool may have destructive side
+                  effects.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
+              - name: idempotentHint
+                type: Boolean
+                send_empty_value: true
+                description: Hint indicating whether the tool is idempotent.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
+              - name: openWorldHint
+                type: Boolean
+                send_empty_value: true
+                description: |-
+                  Hint indicating whether the tool interacts with the open
+                  world, such as the internet.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
+              - name: additionalHints
+                type: KeyValuePairs
+                description: |-
+                  Additional hints which may help tools and are not covered in
+                  the default hints.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
+          - name: inputSchema
+            type: NestedObject
+            description: Input schema for the MCP tool.
+            properties:
+              - name: jsonSchema
+                type: JsonValue
+                required: true
+                description: |-
+                  The JSON schema object encoded as a JSON string.
+          - name: outputSchema
+            type: NestedObject
+            description: Output schema for the MCP tool.
+            properties:
+              - name: jsonSchema
+                type: JsonValue
+                required: true
+                description: |-
+                  The JSON schema object encoded as a JSON string.
