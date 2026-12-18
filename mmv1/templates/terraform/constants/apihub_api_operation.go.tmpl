@@ -1,34 +1,32 @@
-type apihubApiOperationResourceDiff interface {
-	tpgresource.TerraformResourceDiff
-	Id() string
-}
-
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // apihubApiOperationCustomizeDiff forces replacement when switching an existing
 // operation between HTTP and MCP tool types, since the API does not allow
 // changing operation type in place.
 func apihubApiOperationCustomizeDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
-	return apihubApiOperationCustomizeDiffFunc(diff)
-}
-
-func apihubApiOperationCustomizeDiffFunc(diff apihubApiOperationResourceDiff) error {
 	if diff.Id() == "" {
 		return nil
 	}
-	oldHTTP, newHTTP := diff.GetChange("details.0.http_operation.#")
-	oldH, _ := oldHTTP.(int)
-	newH, _ := newHTTP.(int)
-	if (oldH > 0) != (newH > 0) {
-		if err := diff.ForceNew("details.0.http_operation"); err != nil {
-			return err
+	attrs := []string{"details.0.http_operation", "details.0.mcp_tool"}
+	if !diff.NewValueKnown("details.0.http_operation.#") || !diff.NewValueKnown("details.0.mcp_tool.#") {
+		for _, attr := range attrs {
+			if diff.HasChange(attr + ".#") {
+				if err := diff.ForceNew(attr); err != nil {
+					return err
+				}
+			}
 		}
+		return nil
 	}
-	oldMCP, newMCP := diff.GetChange("details.0.mcp_tool.#")
-	oldM, _ := oldMCP.(int)
-	newM, _ := newMCP.(int)
-	if (oldM > 0) != (newM > 0) {
-		if err := diff.ForceNew("details.0.mcp_tool"); err != nil {
-			return err
+	for _, attr := range attrs {
+		oldRaw, newRaw := diff.GetChange(attr + ".#")
+		oldCount, _ := oldRaw.(int)
+		newCount, _ := newRaw.(int)
+		if (oldCount > 0) != (newCount > 0) {
+			if err := diff.ForceNew(attr); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
+{{- end }}

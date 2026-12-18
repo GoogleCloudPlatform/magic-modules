@@ -219,6 +219,18 @@ samples:
           project: BootstrapApihubInstanceProject(t)
           api: BootstrapApihubApiOperationMcpApi(t)
           version: BootstrapApihubApiOperationMcpVersion(t)
+      - name: apihub_api_operation_mcp_tool_false_only
+        resource_id_vars:
+          api_operation_id: mcp-tool-op
+          tool_name: get-weather
+        vars:
+          project: null
+          api: my-mcp-api
+          version: my-mcp-version
+        test_vars_overrides:
+          project: BootstrapApihubInstanceProject(t)
+          api: BootstrapApihubApiOperationMcpApi(t)
+          version: BootstrapApihubApiOperationMcpVersion(t)
 parameters:
   - name: location
     type: String
@@ -472,13 +484,16 @@ properties:
               The name of the MCP tool, unique within its parent version.
           - name: title
             type: String
-            description: Optional human-readable title for the tool.
+            description: Human-readable title for the tool.
           - name: description
             type: String
             description: Description of what the tool does.
           - name: annotations
             type: NestedObject
-            description: Optional annotations for the tool.
+            # Do not set allow_empty_object: true: GET returns explicit false for
+            # set optional bool hints, while clearing all leaf paths leaves
+            # "annotations": {} on the wire (which must flatten to nil).
+            description: Annotations for the tool.
             properties:
               - name: title
                 type: String
@@ -516,6 +531,7 @@ properties:
             properties:
               - name: jsonSchema
                 type: JsonValue
+                required: true
                 description: |-
                   The JSON schema object encoded as a JSON string.
           - name: outputSchema
@@ -524,5 +540,6 @@ properties:
             properties:
               - name: jsonSchema
                 type: JsonValue
+                required: true
                 description: |-
                   The JSON schema object encoded as a JSON string.
