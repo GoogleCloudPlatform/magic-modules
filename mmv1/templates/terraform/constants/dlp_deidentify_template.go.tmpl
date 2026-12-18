@@ -37,6 +37,10 @@ func restoreDlpZeroValues(obj map[string]interface{}, raw cty.Value) {
 	if !raw.IsKnown() || raw.IsNull() || !raw.Type().IsObjectType() {
 		return
 	}
+	if raw.Type().HasAttribute("float_value") {
+		populateZeroDlpValues(obj, raw)
+		return
+	}
 	for attr, attrVal := range raw.AsValueMap() {
 		if !attrVal.IsKnown() || attrVal.IsNull() || !attrVal.Type().IsListType() {
 			continue
@@ -59,41 +63,35 @@ func restoreDlpZeroValues(obj map[string]interface{}, raw cty.Value) {
 			if len(elems) != 1 {
 				continue
 			}
-			if v := extractZeroDlpValue(elems[0]); v != nil {
-				obj[apiKey] = v
-			} else {
-				child := make(map[string]interface{})
-				restoreDlpZeroValues(child, elems[0])
-				if len(child) > 0 {
-					obj[apiKey] = child
-				}
+			child := make(map[string]interface{})
+			restoreDlpZeroValues(child, elems[0])
+			if len(child) > 0 {
+				obj[apiKey] = child
 			}
 		}
 	}
 }
 
-func extractZeroDlpValue(valObj cty.Value) map[string]interface{} {
-	if !valObj.IsKnown() || valObj.IsNull() || !valObj.Type().IsObjectType() || !valObj.Type().HasAttribute("float_value") {
-		return nil
-	}
-	attrs := valObj.AsValueMap()
-	for _, zero := range []struct {
-		attr, apiName string
-		value         interface{}
-	}{
-		{"boolean_value", "booleanValue", false},
-		{"float_value", "floatValue", float64(0)},
-		{"integer_value", "integerValue", 0},
-		{"string_value", "stringValue", ""},
-	} {
-		if val, ok := attrs[zero.attr]; ok && val.IsKnown() && !val.IsNull() {
-			return map[string]interface{}{zero.apiName: zero.value}
+func populateZeroDlpValues(obj map[string]interface{}, valObj cty.Value) {
+	for attr, val := range valObj.AsValueMap() {
+		if !val.IsKnown() || val.IsNull() {
+			continue
+		}
+		apiKey := dlpSnakeToCamel(attr)
+		if _, exists := obj[apiKey]; exists {
+			continue
+		}
+		switch t := val.Type(); {
+		case t == cty.Bool:
+			obj[apiKey] = false
+		case t == cty.Number:
+			obj[apiKey] = 0
+		case t == cty.String:
+			obj[apiKey] = ""
+		case t.IsListType() && val.LengthInt() > 0:
+			obj[apiKey] = map[string]interface{}{}
 		}
 	}
-	if tv, ok := attrs["time_value"]; ok && tv.IsKnown() && !tv.IsNull() && tv.LengthInt() > 0 {
-		return map[string]interface{}{"timeValue": map[string]interface{}{}}
-	}
-	return nil
 }
 
 func dlpSnakeToCamel(s string) string {
