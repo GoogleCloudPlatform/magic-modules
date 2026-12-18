@@ -10,13 +10,11 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
+// Preserve configured project/name/family from state because GET resolves a
+// configured family to a concrete image name (which would trigger ForceNew drift),
+// while still refreshing output-only image_description and image_id. Guard d != nil
+// for callers without ResourceData (such as CAI conversion).
 func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
-	if v == nil {
-		if d != nil {
-			return d.Get("gce_setup.0.vm_image")
-		}
-		return nil
-	}
 	original, ok := v.(map[string]interface{})
 	if !ok || len(original) == 0 {
 		if d != nil {

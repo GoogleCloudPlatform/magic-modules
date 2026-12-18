@@ -67,6 +67,7 @@ if d.HasChange("gce_setup.0.min_cpu_platform") {
 if d.HasChange("gce_setup.0.data_disks.0.resource_policies") {
     newUpdateMask = append(newUpdateMask, "gce_setup.data_disks.resource_policies")
 }
+// Send the parent mask path because the API requires it to clear custom_gpu_driver_path.
 if d.HasChange("gce_setup.0.gpu_driver_config") {
     newUpdateMask = append(newUpdateMask, "gce_setup.gpu_driver_config")
 }
