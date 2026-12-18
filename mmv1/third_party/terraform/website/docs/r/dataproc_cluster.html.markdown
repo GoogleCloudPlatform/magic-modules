@@ -1171,76 +1171,102 @@ dataproc_metric_config {
 
 - - -
 
-<a name="nested_auxiliary_node_groups"></a>The `auxiliary_node_groups` block supports:
+<a name="nested_auxiliary_node_groups"></a>The `cluster_config.auxiliary_node_groups` block supports:
 
 ```hcl
 auxiliary_node_groups{
+  node_group_id="node-group-id"
   node_group {
     roles = ["DRIVER"]
     node_group_config{
       num_instances=2
       machine_type="n1-standard-2"
-      min_cpu_platform = "AMD Rome"
-      disk_config {
-        boot_disk_size_gb = 35
-        boot_disk_type = "pd-standard"
-        num_local_ssds = 1
+      min_cpu_platform="Intel Haswell"
+      disk_config{
+        boot_disk_size_gb=35
+        boot_disk_type="pd-standard"
+        num_local_ssds=1
       }
-      accelerators {
-        accelerator_count = 1
-        accelerator_type  = "nvidia-tesla-t4"
+      accelerators{
+        accelerator_type="nvidia-tesla-k80"
+        accelerator_count=1
       }
     }
   }
 }
 ```
 
+* `node_group` - (Required) Node group configuration. Structure is [documented below](#nested_auxiliary_node_groups_node_group).
 
-* `node_group` - (Required) Node group configuration.
+* `node_group_id` - (Optional, Computed) A node group ID. Generated if not specified. The ID must contain only letters (a-z, A-Z), numbers (0-9), underscores (_), and hyphens (-). Cannot begin or end with underscore or hyphen. Must consist of from 3 to 33 characters.
 
-  * `roles` - (Required) Node group roles. 
-     One of `"DRIVER"`.
+<a name="nested_auxiliary_node_groups_node_group"></a>The `node_group` block supports:
 
-  * `name` - (Optional) The Node group resource name.
+* `roles` - (Required) Node group roles. One of `"DRIVER"`.
 
-  * `node_group_config` - (Optional) The node group instance group configuration.
+* `name` - (Computed) The Node group resource name.
 
-    * `num_instances`- (Optional, Computed) Specifies the number of master nodes to create.
-       Please set a number greater than 0. Node Group must have at least 1 instance.
-   
-    * `machine_type` - (Optional, Computed) The name of a Google Compute Engine machine type
-       to create for the node group. If not specified, GCP will default to a predetermined 
-       computed value (currently `n1-standard-4`).
-       
-    * `min_cpu_platform` - (Optional, Computed) The name of a minimum generation of CPU family
-       for the node group. If not specified, GCP will default to a predetermined computed value
-       for each zone. See [the guide](https://cloud.google.com/compute/docs/instances/specify-min-cpu-platform)
-       for details about which CPU families are available (and defaulted) for each zone.
-       
-    * `disk_config` (Optional) Disk Config
-    
-      * `boot_disk_type` - (Optional) The disk type of the primary disk attached to each node.
-         One of `"pd-ssd"` or `"pd-standard"`. Defaults to `"pd-standard"`.
-      
-      * `boot_disk_size_gb` - (Optional, Computed) Size of the primary disk attached to each node, specified
-         in GB. The primary disk contains the boot volume and system libraries, and the
-         smallest allowed disk size is 10GB. GCP will default to a predetermined
-         computed value if not set (currently 500GB). Note: If SSDs are not
-         attached, it also contains the HDFS data blocks and Hadoop working directories.
-         
-      * `boot_disk_provisioned_iops` - (Optional) Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle.
+* `labels` - (Optional) Node group labels. This field is non-authoritative and only tracks labels configured directly on the node group, because Dataproc merges cluster-level and system (`goog-dataproc-*`) labels onto auxiliary node groups.
 
-      * `boot_disk_provisioned_throughput` - (Optional) Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle.
+* `node_group_config` - (Optional) The node group instance group configuration. Structure is [documented below](#nested_auxiliary_node_groups_node_group_config).
 
-      * `num_local_ssds` - (Optional) The amount of local SSD disks that will be attached to each master cluster node. 
-         Defaults to 0.
+<a name="nested_auxiliary_node_groups_node_group_config"></a>The `node_group_config` block supports:
 
-    * `accelerators` (Optional) The Compute Engine accelerator (GPU) configuration for these instances. Can be specified 
-       multiple times.
-       
-      * `accelerator_type` - (Required) The short name of the accelerator type to expose to this instance. For example, `nvidia-tesla-k80`.
-      
-      * `accelerator_count` - (Required) The number of the accelerator cards of this type exposed to this instance. Often restricted to one of `1`, `2`, `4`, or `8`.
+* `num_instances` - (Optional, Computed) Specifies the number of auxiliary nodes to create.
+   Please set a number greater than 0. Node Group must have at least 1 instance.
+
+* `machine_type` - (Optional, Computed) The name of a Google Compute Engine machine type
+   to create for the node group. If not specified, GCP will default to a predetermined
+   computed value (currently `n1-standard-4`).
+
+* `min_cpu_platform` - (Optional, Computed) The name of a minimum generation of CPU family
+   for the node group. If not specified, GCP will default to a predetermined computed value
+   for each zone. See [the guide](https://cloud.google.com/compute/docs/instances/specify-min-cpu-platform)
+   for details about which CPU families are available (and defaulted) for each zone.
+
+* `instance_names` - (Computed) List of auxiliary node group instance names which have been assigned to the cluster.
+
+* `disk_config` - (Optional) Disk Config. Structure is [documented below](#nested_auxiliary_node_groups_disk_config).
+
+* `accelerators` - (Optional) The Compute Engine accelerator (GPU) configuration for these instances. Can be specified multiple times. Structure is [documented below](#nested_auxiliary_node_groups_accelerators).
+
+<a name="nested_auxiliary_node_groups_disk_config"></a>The `disk_config` block supports:
+
+* `boot_disk_type` - (Optional) The disk type of the primary disk attached to each node.
+   One of `"pd-ssd"` or `"pd-standard"`. Defaults to `"pd-standard"`.
+
+* `boot_disk_size_gb` - (Optional, Computed) Size of the primary disk attached to each node, specified
+   in GB. The primary disk contains the boot volume and system libraries, and the
+   smallest allowed disk size is 10GB. GCP will default to a predetermined
+   computed value if not set (currently 500GB). Note: If SSDs are not
+   attached, it also contains the HDFS data blocks and Hadoop working directories.
+
+* `boot_disk_provisioned_iops` - (Optional) Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle.
+
+* `boot_disk_provisioned_throughput` - (Optional) Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle.
+
+* `num_local_ssds` - (Optional) The amount of local SSD disks that will be attached to each auxiliary node.
+   Defaults to 0.
+
+* `local_ssd_interface` - (Optional) Interface type of local SSDs (default is `"scsi"`). Valid values: `"scsi"`, `"nvme"`.
+
+* `attached_disk_config` - (Optional) Attached disk configuration. Structure is [documented below](#nested_auxiliary_node_groups_attached_disk_config).
+
+<a name="nested_auxiliary_node_groups_attached_disk_config"></a>The `attached_disk_config` block supports:
+
+* `disk_size_gb` - (Required) Size of the attached disk, specified in GB.
+
+* `type` - (Required) The disk type of the attached disk. Currently only supports Hyperdisks: `"hyperdisk-balanced"`, `"hyperdisk-extreme"`, `"hyperdisk-ml"`, `"hyperdisk-throughput"`.
+
+* `provisioned_iops` - (Optional) Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle.
+
+* `provisioned_throughput` - (Optional) Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle.
+
+<a name="nested_auxiliary_node_groups_accelerators"></a>The `accelerators` block supports:
+
+* `accelerator_type` - (Required) The short name of the accelerator type to expose to this instance. For example, `nvidia-tesla-k80`.
+
+* `accelerator_count` - (Required) The number of the accelerator cards of this type exposed to this instance. Often restricted to one of `1`, `2`, `4`, or `8`.
 
 
 - - -
