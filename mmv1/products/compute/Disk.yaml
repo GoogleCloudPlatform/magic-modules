@@ -108,6 +108,12 @@ samples:
       - name: 'disk_features'
         resource_id_vars:
           disk_name: 'test-disk-features'
+  - name: 'disk_license_codes'
+    primary_resource_id: 'default'
+    steps:
+      - name: 'disk_license_codes'
+        resource_id_vars:
+          disk_name: 'test-disk-license-codes'
   - name: 'disk_source_machine_image'
     primary_resource_id: 'default'
     min_version: 'beta'
@@ -650,6 +656,14 @@ properties:
       description: 'An applicable license URI'
       resource: 'License'
       imports: 'selfLink'
+  - name: 'licenseCodes'
+    type: Array
+    description: |
+      Integer license codes indicating which licenses are attached to this disk.
+    immutable: true
+    default_from_api: true
+    item_type:
+      type: String
   - name: 'storagePool'
     type: String
     description: |
