@@ -78,6 +78,14 @@ samples:
         resource_id_vars:
           backend_service_name: 'backend-service'
           health_check_name: 'health-check'
+  - name: 'backend_service_metadatas'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      backend_service_name: 'backend-service-metadatas'
+    steps:
+      - name: 'backend_service_metadatas'
+      - name: 'backend_service_metadatas_update'
+      - name: 'backend_service_metadatas_unset'
   - name: 'backend_service_external_iap'
     primary_resource_id: 'default'
     steps:
@@ -1716,6 +1724,11 @@ properties:
     description: |
       URL to networkservices.ServiceLbPolicy resource.
       Can only be set if load balancing scheme is EXTERNAL_MANAGED, INTERNAL_MANAGED or INTERNAL_SELF_MANAGED. For a global backend service, the service lb policy must be global. For a regional backend service, the service lb policy must be regional and in the same region.
+  - name: 'metadatas'
+    type: KeyValuePairs
+    description: |
+      Deployment metadata associated with the resource.
+      Only applicable when `load_balancing_scheme` is set to `INTERNAL_SELF_MANAGED`.
   - name: 'tlsSettings'
     type: NestedObject
     description: |
