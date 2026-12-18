@@ -958,6 +958,10 @@ The `values` block supports:
   (Optional)
   The minimum CPU platform and architecture for the cluster.
 
+* `min_num_instances` -
+  (Optional)
+  Specifies the minimum number of primary worker instances to create. If not specified, the cluster creation requires all `num_instances` to be created.
+
 * `num_instances` -
   (Optional)
   The number of worker instances in the cluster.

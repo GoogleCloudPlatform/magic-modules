@@ -2699,6 +2699,13 @@ func DataprocWorkflowTemplatePlacementManagedClusterConfigWorkerConfigSchema() *
 				Description: "Optional. Specifies the minimum cpu platform for the Instance Group. See [Dataproc -> Minimum CPU Platform](https://cloud.google.com/dataproc/docs/concepts/compute/dataproc-min-cpu).",
 			},
 
+			"min_num_instances": {
+				Type:        schema.TypeInt,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "Specifies the minimum number of primary worker instances to create. If not specified, the cluster creation requires all `num_instances` to be created.",
+			},
+
 			"num_instances": {
 				Type:        schema.TypeInt,
 				Optional:    true,
@@ -5660,6 +5667,7 @@ func expandDataprocWorkflowTemplatePlacementManagedClusterConfigWorkerConfig(o i
 		Image:                     dcl.String(obj["image"].(string)),
 		MachineType:               dcl.String(obj["machine_type"].(string)),
 		MinCpuPlatform:            dcl.StringOrNil(obj["min_cpu_platform"].(string)),
+		MinNumInstances:           dcl.Int64OrNil(int64(obj["min_num_instances"].(int))),
 		NumInstances:              dcl.Int64(int64(obj["num_instances"].(int))),
 		Preemptibility:            WorkflowTemplatePlacementManagedClusterConfigWorkerConfigPreemptibilityEnumRef(obj["preemptibility"].(string)),
 		InstanceFlexibilityPolicy: expandDataprocWorkflowTemplatePlacementManagedClusterConfigWorkerConfigInstanceFlexibilityPolicy(obj["instance_flexibility_policy"]),
@@ -5676,6 +5684,7 @@ func flattenDataprocWorkflowTemplatePlacementManagedClusterConfigWorkerConfig(ob
 		"image":                       obj.Image,
 		"machine_type":                obj.MachineType,
 		"min_cpu_platform":            obj.MinCpuPlatform,
+		"min_num_instances":           obj.MinNumInstances,
 		"num_instances":               obj.NumInstances,
 		"preemptibility":              obj.Preemptibility,
 		"instance_names":              obj.InstanceNames,
