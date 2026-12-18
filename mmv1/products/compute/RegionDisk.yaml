@@ -157,14 +157,6 @@ samples:
           source_disk_name: 'source-region-disk'
           instant_snapshot_name: 'my-region-instant-snapshot'
           region_disk_name: 'restored-region-disk'
-  - name: 'region_disk_location_hint'
-    primary_resource_id: 'regiondisk'
-    exclude_basic_doc: true
-    steps:
-      - name: 'region_disk_location_hint'
-        resource_id_vars:
-          region_disk_name: 'my-region-disk'
-          instance_name: 'my-instance'
   - name: 'region_disk_source_snapshot_kms_service_account'
     primary_resource_id: 'regiondisk'
     exclude_basic_doc: true
@@ -678,12 +670,6 @@ properties:
     type: String
     description: |
       The architecture of the disk. Values include `X86_64`, `ARM64`.
-  - name: 'locationHint'
-    type: String
-    description: |
-      An opaque location hint used to place the disk close to other resources.
-      This field is for use by internal tools that use the public API.
-    immutable: true
   - name: 'params'
     type: NestedObject
     # Additional params are passed only on create and are not persisted or returned on GET.
