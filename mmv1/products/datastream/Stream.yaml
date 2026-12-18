@@ -354,6 +354,8 @@ properties:
           - source_config.0.salesforce_source_config
           - source_config.0.spanner_source_config
           - source_config.0.mongodb_source_config
+          - source_config.0.dataverse_source_config
+          - source_config.0.service_now_source_config
         properties:
           - name: includeObjects
             type: NestedObject
@@ -560,6 +562,8 @@ properties:
           - source_config.0.salesforce_source_config
           - source_config.0.spanner_source_config
           - source_config.0.mongodb_source_config
+          - source_config.0.dataverse_source_config
+          - source_config.0.service_now_source_config
         properties:
           - name: includeObjects
             type: NestedObject
@@ -787,6 +791,8 @@ properties:
           - source_config.0.salesforce_source_config
           - source_config.0.spanner_source_config
           - source_config.0.mongodb_source_config
+          - source_config.0.dataverse_source_config
+          - source_config.0.service_now_source_config
         properties:
           - name: includeObjects
             type: NestedObject
@@ -987,6 +993,8 @@ properties:
           - source_config.0.salesforce_source_config
           - source_config.0.spanner_source_config
           - source_config.0.mongodb_source_config
+          - source_config.0.dataverse_source_config
+          - source_config.0.service_now_source_config
         properties:
           - name: includeObjects
             type: NestedObject
@@ -1202,6 +1210,8 @@ properties:
           - source_config.0.salesforce_source_config
           - source_config.0.spanner_source_config
           - source_config.0.mongodb_source_config
+          - source_config.0.dataverse_source_config
+          - source_config.0.service_now_source_config
         properties:
           - name: includeObjects
             type: NestedObject
@@ -1290,6 +1300,8 @@ properties:
           - source_config.0.salesforce_source_config
           - source_config.0.spanner_source_config
           - source_config.0.mongodb_source_config
+          - source_config.0.dataverse_source_config
+          - source_config.0.service_now_source_config
         properties:
           - name: changeStreamName
             type: String
@@ -1473,6 +1485,8 @@ properties:
           - source_config.0.salesforce_source_config
           - source_config.0.spanner_source_config
           - source_config.0.mongodb_source_config
+          - source_config.0.dataverse_source_config
+          - source_config.0.service_now_source_config
         properties:
           - name: includeObjects
             type: NestedObject
@@ -1556,6 +1570,216 @@ properties:
               Optional. Maximum number of concurrent backfill tasks. The number
               should be non-negative and less than or equal to 50. If not set
               (or set to 0), the system''s default value is used
+      - name: dataverseSourceConfig
+        type: NestedObject
+        description: |
+          Dataverse data source configuration.
+        exactly_one_of:
+          - source_config.0.mysql_source_config
+          - source_config.0.oracle_source_config
+          - source_config.0.postgresql_source_config
+          - source_config.0.sql_server_source_config
+          - source_config.0.salesforce_source_config
+          - source_config.0.spanner_source_config
+          - source_config.0.mongodb_source_config
+          - source_config.0.dataverse_source_config
+          - source_config.0.service_now_source_config
+        properties:
+          - name: includeObjects
+            type: NestedObject
+            description: |
+              The objects to retrieve from the source.
+            properties:
+              - name: objects
+                type: Array
+                description: |
+                  Source objects in the catalog.
+                item_type:
+                  description: |
+                    Source object.
+                  type: NestedObject
+                  properties:
+                    - name: objectName
+                      type: String
+                      description: |
+                        The object name.
+                      required: true
+                    - name: properties
+                      type: Array
+                      description: |
+                        Source properties. When unspecified as part of include objects, includes everything.
+                      item_type:
+                        description: |
+                          Source property.
+                        type: NestedObject
+                        properties:
+                          - name: propertyName
+                            type: String
+                            description: |
+                              The property name.
+                            required: true
+                          - name: primaryKey
+                            type: Boolean
+                            description: |
+                              Whether or not the property is a primary key.
+                          - name: properties
+                            type: JsonValue
+                            description: |
+                              Nested source properties, encoded as a JSON string representing a list of SourceProperty objects.
+                              When unspecified as part of include objects, includes everything.
+          - name: excludeObjects
+            type: NestedObject
+            description: |
+              The objects to exclude from the stream.
+            properties:
+              - name: objects
+                type: Array
+                description: |
+                  Source objects in the catalog.
+                item_type:
+                  description: |
+                    Source object.
+                  type: NestedObject
+                  properties:
+                    - name: objectName
+                      type: String
+                      description: |
+                        The object name.
+                      required: true
+                    - name: properties
+                      type: Array
+                      description: |
+                        Source properties. When unspecified as part of exclude objects, excludes nothing.
+                      item_type:
+                        description: |
+                          Source property.
+                        type: NestedObject
+                        properties:
+                          - name: propertyName
+                            type: String
+                            description: |
+                              The property name.
+                            required: true
+                          - name: primaryKey
+                            type: Boolean
+                            description: |
+                              Whether or not the property is a primary key.
+                          - name: properties
+                            type: JsonValue
+                            description: |
+                              Nested source properties, encoded as a JSON string representing a list of SourceProperty objects.
+                              When unspecified as part of exclude objects, excludes nothing.
+          - name: pollingInterval
+            type: String
+            description: |
+              Incremental sync polling interval for all objects. The duration must be from 5 minutes to 24 hours, inclusive.
+              A duration in seconds with up to nine fractional digits, terminated by 's'. Example: "300s".
+            required: true
+      - name: serviceNowSourceConfig
+        type: NestedObject
+        description: |
+          ServiceNow data source configuration.
+        exactly_one_of:
+          - source_config.0.mysql_source_config
+          - source_config.0.oracle_source_config
+          - source_config.0.postgresql_source_config
+          - source_config.0.sql_server_source_config
+          - source_config.0.salesforce_source_config
+          - source_config.0.spanner_source_config
+          - source_config.0.mongodb_source_config
+          - source_config.0.dataverse_source_config
+          - source_config.0.service_now_source_config
+        properties:
+          - name: includeObjects
+            type: NestedObject
+            description: |
+              The objects to retrieve from the source.
+            properties:
+              - name: objects
+                type: Array
+                description: |
+                  Source objects in the catalog.
+                item_type:
+                  description: |
+                    Source object.
+                  type: NestedObject
+                  properties:
+                    - name: objectName
+                      type: String
+                      description: |
+                        The object name.
+                      required: true
+                    - name: properties
+                      type: Array
+                      description: |
+                        Source properties. When unspecified as part of include objects, includes everything.
+                      item_type:
+                        description: |
+                          Source property.
+                        type: NestedObject
+                        properties:
+                          - name: propertyName
+                            type: String
+                            description: |
+                              The property name.
+                            required: true
+                          - name: primaryKey
+                            type: Boolean
+                            description: |
+                              Whether or not the property is a primary key.
+                          - name: properties
+                            type: JsonValue
+                            description: |
+                              Nested source properties, encoded as a JSON string representing a list of SourceProperty objects.
+                              When unspecified as part of include objects, includes everything.
+          - name: excludeObjects
+            type: NestedObject
+            description: |
+              The objects to exclude from the stream.
+            properties:
+              - name: objects
+                type: Array
+                description: |
+                  Source objects in the catalog.
+                item_type:
+                  description: |
+                    Source object.
+                  type: NestedObject
+                  properties:
+                    - name: objectName
+                      type: String
+                      description: |
+                        The object name.
+                      required: true
+                    - name: properties
+                      type: Array
+                      description: |
+                        Source properties. When unspecified as part of exclude objects, excludes nothing.
+                      item_type:
+                        description: |
+                          Source property.
+                        type: NestedObject
+                        properties:
+                          - name: propertyName
+                            type: String
+                            description: |
+                              The property name.
+                            required: true
+                          - name: primaryKey
+                            type: Boolean
+                            description: |
+                              Whether or not the property is a primary key.
+                          - name: properties
+                            type: JsonValue
+                            description: |
+                              Nested source properties, encoded as a JSON string representing a list of SourceProperty objects.
+                              When unspecified as part of exclude objects, excludes nothing.
+          - name: pollingInterval
+            type: String
+            description: |
+              Incremental sync polling interval for all objects. The duration must be from 5 minutes to 24 hours, inclusive.
+              A duration in seconds with up to nine fractional digits, terminated by 's'. Example: "300s".
+            required: true
   - name: destinationConfig
     type: NestedObject
     description: |
