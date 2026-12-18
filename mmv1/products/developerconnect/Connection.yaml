@@ -182,6 +182,7 @@ samples:
         resource_id_vars:
           connection_name: my-connection
           instance_id: my-instance
+        vars:
           deletion_policy: PREVENT
         test_vars_overrides:
           deletion_policy: '"DELETE"'
