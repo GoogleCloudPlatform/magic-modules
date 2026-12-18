@@ -255,7 +255,7 @@ properties:
     # Input-only field: the API parses the GCS object into sourceProjects/sourceFolders and omits it on read.
     ignore_read: true
     description: |
-      Input only. Cloud Storage object path containing a list of project or folder numbers to include in the dataset;
+      Cloud Storage object path containing a list of project or folder numbers to include in the dataset;
       it cannot contain a mix of project and folders.
       The object must be a text file where each line has one of the following entries:
       - Project number, formatted as `projects/{project_number}`, for example, `projects/1234567890`.
