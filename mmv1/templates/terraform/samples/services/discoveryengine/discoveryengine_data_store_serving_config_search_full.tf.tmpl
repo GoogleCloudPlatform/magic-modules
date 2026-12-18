@@ -1,0 +1,176 @@
+resource "google_discovery_engine_data_store" "full" {
+  location                    = "global"
+  data_store_id               = "{{index $.ResourceIdVars "data_store_id"}}"
+  display_name                = "Example search data store"
+  industry_vertical           = "GENERIC"
+  content_config              = "CONTENT_REQUIRED"
+  solution_types              = ["SOLUTION_TYPE_SEARCH"]
+  create_advanced_site_search = false
+
+  document_processing_config {
+    default_parsing_config {
+      digital_parsing_config {}
+    }
+  }
+}
+
+resource "google_discovery_engine_search_engine" "full" {
+  engine_id         = "{{index $.ResourceIdVars "engine_id"}}"
+  collection_id     = "default_collection"
+  location          = google_discovery_engine_data_store.full.location
+  display_name      = "Example search engine"
+  data_store_ids    = [google_discovery_engine_data_store.full.data_store_id]
+  industry_vertical = "GENERIC"
+  search_engine_config {
+    search_tier    = "SEARCH_TIER_ENTERPRISE"
+    search_add_ons = ["SEARCH_ADD_ON_LLM"]
+  }
+}
+
+resource "google_discovery_engine_control" "filter_1" {
+  location      = google_discovery_engine_search_engine.full.location
+  engine_id     = google_discovery_engine_search_engine.full.engine_id
+  control_id    = "{{index $.ResourceIdVars "filter_control_1_id"}}"
+  display_name  = "Filter control 1"
+  solution_type = "SOLUTION_TYPE_SEARCH"
+  use_cases     = ["SEARCH_USE_CASE_SEARCH"]
+  conditions {
+    query_terms {
+      value = "filter1"
+    }
+  }
+  filter_action {
+    filter     = "document_id: ANY(\"doc1\")"
+    data_store = google_discovery_engine_data_store.full.name
+  }
+}
+
+resource "google_discovery_engine_control" "boost_1" {
+  location      = google_discovery_engine_search_engine.full.location
+  engine_id     = google_discovery_engine_search_engine.full.engine_id
+  control_id    = "{{index $.ResourceIdVars "boost_control_1_id"}}"
+  display_name  = "Boost control 1"
+  solution_type = "SOLUTION_TYPE_SEARCH"
+  use_cases     = ["SEARCH_USE_CASE_SEARCH"]
+  conditions {
+    query_terms {
+      value = "boost1"
+    }
+  }
+  boost_action {
+    filter      = "document_id: ANY(\"doc1\")"
+    data_store  = google_discovery_engine_data_store.full.name
+    fixed_boost = 0.5
+  }
+}
+
+resource "google_discovery_engine_control" "redirect_1" {
+  location      = google_discovery_engine_search_engine.full.location
+  engine_id     = google_discovery_engine_search_engine.full.engine_id
+  control_id    = "{{index $.ResourceIdVars "redirect_control_1_id"}}"
+  display_name  = "Redirect control 1"
+  solution_type = "SOLUTION_TYPE_SEARCH"
+  use_cases     = ["SEARCH_USE_CASE_SEARCH"]
+  conditions {
+    query_terms {
+      value = "redirect1"
+    }
+  }
+  redirect_action {
+    redirect_uri = "https://example.com/1"
+  }
+}
+
+resource "google_discovery_engine_control" "synonyms_1" {
+  location      = google_discovery_engine_search_engine.full.location
+  engine_id     = google_discovery_engine_search_engine.full.engine_id
+  control_id    = "{{index $.ResourceIdVars "synonyms_control_1_id"}}"
+  display_name  = "Synonyms control 1"
+  solution_type = "SOLUTION_TYPE_SEARCH"
+  use_cases     = ["SEARCH_USE_CASE_SEARCH"]
+  synonyms_action {
+    synonyms = ["test", "experiment"]
+  }
+}
+
+resource "google_discovery_engine_control" "promote_1" {
+  location      = google_discovery_engine_search_engine.full.location
+  engine_id     = google_discovery_engine_search_engine.full.engine_id
+  control_id    = "{{index $.ResourceIdVars "promote_control_1_id"}}"
+  display_name  = "Promote control 1"
+  solution_type = "SOLUTION_TYPE_SEARCH"
+  use_cases     = ["SEARCH_USE_CASE_SEARCH"]
+  conditions {
+    query_terms {
+      value = "promote1"
+    }
+  }
+  promote_action {
+    data_store = google_discovery_engine_data_store.full.name
+    search_link_promotion {
+      title = "Promoted 1"
+      uri   = "https://example.com/promote1"
+    }
+  }
+}
+
+resource "google_discovery_engine_data_store_serving_config" "{{$.PrimaryResourceId}}" {
+  location             = google_discovery_engine_data_store.full.location
+  data_store_id        = google_discovery_engine_data_store.full.data_store_id
+  serving_config_id    = "{{index $.ResourceIdVars "serving_config_id"}}"
+  display_name         = "Example search serving config"
+  solution_type        = "SOLUTION_TYPE_SEARCH"
+  ranking_expression   = "0.5 * relevance_score"
+  filter_control_ids   = [google_discovery_engine_control.filter_1.control_id]
+  boost_control_ids    = [google_discovery_engine_control.boost_1.control_id]
+  redirect_control_ids = [google_discovery_engine_control.redirect_1.control_id]
+  synonyms_control_ids = [google_discovery_engine_control.synonyms_1.control_id]
+  promote_control_ids  = [google_discovery_engine_control.promote_1.control_id]
+
+  generic_config {
+    content_search_spec {
+      snippet_spec {
+        return_snippet = true
+      }
+      summary_spec {
+        summary_result_count             = 3
+        include_citations                = true
+        ignore_adversarial_query         = true
+        ignore_non_summary_seeking_query = true
+        ignore_low_relevant_content      = true
+        ignore_jail_breaking_query       = true
+        language_code                    = "en"
+        use_semantic_chunks              = true
+        model_prompt_spec {
+          preamble = "Be concise and accurate."
+        }
+        model_spec {
+          version = "stable"
+        }
+      }
+      extractive_content_spec {
+        max_extractive_answer_count     = 2
+        max_extractive_segment_count    = 2
+        return_extractive_segment_score = true
+        num_previous_segments           = 1
+        num_next_segments               = 1
+      }
+      search_result_mode = "DOCUMENTS"
+    }
+  }
+
+  answer_generation_spec {
+    user_defined_classifier_spec {
+      enable_user_defined_classifier = true
+      preamble                       = "Classify the query."
+      model_id                       = "gemini-2.0-flash"
+      task_marker                    = "task:"
+      top_p                          = 0.9
+      top_k                          = 10
+      temperature                    = 0.2
+      seed                           = 42
+    }
+  }
+
+  depends_on = [google_discovery_engine_search_engine.full]
+}

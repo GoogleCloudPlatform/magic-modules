@@ -1,0 +1,46 @@
+resource "google_discovery_engine_data_store" "minimal_summary" {
+  location                    = "global"
+  data_store_id               = "{{index $.ResourceIdVars "data_store_id"}}"
+  display_name                = "tf-test-datastore-min2"
+  industry_vertical           = "GENERIC"
+  content_config              = "CONTENT_REQUIRED"
+  solution_types              = ["SOLUTION_TYPE_SEARCH"]
+  create_advanced_site_search = false
+
+  document_processing_config {
+    default_parsing_config {
+      digital_parsing_config {}
+    }
+  }
+}
+
+resource "google_discovery_engine_search_engine" "minimal_summary" {
+  engine_id         = "{{index $.ResourceIdVars "engine_id"}}"
+  collection_id     = "default_collection"
+  location          = google_discovery_engine_data_store.minimal_summary.location
+  display_name      = "tf-test-engine-min2"
+  data_store_ids    = [google_discovery_engine_data_store.minimal_summary.data_store_id]
+  industry_vertical = "GENERIC"
+  search_engine_config {
+    search_tier    = "SEARCH_TIER_ENTERPRISE"
+    search_add_ons = ["SEARCH_ADD_ON_LLM"]
+  }
+}
+
+resource "google_discovery_engine_data_store_serving_config" "{{$.PrimaryResourceId}}" {
+  location          = google_discovery_engine_data_store.minimal_summary.location
+  data_store_id     = google_discovery_engine_data_store.minimal_summary.data_store_id
+  serving_config_id = "{{index $.ResourceIdVars "serving_config_id"}}"
+  display_name      = "tf-test-serving-config-min2"
+  solution_type     = "SOLUTION_TYPE_SEARCH"
+
+  generic_config {
+    content_search_spec {
+      summary_spec {
+        summary_result_count = 3
+      }
+    }
+  }
+
+  depends_on = [google_discovery_engine_search_engine.minimal_summary]
+}
