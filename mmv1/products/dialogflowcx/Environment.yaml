@@ -52,6 +52,7 @@ custom_code:
   pre_read: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
   pre_update: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
   pre_delete: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  decoder: templates/terraform/decoders/dialogflowcx_environment.go.tmpl
   custom_import: templates/terraform/custom_import/dialogflowcx_environment.go.tmpl
   test_check_destroy: templates/terraform/custom_check_destroy/dialogflow_cx_set_location.go.tmpl
 samples:
@@ -68,6 +69,26 @@ samples:
       - name: dialogflowcx_environment_regional
         resource_id_vars:
           agent_name: issue-12880
+  - name: dialogflowcx_environment_webhook_overrides
+    primary_resource_id: development
+    resource_id_vars:
+      agent_name: dialogflowcx-agent
+      secret_1: dfcx-secret1
+      secret_2: dfcx-secret2
+    steps:
+      - name: dialogflowcx_environment_webhook_overrides_full
+        ignore_read_extra:
+          - webhook_config.0.webhook_overrides.0.generic_web_service.0.oauth_config.0.client_secret
+      - name: dialogflowcx_environment_webhook_overrides_update
+        ignore_read_extra:
+          - webhook_config.0.webhook_overrides.0.generic_web_service.0.oauth_config.0.client_secret
+      - name: dialogflowcx_environment_webhook_overrides_oauth_secret
+      - name: dialogflowcx_environment_webhook_overrides_oauth_secret_update
+      - name: dialogflowcx_environment_webhook_overrides_unset_oauth_secret
+        ignore_read_extra:
+          - webhook_config.0.webhook_overrides.1.generic_web_service.0.oauth_config.0.client_secret
+      - name: dialogflowcx_environment_webhook_overrides_unset_oauth
+      - name: dialogflowcx_environment_webhook_overrides_unset_webhook_config
 parameters:
   - name: parent
     type: String
@@ -113,3 +134,166 @@ properties:
     type: Time
     description: 'Update time of this environment. A timestamp in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits. Examples: "2014-10-02T15:01:23Z" and "2014-10-02T15:01:23.045123456Z".'
     output: true
+  - name: webhookConfig
+    type: NestedObject
+    description: |
+      The webhook configuration for this environment.
+    properties:
+      - name: webhookOverrides
+        type: Array
+        description: |
+          The list of webhooks to override for the agent environment. The webhook must exist in the agent. You can override fields in `generic_web_service` and `service_directory`.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: name
+              type: String
+              required: true
+              description: |
+                The unique identifier of the webhook.
+                Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/webhooks/<WebhookID>`.
+            - name: displayName
+              type: String
+              description: |
+                The human-readable name of the webhook, unique within the agent.
+            - name: timeout
+              type: String
+              description: |
+                Webhook execution timeout. Execution is considered failed if Dialogflow doesn't receive a response from webhook at the end of the timeout period. Defaults to 5 seconds, maximum allowed timeout is 30 seconds.
+                A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.5s".
+            - name: disabled
+              type: Boolean
+              description: |
+                Indicates whether the webhook is disabled.
+            - name: genericWebService
+              type: NestedObject
+              required: true
+              description: |
+                Configuration for a generic web service.
+              properties:
+                - name: uri
+                  type: String
+                  required: true
+                  description: |
+                    The webhook URI for receiving POST requests. It must use https protocol.
+                - name: allowedCaCerts
+                  type: Array
+                  description: |-
+                    Specifies a list of allowed custom CA certificates (in DER format) for
+                    HTTPS verification. This overrides the default SSL trust store. If this
+                    is empty or unspecified, Dialogflow will use Google's default trust store
+                    to verify certificates.
+                    N.B. Make sure the HTTPS server certificates are signed with "subject alt
+                    name". For instance a certificate can be self-signed using the following
+                    command,
+                    ```
+                    openssl x509 -req -days 200 -in example.com.csr \
+                      -signkey example.com.key \
+                      -out example.com.crt \
+                      -extfile <(printf "\nsubjectAltName='DNS:www.example.com'")
+                    ```
+                  item_type:
+                    type: String
+                - name: httpMethod
+                  type: Enum
+                  description: |-
+                    HTTP method for the flexible webhook calls. Standard webhook always uses
+                    POST.
+                  enum_values:
+                    - POST
+                    - GET
+                    - HEAD
+                    - PUT
+                    - DELETE
+                    - PATCH
+                    - OPTIONS
+                - name: oauthConfig
+                  type: NestedObject
+                  description: |-
+                    The OAuth configuration of the webhook. If specified, Dialogflow will
+                    initiate the OAuth client credential flow to exchange an access token
+                    from the 3rd party platform and put it in the auth header.
+                  properties:
+                    - name: clientId
+                      type: String
+                      required: true
+                      description: The client ID provided by the 3rd party platform.
+                    - name: clientSecret
+                      type: String
+                      sensitive: true
+                      description: |-
+                        The client secret provided by the 3rd party platform. If the
+                        `secret_version_for_client_secret` field is set, this field will be
+                        ignored.
+                    - name: scopes
+                      type: Array
+                      description: The OAuth scopes to grant.
+                      item_type:
+                        type: String
+                    - name: secretVersionForClientSecret
+                      type: String
+                      description: |-
+                        The name of the SecretManager secret version resource storing the
+                        client secret. If this field is set, the `client_secret` field will be
+                        ignored.
+                        Format: `projects/{project}/secrets/{secret}/versions/{version}`
+                    - name: tokenEndpoint
+                      type: String
+                      required: true
+                      description: |-
+                        The token endpoint provided by the 3rd party platform to exchange an
+                        access token.
+                - name: parameterMapping
+                  type: KeyValuePairs
+                  description: |-
+                    Maps the values extracted from specific fields of the flexible webhook
+                    response into session parameters.
+                    - Key: session parameter name
+                    - Value: field path in the webhook response
+                - name: requestBody
+                  type: String
+                  description: Defines a custom JSON object as request body to send to flexible webhook.
+                - name: requestHeaders
+                  type: KeyValuePairs
+                  description: The HTTP request headers to send together with webhook requests.
+                - name: secretVersionForUsernamePassword
+                  type: String
+                  description: |-
+                    The SecretManager secret version resource storing the username:password
+                    pair for HTTP Basic authentication.
+                    Format: `projects/{project}/secrets/{secret}/versions/{version}`
+                - name: secretVersionsForRequestHeaders
+                  type: Map
+                  description: |-
+                    The HTTP request headers to send together with webhook requests. Header
+                    values are stored in SecretManager secret versions.
+
+                    When the same header name is specified in both `request_headers` and
+                    `secret_versions_for_request_headers`, the value in
+                    `secret_versions_for_request_headers` will be used.
+                  key_name: key
+                  value_type:
+                    type: NestedObject
+                    properties:
+                      - name: secretVersion
+                        type: String
+                        required: true
+                        description: |
+                          The SecretManager secret version resource storing the header value.
+                          Format: `projects/{project}/secrets/{secret}/versions/{version}`
+                - name: serviceAgentAuth
+                  type: Enum
+                  description: |-
+                    Indicate the auth token type generated from the [Dialogflow service
+                    agent](https://cloud.google.com/iam/docs/service-agents#dialogflow-service-agent).
+                    The generated token is sent in the Authorization header.
+                  enum_values:
+                    - NONE
+                    - ID_TOKEN
+                    - ACCESS_TOKEN
+                - name: webhookType
+                  type: Enum
+                  description: Type of the webhook.
+                  enum_values:
+                    - STANDARD
+                    - FLEXIBLE
