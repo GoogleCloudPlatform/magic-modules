@@ -64,7 +64,7 @@ samples:
       - name: apihub_external_api_full_update
       - name: apihub_external_api_full_unset_attributes_subset
       - name: apihub_external_api_full_unset_string_attribute
-      - name: apihub_external_api_full_unset_all
+      - name: apihub_external_api_basic
 parameters:
   - name: location
     type: String
