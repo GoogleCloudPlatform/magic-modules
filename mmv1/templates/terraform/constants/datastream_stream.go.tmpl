@@ -81,8 +81,11 @@ func resourceDatastreamStreamObjectsSetStyleDiff(diff tpgresource.TerraformResou
 			}
 		}
 		hashFunc := func(v interface{}) int {
-			m := v.(map[string]interface{})
-			return schema.HashString(m["object_name"])
+			b, err := json.Marshal(v)
+			if err != nil {
+				return schema.HashString(fmt.Sprintf("%v", v))
+			}
+			return schema.HashString(string(b))
 		}
 		oldSet := schema.NewSet(hashFunc, old)
 		newSet := schema.NewSet(hashFunc, new)

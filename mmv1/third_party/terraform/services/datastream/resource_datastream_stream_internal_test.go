@@ -82,6 +82,70 @@ func TestDatastreamStreamObjectsSetStyleDiff(t *testing.T) {
 			wantCleared: false,
 		},
 		{
+			name: "same objects with identical fields different order — suppress diff",
+			before: map[string]interface{}{
+				basePath + ".#": 2,
+				basePath + ".0": map[string]interface{}{
+					"object_name": "Account",
+					"fields": []interface{}{
+						map[string]interface{}{"name": "Id", "data_type": "id", "nillable": false},
+					},
+				},
+				basePath + ".1": map[string]interface{}{
+					"object_name": "Contact",
+					"fields": []interface{}{
+						map[string]interface{}{"name": "Email", "data_type": "email", "nillable": true},
+					},
+				},
+			},
+			after: map[string]interface{}{
+				basePath + ".#": 2,
+				basePath + ".0": map[string]interface{}{
+					"object_name": "Contact",
+					"fields": []interface{}{
+						map[string]interface{}{"name": "Email", "data_type": "email", "nillable": true},
+					},
+				},
+				basePath + ".1": map[string]interface{}{
+					"object_name": "Account",
+					"fields": []interface{}{
+						map[string]interface{}{"name": "Id", "data_type": "id", "nillable": false},
+					},
+				},
+			},
+			keysPrefix:  []string{basePath + ".0.object_name", basePath + ".1.object_name"},
+			wantCleared: true,
+		},
+		{
+			name: "same object_name with modified fields — show diff",
+			before: map[string]interface{}{
+				basePath + ".#": 2,
+				basePath + ".0": map[string]interface{}{
+					"object_name": "Account",
+					"fields": []interface{}{
+						map[string]interface{}{"name": "Name", "data_type": "string", "nillable": true},
+					},
+				},
+				basePath + ".1": map[string]interface{}{
+					"object_name": "Contact",
+				},
+			},
+			after: map[string]interface{}{
+				basePath + ".#": 2,
+				basePath + ".0": map[string]interface{}{
+					"object_name": "Account",
+					"fields": []interface{}{
+						map[string]interface{}{"name": "Name", "data_type": "textarea", "nillable": false},
+					},
+				},
+				basePath + ".1": map[string]interface{}{
+					"object_name": "Contact",
+				},
+			},
+			keysPrefix:  []string{basePath + ".0.fields.0.data_type", basePath + ".0.fields.0.nillable"},
+			wantCleared: false,
+		},
+		{
 			name: "no changes — no action",
 			before: map[string]interface{}{
 				basePath + ".#": 2,
