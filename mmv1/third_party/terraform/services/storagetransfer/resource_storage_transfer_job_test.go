@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/storage"
 	"github.com/hashicorp/terraform-provider-google/google/services/storagetransfer"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
 func TestAccStorageTransferJob_basic(t *testing.T) {
@@ -150,46 +151,53 @@ func TestAccStorageTransferReplicationJob_basic(t *testing.T) {
 				ResourceName:      "google_storage_transfer_job.transfer_job",
 				ImportState:       true,
 				ImportStateVerify: true,
+				// latest_operation_name is populated and rotated asynchronously by the API as replication operations start.
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 			{
 				Config: testAccStorageTransferReplicationJob_basic(envvar.GetTestProjectFromEnv(), testDataSourceBucketName, testDataSinkName, testUpdatedTransferReplicationJobDescription),
 			},
 			{
-				ResourceName:      "google_storage_transfer_job.transfer_job",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_storage_transfer_job.transfer_job",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 			{
 				Config: testAccStorageTransferReplicationJob_with_transferOptions(envvar.GetTestProjectFromEnv(), testDataSourceBucketName, testDataSinkName, testUpdatedTransferReplicationJobDescription, true, false, testOverwriteWhen[0]),
 			},
 			{
-				ResourceName:      "google_storage_transfer_job.transfer_job",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_storage_transfer_job.transfer_job",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 			{
 				Config: testAccStorageTransferReplicationJob_with_transferOptions(envvar.GetTestProjectFromEnv(), testDataSourceBucketName, testDataSinkName, testUpdatedTransferReplicationJobDescription, false, false, testOverwriteWhen[1]),
 			},
 			{
-				ResourceName:      "google_storage_transfer_job.transfer_job",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_storage_transfer_job.transfer_job",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 			{
 				Config: testAccStorageTransferReplicationJob_with_transferOptions(envvar.GetTestProjectFromEnv(), testDataSourceBucketName, testDataSinkName, testUpdatedTransferReplicationJobDescription, false, false, testOverwriteWhen[2]),
 			},
 			{
-				ResourceName:      "google_storage_transfer_job.transfer_job",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_storage_transfer_job.transfer_job",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 			{
 				Config: testAccStorageTransferReplicationJob_with_metadataOptions(envvar.GetTestProjectFromEnv(), testDataSourceBucketName, testDataSinkName, testUpdatedTransferReplicationJobDescription, false, false, testOverwriteWhen[2]),
 			},
 			{
-				ResourceName:      "google_storage_transfer_job.transfer_job",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_storage_transfer_job.transfer_job",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 		}})
 }
@@ -409,22 +417,26 @@ func TestAccStorageTransferJob_eventStream(t *testing.T) {
 				ResourceName:      "google_storage_transfer_job.transfer_job",
 				ImportState:       true,
 				ImportStateVerify: true,
+				// latest_operation_name is populated asynchronously by the API when an event-driven transfer operation starts.
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 			{
 				Config: testAccStorageTransferJob_eventStream(envvar.GetTestProjectFromEnv(), testDataSourceBucketName, testDataSinkName, testEventStreamPubSubTopicName, testPubSubSubscriptionName, testTransferJobDescription, eventStreamStart[1], eventStreamEnd[0]),
 			},
 			{
-				ResourceName:      "google_storage_transfer_job.transfer_job",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_storage_transfer_job.transfer_job",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 			{
 				Config: testAccStorageTransferJob_eventStream(envvar.GetTestProjectFromEnv(), testDataSourceBucketName, testDataSinkName, testEventStreamPubSubTopicName, testPubSubSubscriptionName, testTransferJobDescription, eventStreamStart[1], eventStreamEnd[1]),
 			},
 			{
-				ResourceName:      "google_storage_transfer_job.transfer_job",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_storage_transfer_job.transfer_job",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 		},
 	})
@@ -627,6 +639,8 @@ func TestAccStorageTransferJob_withServiceAccount(t *testing.T) {
 				ResourceName:      "google_storage_transfer_job.with_sa",
 				ImportState:       true,
 				ImportStateVerify: true,
+				// latest_operation_name is populated asynchronously by the API when a one-time transfer operation starts.
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 			{
 				Config: testAccStorageTransferJob_withServiceAccount_updated(testTransferJobDescription, testSourceBucketName, testSinkBucketName, testServiceAccountId, testUpdatedServiceAccountId, envvar.GetTestProjectFromEnv()),
@@ -635,17 +649,19 @@ func TestAccStorageTransferJob_withServiceAccount(t *testing.T) {
 				),
 			},
 			{
-				ResourceName:      "google_storage_transfer_job.with_sa",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_storage_transfer_job.with_sa",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 			{
 				Config: testAccStorageTransferJob_withServiceAccount_removed(testTransferJobDescription, testSourceBucketName, testSinkBucketName, envvar.GetTestProjectFromEnv()),
 			},
 			{
-				ResourceName:      "google_storage_transfer_job.with_sa",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_storage_transfer_job.with_sa",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 		},
 	})
@@ -706,8 +722,9 @@ func TestAccStorageTransferJob_azureBlobStorageDataSourcePrivateNetwork(t *testi
 				ResourceName:      "google_storage_transfer_job.transfer_job",
 				ImportState:       true,
 				ImportStateVerify: true,
-				// azure_credentials is input-only on the API and not returned on Read.
-				ImportStateVerifyIgnore: []string{"transfer_spec.0.azure_blob_storage_data_source.0.azure_credentials"},
+				// azure_credentials is input-only on the API and not returned on Read;
+				// latest_operation_name is populated asynchronously when a one-time transfer operation starts.
+				ImportStateVerifyIgnore: []string{"transfer_spec.0.azure_blob_storage_data_source.0.azure_credentials", "latest_operation_name"},
 			},
 			{
 				Config: testAccStorageTransferJob_azureBlobStorageDataSourcePrivateNetwork(project, testDataSinkName, namespaceId, serviceIdA, serviceIdB, location, "b"),
@@ -722,7 +739,7 @@ func TestAccStorageTransferJob_azureBlobStorageDataSourcePrivateNetwork(t *testi
 				ResourceName:            "google_storage_transfer_job.transfer_job",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"transfer_spec.0.azure_blob_storage_data_source.0.azure_credentials"},
+				ImportStateVerifyIgnore: []string{"transfer_spec.0.azure_blob_storage_data_source.0.azure_credentials", "latest_operation_name"},
 			},
 		},
 	})
@@ -758,6 +775,8 @@ func TestAccStorageTransferJob_transferManifest(t *testing.T) {
 				ResourceName:      "google_storage_transfer_job.transfer_job",
 				ImportState:       true,
 				ImportStateVerify: true,
+				// latest_operation_name is populated asynchronously by the API when a one-time transfer operation starts.
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 			{
 				Config: testAccStorageTransferJob_withTransferManifest(project, src, dst, desc, manifestV2),
@@ -770,9 +789,10 @@ func TestAccStorageTransferJob_transferManifest(t *testing.T) {
 				),
 			},
 			{
-				ResourceName:      "google_storage_transfer_job.transfer_job",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_storage_transfer_job.transfer_job",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 			{
 				Config: testAccStorageTransferJob_withoutTransferManifest(project, src, dst, desc),
@@ -784,9 +804,10 @@ func TestAccStorageTransferJob_transferManifest(t *testing.T) {
 				),
 			},
 			{
-				ResourceName:      "google_storage_transfer_job.transfer_job",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_storage_transfer_job.transfer_job",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"latest_operation_name"},
 			},
 		},
 	})
@@ -814,7 +835,11 @@ func testAccStorageTransferJobDestroyProducer(t *testing.T) func(s *terraform.St
 
 			res, err := storagetransfer.NewClient(config, config.UserAgent).TransferJobs.Get(name, project).Do()
 			if err != nil {
-				return fmt.Errorf("Transfer Job does not exist, should exist and be DELETED")
+				// Deleted replication jobs can be garbage-collected immediately by the API and return 404.
+				if transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+					continue
+				}
+				return fmt.Errorf("Transfer Job does not exist, should exist and be DELETED: %w", err)
 			}
 			if res.Status != "DELETED" {
 				return fmt.Errorf("Transfer Job not set to DELETED")
@@ -3293,4 +3318,315 @@ resource "google_storage_transfer_job" "transfer_job" {
 		transferJobDescription,
 		project,
 	)
+}
+
+func TestAccStorageTransferJob_endTimeOfDay(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"project":       envvar.GetTestProjectFromEnv(),
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccStorageTransferJobDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccStorageTransferJob_endTimeOfDaySet(context),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.0.hours", "14"),
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.0.minutes", "30"),
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.0.seconds", "15"),
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.0.nanos", "500"),
+				),
+			},
+			{
+				ResourceName:      "google_storage_transfer_job.transfer_job",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccStorageTransferJob_endTimeOfDayUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_storage_transfer_job.transfer_job", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.0.hours", "18"),
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.0.minutes", "45"),
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.0.seconds", "30"),
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.0.nanos", "250"),
+				),
+			},
+			{
+				ResourceName:      "google_storage_transfer_job.transfer_job",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccStorageTransferJob_endTimeOfDayUnset(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_storage_transfer_job.transfer_job", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					// When schedule_end_date is set without end_time_of_day, the API backfills 23:59:59.0
+					// and diffSuppressEmptyEndTimeOfDay suppresses perpetual diffs.
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.0.hours", "23"),
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.0.minutes", "59"),
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.0.seconds", "59"),
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.0.nanos", "0"),
+				),
+			},
+			{
+				ResourceName:      "google_storage_transfer_job.transfer_job",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccStorageTransferJob_endTimeOfDayRemoveEndDate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_storage_transfer_job.transfer_job", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.schedule_end_date.#", "0"),
+					resource.TestCheckResourceAttr("google_storage_transfer_job.transfer_job", "schedule.0.end_time_of_day.#", "0"),
+				),
+			},
+			{
+				ResourceName:      "google_storage_transfer_job.transfer_job",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccStorageTransferJob_endTimeOfDayBase(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_storage_transfer_project_service_account" "default" {
+  project = "%{project}"
+}
+
+resource "google_storage_bucket" "data_source" {
+  name                        = "tf-test-sts-etod-src-%{random_suffix}"
+  project                     = "%{project}"
+  location                    = "US"
+  force_destroy               = true
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_iam_member" "data_source" {
+  bucket = google_storage_bucket.data_source.name
+  role   = "roles/storage.admin"
+  member = "serviceAccount:${data.google_storage_transfer_project_service_account.default.email}"
+}
+
+resource "google_storage_bucket" "data_sink" {
+  name                        = "tf-test-sts-etod-dst-%{random_suffix}"
+  project                     = "%{project}"
+  location                    = "US"
+  force_destroy               = true
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_iam_member" "data_sink" {
+  bucket = google_storage_bucket.data_sink.name
+  role   = "roles/storage.admin"
+  member = "serviceAccount:${data.google_storage_transfer_project_service_account.default.email}"
+}
+`, context)
+}
+
+func testAccStorageTransferJob_endTimeOfDaySet(context map[string]interface{}) string {
+	return testAccStorageTransferJob_endTimeOfDayBase(context) + acctest.Nprintf(`
+resource "google_storage_transfer_job" "transfer_job" {
+  description = "tf-test-sts-etod-%{random_suffix}"
+  project     = "%{project}"
+
+  transfer_spec {
+    gcs_data_source {
+      bucket_name = google_storage_bucket.data_source.name
+      path        = "foo/bar/"
+    }
+    gcs_data_sink {
+      bucket_name = google_storage_bucket.data_sink.name
+      path        = "foo/bar/"
+    }
+  }
+
+  schedule {
+    schedule_start_date {
+      year  = 2029
+      month = 1
+      day   = 1
+    }
+    schedule_end_date {
+      year  = 2029
+      month = 12
+      day   = 31
+    }
+    start_time_of_day {
+      hours   = 1
+      minutes = 0
+      seconds = 0
+      nanos   = 0
+    }
+    end_time_of_day {
+      hours   = 14
+      minutes = 30
+      seconds = 15
+      nanos   = 500
+    }
+    repeat_interval = "86400s"
+  }
+
+  depends_on = [
+    google_storage_bucket_iam_member.data_source,
+    google_storage_bucket_iam_member.data_sink,
+  ]
+}
+`, context)
+}
+
+func testAccStorageTransferJob_endTimeOfDayUpdate(context map[string]interface{}) string {
+	return testAccStorageTransferJob_endTimeOfDayBase(context) + acctest.Nprintf(`
+resource "google_storage_transfer_job" "transfer_job" {
+  description = "tf-test-sts-etod-%{random_suffix}"
+  project     = "%{project}"
+
+  transfer_spec {
+    gcs_data_source {
+      bucket_name = google_storage_bucket.data_source.name
+      path        = "foo/bar/"
+    }
+    gcs_data_sink {
+      bucket_name = google_storage_bucket.data_sink.name
+      path        = "foo/bar/"
+    }
+  }
+
+  schedule {
+    schedule_start_date {
+      year  = 2029
+      month = 1
+      day   = 1
+    }
+    schedule_end_date {
+      year  = 2029
+      month = 12
+      day   = 31
+    }
+    start_time_of_day {
+      hours   = 1
+      minutes = 0
+      seconds = 0
+      nanos   = 0
+    }
+    end_time_of_day {
+      hours   = 18
+      minutes = 45
+      seconds = 30
+      nanos   = 250
+    }
+    repeat_interval = "86400s"
+  }
+
+  depends_on = [
+    google_storage_bucket_iam_member.data_source,
+    google_storage_bucket_iam_member.data_sink,
+  ]
+}
+`, context)
+}
+
+func testAccStorageTransferJob_endTimeOfDayUnset(context map[string]interface{}) string {
+	return testAccStorageTransferJob_endTimeOfDayBase(context) + acctest.Nprintf(`
+resource "google_storage_transfer_job" "transfer_job" {
+  description = "tf-test-sts-etod-%{random_suffix}"
+  project     = "%{project}"
+
+  transfer_spec {
+    gcs_data_source {
+      bucket_name = google_storage_bucket.data_source.name
+      path        = "foo/bar/"
+    }
+    gcs_data_sink {
+      bucket_name = google_storage_bucket.data_sink.name
+      path        = "foo/bar/"
+    }
+  }
+
+  schedule {
+    schedule_start_date {
+      year  = 2029
+      month = 1
+      day   = 1
+    }
+    schedule_end_date {
+      year  = 2029
+      month = 12
+      day   = 31
+    }
+    start_time_of_day {
+      hours   = 1
+      minutes = 0
+      seconds = 0
+      nanos   = 0
+    }
+    repeat_interval = "86400s"
+  }
+
+  depends_on = [
+    google_storage_bucket_iam_member.data_source,
+    google_storage_bucket_iam_member.data_sink,
+  ]
+}
+`, context)
+}
+
+func testAccStorageTransferJob_endTimeOfDayRemoveEndDate(context map[string]interface{}) string {
+	return testAccStorageTransferJob_endTimeOfDayBase(context) + acctest.Nprintf(`
+resource "google_storage_transfer_job" "transfer_job" {
+  description = "tf-test-sts-etod-%{random_suffix}"
+  project     = "%{project}"
+
+  transfer_spec {
+    gcs_data_source {
+      bucket_name = google_storage_bucket.data_source.name
+      path        = "foo/bar/"
+    }
+    gcs_data_sink {
+      bucket_name = google_storage_bucket.data_sink.name
+      path        = "foo/bar/"
+    }
+  }
+
+  schedule {
+    schedule_start_date {
+      year  = 2029
+      month = 1
+      day   = 1
+    }
+    start_time_of_day {
+      hours   = 1
+      minutes = 0
+      seconds = 0
+      nanos   = 0
+    }
+    repeat_interval = "86400s"
+  }
+
+  depends_on = [
+    google_storage_bucket_iam_member.data_source,
+    google_storage_bucket_iam_member.data_sink,
+  ]
+}
+`, context)
 }
