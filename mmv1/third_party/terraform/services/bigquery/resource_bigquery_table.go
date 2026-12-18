@@ -1750,8 +1750,6 @@ func ResourceBigQueryTable() *schema.Resource {
 				Description: `The tags attached to this table. Tag keys are globally unique. Tag key is expected to be in the namespaced format, for example "123456789012/environment" where 123456789012 is the ID of the parent organization or project resource for this tag key. Tag value is expected to be the short name, for example "Production".`,
 			},
 			// ExternalCatalogTableOptions: [Optional] Options defining open source compatible table.
-			// Computed because BigQuery sets it on BigLake tables after an Iceberg metadata export,
-			// and the API doesn't allow removing it.
 			"external_catalog_table_options": {
 				Type:        schema.TypeList,
 				Optional:    true,
