@@ -809,7 +809,6 @@ properties:
         - name: apiKey
           type: String
           description: Input only. The API key of the MCP server.
-          ignore_read: true
           sensitive: true
         - name: apiKeyHeader
           type: String
@@ -825,7 +824,6 @@ properties:
         - name: clientSecret
           type: String
           description: Input only. The client secret for authentication.
-          ignore_read: true
           sensitive: true
         - name: description
           type: String
