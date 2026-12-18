@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/dnaeon/go-vcr/cassette"
@@ -554,4 +555,102 @@ func TestRunVcrSubtest(t *testing.T) {
 		}()
 		t.Parallel()
 	})
+}
+
+func TestResolveTestFixturePaths(t *testing.T) {
+	rootDir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatalf("eval symlinks on temp dir: %v", err)
+	}
+	sharedDir := filepath.Join(rootDir, "test-fixtures")
+	svcDir := filepath.Join(rootDir, "services", "example")
+	localDir := filepath.Join(svcDir, "test-fixtures")
+	otherDir := filepath.Join(rootDir, "services", "other", "test-fixtures")
+
+	for _, dir := range []string{sharedDir, localDir, otherDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", dir, err)
+		}
+	}
+
+	sharedCert := filepath.Join(sharedDir, "cert.pem")
+	sharedKey := filepath.Join(sharedDir, "private-key.pem")
+	localCert := filepath.Join(localDir, "local.pem")
+	otherFile := filepath.Join(otherDir, "alt.pem")
+	for _, f := range []string{sharedCert, sharedKey, localCert, otherFile} {
+		if err := os.WriteFile(f, []byte("test"), 0o644); err != nil {
+			t.Fatalf("write %s: %v", f, err)
+		}
+	}
+
+	t.Chdir(svcDir)
+
+	absSharedCert := filepath.ToSlash(sharedCert)
+	absSharedKey := filepath.ToSlash(sharedKey)
+	absOtherFile := filepath.ToSlash(otherFile)
+
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			name: "shared fixture in HCL file functions",
+			in: `resource "test" "x" {
+  cert = file("../../test-fixtures/cert.pem")
+  key  = filebase64("../../test-fixtures/private-key.pem")
+  hash = filesha256("../../test-fixtures/private-key.pem")
+}`,
+			want: fmt.Sprintf(`resource "test" "x" {
+  cert = file(%q)
+  key  = filebase64(%q)
+  hash = filesha256(%q)
+}`, absSharedCert, absSharedKey, absSharedKey),
+		},
+		{
+			name: "dot-slash parent-relative fixture",
+			in:   `cert = file("./../../test-fixtures/cert.pem")`,
+			want: fmt.Sprintf(`cert = file(%q)`, absSharedCert),
+		},
+		{
+			name: "sibling service fixture",
+			in:   `cert = file("../other/test-fixtures/alt.pem")`,
+			want: fmt.Sprintf(`cert = file(%q)`, absOtherFile),
+		},
+		{
+			name: "attribute source path",
+			in:   `source = "../../test-fixtures/cert.pem"`,
+			want: fmt.Sprintf(`source = %q`, absSharedCert),
+		},
+		{
+			name: "service-local fixtures unchanged",
+			in: `a = file("test-fixtures/local.pem")
+b = file("./test-fixtures/local.pem")`,
+			want: `a = file("test-fixtures/local.pem")
+b = file("./test-fixtures/local.pem")`,
+		},
+		{
+			name: "absolute path unchanged",
+			in:   `cert = file("/path/to/test-fixtures/cert.pem")`,
+			want: `cert = file("/path/to/test-fixtures/cert.pem")`,
+		},
+		{
+			name: "non-existent parent-relative fixture unchanged",
+			in:   `cert = file("../../test-fixtures/missing.pem")`,
+			want: `cert = file("../../test-fixtures/missing.pem")`,
+		},
+		{
+			name: "separate quoted strings on same line unchanged",
+			in:   `a = "../../other" # "test-fixtures/cert.pem"`,
+			want: `a = "../../other" # "test-fixtures/cert.pem"`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := acctest.ResolveTestFixturePaths(tc.in); got != tc.want {
+				t.Errorf("ResolveTestFixturePaths() mismatch:\ngot:\n%s\nwant:\n%s", got, tc.want)
+			}
+		})
+	}
 }

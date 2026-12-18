@@ -53,6 +53,7 @@ var (
 	regionTagLineRegexp                = regexp.MustCompile(`# \[[a-zA-Z_ ]+\]\n`)
 	regionTagTrailingRegexp            = regexp.MustCompile(`\n# \[[a-zA-Z_ ]+\]`)
 	testPlaceholderRegexp              = regexp.MustCompile(`%\{([^{}]+)\}`)
+	docPathRegexp                      = regexp.MustCompile(`"(?:(?:\./|(?:\.\./)+(?:[a-zA-Z0-9_-]+/)*)?test-fixtures/|path/to/|\.\./static/img/)([^"]+)"`)
 	unqualifiedPrimaryResourceIdRegexp = regexp.MustCompile(`\{\{-?\s*\.PrimaryResourceId\b`)
 )
 
@@ -499,6 +500,7 @@ func (s *Step) SetHCLText(sysfs fs.FS) {
 	re2 := regionTagTrailingRegexp
 	s.DocumentationHCLText = re1.ReplaceAllString(s.DocumentationHCLText, "")
 	s.DocumentationHCLText = re2.ReplaceAllString(s.DocumentationHCLText, "")
+	s.DocumentationHCLText = SubstituteDocPaths(s.DocumentationHCLText)
 
 	testResourceIdVars := make(map[string]string)
 	testVars := make(map[string]string)
@@ -690,6 +692,13 @@ func SubstituteExamplePaths(config string) string {
 	config = strings.ReplaceAll(config, "path/to/id_rsa.pub", "../static/ssh_rsa.pub")
 	config = strings.ReplaceAll(config, "path/to/certificate.crt", "../static/ssl_cert/test.crt")
 	return config
+}
+
+// SubstituteDocPaths rewrites quoted local test-fixture, legacy static image,
+// and relative "path/to/..." paths in generated documentation HCL to
+// "/path/to/<file>".
+func SubstituteDocPaths(config string) string {
+	return docPathRegexp.ReplaceAllString(config, `"/path/to/$1"`)
 }
 
 func SubstituteTestPaths(config string) string {

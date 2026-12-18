@@ -83,9 +83,6 @@ samples:
         resource_id_vars:
           parameter_id: regional_parameter
           parameter_version_id: regional_parameter_version
-          data: regional-parameter-json-data.json
-        test_vars_overrides:
-          data: '"./test-fixtures/regional_parameter_data_json_format.json"'
   - name: regional_parameter_version_with_yaml_format_with_file
     primary_resource_id: regional-parameter-version-with-yaml-format-with-file
     steps:
@@ -93,9 +90,6 @@ samples:
         resource_id_vars:
           parameter_id: regional_parameter
           parameter_version_id: regional_parameter_version
-          data: regional-parameter-yaml-data.yaml
-        test_vars_overrides:
-          data: '"./test-fixtures/regional_parameter_data_yaml_format.yaml"'
   - name: regional_parameter_version_with_data_crc32c
     primary_resource_id: regional-parameter-version-with-data-crc32c
     steps:

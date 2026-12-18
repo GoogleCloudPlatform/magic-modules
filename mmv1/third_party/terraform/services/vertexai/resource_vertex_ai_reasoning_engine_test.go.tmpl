@@ -716,7 +716,7 @@ resource "google_vertex_ai_reasoning_engine" "reasoning_engine" {
   spec {
     source_code_spec {
       inline_source {
-        source_archive = filebase64("./test-fixtures/agent_src2.tar.gz")
+        source_archive = filebase64("./test-fixtures/agent_src.tar.gz")
       }
 
       image_spec {

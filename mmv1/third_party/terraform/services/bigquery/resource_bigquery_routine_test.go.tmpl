@@ -216,7 +216,7 @@ func TestAccBigQueryRoutine_bigQueryRoutineRemoteFunction(t *testing.T) {
 
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
-		"zip_path":      "./test-fixtures/function-source.zip",
+		"zip_path":      "../../test-fixtures/function-source.zip",
 	}
 
 	acctest.VcrTest(t, resource.TestCase{

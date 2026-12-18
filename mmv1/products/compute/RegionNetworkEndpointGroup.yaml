@@ -65,7 +65,7 @@ samples:
           bucket_name: 'cloudfunctions-function-example-bucket'
           zip_path: 'path/to/index.zip'
         test_vars_overrides:
-          'zip_path': 'acctest.CreateZIPArchiveForCloudFunctionSource(t, "./test-fixtures/http_trigger.js")'
+          'zip_path': 'acctest.CreateZIPArchiveForCloudFunctionSource(t, "../../test-fixtures/http_trigger.js")'
   - name: 'region_network_endpoint_group_cloudrun'
     primary_resource_id: 'cloudrun_neg'
     steps:

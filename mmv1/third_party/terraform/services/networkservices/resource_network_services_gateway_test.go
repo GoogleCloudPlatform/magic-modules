@@ -266,8 +266,8 @@ resource "google_certificate_manager_certificate" "default" {
   name        = "tf-test-my-certificate-%{random_suffix}"
   location    = "us-central1"
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -357,8 +357,8 @@ resource "google_certificate_manager_certificate" "default" {
   name        = "tf-test-my-certificate-%{random_suffix}"
   location    = "us-central1"
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -465,8 +465,8 @@ resource "google_certificate_manager_certificate" "default" {
   name        = "%s"
   location    = "us-east1"
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -536,8 +536,8 @@ resource "google_certificate_manager_certificate" "default" {
   name        = "%s"
   location    = "us-east1"
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -545,8 +545,8 @@ resource "google_certificate_manager_certificate" "newcm" {
   name        = "%s"
   location    = "us-east1"
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -671,8 +671,8 @@ resource "google_certificate_manager_certificate" "default" {
   name        = "%s"
   location    = "us-west1"
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -765,8 +765,8 @@ resource "google_certificate_manager_certificate" "default" {
   name        = "%s"
   location    = "us-west1"
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -887,8 +887,8 @@ resource "google_certificate_manager_certificate" "default" {
   name        = "%s"
   location    = "us-west2"
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -996,8 +996,8 @@ resource "google_certificate_manager_certificate" "default" {
   name        = "%s"
   location    = "us-west2"
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -1289,8 +1289,8 @@ resource "google_certificate_manager_certificate" "default" {
   location = "%{region}"
 
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -1526,8 +1526,8 @@ resource "google_certificate_manager_certificate" "default" {
   location = "%{region}"
 
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -1723,8 +1723,8 @@ resource "google_certificate_manager_certificate" "default" {
   location = "%{region}"
 
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -1733,8 +1733,8 @@ resource "google_certificate_manager_certificate" "newcm" {
   location = "%{region}"
 
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 
@@ -2008,8 +2008,8 @@ resource "google_certificate_manager_certificate" "default" {
   location = "%{region}"
 
   self_managed {
-    pem_certificate = file("test-fixtures/cert.pem")
-    pem_private_key = file("test-fixtures/private-key.pem")
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 

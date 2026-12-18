@@ -600,3 +600,129 @@ oics_vars_overrides:
 		}
 	})
 }
+
+func TestSubstituteDocPaths(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			name: "service-local fixture",
+			in:   `cert = file("test-fixtures/cert.pem")`,
+			want: `cert = file("/path/to/cert.pem")`,
+		},
+		{
+			name: "dot-relative fixture and nested path",
+			in:   `source = "./test-fixtures/hello-world-flask/main.py"`,
+			want: `source = "/path/to/hello-world-flask/main.py"`,
+		},
+		{
+			name: "shared parent-relative fixture",
+			in:   `cert = file("../../test-fixtures/cert.pem")`,
+			want: `cert = file("/path/to/cert.pem")`,
+		},
+		{
+			name: "cross-service relative fixture",
+			in:   `cert = file("../other/test-fixtures/cert.pem")`,
+			want: `cert = file("/path/to/cert.pem")`,
+		},
+		{
+			name: "multi-segment parent-relative fixture",
+			in:   `cert = file("../../services/other/test-fixtures/cert.pem")`,
+			want: `cert = file("/path/to/cert.pem")`,
+		},
+		{
+			name: "legacy static header logo",
+			in:   `source = "../static/img/header-logo.png"`,
+			want: `source = "/path/to/header-logo.png"`,
+		},
+		{
+			name: "relative path/to placeholder",
+			in:   `key = file("path/to/private.key")`,
+			want: `key = file("/path/to/private.key")`,
+		},
+		{
+			name: "nested relative path/to placeholder",
+			in:   `payload = filebase64("path/to/my/payload.json")`,
+			want: `payload = filebase64("/path/to/my/payload.json")`,
+		},
+		{
+			name: "already-absolute /path/to unchanged",
+			in:   `source = "/path/to/function-source.zip"`,
+			want: `source = "/path/to/function-source.zip"`,
+		},
+		{
+			name: "GCS URI containing path/to unchanged",
+			in:   `location = "gs://bucket/path/to/somewhere/"`,
+			want: `location = "gs://bucket/path/to/somewhere/"`,
+		},
+		{
+			name: "repo path containing test-fixtures unchanged",
+			in:   `dir = "mmv1/third_party/terraform/services/vertexai/test-fixtures/mds_agent_src"`,
+			want: `dir = "mmv1/third_party/terraform/services/vertexai/test-fixtures/mds_agent_src"`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := resource.SubstituteDocPaths(tc.in); got != tc.want {
+				t.Errorf("SubstituteDocPaths(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestStep_SetHCLText_DocPaths(t *testing.T) {
+	t.Parallel()
+
+	sysfs := fstest.MapFS{
+		"templates/terraform/samples/services/certmgr/sample.tf.tmpl": &fstest.MapFile{
+			Data: []byte(`resource "google_example" "{{$.PrimaryResourceId}}" {
+  shared   = file("../../test-fixtures/cert.pem")
+  local    = file("test-fixtures/local-only.pem")
+  var_path = file("{{index $.Vars "cert_path"}}")
+}
+`),
+		},
+	}
+
+	st := &resource.Step{
+		Name:              "sample",
+		ConfigPath:        "templates/terraform/samples/services/certmgr/sample.tf.tmpl",
+		PrimaryResourceId: "primary",
+		Vars: resource.StepVars{
+			"cert_path": "../../test-fixtures/cert.pem",
+		},
+	}
+	st.SetHCLText(sysfs)
+
+	wantDoc := `resource "google_example" "primary" {
+  shared   = file("/path/to/cert.pem")
+  local    = file("/path/to/local-only.pem")
+  var_path = file("/path/to/cert.pem")
+}
+`
+	wantTest := `resource "google_example" "primary" {
+  shared   = file("../../test-fixtures/cert.pem")
+  local    = file("test-fixtures/local-only.pem")
+  var_path = file("%{cert_path}")
+}
+`
+	wantContext := map[string]string{
+		"cert_path": `"../../test-fixtures/cert.pem"`,
+	}
+
+	if diff := cmp.Diff(wantDoc, st.DocumentationHCLText); diff != "" {
+		t.Errorf("DocumentationHCLText mismatch (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff(wantTest, st.TestHCLText); diff != "" {
+		t.Errorf("TestHCLText mismatch (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff(wantContext, st.TestContextVars); diff != "" {
+		t.Errorf("TestContextVars mismatch (-want +got):\n%s", diff)
+	}
+}
