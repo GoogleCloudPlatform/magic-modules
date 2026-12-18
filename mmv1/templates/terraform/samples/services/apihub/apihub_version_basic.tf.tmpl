@@ -1,7 +1,14 @@
+resource "google_apihub_api" "example" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  api_id       = "{{index $.ResourceIdVars "api_id"}}"
+  display_name = "Example API"
+}
+
 resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
   project      = "{{index $.Vars "project"}}"
   location     = "us-central1"
-  api          = "{{index $.Vars "api"}}"
+  api          = google_apihub_api.example.api_id
   version_id   = "{{index $.ResourceIdVars "version_id"}}"
   display_name = "v1.0.0"
 }

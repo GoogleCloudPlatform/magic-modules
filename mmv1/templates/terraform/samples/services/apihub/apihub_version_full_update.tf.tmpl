@@ -1,3 +1,10 @@
+resource "google_apihub_api" "example" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  api_id       = "{{index $.ResourceIdVars "api_id"}}"
+  display_name = "Example API"
+}
+
 resource "google_apihub_attribute" "enum_attr" {
   project      = "{{index $.Vars "project"}}"
   location     = "us-central1"
@@ -24,6 +31,8 @@ resource "google_apihub_attribute" "string_attr" {
   display_name = "Version String Attribute"
   scope        = "VERSION"
   data_type    = "STRING"
+
+  depends_on = [google_apihub_attribute.enum_attr]
 }
 
 resource "google_apihub_attribute" "json_attr" {
@@ -33,6 +42,8 @@ resource "google_apihub_attribute" "json_attr" {
   display_name = "Version JSON Attribute"
   scope        = "VERSION"
   data_type    = "JSON"
+
+  depends_on = [google_apihub_attribute.string_attr]
 }
 
 resource "google_apihub_attribute" "uri_attr" {
@@ -42,20 +53,26 @@ resource "google_apihub_attribute" "uri_attr" {
   display_name = "Version URI Attribute"
   scope        = "VERSION"
   data_type    = "URI"
+
+  depends_on = [google_apihub_attribute.json_attr]
+}
+
+locals {
+  deployments = [
+    "{{index $.Vars "deployment_1"}}",
+    "{{index $.Vars "deployment_2"}}",
+  ]
 }
 
 resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
   project             = "{{index $.Vars "project"}}"
   location            = "us-central1"
-  api                 = "{{index $.Vars "api"}}"
+  api                 = google_apihub_api.example.api_id
   version_id          = "{{index $.ResourceIdVars "version_id"}}"
   display_name        = "v1.1.0"
   description         = "Updated version description"
-  deployments = [
-    "projects/${google_apihub_attribute.enum_attr.project}/locations/us-central1/deployments/{{index $.Vars "deployment_1"}}",
-    "projects/${google_apihub_attribute.enum_attr.project}/locations/us-central1/deployments/{{index $.Vars "deployment_2"}}",
-  ]
-  selected_deployment = "projects/${google_apihub_attribute.enum_attr.project}/locations/us-central1/deployments/{{index $.Vars "deployment_2"}}"
+  deployments         = local.deployments
+  selected_deployment = local.deployments[1]
 
   documentation {
     external_uri = "https://example.com/docs/v1-1"
@@ -72,7 +89,7 @@ resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
   compliance {
     enum_values {
       values {
-        id = "{{index $.Vars "compliance_2"}}"
+        id = "example-compliance-2"
       }
     }
   }
@@ -80,7 +97,7 @@ resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
   accreditation {
     enum_values {
       values {
-        id = "{{index $.Vars "accreditation_2"}}"
+        id = "example-accreditation-2"
       }
     }
   }

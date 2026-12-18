@@ -42,18 +42,18 @@ samples:
   - name: apihub_version_basic
     primary_resource_id: default
     resource_id_vars:
+      api_id: example-api
       version_id: example-version
     vars:
       project: null
-      api: example-api
     test_vars_overrides:
       project: BootstrapApihubInstanceProject(t)
-      api: BootstrapApihubApi(t)
     steps:
       - name: apihub_version_basic
   - name: apihub_version_full
     primary_resource_id: default
     resource_id_vars:
+      api_id: example-api-full
       version_id: example-version-full
       enum_attr_id: ver-enum-attr
       string_attr_id: ver-string-attr
@@ -61,29 +61,39 @@ samples:
       uri_attr_id: ver-uri-attr
     vars:
       project: null
-      api: example-api
-      deletion_policy: DELETE
-      deployment_1: example-deployment-1
-      deployment_2: example-deployment-2
-      compliance_1: soc2
-      compliance_2: iso27001
-      accreditation_1: internal-approved
-      accreditation_2: external-approved
+      deployment_1: projects/example-project/locations/us-central1/deployments/example-deployment-1
+      deployment_2: projects/example-project/locations/us-central1/deployments/example-deployment-2
     test_vars_overrides:
-      project: BootstrapApihubVersionFixtures(t)
-      api: '"tf-boot-version-api"'
-      deployment_1: '"tf-boot-ver-dep-1"'
-      deployment_2: '"tf-boot-ver-dep-2"'
-      compliance_1: '"tf-comp-1"'
-      compliance_2: '"tf-comp-2"'
-      accreditation_1: '"tf-accr-1"'
-      accreditation_2: '"tf-accr-2"'
+      project: BootstrapApihubInstanceProject(t)
+      deployment_1: BootstrapApihubDeployment(t, "tf-bootstrap-ver-dep-1")
+      deployment_2: BootstrapApihubDeployment(t, "tf-bootstrap-ver-dep-2")
     steps:
       - name: apihub_version_full
       - name: apihub_version_full_update
       - name: apihub_version_full_unset_rest
       - name: apihub_version_full_unset_enum
-      - name: apihub_version_full_unset_all
+      - name: apihub_version_basic
+  - name: apihub_version_force_delete
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      api_id: example-api-force
+      version_id: example-version-force
+      spec_id: example-spec-force
+    vars:
+      project: null
+    test_vars_overrides:
+      project: BootstrapApihubInstanceProject(t)
+    ignore_read_extra:
+      - deletion_policy
+      - specs
+    steps:
+      - name: apihub_version_force_delete
+        vars:
+          deletion_policy: PREVENT
+      - name: apihub_version_force_delete
+        vars:
+          deletion_policy: FORCE
 virtual_fields:
   - name: deletion_policy
     type: String
@@ -421,10 +431,7 @@ properties:
       properties:
         - name: sourceType
           type: String
-          description: |-
-            The type of the source.
-            Possible values:
-            `SOURCE_TYPE_UNSPECIFIED`, `PLUGIN`.
+          description: The type of the source, such as `PLUGIN`.
           output: true
         - name: originalResourceId
           type: String
