@@ -1,0 +1,21 @@
+resource "google_cloudbuild_trigger" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "cloudbuild_trigger_name"}}"
+  location = "us-central1"
+
+  build {
+    step {
+      name = "gcr.io/cloud-builders/gcloud"
+      args = ["version"]
+    }
+
+    artifacts {
+      maven_artifacts {
+        repository  = "https://us-central1-maven.pkg.dev/my-project/my-maven-repo"
+        path        = "/workspace/my-app/target/my-app-1.0.jar"
+        artifact_id = "my-app"
+        group_id    = "com.mycompany.app"
+        version     = "1.0"
+      }
+    }
+  }
+}

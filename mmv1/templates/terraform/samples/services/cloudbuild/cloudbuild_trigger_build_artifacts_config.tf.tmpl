@@ -1,0 +1,59 @@
+resource "google_cloudbuild_trigger" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "cloudbuild_trigger_name"}}"
+  location = "us-central1"
+
+  build {
+    step {
+      name       = "gcr.io/cloud-builders/gcloud"
+      args       = ["version"]
+      secret_env = ["MY_INLINE_SECRET"]
+    }
+
+    service_account = "{{index $.Vars "service_account"}}"
+
+    git_config {
+      http {
+        proxy_secret_version_name = "{{index $.Vars "proxy_secret_version_name"}}"
+      }
+    }
+
+    available_secrets {
+      inline {
+        kms_key_name = "{{index $.Vars "inline_kms_key_name"}}"
+        env_map = {
+          MY_INLINE_SECRET = "{{index $.Vars "inline_env_val"}}"
+        }
+      }
+    }
+
+    artifacts {
+      generic_artifacts {
+        folder        = "{{index $.Vars "generic_folder"}}"
+        registry_path = "{{index $.Vars "generic_registry_path"}}"
+      }
+
+      go_modules {
+        repository_name       = "{{index $.Vars "go_repo_name"}}"
+        repository_location   = "{{index $.Vars "go_repo_location"}}"
+        repository_project_id = "{{index $.Vars "go_repo_project_id"}}"
+        source_path           = "{{index $.Vars "go_source_path"}}"
+        module_path           = "{{index $.Vars "go_module_path"}}"
+        module_version        = "{{index $.Vars "go_module_version"}}"
+      }
+
+      maven_artifacts {
+        repository    = "https://us-central1-maven.pkg.dev/my-project/my-maven-repo"
+        deploy_folder = "{{index $.Vars "maven_deploy_folder"}}"
+        artifact_id   = "my-app"
+        group_id      = "com.mycompany.app"
+        version       = "1.0"
+      }
+
+      oci {
+        file          = "{{index $.Vars "oci_file"}}"
+        registry_path = "{{index $.Vars "oci_registry_path"}}"
+        tags          = ["{{index $.Vars "oci_tag"}}"]
+      }
+    }
+  }
+}
