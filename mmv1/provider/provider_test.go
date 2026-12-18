@@ -953,3 +953,179 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		)
 	})
 }
+
+func TestSequentialTestGroupsList(t *testing.T) {
+	fsys := templateRootFS(t)
+
+	mkSample := func(name, group, skipTest string) *resource.Sample {
+		st := &resource.Step{
+			Name:              name,
+			StepSlug:          name,
+			PrimaryResourceId: "primary",
+			TestHCLText:       `resource "google_example_widget" "primary" { name = "test" }`,
+		}
+		return &resource.Sample{
+			Name:                name,
+			PrimaryResourceId:   "primary",
+			SequentialTestGroup: group,
+			SkipTest:            skipTest,
+			Steps:               []*resource.Step{st},
+			NewConfigFuncs:      []*resource.Step{st},
+		}
+	}
+	mkProduct := func(objs ...*api.Resource) *api.Product {
+		p := &api.Product{
+			Name:        "Example",
+			ApiName:     "example",
+			PackagePath: "products/example",
+			Versions:    []*product.Version{{Name: "ga", BaseUrl: "https://example.googleapis.com/v1/"}},
+			Objects:     objs,
+		}
+		p.Version = p.Versions[0]
+		for _, r := range objs {
+			r.TargetVersionName = "ga"
+			for _, s := range r.Samples {
+				s.TargetVersionName = "ga"
+			}
+			r.SetDefault(p)
+		}
+		return p
+	}
+	parseFuncDecls := func(t *testing.T, paths ...string) map[string]*ast.FuncDecl {
+		t.Helper()
+		fset := token.NewFileSet()
+		decls := make(map[string]*ast.FuncDecl)
+		for _, p := range paths {
+			f, err := parser.ParseFile(fset, p, nil, 0)
+			if err != nil {
+				t.Fatalf("failed to parse %s: %v", p, err)
+			}
+			for _, d := range f.Decls {
+				if fn, ok := d.(*ast.FuncDecl); ok {
+					decls[fn.Name.Name] = fn
+				}
+			}
+		}
+		return decls
+	}
+	hasParallelCall := func(fn *ast.FuncDecl) bool {
+		found := false
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if ok && sel.Sel.Name == "Parallel" {
+				found = true
+				return false
+			}
+			return true
+		})
+		return found
+	}
+
+	t.Run("grouped_list_query_emits_non_parallel_helper_wired_into_runner", func(t *testing.T) {
+		widget := &api.Resource{
+			Name:                 "Widget",
+			BaseUrl:              "projects/{{project}}/locations/{{location}}/widgets",
+			SelfLink:             "projects/{{project}}/locations/{{location}}/widgets/{{name}}",
+			IdFormat:             "projects/{{project}}/locations/{{location}}/widgets/{{name}}",
+			GenerateListResource: true,
+			Properties:           []*api.Type{{Name: "name", Type: "String", Required: true}},
+			Samples:              []*resource.Sample{mkSample("widget_basic", "Shared", "")},
+		}
+
+		tf := NewTerraform(mkProduct(widget), "ga", time.Now(), fsys)
+		outDir := t.TempDir()
+		td := NewTemplateData(outDir, "ga", fsys)
+		svcDir := filepath.Join(outDir, "google", "services", "example")
+		if err := os.MkdirAll(svcDir, os.ModePerm); err != nil {
+			t.Fatal(err)
+		}
+
+		tf.GenerateResourceTests(*widget, *td, outDir)
+		tf.GenerateListResourceQueryTest(*widget, *td, svcDir)
+		tf.GenerateSequentialTests(outDir)
+
+		groups := tf.collectSequentialTestGroups()
+		if len(groups) != 1 || groups[0].TestFuncName != "TestAccExampleShared" || len(groups[0].Members) != 2 {
+			t.Fatalf("unexpected groups: %+v", groups)
+		}
+
+		decls := parseFuncDecls(t,
+			filepath.Join(svcDir, "resource_example_widget_generated_test.go"),
+			filepath.Join(svcDir, "list_example_widget_generated_test.go"),
+		)
+		for name := range decls {
+			if strings.HasPrefix(name, "TestAcc") {
+				t.Errorf("unexpected exported test %s in grouped test files", name)
+			}
+		}
+		for _, m := range groups[0].Members {
+			fn, ok := decls[m.TestFuncName]
+			if !ok {
+				t.Errorf("runner references missing helper %s (subtest %s)", m.TestFuncName, m.SubtestName)
+				continue
+			}
+			if hasParallelCall(fn) {
+				t.Errorf("grouped helper %s must not call t.Parallel()", m.TestFuncName)
+			}
+		}
+	})
+
+	t.Run("skip_test_uses_first_runnable_sample_group", func(t *testing.T) {
+		widget := &api.Resource{
+			Name:                 "Widget",
+			GenerateListResource: true,
+			Samples: []*resource.Sample{
+				mkSample("skipped_first", "SkippedGroup", "https://github.com/hashicorp/terraform-provider-google/issues/1"),
+				mkSample("runnable_second", "RunnableGroup", ""),
+			},
+		}
+
+		tf := NewTerraform(mkProduct(widget), "ga", time.Now(), fsys)
+		groups := tf.collectSequentialTestGroups()
+		if len(groups) != 2 {
+			t.Fatalf("got %d groups (%+v), want 2", len(groups), groups)
+		}
+		if groups[0].TestFuncName != "TestAccExampleRunnableGroup" || len(groups[0].Members) != 2 {
+			t.Errorf("group[0] = %+v, want 2 members (sample + list) in TestAccExampleRunnableGroup", groups[0])
+		}
+		if groups[1].TestFuncName != "TestAccExampleSkippedGroup" || len(groups[1].Members) != 1 {
+			t.Errorf("group[1] = %+v, want 1 sample member in TestAccExampleSkippedGroup", groups[1])
+		}
+	})
+
+	t.Run("ungrouped_list_query_remains_exported_parallel", func(t *testing.T) {
+		widget := &api.Resource{
+			Name:                 "Widget",
+			BaseUrl:              "projects/{{project}}/locations/{{location}}/widgets",
+			SelfLink:             "projects/{{project}}/locations/{{location}}/widgets/{{name}}",
+			IdFormat:             "projects/{{project}}/locations/{{location}}/widgets/{{name}}",
+			GenerateListResource: true,
+			Properties:           []*api.Type{{Name: "name", Type: "String", Required: true}},
+			Samples:              []*resource.Sample{mkSample("widget_basic", "", "")},
+		}
+
+		tf := NewTerraform(mkProduct(widget), "ga", time.Now(), fsys)
+		outDir := t.TempDir()
+		td := NewTemplateData(outDir, "ga", fsys)
+		svcDir := filepath.Join(outDir, "google", "services", "example")
+		if err := os.MkdirAll(svcDir, os.ModePerm); err != nil {
+			t.Fatal(err)
+		}
+
+		tf.GenerateListResourceQueryTest(*widget, *td, svcDir)
+		tf.GenerateSequentialTests(outDir)
+
+		if _, err := os.Stat(filepath.Join(svcDir, "example_generated_test.go")); !os.IsNotExist(err) {
+			t.Fatalf("expected no runner file for ungrouped resource")
+		}
+		decls := parseFuncDecls(t, filepath.Join(svcDir, "list_example_widget_generated_test.go"))
+		fn, ok := decls["TestAccExampleWidgetListQuery_generated"]
+		if !ok || !hasParallelCall(fn) {
+			t.Fatalf("expected exported parallel TestAccExampleWidgetListQuery_generated")
+		}
+	})
+}

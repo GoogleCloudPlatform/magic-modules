@@ -399,6 +399,19 @@ func TestProductValidateSequentialTestGroups(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "valid list query test in sequential group",
+			product: &Product{
+				Name: "Foo",
+				Objects: []*Resource{
+					{
+						Name:                 "Widget",
+						GenerateListResource: true,
+						Samples:              []*resource.Sample{mkSample("basic", "Widget")},
+					},
+				},
+			},
+		},
 	}
 
 	for _, tc := range cases {
