@@ -96,6 +96,14 @@ properties:
       projects/{project}/locations/{location}/sessionTemplates/{template_id}
     required: true
     immutable: true
+  - name: displayName
+    type: String
+    description: |
+      User-friendly display name for the session template.
+      Can be up to 63 characters.
+    conflicts:
+      - jupyter_session.0.display_name
+    custom_flatten: templates/terraform/custom_flatten/dataproc_session_template_display_name.go.tmpl
   - name: uuid
     type: String
     description: |
@@ -247,6 +255,10 @@ properties:
         type: String
         description: |
           Display name, shown in the Jupyter kernelspec card.
+        deprecation_message: '`jupyter_session.0.display_name` is deprecated and will be removed in a future major release. Use top-level `display_name` instead.'
+        conflicts:
+          - display_name
+        custom_flatten: templates/terraform/custom_flatten/dataproc_session_template_jupyter_display_name.go.tmpl
   - name: sparkConnectSession
     type: NestedObject
     description: |
