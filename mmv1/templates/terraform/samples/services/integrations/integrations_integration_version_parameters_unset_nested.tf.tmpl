@@ -1,0 +1,25 @@
+resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.Vars "location"}}"
+  integration = "{{index $.ResourceIdVars "integration_name"}}"
+
+  integration_parameters {
+    key       = "my_str_only"
+    data_type = "STRING_VALUE"
+    default_value {
+      string_value = "only_str"
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key       = "\u0060CONFIG_str_only\u0060"
+      data_type = "STRING_VALUE"
+      default_value {
+        string_value = "only_str"
+      }
+    }
+    value {
+      string_value = "only_str"
+    }
+  }
+}

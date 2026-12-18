@@ -1,0 +1,256 @@
+resource "google_service_account" "sa1" {
+  account_id   = "{{index $.ResourceIdVars "sa1_id"}}"
+  display_name = "Integration Version Graph SA 1"
+}
+
+resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.Vars "location"}}"
+  integration = "{{index $.ResourceIdVars "integration_name"}}"
+  description = "Integration version with triggers, tasks, and error catchers"
+
+  trigger_configs {
+    label                       = "sched_trigger"
+    description                 = "Scheduled trigger description"
+    trigger_type                = "CLOUD_SCHEDULER"
+    trigger_number              = "1"
+    trigger                     = "cloud_scheduler_trigger/Cloud Scheduler Trigger"
+    next_tasks_execution_policy = "RUN_ALL_MATCH"
+    error_catcher_id            = "ec1"
+
+    properties = {
+      "Trigger name" = "{{index $.ResourceIdVars "integration_name"}}__V1__sched1"
+    }
+
+    position {
+      x = 10
+      y = 20
+    }
+
+    start_tasks {
+      task_id        = "1"
+      task_config_id = "tc1"
+      display_name   = "start_task_1"
+      description    = "Starts task 1"
+      condition      = "true"
+    }
+
+    alert_config {
+      display_name       = "alert_absolute"
+      only_final_attempt = true
+      metric_type        = "EVENT_ERROR_RATE"
+      threshold_type     = "EXPECTED_MAX"
+      duration_threshold = "30s"
+      aggregation_period = "300s"
+      disable_alert      = false
+      alert_threshold    = 3
+
+      threshold_value {
+        absolute = "5"
+      }
+    }
+
+    alert_config {
+      display_name       = "alert_percentage"
+      only_final_attempt = false
+      metric_type        = "TASK_ERROR_RATE"
+      threshold_type     = "EXPECTED_MIN"
+      duration_threshold = "60s"
+      aggregation_period = "300s"
+      disable_alert      = true
+      alert_threshold    = 2
+
+      threshold_value {
+        percentage = 10
+      }
+    }
+
+    cloud_scheduler_config {
+      service_account_email = google_service_account.sa1.email
+      cron_tab              = "0 0 * * *"
+      location              = "{{index $.Vars "location"}}"
+    }
+  }
+
+  trigger_configs {
+    label          = "api_trigger"
+    trigger_type   = "API"
+    trigger_number = "2"
+    trigger        = "api_trigger/API Trigger"
+
+    properties = {
+      "Trigger name" = "tf_api_trigger_1"
+    }
+
+    input_variables {
+      names = ["my_str"]
+    }
+
+    output_variables {
+      names = ["my_str"]
+    }
+
+    start_tasks {
+      task_id = "1"
+    }
+  }
+
+  task_configs {
+    task                        = "FieldMappingTask"
+    task_id                     = "1"
+    display_name                = "map_task_1"
+    description                 = "Primary mapping task"
+    task_template               = "template_1"
+    next_tasks_execution_policy = "RUN_FIRST_MATCH"
+    task_execution_strategy     = "WHEN_ANY_SUCCEED"
+    external_task_type          = "NORMAL_TASK"
+    json_validation_option      = "PRE_EXECUTION"
+    error_catcher_id            = "ec1"
+
+    position {
+      x = 100
+      y = 200
+    }
+
+    parameters {
+      key = "p_barr"
+      value {
+        boolean_array {
+          boolean_values = [true, false]
+        }
+      }
+    }
+
+    parameters {
+      key = "p_bool_false"
+      value {
+        boolean_value = false
+      }
+    }
+
+    parameters {
+      key = "p_bool_true"
+      value {
+        boolean_value = true
+      }
+    }
+
+    parameters {
+      key = "p_darr"
+      value {
+        double_array {
+          double_values = [1.5, 2.5]
+        }
+      }
+    }
+
+    parameters {
+      key = "p_dbl"
+      value {
+        double_value = 3.14
+      }
+    }
+
+    parameters {
+      key = "p_iarr"
+      value {
+        int_array {
+          int_values = ["1", "2"]
+        }
+      }
+    }
+
+    parameters {
+      key = "p_int"
+      value {
+        int_value = "42"
+      }
+    }
+
+    parameters {
+      key = "p_json"
+      value {
+        json_value = jsonencode({ a = 1 })
+      }
+    }
+
+    parameters {
+      key = "p_sarr"
+      value {
+        string_array {
+          string_values = ["a", "b"]
+        }
+      }
+    }
+
+    parameters {
+      key    = "p_str"
+      masked = false
+      value {
+        string_value = "hello"
+      }
+    }
+
+    next_tasks {
+      task_id        = "2"
+      task_config_id = "tc2"
+      display_name   = "go_to_2"
+      description    = "Proceed to task 2"
+      condition      = "true"
+    }
+
+    success_policy {
+      final_state = "SUCCEEDED"
+    }
+
+    conditional_failure_policies {
+      failure_policies {
+        retry_strategy = "FIXED_INTERVAL"
+        max_retries    = 2
+        interval_time  = "1970-01-01T00:00:10Z"
+        condition      = "true"
+      }
+
+      default_failure_policy {
+        retry_strategy = "FIXED_INTERVAL"
+        max_retries    = 1
+        interval_time  = "1970-01-01T00:00:05Z"
+        condition      = "false"
+      }
+    }
+  }
+
+  task_configs {
+    task         = "FieldMappingTask"
+    task_id      = "2"
+    display_name = "map_task_2"
+  }
+
+  integration_parameters {
+    key               = "my_str"
+    data_type         = "STRING_VALUE"
+    input_output_type = "IN_OUT"
+    default_value {
+      string_value = "hello"
+    }
+  }
+
+  error_catcher_configs {
+    error_catcher_id     = "ec1"
+    error_catcher_number = "1"
+    label                = "ec_label_1"
+    description          = "Error catcher description"
+
+    position {
+      x = 5
+      y = 6
+    }
+
+    start_error_tasks {
+      task_id        = "2"
+      task_config_id = "tc_err_1"
+      display_name   = "err_start_1"
+      description    = "Starts error task"
+      condition      = "true"
+    }
+  }
+}

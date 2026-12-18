@@ -1,0 +1,23 @@
+resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.Vars "location"}}"
+  integration = "{{index $.ResourceIdVars "integration_name"}}"
+  description = "Updated non-lexicographical task_id ordering test"
+
+  task_configs {
+    task         = "FieldMappingTask"
+    task_id      = "10"
+    display_name = "task_10_updated"
+  }
+
+  task_configs {
+    task         = "FieldMappingTask"
+    task_id      = "2"
+    display_name = "task_2_updated"
+  }
+
+  task_configs {
+    task         = "FieldMappingTask"
+    task_id      = "1"
+    display_name = "task_1_updated"
+  }
+}
