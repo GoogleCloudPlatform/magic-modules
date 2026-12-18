@@ -345,6 +345,54 @@ func TestAccDataprocJob_Presto(t *testing.T) {
 	})
 }
 
+func TestAccDataprocJob_Flink(t *testing.T) {
+	t.Parallel()
+
+	var jobMainClass dataproc.Job
+	var jobMainJar dataproc.Job
+	rnd := acctest.RandString(t, 10)
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "dataproc-cluster")
+	subnetworkName := BootstrapSubnetForDataprocBatches(t, "dataproc-cluster", networkName)
+	BootstrapFirewallForDataprocSharedNetwork(t, "dataproc-cluster", networkName)
+
+	context := map[string]interface{}{
+		"random_suffix":   rnd,
+		"subnetwork_name": subnetworkName,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocJobDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocJob_flinkMainClass(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocJobExists(t, "google_dataproc_job.flink", &jobMainClass),
+					resource.TestCheckResourceAttrSet("google_dataproc_job.flink", "reference.0.job_id"),
+					resource.TestCheckResourceAttrSet("google_dataproc_job.flink", "status.0.state"),
+					resource.TestCheckResourceAttrSet("google_dataproc_job.flink", "status.0.state_start_time"),
+					testAccCheckDataprocJobAttrMatch(
+						"google_dataproc_job.flink", "flink_config", &jobMainClass),
+					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.flink", &jobMainClass),
+				),
+			},
+			{
+				Config: testAccDataprocJob_flinkMainJar(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocJobExists(t, "google_dataproc_job.flink", &jobMainJar),
+					resource.TestCheckResourceAttrSet("google_dataproc_job.flink", "reference.0.job_id"),
+					resource.TestCheckResourceAttrSet("google_dataproc_job.flink", "status.0.state"),
+					resource.TestCheckResourceAttrSet("google_dataproc_job.flink", "status.0.state_start_time"),
+					testAccCheckDataprocJobAttrMatch(
+						"google_dataproc_job.flink", "flink_config", &jobMainJar),
+					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.flink", &jobMainJar),
+				),
+			},
+		},
+	})
+}
+
 func testAccCheckDataprocJobDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
 		config := acctest.GoogleProviderConfig(t)
@@ -542,6 +590,19 @@ func testAccCheckDataprocJobAttrMatch(n, jobType string, job *dataproc.Job) reso
 			jobTests = append(jobTests, jobTestField{"sparksql_config.0.script_variables", job.SparkSqlJob.ScriptVariables})
 			jobTests = append(jobTests, jobTestField{"sparksql_config.0.properties", job.SparkSqlJob.Properties})
 			jobTests = append(jobTests, jobTestField{"sparksql_config.0.jar_file_uris", job.SparkSqlJob.JarFileUris})
+		}
+		if jobType == "flink_config" {
+			jobTests = append(jobTests, jobTestField{"flink_config.0.main_class", job.FlinkJob.MainClass})
+			jobTests = append(jobTests, jobTestField{"flink_config.0.main_jar_file_uri", job.FlinkJob.MainJarFileUri})
+			jobTests = append(jobTests, jobTestField{"flink_config.0.args", job.FlinkJob.Args})
+			jobTests = append(jobTests, jobTestField{"flink_config.0.jar_file_uris", job.FlinkJob.JarFileUris})
+			jobTests = append(jobTests, jobTestField{"flink_config.0.savepoint_uri", job.FlinkJob.SavepointUri})
+			jobTests = append(jobTests, jobTestField{"flink_config.0.properties", job.FlinkJob.Properties})
+			var driverLogLevels map[string]string
+			if job.FlinkJob.LoggingConfig != nil {
+				driverLogLevels = job.FlinkJob.LoggingConfig.DriverLogLevels
+			}
+			jobTests = append(jobTests, jobTestField{"flink_config.0.logging_config.0.driver_log_levels", driverLogLevels})
 		}
 
 		for _, attrs := range jobTests {
@@ -929,4 +990,84 @@ resource "google_dataproc_job" "presto" {
 }
 `, rnd, subnetworkName)
 
+}
+
+func testAccDataprocJob_flinkCluster(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "basic" {
+  name   = "tf-test-dproc-job-%{random_suffix}"
+  region = "us-east1"
+
+  cluster_config {
+    software_config {
+      image_version = "2.2-debian12"
+      override_properties = {
+        "dataproc:dataproc.allow.zero.workers"  = "true"
+        "flink:parallelism.default"             = "1"
+        "flink:yarn.containers.vcores"          = "1"
+        "flink:jobmanager.memory.process.size"  = "2048m"
+        "flink:taskmanager.memory.process.size" = "2048m"
+      }
+      optional_components = ["FLINK"]
+    }
+
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-4"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    gce_cluster_config {
+      subnetwork = "%{subnetwork_name}"
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocJob_flinkMainClass(context map[string]interface{}) string {
+	return testAccDataprocJob_flinkCluster(context) + acctest.Nprintf(`
+resource "google_dataproc_job" "flink" {
+  region              = google_dataproc_cluster.basic.region
+  force_delete        = true
+  wait_for_completion = true
+  placement {
+    cluster_name = google_dataproc_cluster.basic.name
+  }
+
+  flink_config {
+    main_class    = "org.apache.flink.examples.java.wordcount.WordCount"
+    jar_file_uris = ["file:///usr/lib/flink/examples/batch/WordCount.jar"]
+    args          = ["--output", "gs://${google_dataproc_cluster.basic.cluster_config[0].bucket}/flink_output_%{random_suffix}"]
+    savepoint_uri = "gs://${google_dataproc_cluster.basic.cluster_config[0].bucket}/flink_savepoint_%{random_suffix}"
+    properties = {
+      "parallelism.default" = "1"
+    }
+    logging_config {
+      driver_log_levels = {
+        "root" = "INFO"
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocJob_flinkMainJar(context map[string]interface{}) string {
+	return testAccDataprocJob_flinkCluster(context) + acctest.Nprintf(`
+resource "google_dataproc_job" "flink" {
+  region       = google_dataproc_cluster.basic.region
+  force_delete = true
+  placement {
+    cluster_name = google_dataproc_cluster.basic.name
+  }
+
+  flink_config {
+    main_jar_file_uri = "file:///usr/lib/flink/examples/batch/WordCount.jar"
+  }
+}
+`, context)
 }
