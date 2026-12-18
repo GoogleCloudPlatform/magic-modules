@@ -41,6 +41,7 @@ sweeper:
     - region: southamerica-west1
     - region: asia-east2
 custom_code:
+  encoder: templates/terraform/encoders/integrations_auth_config.go.tmpl
   pre_create: templates/terraform/pre_create/integrations_auth_config.go.tmpl
   pre_update: templates/terraform/pre_update/integrations_auth_config.go.tmpl
   custom_import: templates/terraform/custom_import/self_link_as_name.tmpl
@@ -74,14 +75,34 @@ samples:
   - name: integrations_auth_config_oauth2_authorization_code
     primary_resource_id: oauth2_authotization_code_example
     exclude_basic_doc: true
+    resource_id_vars:
+      auth_config_name: test-authconfig-oauth2-authorization-code
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
     steps:
       - name: integrations_auth_config_oauth2_authorization_code
-        resource_id_vars:
-          auth_config_name: test-authconfig-oauth2-authorization-code
+      - name: integrations_auth_config_oauth2_authorization_code_token_params_types
         vars:
-          location: us-east4
-        test_vars_overrides:
-          location: BootstrapIntegrationsClient(t, "us-east4").Region
+          key_type: STRING_VALUE
+          value_type: STRING_VALUE
+          key_string_value: token-key
+          val_string_value: token-value
+          key_int_value: null
+          val_int_value: null
+      - name: integrations_auth_config_oauth2_authorization_code_token_params_types
+        vars:
+          key_type: INT_VALUE
+          value_type: INT_VALUE
+          key_string_value: null
+          val_string_value: null
+          key_int_value: '1'
+          val_int_value: '2'
+      - name: integrations_auth_config_oauth2_authorization_code_token_params_full
+      - name: integrations_auth_config_oauth2_authorization_code_token_params_update
+      - name: integrations_auth_config_oauth2_authorization_code_token_params_bool_flip
+      - name: integrations_auth_config_oauth2_authorization_code
   - name: integrations_auth_config_oauth2_client_credentials
     primary_resource_id: oauth2_client_credentials_example
     exclude_basic_doc: true
@@ -377,6 +398,16 @@ properties:
             description: |
               The token parameters sent along with the token request.
             properties:
+              - name: keyType
+                type: String
+                description: |
+                  Option to specify key type for all entries of the map. If provided then field types for all entries must conform to this.
+                  Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`. See [the API documentation](https://cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.authConfigs#IntegrationParameterDataType) for the full list of possible values.
+              - name: valueType
+                type: String
+                description: |
+                  Option to specify value type for all entries of the map. If provided then field types for all entries must conform to this.
+                  Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`. See [the API documentation](https://cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.authConfigs#IntegrationParameterDataType) for the full list of possible values.
               - name: entries
                 type: Array
                 description: |
@@ -389,29 +420,173 @@ properties:
                       description: |
                         Key of the map entry.
                       properties:
+                        - name: referenceKey
+                          type: String
+                          description: |
+                            Referencing one of the Integration variables.
                         - name: literalValue
                           type: NestedObject
                           description: |
-                            Literal value of the parameter key.
+                            Literal value of the parameter key. Only one field may be set within `literal_value`.
                           properties:
                             - name: stringValue
                               type: String
                               description: |
                                 The string value of the parameter key.
+                            - name: intValue
+                              type: String
+                              description: |
+                                Integer value, represented as a 64-bit integer string.
+                            - name: doubleValue
+                              type: Double
+                              description: |
+                                Double number value.
+                            - name: booleanValue
+                              type: Boolean
+                              description: |
+                                Boolean value.
+                            - name: jsonValue
+                              type: String
+                              description: |
+                                JSON value represented as a JSON-encoded string.
+                              state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+                              custom_flatten: templates/terraform/custom_flatten/integrations_test_case_json_string.go.tmpl
+                              validation:
+                                function: validation.StringIsJSON
+                            - name: stringArray
+                              type: NestedObject
+                              description: |
+                                String array value.
+                              properties:
+                                - name: stringValues
+                                  type: Array
+                                  description: |
+                                    String array elements.
+                                  required: true
+                                  item_type:
+                                    type: String
+                            - name: intArray
+                              type: NestedObject
+                              description: |
+                                Integer array value.
+                              properties:
+                                - name: intValues
+                                  type: Array
+                                  description: |
+                                    Integer array elements, represented as 64-bit integer strings.
+                                  required: true
+                                  item_type:
+                                    type: String
+                            - name: doubleArray
+                              type: NestedObject
+                              description: |
+                                Double number array value.
+                              properties:
+                                - name: doubleValues
+                                  type: Array
+                                  description: |
+                                    Double number array elements.
+                                  required: true
+                                  item_type:
+                                    type: Double
+                            - name: booleanArray
+                              type: NestedObject
+                              description: |
+                                Boolean array value.
+                              properties:
+                                - name: booleanValues
+                                  type: Array
+                                  description: |
+                                    Boolean array elements.
+                                  required: true
+                                  item_type:
+                                    type: Boolean
                     - name: value
                       type: NestedObject
                       description: |
                         Value of the map entry.
                       properties:
+                        - name: referenceKey
+                          type: String
+                          description: |
+                            Referencing one of the Integration variables.
                         - name: literalValue
                           type: NestedObject
                           description: |
-                            Literal value of the parameter.
+                            Literal value of the parameter. Only one field may be set within `literal_value`.
                           properties:
                             - name: stringValue
                               type: String
                               description: |
                                 The string value of the parameter.
+                            - name: intValue
+                              type: String
+                              description: |
+                                Integer value, represented as a 64-bit integer string.
+                            - name: doubleValue
+                              type: Double
+                              description: |
+                                Double number value.
+                            - name: booleanValue
+                              type: Boolean
+                              description: |
+                                Boolean value.
+                            - name: jsonValue
+                              type: String
+                              description: |
+                                JSON value represented as a JSON-encoded string.
+                              state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+                              custom_flatten: templates/terraform/custom_flatten/integrations_test_case_json_string.go.tmpl
+                              validation:
+                                function: validation.StringIsJSON
+                            - name: stringArray
+                              type: NestedObject
+                              description: |
+                                String array value.
+                              properties:
+                                - name: stringValues
+                                  type: Array
+                                  description: |
+                                    String array elements.
+                                  required: true
+                                  item_type:
+                                    type: String
+                            - name: intArray
+                              type: NestedObject
+                              description: |
+                                Integer array value.
+                              properties:
+                                - name: intValues
+                                  type: Array
+                                  description: |
+                                    Integer array elements, represented as 64-bit integer strings.
+                                  required: true
+                                  item_type:
+                                    type: String
+                            - name: doubleArray
+                              type: NestedObject
+                              description: |
+                                Double number array value.
+                              properties:
+                                - name: doubleValues
+                                  type: Array
+                                  description: |
+                                    Double number array elements.
+                                  required: true
+                                  item_type:
+                                    type: Double
+                            - name: booleanArray
+                              type: NestedObject
+                              description: |
+                                Boolean array value.
+                              properties:
+                                - name: booleanValues
+                                  type: Array
+                                  description: |
+                                    Boolean array elements.
+                                  required: true
+                                  item_type:
+                                    type: Boolean
       - name: oauth2ClientCredentials
         type: NestedObject
         description: |
