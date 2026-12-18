@@ -53,6 +53,7 @@ Use `sequential_test_group` when acceptance tests within the same product/servic
   * `exclude_test`: Takes precedence over `sequential_test_group`. When `exclude_test: true` is set on a grouped sample, no helper function or runner entry is generated for that sample (and groups with no remaining active members are omitted), while `sequential_test_group` and sample `name` format validation still apply.
   * `min_version`: Group membership respects resource, sample, and step `min_version` filtering for each target provider build. Samples excluded at the target version (or left with zero active steps) are omitted from that build's group, and groups with no active members are omitted (along with the runner file if no groups remain).
   * `skip_test`, `skip_func`, `skip_vcr`, `external_providers`, and `bootstrap_iam`: Preserved inside each member sample's helper function in `resource_<product>_<resource>_generated_test.go`, so skipping one sample skips only that subtest while the rest of the group still runs.
+  * `generate_list_resource`: Generated resource list-query tests (`list_<product>_<resource>_generated_test.go`) automatically inherit `sequential_test_group` from the sample config they reuse (`FirstRunnableTestConfig`). When that sample is grouped, the list-query test emits an unexported non-parallel helper (`testAcc<Product><Resource>ListQuery_generatedTest`) and joins the same `TestAcc<Product><Group>` runner under subtest name `<Resource>ListQuery_generated`.
 
 ---
 

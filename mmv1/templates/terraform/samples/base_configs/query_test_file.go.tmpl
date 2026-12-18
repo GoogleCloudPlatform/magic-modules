@@ -50,12 +50,14 @@ var (
 
 {{ $sample := $.FirstRunnableTestConfig.Sample }}
 {{ $step := $.FirstRunnableTestConfig.Step }}
-func TestAcc{{ $.ResourceName }}ListQuery_generated(t *testing.T) {
+func {{ if $sample.SequentialTestGroup }}{{ $.SequentialListQueryTestFuncName }}{{ else }}TestAcc{{ $.ResourceName }}ListQuery_generated{{ end }}(t *testing.T) {
 	{{- if $sample.SkipFunc }}
 	{{$sample.SkipFunc}}
 	{{- end}}
+{{- if not $sample.SequentialTestGroup }}
 
 	t.Parallel()
+{{- end }}
 
 	{{- if $sample.SkipVcr }}
 	acctest.SkipIfVcr(t)

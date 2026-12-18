@@ -41,9 +41,7 @@ custom_code:
 samples:
   - name: 'public_advertised_prefixes_basic'
     primary_resource_id: 'prefixes'
-    # PAPs have very low quota limits and a shared testing range so serialized tests exist in:
-    # resource_compute_public_advertised_prefix_test.go
-    exclude_test: true
+    sequential_test_group: 'PublicPrefixes'
     steps:
       - name: 'public_advertised_prefixes_basic'
         resource_id_vars:
@@ -52,9 +50,7 @@ samples:
           desc: 'PAP_DESCRIPTION'
   - name: 'public_advertised_prefixes_pdp_scope'
     primary_resource_id: 'prefixes'
-    # PAPs have very low quota limits and a shared testing range so serialized tests exist in:
-    # resource_compute_public_advertised_prefix_test.go
-    exclude_test: true
+    sequential_test_group: 'PublicPrefixes'
     steps:
       - name: 'public_advertised_prefixes_pdp_scope'
         resource_id_vars:
@@ -63,9 +59,7 @@ samples:
           desc: 'PAP_DESCRIPTION'
   - name: 'public_advertised_prefixes_ipv6_access_type'
     primary_resource_id: 'prefixes'
-    # PAPs have very low quota limits and a shared testing range so serialized tests exist in:
-    # resource_compute_public_advertised_prefix_test.go
-    exclude_test: true
+    sequential_test_group: 'PublicPrefixes'
     steps:
       - name: 'public_advertised_prefixes_ipv6_access_type'
         resource_id_vars:
