@@ -142,7 +142,7 @@ properties:
   - name: connectionLogging
     type: Enum
     description: |
-      Optional. Configures whether connection logging is enabled for VPC Flow Logs.
+      Configures whether connection logging is enabled for VPC Flow Logs.
       Connection logging is supported for network and subnet target resources, and is
       not supported for VPN tunnel or Interconnect attachment target resources.
       Default value is CONNECTION_LOGGING_DISABLED.
