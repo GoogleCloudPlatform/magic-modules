@@ -1,0 +1,78 @@
+data "google_project" "project" {}
+
+resource "google_service_account" "sa" {
+  account_id   = "{{index $.ResourceIdVars "account_id"}}"
+  display_name = "Infra Manager Deployment Group Test SA"
+}
+
+resource "google_project_iam_member" "config_agent" {
+  project = data.google_project.project.project_id
+  role    = "roles/config.agent"
+  member  = "serviceAccount:${google_service_account.sa.email}"
+}
+
+resource "google_storage_bucket" "blueprint_bucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+  force_destroy               = true
+}
+
+resource "google_storage_bucket_iam_member" "blueprint_viewer" {
+  bucket = google_storage_bucket.blueprint_bucket.name
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:${google_service_account.sa.email}"
+}
+
+resource "google_storage_bucket_object" "blueprint" {
+  name    = "blueprint/main.tf"
+  bucket  = google_storage_bucket.blueprint_bucket.name
+  content = "output \"hello\" {\n  value = \"world\"\n}\n"
+}
+
+resource "time_sleep" "wait_for_iam" {
+  create_duration = "30s"
+
+  depends_on = [
+    google_project_iam_member.config_agent,
+    google_storage_bucket_iam_member.blueprint_viewer,
+  ]
+}
+
+resource "google_config_deployment" "deployment_1" {
+  name            = "{{index $.ResourceIdVars "deployment_1_name"}}"
+  location        = "us-central1"
+  service_account = google_service_account.sa.name
+  force_destroy   = true
+
+  terraform_blueprint {
+    gcs_source = "gs://${google_storage_bucket.blueprint_bucket.name}/blueprint"
+  }
+
+  depends_on = [
+    time_sleep.wait_for_iam,
+    google_storage_bucket_object.blueprint,
+  ]
+}
+
+resource "google_config_deployment" "deployment_2" {
+  name            = "{{index $.ResourceIdVars "deployment_2_name"}}"
+  location        = "us-central1"
+  service_account = google_service_account.sa.name
+  force_destroy   = true
+
+  terraform_blueprint {
+    gcs_source = "gs://${google_storage_bucket.blueprint_bucket.name}/blueprint"
+  }
+
+  depends_on = [
+    time_sleep.wait_for_iam,
+    google_storage_bucket_object.blueprint,
+  ]
+}
+
+resource "google_config_deployment_group" "{{$.PrimaryResourceId}}" {
+  deployment_group_id = "{{index $.ResourceIdVars "deployment_group_id"}}"
+  location            = "us-central1"
+  deletion_policy     = "FORCE"
+}

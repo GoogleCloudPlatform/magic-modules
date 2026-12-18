@@ -1,0 +1,13 @@
+resource "google_config_deployment_group" "{{$.PrimaryResourceId}}" {
+  deployment_group_id = "{{index $.ResourceIdVars "deployment_group_id"}}"
+  location            = "us-central1"
+
+  deployment_units {
+    id = "unit-1"
+  }
+
+  deployment_units {
+    id           = "unit-2"
+    dependencies = ["unit-1"]
+  }
+}
