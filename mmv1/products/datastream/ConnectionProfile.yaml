@@ -246,6 +246,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: hostname
         type: String
@@ -295,6 +296,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: bucket
         type: String
@@ -319,6 +321,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: hostname
         type: String
@@ -413,6 +416,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties: []
   - name: postgresqlProfile
     type: NestedObject
@@ -428,6 +432,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: hostname
         type: String
@@ -543,6 +548,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: domain
         type: String
@@ -606,6 +612,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: database
         type: String
@@ -632,6 +639,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: hostname
         type: String
@@ -677,6 +685,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: hostAddresses
         type: Array
@@ -809,6 +818,104 @@ properties:
             description: |
               Specifies whether the client connects directly to the
               host[:port] in the connection URI.
+  - name: workdayProfile
+    type: NestedObject
+    description: |
+      Profile for connecting to a Workday source.
+    exactly_one_of:
+      - oracle_profile
+      - gcs_profile
+      - mysql_profile
+      - bigquery_profile
+      - postgresql_profile
+      - sql_server_profile
+      - salesforce_profile
+      - spanner_profile
+      - mongodb_profile
+      - workday_profile
+    properties:
+      - name: host
+        type: String
+        description: |
+          Host for the Workday connection. Must be a valid hostname (e.g.,
+          `wd3-impl-services1.workday.com`).
+        required: true
+      - name: tenant
+        type: String
+        description: |
+          Tenant for the Workday connection (e.g., `google12`).
+        required: true
+      - name: oauthRefreshTokenCredentials
+        type: NestedObject
+        description: |
+          OAuth Refresh Token credentials for authenticating with the Workday API.
+        required: true
+        properties:
+          - name: oauthClientCredentials
+            type: NestedObject
+            description: |
+              Specifies the OAuth Client Credentials.
+            required: true
+            properties:
+              - name: clientId
+                type: String
+                description: |
+                  Client ID for OAuth Client Credentials.
+                required: true
+              - name: clientSecret
+                type: NestedObject
+                description: |
+                  Client secret for OAuth Client Credentials.
+                required: true
+                allow_empty_object: true
+                properties:
+                  - name: rawValue
+                    type: String
+                    description: |
+                      The actual raw value of the secret as plain text.
+                    sensitive: true
+                    # The Datastream API clears Secret.raw_value on read (INPUT_ONLY).
+                    ignore_read: true
+                    exactly_one_of:
+                      - workday_profile.0.oauth_refresh_token_credentials.0.oauth_client_credentials.0.client_secret.0.raw_value
+                      - workday_profile.0.oauth_refresh_token_credentials.0.oauth_client_credentials.0.client_secret.0.secret_version
+                  - name: secretVersion
+                    type: String
+                    description: |
+                      A Secret Manager resource name storing the actual value of the secret.
+                      Supported formats:
+                      * `projects/{project}/locations/{location}/secrets/{secret}/versions/{version}`
+                      * `projects/{project}/secrets/{secret}/versions/{version}`
+                    exactly_one_of:
+                      - workday_profile.0.oauth_refresh_token_credentials.0.oauth_client_credentials.0.client_secret.0.raw_value
+                      - workday_profile.0.oauth_refresh_token_credentials.0.oauth_client_credentials.0.client_secret.0.secret_version
+          - name: refreshToken
+            type: NestedObject
+            description: |
+              Specifies the OAuth Refresh Token.
+            required: true
+            allow_empty_object: true
+            properties:
+              - name: rawValue
+                type: String
+                description: |
+                  The actual raw value of the secret as plain text.
+                sensitive: true
+                # The Datastream API clears Secret.raw_value on read (INPUT_ONLY).
+                ignore_read: true
+                exactly_one_of:
+                  - workday_profile.0.oauth_refresh_token_credentials.0.refresh_token.0.raw_value
+                  - workday_profile.0.oauth_refresh_token_credentials.0.refresh_token.0.secret_version
+              - name: secretVersion
+                type: String
+                description: |
+                  A Secret Manager resource name storing the actual value of the secret.
+                  Supported formats:
+                  * `projects/{project}/locations/{location}/secrets/{secret}/versions/{version}`
+                  * `projects/{project}/secrets/{secret}/versions/{version}`
+                exactly_one_of:
+                  - workday_profile.0.oauth_refresh_token_credentials.0.refresh_token.0.raw_value
+                  - workday_profile.0.oauth_refresh_token_credentials.0.refresh_token.0.secret_version
   - name: forwardSshConnectivity
     is_missing_in_cai: true
     type: NestedObject
