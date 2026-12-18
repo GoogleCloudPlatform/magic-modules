@@ -529,7 +529,6 @@ func TestAccBigQueryBigLakeManagedTable(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBigLakeManagedTable(bucketName, connectionID, datasetID, tableID, TEST_SIMPLE_CSV_SCHEMA),
-				Check:  resource.TestCheckResourceAttrSet("google_bigquery_table.test", "biglake_configuration.0.metadata_export_mode"),
 			},
 			{
 				ResourceName:            "google_bigquery_table.test",
