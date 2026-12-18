@@ -115,12 +115,14 @@ samples:
   - name: 'organization_security_policy_rule_firewall'
     min_version: 'beta'
     primary_resource_id: 'policy'
-    test_env_vars:
-      # FIREWALL type organization security policies are an allowlisted feature only enabled on ORG_ID.
-      org_id: 'ORG_ID'
+    # FIREWALL type on organizationSecurityPolicies is deprecated and disabled
+    # on the API in favor of firewallPolicies (google_compute_firewall_policy).
+    exclude_test: true
     steps:
       - name: 'organization_security_policy_rule_firewall'
-      - name: 'organization_security_policy_rule_firewall_update'
+        min_version: 'beta'
+        test_env_vars:
+          org_id: 'ORG_ID'
 parameters:
   - name: 'policyId'
     type: String
