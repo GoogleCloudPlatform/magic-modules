@@ -97,6 +97,12 @@ if d.HasChange("gce_setup.0.metadata") {
   gceSetup.(map[string]interface{})["metadata"] = mergeMaps(old_metadata,new_metadata)
 }
 
+// Omit output-only systemMetadata and immutable vmImage from PATCH bodies.
+if gceSetup, ok := obj["gceSetup"].(map[string]interface{}); ok {
+  delete(gceSetup, "systemMetadata")
+  delete(gceSetup, "vmImage")
+}
+
 name := d.Get("name").(string)
 if stopInstance{
   state := d.Get("state").(string)
