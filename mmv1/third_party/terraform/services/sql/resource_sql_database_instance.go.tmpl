@@ -623,6 +623,12 @@ API (for read pools, effective_availability_type may differ from availability_ty
 							Computed:    true,
 							Description: `The acceptable replication lag, in seconds, after which a read replica recreates itself. The lag must persist for at least five minutes before recreation is triggered. This is a replica level field, and must be between 300 seconds (five minutes) and 31536000 seconds (one year).`,
 						},
+						"database_replication_enabled": {
+							Type:        schema.TypeBool,
+							Optional:    true,
+							Computed:    true,
+							Description: `Configuration specific to read replica instances. Indicates whether replication is enabled or not. WARNING: Changing this restarts the instance.`,
+						},
 						"connection_pool_config": {
 							Type:     schema.TypeSet,
 							Optional: true,
@@ -2033,7 +2039,7 @@ func resourceSqlDatabaseInstanceCreate(d *schema.ResourceData, meta interface{})
 	}
 
 	s, ok := d.GetOk("settings")
-	desiredSettings := expandSqlDatabaseInstanceSettings(s.([]interface{}), databaseVersion)
+	desiredSettings := expandSqlDatabaseInstanceSettings(d, s.([]interface{}), databaseVersion)
 	if ok {
 		instance.Settings = desiredSettings
 	}
@@ -2083,7 +2089,7 @@ func resourceSqlDatabaseInstanceCreate(d *schema.ResourceData, meta interface{})
 
 	// BinaryLogging can be enabled on replica instances but only after creation.
 	if instance.MasterInstanceName != "" && instance.Settings != nil && instance.Settings.BackupConfiguration != nil && instance.Settings.BackupConfiguration.BinaryLogEnabled {
-		settingsCopy := expandSqlDatabaseInstanceSettings(s.([]interface{}), databaseVersion)
+		settingsCopy := expandSqlDatabaseInstanceSettings(d, s.([]interface{}), databaseVersion)
 		bc := settingsCopy.BackupConfiguration
 		patchData = &sqladmin.DatabaseInstance{Settings: &sqladmin.Settings{BackupConfiguration: bc}}
 
@@ -2249,8 +2255,35 @@ func resourceSqlDatabaseInstanceCreate(d *schema.ResourceData, meta interface{})
 	return nil
 }
 
+// rawConfigHasBoolInSettings reports whether key inside settings.0 is
+// explicitly set to a known boolean in Terraform configuration.
+// Returns false when unset, unknown, or when raw config is unavailable.
+func rawConfigHasBoolInSettings(d *schema.ResourceData, key string) bool {
+	if d == nil {
+		return false
+	}
+	rawConfig := d.GetRawConfig()
+	if rawConfig.IsNull() || !rawConfig.IsKnown() || !rawConfig.Type().IsObjectType() || !rawConfig.Type().HasAttribute("settings") {
+		return false
+	}
+	settingsAttr := rawConfig.GetAttr("settings")
+	if settingsAttr.IsNull() || !settingsAttr.IsKnown() || (!settingsAttr.Type().IsListType() && !settingsAttr.Type().IsTupleType()) {
+		return false
+	}
+	settingsSlice := settingsAttr.AsValueSlice()
+	if len(settingsSlice) == 0 {
+		return false
+	}
+	first := settingsSlice[0]
+	if first.IsNull() || !first.IsKnown() || !first.Type().IsObjectType() || !first.Type().HasAttribute(key) {
+		return false
+	}
+	val := first.GetAttr(key)
+	return !val.IsNull() && val.IsKnown() && val.Type() == cty.Bool
+}
+
 // Available fields for settings vary between database versions.
-func expandSqlDatabaseInstanceSettings(configured []interface{}, databaseVersion string) *sqladmin.Settings {
+func expandSqlDatabaseInstanceSettings(d *schema.ResourceData, configured []interface{}, databaseVersion string) *sqladmin.Settings {
 	if len(configured) == 0 || configured[0] == nil {
 		return nil
 	}
@@ -2304,6 +2337,13 @@ func expandSqlDatabaseInstanceSettings(configured []interface{}, databaseVersion
 
 	if _settings["auto_upgrade_enabled"] != nil {
 		settings.AutoUpgradeEnabled = _settings["auto_upgrade_enabled"].(bool)
+	}
+
+	if rawConfigHasBoolInSettings(d, "database_replication_enabled") {
+		if v, ok := _settings["database_replication_enabled"].(bool); ok {
+			settings.DatabaseReplicationEnabled = v
+			settings.ForceSendFields = append(settings.ForceSendFields, "DatabaseReplicationEnabled")
+		}
 	}
 
 	return settings
@@ -3253,7 +3293,7 @@ func resourceSqlDatabaseInstanceUpdate(d *schema.ResourceData, meta interface{})
 
 	desiredSetting := d.Get("settings")
 	instance = &sqladmin.DatabaseInstance{
-		Settings:                  expandSqlDatabaseInstanceSettings(desiredSetting.([]interface{}), databaseVersion),
+		Settings:                  expandSqlDatabaseInstanceSettings(d, desiredSetting.([]interface{}), databaseVersion),
 		DatabaseCenterIntegration: d.Get("database_center_integration").(string),
 	}
 
@@ -3286,6 +3326,13 @@ func resourceSqlDatabaseInstanceUpdate(d *schema.ResourceData, meta interface{})
 	if v, ok := d.GetOk("master_instance_name"); ok {
 		transport_tpg.MutexStore.Lock(instanceMutexKey(project, v.(string)))
 		defer transport_tpg.MutexStore.Unlock(instanceMutexKey(project, v.(string)))
+
+		// MasterInstanceName is required in update requests when
+		// database_replication_enabled is set, or the API rejects it as a
+		// non-replica update.
+		if rawConfigHasBoolInSettings(d, "database_replication_enabled") {
+			instance.MasterInstanceName = v.(string)
+		}
 	}
 
 	if _, ok := d.GetOk("instance_type"); ok {
@@ -3679,6 +3726,7 @@ func flattenSettings(settings *sqladmin.Settings, iType string, d *schema.Resour
 		"data_disk_provisioned_iops":       settings.DataDiskProvisionedIops,
 		"data_disk_provisioned_throughput": settings.DataDiskProvisionedThroughput,
 		"replication_lag_max_seconds":      settings.ReplicationLagMaxSeconds,
+		"database_replication_enabled":     settings.DatabaseReplicationEnabled,
 		"pricing_plan":                     settings.PricingPlan,
 		"user_labels":                      settings.UserLabels,
 		"password_validation_policy":       settings.PasswordValidationPolicy,
@@ -4632,8 +4680,9 @@ var skipGreenComparisonFields = map[string]bool{
 	"settings.0.backup_configuration":        true, // Backups are disabled on the Green instance until switchover completes.
 	"settings.0.password_validation_policy":  true, // Password validation policy is not returned on the Green replica before switchover.
 	"settings.0.ip_configuration":            true, // IP and PSC configuration can differ between Blue and Green before switchover.
-	"settings.0.replication_lag_max_seconds": true, // Replica-only setting populated on Green while replicating from Blue.
-	"settings.0.location_preference":         true, // Primary zone preference can differ between Blue and Green instances.
+	"settings.0.replication_lag_max_seconds":  true, // Replica-only setting populated on Green while replicating from Blue.
+	"settings.0.database_replication_enabled": true, // Replica-only setting populated on Green while replicating from Blue.
+	"settings.0.location_preference":          true, // Primary zone preference can differ between Blue and Green instances.
 }
 
 func validateSwitchoverMatchesGreenInstance(d *schema.ResourceDiff, config *transport_tpg.Config, deploymentName, targetInstanceName string) error {
