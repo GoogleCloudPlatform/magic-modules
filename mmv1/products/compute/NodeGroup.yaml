@@ -73,22 +73,6 @@ samples:
           template_name: soletenant-tmpl
         test_env_vars:
           org_id: ORG_ID
-  - name: node_group_location_hint
-    primary_resource_id: nodes
-    exclude_basic_doc: true
-    resource_id_vars:
-      group_name: soletenant-group
-      template_name: soletenant-tmpl
-    test_env_vars:
-      project: PROJECT_NAME
-    steps:
-      - name: node_group_location_hint
-        vars:
-          description: example google_compute_node_group with location_hint
-      - name: node_group_location_hint_update
-        config_path: templates/terraform/samples/services/compute/node_group_location_hint.tf.tmpl
-        vars:
-          description: updated google_compute_node_group with location_hint
 parameters:
   - name: zone
     type: ResourceRef
@@ -238,13 +222,6 @@ properties:
       - AS_NEEDED
       - RECURRENT
     default_from_api: true
-  - name: locationHint
-    type: String
-    description: |
-      An opaque location hint used to place the Node close to other resources.
-      The location hint here on the NodeGroup overrides any location_hint
-      present in the NodeTemplate.
-    immutable: true
   - name: status
     type: String
     description: |
