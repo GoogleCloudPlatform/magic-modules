@@ -35,6 +35,8 @@ custom_code:
 samples:
   - name: dataform_team_folder_basic
     primary_resource_id: dataform_team_folder_basic
+    resource_id_vars:
+      team_folder_name: Basic TeamFolder
     steps:
       - name: dataform_team_folder_basic
 parameters:

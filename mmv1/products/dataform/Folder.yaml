@@ -35,10 +35,15 @@ custom_code:
 samples:
   - name: dataform_folder_basic
     primary_resource_id: dataform_folder_basic
+    resource_id_vars:
+      folder_name: Basic Folder
     steps:
       - name: dataform_folder_basic
   - name: dataform_folder_full
     primary_resource_id: dataform_folder_full
+    resource_id_vars:
+      root_folder_name: Root Folder
+      nested_folder_name: Nested Folder
     steps:
       - name: dataform_folder_full
 parameters:
