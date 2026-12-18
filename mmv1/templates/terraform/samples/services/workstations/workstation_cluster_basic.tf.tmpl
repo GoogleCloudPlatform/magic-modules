@@ -4,6 +4,10 @@ resource "google_workstations_workstation_cluster" "{{$.PrimaryResourceId}}" {
   subnetwork             = google_compute_subnetwork.default.id
   location               = "{{index $.TestEnvVars "location"}}"
 
+  gateway_config {
+    http2_enabled = {{index $.Vars "http2_enabled"}}
+  }
+
   labels = {
     "label" = "{{index $.Vars "label_value"}}"
   }
