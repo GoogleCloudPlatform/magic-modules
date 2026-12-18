@@ -35,12 +35,14 @@ timeouts:
 sweeper:
   url_substitutions:
     - region: global
+    - region: us-central1
     - region: southamerica-west1
     - region: me-west1
   dependencies:
     - google_vmwareengine_private_cloud
     - google_vmwareengine_network_policy
     - google_vmwareengine_private_connection
+    - google_vmwareengine_network_peering
 async:
   type: OpAsync
   operation:

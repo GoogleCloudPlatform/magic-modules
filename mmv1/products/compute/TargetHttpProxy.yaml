@@ -44,6 +44,10 @@ include_in_tgc_next: true
 api_version:
   ga: '2026-11-01'
 custom_code:
+sweeper:
+  dependencies:
+    - "google_compute_global_forwarding_rule"
+    - "google_compute_forwarding_rule"
 samples:
   - name: 'target_http_proxy_basic'
     primary_resource_id: 'default'

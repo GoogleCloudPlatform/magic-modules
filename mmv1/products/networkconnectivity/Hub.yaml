@@ -36,6 +36,10 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+sweeper:
+  dependencies:
+    - google_network_connectivity_spoke
+    - google_network_connectivity_transport
 # excluding identity due to name value inconsistency
 exclude_identity_generation: true
 async:

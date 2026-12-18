@@ -47,6 +47,9 @@ api_version:
 custom_code:
 schema_version: 1
 state_upgraders: true
+sweeper:
+  dependencies:
+    - "google_compute_vpn_tunnel"
 samples:
   - name: 'ha_vpn_gateway_basic'
     primary_resource_id: 'ha_gateway1'
