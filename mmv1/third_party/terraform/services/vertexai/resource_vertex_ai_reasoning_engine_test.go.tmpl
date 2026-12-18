@@ -811,7 +811,6 @@ resource "google_vertex_ai_reasoning_engine" "primary" {
 
   lifecycle {
     ignore_changes = [
-      spec[0].agent_card,
       context_spec,
     ]
   }
