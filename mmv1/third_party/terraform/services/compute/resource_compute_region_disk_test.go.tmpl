@@ -571,6 +571,7 @@ func TestAccComputeRegionDisk_VSSWindowsDefault(t *testing.T) {
     acctest.VcrTest(t, resource.TestCase{
         PreCheck:                 func() { acctest.AccTestPreCheck(t) },
         ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+        CheckDestroy: testAccCheckComputeRegionDiskDestroyProducer(t),
         Steps: []resource.TestStep{
             {
                 Config: testAccComputeRegionDisk_VSSWindowsDefault(diskName),
@@ -593,6 +594,7 @@ func TestAccComputeRegionDisk_VSSWindows(t *testing.T) {
     acctest.VcrTest(t, resource.TestCase{
         PreCheck:                 func() { acctest.AccTestPreCheck(t) },
         ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+        CheckDestroy: testAccCheckComputeRegionDiskDestroyProducer(t),
         Steps: []resource.TestStep{
             // When imported, erase_windows_vss_signature is set to default (false)
             // and needs to be excluded from the import check
