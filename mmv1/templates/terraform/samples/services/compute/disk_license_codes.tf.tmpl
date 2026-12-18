@@ -1,10 +1,7 @@
-data "google_project" "project" {}
-
 resource "google_compute_disk" "default" {
   name  = "{{index $.ResourceIdVars "disk_name"}}"
   type  = "pd-ssd"
   zone  = "us-central1-a"
 
   license_codes = ["2147286739765738111"]
-  location_hint = "project/${data.google_project.project.project_id}/zone/us-central1-a/instance/my-instance"
 }

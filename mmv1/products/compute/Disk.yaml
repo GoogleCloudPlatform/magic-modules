@@ -108,12 +108,12 @@ samples:
       - name: 'disk_features'
         resource_id_vars:
           disk_name: 'test-disk-features'
-  - name: 'disk_license_codes_location_hint'
+  - name: 'disk_license_codes'
     primary_resource_id: 'default'
     steps:
-      - name: 'disk_license_codes_location_hint'
+      - name: 'disk_license_codes'
         resource_id_vars:
-          disk_name: 'test-disk-license-codes-location-hint'
+          disk_name: 'test-disk-license-codes'
   - name: 'disk_source_machine_image'
     primary_resource_id: 'default'
     min_version: 'beta'
@@ -666,12 +666,6 @@ properties:
     default_from_api: true
     item_type:
       type: String
-  - name: 'locationHint'
-    type: String
-    description: |
-      An opaque location hint used to place the disk close to other resources.
-      This field is for use by internal tools that use the public API.
-    immutable: true
   - name: 'storagePool'
     type: String
     description: |
