@@ -25,6 +25,10 @@ mutex: 'projects/{{project}}/locations/{{location}}/apps/{{app_id}}'
 id_format: projects/{{project}}/locations/{{location}}/apps/{{name}}
 import_format:
   - projects/{{project}}/locations/{{location}}/apps/{{name}}
+sweeper:
+  url_substitutions:
+    - location: us
+    - location: eu
 async:
   operation:
     base_url: '{{op_id}}'
