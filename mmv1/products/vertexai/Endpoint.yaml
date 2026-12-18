@@ -51,6 +51,8 @@ async:
   result:
     resource_inside_response: true
 custom_code:
+  constants: templates/terraform/constants/vertex_ai_endpoint.go.tmpl
+  update_encoder: templates/terraform/update_encoder/vertex_ai_endpoint.go.tmpl
 samples:
   - name: vertex_ai_endpoint_network
     primary_resource_id: endpoint
@@ -77,6 +79,22 @@ samples:
       - name: vertex_ai_endpoint_dedicated_endpoint
         resource_id_vars:
           endpoint_name: endpoint-name
+  - name: vertex_ai_endpoint_dedicated_endpoint_extended
+    primary_resource_id: endpoint
+    exclude_basic_doc: true
+    resource_id_vars:
+      endpoint_name: endpoint-name
+    steps:
+      - name: vertex_ai_endpoint_dedicated_endpoint_extended
+        vars:
+          enable_rag: true
+      - name: vertex_ai_endpoint_dedicated_endpoint_extended
+        vars:
+          enable_rag: false
+      - name: vertex_ai_endpoint_dedicated_endpoint_extended
+        vars:
+          enable_rag: true
+      - name: vertex_ai_endpoint_dedicated_endpoint_extended_unset
 parameters:
   - name: location
     type: String
@@ -272,7 +290,7 @@ properties:
       - privateServiceConnectConfig
   - name: privateServiceConnectConfig
     type: NestedObject
-    description: Configuration for private service connect. `network` and `privateServiceConnectConfig` are mutually exclusive.
+    description: Configuration for private service connect. `network`, `privateServiceConnectConfig`, and `dedicatedEndpointEnabled` are mutually exclusive.
     conflicts:
       - network
       - dedicatedEndpointEnabled
@@ -354,3 +372,36 @@ properties:
     type: String
     description: 'Output only. DNS of the dedicated endpoint. Will only be populated if dedicatedEndpointEnabled is true. Format: `https://{endpointId}.{region}-{projectNumber}.prediction.vertexai.goog`.'
     output: true
+  - name: clientConnectionConfig
+    type: NestedObject
+    description: Configurations that are applied to the endpoint for online prediction.
+    immutable: true
+    properties:
+      - name: inferenceTimeout
+        type: String
+        description: Customizable online prediction request timeout.
+        immutable: true
+  - name: gdcConfig
+    type: NestedObject
+    description: Configures the Google Distributed Cloud (GDC) environment for online prediction. Only set this field when the Endpoint is to be deployed in a GDC environment.
+    immutable: true
+    properties:
+      - name: zone
+        type: String
+        description: GDC zone. A cluster will be designated for the Vertex AI workload in this zone.
+        immutable: true
+  - name: genAiAdvancedFeaturesConfig
+    type: NestedObject
+    description: Configuration for GenAiAdvancedFeatures. If the endpoint is serving GenAI models, advanced features like native RAG integration can be configured. Currently, only Model Garden models are supported.
+    diff_suppress_func: vertexAIEndpointGenAiAdvancedFeaturesConfigDiffSuppress
+    custom_flatten: templates/terraform/custom_flatten/vertex_ai_endpoint_gen_ai_advanced_features_config.go.tmpl
+    properties:
+      - name: ragConfig
+        type: NestedObject
+        description: Configuration for Retrieval Augmented Generation feature.
+        send_empty_value: true
+        properties:
+          - name: enableRag
+            type: Boolean
+            description: If true, enable Retrieval Augmented Generation in ChatCompletion request. Once enabled, the endpoint will be identified as GenAI endpoint and Arthedain router will be used.
+            send_empty_value: true
