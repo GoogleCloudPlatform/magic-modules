@@ -97,6 +97,37 @@ samples:
           snapshot_name: 'my-snapshot'
           disk_name: 'debian-disk'
           chain_name: 'snapshot-chain'
+  - name: 'snapshot_source_instant_snapshot_encryption_key'
+    primary_resource_id: 'snapshot'
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+      - member: 'serviceAccount:{project_number}-compute@developer.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+    steps:
+      - name: 'snapshot_source_instant_snapshot_encryption_key'
+        resource_id_vars:
+          snapshot_name: 'my-snapshot'
+          disk_name: 'debian-disk'
+          instant_snapshot_name: 'my-instant-snapshot'
+          kms_key_name: 'projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key'
+        test_vars_overrides:
+          kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
+  - name: 'snapshot_source_instant_snapshot_encryption_key_default_sa'
+    primary_resource_id: 'snapshot'
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+    steps:
+      - name: 'snapshot_source_instant_snapshot_encryption_key_default_sa'
+        resource_id_vars:
+          snapshot_name: 'my-snapshot'
+          disk_name: 'debian-disk'
+          instant_snapshot_name: 'my-instant-snapshot'
+          kms_key_name: 'projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key'
+        test_vars_overrides:
+          kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
 parameters:
   - name: 'zone'
     type: ResourceRef
@@ -231,6 +262,25 @@ properties:
     exactly_one_of:
       - 'source_instant_snapshot'
       - 'source_disk'
+  - name: 'sourceInstantSnapshotEncryptionKey'
+    type: NestedObject
+    description: |
+      The customer-managed encryption key (CMEK) of the source instant snapshot. Required if
+      the source instant snapshot is protected by a customer-managed encryption key.
+    immutable: true
+    # The Compute API does not return sourceInstantSnapshotEncryptionKey on GET responses.
+    ignore_read: true
+    properties:
+      - name: 'kmsKeyName'
+        type: String
+        required: true
+        description: |
+          The name of the encryption key that is stored in Google Cloud KMS.
+      - name: 'kmsKeyServiceAccount'
+        type: String
+        description: |
+          The service account used for the encryption request for the given KMS key.
+          If absent, the Compute Engine Service Agent service account is used.
   - name: 'creationTimestamp'
     type: Time
     description: 'Creation timestamp in RFC3339 text format.'
