@@ -1,0 +1,12 @@
+resource "google_compute_vpn_gateway" "{{$.PrimaryResourceId}}" {
+  name    = "{{index $.ResourceIdVars "target_vpn_gateway_name"}}"
+  network = google_compute_network.network1.id
+  labels = {
+    env  = "test"
+    team = "networking"
+  }
+}
+
+resource "google_compute_network" "network1" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}
