@@ -323,6 +323,78 @@ samples:
       - name: datastream_connection_profile_oracle_asm_and_ssl_update_secret
       - name: datastream_connection_profile_oracle_asm_and_ssl_unset_ssl
       - name: datastream_connection_profile_oracle_asm_and_ssl_unset_asm
+  - name: datastream_connection_profile_service_now
+    primary_resource_id: default
+    resource_id_vars:
+      connection_profile_id: sn-profile
+      secret_id: sn-secret
+    steps:
+      - name: datastream_connection_profile_service_now
+        vars:
+          instance: dev12345
+          username: my-user
+          secret_version: google_secret_manager_secret_version.secret_v1.name
+          raw_value: null
+      - name: datastream_connection_profile_service_now
+        vars:
+          instance: dev67890
+          username: my-user-updated
+          secret_version: google_secret_manager_secret_version.secret_v2.name
+          raw_value: null
+      - name: datastream_connection_profile_service_now
+        vars:
+          instance: dev67890
+          username: my-user-updated
+          secret_version: null
+          raw_value: my-password-1
+      - name: datastream_connection_profile_service_now
+        vars:
+          instance: dev67890
+          username: my-user-updated
+          secret_version: null
+          raw_value: my-password-2
+      - name: datastream_connection_profile_service_now
+        vars:
+          instance: dev67890
+          username: my-user-updated
+          secret_version: google_secret_manager_secret_version.secret_v2.name
+          raw_value: null
+      - name: datastream_connection_profile_service_now_oauth
+        vars:
+          instance: dev67890
+          client_id: my-client-id
+          secret_version: google_secret_manager_secret_version.secret_v1.name
+          raw_value: null
+      - name: datastream_connection_profile_service_now_oauth
+        vars:
+          instance: dev12345
+          client_id: my-client-id-updated
+          secret_version: google_secret_manager_secret_version.secret_v2.name
+          raw_value: null
+      - name: datastream_connection_profile_service_now_oauth
+        vars:
+          instance: dev12345
+          client_id: my-client-id-updated
+          secret_version: null
+          raw_value: my-client-secret-1
+      - name: datastream_connection_profile_service_now_oauth
+        vars:
+          instance: dev12345
+          client_id: my-client-id-updated
+          secret_version: null
+          raw_value: my-client-secret-2
+      - name: datastream_connection_profile_service_now_oauth
+        vars:
+          instance: dev12345
+          client_id: my-client-id-updated
+          secret_version: google_secret_manager_secret_version.secret_v2.name
+          raw_value: null
+      - name: datastream_connection_profile_service_now
+        vars:
+          instance: dev12345
+          username: my-user
+          secret_version: google_secret_manager_secret_version.secret_v1.name
+          raw_value: null
 parameters:
   - name: connectionProfileId
     type: String
