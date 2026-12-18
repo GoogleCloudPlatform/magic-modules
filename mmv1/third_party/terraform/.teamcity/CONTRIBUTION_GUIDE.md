@@ -35,7 +35,7 @@ export JAVA_HOME=/usr/local/Cellar/openjdk@21/21.0.9/libexec/openjdk.jdk/Content
 * Run `make validate` to check the code for both:
     * Errors that prevent the code building
     * Logical errors in TeamCity-specific logic, e.g. the need for unique identifiers for builds.
-* Run `make test` to run the automated tests defined in `.teamcity/tests`
+* Run `make test` once to validate the settings and run the compiled Kotlin tests in `.teamcity/tests`. The build fails if no tests are discovered.
 
 ## Rough description of the code base
 
