@@ -23,6 +23,7 @@ import (
 	"unicode"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
 )
 
@@ -144,7 +145,8 @@ func (p *Product) Validate() {
 }
 
 // ValidateSequentialTestGroups checks product-wide naming and collision
-// invariants across all sequential_test_group samples in p.
+// invariants across all sequential_test_group tests (samples and list queries)
+// in p.
 func (p *Product) ValidateSequentialTestGroups() (es []error) {
 	if p == nil || len(p.Objects) == 0 {
 		return nil
@@ -163,33 +165,57 @@ func (p *Product) ValidateSequentialTestGroups() (es []error) {
 
 	seenSubtests := make(map[string]string) // groupKey + "\x00" + subtestName -> description
 	seenHelpers := make(map[string]string)  // helperFunc -> description with group
+	checkMember := func(key, subtestName, helperFunc, desc string) {
+		subtestKey := key + "\x00" + subtestName
+		subtestCollided := false
+		if prev, exists := seenSubtests[subtestKey]; exists {
+			subtestCollided = true
+			es = append(es, fmt.Errorf("product %s: sequential_test_group %q has duplicate subtest name %q between %s and %s", p.Name, key, subtestName, prev, desc))
+		} else {
+			seenSubtests[subtestKey] = desc
+		}
+
+		helperDesc := fmt.Sprintf("%s (group %q)", desc, key)
+		if prev, exists := seenHelpers[helperFunc]; exists {
+			if !subtestCollided {
+				es = append(es, fmt.Errorf("product %s: duplicate sequential helper function %q between %s and %s", p.Name, helperFunc, prev, helperDesc))
+			}
+		} else {
+			seenHelpers[helperFunc] = helperDesc
+		}
+	}
 
 	for _, obj := range activeObjs {
+		var firstRunnable *resource.Sample
 		for _, s := range obj.Samples {
-			if s == nil || s.ExcludeTest || s.SequentialTestGroup == "" {
+			if s == nil || s.ExcludeTest {
 				continue
 			}
-			key := s.SequentialTestGroup
-
-			desc := fmt.Sprintf("resource %s sample %q", obj.Name, s.Name)
-			subtestName := s.SequentialSubtestName(obj.Name)
-			subtestKey := key + "\x00" + subtestName
-			subtestCollided := false
-			if prev, exists := seenSubtests[subtestKey]; exists {
-				subtestCollided = true
-				es = append(es, fmt.Errorf("product %s: sequential_test_group %q has duplicate subtest name %q between %s and %s", p.Name, key, subtestName, prev, desc))
-			} else {
-				seenSubtests[subtestKey] = desc
+			if firstRunnable == nil && s.SkipTest == "" {
+				firstRunnable = s
 			}
-
-			helperFunc := s.SequentialTestFuncName(p.Name, obj.Name)
-			helperDesc := fmt.Sprintf("%s (group %q)", desc, key)
-			if prev, exists := seenHelpers[helperFunc]; exists {
-				if !subtestCollided {
-					es = append(es, fmt.Errorf("product %s: duplicate sequential helper function %q between %s and %s", p.Name, helperFunc, prev, helperDesc))
-				}
-			} else {
-				seenHelpers[helperFunc] = helperDesc
+			if s.SequentialTestGroup == "" {
+				continue
+			}
+			checkMember(
+				s.SequentialTestGroup,
+				s.SequentialSubtestName(obj.Name),
+				s.SequentialTestFuncName(p.Name, obj.Name),
+				fmt.Sprintf("resource %s sample %q", obj.Name, s.Name),
+			)
+		}
+		if obj.GenerateListResource {
+			listSample := firstRunnable
+			if obj.ProductMetadata != nil {
+				listSample = obj.FirstRunnableTestConfig().Sample
+			}
+			if listSample != nil && listSample.SequentialTestGroup != "" {
+				checkMember(
+					listSample.SequentialTestGroup,
+					obj.SequentialListQuerySubtestName(),
+					fmt.Sprintf("testAcc%s%sListQuery_generatedTest", p.Name, obj.Name),
+					fmt.Sprintf("resource %s list query test", obj.Name),
+				)
 			}
 		}
 	}
