@@ -11,11 +11,31 @@ import builds.AccTestConfiguration
 import builds.getBetaAcceptanceTestConfig
 import builds.getGaAcceptanceTestConfig
 import builds.getVcrAcceptanceTestConfig
+import jetbrains.buildServer.configs.kotlin.BuildTypeSettings
+import jetbrains.buildServer.configs.kotlin.Project
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import projects.googleCloudRootProject
 import kotlin.reflect.full.memberProperties
 
 class ContextParameterHandlingTests {
+    @Test
+    fun googleParametersBelongToExecutingBuildsOnly() {
+        fun checkProject(project: Project) {
+            assertTrue(project.name, project.params.params.none { it.name.startsWith("env.GOOGLE_") })
+            for (build in project.buildTypes) {
+                val composite = build.type == BuildTypeSettings.Type.COMPOSITE
+                for (key in listOf("env.GOOGLE_PROJECT", "env.GOOGLE_CREDENTIALS")) {
+                    assertEquals("${build.name}: $key", !composite, build.params.findRawParam(key) != null)
+                }
+            }
+            project.subProjects.forEach { checkProject(it) }
+        }
+        checkProject(googleCloudRootProject(testContextParameters()))
+    }
+
     @Test
     fun getGaAcceptanceTestConfig_returnsGaValuesOnly() {
         val config: AccTestConfiguration = getGaAcceptanceTestConfig(testContextParameters())
