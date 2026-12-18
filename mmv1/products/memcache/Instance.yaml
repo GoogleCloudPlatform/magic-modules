@@ -391,7 +391,6 @@ properties:
     update_id: maintenanceVersion
     update_url: projects/{{project}}/locations/{{region}}/instances/{{name}}?updateMask=maintenanceVersion
     update_verb: PATCH
-    default_from_api: true
     description: |
       This field can be used to trigger self service update to indicate the desired maintenance version. The input to this field can be determined by the available_maintenance_versions field.
       *Note*: This field can only be specified when updating an existing instance to a newer version. Downgrades are currently not supported!
