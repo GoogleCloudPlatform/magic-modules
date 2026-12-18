@@ -1,0 +1,53 @@
+# Prerequisite: an existing VPC network with a Private Services Access
+# peering connection (servicenetworking-googleapis-com) already configured.
+data "google_compute_network" "default" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}
+
+data "google_compute_network_peering" "sn_peering" {
+  name    = "servicenetworking-googleapis-com"
+  network = data.google_compute_network.default.id
+}
+
+resource "google_vmwareengine_network" "default" {
+  project     = google_project_service.acceptance.project
+  name        = "{{index $.TestEnvVars "region"}}-default" # Legacy network IDs are in the format: {region-id}-default
+  location    = "{{index $.TestEnvVars "region"}}"
+  type        = "LEGACY"
+  description = "VMware Engine legacy network"
+}
+
+resource "google_vmwareengine_private_connection" "{{$.PrimaryResourceId}}" {
+  project               = google_project_service.acceptance.project
+  location              = "{{index $.TestEnvVars "region"}}"
+  name                  = "{{index $.ResourceIdVars "name"}}"
+  description           = "{{index $.Vars "description"}}"
+  vmware_engine_network = google_vmwareengine_network.default.id
+  type                  = "PRIVATE_SERVICE_ACCESS"
+  routing_mode          = "{{index $.Vars "routing_mode"}}"
+  service_network       = regex("projects/.*", data.google_compute_network_peering.sn_peering.peer_network)
+}
+
+resource "google_project_service" "acceptance" {
+  project = google_project.acceptance.project_id
+  service = "vmwareengine.googleapis.com"
+
+  # Needed for CI tests for permissions to propagate, should not be needed for actual usage
+  depends_on = [time_sleep.wait_60_seconds]
+}
+
+# There can be only 1 Legacy network per region for a given project,
+# so creating a new project for isolation in CI.
+resource "google_project" "acceptance" {
+  name            = "{{index $.ResourceIdVars "proj_id"}}"
+  project_id      = "{{index $.ResourceIdVars "proj_id"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "time_sleep" "wait_60_seconds" {
+  depends_on = [google_project.acceptance]
+
+  create_duration = "60s"
+}
