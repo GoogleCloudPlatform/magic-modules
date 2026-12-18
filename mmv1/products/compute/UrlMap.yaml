@@ -96,14 +96,19 @@ samples:
           health_check_name: 'health-check'
   - name: 'url_map_header_based_routing'
     primary_resource_id: 'urlmap'
+    resource_id_vars:
+      url_map_name: 'urlmap'
+      default_backend_service_name: 'default'
+      service_a_backend_service_name: 'service-a'
+      service_b_backend_service_name: 'service-b'
+      health_check_name: 'health-check'
     steps:
-      - name: 'url_map_header_based_routing'
-        resource_id_vars:
-          url_map_name: 'urlmap'
-          default_backend_service_name: 'default'
-          service_a_backend_service_name: 'service-a'
-          service_b_backend_service_name: 'service-b'
-          health_check_name: 'health-check'
+      - vars:
+          route_rule_description: 'route rule for service a'
+      - vars:
+          route_rule_description: 'updated route rule for service a'
+      - vars:
+          route_rule_description: null
   - name: 'url_map_parameter_based_routing'
     primary_resource_id: 'urlmap'
     steps:
@@ -1515,6 +1520,11 @@ properties:
                   you could add rules numbered from 6 to 8, 10 to 11, and 13 to 15 in the
                   future without any impact on existing rules.
                 required: true
+              - name: 'description'
+                type: String
+                description: |
+                  The short description conveying the intent of this routeRule.
+                  The description can have a maximum length of 1024 characters.
               - name: 'service'
                 type: ResourceRef
                 description: |
