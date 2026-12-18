@@ -73,6 +73,66 @@ samples:
           enable_anonymous_user: null
         test_vars_overrides:
           display_name: '"tf-test-anon-tenant"'
+  - name: identity_platform_tenant_password_policy
+    primary_resource_id: tenant
+    vars:
+      display_name: tenant
+    test_vars_overrides:
+      display_name: '"tf-test-pw-tenant"'
+    steps:
+      - name: identity_platform_tenant_password_policy
+        vars:
+          password_policy_enforcement_state: ENFORCE
+          force_upgrade_on_signin: 'true'
+          min_password_length: '8'
+          max_password_length: '30'
+          contains_lowercase_character: 'true'
+          contains_uppercase_character: 'true'
+          contains_numeric_character: 'true'
+          contains_non_alphanumeric_character: 'true'
+      - name: identity_platform_tenant_password_policy
+        vars:
+          password_policy_enforcement_state: 'OFF'
+          force_upgrade_on_signin: 'false'
+          min_password_length: '12'
+          max_password_length: '50'
+          contains_lowercase_character: 'false'
+          contains_uppercase_character: 'false'
+          contains_numeric_character: 'false'
+          contains_non_alphanumeric_character: 'false'
+      - name: identity_platform_tenant_password_policy
+        vars:
+          password_policy_enforcement_state: ENFORCE
+          force_upgrade_on_signin: 'true'
+          min_password_length: '12'
+          max_password_length: '50'
+          contains_lowercase_character: 'true'
+          contains_uppercase_character: 'true'
+          contains_numeric_character: 'true'
+          contains_non_alphanumeric_character: 'true'
+      - name: identity_platform_tenant_password_policy
+        vars:
+          password_policy_enforcement_state: ENFORCE
+          force_upgrade_on_signin: null
+          min_password_length: '12'
+          max_password_length: null
+          contains_lowercase_character: null
+          contains_uppercase_character: null
+          contains_numeric_character: null
+          contains_non_alphanumeric_character: null
+      - name: identity_platform_tenant_password_policy
+        vars:
+          password_policy_enforcement_state: null
+          force_upgrade_on_signin: 'true'
+          min_password_length: null
+          max_password_length: '50'
+          contains_lowercase_character: null
+          contains_uppercase_character: null
+          contains_numeric_character: null
+          contains_non_alphanumeric_character: null
+      - name: identity_platform_tenant_password_policy_unset_versions
+      - name: identity_platform_tenant_password_policy_unset
+        config_path: templates/terraform/samples/services/identityplatform/identity_platform_tenant_basic.tf.tmpl
 parameters:
 properties:
   - name: name
