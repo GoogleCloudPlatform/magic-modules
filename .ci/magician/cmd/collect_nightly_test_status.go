@@ -49,6 +49,8 @@ type TestInfo struct {
 	ErrorMessage    string    `json:"error_message"`
 	ErrorType       string    `json:"error_type"`
 	LogLink         string    `json:"log_link"`
+	TeamCityBuildID int       `json:"teamcity_build_id,omitempty"`
+	DebugLogUpload  string    `json:"debug_log_upload,omitempty"`
 	TestNameId      string    `json:"test_name_id,omitempty"`
 	ProviderVersion string    `json:"provider_version"`
 	QueuedDate      time.Time `json:"queued_date"`
@@ -140,10 +142,29 @@ func execCollectNightlyTestStatus(now time.Time, tc TeamcityClient, gcs Cloudsto
 	return nil
 }
 
+// An upload tag describes the whole build, not the availability of an individual log.
+func debugLogUpload(build teamcity.Build) string {
+	var result string
+	for _, tag := range build.Tags.Tags {
+		status, ok := strings.CutPrefix(tag.Name, "debug-logs-")
+		if !ok {
+			continue
+		}
+		switch status {
+		case "uploaded", "not-produced", "failed":
+			if result != "" && result != status {
+				return "unknown"
+			}
+			result = status
+		}
+	}
+	return result
+}
+
 func createTestReport(pVersion provider.Version, tc TeamcityClient, gcs CloudstorageClient, formattedStartCut, formattedFinishCut, date string) error {
 
 	baseLocator := fmt.Sprintf("count:500,project:%s,branch:refs/heads/nightly-test,queuedDate:(date:%s,condition:before),queuedDate:(date:%s,condition:after)", pVersion.TeamCityNightlyProjectName(), formattedFinishCut, formattedStartCut)
-	fields := "build(id,buildTypeId,buildConfName,webUrl,number,queuedDate,startDate,finishDate)"
+	fields := "build(id,buildTypeId,buildConfName,webUrl,number,queuedDate,startDate,finishDate,tags(tag(name)))"
 	params := url.Values{}
 
 	// Check Queued Builds
@@ -199,6 +220,7 @@ func createTestReport(pVersion provider.Version, tc TeamcityClient, gcs Cloudsto
 			continue
 		}
 
+		upload := debugLogUpload(build)
 		for _, testResult := range serviceTestResults.TestResults {
 			var errorMessage string
 			var errorType string
@@ -233,6 +255,8 @@ func createTestReport(pVersion provider.Version, tc TeamcityClient, gcs Cloudsto
 				ErrorMessage:    errorMessage,
 				ErrorType:       errorType,
 				LogLink:         logLink,
+				TeamCityBuildID: build.Id,
+				DebugLogUpload:  upload,
 				TestNameId:      testResult.Test.Id,
 				ProviderVersion: strings.ToUpper(pVersion.String()),
 				Duration:        testResult.Duration,

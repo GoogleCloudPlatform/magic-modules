@@ -16,9 +16,28 @@
 package cmd
 
 import (
-	"github.com/stretchr/testify/assert"
+	"encoding/json"
+	"magician/teamcity"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
+
+func TestDebugLogUpload(t *testing.T) {
+	for payload, want := range map[string]string{
+		`{}`: "",
+		`{"tags":{"tag":[{"name":"cron-trigger"},{"name":"debug-logs-uploaded"}]}}`:      "uploaded",
+		`{"tags":{"tag":[{"name":"debug-logs-not-produced"}]}}`:                          "not-produced",
+		`{"tags":{"tag":[{"name":"debug-logs-failed"}]}}`:                                "failed",
+		`{"tags":{"tag":[{"name":"debug-logs-other"}]}}`:                                 "",
+		`{"tags":{"tag":[{"name":"debug-logs-uploaded"},{"name":"debug-logs-failed"}]}}`: "unknown",
+	} {
+		var build teamcity.Build
+		require.NoError(t, json.Unmarshal([]byte(payload), &build))
+		assert.Equal(t, want, debugLogUpload(build), payload)
+	}
+}
 
 func TestConvertServiceName(t *testing.T) {
 	cases := map[string]struct {
