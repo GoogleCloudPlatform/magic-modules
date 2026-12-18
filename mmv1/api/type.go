@@ -53,21 +53,6 @@ var keyValueLabelsAnnotationsDefaultFromApiAllowlist = []string{
 	"gkeonprem/VmwareAdminCluster.annotations",
 }
 
-// Existing non-Enum fields that set enum_values, grandfathered from legacy definitions.
-// Keys use "<product_folder>/<Resource>.<field_path>". Do not add new fields to this list.
-var nonEnumValuesAllowlist = []string{
-	"datastream/Stream.destination_config.bigquery_destination_config.blmt_config.file_format",
-	"datastream/Stream.destination_config.bigquery_destination_config.blmt_config.table_format",
-	"hypercomputecluster/Cluster.storage_resources.config.new_bucket.storage_class",
-}
-
-// Existing non-ResourceRef fields that set resource or imports, grandfathered from legacy definitions.
-// Keys use "<product_folder>/<Resource>.<field_path>". Do not add new fields to this list.
-var nonResourceRefFieldsAllowlist = []string{
-	"compute/Disk.source_instant_snapshot",
-	"storage/Folder.bucket",
-}
-
 // Represents a property type
 type Type struct {
 	Name string `yaml:"name,omitempty"`
@@ -620,7 +605,7 @@ func (t *Type) Validate(rName string) (es []error) {
 		}
 	}
 
-	if len(t.EnumValues) > 0 && !t.IsA("Enum") && !slices.Contains(nonEnumValuesAllowlist, t.allowlistKey(rName, fullFieldPath)) {
+	if len(t.EnumValues) > 0 && !t.IsA("Enum") {
 		es = append(es, fmt.Errorf("property %s enum_values can only be set on Enum fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
 	}
 
@@ -632,7 +617,7 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s key_name and value_type can only be set on Map fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
 	}
 
-	if (t.Resource != "" || t.Imports != "") && !t.IsA("ResourceRef") && !slices.Contains(nonResourceRefFieldsAllowlist, t.allowlistKey(rName, fullFieldPath)) {
+	if (t.Resource != "" || t.Imports != "") && !t.IsA("ResourceRef") {
 		es = append(es, fmt.Errorf("property %s resource and imports can only be set on ResourceRef fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
 	}
 

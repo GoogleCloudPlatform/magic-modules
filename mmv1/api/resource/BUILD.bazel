@@ -31,7 +31,6 @@ go_test(
     srcs = [
         "sample_test.go",
         "step_test.go",
-        "validation_test.go",
     ],
     deps = [
         ":resource",
