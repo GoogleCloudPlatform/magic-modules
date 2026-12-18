@@ -426,14 +426,6 @@ properties:
                   - DOUBLE_ARRAY
                   - BOOLEAN_ARRAY
                   - JSON_VALUE
-                  - PROTO_VALUE
-                  - PROTO_ARRAY
-                  - NON_SERIALIZABLE_OBJECT
-                  - PROTO_ENUM
-                  - SERIALIZED_OBJECT_VALUE
-                  - PROTO_ENUM_ARRAY
-                  - BYTES
-                  - BYTES_ARRAY
               - name: valueType
                 type: Enum
                 description: |
@@ -448,14 +440,6 @@ properties:
                   - DOUBLE_ARRAY
                   - BOOLEAN_ARRAY
                   - JSON_VALUE
-                  - PROTO_VALUE
-                  - PROTO_ARRAY
-                  - NON_SERIALIZABLE_OBJECT
-                  - PROTO_ENUM
-                  - SERIALIZED_OBJECT_VALUE
-                  - PROTO_ENUM_ARRAY
-                  - BYTES
-                  - BYTES_ARRAY
               - name: entries
                 type: Array
                 description: |
@@ -542,7 +526,7 @@ properties:
                               description: |
                                 Json.
                               state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
-                              custom_flatten: templates/terraform/custom_flatten/integrations_auth_config_json_value.go.tmpl
+                              custom_flatten: templates/terraform/custom_flatten/normalize_json_string.go.tmpl
                               validation:
                                 function: validation.StringIsJSON
                     - name: value
@@ -624,7 +608,7 @@ properties:
                               description: |
                                 Json.
                               state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
-                              custom_flatten: templates/terraform/custom_flatten/integrations_auth_config_json_value.go.tmpl
+                              custom_flatten: templates/terraform/custom_flatten/normalize_json_string.go.tmpl
                               validation:
                                 function: validation.StringIsJSON
           - name: tokenParams
