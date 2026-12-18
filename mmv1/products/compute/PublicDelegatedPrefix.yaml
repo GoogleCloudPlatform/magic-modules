@@ -46,9 +46,7 @@ sweeper:
 samples:
   - name: 'public_delegated_prefixes_basic'
     primary_resource_id: 'prefixes'
-    # PAPs have very low quota limits and a shared testing range so serialized tests exist in:
-    # resource_compute_public_advertised_prefix_test.go
-    exclude_test: true
+    sequential_test_group: 'PublicPrefixes'
     steps:
       - name: 'public_delegated_prefixes_basic'
         resource_id_vars:
@@ -56,9 +54,8 @@ samples:
         test_env_vars:
           desc: 'PAP_DESCRIPTION'
   - name: 'public_delegated_prefixes_ipv6'
-    # PAPs have very low quota limits and a shared testing range so serialized tests exist in:
-    # resource_compute_public_advertised_prefix_test.go
-    exclude_test: true
+    primary_resource_id: 'prefix'
+    sequential_test_group: 'PublicPrefixes'
     steps:
       - name: 'public_delegated_prefixes_ipv6'
         resource_id_vars:
@@ -68,9 +65,8 @@ samples:
         test_env_vars:
           desc: 'PAP_DESCRIPTION'
   - name: 'public_delegated_prefix_ipv6_subnet_mode'
-    # PAPs have very low quota limits and a shared testing range so serialized tests exist in:
-    # resource_compute_public_advertised_prefix_test.go
-    exclude_test: true
+    primary_resource_id: 'prefix'
+    sequential_test_group: 'PublicPrefixes'
     steps:
       - name: 'public_delegated_prefix_ipv6_subnet_mode'
         resource_id_vars:
@@ -80,9 +76,8 @@ samples:
         test_env_vars:
           desc: 'PAP_DESCRIPTION'
   - name: 'public_delegated_prefix_internal_ipv6_subnet_mode'
-    # PAPs have very low quota limits and a shared testing range so serialized tests exist in:
-    # resource_compute_public_advertised_prefix_test.go
-    exclude_test: true
+    primary_resource_id: 'prefix'
+    sequential_test_group: 'PublicPrefixes'
     steps:
       - name: 'public_delegated_prefix_internal_ipv6_subnet_mode'
         resource_id_vars:
