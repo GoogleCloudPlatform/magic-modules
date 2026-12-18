@@ -1,0 +1,75 @@
+{{/* The license inside this block applies to this file
+  Copyright 2026 Google LLC. All Rights Reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License. */ -}}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+rawCfg := integrationsIntegrationVersionUnmarkCty(d.GetRawConfig())
+if err := integrationsIntegrationVersionValidateValueTypes(rawCfg); err != nil {
+	return nil, err
+}
+
+// MMv1's default expander drops empty ValueType maps, so explicit zero values
+// (boolean_value = false, double_value = 0, string_value = "") arrive as nil in obj.
+// Backfill them from rawCfg whenever the expanded field is nil.
+
+// 1. Disambiguate explicit zero values in integrationParameters[].defaultValue.
+if intParams, ok := obj["integrationParameters"].([]interface{}); ok {
+	rawIntParams := integrationsIntegrationVersionRawListElems(rawCfg, "integration_parameters")
+	for i, raw := range intParams {
+		ip, ok := raw.(map[string]interface{})
+		if !ok || i >= len(rawIntParams) {
+			continue
+		}
+		if ip["defaultValue"] == nil {
+			rawIp := integrationsIntegrationVersionUnmarkCty(rawIntParams[i])
+			if !rawIp.IsNull() && rawIp.IsKnown() && rawIp.Type().IsObjectType() && rawIp.Type().HasAttribute("default_value") {
+				if zv := integrationsIntegrationVersionExtractZeroValueType(rawIp.GetAttr("default_value")); zv != nil {
+					ip["defaultValue"] = zv
+				}
+			}
+		}
+	}
+}
+
+// 2. Disambiguate explicit zero values in integrationConfigParameters[].parameter.defaultValue and .value.
+if cfgParams, ok := obj["integrationConfigParameters"].([]interface{}); ok {
+	rawCfgParams := integrationsIntegrationVersionRawListElems(rawCfg, "integration_config_parameters")
+	for i, raw := range cfgParams {
+		cp, ok := raw.(map[string]interface{})
+		if !ok || i >= len(rawCfgParams) {
+			continue
+		}
+		rawCp := integrationsIntegrationVersionUnmarkCty(rawCfgParams[i])
+		if rawCp.IsNull() || !rawCp.IsKnown() || !rawCp.Type().IsObjectType() {
+			continue
+		}
+		paramMap, _ := cp["parameter"].(map[string]interface{})
+		if paramMap != nil && paramMap["defaultValue"] == nil {
+			if rawParamElems := integrationsIntegrationVersionRawListElems(rawCp, "parameter"); len(rawParamElems) > 0 {
+				rawParam := integrationsIntegrationVersionUnmarkCty(rawParamElems[0])
+				if !rawParam.IsNull() && rawParam.IsKnown() && rawParam.Type().IsObjectType() && rawParam.Type().HasAttribute("default_value") {
+					if zv := integrationsIntegrationVersionExtractZeroValueType(rawParam.GetAttr("default_value")); zv != nil {
+						paramMap["defaultValue"] = zv
+					}
+				}
+			}
+		}
+		if cp["value"] == nil && rawCp.Type().HasAttribute("value") {
+			if zv := integrationsIntegrationVersionExtractZeroValueType(rawCp.GetAttr("value")); zv != nil {
+				cp["value"] = zv
+			}
+		}
+	}
+}
+{{- end }}
+return obj, nil
