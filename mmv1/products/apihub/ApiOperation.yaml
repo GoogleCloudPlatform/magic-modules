@@ -493,38 +493,84 @@ properties:
             # Do not set allow_empty_object: true: GET returns explicit false for
             # set optional bool hints, while clearing all leaf paths leaves
             # "annotations": {} on the wire (which must flatten to nil).
-            description: Annotations for the tool.
+            # Child fields use at_least_one_of so empty annotations {} blocks are
+            # rejected instead of producing a permadiff.
+            description: |-
+              Annotations for the tool. Omitted boolean hints default to `false`
+              when this block is set.
             properties:
               - name: title
                 type: String
                 description: |-
                   A human-readable title for the tool, if different from
                   `mcp_tool.title`.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
               - name: readOnlyHint
                 type: Boolean
                 send_empty_value: true
                 description: Hint indicating whether the tool is read-only.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
               - name: destructiveHint
                 type: Boolean
                 send_empty_value: true
                 description: |-
                   Hint indicating whether the tool may have destructive side
                   effects.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
               - name: idempotentHint
                 type: Boolean
                 send_empty_value: true
                 description: Hint indicating whether the tool is idempotent.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
               - name: openWorldHint
                 type: Boolean
                 send_empty_value: true
                 description: |-
                   Hint indicating whether the tool interacts with the open
                   world, such as the internet.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
               - name: additionalHints
                 type: KeyValuePairs
                 description: |-
                   Additional hints which may help tools and are not covered in
                   the default hints.
+                at_least_one_of:
+                  - details.0.mcp_tool.0.annotations.0.title
+                  - details.0.mcp_tool.0.annotations.0.read_only_hint
+                  - details.0.mcp_tool.0.annotations.0.destructive_hint
+                  - details.0.mcp_tool.0.annotations.0.idempotent_hint
+                  - details.0.mcp_tool.0.annotations.0.open_world_hint
+                  - details.0.mcp_tool.0.annotations.0.additional_hints
           - name: inputSchema
             type: NestedObject
             description: Input schema for the MCP tool.
