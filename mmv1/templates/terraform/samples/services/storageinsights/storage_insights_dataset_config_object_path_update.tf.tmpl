@@ -1,0 +1,31 @@
+resource "google_storage_bucket" "source_projects_bucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US"
+  force_destroy               = true
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_object" "source_projects_file" {
+  name    = "source_projects.txt"
+  bucket  = google_storage_bucket.source_projects_bucket.name
+  content = "projects/123\nprojects/456\n"
+}
+
+resource "google_storage_bucket_object" "source_projects_file_updated" {
+  name    = "source_projects_updated.txt"
+  bucket  = google_storage_bucket.source_projects_bucket.name
+  content = "projects/123\nprojects/789\n"
+}
+
+resource "google_storage_insights_dataset_config" "{{$.PrimaryResourceId}}" {
+  location                  = "us-central1"
+  dataset_config_id         = "{{index $.ResourceIdVars "dataset_config_id"}}"
+  retention_period_days     = 1
+  cloud_storage_object_path = "gs://${google_storage_bucket.source_projects_bucket.name}/${google_storage_bucket_object.source_projects_file_updated.name}"
+  identity {
+    type = "IDENTITY_TYPE_PER_CONFIG"
+  }
+  labels = {
+    env = "test"
+  }
+}
