@@ -155,6 +155,11 @@ properties:
     description: |
       An optional description of this resource. Provide this property when
       you create the resource.
+  - name: 'creationTimestamp'
+    type: Time
+    description: |
+      Creation timestamp in RFC3339 text format.
+    output: true
   - name: 'networkEndpointType'
     type: Enum
     description: |
@@ -166,6 +171,23 @@ properties:
       - 'INTERNET_IP_PORT'
       - 'INTERNET_FQDN_PORT'
       - 'GCE_VM_IP_PORTMAP'
+  - name: 'size'
+    type: Integer
+    description: |
+      Number of network endpoints in the network endpoint group.
+    output: true
+  - name: 'defaultPort'
+    type: Integer
+    description: |
+      The default port used if the port number is not specified in the
+      network endpoint.
+
+      If the network endpoint type is either `GCE_VM_IP`, `SERVERLESS` or
+      `PRIVATE_SERVICE_CONNECT`, this field must not be specified.
+  - name: 'annotations'
+    type: KeyValueAnnotations
+    description: |
+      Metadata defined as annotations on the network endpoint group.
   - name: 'pscTargetService'
     type: String
     description: |
