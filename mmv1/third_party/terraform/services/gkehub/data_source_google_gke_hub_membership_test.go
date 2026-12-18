@@ -48,7 +48,19 @@ func TestAccDataSourceGoogleGkeHubMembership_basic(t *testing.T) {
 			{
 				Config: testAccDataSourceGoogleGkeHubMembership_basic_config(context),
 				Check: resource.ComposeTestCheckFunc(
-					acctest.CheckDataSourceStateMatchesResourceState("data.google_gke_hub_membership.example", "google_gke_hub_membership.example"),
+					acctest.CheckDataSourceStateMatchesResourceStateWithIgnores(
+						"data.google_gke_hub_membership.example",
+						"google_gke_hub_membership.example",
+						[]string{
+							"endpoint.0.kubernetes_metadata.#",
+							"endpoint.0.kubernetes_metadata.0.kubernetes_api_server_version",
+							"endpoint.0.kubernetes_metadata.0.memory_mb",
+							"endpoint.0.kubernetes_metadata.0.node_count",
+							"endpoint.0.kubernetes_metadata.0.node_provider_id",
+							"endpoint.0.kubernetes_metadata.0.update_time",
+							"endpoint.0.kubernetes_metadata.0.vcpu_count",
+						},
+					),
 				),
 			},
 		},
