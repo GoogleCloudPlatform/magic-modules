@@ -518,6 +518,7 @@ func TestAccBigQueryBigLakeManagedTable(t *testing.T) {
 
 	datasetID := fmt.Sprintf("tf_test_%s", acctest.RandString(t, 10))
 	tableID := fmt.Sprintf("tf_test_%s", acctest.RandString(t, 10))
+	jobID := fmt.Sprintf("tf_test_job_%s", acctest.RandString(t, 10))
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -542,14 +543,32 @@ func TestAccBigQueryBigLakeManagedTable(t *testing.T) {
 				Check:  resource.TestCheckResourceAttr("google_bigquery_table.test", "biglake_configuration.0.metadata_export_mode", "ASYNC"),
 			},
 			{
+				ResourceName:      "google_bigquery_table.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// An ASYNC metadata export can populate external_catalog_table_options between the
+				// last refresh and the import.
+				ImportStateVerifyIgnore: []string{"deletion_protection", "ignore_auto_generated_schema", "generated_schema_columns", "external_catalog_table_options"},
+			},
+			{
+				Config: testAccBigLakeManagedTable_metadataExportMode(bucketName, connectionID, datasetID, tableID, TEST_SIMPLE_CSV_SCHEMA, "MANUAL"),
+				Check:  resource.TestCheckResourceAttr("google_bigquery_table.test", "biglake_configuration.0.metadata_export_mode", "MANUAL"),
+			},
+			{
 				ResourceName:            "google_bigquery_table.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"deletion_protection", "ignore_auto_generated_schema", "generated_schema_columns"},
 			},
 			{
-				Config: testAccBigLakeManagedTable_metadataExportMode(bucketName, connectionID, datasetID, tableID, TEST_SIMPLE_CSV_SCHEMA, "MANUAL"),
-				Check:  resource.TestCheckResourceAttr("google_bigquery_table.test", "biglake_configuration.0.metadata_export_mode", "MANUAL"),
+				// Exporting Iceberg metadata makes BigQuery populate external_catalog_table_options,
+				// which the configuration doesn't set. The plan after refresh must stay empty.
+				Config: testAccBigLakeManagedTable_metadataExport(bucketName, connectionID, datasetID, tableID, jobID, TEST_SIMPLE_CSV_SCHEMA),
+			},
+			{
+				// Re-apply so the check runs against the refreshed state.
+				Config: testAccBigLakeManagedTable_metadataExport(bucketName, connectionID, datasetID, tableID, jobID, TEST_SIMPLE_CSV_SCHEMA),
+				Check:  resource.TestCheckResourceAttrSet("google_bigquery_table.test", "external_catalog_table_options.0.parameters.metadata_location"),
 			},
 			{
 				ResourceName:            "google_bigquery_table.test",
@@ -658,6 +677,26 @@ func testAccBigLakeManagedTable_metadataExportMode(bucketName, connectionID, dat
 			]
 		}
 		`, bucketName, connectionID, datasetID, tableID, metadataExportMode, schema)
+}
+
+func testAccBigLakeManagedTable_metadataExport(bucketName, connectionID, datasetID, tableID, jobID, schema string) string {
+	return testAccBigLakeManagedTable_metadataExportMode(bucketName, connectionID, datasetID, tableID, schema, "MANUAL") + fmt.Sprintf(`
+		resource "google_bigquery_job" "export" {
+			job_id   = "%s"
+			location = "US"
+			query {
+				query              = "EXPORT TABLE METADATA FROM ${google_bigquery_table.test.dataset_id}.${google_bigquery_table.test.table_id}"
+				use_legacy_sql     = false
+				create_disposition = ""
+				write_disposition  = ""
+			}
+		}
+		// wait for the export job to finish
+		resource "time_sleep" "wait_for_export" {
+			create_duration = "20s"
+			depends_on = [google_bigquery_job.export]
+		}
+		`, jobID)
 }
 
 func TestAccBigQueryExternalDataTable_json(t *testing.T) {
