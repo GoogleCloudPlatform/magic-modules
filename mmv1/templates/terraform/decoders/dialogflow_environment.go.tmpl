@@ -1,3 +1,24 @@
+// When voice is unset, the Dialogflow API unconditionally returns a voice
+// object on each synthesizeSpeechConfigs entry and may include empty nested
+// submessages (such as `customVoice: {}`). Strip empty nested maps inside
+// `voice` so the generated flattener treats a voice with no populated fields
+// as unset and avoids a permadiff.
+if tts, ok := res["textToSpeechSettings"].(map[string]interface{}); ok {
+	if configs, ok := tts["synthesizeSpeechConfigs"].(map[string]interface{}); ok {
+		for _, rawCfg := range configs {
+			if cfg, ok := rawCfg.(map[string]interface{}); ok {
+				if voice, ok := cfg["voice"].(map[string]interface{}); ok {
+					for k, v := range voice {
+						if nested, ok := v.(map[string]interface{}); ok && len(nested) == 0 {
+							delete(voice, k)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 // When fulfillment is disabled, the Dialogflow API clears fulfillment fields
 // and returns an empty object `{}`. Preserve a configured empty/disabled
 // fulfillment block (`enabled = false` with no other fields) to avoid a
