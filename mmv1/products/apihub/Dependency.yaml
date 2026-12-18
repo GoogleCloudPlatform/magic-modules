@@ -35,8 +35,6 @@ update_verb: PATCH
 import_format:
   - projects/{{project}}/locations/{{location}}/dependencies/{{dependency_id}}
 autogen_status: RGVwZW5kZW5jeUF1dG9nZW5WMkFnZW50
-custom_code:
-  update_encoder: templates/terraform/update_encoder/apihub_dependency.go.tmpl
 samples:
   - name: apihub_dependency_basic
     primary_resource_id: default
