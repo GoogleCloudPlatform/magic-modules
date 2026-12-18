@@ -49,6 +49,12 @@ samples:
       - name: monitoring_service_example
         resource_id_vars:
           service_id: my-service
+  - name: monitoring_service_cloud_run
+    primary_resource_id: cloud_run_service
+    steps:
+      - name: monitoring_service_cloud_run
+        resource_id_vars:
+          service_id: my-cloud-run-service
 parameters:
   - name: serviceId
     type: String
@@ -120,6 +126,7 @@ properties:
     description: |
       Type used for Cloud Run services.
     immutable: true
+    default_from_api: true
     conflicts:
       - basic_service
     properties:
