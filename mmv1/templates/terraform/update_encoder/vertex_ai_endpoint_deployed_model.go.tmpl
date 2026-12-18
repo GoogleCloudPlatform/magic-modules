@@ -1,0 +1,53 @@
+deployedModel := map[string]interface{}{"id": d.Get("deployed_model_id")}
+updateMask := []string{}
+dedicatedResources := map[string]interface{}{}
+for _, field := range []struct {
+	terraformName, apiName string
+}{
+	{"min_replica_count", "minReplicaCount"},
+	{"max_replica_count", "maxReplicaCount"},
+	{"required_replica_count", "requiredReplicaCount"},
+} {
+	path := "dedicated_resources.0." + field.terraformName
+	if d.HasChange(path) {
+		dedicatedResources[field.apiName] = d.Get(path)
+		updateMask = append(updateMask, "dedicatedResources."+field.apiName)
+	}
+}
+// An omitted max_replica_count defaults to min_replica_count, so raise it with
+// min_replica_count rather than sending a min above the current max.
+if _, ok := dedicatedResources["maxReplicaCount"]; !ok {
+	maxConfig, _ := d.GetRawConfigAt(cty.GetAttrPath("dedicated_resources").IndexInt(0).GetAttr("max_replica_count"))
+	minReplicas := d.Get("dedicated_resources.0.min_replica_count").(int)
+	if maxConfig.IsNull() && minReplicas > d.Get("dedicated_resources.0.max_replica_count").(int) {
+		dedicatedResources["maxReplicaCount"] = minReplicas
+		updateMask = append(updateMask, "dedicatedResources.maxReplicaCount")
+	}
+}
+if d.HasChange("dedicated_resources.0.autoscaling_metric_specs") {
+	metrics, err := expandNestedVertexAIEndpointDeployedModelDedicatedResourcesAutoscalingMetricSpecs(
+		d.Get("dedicated_resources.0.autoscaling_metric_specs"), d, meta.(*transport_tpg.Config))
+	if err != nil {
+		return nil, err
+	}
+	dedicatedResources["autoscalingMetricSpecs"] = metrics
+	updateMask = append(updateMask, "dedicatedResources.autoscalingMetricSpecs")
+}
+if len(dedicatedResources) != 0 {
+	deployedModel["dedicatedResources"] = dedicatedResources
+}
+if d.HasChange("enable_container_logging") {
+{{- if eq $.TargetVersionName "ga" }}
+	// v1 mutateDeployedModel only accepts disableContainerLogging.
+	deployedModel["disableContainerLogging"] = !d.Get("enable_container_logging").(bool)
+	updateMask = append(updateMask, "disableContainerLogging")
+{{- else }}
+	// v1beta1 mutateDeployedModel only accepts enableContainerLogging.
+	deployedModel["enableContainerLogging"] = d.Get("enable_container_logging")
+	updateMask = append(updateMask, "enableContainerLogging")
+{{- end }}
+}
+return map[string]interface{}{
+	"deployedModel": deployedModel,
+	"updateMask": strings.Join(updateMask, ","),
+}, nil

@@ -1,0 +1,5 @@
+if err := setVertexAIEndpointDeployedModelRegion(d); err != nil {
+	return nil, err
+}
+
+return map[string]interface{}{"deployedModel": obj}, nil

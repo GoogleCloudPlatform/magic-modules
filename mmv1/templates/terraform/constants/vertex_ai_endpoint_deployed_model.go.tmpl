@@ -1,0 +1,55 @@
+var vertexAIEndpointDeployedModelEndpointRegex = regexp.MustCompile(`^projects/[^/]+/locations/([^/]+)/endpoints/[^/]+$`)
+var vertexAIEndpointDeployedModelNumericProject = regexp.MustCompile(`^projects/[0-9]+/`)
+
+func vertexAIEndpointDeployedModelProjectDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
+	oldProject := vertexAIEndpointDeployedModelNumericProject.FindString(old)
+	newProject := vertexAIEndpointDeployedModelNumericProject.FindString(new)
+	// The shared helper normalizes both numeric projects to the same value.
+	if oldProject != "" && newProject != "" && oldProject != newProject {
+		return false
+	}
+	return old == new || tpgresource.ProjectNumberDiffSuppress(k, old, new, d)
+}
+
+// The regional API host is derived from region, so it must be known before any
+// request is made.
+func setVertexAIEndpointDeployedModelRegion(d tpgresource.TerraformResourceData) error {
+	endpoint := d.Get("endpoint").(string)
+	m := vertexAIEndpointDeployedModelEndpointRegex.FindStringSubmatch(endpoint)
+	if m == nil {
+		return fmt.Errorf("Cannot determine region from endpoint %q", endpoint)
+	}
+	if region := d.Get("region").(string); region != "" {
+		if region != m[1] {
+			return fmt.Errorf("Region %q does not match endpoint region %q", region, m[1])
+		}
+		return nil
+	}
+	if err := d.Set("region", m[1]); err != nil {
+		return fmt.Errorf("Error setting region: %s", err)
+	}
+	return nil
+}
+
+// The API omits version suffixes from deployed model names. Treat a numeric pin
+// to the deployed version as unchanged after import or an alias-based deploy.
+func vertexAIEndpointDeployedModelModelDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
+	if vertexAIEndpointDeployedModelProjectDiffSuppress(k, old, new, d) {
+		return true
+	}
+	i := strings.LastIndex(new, "@")
+	if i < 0 || new[i+1:] != d.Get("model_version_id").(string) {
+		return false
+	}
+	if _, err := strconv.ParseUint(new[i+1:], 10, 64); err != nil {
+		return false
+	}
+	oldModel := old
+	if oldSuffix := strings.LastIndex(oldModel, "@"); oldSuffix >= 0 {
+		if _, err := strconv.ParseUint(oldModel[oldSuffix+1:], 10, 64); err == nil {
+			return false
+		}
+		oldModel = oldModel[:oldSuffix]
+	}
+	return vertexAIEndpointDeployedModelProjectDiffSuppress(k, oldModel, new[:i], d)
+}

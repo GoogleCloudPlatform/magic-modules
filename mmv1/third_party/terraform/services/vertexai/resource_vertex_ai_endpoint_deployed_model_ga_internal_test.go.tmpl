@@ -1,0 +1,192 @@
+// Copyright 2026 Google Inc.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package vertexai
+{{- if eq $.TargetVersionName "ga" }}
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/go-cty/cty"
+	ctyjson "github.com/hashicorp/go-cty/cty/json"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
+)
+
+// Presubmit VCR only runs the beta provider, so these cover the GA-only
+// disableContainerLogging handling.
+
+func endpointDeployedModelGAAttrs(containerLogging interface{}) map[string]interface{} {
+	attrs := map[string]interface{}{
+		"endpoint":          "projects/test-project/locations/us-central1/endpoints/123",
+		"deployed_model_id": "456",
+		"model":             "projects/test-project/locations/us-central1/models/example",
+		"dedicated_resources": []interface{}{map[string]interface{}{
+			"machine_spec":      []interface{}{map[string]interface{}{"machine_type": "n1-standard-2"}},
+			"min_replica_count": 1,
+			"max_replica_count": 1,
+		}},
+	}
+	if containerLogging != nil {
+		attrs["enable_container_logging"] = containerLogging
+	}
+	return attrs
+}
+
+func endpointDeployedModelGACtyValue(t *testing.T, ty cty.Type, attrs map[string]interface{}) cty.Value {
+	t.Helper()
+	b, err := json.Marshal(attrs)
+	if err != nil {
+		t.Fatalf("marshal failed: %v", err)
+	}
+	// Attributes missing from attrs decode as null, like unset configuration.
+	v, err := ctyjson.Unmarshal(b, ty)
+	if err != nil {
+		t.Fatalf("cty unmarshal failed: %v", err)
+	}
+	return v
+}
+
+// endpointDeployedModelGAPlan diffs config against state (nil for create) and
+// returns the planned ResourceData along with the diff.
+func endpointDeployedModelGAPlan(t *testing.T, state, config map[string]interface{}) (*schema.ResourceData, *terraform.InstanceDiff) {
+	t.Helper()
+	res := ResourceVertexAIEndpointDeployedModel()
+	schemaBlock := res.CoreConfigSchema()
+	ty := schemaBlock.ImpliedType()
+
+	stateVal := cty.NullVal(ty)
+	if state != nil {
+		state["id"] = "projects/test-project/locations/us-central1/endpoints/123/deployedModels/456"
+		stateVal = endpointDeployedModelGACtyValue(t, ty, state)
+	}
+	configVal := endpointDeployedModelGACtyValue(t, ty, config)
+
+	priorState, err := res.ShimInstanceStateFromValue(stateVal)
+	if err != nil {
+		t.Fatalf("shim state failed: %v", err)
+	}
+	priorState.RawState = stateVal
+	priorState.RawConfig = configVal
+
+	diff, err := res.SimpleDiff(context.Background(), priorState, terraform.NewResourceConfigShimmed(configVal, schemaBlock), &transport_tpg.Config{Project: "test-project"})
+	if err != nil {
+		t.Fatalf("diff failed: %v", err)
+	}
+	if diff == nil {
+		diff = &terraform.InstanceDiff{}
+	}
+	diff.RawConfig = configVal
+	d, err := schema.InternalMap(res.Schema).Data(priorState, diff)
+	if err != nil {
+		t.Fatalf("building ResourceData failed: %v", err)
+	}
+	return d, diff
+}
+
+func TestVertexAIEndpointDeployedModelGAExpandEnableContainerLogging(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		config interface{}
+		want   interface{}
+	}{
+		{"unset", nil, nil},
+		{"enabled", true, false},
+		{"disabled", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, _ := endpointDeployedModelGAPlan(t, nil, endpointDeployedModelGAAttrs(tc.config))
+			got, err := expandNestedVertexAIEndpointDeployedModelEnableContainerLogging(d.Get("enable_container_logging"), d, &transport_tpg.Config{})
+			if err != nil {
+				t.Fatalf("expand failed: %v", err)
+			}
+			if got != tc.want {
+				t.Errorf("disableContainerLogging = %#v, want %#v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestVertexAIEndpointDeployedModelGAFlattenEnableContainerLogging(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		api  interface{}
+		want interface{}
+	}{
+		{"omitted", nil, true},
+		{"not_disabled", false, true},
+		{"disabled", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := flattenNestedVertexAIEndpointDeployedModelEnableContainerLogging(tc.api, nil, &transport_tpg.Config{}); got != tc.want {
+				t.Errorf("enable_container_logging = %#v, want %#v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestVertexAIEndpointDeployedModelGAUnsetContainerLoggingHasNoDiff(t *testing.T) {
+	_, diff := endpointDeployedModelGAPlan(t, endpointDeployedModelGAAttrs(true), endpointDeployedModelGAAttrs(nil))
+	if attr, ok := diff.Attributes["enable_container_logging"]; ok {
+		t.Errorf("unexpected enable_container_logging diff: %#v", attr)
+	}
+}
+
+func TestVertexAIEndpointDeployedModelGAUpdateEncoderContainerLogging(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		state, config bool
+		wantDisabled  bool
+	}{
+		{"disable", true, false, true},
+		{"enable", false, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, _ := endpointDeployedModelGAPlan(t, endpointDeployedModelGAAttrs(tc.state), endpointDeployedModelGAAttrs(tc.config))
+			body, err := resourceVertexAIEndpointDeployedModelUpdateEncoder(d, &transport_tpg.Config{}, nil)
+			if err != nil {
+				t.Fatalf("update encoder failed: %v", err)
+			}
+			deployedModel := body["deployedModel"].(map[string]interface{})
+			if got := deployedModel["disableContainerLogging"]; got != tc.wantDisabled {
+				t.Errorf("disableContainerLogging = %#v, want %v", got, tc.wantDisabled)
+			}
+			if _, ok := deployedModel["enableContainerLogging"]; ok {
+				t.Error("GA update must not send enableContainerLogging")
+			}
+			if mask := body["updateMask"].(string); mask != "disableContainerLogging" {
+				t.Errorf("updateMask = %q, want disableContainerLogging", mask)
+			}
+		})
+	}
+}
+
+func TestVertexAIEndpointDeployedModelGAUpdateEncoderSkipsUnchangedContainerLogging(t *testing.T) {
+	d, _ := endpointDeployedModelGAPlan(t, endpointDeployedModelGAAttrs(true), endpointDeployedModelGAAttrs(true))
+	body, err := resourceVertexAIEndpointDeployedModelUpdateEncoder(d, &transport_tpg.Config{}, nil)
+	if err != nil {
+		t.Fatalf("update encoder failed: %v", err)
+	}
+	if _, ok := body["deployedModel"].(map[string]interface{})["disableContainerLogging"]; ok {
+		t.Error("unchanged enable_container_logging must not be sent")
+	}
+	if mask := body["updateMask"].(string); strings.Contains(mask, "ContainerLogging") {
+		t.Errorf("updateMask = %q, want no container logging path", mask)
+	}
+}
+
+{{- end }}
