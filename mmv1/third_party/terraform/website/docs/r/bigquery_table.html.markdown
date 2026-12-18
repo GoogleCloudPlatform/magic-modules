@@ -204,11 +204,7 @@ The following arguments are supported:
     for more details.
 
 * `external_catalog_table_options` - (Optional) Options defining open source
-    compatible table. On BigLake tables, BigQuery sets this after an Iceberg metadata export
-    (automatically when `biglake_configuration.metadata_export_mode` is `ASYNC`, or after an
-    `EXPORT TABLE METADATA` statement). The API doesn't allow removing it, so removing the block
-    from your configuration leaves the current value in place.
-    Structure is [documented below](#nested_external_catalog_table_options).
+    compatible table. Structure is [documented below](#nested_external_catalog_table_options).
 
 * `table_metadata_view` - (Optional) Specifies the view that determines which
     table information is returned. By default, basic table information and
