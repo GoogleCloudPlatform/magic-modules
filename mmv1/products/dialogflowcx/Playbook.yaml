@@ -204,12 +204,12 @@ properties:
                 - name: tag
                   type: String
                   description: |
-                    The tag used by the webhook to identify which fulfillment is being called. Only effective when `webhook` is specified.
+                    The tag used by the webhook to identify which fulfillment is being called. Only effective when `webhook` is specified; ignored otherwise.
                 - name: codeBlockFunction
                   type: String
                   description: |
                     The name of the code block function to execute, if this is a code block fulfillment. The code block itself is implied by the fulfillment's parent, e.g. a playbook.
-                    Mutually exclusive with `webhook`. Output only on Playbook handlers (populated by the server from the playbook's code block).
+                    Populated by the server from the playbook's code block; cannot be set directly and is mutually exclusive with `webhook`.
                   output: true
                 - name: setParameterActions
                   type: Array
@@ -316,7 +316,7 @@ properties:
                       - name: inputParameters
                         type: KeyValuePairs
                         description: |
-                          Map from placeholder parameter in the Generator to corresponding session parameters. By default, Dialogflow uses the session parameter with the same name to fill in the generator template. e.g. If there is a placeholder parameter `city` in the Generator, Dialogflow default to fill in the `$city` with `$session.params.city`. However, you may choose to fill `$city` with `$session.params.desination-city`.
+                          Map from placeholder parameter in the Generator to corresponding session parameters. By default, Dialogflow uses the session parameter with the same name to fill in the generator template. e.g. If there is a placeholder parameter `city` in the Generator, Dialogflow defaults to filling in the `$city` with `$session.params.city`. However, you may choose to fill `$city` with `$session.params.destination-city`.
                           * Map key: parameter ID
                           * Map value: session parameter name
                       - name: outputParameter
