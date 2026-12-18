@@ -1574,6 +1574,7 @@ properties:
         type: NestedObject
         description: |
           Dataverse data source configuration.
+        immutable: true
         exactly_one_of:
           - source_config.0.mysql_source_config
           - source_config.0.oracle_source_config
@@ -1679,6 +1680,7 @@ properties:
         type: NestedObject
         description: |
           ServiceNow data source configuration.
+        immutable: true
         exactly_one_of:
           - source_config.0.mysql_source_config
           - source_config.0.oracle_source_config
