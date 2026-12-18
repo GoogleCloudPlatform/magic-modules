@@ -119,6 +119,8 @@ properties:
     type: NestedObject
     description: Available configurations to provision an ApiHub Instance.
     required: true
+    # Safe while all sibling config fields are immutable; switch to conditional
+    # mask handling in pre_update if another mutable child is added.
     update_mask_fields:
       - 'config.agent_registry_sync_config'
     properties:

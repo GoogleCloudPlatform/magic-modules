@@ -1,3 +1,6 @@
+// Copyright IBM Corp. 2014, 2026
+// SPDX-License-Identifier: MPL-2.0
+
 package apihub_test
 
 import (
@@ -15,21 +18,19 @@ func TestAccApihubApiHubInstance_agentRegistrySyncConfigUpdate(t *testing.T) {
 
 	context := map[string]interface{}{
 		"project":     project,
+		"location":    bootstrapApihubLocation,
 		"instance_id": instanceID,
 		"disabled":    true,
 	}
 	contextDisableFalse := map[string]interface{}{
 		"project":     project,
+		"location":    bootstrapApihubLocation,
 		"instance_id": instanceID,
 		"disabled":    false,
 	}
-	contextDisableTrue := map[string]interface{}{
-		"project":     project,
-		"instance_id": instanceID,
-		"disabled":    true,
-	}
 	contextUnset := map[string]interface{}{
 		"project":     project,
+		"location":    bootstrapApihubLocation,
 		"instance_id": instanceID,
 	}
 
@@ -59,7 +60,7 @@ func TestAccApihubApiHubInstance_agentRegistrySyncConfigUpdate(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
-				Config: testAccApihubApiHubInstance_agentRegistrySyncConfig(contextDisableTrue),
+				Config: testAccApihubApiHubInstance_agentRegistrySyncConfig(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_apihub_api_hub_instance.default", plancheck.ResourceActionUpdate),
@@ -92,12 +93,12 @@ func testAccApihubApiHubInstance_agentRegistrySyncConfigImport(context map[strin
 	return acctest.Nprintf(`
 import {
   to = google_apihub_api_hub_instance.default
-  id = "projects/%{project}/locations/us-central1/apiHubInstances/%{instance_id}"
+  id = "projects/%{project}/locations/%{location}/apiHubInstances/%{instance_id}"
 }
 
 resource "google_apihub_api_hub_instance" "default" {
   project             = "%{project}"
-  location            = "us-central1"
+  location            = "%{location}"
   api_hub_instance_id = "%{instance_id}"
 
   config {
@@ -114,7 +115,7 @@ func testAccApihubApiHubInstance_agentRegistrySyncConfig(context map[string]inte
 	return acctest.Nprintf(`
 resource "google_apihub_api_hub_instance" "default" {
   project             = "%{project}"
-  location            = "us-central1"
+  location            = "%{location}"
   api_hub_instance_id = "%{instance_id}"
 
   config {
@@ -131,7 +132,7 @@ func testAccApihubApiHubInstance_agentRegistrySyncConfigUnset(context map[string
 	return acctest.Nprintf(`
 resource "google_apihub_api_hub_instance" "default" {
   project             = "%{project}"
-  location            = "us-central1"
+  location            = "%{location}"
   api_hub_instance_id = "%{instance_id}"
 
   config {

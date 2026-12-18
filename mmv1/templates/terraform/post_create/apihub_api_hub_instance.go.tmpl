@@ -27,12 +27,12 @@ if v, ok := d.GetOk("config.0.agent_registry_sync_config.0.disabled"); ok && v.(
 		Headers:   headers,
 	})
 	if err != nil {
-		return fmt.Errorf("Error updating agent_registry_sync_config on ApiHubInstance %q: %s", d.Id(), err)
+		return fmt.Errorf("Error updating agent_registry_sync_config on ApiHubInstance %q (the instance was already created; untaint or re-import it rather than recreating): %s", d.Id(), err)
 	}
 	err = ApihubOperationWaitTime(
 		config, patchRes, project, tpgresource.LocationFromId(d.Id()), "Updating ApiHubInstance", userAgent,
 		d.Timeout(schema.TimeoutCreate))
 	if err != nil {
-		return err
+		return fmt.Errorf("Error waiting for agent_registry_sync_config update on ApiHubInstance %q (the instance was already created; untaint or re-import it rather than recreating): %s", d.Id(), err)
 	}
 }
