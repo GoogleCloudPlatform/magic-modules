@@ -64,11 +64,9 @@ error_retry_predicates:
 schema_version: 2
 state_upgrade_base_schema_version: 1
 state_upgraders: true
-sweeper:
-  url_substitutions:
-    - region: "us-central1"
-    - region: "europe-west1"
-    - region: "europe-north1"
+# Handwritten sweeper in third_party/terraform/services/cloudrun/resource_cloud_run_service_sweeper.go
+# reads resource names from Knative metadata.name instead of top-level name.
+exclude_sweeper: true
 samples:
   - name: 'cloud_run_service_basic'
     primary_resource_id: 'default'
