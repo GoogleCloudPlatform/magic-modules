@@ -10,7 +10,9 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.
 	}
 
 	if usesAncestorConfig {
-		// The intent when uses_ancestor_config is no config.
+		// When usesAncestorConfig is true, the field inherits its ancestor's index configuration.
+		// Flatten to an empty list so omitting the Optional index_config block (e.g. for TTL-only
+		// or Enterprise Edition fields) does not cause a permadiff.
 		return []interface{}{}
 	}
 
@@ -18,6 +20,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.
 	if indexConfig["ancestorField"] != nil {
 		transformed["ancestor_field"] = indexConfig["ancestorField"]
 	}
+	// Always false here because usesAncestorConfig == true returns []interface{}{} above.
 	transformed["uses_ancestor_config"] = usesAncestorConfig
 	reverting := false
 	if indexConfig["reverting"] != nil {

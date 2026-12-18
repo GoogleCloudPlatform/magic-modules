@@ -262,9 +262,19 @@ func TestAccFirestoreField_indexConfigOutputs(t *testing.T) {
 
 func testAccFirestoreField_indexConfigOutputsCreate(context map[string]interface{}) string {
 	return acctest.Nprintf(`
+resource "google_firestore_database" "database" {
+	project     = "%{project_id}"
+	name        = "tf-test-%{random_suffix}"
+	location_id = "nam5"
+	type        = "FIRESTORE_NATIVE"
+
+	delete_protection_state = "DELETE_PROTECTION_DISABLED"
+	deletion_policy         = "DELETE"
+}
+
 resource "google_firestore_field" "index_config_outputs" {
-	project    = "%{project_id}"
-	database   = "(default)"
+	project    = google_firestore_database.database.project
+	database   = google_firestore_database.database.name
 	collection = "chatrooms_%{random_suffix}"
 	field      = "%{field_name}"
 
@@ -283,9 +293,19 @@ resource "google_firestore_field" "index_config_outputs" {
 
 func testAccFirestoreField_indexConfigOutputsEmpty(context map[string]interface{}) string {
 	return acctest.Nprintf(`
+resource "google_firestore_database" "database" {
+	project     = "%{project_id}"
+	name        = "tf-test-%{random_suffix}"
+	location_id = "nam5"
+	type        = "FIRESTORE_NATIVE"
+
+	delete_protection_state = "DELETE_PROTECTION_DISABLED"
+	deletion_policy         = "DELETE"
+}
+
 resource "google_firestore_field" "index_config_outputs" {
-	project    = "%{project_id}"
-	database   = "(default)"
+	project    = google_firestore_database.database.project
+	database   = google_firestore_database.database.name
 	collection = "chatrooms_%{random_suffix}"
 	field      = "%{field_name}"
 
