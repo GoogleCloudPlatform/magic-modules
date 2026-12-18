@@ -399,6 +399,30 @@ func TestProductValidateSequentialTestGroups(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "valid IAM policy with conditions, IAM list query, and IAM-only resource",
+			product: &Product{
+				Name: "Foo",
+				Objects: []*Resource{
+					{
+						Name: "Widget",
+						IamPolicy: &resource.IamPolicy{
+							IamConditionsRequestType: "REQUEST_BODY",
+							ListResource: &resource.IamListResources{
+								MemberIamResource: &resource.IamListResourceOptions{Generate: true},
+							},
+						},
+						Samples: []*resource.Sample{mkSample("basic", "Widget")},
+					},
+					{
+						Name:            "IamOnly",
+						ExcludeResource: true,
+						IamPolicy:       &resource.IamPolicy{},
+						Samples:         []*resource.Sample{mkSample("basic", "Widget")},
+					},
+				},
+			},
+		},
 	}
 
 	for _, tc := range cases {
