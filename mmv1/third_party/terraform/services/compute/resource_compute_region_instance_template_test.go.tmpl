@@ -1743,27 +1743,21 @@ func TestAccComputeRegionInstanceTemplate_keyRevocationActionType(t *testing.T) 
 	})
 }
 
-func TestAccComputeRegionInstanceTemplate_privateIpv6GoogleAccessAndLocationHint(t *testing.T) {
+func TestAccComputeRegionInstanceTemplate_privateIpv6GoogleAccess(t *testing.T) {
 	t.Parallel()
 
 	templateName := fmt.Sprintf("tf-test-rit-%s", acctest.RandString(t, 10))
 	step1 := map[string]interface{}{
 		"template_name":              templateName,
 		"private_ipv6_google_access": `"ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE"`,
-		"location_hint":              `"test-location-hint"`,
-		"automatic_restart":          "null",
 	}
 	step2 := map[string]interface{}{
 		"template_name":              templateName,
 		"private_ipv6_google_access": `"INHERIT_FROM_SUBNETWORK"`,
-		"location_hint":              `"test-location-hint-2"`,
-		"automatic_restart":          "null",
 	}
 	step3 := map[string]interface{}{
 		"template_name":              templateName,
 		"private_ipv6_google_access": "null",
-		"location_hint":              "null",
-		"automatic_restart":          "true",
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -1772,7 +1766,7 @@ func TestAccComputeRegionInstanceTemplate_privateIpv6GoogleAccessAndLocationHint
 		CheckDestroy:             testAccCheckComputeRegionInstanceTemplateDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccComputeRegionInstanceTemplate_privateIpv6GoogleAccessAndLocationHint(step1),
+				Config: testAccComputeRegionInstanceTemplate_privateIpv6GoogleAccess(step1),
 			},
 			{
 				ResourceName:      "google_compute_region_instance_template.foobar",
@@ -1780,7 +1774,7 @@ func TestAccComputeRegionInstanceTemplate_privateIpv6GoogleAccessAndLocationHint
 				ImportStateVerify: true,
 			},
 			{
-				Config: testAccComputeRegionInstanceTemplate_privateIpv6GoogleAccessAndLocationHint(step2),
+				Config: testAccComputeRegionInstanceTemplate_privateIpv6GoogleAccess(step2),
 			},
 			{
 				ResourceName:      "google_compute_region_instance_template.foobar",
@@ -1788,7 +1782,7 @@ func TestAccComputeRegionInstanceTemplate_privateIpv6GoogleAccessAndLocationHint
 				ImportStateVerify: true,
 			},
 			{
-				Config: testAccComputeRegionInstanceTemplate_privateIpv6GoogleAccessAndLocationHint(step3),
+				Config: testAccComputeRegionInstanceTemplate_privateIpv6GoogleAccess(step3),
 			},
 			{
 				ResourceName:      "google_compute_region_instance_template.foobar",
@@ -5842,7 +5836,7 @@ resource "google_compute_region_instance_template" "foobar" {
 `, suffix, suffix, suffix, suffix, suffix, suffix)
 }
 
-func testAccComputeRegionInstanceTemplate_privateIpv6GoogleAccessAndLocationHint(context map[string]interface{}) string {
+func testAccComputeRegionInstanceTemplate_privateIpv6GoogleAccess(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 data "google_compute_image" "my_image" {
   family  = "debian-13"
@@ -5863,11 +5857,6 @@ resource "google_compute_region_instance_template" "foobar" {
 
   network_interface {
     network = "default"
-  }
-
-  scheduling {
-    location_hint     = %{location_hint}
-    automatic_restart = %{automatic_restart}
   }
 }
 `, context)

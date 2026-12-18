@@ -47,7 +47,6 @@ var (
 		"scheduling.0.skip_guest_os_shutdown",
 		"scheduling.0.preemption_notice_duration",
 		"scheduling.0.local_ssd_recovery_timeout",
-		"scheduling.0.location_hint",
 	}
 
 	shieldedInstanceTemplateConfigKeys = []string{
@@ -913,7 +912,7 @@ be from 0 to 999,999,999 inclusive.`,
 							Type:         schema.TypeString,
 							Optional:     true,
 							ForceNew:     true,
-							AtLeastOneOf: schedulingInstTemplateKeys,
+							AtLeastOneOf: schedulingKeys,
 							Description: `Specifies the timestamp, when the instance will be terminated,
 in RFC3339 text format. If specified, the instance termination action
 will be performed at the termination time.`,
@@ -923,13 +922,6 @@ will be performed at the termination time.`,
 							Optional:    true,
 							ForceNew:    true,
 							Description: `Specify the time in seconds for host error detection, the value must be within the range of [90, 330] with the increment of 30, if unset, the default behavior of host error recovery will be used.`,
-						},
-						"location_hint": {
-							Type:         schema.TypeString,
-							Optional:     true,
-							ForceNew:     true,
-							AtLeastOneOf: schedulingInstTemplateKeys,
-							Description:  `An opaque location hint used to place the instance close to other resources.`,
 						},
 {{- if ne $.TargetVersionName "ga" }}
 
@@ -2188,9 +2180,6 @@ func resourceComputeInstanceTemplateRead(d *schema.ResourceData, meta interface{
 			return fmt.Errorf("Error converting scheduling: %s", err)
 		}
 		scheduling := flattenScheduling(schedulingMap)
-		if len(scheduling) > 0 {
-			scheduling[0]["location_hint"] = instanceTemplate.Properties.Scheduling.LocationHint
-		}
 		// Workaroud: API doesn't update the scheduling.graceful_shutdown.max_duration.nanos field.
 		// To avoid diff, we need to set the value from the state not from API response.
 		if nanos, ok := d.GetOk("scheduling.0.graceful_shutdown.0.max_duration.0.nanos"); ok {
@@ -2351,9 +2340,6 @@ func expandResourceComputeInstanceTemplateScheduling(d *schema.ResourceData, met
 	expanded, err := expandScheduling(v)
 	if err != nil {
 		return nil, err
-	}
-	if lh, ok := d.GetOk("scheduling.0.location_hint"); ok {
-		expanded["locationHint"] = lh.(string)
 	}
 
 	// Make sure we have an appropriate value for OnHostMaintenance if Preemptible

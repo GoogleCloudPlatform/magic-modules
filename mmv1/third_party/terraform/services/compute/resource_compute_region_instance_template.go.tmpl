@@ -822,7 +822,7 @@ Google Cloud KMS. Only one of kms_key_self_link, rsa_encrypted_key and raw_key m
 							Type:         schema.TypeString,
 							Optional:     true,
 							ForceNew:     true,
-							AtLeastOneOf: schedulingInstTemplateKeys,
+							AtLeastOneOf: schedulingKeys,
 							Description: `Specifies the timestamp, when the instance will be terminated,
 in RFC3339 text format. If specified, the instance termination action
 will be performed at the termination time.`,
@@ -975,13 +975,6 @@ be from 0 to 999,999,999 inclusive.`,
 							Optional:    true,
 							Default:     false,
 							Description: `Default is false and there will be 120 seconds between GCE ACPI G2 Soft Off and ACPI G3 Mechanical Off for Standard VMs and 30 seconds for Spot VMs.`,
-						},
-						"location_hint": {
-							Type:         schema.TypeString,
-							Optional:     true,
-							ForceNew:     true,
-							AtLeastOneOf: schedulingInstTemplateKeys,
-							Description:  `An opaque location hint used to place the instance close to other resources.`,
 						},
 						"preemption_notice_duration": {
 							Type:        schema.TypeList,
@@ -1781,12 +1774,7 @@ func resourceComputeRegionInstanceTemplateRead(d *schema.ResourceData, meta inte
 		}
 	}
 	if properties["scheduling"] != nil {
-		schedulingMap := properties["scheduling"].(map[string]interface{})
-		scheduling := FlattenSchedulingHTTP(schedulingMap)
-		if len(scheduling) > 0 {
-			lh, _ := schedulingMap["locationHint"].(string)
-			scheduling[0]["location_hint"] = lh
-		}
+		scheduling := FlattenSchedulingHTTP(properties["scheduling"].(map[string]interface{}))
 		if nanos, ok := d.GetOk("scheduling.0.graceful_shutdown.0.max_duration.0.nanos"); ok {
 			if len(scheduling) > 0 && scheduling[0]["graceful_shutdown"] != nil {
 				if gs, ok := scheduling[0]["graceful_shutdown"].([]map[string]interface{}); ok && len(gs) > 0 && gs[0] != nil {

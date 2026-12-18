@@ -287,8 +287,6 @@ The `disk_encryption_key` block supports:
 
 * `host_error_timeout_seconds` - Time in seconds for host error detection.
 
-* `location_hint` - An opaque location hint used to place the instance close to other resources.
-
 * `provisioning_model` - Describe the type of provisioning model for the instance. Can be `STANDARD`, `SPOT`, `FLEX_START`, or `RESERVATION_BOUND`.
 
 * `instance_termination_action` - Describe the type of termination action for `SPOT` VM. Can be `STOP` or `DELETE`.  Read more on [here](https://cloud.google.com/compute/docs/instances/create-use-spot) 
