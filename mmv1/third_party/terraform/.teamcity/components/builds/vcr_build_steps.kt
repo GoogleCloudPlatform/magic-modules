@@ -7,7 +7,6 @@
 
 package builds
 
-import jetbrains.buildServer.configs.kotlin.BuildStep
 import jetbrains.buildServer.configs.kotlin.BuildSteps
 import jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep
 
@@ -86,18 +85,37 @@ fun BuildSteps.runVcrAcceptanceTests() {
     })
 }
 
-fun BuildSteps.runVcrTestRecordingSetup() {
+private fun checkTransfer(bucket: String): String {
+    // Local settings generation has no context parameters. Actual transfers require a configured bucket.
+    require(bucket.matches(Regex("[A-Za-z0-9._-]*"))) { "Invalid VCR bucket configuration" }
+    return """
+        set -eu
+        [[ "${'$'}VCR_MODE" == REPLAYING || "${'$'}VCR_MODE" == RECORDING ]] || { echo "Invalid VCR mode"; exit 1; }
+        [[ "${'$'}VCR_PATH" == "${'$'}PWD/fixtures" && ! -L "${'$'}VCR_PATH" ]] || { echo "Invalid fixture directory"; exit 1; }
+        [[ -n "${'$'}VCR_BUCKET_NAME" && "${'$'}VCR_BUCKET_NAME" == "$bucket" ]] || { echo "Unexpected VCR bucket"; exit 1; }
+        [[ "${'$'}TC_BRANCH" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$ ]] ||
+            { echo "Invalid cassette branch"; exit 1; }
+    """.trimIndent()
+}
+
+private val authenticateVcrStorage = """
+    umask 077
+    export CLOUDSDK_CONFIG
+    CLOUDSDK_CONFIG=$(mktemp -d)
+    trap 'rm -rf -- "${'$'}CLOUDSDK_CONFIG"' EXIT
+    echo "${'$'}{GOOGLE_CREDENTIALS}" > "${'$'}CLOUDSDK_CONFIG/account.json"
+    unset GOOGLE_CREDENTIALS
+    gcloud auth activate-service-account --key-file="${'$'}CLOUDSDK_CONFIG/account.json"
+""".trimIndent()
+
+fun BuildSteps.runVcrTestRecordingSetup(bucket: String) {
     step(ScriptBuildStep {
         name = "Setup for running VCR tests: if in REPLAY mode, download existing cassettes"
         scriptContent = """
             #!/bin/bash
-            echo "VCR Testing: Pre-test setup"
-            echo "VCR_MODE: ${'$'}{VCR_MODE}"
-            echo "VCR_PATH: ${'$'}{VCR_PATH}"
-            
-            # Ensure directory exists regardless of VCR mode
-            mkdir -p ${'$'}VCR_PATH
-            
+            ${checkTransfer(bucket).prependIndent("            ").trimStart()}
+            mkdir -p "${'$'}VCR_PATH"
+
             if [ "${'$'}VCR_MODE" = "RECORDING" ]; then
                 echo "RECORDING MODE - skipping this build step; nothing needed from Cloud Storage bucket"
                 exit 0
@@ -105,30 +123,20 @@ fun BuildSteps.runVcrTestRecordingSetup() {
 
             echo "REPLAY MODE- retrieving cassettes from Cloud Storage bucket"
 
-            # Authenticate gcloud CLI
-            echo "${'$'}{GOOGLE_CREDENTIALS}" > google-account.json
-            chmod 600 google-account.json
-            gcloud auth activate-service-account --key-file=google-account.json
-
-            # Pull files from GCS
-            echo "Listing files present in gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/"
-            gsutil ls -p ${'$'}GOOGLE_INFRA_PROJECT gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/
+            ${authenticateVcrStorage.prependIndent("            ").trimStart()}
 
             echo "Copying files present in gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/"
-            gsutil -m cp gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/* ${'$'}VCR_PATH
+            gsutil -m cp "gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/*" "${'$'}VCR_PATH"
 
-            # copy branch-specific cassettes over master. This might fail but that's ok if the folder doesnt exist
-            export BRANCH_NAME=%teamcity.build.branch%
-            echo "Attempting to copy branch-specific files, if they exist: gs://${'$'}VCR_BUCKET_NAME/beta/${'$'}BRANCH_NAME/fixtures/*"
-            gsutil -m cp gs://${'$'}VCR_BUCKET_NAME/beta/${'$'}BRANCH_NAME/fixtures/* ${'$'}VCR_PATH
-
-            echo "Listing files present in ${'$'}VCR_PATH:"
-            ls ${'$'}VCR_PATH
-
-            # Cleanup
-            rm google-account.json
-            gcloud auth application-default revoke
-            gcloud auth revoke --all
+            branch_files="gs://${'$'}VCR_BUCKET_NAME/beta/${'$'}TC_BRANCH/fixtures/*"
+            if error=$(gsutil ls "${'$'}branch_files" 2>&1 >/dev/null); then
+                gsutil -m cp "${'$'}branch_files" "${'$'}VCR_PATH"
+            elif [[ "${'$'}error" == "CommandException: One or more URLs matched no objects." ]]; then
+                echo "No branch cassettes; using the base fixtures"
+            else
+                echo "Cannot list branch cassettes: ${'$'}error" >&2
+                exit 1
+            fi
 
             echo "Finished"
         """.trimIndent()
@@ -138,57 +146,35 @@ fun BuildSteps.runVcrTestRecordingSetup() {
     })
 }
 
-fun BuildSteps.runVcrTestRecordingSaveCassettes() {
+fun BuildSteps.runVcrTestRecordingSaveCassettes(bucket: String) {
     step(ScriptBuildStep {
         name = "Tasks after running VCR tests: if in RECORDING mode, push new cassettes to GCS"
-        executionMode = BuildStep.ExecutionMode.RUN_ON_FAILURE
         scriptContent = """
             #!/bin/bash
-            echo "VCR Testing: Post-test steps"
-            echo "VCR_MODE: ${'$'}{VCR_MODE}"
-            echo "VCR_PATH: ${'$'}{VCR_PATH}"
-
+            ${checkTransfer(bucket).prependIndent("            ").trimStart()}
             if [ "${'$'}VCR_MODE" = "REPLAYING" ]; then
-            echo "REPLAYING MODE - skipping this build step; nothing to be done"
-            exit 0
+                echo "REPLAYING MODE - skipping upload"
+                exit 0
             fi
 
-            echo "RECORDING MODE - push new cassettes to Cloud Storage bucket"
-
-            # Authenticate gcloud CLI
-            echo "${'$'}{GOOGLE_CREDENTIALS}" > google-account.json
-            chmod 600 google-account.json
-            gcloud auth activate-service-account --key-file=google-account.json
-
-            echo "Listing files present in ${'$'}VCR_PATH:"
-            ls ${'$'}VCR_PATH
-
-            # Fail early & explicitly if no files were created in the previous step
-            export FILE_COUNT=${'$'}(ls ${'$'}VCR_PATH | wc -l)
-            if test ${'$'}FILE_COUNT -le "0"; then
+            shopt -s nullglob
+            files=("${'$'}VCR_PATH"/*)
+            recordings=("${'$'}VCR_PATH"/*.yaml)
+            if (( ${'$'}{#recordings[@]} == 0 )); then
                 echo "No cassette files found locally to upload to Cloud Storage bucket"
                 exit 1
             fi
 
-            export BRANCH_NAME=%teamcity.build.branch%
-            if [ "${'$'}BRANCH_NAME" = "refs/heads/main" ]; then
-                echo "Using main branch, so copying files to fixures/ in root of Cloud Storage bucket"
-
-                echo "Listing files already present in gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/:"
-                gsutil ls -p ${'$'}GOOGLE_INFRA_PROJECT gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/
-
-                echo "Copying files to Cloud Storage bucket:"
-                gsutil -m cp ${'$'}VCR_PATH/* gs://${'$'}VCR_BUCKET_NAME/beta/fixtures/
-            else
-                echo "Using ${'$'}BRANCH_NAME branch, so copying files to ${'$'}BRANCH_NAME/fixtures/ folder in Cloud Storage bucket"
-
-                gsutil -m cp ${'$'}VCR_PATH/* gs://${'$'}VCR_BUCKET_NAME/beta/${'$'}BRANCH_NAME/fixtures/
+            for file in "${'$'}{files[@]}"; do
+                [[ -f "${'$'}file" && ! -L "${'$'}file" && "${'$'}{file##*/}" =~ ^TestAcc[A-Za-z0-9_.-]*\.(yaml|seed)$ ]] ||
+                    { echo "Unexpected cassette file" >&2; exit 1; }
+            done
+            ${authenticateVcrStorage.prependIndent("            ").trimStart()}
+            destination="gs://${'$'}VCR_BUCKET_NAME/beta"
+            if [[ "${'$'}TC_BRANCH" != refs/heads/main ]]; then
+                destination+="/${'$'}TC_BRANCH"
             fi
-
-            # Cleanup
-            rm google-account.json
-            gcloud auth application-default revoke
-            gcloud auth revoke --all
+            gsutil -m cp "${'$'}{files[@]}" "${'$'}destination/fixtures/"
 
             echo "Finished"
         """.trimIndent()
