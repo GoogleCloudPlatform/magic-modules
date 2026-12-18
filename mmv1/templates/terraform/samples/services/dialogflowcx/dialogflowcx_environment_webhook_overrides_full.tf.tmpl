@@ -1,0 +1,92 @@
+resource "google_dialogflow_cx_agent" "agent" {
+  display_name             = "{{index $.ResourceIdVars "agent_name"}}"
+  location                 = "global"
+  default_language_code    = "en"
+  supported_language_codes = ["fr", "de", "es"]
+  time_zone                = "America/New_York"
+  description              = "Example description."
+}
+
+resource "google_dialogflow_cx_version" "version_1" {
+  parent       = google_dialogflow_cx_agent.agent.start_flow
+  display_name = "1.0.0"
+  description  = "version 1.0.0"
+}
+
+resource "google_dialogflow_cx_webhook" "webhook_1" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Webhook 1"
+  generic_web_service {
+    uri = "https://example.googleapis.com"
+  }
+}
+
+resource "google_dialogflow_cx_webhook" "webhook_2" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Webhook 2"
+  generic_web_service {
+    uri = "https://example.googleapis.com"
+  }
+}
+
+resource "google_secret_manager_secret" "secret_1" {
+  secret_id = "{{index $.ResourceIdVars "secret_1"}}"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "secret_version_1" {
+  secret      = google_secret_manager_secret.secret_1.id
+  secret_data = "example-secret-1"
+}
+
+resource "google_dialogflow_cx_environment" "{{$.PrimaryResourceId}}" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Development"
+  description  = "Development Environment"
+  version_configs {
+    version = google_dialogflow_cx_version.version_1.id
+  }
+  webhook_config {
+    webhook_overrides {
+      name         = google_dialogflow_cx_webhook.webhook_1.id
+      display_name = "Flexible Webhook Override"
+      timeout      = "10s"
+      disabled     = true
+      generic_web_service {
+        uri              = "https://example.googleapis.com/v1"
+        allowed_ca_certs = ["BQA="]
+        webhook_type     = "FLEXIBLE"
+        http_method      = "POST"
+        request_body     = "{\"example-key\": \"example-value\"}"
+        parameter_mapping = {
+          "example-parameter" = "examplePath"
+        }
+        request_headers = {
+          "example-key" = "example-value"
+        }
+        secret_version_for_username_password = google_secret_manager_secret_version.secret_version_1.name
+        secret_versions_for_request_headers {
+          key            = "secret-header-1"
+          secret_version = google_secret_manager_secret_version.secret_version_1.name
+        }
+        service_agent_auth = "ID_TOKEN"
+        oauth_config {
+          client_id      = "example-client-id"
+          client_secret  = "example-client-secret"
+          token_endpoint = "https://example.com/token"
+          scopes         = ["example-scope"]
+        }
+      }
+    }
+    webhook_overrides {
+      name         = google_dialogflow_cx_webhook.webhook_2.id
+      display_name = "Standard Webhook Override"
+      generic_web_service {
+        uri          = "https://example.googleapis.com/v2"
+        webhook_type = "STANDARD"
+      }
+    }
+  }
+}
