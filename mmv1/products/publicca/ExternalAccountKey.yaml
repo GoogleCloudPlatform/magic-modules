@@ -39,7 +39,6 @@ identity:
 id_format: '{{name}}'
 timeouts:
   insert_minutes: 20
-  update_minutes: 20
   delete_minutes: 20
 exclude_import: true
 exclude_delete: true

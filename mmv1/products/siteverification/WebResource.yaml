@@ -39,7 +39,6 @@ identity:
 id_format: webResource/{{web_resource_id}}
 timeouts:
   insert_minutes: 60
-  update_minutes: 20
   delete_minutes: 20
 exclude_sweeper: true
 error_retry_predicates:
