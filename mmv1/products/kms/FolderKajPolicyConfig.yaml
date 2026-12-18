@@ -70,7 +70,6 @@ parameters:
     type: String
     description: |
       The numeric folder number for which to retrieve config.
-    min_version: beta
     url_param_only: true
     required: true
     immutable: true

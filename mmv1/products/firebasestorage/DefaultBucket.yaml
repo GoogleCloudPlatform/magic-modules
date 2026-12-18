@@ -49,13 +49,11 @@ properties:
     description: |
       The resource name of the default bucket, in the format:
       projects/PROJECT_IDENTIFIER/defaultBucket
-    min_version: beta
     output: true
   - name: bucket
     type: NestedObject
     description: |
       The resource name of the underlying Google Cloud Storage bucket.
-    min_version: beta
     output: true
     custom_flatten: templates/terraform/custom_flatten/firebasestorage_bucket.go.tmpl
     properties:
@@ -64,19 +62,16 @@ properties:
         description: |
           The resource name of the bucket in the format
           projects/PROJECT_IDENTIFIER/buckets/BUCKET_ID
-        min_version: beta
         output: true
       - name: bucketId
         type: String
         description: |
           The last segment of bucket.name.
-        min_version: beta
         output: true
   - name: location
     type: String
     description: |
       The ID of the location where the default Google Cloud Storage bucket will be created.
-    min_version: beta
     immutable: true
     required: true
     diff_suppress_func: tpgresource.CaseDiffSuppress

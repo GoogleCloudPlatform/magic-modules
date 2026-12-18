@@ -115,7 +115,6 @@ parameters:
     type: String
     description: |
       Required. The ID of the site in which to create this Version.
-    min_version: beta
     url_param_only: true
     required: true
     immutable: true
@@ -125,26 +124,22 @@ properties:
     description: |
       The fully-qualified resource name for the version, in the format:
       sites/SITE_ID/versions/VERSION_ID
-    min_version: beta
     output: true
   - name: version_id
     api_name: name
     type: String
     description: The ID for the version as in sites/SITE_ID/versions/VERSION_ID
-    min_version: beta
     custom_flatten: templates/terraform/custom_flatten/id_from_name.tmpl
     output: true
   - name: config
     type: NestedObject
     description: The configuration for the behavior of the site. This configuration exists in the `firebase.json` file.
-    min_version: beta
     properties:
       - name: rewrites
         type: Array
         description: |
           An array of objects (called rewrite rules), where each rule specifies a URL pattern that, if matched to the
           request URL path, triggers Hosting to respond as if the service were given the specified destination URL.
-        min_version: beta
         item_type:
           description: |
             A Rewrite specifies a URL pattern that, if matched to the request URL path, triggers Hosting to respond as
@@ -154,21 +149,18 @@ properties:
             - name: glob
               type: String
               description: The user-supplied glob to match against the request URL path.
-              min_version: beta
               # exactly_one_of:
               #   - 'glob'
               #   - 'regex'
             - name: regex
               type: String
               description: The user-supplied RE2 regular expression to match against the request URL path.
-              min_version: beta
               # exactly_one_of:
               #   - 'glob'
               #   - 'regex'
             - name: path
               type: String
               description: The URL path to rewrite the request to.
-              min_version: beta
               # exactly_one_of:
               #   - 'path'
               #   - 'function'
@@ -176,7 +168,6 @@ properties:
             - name: function
               type: String
               description: The function to proxy requests to. Must match the exported function name exactly.
-              min_version: beta
               # exactly_one_of:
               #   - 'path'
               #   - 'function'
@@ -184,7 +175,6 @@ properties:
             - name: run
               type: NestedObject
               description: The request will be forwarded to Cloud Run.
-              min_version: beta
               # exactly_one_of:
               #   - 'path'
               #   - 'function'
@@ -193,18 +183,15 @@ properties:
                 - name: serviceId
                   type: String
                   description: User-defined ID of the Cloud Run service.
-                  min_version: beta
                   required: true
                 - name: region
                   type: String
                   description: Optional. User-provided region where the Cloud Run service is hosted. Defaults to `us-central1` if not supplied.
-                  min_version: beta
       - name: redirects
         type: Array
         description: |
           An array of objects (called redirect rules), where each rule specifies a URL pattern that, if matched to the request URL path,
           triggers Hosting to respond with a redirect to the specified destination path.
-        min_version: beta
         item_type:
           description: |
             A Redirect specifies a URL pattern that, if matched to the request URL path, triggers Hosting to
@@ -214,21 +201,18 @@ properties:
             - name: glob
               type: String
               description: The user-supplied glob to match against the request URL path.
-              min_version: beta
               # exactly_one_of:
               #   - 'glob'
               #   - 'regex'
             - name: regex
               type: String
               description: The user-supplied RE2 regular expression to match against the request URL path.
-              min_version: beta
               # exactly_one_of:
               #   - 'glob'
               #   - 'regex'
             - name: statusCode
               type: Integer
               description: The status HTTP code to return in the response. It must be a valid 3xx status code.
-              min_version: beta
               required: true
             - name: location
               type: String
@@ -244,7 +228,6 @@ properties:
                   location = "https://example.com/foo/:capture"
                 }
                 ```
-              min_version: beta
               required: true
       - name: headers
         type: Array
