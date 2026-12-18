@@ -11,7 +11,9 @@ fields:
   - api_field: 'automatedBackupPolicy.locations'
   - field: 'change_stream_retention'
   - field: 'column_family.family'
-  - field: 'column_family.type'
+  - api_field: 'columnFamilies.value.valueType'
+    field: 'column_family.type'
+    json: true
   - api_field: 'deletionProtection'
   - field: 'instance_name'
   - api_field: 'name'

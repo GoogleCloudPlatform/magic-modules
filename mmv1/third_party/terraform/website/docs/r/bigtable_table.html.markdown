@@ -118,7 +118,7 @@ to delete/recreate the entire `google_bigtable_table` resource.
 <a name="nested_column_family"></a>The `column_family` block supports the following arguments:
 
 * `family` - (Optional) The name of the column family.
-* `type`   - (Optional) The type of the column family.
+* `type`   - (Optional) The type of the column family. Can be specified as a JSON-encoded string representing a [Type](https://cloud.google.com/bigtable/docs/reference/admin/rpc/google.bigtable.admin.v2#google.bigtable.admin.v2.Type) protobuf message, or one of the shorthand aggregate aliases (`intsum`, `intmin`, `intmax`, `inthll`).
 
 -----
 
