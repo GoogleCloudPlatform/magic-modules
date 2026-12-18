@@ -18,6 +18,7 @@ func TestAccGeminiLoggingSetting_geminiLoggingSettingBasicExample_update(t *test
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckGeminiLoggingSettingDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccGeminiLoggingSetting_geminiLoggingSettingBasicExample_basic(context),

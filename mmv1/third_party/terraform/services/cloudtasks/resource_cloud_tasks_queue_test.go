@@ -19,6 +19,7 @@ func TestAccCloudTasksQueue_update(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudTasksQueueDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccCloudTasksQueue_full(name),
@@ -50,6 +51,7 @@ func TestAccCloudTasksQueue_update2Basic(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudTasksQueueDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccCloudTasksQueue_full(name),
@@ -80,6 +82,7 @@ func TestAccCloudTasksQueue_MaxRetryDiffSuppress0s(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudTasksQueueDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccCloudtasksQueueMaxRetry0s(cloudTaskName),
@@ -103,6 +106,7 @@ func TestAccCloudTasksQueue_TimeUnitDiff(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudTasksQueueDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccCloudtasksQueueTimeUnitDiff(cloudTaskName),
@@ -125,6 +129,7 @@ func TestAccCloudTasksQueue_HttpTargetOIDC_update(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudTasksQueueDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccCloudTasksQueue_HttpTargetOIDC(name, serviceAccountID),
@@ -155,6 +160,7 @@ func TestAccCloudTasksQueue_HttpTargetOAuth_update(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudTasksQueueDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccCloudTasksQueue_HttpTargetOAuth(name, serviceAccountID),
@@ -184,6 +190,7 @@ func TestAccCloudTasksQueue_paused(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckCloudTasksQueueDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccCloudTasksQueue_full(name),
