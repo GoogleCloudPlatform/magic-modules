@@ -36,11 +36,7 @@ sweeper:
 autogen_async: true
 error_retry_predicates:
   - transport_tpg.DataprocResourceNotReady
-custom_diff:
-  - dataprocSessionTemplateDisplayNameCustomizeDiff
 custom_code:
-  constants: templates/terraform/constants/dataproc_session_template.go.tmpl
-  pre_update: templates/terraform/pre_update/dataproc_session_template.go.tmpl
   custom_import: templates/terraform/custom_import/set_id_name_with_slashes.go.tmpl
 samples:
   - name: dataproc_session_templates_jupyter
@@ -120,12 +116,6 @@ properties:
     type: String
     description: |
       Brief description of the template.
-  - name: displayName
-    type: String
-    description: |
-      User-friendly display name for the session template.
-      Can be up to 63 characters.
-    default_from_api: true
   - name: uuid
     type: String
     description: |
