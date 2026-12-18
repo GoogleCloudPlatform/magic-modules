@@ -578,7 +578,7 @@ properties:
       - type: NestedObject
         name: livePersonConfig
         description: |
-          Config for using LivePerson.
+          Config for using LivePerson. Mutually exclusive with `salesforce_live_agent_config`.
         conflicts:
           - human_agent_handoff_config.0.salesforce_live_agent_config
         properties:
@@ -590,7 +590,7 @@ properties:
       - type: NestedObject
         name: 'salesforceLiveAgentConfig'
         description: |
-          Config for using Salesforce Live Agent.
+          Config for using Salesforce Live Agent. Mutually exclusive with `live_person_config`.
         conflicts:
           - human_agent_handoff_config.0.live_person_config
         properties:
@@ -614,9 +614,9 @@ properties:
             required: true
             description: |
               Domain of the Live Agent endpoint for this agent. You can find
-              the endpoint URL in the `Live Agent settings` page. For example if URL
-              has the form https://d.la4-c2-phx.salesforceliveagent.com/...,
-              you should fill in d.la4-c2-phx.salesforceliveagent.com.
+              the endpoint URL in the `Live Agent settings` page. For example if the URL
+              has the form `https://d.la4-c2-phx.salesforceliveagent.com/...`,
+              you should fill in `d.la4-c2-phx.salesforceliveagent.com`.
   - type: NestedObject
     name: 'notificationConfig'
     description: |
