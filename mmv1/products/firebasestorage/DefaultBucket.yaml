@@ -34,6 +34,8 @@ import_format:
 timeouts:
   insert_minutes: 20
   delete_minutes: 20
+# Singleton project-level resource with no list endpoint; GET returns 404 when no default bucket exists.
+exclude_sweeper: true
 samples:
   - name: firebasestorage_default_bucket_basic
     primary_resource_id: default
