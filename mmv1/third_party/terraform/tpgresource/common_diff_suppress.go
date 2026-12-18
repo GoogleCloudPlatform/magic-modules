@@ -72,7 +72,7 @@ func TimestampDiffSuppress(format string) schema.SchemaDiffSuppressFunc {
 			return false
 		}
 
-		return oldT == newT
+		return oldT.Equal(newT)
 	}
 }
 
