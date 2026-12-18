@@ -1,0 +1,7 @@
+// The create request wraps the CustomClass resource inside "customClass"
+// alongside the top-level "customClassId" field.
+newObj := make(map[string]interface{})
+newObj["customClassId"] = obj["customClassId"]
+delete(obj, "customClassId")
+newObj["customClass"] = obj
+return newObj, nil

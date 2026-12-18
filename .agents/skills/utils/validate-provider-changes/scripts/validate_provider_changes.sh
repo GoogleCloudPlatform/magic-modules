@@ -45,7 +45,7 @@ Options:
 
 Arguments:
   base_ref        Git ref to compare against (default: merge base with
-                  origin/main, upstream/main, or main).
+                  upstream/main, origin/main, or main).
 EOF
 }
 
@@ -102,8 +102,8 @@ fi
 
 # 3. Determine base ref
 if [ -z "$BASE_REF" ]; then
-  # Try to find the merge base with origin/main, fallback to upstream/main, fallback to main
-  BASE_REF=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD upstream/main 2>/dev/null || git merge-base HEAD main 2>/dev/null || echo "main")
+  # Try to find the merge base with upstream/main, fallback to origin/main, fallback to main
+  BASE_REF=$(git merge-base HEAD upstream/main 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null || echo "main")
 fi
 
 echo -e "${BLUE}Comparing current changes against base ref: ${YELLOW}${BASE_REF}${NC}"

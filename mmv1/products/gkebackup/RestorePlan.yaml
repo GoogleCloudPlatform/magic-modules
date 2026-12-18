@@ -132,6 +132,45 @@ samples:
           cluster: projects/my-project-name/locations/us-east1/clusters/volume-res-cluster
         test_vars_overrides:
           cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+  - name: gkebackup_restoreplan_substitution_rules
+    primary_resource_id: substitution_rules
+    steps:
+      - name: gkebackup_restoreplan_substitution_rules
+        resource_id_vars:
+          name: sub-rules
+          cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
+        test_vars_overrides:
+          cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+      - name: gkebackup_restoreplan_substitution_rules_update
+        resource_id_vars:
+          name: sub-rules
+          cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
+        test_vars_overrides:
+          cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+      - name: gkebackup_restoreplan_substitution_rules_unset_group
+        resource_id_vars:
+          name: sub-rules
+          cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
+        test_vars_overrides:
+          cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+      - name: gkebackup_restoreplan_substitution_rules_unset_kind
+        resource_id_vars:
+          name: sub-rules
+          cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
+        test_vars_overrides:
+          cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+      - name: gkebackup_restoreplan_substitution_rules_unset_nested
+        resource_id_vars:
+          name: sub-rules
+          cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
+        test_vars_overrides:
+          cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+      - name: gkebackup_restoreplan_substitution_rules_unset
+        resource_id_vars:
+          name: sub-rules
+          cluster: projects/my-project-name/locations/us-east1/clusters/sub-rules-cluster
+        test_vars_overrides:
+          cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
 parameters:
   - name: location
     type: String
@@ -501,6 +540,81 @@ properties:
                     description: |
                       A string that specifies the desired value in string format
                       to use for transformation.
+      - name: substitutionRules
+        type: Array
+        description: |
+          A list of transformation rules to be applied against Kubernetes
+          resources as they are selected for restoration from a Backup.
+          Rules are executed in order defined - this order matters,
+          as changes made by a rule may impact the filtering logic of subsequent
+          rules. An empty list means no substitution will occur.
+        item_type:
+          description: |
+            A transformation rule to be applied against Kubernetes resources
+            as they are selected for restoration from a Backup. A rule contains both filtering
+            logic (which resources are subject to substitution) and substitution logic.
+          type: NestedObject
+          properties:
+            - name: targetNamespaces
+              type: Array
+              description: |
+                (Filtering parameter) Any resource subject to substitution must be
+                contained within one of the listed Kubernetes Namespace in the Backup.
+                If this field is not provided, no namespace filtering will be performed
+                (all resources in all Namespaces, including all cluster-scoped resources,
+                will be candidates for substitution).
+                To mix cluster-scoped and namespaced resources in the same rule, use an
+                empty string ("") as one of the target namespaces.
+              item_type:
+                type: String
+            - name: targetGroupKinds
+              type: Array
+              description: |
+                (Filtering parameter) Any resource subject to substitution must belong to
+                one of the listed "types".
+                If this field is not provided, no type filtering will be performed (all
+                resources of all types matching previous filtering parameters will be
+                candidates for substitution).
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: resourceGroup
+                    type: String
+                    description: |
+                      API Group string of a Kubernetes resource, e.g.
+                      "apiextensions.k8s.io", "storage.k8s.io", etc.
+                      Use empty string for core group.
+                  - name: resourceKind
+                    type: String
+                    description: |
+                      Kind of a Kubernetes resource, e.g.
+                      "CustomResourceDefinition", "StorageClass", etc.
+            - name: targetJsonPath
+              type: String
+              required: true
+              description: |
+                This is a JSONPath expression that matches specific fields of candidate
+                resources and it operates as both a filtering parameter (resources that
+                are not matched with this expression will not be candidates for
+                substitution) as well as a field identifier (identifies exactly which
+                fields out of the candidate resources will be modified).
+            - name: originalValuePattern
+              type: String
+              description: |
+                (Filtering parameter) This is a regular expression that is compared
+                against the fields matched by the target_json_path
+                expression (and must also have passed the previous filters).
+                Substitution will not be performed against fields whose
+                value does not match this expression. If this field is NOT specified,
+                then ALL fields matched by the target_json_path expression will undergo
+                substitution. Note that an empty (e.g., "", rather than unspecified)
+                value for this field will only match empty fields.
+            - name: newValue
+              type: String
+              description: |
+                This is the new value to set for any fields that pass the filtering and
+                selection criteria. To remove a value from a Kubernetes resource, either
+                leave this field unspecified, or set it to the empty string ("").
       - name: volumeDataRestorePolicyBindings
         type: Array
         description: |

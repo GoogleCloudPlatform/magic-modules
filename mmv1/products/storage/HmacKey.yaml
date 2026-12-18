@@ -42,6 +42,9 @@ timeouts:
   delete_minutes: 20
 generate_list_resource: true
 exclude_sweeper: true
+extra_metadata_fields:
+  - api_field: 'projectId'
+    field: 'project'
 async:
   type: PollAsync
   actions: [create]

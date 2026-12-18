@@ -37,6 +37,7 @@ sweeper:
     - region: global
   dependencies:
     - google_network_security_intercept_endpoint_group
+    - google_network_security_intercept_deployment
 async:
   type: OpAsync
   operation:

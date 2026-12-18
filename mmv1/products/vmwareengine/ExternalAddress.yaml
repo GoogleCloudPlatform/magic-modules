@@ -33,6 +33,8 @@ timeouts:
   update_minutes: 20
   delete_minutes: 20
 sweeper:
+  dependencies:
+    - VmwareengineExternalAccessRule
   parent:
     resource_type: google_vmwareengine_private_cloud
     parent_field: name

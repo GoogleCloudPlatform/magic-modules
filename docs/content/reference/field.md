@@ -37,6 +37,13 @@ Marks the field (and any subfields) as beta-only. Ensure a beta version block
 is present in provider.yaml. Do not use if an ancestor field (or the overall
 resource) is already marked as beta-only.
 
+### `exact_version`
+Pins a field definition to a single provider version (for example,
+`exact_version: ga` when the GA API differs in `api_name` or schema from beta
+and newer providers). Do **not** use `exact_version: beta`—it silently omits the
+field from `nightly`, `private`, and `internal` providers; pair
+`exact_version: ga` with `min_version: beta` instead.
+
 ### `immutable`
 If true, the field is considered immutable - that is, only settable on create. If
 unset or false, the field is considered to support update-in-place.
@@ -281,9 +288,9 @@ Example:
 ```
 
 ### `at_least_one_of`
-Specifies a list of fields (including the current field) that cannot be
-specified at the same time (but at least one of which must be set). Must be
-set separately on all listed fields. Not supported within
+Specifies a list of fields (including the current field) of which at least one
+must be set (more than one may be set at the same time). Must be set separately
+on all listed fields. Not supported within
 [lists of nested objects](https://github.com/hashicorp/terraform-plugin-sdk/issues/470#issue-630928923).
 
 Example:

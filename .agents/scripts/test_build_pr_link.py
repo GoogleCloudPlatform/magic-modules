@@ -241,7 +241,7 @@ class TestReleaseNotesAndBodyValidation(unittest.TestCase):
             "compute: added `google_compute_instance`",
             "`google_compute_instance` (alpha)",
         ]
-        for note_type in ("new-resource", "new-datasource"):
+        for note_type in ("new-resource", "new-list-resource", "new-datasource", "new-action"):
             for content in valid_contents:
                 body = f"Desc.\n\n```release-note:{note_type}\n{content}\n```"
                 errors, _ = build_pr_link.validate_body(body)
@@ -293,18 +293,44 @@ class TestReleaseNotesAndBodyValidation(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(any("HTML comment" in w for w in warnings))
 
-        # Boilerplate heading or HTML comment inside fenced code block does not warn
+        # Boilerplate heading, HTML comment, or internal URL inside fenced code block does not warn
         fenced_body = (
             "Example:\n\n"
             "```markdown\n"
             "## Summary\n"
             "<!-- comment -->\n"
+            "https://foo.corp.google.com/doc\n"
             "```\n\n"
             "```release-note:none\n```"
         )
         errors, warnings = build_pr_link.validate_body(fenced_body)
         self.assertEqual(errors, [])
         self.assertEqual(warnings, [])
+
+    def test_soft_warnings_internal_google_links(self):
+        for snippet in (
+            "See https://example.corp.google.com/doc.",
+            "Details at https://foo.corp.google.com/path.",
+            "See [doc](https://corp.google.com/page).",
+            "Uppercase HTTPS://FOO.CORP.GOOGLE.COM/DOC.",
+        ):
+            body = f"{snippet}\n\n```release-note:none\n```"
+            errors, warnings = build_pr_link.validate_body(body)
+            self.assertEqual(errors, [])
+            self.assertTrue(
+                any("corp.google.com" in w for w in warnings),
+                f"Expected internal link warning for {snippet!r}, got {warnings}",
+            )
+
+        for safe_snippet in (
+            "Check https://cloud.google.com/docs/overview.",
+            "See https://github.com/GoogleCloudPlatform/magic-modules.",
+            "See https://notcorp.google.com/doc and https://not-corp.google.com/doc.",
+        ):
+            body = f"{safe_snippet}\n\n```release-note:none\n```"
+            errors, warnings = build_pr_link.validate_body(body)
+            self.assertEqual(errors, [])
+            self.assertEqual(warnings, [], f"Unexpected warning for {safe_snippet!r}: {warnings}")
 
 
 class TestGitRemoteParsing(unittest.TestCase):

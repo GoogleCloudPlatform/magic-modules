@@ -31,6 +31,12 @@ timeouts:
   insert_minutes: 30
   update_minutes: 30
   delete_minutes: 30
+sweeper:
+  parent:
+    resource_type: google_network_security_gateway_security_policy
+    parent_field: name
+    parent_field_extract_name: true
+    child_field: gateway_security_policy
 mutex: gatewaySecurityPolicies/{{gateway_security_policy}}/rules
 async:
   type: OpAsync

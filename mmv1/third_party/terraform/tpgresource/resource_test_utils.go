@@ -164,6 +164,16 @@ func ReplaceVarsForTest(config *transport_tpg.Config, rs *terraform.ResourceStat
 		if region == "" {
 			region = GetResourceNameFromSelfLink(rs.Primary.Attributes["location"])
 		}
+		if region == "" && rs.Primary.Attributes["zone"] != "" {
+			region = GetRegionFromZone(GetResourceNameFromSelfLink(rs.Primary.Attributes["zone"]))
+		}
+		if region == "" && config != nil {
+			if config.Region != "" {
+				region = config.Region
+			} else if config.Zone != "" {
+				region = GetRegionFromZone(config.Zone)
+			}
+		}
 	}
 
 	if strings.Contains(linkTmpl, "{{zone}}") {

@@ -31,6 +31,7 @@ var allRules = []Rule{
 	unspecifiedEnumRule,
 	unjustifiedSkipYAMLRule,
 	yamlAnchorRule,
+	exactVersionBetaRule,
 	redundantBehaviorPrefixRule,
 	unguardedBetaTestRule,
 	timeSleepInTestRule,

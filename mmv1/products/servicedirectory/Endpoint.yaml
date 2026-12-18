@@ -24,6 +24,7 @@ base_url: '{{name}}'
 self_link: '{{name}}'
 create_url: '{{service}}/endpoints?endpointId={{endpoint_id}}'
 update_verb: PATCH
+update_mask: true
 import_format:
   - projects/{{project}}/locations/{{location}}/namespaces/{{namespace_id}}/services/{{service_id}}/endpoints/{{endpoint_id}}
 timeouts:
@@ -34,22 +35,21 @@ exclude_sweeper: true
 # exluding resource_identity due to custom_import
 exclude_identity_generation: true
 custom_code:
-  encoder: templates/terraform/encoders/service_directory_metadata_to_annotations.go.tmpl
-  decoder: templates/terraform/decoders/service_directory_metadata_to_annotations.go.tmpl
   constants: templates/terraform/constants/service_directory_endpoint.go.tmpl
-  pre_update: templates/terraform/pre_update/service_directory_endpoint.go.tmpl
   custom_import: templates/terraform/custom_import/service_directory_endpoint.go.tmpl
 custom_diff:
   - serviceDirectoryEndpointCustomizeDiff
 samples:
   - name: service_directory_endpoint_basic
     primary_resource_id: example
+    resource_id_vars:
+      service_id: example-service
+      namespace_id: example-namespace
+      endpoint_id: example-endpoint
     steps:
       - name: service_directory_endpoint_basic
-        resource_id_vars:
-          service_id: example-service
-          namespace_id: example-namespace
-          endpoint_id: example-endpoint
+      - name: service_directory_endpoint_basic_update
+      - name: service_directory_endpoint_basic_unset
   - name: service_directory_endpoint_with_network
     primary_resource_id: example
     steps:
@@ -99,7 +99,17 @@ properties:
     validation:
       function: validation.IntBetween(0, 65535)
   - name: metadata
+    api_name: annotations
     type: KeyValuePairs
+    exact_version: ga
+    description: |
+      Metadata for the endpoint. This data can be consumed
+      by service clients. The entire metadata dictionary may contain
+      up to 512 characters, spread across all key-value pairs.
+      Metadata that goes beyond any these limits will be rejected.
+  - name: metadata
+    type: KeyValuePairs
+    min_version: beta
     description: |
       Metadata for the endpoint. This data can be consumed
       by service clients. The entire metadata dictionary may contain

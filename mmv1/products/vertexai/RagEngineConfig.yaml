@@ -47,17 +47,23 @@ async:
     resource_inside_response: true
 custom_code:
   custom_delete: templates/terraform/custom_delete/vertex_ai_rag_engine_config.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/skip_delete_during_test.go.tmpl
 samples:
   - name: vertex_ai_rag_engine_config_basic
-    exclude_test: true
+    primary_resource_id: rag_engine_config
+    sequential_test_group: RagEngineConfig
     steps:
       - name: vertex_ai_rag_engine_config_basic
+      - name: vertex_ai_rag_engine_config_unprovisioned
   - name: vertex_ai_rag_engine_config_scaled
+    primary_resource_id: rag_engine_config
+    # Scaled tier provisions an autoscaling Spanner tier; keep docs-only.
     exclude_test: true
     steps:
       - name: vertex_ai_rag_engine_config_scaled
   - name: vertex_ai_rag_engine_config_unprovisioned
-    exclude_test: true
+    primary_resource_id: rag_engine_config
+    sequential_test_group: RagEngineConfig
     steps:
       - name: vertex_ai_rag_engine_config_unprovisioned
 parameters:

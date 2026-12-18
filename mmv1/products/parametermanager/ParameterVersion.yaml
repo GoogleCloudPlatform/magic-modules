@@ -30,6 +30,11 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+sweeper:
+  parent:
+    resource_type: google_parameter_manager_parameter
+    parent_field: name
+    child_field: parameter
 exclude_identity_generation: true
 custom_code:
   custom_import: templates/terraform/custom_import/parameter_manager_parameter_version.go.tmpl

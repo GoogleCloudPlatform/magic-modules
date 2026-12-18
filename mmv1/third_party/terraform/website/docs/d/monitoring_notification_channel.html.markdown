@@ -95,3 +95,27 @@ In addition to the arguments listed above, the following computed attributes are
 
 * `enabled` -
   Whether notifications are forwarded to the described channel.
+
+* `creation_record` -
+  Record of the creation of this channel.
+  Structure is [documented below](#nested_creation_record).
+
+* `mutation_records` -
+  Records of the modification of this channel.
+  Structure is [documented below](#nested_mutation_records).
+
+<a name="nested_creation_record"></a>The `creation_record` block contains:
+
+* `mutate_time` -
+  When the change occurred.
+
+* `mutated_by` -
+  The email address of the user making the change.
+
+<a name="nested_mutation_records"></a>The `mutation_records` block contains:
+
+* `mutate_time` -
+  When the change occurred.
+
+* `mutated_by` -
+  The email address of the user making the change.

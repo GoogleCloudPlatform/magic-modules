@@ -28,6 +28,9 @@ import_format:
 sweeper:
   url_substitutions:
     - location: global
+  dependencies:
+    - google_network_services_multicast_domain_activation
+    - google_network_services_multicast_group_range
 async:
   type: OpAsync
   operation:
