@@ -88,6 +88,7 @@ output "pyspark_status" {
 * `pig_config` - Submits a Pig job to the cluster. Structure is [documented below](#nested_pig_config).
 * `sparksql_config` - Submits a Spark SQL job to the cluster. Structure is [documented below](#nested_sparksql_config).
 * `presto_config` - Submits a Presto job to the cluster. Structure is [documented below](#nested_presto_config).
+* `flink_config` - Submits a Flink job to the cluster. Structure is [documented below](#nested_flink_config).
 
 - - -
 
@@ -366,6 +367,48 @@ resource "google_dataproc_job" "presto" {
 * `output_format` - (Optional) The format in which query output will be displayed. See the Presto documentation for supported output formats.
 
 * `logging_config.driver_log_levels`- (Required) The per-package log levels for the driver. This may include 'root' package name to configure rootLogger. Examples: 'com.google = FATAL', 'root = INFO', 'org.apache = DEBUG'
+
+<a name="nested_flink_config"></a>The `flink_config` block supports:
+
+```hcl
+# Submit a Flink job to the cluster
+resource "google_dataproc_job" "flink" {
+  ...
+  flink_config {
+    main_class    = "org.apache.flink.examples.java.wordcount.WordCount"
+    jar_file_uris = ["file:///usr/lib/flink/examples/batch/WordCount.jar"]
+    args          = ["--output", "gs://${google_dataproc_cluster.basic.cluster_config[0].bucket}/flink_output"]
+
+    properties = {
+      "parallelism.default" = "1"
+    }
+
+    logging_config {
+      driver_log_levels = {
+        "root" = "INFO"
+      }
+    }
+  }
+}
+```
+
+* `main_class` - (Optional) The name of the driver's main class. The jar file that contains the class must be in the default CLASSPATH or specified in `jar_file_uris`. Conflicts with `main_jar_file_uri`.
+
+* `main_jar_file_uri` - (Optional) The HCFS URI of the jar file that contains the main class. Conflicts with `main_class`.
+
+* `args` - (Optional) The arguments to pass to the driver. Do not include arguments, such as `--conf`, that can be set as job properties, since a collision might occur that causes an incorrect job submission.
+
+* `jar_file_uris` - (Optional) HCFS URIs of jar files to add to the CLASSPATHs of the Flink driver and tasks.
+
+* `savepoint_uri` - (Optional) HCFS URI of the savepoint, which contains the last saved progress for starting the current job.
+
+* `properties` - (Optional) A mapping of property names to values, used to configure Flink. Properties that conflict with values set by the Dataproc API might be overwritten. Can include properties set in `/etc/flink/conf/flink-defaults.conf` and classes in user code.
+
+* `logging_config` - (Optional) The runtime logging config of the job. Structure is [documented below](#nested_flink_config_logging_config).
+
+<a name="nested_flink_config_logging_config"></a>The `logging_config` block supports:
+
+* `driver_log_levels` - (Required) The per-package log levels for the driver. This may include 'root' package name to configure rootLogger. Examples: 'com.google = FATAL', 'root = INFO', 'org.apache = DEBUG'.
 
 ## Attributes Reference
 
