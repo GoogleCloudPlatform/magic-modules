@@ -33,8 +33,9 @@ timeouts:
 # Skip sweeper due to non-standard URL
 exclude_sweeper: true
 custom_code:
-  encoder: templates/terraform/encoders/wrap_object_with_template_id.go.tmpl
-  update_encoder: templates/terraform/encoders/wrap_object.go.tmpl
+  constants: templates/terraform/constants/dlp_deidentify_template.go.tmpl
+  encoder: templates/terraform/encoders/dlp_deidentify_template_create.go.tmpl
+  update_encoder: templates/terraform/encoders/dlp_deidentify_template_update.go.tmpl
   decoder: templates/terraform/decoders/dlp_template_id.go.tmpl
   custom_import: templates/terraform/custom_import/dlp_import.go.tmpl
 samples:
@@ -67,12 +68,38 @@ samples:
   - name: dlp_deidentify_template_with_template_id
     primary_resource_id: with_template_id
     exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dlp/dlp_deidentify_template_with_template_id.tf.tmpl
+    resource_id_vars:
+      name: my-template
+    test_env_vars:
+      project: PROJECT_NAME
     steps:
       - name: dlp_deidentify_template_with_template_id
-        resource_id_vars:
-          name: my-template
-        test_env_vars:
-          project: PROJECT_NAME
+        vars:
+          bucket_0_boolean_value: 'true'
+          bucket_0_string_value: null
+          bucket_1_boolean_value: 'false'
+          bucket_1_string_value: null
+      - name: dlp_deidentify_template_with_template_id_false
+        vars:
+          bucket_0_boolean_value: 'false'
+          bucket_0_string_value: null
+          bucket_1_boolean_value: null
+          bucket_1_string_value: HIGH
+      - name: dlp_deidentify_template_with_template_id_true
+        vars:
+          bucket_0_boolean_value: 'true'
+          bucket_0_string_value: null
+          bucket_1_boolean_value: null
+          bucket_1_string_value: HIGH
+      - name: dlp_deidentify_template_with_template_id_unset
+        vars:
+          bucket_0_boolean_value: null
+          bucket_0_string_value: REDACTED
+          bucket_1_boolean_value: null
+          bucket_1_string_value: HIGH
+      - name: dlp_deidentify_template_with_template_id_record
+        config_path: templates/terraform/samples/services/dlp/dlp_deidentify_template_with_template_id_record.tf.tmpl
 parameters:
   - name: parent
     type: String
@@ -304,6 +331,7 @@ properties:
                               type: NestedObject
                               description: |
                                 Represents a time of day.
+                              allow_empty_object: true
                               properties:
                                 - name: hours
                                   type: Integer
@@ -819,6 +847,7 @@ properties:
                                   - name: timeValue
                                     type: NestedObject
                                     description: Represents a time of day.
+                                    allow_empty_object: true
                                     properties:
                                       - name: hours
                                         type: Integer
@@ -879,6 +908,7 @@ properties:
                                   - name: timeValue
                                     type: NestedObject
                                     description: Represents a time of day.
+                                    allow_empty_object: true
                                     properties:
                                       - name: hours
                                         type: Integer
@@ -933,6 +963,9 @@ properties:
                                   - name: stringValue
                                     type: String
                                     description: A string value.
+                                  - name: booleanValue
+                                    type: Boolean
+                                    description: A boolean value.
                                   - name: timestampValue
                                     type: String
                                     description: |
@@ -940,6 +973,7 @@ properties:
                                   - name: timeValue
                                     type: NestedObject
                                     description: Represents a time of day.
+                                    allow_empty_object: true
                                     properties:
                                       - name: hours
                                         type: Integer
@@ -1168,6 +1202,7 @@ properties:
                                       - name: timeValue
                                         type: NestedObject
                                         description: Represents a time of day.
+                                        allow_empty_object: true
                                         properties:
                                           - name: hours
                                             type: Integer
@@ -1261,6 +1296,7 @@ properties:
                             - name: timeValue
                               type: NestedObject
                               description: Represents a time of day.
+                              allow_empty_object: true
                               properties:
                                 - name: hours
                                   type: Integer
@@ -1544,6 +1580,7 @@ properties:
                             - name: timeValue
                               type: NestedObject
                               description: Represents a time of day.
+                              allow_empty_object: true
                               properties:
                                 - name: hours
                                   type: Integer
@@ -1609,6 +1646,7 @@ properties:
                             - name: timeValue
                               type: NestedObject
                               description: Represents a time of day.
+                              allow_empty_object: true
                               properties:
                                 - name: hours
                                   type: Integer
@@ -1695,6 +1733,7 @@ properties:
                                   - name: timeValue
                                     type: NestedObject
                                     description: Represents a time of day.
+                                    allow_empty_object: true
                                     properties:
                                       - name: hours
                                         type: Integer
@@ -1758,6 +1797,7 @@ properties:
                                   - name: timeValue
                                     type: NestedObject
                                     description: Represents a time of day.
+                                    allow_empty_object: true
                                     properties:
                                       - name: hours
                                         type: Integer
@@ -1822,6 +1862,7 @@ properties:
                                   - name: timeValue
                                     type: NestedObject
                                     description: Represents a time of day.
+                                    allow_empty_object: true
                                     properties:
                                       - name: hours
                                         type: Integer
@@ -2216,6 +2257,7 @@ properties:
                                       - name: timeValue
                                         type: NestedObject
                                         description: Represents a time of day.
+                                        allow_empty_object: true
                                         properties:
                                           - name: hours
                                             type: Integer
@@ -2557,6 +2599,7 @@ properties:
                                             - name: timeValue
                                               type: NestedObject
                                               description: Represents a time of day.
+                                              allow_empty_object: true
                                               properties:
                                                 - name: hours
                                                   type: Integer
@@ -2617,6 +2660,7 @@ properties:
                                             - name: timeValue
                                               type: NestedObject
                                               description: Represents a time of day.
+                                              allow_empty_object: true
                                               properties:
                                                 - name: hours
                                                   type: Integer
@@ -2678,6 +2722,7 @@ properties:
                                             - name: timeValue
                                               type: NestedObject
                                               description: Represents a time of day.
+                                              allow_empty_object: true
                                               properties:
                                                 - name: hours
                                                   type: Integer
@@ -3088,6 +3133,7 @@ properties:
                                       - name: timeValue
                                         type: NestedObject
                                         description: Represents a time of day.
+                                        allow_empty_object: true
                                         properties:
                                           - name: hours
                                             type: Integer
