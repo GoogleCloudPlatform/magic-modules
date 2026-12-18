@@ -1,0 +1,14 @@
+resource "google_vertex_ai_endpoint" "{{$.PrimaryResourceId}}" {
+  name                       = "{{index $.ResourceIdVars "endpoint_name"}}"
+  display_name               = "sample-dedicated-endpoint"
+  description                = "A sample dedicated vertex endpoint"
+  location                   = "us-central1"
+  region                     = "us-central1"
+  dedicated_endpoint_enabled = true
+  client_connection_config {
+    inference_timeout = "60s"
+  }
+  gdc_config {
+    zone = "us-central1-a"
+  }
+}

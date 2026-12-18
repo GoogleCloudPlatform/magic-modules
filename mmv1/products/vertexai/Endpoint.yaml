@@ -51,6 +51,8 @@ async:
   result:
     resource_inside_response: true
 custom_code:
+  constants: templates/terraform/constants/vertex_ai_endpoint.go.tmpl
+  update_encoder: templates/terraform/update_encoder/vertex_ai_endpoint.go.tmpl
 samples:
   - name: vertex_ai_endpoint_network
     primary_resource_id: endpoint
@@ -80,22 +82,19 @@ samples:
   - name: vertex_ai_endpoint_dedicated_endpoint_extended
     primary_resource_id: endpoint
     exclude_basic_doc: true
+    resource_id_vars:
+      endpoint_name: endpoint-name
     steps:
       - name: vertex_ai_endpoint_dedicated_endpoint_extended
-        resource_id_vars:
-          endpoint_name: endpoint-name
         vars:
           enable_rag: true
       - name: vertex_ai_endpoint_dedicated_endpoint_extended
-        resource_id_vars:
-          endpoint_name: endpoint-name
         vars:
           enable_rag: false
       - name: vertex_ai_endpoint_dedicated_endpoint_extended
-        resource_id_vars:
-          endpoint_name: endpoint-name
         vars:
           enable_rag: true
+      - name: vertex_ai_endpoint_dedicated_endpoint_extended_unset
 parameters:
   - name: location
     type: String
@@ -394,11 +393,12 @@ properties:
   - name: genAiAdvancedFeaturesConfig
     type: NestedObject
     description: Configuration for GenAiAdvancedFeatures. If the endpoint is serving GenAI models, advanced features like native RAG integration can be configured. Currently, only Model Garden models are supported.
+    diff_suppress_func: vertexAIEndpointGenAiAdvancedFeaturesConfigDiffSuppress
+    custom_flatten: templates/terraform/custom_flatten/vertex_ai_endpoint_gen_ai_advanced_features_config.go.tmpl
     properties:
       - name: ragConfig
         type: NestedObject
         description: Configuration for Retrieval Augmented Generation feature.
-        allow_empty_object: true
         send_empty_value: true
         properties:
           - name: enableRag
