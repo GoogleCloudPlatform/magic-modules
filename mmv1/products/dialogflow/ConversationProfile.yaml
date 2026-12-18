@@ -43,6 +43,7 @@ exclude_sweeper: true
 samples:
   - name: 'dialogflow_conversation_profile_basic'
     primary_resource_id: 'basic_profile'
+    sequential_test_group: SharedAgent
     steps:
       - name: 'dialogflow_conversation_profile_basic'
         resource_id_vars:
