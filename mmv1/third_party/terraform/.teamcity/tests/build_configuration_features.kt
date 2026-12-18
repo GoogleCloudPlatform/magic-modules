@@ -7,10 +7,9 @@
 
 package tests
 
-import AllNightlyTestsName
-import ServiceSweeperName
 import builds.UseTeamCityGoTest
 import jetbrains.buildServer.configs.kotlin.BuildTypeSettings
+import jetbrains.buildServer.configs.kotlin.BuildStep
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -57,33 +56,20 @@ class BuildConfigurationFeatureTests {
     }
 
     @Test
-    fun nonVCRBuildShouldHaveSaveArtifactsToGCS() {
-        val root = googleCloudRootProject(testContextParameters())
-
-        // Find GA nightly test project
-        var gaNightlyTestProject = getNestedProjectFromRoot(root, gaProjectName, nightlyTestsProjectName)
-
-        // Find GA MM Upstream project
-        var gaMMUpstreamProject = getNestedProjectFromRoot(root, gaProjectName, mmUpstreamProjectName)
-
-        // Find Beta nightly test project
-        var betaNightlyTestProject = getNestedProjectFromRoot(root, betaProjectName, nightlyTestsProjectName)
-
-        // Find Beta MM Upstream project
-        var betaMMUpstreamProject = getNestedProjectFromRoot(root, betaProjectName, mmUpstreamProjectName)
-
-        (gaNightlyTestProject.buildTypes + gaMMUpstreamProject.buildTypes + betaNightlyTestProject.buildTypes + betaMMUpstreamProject.buildTypes).forEach{bt ->
-            var found: Boolean = false
-            for (item in bt.steps.items) {
-                if (item.name == "Tasks after running nightly tests: push artifacts(debug logs) to GCS") {
-                    found = true
-                    break
+    fun onlyPackageBuildsUseGcsForDebugLogs() {
+        fun checkProject(project: jetbrains.buildServer.configs.kotlin.Project) {
+            for (build in project.buildTypes) {
+                if (build.type == BuildTypeSettings.Type.COMPOSITE) continue
+                val uploads = build.steps.items.filter { it.name == "Tasks after running nightly tests: push artifacts(debug logs) to GCS" }
+                val artifacts = build.artifactRules.orEmpty().contains("debug*")
+                if (build.params.findRawParam("env.VCR_MODE") != null || build.params.findRawParam("SWEEPER_REGIONS") != null) {
+                    assertTrue(build.name, artifacts && uploads.isEmpty())
+                } else {
+                    assertTrue(build.name, !artifacts && uploads.single().executionMode == BuildStep.ExecutionMode.RUN_ON_FAILURE)
                 }
             }
-            // service sweeper and composite builds do not contain push artifacts to GCS step
-            if (!bt.name.startsWith(ServiceSweeperName) && bt.name != AllNightlyTestsName) {
-                assertTrue("Build configuration `${bt.name}` contains a build step that pushes artifacts to GCS", found)
-            }
+            project.subProjects.forEach { checkProject(it) }
         }
+        checkProject(googleCloudRootProject(testContextParameters()))
     }
 }
