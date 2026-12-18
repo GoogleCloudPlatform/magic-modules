@@ -1,0 +1,41 @@
+resource "google_secret_manager_secret" "secret" {
+  secret_id = "{{index $.ResourceIdVars "secret_id"}}"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "secret_v1" {
+  secret      = google_secret_manager_secret.secret.id
+  secret_data = "my-secret-value-1"
+}
+
+resource "google_secret_manager_secret_version" "secret_v2" {
+  secret      = google_secret_manager_secret.secret.id
+  secret_data = "my-secret-value-2"
+}
+
+resource "google_datastream_connection_profile" "{{$.PrimaryResourceId}}" {
+  display_name              = "Workday connection profile"
+  location                  = "us-central1"
+  connection_profile_id     = "{{index $.ResourceIdVars "connection_profile_id"}}"
+  create_without_validation = true
+
+  workday_profile {
+    host   = "{{index $.Vars "host"}}"
+    tenant = "{{index $.Vars "tenant"}}"
+    oauth_refresh_token_credentials {
+      oauth_client_credentials {
+        client_id = "{{index $.Vars "client_id"}}"
+        client_secret {
+          raw_value      = "{{index $.Vars "client_secret_raw"}}"
+          secret_version = {{index $.Vars "client_secret_version"}}
+        }
+      }
+      refresh_token {
+        raw_value      = "{{index $.Vars "refresh_token_raw"}}"
+        secret_version = {{index $.Vars "refresh_token_version"}}
+      }
+    }
+  }
+}

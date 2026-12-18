@@ -198,6 +198,57 @@ samples:
       - name: datastream_connection_profile_postgresql_ssl_server_and_client_verification
         vars:
           server_certificate_hostname: null
+  - name: datastream_connection_profile_workday
+    primary_resource_id: default
+    resource_id_vars:
+      connection_profile_id: wd-profile
+      secret_id: wd-secret
+    steps:
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd3-impl-services1.workday.com
+          tenant: my_tenant_1
+          client_id: my-client-id-1
+          client_secret_version: google_secret_manager_secret_version.secret_v1.name
+          client_secret_raw: null
+          refresh_token_version: google_secret_manager_secret_version.secret_v1.name
+          refresh_token_raw: null
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd5-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: google_secret_manager_secret_version.secret_v2.name
+          client_secret_raw: null
+          refresh_token_version: google_secret_manager_secret_version.secret_v2.name
+          refresh_token_raw: null
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd5-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: null
+          client_secret_raw: my-client-secret-1
+          refresh_token_version: null
+          refresh_token_raw: my-refresh-token-1
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd5-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: null
+          client_secret_raw: my-client-secret-2
+          refresh_token_version: null
+          refresh_token_raw: my-refresh-token-2
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd5-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: google_secret_manager_secret_version.secret_v2.name
+          client_secret_raw: null
+          refresh_token_version: google_secret_manager_secret_version.secret_v2.name
+          refresh_token_raw: null
 parameters:
   - name: connectionProfileId
     type: String
