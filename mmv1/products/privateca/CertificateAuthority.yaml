@@ -166,6 +166,37 @@ samples:
           deletion_protection: "false"
         ignore_read_extra:
           - deletion_protection
+  - name: privateca_certificate_authority_rdn_sequence
+    primary_resource_id: default
+    steps:
+      - name: privateca_certificate_authority_rdn_sequence
+        resource_id_vars:
+          certificate_authority_id: my-certificate-authority
+          pool_name: ca-pool
+          pool_location: us-central1
+          deletion_protection: "true"
+        test_vars_overrides:
+          pool_name: BootstrapSharedCaPoolInLocation(t, "us-central1")
+          pool_location: '"us-central1"'
+          deletion_protection: "false"
+        ignore_read_extra:
+          - deletion_protection
+  - name: privateca_certificate_authority_rdn_sequence_custom_oid
+    primary_resource_id: default
+    exclude_basic_doc: true
+    steps:
+      - name: privateca_certificate_authority_rdn_sequence_custom_oid
+        resource_id_vars:
+          certificate_authority_id: my-certificate-authority
+          pool_name: ca-pool
+          pool_location: us-central1
+          deletion_protection: "true"
+        test_vars_overrides:
+          pool_name: BootstrapSharedCaPoolInLocation(t, "us-central1")
+          pool_location: '"us-central1"'
+          deletion_protection: "false"
+        ignore_read_extra:
+          - deletion_protection
 virtual_fields:
   - name: deletion_protection
     description: |
@@ -607,8 +638,70 @@ properties:
               - name: commonName
                 type: String
                 description: The common name of the distinguished name.
-                required: true
                 immutable: true
+              - name: rdnSequence
+                type: Array
+                description: |
+                  This field can be used in place of the named subject fields.
+                  Note: `rdn_sequence` is not supported with CEL expressions in
+                  `CertificateIdentityConstraints` or conditional IAM policies that
+                  inspect the certificate subject; requests that combine them will be
+                  rejected.
+                immutable: true
+                conflicts:
+                  - config.0.subject_config.0.subject.0.common_name
+                  - config.0.subject_config.0.subject.0.country_code
+                  - config.0.subject_config.0.subject.0.organization
+                  - config.0.subject_config.0.subject.0.organizational_unit
+                  - config.0.subject_config.0.subject.0.locality
+                  - config.0.subject_config.0.subject.0.province
+                  - config.0.subject_config.0.subject.0.street_address
+                  - config.0.subject_config.0.subject.0.postal_code
+                item_type:
+                  type: NestedObject
+                  properties:
+                    - name: attributes
+                      type: Array
+                      description: |
+                        Attributes describes the attribute value assertions in the RDN.
+                      immutable: true
+                      item_type:
+                        type: NestedObject
+                        properties:
+                          - name: type
+                            type: Enum
+                            description: |
+                              The attribute type of the attribute and value pair.
+                            immutable: true
+                            enum_values:
+                              - COMMON_NAME
+                              - COUNTRY_CODE
+                              - ORGANIZATION
+                              - ORGANIZATIONAL_UNIT
+                              - LOCALITY
+                              - PROVINCE
+                              - STREET_ADDRESS
+                              - POSTAL_CODE
+                          - name: objectId
+                            type: NestedObject
+                            description: |
+                              Object ID for an attribute type of an attribute and value pair.
+                            immutable: true
+                            properties:
+                              - name: objectIdPath
+                                type: Array
+                                description: |
+                                  An ObjectId specifies an object identifier (OID). These provide context and describe types in ASN.1 messages.
+                                required: true
+                                immutable: true
+                                item_type:
+                                  type: Integer
+                          - name: value
+                            type: String
+                            description: |
+                              The value for the attribute type.
+                            required: true
+                            immutable: true
           - name: subjectAltName
             type: NestedObject
             description: The subject alternative name fields.
@@ -623,6 +716,7 @@ properties:
                   - config.0.subject_config.0.subject_alt_name.0.uris
                   - config.0.subject_config.0.subject_alt_name.0.email_addresses
                   - config.0.subject_config.0.subject_alt_name.0.ip_addresses
+                  - config.0.subject_config.0.subject_alt_name.0.custom_sans
                 item_type:
                   type: String
               - name: uris
@@ -634,6 +728,7 @@ properties:
                   - config.0.subject_config.0.subject_alt_name.0.uris
                   - config.0.subject_config.0.subject_alt_name.0.email_addresses
                   - config.0.subject_config.0.subject_alt_name.0.ip_addresses
+                  - config.0.subject_config.0.subject_alt_name.0.custom_sans
                 item_type:
                   type: String
               - name: emailAddresses
@@ -645,6 +740,7 @@ properties:
                   - config.0.subject_config.0.subject_alt_name.0.uris
                   - config.0.subject_config.0.subject_alt_name.0.email_addresses
                   - config.0.subject_config.0.subject_alt_name.0.ip_addresses
+                  - config.0.subject_config.0.subject_alt_name.0.custom_sans
                 item_type:
                   type: String
               - name: ipAddresses
@@ -656,8 +752,51 @@ properties:
                   - config.0.subject_config.0.subject_alt_name.0.uris
                   - config.0.subject_config.0.subject_alt_name.0.email_addresses
                   - config.0.subject_config.0.subject_alt_name.0.ip_addresses
+                  - config.0.subject_config.0.subject_alt_name.0.custom_sans
                 item_type:
                   type: String
+              - name: customSans
+                type: Array
+                description: |
+                  Contains additional subject alternative name values.
+                  For each custom_san, the `value` field must contain an ASN.1 encoded UTF8String.
+                immutable: true
+                at_least_one_of:
+                  - config.0.subject_config.0.subject_alt_name.0.dns_names
+                  - config.0.subject_config.0.subject_alt_name.0.uris
+                  - config.0.subject_config.0.subject_alt_name.0.email_addresses
+                  - config.0.subject_config.0.subject_alt_name.0.ip_addresses
+                  - config.0.subject_config.0.subject_alt_name.0.custom_sans
+                item_type:
+                  type: NestedObject
+                  properties:
+                    - name: critical
+                      type: Boolean
+                      description: |
+                        Indicates whether or not this extension is critical (i.e., if the client does not know how to
+                        handle this extension, the client should consider this to be an error).
+                      immutable: true
+                    - name: value
+                      type: String
+                      description: |
+                        The value of this X.509 extension. A base64-encoded string.
+                      required: true
+                      immutable: true
+                    - name: objectId
+                      type: NestedObject
+                      description: |
+                        The OID for this X.509 extension.
+                      required: true
+                      immutable: true
+                      properties:
+                        - name: objectIdPath
+                          type: Array
+                          description: |
+                            An ObjectId specifies an object identifier (OID). These provide context and describe types in ASN.1 messages.
+                          required: true
+                          immutable: true
+                          item_type:
+                            type: Integer
   - name: lifetime
     type: String
     description: |
