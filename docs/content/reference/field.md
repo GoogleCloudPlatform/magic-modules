@@ -27,10 +27,11 @@ generated Registry documentation.
 
 Omit leading field-behavior tags (`Optional.`, `Required.`, `Output only.`,
 `Response only.`, `Input only.`, `Immutable.`, `Non-empty default.`,
-`Unordered list.`, and `Deprecated.`, plus `[...]` and `:` variants;
-`Identifier.` is allowed). MMv1 generates markers like `(Optional)`,
-`(Required)`, `(Output)`, and `(Deprecated)` from the field's schema attributes,
-so keeping them duplicates text like `(Optional) Optional. ...`.
+`Unordered list.`, `Deprecated.`, and `Possible values:` on `type: Enum`,
+plus `[...]` and `:` variants; `Identifier.` is allowed). MMv1 generates
+markers like `(Optional)`, `(Required)`, `(Output)`, `(Deprecated)`, and
+`Possible values are:` from the field's schema attributes, so keeping them
+duplicates text like `(Optional) Optional. ...`.
 
 ### `min_version: beta`
 Marks the field (and any subfields) as beta-only. Ensure a beta version block
@@ -385,7 +386,8 @@ breaking change.
 Specifies a function for hashing elements in a Set field. If unspecified,
 `schema.HashString` will be used if the elements are strings, otherwise
 `schema.HashSchema`. The hash function should be defined in
-`custom_code.constants`.
+`custom_code.constants`. For `NestedObject` elements it should hash every
+identifying and mutable subfield so in-place updates are not dropped.
 
 ```yaml
 set_hash_func: functionName
@@ -555,6 +557,17 @@ Example: Enum
 ```
 
 ## `NestedObject` properties
+
+### `allow_empty_object`
+NestedObject only. Set to `true` when an empty block (for example `block {}`, or a block
+whose optional child fields are all unset) has API meaning distinct from omitting the
+block (`null`), such as proto3 empty message fields (`{}`).
+
+When `allow_empty_object: true`, MMv1 expands an empty block (`l[0] == nil`) into an empty
+map (`map[string]interface{}{}`) instead of `nil`, and preserves empty `{}` objects in
+state during flattening instead of converting them back to `nil`. Combine with
+`send_empty_value: true` if the empty `{}` object must also be retained in outgoing
+request payloads rather than pruned during serialization.
 
 ### `properties`
 NestedObject only. Defines fields nested inside the current field.

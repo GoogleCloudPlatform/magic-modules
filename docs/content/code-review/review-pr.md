@@ -21,7 +21,8 @@ to review by repository maintainers. For community members, this is not required
    * establishes clear context itself via title or description.
 2. If the PR adds any new resource, ensure that the resource does not already exist in the [GA provider](https://github.com/hashicorp/terraform-provider-google) or [beta provider](https://github.com/hashicorp/terraform-provider-google-beta)
 1. Read through all the changes in the PR, generated code in the downstreams and the API documentation to ensure that:
-   1. the resource schema added in the PR matches the API structure.
+   1. the resource schema added in the PR matches the API structure. Verify non-obvious claims (such as `ignore_read` rationale, unsupported-field workarounds, or server defaults) directly against the API docs or Discovery spec, and make sure `ignore_read` is not masking a fixable serialization issue.
+   1. the implementation stays minimal and idiomatic: check for unnecessary custom code where MMv1 attributes suffice, redundant YAML properties that repeat MMv1 defaults (such as `update_url` matching `self_link`), and unusual design patterns (if citing an existing resource as precedent, verify it is still active on `main` rather than reverted or deprecated).
    1. the features are added in the correct version
       * features only available in beta are not included in the GA google provider.
       * features added to the GA provider are also included in the beta provider -- beta should be a strict superset of GA.
@@ -34,7 +35,7 @@ to review by repository maintainers. For community members, this is not required
       * Computed-only (`output: true`) fields generally do not need new acceptance tests; see [write tests]({{< ref "/test/test#add-an-acceptance-test" >}}) for exceptions.
    1. all mutable fields are tested in at least one update test, and handwritten update steps include `ConfigPlanChecks` verifying `plancheck.ResourceActionUpdate` (so updates are confirmed in-place rather than silently recreating or no-oping).
    1. all resources in the acceptance tests have a `tf-test` or `tf_test` prefix in their primary id field.
-   1. all handwritten test Config steps include import steps following them
+   1. all handwritten test Config steps for importable resources include import steps following them
    1. handwritten Go tests use `acctest.Sleep` (or `acctest.SleepTestCheckFunc`) rather than `time.Sleep` so sleeps remain VCR-safe.
    1. all related tests pass in GA for features promoted from beta to GA.
       > [!NOTE]
