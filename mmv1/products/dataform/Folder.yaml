@@ -27,6 +27,9 @@ id_format: projects/{{project}}/locations/{{region}}/folders/{{folder_id}}
 import_format:
   - projects/{{project}}/locations/{{region}}/folders/{{folder_id}}
   - '{{name}}'
+# Handwritten sweeper in third_party/terraform/services/dataform/resource_dataform_folder_sweeper.go
+# queries folders via :queryUserRootContents and deletes via :deleteTree because Dataform has no standard List endpoint.
+exclude_sweeper: true
 custom_code:
   post_create: templates/terraform/post_create/dataform_folder.tmpl
 samples:
