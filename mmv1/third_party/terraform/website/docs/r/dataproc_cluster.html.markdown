@@ -1230,7 +1230,7 @@ auxiliary_node_groups{
 
 * `accelerators` - (Optional) The Compute Engine accelerator (GPU) configuration for these instances. Can be specified multiple times. Structure is [documented below](#nested_auxiliary_node_groups_accelerators).
 
-* `instance_flexibility_policy` - (Optional) Instance flexibility Policy allowing a mixture of VM shapes and provisioning models. Structure is [documented below](#nested_auxiliary_node_groups_instance_flexibility_policy).
+* `instance_flexibility_policy` - (Optional) Instance flexibility policy allowing a mixture of VM shapes and provisioning models. Changing this forces a new resource to be created. Structure is [documented below](#nested_auxiliary_node_groups_instance_flexibility_policy).
 
 <a name="nested_auxiliary_node_groups_disk_config"></a>The `disk_config` block supports:
 
@@ -1276,7 +1276,7 @@ auxiliary_node_groups{
 
 * `instance_selection_list` - (Optional) List of instance selection options that the group will use when creating new VMs. Structure is [documented below](#nested_auxiliary_node_groups_instance_selection_list).
 
-* `provisioning_model_mix` - (Optional) Defines how the Group selects the provisioning model to ensure required reliability. Structure is [documented below](#nested_auxiliary_node_groups_provisioning_model_mix).
+* `provisioning_model_mix` - (Optional) Defines how Dataproc should create VMs with a mixture of provisioning models. Structure is [documented below](#nested_auxiliary_node_groups_provisioning_model_mix).
 
 * `instance_selection_results` - (Computed) A list of instance selection results in the group. Structure is [documented below](#nested_auxiliary_node_groups_instance_selection_results).
 
@@ -1316,7 +1316,7 @@ auxiliary_node_groups{
 
 * `disk_size_gb` - (Required) Size of the attached disk, specified in GB.
 
-* `type` - (Required) The disk type of the attached disk. Currently only supports Hyperdisks: `"hyperdisk-balanced"`, `"hyperdisk-extreme"`, `"hyperdisk-ml"`, `"hyperdisk-throughput"`.
+* `type` - (Required) The disk type of the attached disk. Only supports Hyperdisks: `"hyperdisk-balanced"`, `"hyperdisk-extreme"`, `"hyperdisk-ml"`, `"hyperdisk-throughput"`.
 
 * `provisioned_iops` - (Optional) Indicates how many IOPS to provision for the disk.
 
@@ -1332,7 +1332,7 @@ auxiliary_node_groups{
 
 - - -
 
-<a name="nested_auxiliary_node_groups_instance_selection_results"></a>The `instance_selection_results` block supports:
+<a name="nested_auxiliary_node_groups_instance_selection_results"></a>The `instance_selection_results` block contains:
 
 * `machine_type` - (Computed) Full machine-type names, e.g. `"n1-standard-16"`.
 

@@ -2531,7 +2531,7 @@ by Dataproc`,
 																Optional:    true,
 																ForceNew:    true,
 																MaxItems:    1,
-																Description: `Instance flexibility Policy allowing a mixture of VM shapes and provisioning models.`,
+																Description: `Instance flexibility policy allowing a mixture of VM shapes and provisioning models.`,
 																Elem: &schema.Resource{
 																	Schema: map[string]*schema.Schema{
 																		"instance_selection_list": {
@@ -2617,7 +2617,7 @@ by Dataproc`,
 																												Type:        schema.TypeString,
 																												Required:    true,
 																												ForceNew:    true,
-																												Description: `The disk type of the attached disk. Currently only supports Hyperdisks: "hyperdisk-balanced", "hyperdisk-extreme", "hyperdisk-ml", "hyperdisk-throughput".`,
+																												Description: `The disk type of the attached disk. Only supports Hyperdisks: "hyperdisk-balanced", "hyperdisk-extreme", "hyperdisk-ml", "hyperdisk-throughput".`,
 																											},
 																											"provisioned_iops": {
 																												Type:        schema.TypeInt,
@@ -3467,12 +3467,15 @@ func expandNodeGroupConfig(cfg map[string]interface{}) *dataproc.InstanceGroupCo
 		ifps := ifpc.([]interface{})
 		if len(ifps) > 0 && ifps[0] != nil {
 			flexibilityPolicy := ifps[0].(map[string]interface{})
-			icg.InstanceFlexibilityPolicy = &dataproc.InstanceFlexibilityPolicy{}
+			policy := &dataproc.InstanceFlexibilityPolicy{}
 			if v, ok := flexibilityPolicy["instance_selection_list"]; ok {
-				icg.InstanceFlexibilityPolicy.InstanceSelectionList = expandInstanceSelectionList(v)
+				policy.InstanceSelectionList = expandInstanceSelectionList(v)
 			}
 			if v, ok := flexibilityPolicy["provisioning_model_mix"]; ok {
-				icg.InstanceFlexibilityPolicy.ProvisioningModelMix = expandProvisioningModelMix(v)
+				policy.ProvisioningModelMix = expandProvisioningModelMix(v)
+			}
+			if len(policy.InstanceSelectionList) > 0 || policy.ProvisioningModelMix != nil {
+				icg.InstanceFlexibilityPolicy = policy
 			}
 		}
 	}
@@ -4666,23 +4669,32 @@ func flattenNodeGroupConfig(icg *dataproc.InstanceGroupConfig) []map[string]inte
 		if icg.DiskConfig != nil {
 			data["disk_config"] = flattenDiskConfig(icg.DiskConfig)
 		}
-		if icg.InstanceFlexibilityPolicy != nil {
+		if ifp := icg.InstanceFlexibilityPolicy; ifp != nil && (len(ifp.InstanceSelectionList) > 0 || ifp.ProvisioningModelMix != nil) {
 			instanceFlexibilityPolicy := map[string]interface{}{}
-			if len(icg.InstanceFlexibilityPolicy.InstanceSelectionList) > 0 {
-				instanceFlexibilityPolicy["instance_selection_list"] = flattenInstanceSelectionList(icg.InstanceFlexibilityPolicy.InstanceSelectionList)
+			if len(ifp.InstanceSelectionList) > 0 {
+				selections := flattenInstanceSelectionList(ifp.InstanceSelectionList)
+				// Auxiliary node group attached_disk_config omits deprecated disk_type.
+				for _, sel := range selections {
+					dcs, _ := sel["disk_config"].([]map[string]interface{})
+					for _, dc := range dcs {
+						adcs, _ := dc["attached_disk_config"].([]map[string]interface{})
+						for _, adc := range adcs {
+							delete(adc, "disk_type")
+						}
+					}
+				}
+				instanceFlexibilityPolicy["instance_selection_list"] = selections
 			}
-			if len(icg.InstanceFlexibilityPolicy.InstanceSelectionResults) > 0 {
-				instanceFlexibilityPolicy["instance_selection_results"] = flattenInstanceSelectionResults(icg.InstanceFlexibilityPolicy.InstanceSelectionResults)
+			if len(ifp.InstanceSelectionResults) > 0 {
+				instanceFlexibilityPolicy["instance_selection_results"] = flattenInstanceSelectionResults(ifp.InstanceSelectionResults)
 			}
-			if len(icg.InstanceFlexibilityPolicy.InstanceMachineTypes) > 0 {
-				instanceFlexibilityPolicy["instance_machine_types"] = icg.InstanceFlexibilityPolicy.InstanceMachineTypes
+			if len(ifp.InstanceMachineTypes) > 0 {
+				instanceFlexibilityPolicy["instance_machine_types"] = ifp.InstanceMachineTypes
 			}
-			if icg.InstanceFlexibilityPolicy.ProvisioningModelMix != nil {
-				instanceFlexibilityPolicy["provisioning_model_mix"] = flattenProvisioningModelMix(icg.InstanceFlexibilityPolicy.ProvisioningModelMix)
+			if ifp.ProvisioningModelMix != nil {
+				instanceFlexibilityPolicy["provisioning_model_mix"] = flattenProvisioningModelMix(ifp.ProvisioningModelMix)
 			}
-			if len(instanceFlexibilityPolicy) > 0 {
-				data["instance_flexibility_policy"] = []map[string]interface{}{instanceFlexibilityPolicy}
-			}
+			data["instance_flexibility_policy"] = []map[string]interface{}{instanceFlexibilityPolicy}
 		}
 		data["accelerators"] = flattenAccelerators(icg.Accelerators)
 	}

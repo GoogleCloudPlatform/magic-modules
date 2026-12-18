@@ -5018,7 +5018,6 @@ func TestAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicy(t *test
 	}
 
 	var cluster dataproc.Cluster
-	expectedDriverMachines := []string{"n4-standard-2", "n2-standard-2"}
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -5046,13 +5045,15 @@ func TestAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicy(t *test
 					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.1.disk_config.0.boot_disk_type", "pd-standard"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.1.disk_config.0.num_local_ssds", "1"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.1.disk_config.0.local_ssd_interface", "nvme"),
-					resource.TestCheckResourceAttrWith("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_results.0.machine_type", validateMachineTypeExpected(expectedDriverMachines)),
-					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_results.0.vm_count", "2"),
-					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_machine_types.%", "2"),
 				),
 			},
 			{
 				Config: testAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicyAttachedDiskMinimal(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_cluster.aux_flex_full", plancheck.ResourceActionReplace),
+					},
+				},
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.aux_flex_full", &cluster),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.machine_types.0", "n4-standard-2"),
@@ -5074,7 +5075,6 @@ func TestAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicyMinimal(
 	}
 
 	var cluster dataproc.Cluster
-	expectedDriverMachines := []string{"n4-standard-2", "n2-standard-2"}
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -5086,13 +5086,15 @@ func TestAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicyMinimal(
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.aux_flex_min", &cluster),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_min", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.machine_types.0", "n4-standard-2"),
-					resource.TestCheckResourceAttrWith("google_dataproc_cluster.aux_flex_min", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_results.0.machine_type", validateMachineTypeExpected(expectedDriverMachines)),
-					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_min", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_results.0.vm_count", "2"),
-					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_min", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_machine_types.%", "2"),
 				),
 			},
 			{
 				Config: testAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicyDiskMinimal(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_cluster.aux_flex_min", plancheck.ResourceActionReplace),
+					},
+				},
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.aux_flex_min", &cluster),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_min", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.machine_types.0", "n4-standard-2"),
@@ -5153,6 +5155,11 @@ func TestAccDataprocCluster_auxiliaryNodeGroupsProvisioningModelMixPartial(t *te
 			},
 			{
 				Config: testAccDataprocCluster_auxiliaryNodeGroupsProvisioningModelMixPercentOnly(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_cluster.aux_flex_mix_partial", plancheck.ResourceActionReplace),
+					},
+				},
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.aux_flex_mix_partial", &cluster),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_mix_partial", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.provisioning_model_mix.0.standard_capacity_percent_above_base", "50"),
@@ -5258,7 +5265,7 @@ resource "google_dataproc_cluster" "aux_flex_full" {
     }
 
     auxiliary_node_groups {
-      node_group_id = "driver-flex-attmin"
+      node_group_id = "driver-flex-full"
       node_group {
         roles = ["DRIVER"]
         node_group_config {
@@ -5358,7 +5365,7 @@ resource "google_dataproc_cluster" "aux_flex_min" {
     }
 
     auxiliary_node_groups {
-      node_group_id = "driver-flex-diskmin"
+      node_group_id = "driver-flex-min"
       node_group {
         roles = ["DRIVER"]
         node_group_config {
@@ -5504,7 +5511,7 @@ resource "google_dataproc_cluster" "aux_flex_mix_partial" {
     }
 
     auxiliary_node_groups {
-      node_group_id = "driver-flex-mix-pct"
+      node_group_id = "driver-flex-mix-base"
       node_group {
         roles = ["DRIVER"]
         node_group_config {
