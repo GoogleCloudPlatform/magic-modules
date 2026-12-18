@@ -1436,6 +1436,46 @@ properties:
             send_empty_value: true
             description: |
               Append ACL to the event.
+      - name: proxyDestinationConfig
+        type: NestedObject
+        description: |
+          Proxy for Eventing auto-registration.
+        properties:
+          - name: key
+            type: String
+            description: |
+              The key is the destination identifier that is supported by the Connector.
+          - name: destinations
+            type: Array
+            description: |
+              The destinations for the key.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: host
+                  type: String
+                  description: |
+                    For publicly routable host.
+                - name: port
+                  type: Integer
+                  description: |
+                    The port is the target port number that is accepted by the destination.
+      - name: privateConnectivityEnabled
+        type: Boolean
+        description: |
+          Private Connectivity Enabled.
+      # The upstream proto annotates this field OUTPUT_ONLY, but the backend preserves
+      # and requires the user-supplied value when eventing private connectivity is enabled.
+      - name: eventsListenerIngressEndpoint
+        type: String
+        description: |
+          Ingress endpoint of the event listener. This is used only when private connectivity is enabled.
+      - name: privateConnectivityAllowlistedProjects
+        type: Array
+        description: |
+          List of projects to be allowlisted for the service attachment created in the tenant project for eventing ingress supported only for connectors with private connectivity enabled.
+        item_type:
+          type: String
   - name: connectorVersionLaunchStage
     type: String
     description: |
