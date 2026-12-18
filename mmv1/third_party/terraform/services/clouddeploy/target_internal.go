@@ -2108,7 +2108,7 @@ func diffTarget(c *Client, desired, actual *Target, opts ...dcl.ApplyOption) ([]
 		newDiffs = append(newDiffs, ds...)
 	}
 
-	if ds, err := dcl.Diff(desired.AssociatedEntities, actual.AssociatedEntities, dcl.DiffInfo{ObjectFunction: compareTargetAssociatedEntitiesNewStyle, EmptyObject: EmptyTargetAssociatedEntities, OperationSelector: dcl.TriggersOperation("updateTargetUpdateTargetOperation")}, fn.AddNest("AssociatedEntities")); len(ds) != 0 || err != nil {
+	if ds, err := dcl.Diff(desired.AssociatedEntities, actual.AssociatedEntities, dcl.DiffInfo{ObjectFunction: compareTargetAssociatedEntitiesNewStyle, EmptyObject: EmptyTargetAssociatedEntities, CustomDiff: compareTargetAssociatedEntitiesMap, OperationSelector: dcl.TriggersOperation("updateTargetUpdateTargetOperation")}, fn.AddNest("AssociatedEntities")); len(ds) != 0 || err != nil {
 		if err != nil {
 			return nil, err
 		}
@@ -2348,6 +2348,54 @@ func compareTargetCustomTargetNewStyle(d, a interface{}, fn dcl.FieldName) ([]*d
 		diffs = append(diffs, ds...)
 	}
 	return diffs, nil
+}
+
+// compareTargetAssociatedEntitiesMap compares AssociatedEntities maps by keys and
+// delegates per-entry comparison to compareTargetAssociatedEntitiesNewStyle so
+// nested fields (such as DnsEndpoint, InternalIP, and ReferenceType fields) preserve
+// pointer/bool/reference comparison semantics.
+func compareTargetAssociatedEntitiesMap(d, a any) bool {
+	var desired map[string]TargetAssociatedEntities
+	if d != nil {
+		var ok bool
+		desired, ok = d.(map[string]TargetAssociatedEntities)
+		if !ok {
+			return false
+		}
+	}
+	var actual map[string]TargetAssociatedEntities
+	if a != nil {
+		var ok bool
+		actual, ok = a.(map[string]TargetAssociatedEntities)
+		if !ok {
+			return false
+		}
+	}
+	if len(desired) != len(actual) {
+		return false
+	}
+	for k, dVal := range desired {
+		aVal, ok := actual[k]
+		if !ok {
+			return false
+		}
+		if dVal.GkeClusters == nil {
+			dVal.GkeClusters = []TargetAssociatedEntitiesGkeClusters{}
+		}
+		if aVal.GkeClusters == nil {
+			aVal.GkeClusters = []TargetAssociatedEntitiesGkeClusters{}
+		}
+		if dVal.AnthosClusters == nil {
+			dVal.AnthosClusters = []TargetAssociatedEntitiesAnthosClusters{}
+		}
+		if aVal.AnthosClusters == nil {
+			aVal.AnthosClusters = []TargetAssociatedEntitiesAnthosClusters{}
+		}
+		if ds, err := compareTargetAssociatedEntitiesNewStyle(&dVal, &aVal, dcl.FieldName{FieldName: fmt.Sprintf("AssociatedEntities[%s]", k)}); err != nil || len(ds) != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func compareTargetAssociatedEntitiesNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
