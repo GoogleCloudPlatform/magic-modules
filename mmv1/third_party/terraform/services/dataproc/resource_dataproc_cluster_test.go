@@ -3949,6 +3949,139 @@ resource "google_dataproc_cluster" "tf_test_cluster" {
 `, context)
 }
 
+func TestAccDataprocCluster_auxiliaryNodeGroupConfig(t *testing.T) {
+	t.Parallel()
+
+	imageUri := "https://www.googleapis.com/compute/v1/projects/cloud-dataproc/global/images/dataproc-2-2-deb12-20260222-035100-rc01"
+	context := map[string]interface{}{
+		"cluster_name": fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10)),
+		"image_uri":    imageUri,
+	}
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocCluster_auxiliaryNodeGroupConfig(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.image_uri", imageUri),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.preemptibility", "NON_PREEMPTIBLE"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.startup_config.0.required_registration_fraction", "0.5"),
+				),
+			},
+			{
+				Config: testAccDataprocCluster_auxiliaryNodeGroupConfigUnset(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.startup_config.#", "0"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.preemptibility", "NON_PREEMPTIBLE"),
+				),
+			},
+		},
+	})
+}
+
+func testAccDataprocCluster_auxiliaryNodeGroupConfig(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "tf_test_cluster" {
+  name   = "%{cluster_name}"
+  region = "us-east1"
+
+  cluster_config {
+    software_config {
+      override_properties = {
+        "dataproc:dataproc.control.agent.include-identity" = "true"
+      }
+    }
+
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      image_uri     = "%{image_uri}"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 500
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      image_uri     = "%{image_uri}"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 500
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "node-group-id"
+      node_group {
+        roles = ["DRIVER"]
+        node_group_config {
+          num_instances  = 2
+          machine_type   = "n4-standard-2"
+          image_uri      = "%{image_uri}"
+          preemptibility = "NON_PREEMPTIBLE"
+          startup_config {
+            required_registration_fraction = 0.5
+          }
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 500
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocCluster_auxiliaryNodeGroupConfigUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "tf_test_cluster" {
+  name   = "%{cluster_name}"
+  region = "us-east1"
+
+  cluster_config {
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 500
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 500
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "node-group-id"
+      node_group {
+        roles = ["DRIVER"]
+        node_group_config {
+          num_instances = 2
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 500
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
 func TestAccDataprocCluster_instanceFlexibilityDiskConfig(t *testing.T) {
 	t.Parallel()
 
