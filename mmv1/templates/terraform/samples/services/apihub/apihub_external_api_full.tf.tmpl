@@ -82,7 +82,7 @@ resource "google_apihub_external_api" "{{$.PrimaryResourceId}}" {
   attributes {
     attribute = google_apihub_attribute.json_attr.name
     json_values {
-      values = ["{\"env\":\"prod\"}"]
+      values = [jsonencode({ env = "prod" })]
     }
   }
 
