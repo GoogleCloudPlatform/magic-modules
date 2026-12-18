@@ -12,62 +12,47 @@ import ProviderNameBeta
 import ProviderNameGa
 import jetbrains.buildServer.configs.kotlin.vcs.GitVcsRoot
 
+// Keep the full logical branch names used by schedules, finish triggers and reporting.
+private const val providerBranches = "+:(refs/heads/*)"
+
 object HashiCorpVCSRootGa: GitVcsRoot({
     name = "https://github.com/hashicorp/terraform-provider-${ProviderNameGa}#refs/heads/main"
     url = "https://github.com/hashicorp/terraform-provider-${ProviderNameGa}"
     branch = "refs/heads/main"
-    branchSpec = """
-        +:*
-        -:refs/pull/*/head
-    """.trimIndent()
+    branchSpec = providerBranches
 })
 
 object HashiCorpVCSRootGaNightly: GitVcsRoot({
     name = "https://github.com/hashicorp/terraform-provider-${ProviderNameGa}#${DefaultBranchName}"
     url = "https://github.com/hashicorp/terraform-provider-${ProviderNameGa}"
     branch = DefaultBranchName
-    branchSpec = """
-        +:*
-        -:refs/pull/*/head
-    """.trimIndent()
+    branchSpec = providerBranches
 })
 
 object HashiCorpVCSRootBeta: GitVcsRoot({
     name = "https://github.com/hashicorp/terraform-provider-${ProviderNameBeta}#refs/heads/main"
     url = "https://github.com/hashicorp/terraform-provider-${ProviderNameBeta}"
     branch = "refs/heads/main"
-    branchSpec = """
-        +:*
-        -:refs/pull/*/head
-    """.trimIndent()
+    branchSpec = providerBranches
 })
 
 object HashiCorpVCSRootBetaNightly: GitVcsRoot({
     name = "https://github.com/hashicorp/terraform-provider-${ProviderNameBeta}#${DefaultBranchName}"
     url = "https://github.com/hashicorp/terraform-provider-${ProviderNameBeta}"
     branch = DefaultBranchName
-    branchSpec = """
-        +:*
-        -:refs/pull/*/head
-    """.trimIndent()
+    branchSpec = providerBranches
 })
 
 object ModularMagicianVCSRootGa: GitVcsRoot({
     name = "https://github.com/modular-magician/terraform-provider-${ProviderNameGa}#refs/heads/main"
     url = "https://github.com/modular-magician/terraform-provider-${ProviderNameGa}"
     branch = "refs/heads/main"
-    branchSpec = """
-        +:*
-        -:refs/pull/*/head
-    """.trimIndent()
+    branchSpec = providerBranches
 })
 
 object ModularMagicianVCSRootBeta: GitVcsRoot({
     name = "https://github.com/modular-magician/terraform-provider-${ProviderNameBeta}#refs/heads/main"
     url = "https://github.com/modular-magician/terraform-provider-${ProviderNameBeta}"
     branch = "refs/heads/main"
-    branchSpec = """
-        +:*
-        -:refs/pull/*/head
-    """.trimIndent()
+    branchSpec = providerBranches
 })
