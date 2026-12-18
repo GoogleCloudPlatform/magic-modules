@@ -18,11 +18,12 @@ import (
 )
 
 const (
-	// Dedicated project prefix and fixed instance ID isolate ApiHubInstance
-	// update tests (which put the instance into UPDATING state) from other apihub
-	// tests and keep the recorded instance ID deterministic for VCR replay.
+	// Dedicated project prefix isolates ApiHubInstance update tests (which put
+	// the instance into UPDATING state) from other apihub tests. The derived
+	// project ID is reused as api_hub_instance_id (4-40 chars) because API Hub
+	// enforces global uniqueness across projects while keeping the ID
+	// deterministic for VCR replay.
 	bootstrapApihubInstanceProjectPrefix = "tf-boot-ah-inst-"
-	bootstrapApihubInstanceID            = "default-apihub-instance"
 )
 
 var (
@@ -43,7 +44,8 @@ func BootstrapApihubInstance(t *testing.T) (string, string) {
 	t.Helper()
 
 	if os.Getenv("VCR_MODE") == "REPLAYING" {
-		return bootstrapApihubInstanceProjectID(), bootstrapApihubInstanceID
+		project := bootstrapApihubInstanceProjectID()
+		return project, project
 	}
 
 	config := transport_tpg.BootstrapConfig(t)
@@ -63,7 +65,7 @@ func BootstrapApihubInstance(t *testing.T) (string, string) {
 		t.Fatal("Bootstrapping failed. Could not bootstrap the isolated API Hub instance update test project.")
 	}
 
-	instanceID := ensureApihubInstanceWithID(t, config, p.ProjectId, bootstrapApihubInstanceID)
+	instanceID := ensureApihubInstanceWithID(t, config, p.ProjectId, p.ProjectId)
 	bootstrapApihubInstanceCache[bootstrapApihubInstanceProjectPrefix] = p.ProjectId
 	bootstrapApihubInstanceIDCache[bootstrapApihubInstanceProjectPrefix] = instanceID
 	return p.ProjectId, instanceID
