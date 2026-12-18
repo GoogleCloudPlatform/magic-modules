@@ -15,13 +15,18 @@ resource "google_kms_crypto_key_iam_member" "privateca_sa_keyuser_viewer" {
   member = google_project_service_identity.privateca_sa.member
 }
 
+resource "google_privateca_ca_pool" "default" {
+  name = "{{index $.ResourceIdVars "pool_name"}}"
+  location = "{{index $.ResourceIdVars "pool_location"}}"
+  tier = "ENTERPRISE"
+}
+
 resource "google_privateca_certificate_authority" "{{$.PrimaryResourceId}}" {
-  // This example assumes this pool already exists.
-  // Pools cannot be deleted in normal test circumstances, so we depend on static pools
-  pool = "{{index $.ResourceIdVars "pool_name"}}"
+  pool = google_privateca_ca_pool.default.name
   certificate_authority_id = "{{index $.ResourceIdVars "certificate_authority_id"}}"
   location = "{{index $.ResourceIdVars "pool_location"}}"
   deletion_protection = {{index $.ResourceIdVars "deletion_protection"}}
+  skip_grace_period = {{index $.ResourceIdVars "skip_grace_period"}}
   key_spec {
     cloud_kms_key_version = "{{index $.ResourceIdVars "kms_key_name"}}/cryptoKeyVersions/1"
   }

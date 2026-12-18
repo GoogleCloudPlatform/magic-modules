@@ -1,5 +1,11 @@
+resource "google_privateca_ca_pool" "default" {
+  name = "{{index $.ResourceIdVars "pool_name"}}"
+  location = "{{index $.ResourceIdVars "pool_location"}}"
+  tier = "ENTERPRISE"
+}
+
 resource "google_privateca_certificate_authority" "root-ca" {
-  pool = "{{index $.ResourceIdVars "pool_name"}}"
+  pool = google_privateca_ca_pool.default.name
   certificate_authority_id = "{{index $.ResourceIdVars "certificate_authority_id"}}-root"
   location = "us-central1"
   config {
@@ -36,12 +42,11 @@ resource "google_privateca_certificate_authority" "root-ca" {
 }
 
 resource "google_privateca_certificate_authority" "{{$.PrimaryResourceId}}" {
-  // This example assumes this pool already exists.
-  // Pools cannot be deleted in normal test circumstances, so we depend on static pools
-  pool = "{{index $.ResourceIdVars "pool_name"}}"
+  pool = google_privateca_ca_pool.default.name
   certificate_authority_id = "{{index $.ResourceIdVars "certificate_authority_id"}}-sub"
   location = "{{index $.ResourceIdVars "pool_location"}}"
   deletion_protection = {{index $.ResourceIdVars "deletion_protection"}}
+  skip_grace_period = {{index $.ResourceIdVars "skip_grace_period"}}
   subordinate_config {
     certificate_authority = google_privateca_certificate_authority.root-ca.name
   }
