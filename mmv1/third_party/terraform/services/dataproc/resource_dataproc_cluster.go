@@ -2526,6 +2526,174 @@ by Dataproc`,
 																Elem:        &schema.Schema{Type: schema.TypeString},
 																Description: `List of auxiliary node group instance names which have been assigned to the cluster.`,
 															},
+															"instance_flexibility_policy": {
+																Type:        schema.TypeList,
+																Optional:    true,
+																ForceNew:    true,
+																MaxItems:    1,
+																Description: `Instance flexibility policy allowing a mixture of VM shapes and provisioning models.`,
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"instance_selection_list": {
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			ForceNew:    true,
+																			Description: `List of instance selection options that the group will use when creating new VMs.`,
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"machine_types": {
+																						Type:        schema.TypeList,
+																						Required:    true,
+																						ForceNew:    true,
+																						MinItems:    1,
+																						Elem:        &schema.Schema{Type: schema.TypeString},
+																						Description: `Full machine-type names, e.g. "n1-standard-16".`,
+																					},
+																					"rank": {
+																						Type:        schema.TypeInt,
+																						Optional:    true,
+																						ForceNew:    true,
+																						Description: `Preference of this instance selection. Lower number means higher preference. Dataproc will first try to create a VM based on the machine-type with priority rank and fallback to next rank based on availability. Machine types and instance selections with the same priority have the same preference.`,
+																					},
+																					"disk_config": {
+																						Type:        schema.TypeList,
+																						Optional:    true,
+																						ForceNew:    true,
+																						MaxItems:    1,
+																						Description: `Disk configuration to apply to the instances in this instance selection.`,
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"boot_disk_size_gb": {
+																									Type:         schema.TypeInt,
+																									Optional:     true,
+																									Computed:     true,
+																									ForceNew:     true,
+																									ValidateFunc: validation.IntAtLeast(10),
+																									Description:  `Size of the primary disk attached to each node, specified in GB. The smallest allowed disk size is 10GB.`,
+																								},
+																								"boot_disk_type": {
+																									Type:        schema.TypeString,
+																									Required:    true,
+																									ForceNew:    true,
+																									Description: `The disk type of the primary disk attached to each node. Such as "pd-ssd" or "pd-standard".`,
+																								},
+																								"boot_disk_provisioned_iops": {
+																									Type:        schema.TypeInt,
+																									Optional:    true,
+																									ForceNew:    true,
+																									Description: `Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle.`,
+																								},
+																								"boot_disk_provisioned_throughput": {
+																									Type:        schema.TypeInt,
+																									Optional:    true,
+																									ForceNew:    true,
+																									Description: `Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle.`,
+																								},
+																								"local_ssd_interface": {
+																									Type:        schema.TypeString,
+																									Optional:    true,
+																									ForceNew:    true,
+																									Description: `Interface type of local SSDs (default is "scsi"). Valid values: "scsi" (Small Computer System Interface), "nvme" (Non-Volatile Memory Express).`,
+																								},
+																								"num_local_ssds": {
+																									Type:        schema.TypeInt,
+																									Optional:    true,
+																									ForceNew:    true,
+																									Description: `The amount of local SSD disks that will be attached to each cluster node. Defaults to 0.`,
+																								},
+																								"attached_disk_config": {
+																									Type:        schema.TypeList,
+																									Optional:    true,
+																									ForceNew:    true,
+																									Description: `Attached disk configuration.`,
+																									Elem: &schema.Resource{
+																										Schema: map[string]*schema.Schema{
+																											"disk_size_gb": {
+																												Type:        schema.TypeInt,
+																												Required:    true,
+																												ForceNew:    true,
+																												Description: `Size of the attached disk, specified in GB.`,
+																											},
+																											"type": {
+																												Type:        schema.TypeString,
+																												Required:    true,
+																												ForceNew:    true,
+																												Description: `The disk type of the attached disk. Only supports Hyperdisks: "hyperdisk-balanced", "hyperdisk-extreme", "hyperdisk-ml", "hyperdisk-throughput".`,
+																											},
+																											"provisioned_iops": {
+																												Type:        schema.TypeInt,
+																												Optional:    true,
+																												ForceNew:    true,
+																												Description: `Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle.`,
+																											},
+																											"provisioned_throughput": {
+																												Type:        schema.TypeInt,
+																												Optional:    true,
+																												ForceNew:    true,
+																												Description: `Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle.`,
+																											},
+																										},
+																									},
+																								},
+																							},
+																						},
+																					},
+																				},
+																			},
+																		},
+																		"instance_selection_results": {
+																			Type:        schema.TypeList,
+																			Computed:    true,
+																			Description: `A list of instance selection results in the group.`,
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"machine_type": {
+																						Type:        schema.TypeString,
+																						Computed:    true,
+																						Description: `Full machine-type names, e.g. "n1-standard-16".`,
+																					},
+																					"vm_count": {
+																						Type:        schema.TypeInt,
+																						Computed:    true,
+																						Description: `Number of VM provisioned with the machine_type.`,
+																					},
+																				},
+																			},
+																		},
+																		"instance_machine_types": {
+																			Type:        schema.TypeMap,
+																			Computed:    true,
+																			Elem:        &schema.Schema{Type: schema.TypeString},
+																			Description: `A map of instance short name to machine type. The key is the short name of the Compute Engine instance, and the value is the full machine-type name (e.g., "n1-standard-16").`,
+																		},
+																		"provisioning_model_mix": {
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			ForceNew:    true,
+																			MaxItems:    1,
+																			Description: `Defines how Dataproc should create VMs with a mixture of provisioning models.`,
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"standard_capacity_base": {
+																						Type:         schema.TypeInt,
+																						Optional:     true,
+																						ForceNew:     true,
+																						ValidateFunc: validation.IntAtLeast(0),
+																						Description:  `The base capacity that will always use Standard VMs to avoid risk of more preemption than the minimum capacity you need.`,
+																					},
+																					"standard_capacity_percent_above_base": {
+																						Type:         schema.TypeInt,
+																						Optional:     true,
+																						ForceNew:     true,
+																						ValidateFunc: validation.IntBetween(0, 100),
+																						Description:  `The percentage of target capacity that should use Standard VM. The remaining percentage will use Spot VMs.`,
+																					},
+																				},
+																			},
+																		},
+																	},
+																},
+															},
 														},
 													},
 												},
@@ -3296,6 +3464,23 @@ func expandNodeGroupConfig(cfg map[string]interface{}) *dataproc.InstanceGroupCo
 		icg.DiskConfig = expandDiskConfig(dc)
 	}
 
+	if ifpc, ok := cfg["instance_flexibility_policy"]; ok {
+		ifps := ifpc.([]interface{})
+		if len(ifps) > 0 && ifps[0] != nil {
+			flexibilityPolicy := ifps[0].(map[string]interface{})
+			policy := &dataproc.InstanceFlexibilityPolicy{}
+			if v, ok := flexibilityPolicy["instance_selection_list"]; ok {
+				policy.InstanceSelectionList = expandInstanceSelectionList(v)
+			}
+			if v, ok := flexibilityPolicy["provisioning_model_mix"]; ok {
+				policy.ProvisioningModelMix = expandProvisioningModelMix(v)
+			}
+			if len(policy.InstanceSelectionList) > 0 || policy.ProvisioningModelMix != nil {
+				icg.InstanceFlexibilityPolicy = policy
+			}
+		}
+	}
+
 	icg.Accelerators = expandAccelerators(cfg["accelerators"].(*schema.Set).List())
 	return icg
 }
@@ -3682,7 +3867,7 @@ func expandInstanceSelectionList(v interface{}) []*dataproc.InstanceSelection {
 
 func expandProvisioningModelMix(v interface{}) *dataproc.ProvisioningModelMix {
 	pmm := v.([]interface{})
-	if len(pmm) > 0 {
+	if len(pmm) > 0 && pmm[0] != nil {
 		provisioningModelMix := pmm[0].(map[string]interface{})
 		return &dataproc.ProvisioningModelMix{
 			StandardCapacityBase:             int64(provisioningModelMix["standard_capacity_base"].(int)),
@@ -4484,6 +4669,33 @@ func flattenNodeGroupConfig(icg *dataproc.InstanceGroupConfig) []map[string]inte
 		data["instance_names"] = icg.InstanceNames
 		if icg.DiskConfig != nil {
 			data["disk_config"] = flattenDiskConfig(icg.DiskConfig)
+		}
+		if ifp := icg.InstanceFlexibilityPolicy; ifp != nil && (len(ifp.InstanceSelectionList) > 0 || ifp.ProvisioningModelMix != nil) {
+			instanceFlexibilityPolicy := map[string]interface{}{}
+			if len(ifp.InstanceSelectionList) > 0 {
+				selections := flattenInstanceSelectionList(ifp.InstanceSelectionList)
+				// Auxiliary node group attached_disk_config omits deprecated disk_type.
+				for _, sel := range selections {
+					dcs, _ := sel["disk_config"].([]map[string]interface{})
+					for _, dc := range dcs {
+						adcs, _ := dc["attached_disk_config"].([]map[string]interface{})
+						for _, adc := range adcs {
+							delete(adc, "disk_type")
+						}
+					}
+				}
+				instanceFlexibilityPolicy["instance_selection_list"] = selections
+			}
+			if len(ifp.InstanceSelectionResults) > 0 {
+				instanceFlexibilityPolicy["instance_selection_results"] = flattenInstanceSelectionResults(ifp.InstanceSelectionResults)
+			}
+			if len(ifp.InstanceMachineTypes) > 0 {
+				instanceFlexibilityPolicy["instance_machine_types"] = ifp.InstanceMachineTypes
+			}
+			if ifp.ProvisioningModelMix != nil {
+				instanceFlexibilityPolicy["provisioning_model_mix"] = flattenProvisioningModelMix(ifp.ProvisioningModelMix)
+			}
+			data["instance_flexibility_policy"] = []map[string]interface{}{instanceFlexibilityPolicy}
 		}
 		data["accelerators"] = flattenAccelerators(icg.Accelerators)
 	}

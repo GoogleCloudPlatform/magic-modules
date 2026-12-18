@@ -5009,3 +5009,527 @@ resource "google_dataproc_cluster" "with_gpu_partition" {
 }
 `, context)
 }
+
+func TestAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicy(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	var cluster dataproc.Cluster
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicy(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.aux_flex_full", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.machine_types.0", "n4-standard-2"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.rank", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.boot_disk_type", "hyperdisk-balanced"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.boot_disk_size_gb", "50"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.boot_disk_provisioned_iops", "3000"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.boot_disk_provisioned_throughput", "140"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.attached_disk_config.0.type", "hyperdisk-balanced"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.attached_disk_config.0.disk_size_gb", "30"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.attached_disk_config.0.provisioned_iops", "3000"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.attached_disk_config.0.provisioned_throughput", "140"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.attached_disk_config.1.type", "hyperdisk-balanced"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.attached_disk_config.1.disk_size_gb", "30"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.1.machine_types.0", "n2-standard-2"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.1.rank", "2"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.1.disk_config.0.boot_disk_type", "pd-standard"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.1.disk_config.0.num_local_ssds", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.1.disk_config.0.local_ssd_interface", "nvme"),
+				),
+			},
+			{
+				Config: testAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicyAttachedDiskMinimal(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_cluster.aux_flex_full", plancheck.ResourceActionReplace),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.aux_flex_full", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.machine_types.0", "n4-standard-2"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.boot_disk_type", "hyperdisk-balanced"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.boot_disk_size_gb", "35"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.attached_disk_config.0.type", "hyperdisk-balanced"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_full", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.attached_disk_config.0.disk_size_gb", "30"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicyMinimal(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	var cluster dataproc.Cluster
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicyMinimal(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.aux_flex_min", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_min", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.machine_types.0", "n4-standard-2"),
+				),
+			},
+			{
+				Config: testAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicyDiskMinimal(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_cluster.aux_flex_min", plancheck.ResourceActionReplace),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.aux_flex_min", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_min", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.machine_types.0", "n4-standard-2"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_min", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.boot_disk_type", "hyperdisk-balanced"),
+					resource.TestCheckResourceAttrSet("google_dataproc_cluster.aux_flex_min", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.instance_selection_list.0.disk_config.0.boot_disk_size_gb"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccDataprocCluster_auxiliaryNodeGroupsProvisioningModelMix(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	var cluster dataproc.Cluster
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocCluster_auxiliaryNodeGroupsProvisioningModelMix(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.aux_flex_mix", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_mix", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.provisioning_model_mix.0.standard_capacity_base", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_mix", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.provisioning_model_mix.0.standard_capacity_percent_above_base", "50"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccDataprocCluster_auxiliaryNodeGroupsProvisioningModelMixPartial(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	var cluster dataproc.Cluster
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocCluster_auxiliaryNodeGroupsProvisioningModelMixBaseOnly(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.aux_flex_mix_partial", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_mix_partial", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.provisioning_model_mix.0.standard_capacity_base", "1"),
+				),
+			},
+			{
+				Config: testAccDataprocCluster_auxiliaryNodeGroupsProvisioningModelMixPercentOnly(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_cluster.aux_flex_mix_partial", plancheck.ResourceActionReplace),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.aux_flex_mix_partial", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.aux_flex_mix_partial", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.instance_flexibility_policy.0.provisioning_model_mix.0.standard_capacity_percent_above_base", "50"),
+				),
+			},
+		},
+	})
+}
+
+func testAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicy(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "aux_flex_full" {
+  name   = "tf-test-dproc-auxflex-%{random_suffix}"
+  region = "us-east1"
+
+  cluster_config {
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "driver-flex-full"
+      node_group {
+        roles = ["DRIVER"]
+        node_group_config {
+          num_instances = 2
+          instance_flexibility_policy {
+            instance_selection_list {
+              machine_types = ["n4-standard-2"]
+              rank          = 1
+              disk_config {
+                boot_disk_type                   = "hyperdisk-balanced"
+                boot_disk_size_gb                = 50
+                boot_disk_provisioned_iops       = 3000
+                boot_disk_provisioned_throughput = 140
+                attached_disk_config {
+                  type                  = "hyperdisk-balanced"
+                  disk_size_gb          = 30
+                  provisioned_iops      = 3000
+                  provisioned_throughput = 140
+                }
+                attached_disk_config {
+                  type         = "hyperdisk-balanced"
+                  disk_size_gb = 30
+                }
+              }
+            }
+            instance_selection_list {
+              machine_types = ["n2-standard-2"]
+              rank          = 2
+              disk_config {
+                boot_disk_type      = "pd-standard"
+                num_local_ssds      = 1
+                local_ssd_interface = "nvme"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicyAttachedDiskMinimal(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "aux_flex_full" {
+  name   = "tf-test-dproc-auxflex-%{random_suffix}"
+  region = "us-east1"
+
+  cluster_config {
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "driver-flex-full"
+      node_group {
+        roles = ["DRIVER"]
+        node_group_config {
+          num_instances = 2
+          instance_flexibility_policy {
+            instance_selection_list {
+              machine_types = ["n4-standard-2"]
+              disk_config {
+                boot_disk_type    = "hyperdisk-balanced"
+                boot_disk_size_gb = 35
+                attached_disk_config {
+                  type         = "hyperdisk-balanced"
+                  disk_size_gb = 30
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicyMinimal(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "aux_flex_min" {
+  name   = "tf-test-dproc-auxmin-%{random_suffix}"
+  region = "us-east1"
+
+  cluster_config {
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "driver-flex-min"
+      node_group {
+        roles = ["DRIVER"]
+        node_group_config {
+          num_instances = 2
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 35
+          }
+          instance_flexibility_policy {
+            instance_selection_list {
+              machine_types = ["n4-standard-2"]
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocCluster_auxiliaryNodeGroupsInstanceFlexibilityPolicyDiskMinimal(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "aux_flex_min" {
+  name   = "tf-test-dproc-auxmin-%{random_suffix}"
+  region = "us-east1"
+
+  cluster_config {
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "driver-flex-min"
+      node_group {
+        roles = ["DRIVER"]
+        node_group_config {
+          num_instances = 2
+          instance_flexibility_policy {
+            instance_selection_list {
+              machine_types = ["n4-standard-2"]
+              disk_config {
+                boot_disk_type = "hyperdisk-balanced"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocCluster_auxiliaryNodeGroupsProvisioningModelMix(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "aux_flex_mix" {
+  name   = "tf-test-dproc-auxmix-%{random_suffix}"
+  region = "us-east1"
+
+  cluster_config {
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "driver-flex-mix"
+      node_group {
+        roles = ["DRIVER"]
+        node_group_config {
+          num_instances = 2
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 35
+          }
+          instance_flexibility_policy {
+            provisioning_model_mix {
+              standard_capacity_base               = 1
+              standard_capacity_percent_above_base = 50
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocCluster_auxiliaryNodeGroupsProvisioningModelMixBaseOnly(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "aux_flex_mix_partial" {
+  name   = "tf-test-dproc-auxmixp-%{random_suffix}"
+  region = "us-east1"
+
+  cluster_config {
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "driver-flex-mix-base"
+      node_group {
+        roles = ["DRIVER"]
+        node_group_config {
+          num_instances = 2
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 35
+          }
+          instance_flexibility_policy {
+            provisioning_model_mix {
+              standard_capacity_base = 1
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocCluster_auxiliaryNodeGroupsProvisioningModelMixPercentOnly(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "aux_flex_mix_partial" {
+  name   = "tf-test-dproc-auxmixp-%{random_suffix}"
+  region = "us-east1"
+
+  cluster_config {
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "driver-flex-mix-base"
+      node_group {
+        roles = ["DRIVER"]
+        node_group_config {
+          num_instances = 2
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 35
+          }
+          instance_flexibility_policy {
+            provisioning_model_mix {
+              standard_capacity_percent_above_base = 50
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
