@@ -2375,6 +2375,13 @@ by Dataproc`,
 													Type:        schema.TypeString,
 													Computed:    true,
 												},
+												"labels": {
+													Type:        schema.TypeMap,
+													Optional:    true,
+													ForceNew:    true,
+													Elem:        &schema.Schema{Type: schema.TypeString},
+													Description: `Node group labels. This field is non-authoritative and only tracks labels configured directly on the node group, because Dataproc merges cluster-level and system (goog-dataproc-*) labels onto auxiliary node groups.`,
+												},
 												"roles": {
 													Type:        schema.TypeList,
 													Description: `Node group roles.`,
@@ -2467,6 +2474,41 @@ by Dataproc`,
 																			Optional:    true,
 																			Description: `Interface type of local SSDs (default is "scsi"). Valid values: "scsi" (Small Computer System Interface), "nvme" (Non-Volatile Memory Express).`,
 																			ForceNew:    true,
+																		},
+
+																		"attached_disk_config": {
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			ForceNew:    true,
+																			Description: `Attached disk configuration.`,
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"disk_size_gb": {
+																						Type:        schema.TypeInt,
+																						Required:    true,
+																						Description: `Size of the attached disk, specified in GB.`,
+																						ForceNew:    true,
+																					},
+																					"type": {
+																						Type:        schema.TypeString,
+																						Required:    true,
+																						Description: `The disk type of the attached disk. Currently only supports Hyperdisks: "hyperdisk-balanced", "hyperdisk-extreme", "hyperdisk-ml", "hyperdisk-throughput".`,
+																						ForceNew:    true,
+																					},
+																					"provisioned_iops": {
+																						Type:        schema.TypeInt,
+																						Optional:    true,
+																						Description: `Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle.`,
+																						ForceNew:    true,
+																					},
+																					"provisioned_throughput": {
+																						Type:        schema.TypeInt,
+																						Optional:    true,
+																						Description: `Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle.`,
+																						ForceNew:    true,
+																					},
+																				},
+																			},
 																		},
 																	},
 																},
@@ -3222,6 +3264,10 @@ func expandNodeGroup(cfg map[string]interface{}) *dataproc.NodeGroup {
 
 	if v, ok := cfg["name"]; ok {
 		conf.Name = v.(string)
+	}
+
+	if v, ok := cfg["labels"]; ok {
+		conf.Labels = tpgresource.ConvertStringMap(v.(map[string]interface{}))
 	}
 
 	if v, ok := cfg["node_group_config"]; ok {
@@ -4185,7 +4231,7 @@ func flattenClusterConfig(d *schema.ResourceData, cfg *dataproc.ClusterConfig) (
 	}
 
 	if len(cfg.AuxiliaryNodeGroups) > 0 {
-		val, err := flattenAuxiliaryNodeGroups(cfg.AuxiliaryNodeGroups)
+		val, err := flattenAuxiliaryNodeGroups(d, cfg.AuxiliaryNodeGroups)
 		if err != nil {
 			return nil, err
 		}
@@ -4373,12 +4419,12 @@ func flattenInitializationActions(nia []*dataproc.NodeInitializationAction) ([]m
 
 }
 
-func flattenAuxiliaryNodeGroups(ang []*dataproc.AuxiliaryNodeGroup) ([]map[string]interface{}, error) {
+func flattenAuxiliaryNodeGroups(d *schema.ResourceData, ang []*dataproc.AuxiliaryNodeGroup) ([]map[string]interface{}, error) {
 
 	auxiliaryNodeGroups := []map[string]interface{}{}
-	for _, v := range ang {
+	for idx, v := range ang {
 		nodeGroup := map[string]interface{}{
-			"node_group": flatternNodeGroup(v.NodeGroup),
+			"node_group": flattenNodeGroup(d, idx, v.NodeGroup),
 		}
 		if len(v.NodeGroupId) > 0 {
 			nodeGroup["node_group_id"] = v.NodeGroupId
@@ -4390,13 +4436,34 @@ func flattenAuxiliaryNodeGroups(ang []*dataproc.AuxiliaryNodeGroup) ([]map[strin
 
 }
 
-func flatternNodeGroup(ng *dataproc.NodeGroup) []map[string]interface{} {
+func flattenNodeGroup(d *schema.ResourceData, idx int, ng *dataproc.NodeGroup) []map[string]interface{} {
+	if ng == nil {
+		return nil
+	}
 	nodeGroup := map[string]interface{}{
 		"roles": ng.Roles,
 	}
 
 	if ng.Name != "" {
 		nodeGroup["name"] = ng.Name
+	}
+
+	// Dataproc merges cluster-level and system labels (e.g. goog-dataproc-*)
+	// into auxiliary node group labels on create, so only track labels that are
+	// explicitly configured on the node group to avoid permanent diffs.
+	if d != nil {
+		if v, ok := d.GetOk(fmt.Sprintf("cluster_config.0.auxiliary_node_groups.%d.node_group.0.labels", idx)); ok {
+			cfgLabels := v.(map[string]interface{})
+			if len(cfgLabels) > 0 && ng.Labels != nil {
+				filteredLabels := make(map[string]string, len(cfgLabels))
+				for k := range cfgLabels {
+					if val, exists := ng.Labels[k]; exists {
+						filteredLabels[k] = val
+					}
+				}
+				nodeGroup["labels"] = filteredLabels
+			}
+		}
 	}
 
 	if ng.NodeGroupConfig != nil {
@@ -4839,7 +4906,9 @@ func flattenAttachedDiskConfig(configs []*dataproc.AttachedDiskConfig) []map[str
 		}
 		m := make(map[string]interface{})
 		m["disk_size_gb"] = c.DiskSizeGb
-		m["disk_type"] = c.DiskType
+		if c.DiskType != "" {
+			m["disk_type"] = c.DiskType
+		}
 		m["type"] = c.Type
 		if c.ProvisionedIops > 0 {
 			m["provisioned_iops"] = c.ProvisionedIops
