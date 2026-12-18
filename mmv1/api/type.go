@@ -45,6 +45,14 @@ var sendEmptyValueOutputAllowlist = []string{
 	"agentidentity/AuthProvider.auth_provider_type_params.ge_auth_provider",
 }
 
+// Existing KeyValueLabels and KeyValueAnnotations fields that set default_from_api,
+// grandfathered to avoid breaking existing resource schemas.
+// Keys use "<product_folder>/<Resource>.<field_path>". Do not add new fields to this list.
+var keyValueLabelsAnnotationsDefaultFromApiAllowlist = []string{
+	"colab/RuntimeTemplate.labels",
+	"gkeonprem/VmwareAdminCluster.annotations",
+}
+
 // Represents a property type
 type Type struct {
 	Name string `yaml:"name,omitempty"`
@@ -571,6 +579,50 @@ func (t *Type) Validate(rName string) (es []error) {
 
 	if t.DefaultFromApi && t.DefaultValue != nil {
 		es = append(es, fmt.Errorf("property %s 'default_value' and 'default_from_api' cannot be both set in resource %s ", fullFieldPath, rName))
+	}
+
+	if !t.isExcluded() && (t.IsA("KeyValueLabels") || t.IsA("KeyValueAnnotations")) && t.DefaultFromApi && !slices.Contains(keyValueLabelsAnnotationsDefaultFromApiAllowlist, t.allowlistKey(rName, fullFieldPath)) {
+		es = append(es, fmt.Errorf("property %s of type %s cannot set default_from_api in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if t.DeprecationMessage != "" && t.Required {
+		es = append(es, fmt.Errorf("property %s cannot deprecate a required field in resource %s; make it optional first", fullFieldPath, rName))
+	}
+
+	if t.Validation != (resource.Validation{}) {
+		if t.IsA("Array") {
+			es = append(es, fmt.Errorf("property %s must use item_validation instead of validation on Array fields in resource %s", fullFieldPath, rName))
+		} else {
+			es = append(es, t.Validation.Validate(rName, fullFieldPath, t.Type)...)
+		}
+	}
+
+	if t.ItemValidation != (resource.Validation{}) {
+		if !t.IsA("Array") {
+			es = append(es, fmt.Errorf("property %s item_validation can only be set on Array fields in resource %s", fullFieldPath, rName))
+		} else if t.ItemType != nil {
+			es = append(es, t.ItemValidation.Validate(rName, fullFieldPath+"[]", t.ItemType.Type)...)
+		}
+	}
+
+	if len(t.EnumValues) > 0 && !t.IsA("Enum") {
+		es = append(es, fmt.Errorf("property %s enum_values can only be set on Enum fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if len(t.Properties) > 0 && !t.IsA("NestedObject") {
+		es = append(es, fmt.Errorf("property %s properties can only be set on NestedObject fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if (t.KeyName != "" || t.ValueType != nil) && !t.IsA("Map") {
+		es = append(es, fmt.Errorf("property %s key_name and value_type can only be set on Map fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if (t.Resource != "" || t.Imports != "") && !t.IsA("ResourceRef") {
+		es = append(es, fmt.Errorf("property %s resource and imports can only be set on ResourceRef fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if t.IsA("Map") && t.ValueType != nil && t.ValueType.IsA("String") {
+		es = append(es, fmt.Errorf("property %s must use KeyValuePairs instead of Map with value_type: String in resource %s", fullFieldPath, rName))
 	}
 
 	if t.WriteOnly && (t.DefaultFromApi || t.Output) {

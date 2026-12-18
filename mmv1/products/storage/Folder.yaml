@@ -57,8 +57,6 @@ virtual_fields:
 parameters:
   - name: bucket
     type: String
-    resource: Bucket
-    imports: name
     description: The name of the bucket that contains the folder.
     required: true
     immutable: true
