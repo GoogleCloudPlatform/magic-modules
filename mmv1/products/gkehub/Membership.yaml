@@ -54,7 +54,6 @@ autogen_async: true
 include_in_tgc_next: true
 custom_code:
   constants: templates/terraform/constants/gke_hub_membership_diff.go.tmpl
-  decoder: templates/terraform/decoders/gke_hub_membership.go.tmpl
 samples:
   - name: gkehub_membership_regional
     primary_resource_id: membership
@@ -116,38 +115,6 @@ samples:
           name: '"basic" + randomSuffix'
         oics_vars_overrides:
           deletion_protection: "false"
-  # The non-GKE samples below use placeholder resource links, so they don't
-  # create any clusters and are excluded from the docs.
-  # Takes kubernetes_resource through set, update and unset at each nesting
-  # level. Only the primary resource gets an in-place update plan check.
-  - name: gkehub_membership_on_prem
-    primary_resource_id: membership
-    exclude_basic_doc: true
-    resource_id_vars:
-      name: on-prem
-    test_env_vars:
-      project: PROJECT_NAME
-    steps:
-      - name: gkehub_membership_on_prem
-      - name: gkehub_membership_on_prem_update
-      - name: gkehub_membership_on_prem_unset_fields
-      - name: gkehub_membership_on_prem_unset_v1beta1_crd
-      - name: gkehub_membership_on_prem_unset_resource_options
-        # The API omits kubernetesResource when it only holds the input-only
-        # membership_cr_manifest, so an import can't recover the block.
-        ignore_read_extra:
-          - endpoint.0.kubernetes_resource
-      - name: gkehub_membership_on_prem_unset_kubernetes_resource
-  # One membership for each remaining cluster type and on-prem variant.
-  - name: gkehub_membership_cluster_types
-    primary_resource_id: membership
-    exclude_basic_doc: true
-    resource_id_vars:
-      name: multi-cloud
-      edge_name: edge
-      appliance_name: appliance
-      on_prem_name: on-prem-link
-      admin_name: on-prem-admin
 parameters:
   - name: location
     type: String
@@ -178,17 +145,13 @@ properties:
     type: NestedObject
     description: |
       Endpoint information to reach this member.
+    immutable: true
     properties:
       - name: gkeCluster
         type: NestedObject
         description: |
           If this Membership is a Kubernetes API server hosted on GKE, this is a self link to its GCP resource.
         immutable: true
-        conflicts:
-          - endpoint.0.on_prem_cluster
-          - endpoint.0.multi_cloud_cluster
-          - endpoint.0.edge_cluster
-          - endpoint.0.appliance_cluster
         properties:
           - name: resourceLink
             type: String
@@ -210,16 +173,8 @@ properties:
       - name: onPremCluster
         type: NestedObject
         description: |
-          Specific information for a GKE On-Prem cluster. An onprem user-cluster
-          who has no resourceLink is not allowed to use this field, it should have
-          a nil "type" instead.
-        immutable: true
-        allow_empty_object: true
-        conflicts:
-          - endpoint.0.gke_cluster
-          - endpoint.0.multi_cloud_cluster
-          - endpoint.0.edge_cluster
-          - endpoint.0.appliance_cluster
+          Specific information for a GKE On-Prem cluster.
+        output: true
         properties:
           - name: resourceLink
             type: String
@@ -227,7 +182,7 @@ properties:
               Self-link of the Google Cloud resource for the GKE On-Prem cluster. For example:
               `//gkeonprem.googleapis.com/projects/my-project/locations/us-west1-a/vmwareClusters/my-cluster`
               `//gkeonprem.googleapis.com/projects/my-project/locations/us-west1-a/bareMetalClusters/my-cluster`
-            immutable: true
+            output: true
           - name: clusterMissing
             type: Boolean
             description: |
@@ -237,28 +192,17 @@ properties:
             type: Boolean
             description: |
               Whether the cluster is an admin cluster.
-            immutable: true
-            send_empty_value: true
+            output: true
           - name: clusterType
-            type: Enum
+            type: String
             description: |
-              The on prem cluster's type.
-            immutable: true
-            enum_values:
-              - BOOTSTRAP
-              - HYBRID
-              - STANDALONE
-              - USER
+              The on prem cluster's type, for example `BOOTSTRAP`, `HYBRID`, `STANDALONE` or `USER`.
+            output: true
       - name: multiCloudCluster
         type: NestedObject
         description: |
           Specific information for a GKE Multi-Cloud cluster.
-        immutable: true
-        conflicts:
-          - endpoint.0.gke_cluster
-          - endpoint.0.on_prem_cluster
-          - endpoint.0.edge_cluster
-          - endpoint.0.appliance_cluster
+        output: true
         properties:
           - name: resourceLink
             type: String
@@ -267,8 +211,7 @@ properties:
               `//gkemulticloud.googleapis.com/projects/my-project/locations/us-west1-a/awsClusters/my-cluster`
               `//gkemulticloud.googleapis.com/projects/my-project/locations/us-west1-a/azureClusters/my-cluster`
               `//gkemulticloud.googleapis.com/projects/my-project/locations/us-west1-a/attachedClusters/my-cluster`
-            required: true
-            immutable: true
+            output: true
           - name: clusterMissing
             type: Boolean
             description: |
@@ -278,38 +221,26 @@ properties:
         type: NestedObject
         description: |
           Specific information for a Google Edge cluster.
-        immutable: true
-        conflicts:
-          - endpoint.0.gke_cluster
-          - endpoint.0.on_prem_cluster
-          - endpoint.0.multi_cloud_cluster
-          - endpoint.0.appliance_cluster
+        output: true
         properties:
           - name: resourceLink
             type: String
             description: |
               Self-link of the Google Cloud resource for the Edge Cluster. For example:
               `//edgecontainer.googleapis.com/projects/my-project/locations/us-west1-a/clusters/my-cluster`
-            required: true
-            immutable: true
+            output: true
       - name: applianceCluster
         type: NestedObject
         description: |
           Specific information for a GDC Edge Appliance cluster.
-        immutable: true
-        conflicts:
-          - endpoint.0.gke_cluster
-          - endpoint.0.on_prem_cluster
-          - endpoint.0.multi_cloud_cluster
-          - endpoint.0.edge_cluster
+        output: true
         properties:
           - name: resourceLink
             type: String
             description: |
               Self-link of the Google Cloud resource for the Appliance Cluster. For example:
               `//transferappliance.googleapis.com/projects/my-project/locations/us-west1-a/appliances/my-appliance`
-            required: true
-            immutable: true
+            output: true
       - name: kubernetesMetadata
         type: NestedObject
         description: |
@@ -349,46 +280,6 @@ properties:
               The time at which these details were last updated. This update_time is different from the
               Membership-level update_time since EndpointDetails are updated internally for API consumers.
             output: true
-      - name: kubernetesResource
-        type: NestedObject
-        description: |
-          The in-cluster Kubernetes Resources that should be applied for a correctly registered cluster,
-          in the steady state. These resources:
-
-          * Ensure that the cluster is exclusively registered to one and only one Hub Membership.
-          * Propagate Workload Pool Information available in the Membership Authority field.
-          * Ensure proper initial configuration of default Hub Features.
-        allow_empty_object: true
-        properties:
-          - name: membershipCrManifest
-            type: String
-            description: |
-              The YAML representation of the Membership CR. This field is ignored for GKE clusters where Hub can read the CR directly.
-              Callers should provide the CR that is currently present in the cluster during CreateMembership or UpdateMembership,
-              or leave this field empty if none exists. The CR manifest is used to validate the cluster has not been registered with another Membership.
-            ignore_read: true
-          - name: resourceOptions
-            type: NestedObject
-            description: |
-              Options for Kubernetes resource generation.
-            allow_empty_object: true
-            properties:
-              - name: connectVersion
-                type: String
-                description: |
-                  The version of the Connect agent that the API generates installation manifests for. Defaults to the latest GKE Connect version.
-                  The version must be a currently supported version, obsolete versions will be rejected.
-              - name: v1beta1Crd
-                type: Boolean
-                description: |
-                  Use `apiextensions/v1beta1` instead of `apiextensions/v1` for CustomResourceDefinition resources.
-                  This option should be set for clusters with Kubernetes apiserver versions <1.16.
-                send_empty_value: true
-              - name: k8sVersion
-                type: String
-                description: |
-                  Major and minor version of the Kubernetes cluster. This is only used to determine which version
-                  to use for the CustomResourceDefinition resources, `apiextensions/v1beta1` or `apiextensions/v1`.
       - name: googleManaged
         type: Boolean
         description: |
