@@ -1,13 +1,16 @@
 package vcr
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"magician/provider"
+	"maps"
 	"math"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -72,18 +75,18 @@ type Tester struct {
 	uploadFunc                 func(head string, version provider.Version, fileName string) error
 }
 
-const accTestParallelism = 32
-const parallelJobs = 16
+const (
+	replayingPackageParallelism = 16
+	replayingTestParallelism    = 32
+	recordingPackageParallelism = 4
+	recordingTestParallelism    = 16
+)
 
-const replayingTimeout = "360m"
+// maxTestsPerRun caps the number of test names in a single `-run=^(...)$` flag
+// so the argument stays safely under Linux's 128 KiB MAX_ARG_STRLEN limit.
+var maxTestsPerRun = 500
 
-var testResultsExpression = regexp.MustCompile(`(?m:^--- (PASS|FAIL|SKIP): (TestAcc\w+))`)
-
-var subtestResultsExpression = regexp.MustCompile(`(?m:^    --- (PASS|FAIL|SKIP): (TestAcc\w+)/(\w+))`)
-
-var testPanicExpression = regexp.MustCompile(`(?m:^panic: .*)`)
-
-var buildFailedExpression = regexp.MustCompile(`FAIL\s+(\S+)\s+\[build failed\]`)
+const testTimeout = "360m"
 
 var featureBranchExpression = regexp.MustCompile(`^FEATURE-BRANCH-[a-zA-Z0-9._-]+$`)
 
@@ -231,121 +234,18 @@ func (vt *Tester) Run(opt RunOptions) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-
-	repoPath, ok := vt.repoPaths[opt.Version]
-	if !ok {
-		return Result{}, fmt.Errorf("no repo cloned for version %s in %v", opt.Version, vt.repoPaths)
-	}
-	if err := vt.rnr.PushDir(repoPath); err != nil {
-		return Result{}, err
-	}
-	if len(opt.TestDirs) == 0 {
-		var err error
-		opt.TestDirs, err = vt.googleTestDirectory()
-		if err != nil {
+	targeted := len(opt.Tests) > 0
+	var perTestBuildLogDir string
+	if targeted {
+		perTestBuildLogDir = filepath.Join(vt.baseDir, "testlogs", opt.Mode.Lower()+"_build")
+		if err := vt.rnr.RemoveAll(perTestBuildLogDir); err != nil {
 			return Result{}, err
 		}
-
-	}
-
-	cassettePath := filepath.Join(vt.baseDir, "cassettes", opt.Version.String())
-	switch opt.Mode {
-	case Replaying:
-		cassettePath, ok = vt.cassettePaths[opt.Version]
-		if !ok {
-			return Result{}, fmt.Errorf("cassettes not fetched for version %s", opt.Version)
+		if err := vt.rnr.Mkdir(perTestBuildLogDir); err != nil {
+			return Result{}, err
 		}
-	case Recording:
-		if err := vt.rnr.RemoveAll(cassettePath); err != nil {
-			return Result{}, fmt.Errorf("error removing cassettes: %v", err)
-		}
-		if err := vt.rnr.Mkdir(cassettePath); err != nil {
-			return Result{}, fmt.Errorf("error creating cassette dir: %v", err)
-		}
-		vt.cassettePaths[opt.Version] = cassettePath
 	}
 
-	args := []string{"test"}
-	args = append(args, opt.TestDirs...)
-	// explicitly set -p to 16 (package parallelism)
-	// otherwise, it will set to 32 by default based on CPU, and will cause OOM issue
-	args = append(args,
-		"-p",
-		"16",
-		"-parallel",
-		strconv.Itoa(accTestParallelism),
-		"-v",
-		"-run=TestAcc",
-		"-timeout",
-		replayingTimeout,
-		"-ldflags=-X=github.com/hashicorp/terraform-provider-google-beta/version.ProviderVersion=acc",
-		"-vet=off",
-	)
-	env := map[string]string{
-		"VCR_PATH":                   cassettePath,
-		"VCR_MODE":                   opt.Mode.Upper(),
-		"ACCTEST_PARALLELISM":        strconv.Itoa(accTestParallelism),
-		"GOOGLE_CREDENTIALS":         vt.env["SA_KEY"],
-		"GOOGLE_TEST_DIRECTORY":      strings.Join(opt.TestDirs, " "),
-		"TF_LOG":                     "DEBUG",
-		"TF_LOG_CORE":                "WARN",
-		"TF_LOG_SDK_FRAMEWORK":       "INFO",
-		"TF_LOG_PATH_MASK":           filepath.Join(logPath, "%s.log"),
-		"TF_ACC":                     "1",
-		"TF_ACC_REFRESH_AFTER_APPLY": "1",
-		"TF_SCHEMA_PANIC_ON_ERROR":   "1",
-	}
-	if vt.saKeyPath != "" {
-		env["GOOGLE_APPLICATION_CREDENTIALS"] = filepath.Join(vt.baseDir, vt.saKeyPath)
-	}
-	for ev, val := range vt.env {
-		env[ev] = val
-	}
-	var printedEnv string
-	for ev, val := range env {
-		if !safeToLog[ev] {
-			val = "{hidden}"
-		}
-		printedEnv += fmt.Sprintf("%s=%s\n", ev, val)
-	}
-	fmt.Printf(`Running go:
-	env:
-%v
-	args:
-%s
-`, printedEnv, strings.Join(args, " "))
-	output, testErr := vt.rnr.Run("go", args, env)
-	if testErr != nil {
-		// Use error as output for log.
-		output = fmt.Sprintf("Error %s tests:\n%v", opt.Mode.Lower(), testErr)
-	}
-	// Leave repo directory.
-	if err := vt.rnr.PopDir(); err != nil {
-		return Result{}, err
-	}
-
-	logFileName := filepath.Join(vt.baseDir, "testlogs", fmt.Sprintf("%s_test.log", opt.Mode.Lower()))
-	// Write output (or error) to test log.
-	// Append to existing log file.
-	allOutput, _ := vt.rnr.ReadFile(logFileName)
-	if allOutput != "" {
-		allOutput += "\n"
-	}
-	allOutput += output
-	if err := vt.rnr.WriteFile(logFileName, allOutput); err != nil {
-		return Result{}, fmt.Errorf("error writing log: %v, test output: %v", err, allOutput)
-	}
-	return collectResult(output), testErr
-}
-
-func (vt *Tester) RunParallel(opt RunOptions) (Result, error) {
-	logPath, err := vt.makeLogPath(opt.Mode, opt.Version)
-	if err != nil {
-		return Result{}, err
-	}
-	if err := vt.rnr.Mkdir(filepath.Join(vt.baseDir, "testlogs", opt.Mode.Lower()+"_build")); err != nil {
-		return Result{}, err
-	}
 	repoPath, ok := vt.repoPaths[opt.Version]
 	if !ok {
 		return Result{}, fmt.Errorf("no repo cloned for version %s in %v", opt.Version, vt.repoPaths)
@@ -353,6 +253,8 @@ func (vt *Tester) RunParallel(opt RunOptions) (Result, error) {
 	if err := vt.rnr.PushDir(repoPath); err != nil {
 		return Result{}, err
 	}
+	defer vt.rnr.PopDir()
+
 	if len(opt.TestDirs) == 0 {
 		var err error
 		opt.TestDirs, err = vt.googleTestDirectory()
@@ -380,75 +282,30 @@ func (vt *Tester) RunParallel(opt RunOptions) (Result, error) {
 		if vt.enableAsyncUploadCassettes {
 			w, err := fsnotify.NewWatcher()
 			if err != nil {
-				return Result{}, fmt.Errorf("failed to create watcher")
+				return Result{}, fmt.Errorf("failed to create watcher: %w", err)
 			}
 			defer w.Close()
 			if err := w.Add(cassettePath); err != nil {
-				return Result{}, fmt.Errorf("failed to add cassette path into watcher")
+				return Result{}, fmt.Errorf("failed to add cassette path into watcher: %w", err)
 			}
 			vt.watcher = w
 			go vt.asyncUploadCassettes(opt.Version, opt.UploadBranchName, w)
 		}
 	}
 
-	running := make(chan struct{}, parallelJobs)
-	outputs := make(chan string, len(opt.TestDirs)*len(opt.Tests))
-	wg := &sync.WaitGroup{}
-	wg.Add(len(opt.TestDirs) * len(opt.Tests))
-	errs := make(chan error, len(opt.TestDirs)*len(opt.Tests)*2)
-	for _, testDir := range opt.TestDirs {
-		for _, test := range opt.Tests {
-			running <- struct{}{}
-			go vt.runInParallel(opt.Mode, opt.Version, testDir, test, logPath, cassettePath, running, wg, outputs, errs)
-		}
+	pkgParallelism := replayingPackageParallelism
+	testParallelism := replayingTestParallelism
+	if opt.Mode == Recording {
+		pkgParallelism = recordingPackageParallelism
+		testParallelism = recordingTestParallelism
 	}
 
-	wg.Wait()
-
-	close(outputs)
-	close(errs)
-
-	// Leave repo directory.
-	if err := vt.rnr.PopDir(); err != nil {
-		return Result{}, err
-	}
-	var output string
-	for otpt := range outputs {
-		output += otpt
-	}
-	logFileName := filepath.Join(vt.baseDir, "testlogs", fmt.Sprintf("%s_test.log", opt.Mode.Lower()))
-	if err := vt.rnr.WriteFile(logFileName, output); err != nil {
-		return Result{}, err
-	}
-	var testErr error
-	for err := range errs {
-		if err != nil {
-			testErr = err
-			break
-		}
-	}
-	return collectResult(output), testErr
-}
-
-func (vt *Tester) runInParallel(mode Mode, version provider.Version, testDir, test, logPath, cassettePath string, running <-chan struct{}, wg *sync.WaitGroup, outputs chan<- string, errs chan<- error) {
-	args := []string{
-		"test",
-		testDir,
-		"-parallel",
-		"1",
-		"-v",
-		"-run=" + test + "$",
-		"-timeout",
-		replayingTimeout,
-		"-ldflags=-X=github.com/hashicorp/terraform-provider-google-beta/version.ProviderVersion=acc",
-		"-vet=off",
-	}
 	env := map[string]string{
 		"VCR_PATH":                   cassettePath,
-		"VCR_MODE":                   mode.Upper(),
-		"ACCTEST_PARALLELISM":        "1",
+		"VCR_MODE":                   opt.Mode.Upper(),
+		"ACCTEST_PARALLELISM":        strconv.Itoa(testParallelism),
 		"GOOGLE_CREDENTIALS":         vt.env["SA_KEY"],
-		"GOOGLE_TEST_DIRECTORY":      testDir,
+		"GOOGLE_TEST_DIRECTORY":      strings.Join(opt.TestDirs, " "),
 		"TF_LOG":                     "DEBUG",
 		"TF_LOG_CORE":                "WARN",
 		"TF_LOG_SDK_FRAMEWORK":       "INFO",
@@ -463,25 +320,74 @@ func (vt *Tester) runInParallel(mode Mode, version provider.Version, testDir, te
 	for ev, val := range vt.env {
 		env[ev] = val
 	}
-	output, testErr := vt.rnr.Run("go", args, env)
-	outputs <- output
-	if testErr != nil {
-		// Use error as output for log.
-		output = fmt.Sprintf("Error %s tests:\n%v", mode.Lower(), testErr)
-		errs <- testErr
+	var printedEnv string
+	for ev, val := range env {
+		if !safeToLog[ev] {
+			val = "{hidden}"
+		}
+		printedEnv += fmt.Sprintf("%s=%s\n", ev, val)
 	}
-	logFileName := filepath.Join(vt.baseDir, "testlogs", mode.Lower()+"_build", fmt.Sprintf("%s_%s_test.log", test, mode.Lower()))
-	// Write output (or error) to test log.
-	// Append to existing log file.
-	previousLog, _ := vt.rnr.ReadFile(logFileName)
-	if previousLog != "" {
-		output = previousLog + "\n" + output
+
+	runPatterns := []string{"-run=TestAcc"}
+	if targeted {
+		runPatterns = nil
+		for chunk := range slices.Chunk(opt.Tests, maxTestsPerRun) {
+			runPatterns = append(runPatterns, "-run=^("+strings.Join(chunk, "|")+")$")
+		}
 	}
-	if err := vt.rnr.WriteFile(logFileName, output); err != nil {
-		errs <- fmt.Errorf("error writing log: %v, test output: %v", err, output)
+
+	var allOut strings.Builder
+	var testErr error
+	for _, runPattern := range runPatterns {
+		args := []string{"test"}
+		args = append(args, opt.TestDirs...)
+		// Explicitly cap -p (package parallelism) and -parallel (in-package test parallelism)
+		// to prevent OOM during replay and excessive concurrent API traffic during recording.
+		args = append(args,
+			"-json",
+			"-p",
+			strconv.Itoa(pkgParallelism),
+			"-parallel",
+			strconv.Itoa(testParallelism),
+			runPattern,
+			"-timeout",
+			testTimeout,
+			"-ldflags=-X=github.com/hashicorp/terraform-provider-google-beta/version.ProviderVersion=acc",
+			"-vet=off",
+		)
+		fmt.Printf(`Running go:
+	env:
+%v
+	args:
+%s
+`, printedEnv, strings.Join(args, " "))
+		rawOut, batchErr := vt.rnr.Run("go", args, env)
+		if batchErr != nil {
+			testErr = errors.Join(testErr, batchErr)
+			if strings.TrimSpace(rawOut) == "" {
+				rawOut = fmt.Sprintf("Error %s tests:\n%v\n", opt.Mode.Lower(), batchErr)
+			}
+		}
+		if rawOut != "" {
+			if allOut.Len() > 0 && !strings.HasSuffix(allOut.String(), "\n") {
+				allOut.WriteByte('\n')
+			}
+			allOut.WriteString(rawOut)
+		}
 	}
-	<-running
-	wg.Done()
+
+	result, buildLog, perTestLogs := parseTestJSON(allOut.String(), targeted)
+	logFileName := filepath.Join(vt.baseDir, "testlogs", fmt.Sprintf("%s_test.log", opt.Mode.Lower()))
+	if err := vt.rnr.WriteFile(logFileName, buildLog); err != nil {
+		return Result{}, fmt.Errorf("error writing log: %v, test output: %v", err, buildLog)
+	}
+	for _, testName := range slices.Sorted(maps.Keys(perTestLogs)) {
+		perTestLog := filepath.Join(perTestBuildLogDir, fmt.Sprintf("%s_%s_test.log", testName, opt.Mode.Lower()))
+		if err := vt.rnr.WriteFile(perTestLog, perTestLogs[testName]); err != nil {
+			return Result{}, fmt.Errorf("error writing log for %s: %v", testName, err)
+		}
+	}
+	return result, testErr
 }
 
 func (vt *Tester) makeLogPath(mode Mode, version provider.Version) (string, error) {
@@ -501,7 +407,7 @@ func (vt *Tester) makeLogPath(mode Mode, version provider.Version) (string, erro
 type UploadLogsOptions struct {
 	Head           string
 	BuildID        string
-	Parallel       bool
+	Parallel       bool // upload per-test build logs from <mode>_build/
 	AfterRecording bool
 	Mode           Mode
 	Version        provider.Version
@@ -679,14 +585,14 @@ func (vt *Tester) Cleanup() error {
 // Returns a list of all directories to run tests in.
 // Must be called after changing into the provider dir.
 func (vt *Tester) googleTestDirectory() ([]string, error) {
-	var testDirs []string
-	if allPackages, err := vt.rnr.Run("go", []string{"list", "./..."}, nil); err != nil {
+	allPackages, err := vt.rnr.Run("go", []string{"list", "./..."}, nil)
+	if err != nil {
 		return nil, err
-	} else {
-		for _, dir := range strings.Split(allPackages, "\n") {
-			if !strings.Contains(dir, "github.com/hashicorp/terraform-provider-google-beta/scripts") {
-				testDirs = append(testDirs, dir)
-			}
+	}
+	var testDirs []string
+	for _, dir := range strings.Fields(allPackages) {
+		if !strings.Contains(dir, "github.com/hashicorp/terraform-provider-google-beta/scripts") {
+			testDirs = append(testDirs, dir)
 		}
 	}
 	return testDirs, nil
@@ -713,62 +619,127 @@ func (vt *Tester) printLogs(logPath string) {
 	})
 }
 
-func collectResult(output string) Result {
-	matches := testResultsExpression.FindAllStringSubmatch(output, -1)
-	resultSets := make(map[string]map[string]struct{}, 4)
-	for _, submatches := range matches {
-		if len(submatches) != 3 {
-			fmt.Printf("Warning: unexpected regex match found in test output: %v", submatches)
+// testEvent matches the JSON event schema emitted by `go test -json` (cmd/test2json).
+type testEvent struct {
+	Action      string `json:"Action"`
+	Package     string `json:"Package"`
+	Test        string `json:"Test"`
+	Output      string `json:"Output"`
+	FailedBuild string `json:"FailedBuild"`
+}
+
+// parseTestJSON parses a `go test -json` stdout stream, returning structured
+// test outcomes, an un-interleaved human-readable build log, and (when targeted)
+// per-test build logs keyed by top-level test name.
+func parseTestJSON(output string, targeted bool) (Result, string, map[string]string) {
+	tests := map[string]map[string]struct{}{"pass": {}, "fail": {}, "skip": {}}
+	subtests := map[string]map[string]struct{}{"pass": {}, "fail": {}, "skip": {}}
+	buildFailures := make(map[string]struct{})
+	var panics []string
+
+	var buildLog strings.Builder
+	pkgBuf := make(map[string]*strings.Builder)
+	pkgHadTests := make(map[string]bool)
+	testLogs := make(map[string]*strings.Builder)
+
+	appendBuf := func(m map[string]*strings.Builder, key, s string) {
+		b, ok := m[key]
+		if !ok {
+			b = &strings.Builder{}
+			m[key] = b
+		}
+		b.WriteString(s)
+	}
+
+	for rawLine := range strings.SplitSeq(output, "\n") {
+		line := strings.TrimRight(rawLine, "\r")
+		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		if _, ok := resultSets[submatches[1]]; !ok {
-			resultSets[submatches[1]] = make(map[string]struct{})
-		}
-		resultSets[submatches[1]][submatches[2]] = struct{}{}
-	}
-	matches = subtestResultsExpression.FindAllStringSubmatch(output, -1)
-	subtestResultSets := make(map[string]map[string]struct{}, 4)
-	for _, submatches := range matches {
-		if len(submatches) != 4 {
-			fmt.Printf("Warning: unexpected regex match found in test output: %v", submatches)
+		var ev testEvent
+		if err := json.Unmarshal([]byte(line), &ev); err != nil || ev.Action == "" {
+			buildLog.WriteString(line)
+			buildLog.WriteByte('\n')
+			if strings.HasPrefix(line, "panic: ") {
+				panics = append(panics, line)
+			}
 			continue
 		}
-		if _, ok := subtestResultSets[submatches[1]]; !ok {
-			subtestResultSets[submatches[1]] = make(map[string]struct{})
-		}
-		subtestResultSets[submatches[1]][fmt.Sprintf("%s__%s", submatches[2], submatches[3])] = struct{}{}
-	}
-	results := make(map[string][]string, 5)
-	results["PANIC"] = testPanicExpression.FindAllString(output, -1)
-	sort.Strings(results["PANIC"])
 
-	buildFailuresMatches := buildFailedExpression.FindAllStringSubmatch(output, -1)
-	for _, submatches := range buildFailuresMatches {
-		if len(submatches) == 2 {
-			results["BUILD_FAILURE"] = append(results["BUILD_FAILURE"], filepath.Base(submatches[1]))
+		switch ev.Action {
+		case "build-output":
+			buildLog.WriteString(ev.Output)
+		case "output":
+			for outLine := range strings.SplitSeq(ev.Output, "\n") {
+				if outLine = strings.TrimRight(outLine, "\r"); strings.HasPrefix(outLine, "panic: ") {
+					panics = append(panics, outLine)
+				}
+			}
+			if ev.Package != "" {
+				appendBuf(pkgBuf, ev.Package, ev.Output)
+			} else {
+				buildLog.WriteString(ev.Output)
+			}
+			if ev.Test != "" {
+				if ev.Package != "" {
+					pkgHadTests[ev.Package] = true
+				}
+				if targeted {
+					rootTest, _, _ := strings.Cut(ev.Test, "/")
+					appendBuf(testLogs, rootTest, ev.Output)
+				}
+			}
+		case "pass", "fail", "skip":
+			if ev.Test != "" {
+				if ev.Package != "" {
+					pkgHadTests[ev.Package] = true
+				}
+				parent, sub, hasSub := strings.Cut(ev.Test, "/")
+				if !strings.HasPrefix(parent, "TestAcc") {
+					continue
+				}
+				if !hasSub {
+					tests[ev.Action][parent] = struct{}{}
+				} else if !strings.Contains(sub, "/") {
+					subtests[ev.Action][parent+"__"+sub] = struct{}{}
+				}
+				continue
+			}
+
+			// Package-level completion event (ev.Test == "").
+			if ev.Action == "fail" && ev.FailedBuild != "" && ev.Package != "" {
+				buildFailures[filepath.Base(ev.Package)] = struct{}{}
+			}
+			if b, ok := pkgBuf[ev.Package]; ok {
+				if !targeted || pkgHadTests[ev.Package] || ev.Action == "fail" {
+					buildLog.WriteString(b.String())
+				}
+				delete(pkgBuf, ev.Package)
+			}
+			delete(pkgHadTests, ev.Package)
 		}
 	}
-	sort.Strings(results["BUILD_FAILURE"])
 
-	subtestResults := make(map[string][]string, 3)
-	for _, kind := range []string{"FAIL", "PASS", "SKIP"} {
-		for test := range resultSets[kind] {
-			results[kind] = append(results[kind], test)
+	for _, pkg := range slices.Sorted(maps.Keys(pkgBuf)) {
+		buildLog.WriteString(pkgBuf[pkg].String())
+	}
+	slices.Sort(panics)
+
+	var perTestLogs map[string]string
+	if len(testLogs) > 0 {
+		perTestLogs = make(map[string]string, len(testLogs))
+		for k, b := range testLogs {
+			perTestLogs[k] = b.String()
 		}
-		sort.Strings(results[kind])
-		for subtest := range subtestResultSets[kind] {
-			subtestResults[kind] = append(subtestResults[kind], subtest)
-		}
-		sort.Strings(subtestResults[kind])
 	}
 	return Result{
-		FailedTests:     results["FAIL"],
-		PassedTests:     results["PASS"],
-		SkippedTests:    results["SKIP"],
-		FailedSubtests:  subtestResults["FAIL"],
-		PassedSubtests:  subtestResults["PASS"],
-		SkippedSubtests: subtestResults["SKIP"],
-		Panics:          results["PANIC"],
-		BuildFailures:   results["BUILD_FAILURE"],
-	}
+		PassedTests:     slices.Sorted(maps.Keys(tests["pass"])),
+		SkippedTests:    slices.Sorted(maps.Keys(tests["skip"])),
+		FailedTests:     slices.Sorted(maps.Keys(tests["fail"])),
+		PassedSubtests:  slices.Sorted(maps.Keys(subtests["pass"])),
+		SkippedSubtests: slices.Sorted(maps.Keys(subtests["skip"])),
+		FailedSubtests:  slices.Sorted(maps.Keys(subtests["fail"])),
+		Panics:          panics,
+		BuildFailures:   slices.Sorted(maps.Keys(buildFailures)),
+	}, buildLog.String(), perTestLogs
 }
