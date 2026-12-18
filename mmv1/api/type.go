@@ -544,6 +544,18 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s cannot be required because it has an output ancestor in resource %s", fullFieldPath, rName))
 	}
 
+	if t.MinVersion == "beta" {
+		if t.ResourceMetadata != nil && t.ResourceMetadata.MinVersion == "beta" {
+			es = append(es, fmt.Errorf("property %s has redundant `min_version: beta` because resource %s already has `min_version: beta`", fullFieldPath, rName))
+		} else if t.ResourceMetadata != nil && t.ResourceMetadata.MinVersion == "" &&
+			t.ResourceMetadata.ProductMetadata != nil && len(t.ResourceMetadata.ProductMetadata.Versions) > 0 &&
+			!t.ResourceMetadata.ProductMetadata.ExistsAtVersion("ga") && t.ResourceMetadata.ProductMetadata.ExistsAtVersion("beta") {
+			es = append(es, fmt.Errorf("property %s has redundant `min_version: beta` because product %s has no GA version", fullFieldPath, t.ResourceMetadata.ProductMetadata.Name))
+		} else if t.hasBetaAncestor() {
+			es = append(es, fmt.Errorf("property %s has redundant `min_version: beta` because an ancestor field already has `min_version: beta` in resource %s", fullFieldPath, rName))
+		}
+	}
+
 	if t.Output && (t.IsA("Enum") || (t.IsA("Array") && t.ItemType != nil && t.ItemType.IsA("Enum"))) {
 		es = append(es, fmt.Errorf("property %s cannot be an output-only Enum in resource %s; use String instead", fullFieldPath, rName))
 	}
@@ -743,6 +755,21 @@ func (t *Type) hasOutputAncestor() bool {
 	for p := t.ParentMetadata; p != nil && !seen[p]; p = p.ParentMetadata {
 		seen[p] = true
 		if p.Output {
+			return true
+		}
+	}
+	return false
+}
+
+// hasBetaAncestor reports whether any ancestor of t has MinVersion set to "beta".
+func (t *Type) hasBetaAncestor() bool {
+	if t == nil {
+		return false
+	}
+	seen := map[*Type]bool{t: true}
+	for p := t.ParentMetadata; p != nil && !seen[p]; p = p.ParentMetadata {
+		seen[p] = true
+		if p.MinVersion == "beta" {
 			return true
 		}
 	}
