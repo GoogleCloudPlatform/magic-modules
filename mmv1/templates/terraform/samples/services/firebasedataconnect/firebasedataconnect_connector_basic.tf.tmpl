@@ -1,0 +1,12 @@
+resource "google_firebase_data_connect_connector" "{{$.PrimaryResourceId}}" {
+  location     = "us-central1"
+  service      = "{{index $.Vars "service_id"}}"
+  connector_id = "{{index $.ResourceIdVars "connector_id"}}"
+
+  source {
+    files {
+      path    = "queries.gql"
+      content = "query ListItems @auth(level: PUBLIC) { items { id title } }"
+    }
+  }
+}

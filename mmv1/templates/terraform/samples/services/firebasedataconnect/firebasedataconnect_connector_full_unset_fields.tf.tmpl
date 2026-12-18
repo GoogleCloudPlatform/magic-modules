@@ -1,0 +1,18 @@
+resource "google_firebase_data_connect_connector" "{{$.PrimaryResourceId}}" {
+  location     = "us-central1"
+  service      = "{{index $.Vars "service_id"}}"
+  connector_id = "{{index $.ResourceIdVars "connector_id"}}"
+
+  client_cache {}
+
+  source {
+    files {
+      path    = "queries_v2.gql"
+      content = "query ListItemTitles @auth(level: PUBLIC) { items { title } }"
+    }
+    files {
+      path    = "mutations.gql"
+      content = "mutation CreateItem($title: String!) @auth(level: USER) { item_insert(data: { title: $title }) }"
+    }
+  }
+}
