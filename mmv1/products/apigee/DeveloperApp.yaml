@@ -29,6 +29,8 @@ update_mask: false
 update_verb: PUT
 import_format:
   - '{{org_id}}/developers/{{developer_email}}/apps/{{name}}'
+generate_list_resource: true
+collection_url_key: 'app'
 custom_code:
   decoder: templates/terraform/decoders/apigee_developer_app.go.tmpl
   constants: templates/terraform/constants/apigee_developer_app.go.tmpl
