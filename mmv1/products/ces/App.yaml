@@ -935,23 +935,13 @@ properties:
               description: Maximum number of the elements for Type.ARRAY.
             - name: maximum
               type: Double
-              description: |-
-                Maximum value for Type.INTEGER and Type.NUMBER.
-                Note: Explicit `0` is preserved on create and on updates that modify
-                `variable_declarations`, but changing an existing bound solely between
-                unset and `0` without another change in `variable_declarations` is not
-                detected as a diff by Terraform Plugin SDKv2.
+              description: Maximum value for Type.INTEGER and Type.NUMBER.
             - name: minItems
               type: Integer
               description: Minimum number of the elements for Type.ARRAY.
             - name: minimum
               type: Double
-              description: |-
-                Minimum value for Type.INTEGER and Type.NUMBER.
-                Note: Explicit `0` is preserved on create and on updates that modify
-                `variable_declarations`, but changing an existing bound solely between
-                unset and `0` without another change in `variable_declarations` is not
-                detected as a diff by Terraform Plugin SDKv2.
+              description: Minimum value for Type.INTEGER and Type.NUMBER.
   - name: clientCertificateSettings
     type: NestedObject
     description: The default client certificate settings for the app.
