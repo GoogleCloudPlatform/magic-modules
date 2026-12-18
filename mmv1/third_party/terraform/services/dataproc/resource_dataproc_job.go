@@ -1097,6 +1097,7 @@ func expandPigJob(config map[string]interface{}) *dataproc.PigJob {
 	if v, ok := config["properties"]; ok {
 		job.Properties = tpgresource.ConvertStringMap(v.(map[string]interface{}))
 	}
+	// Guard len(l) > 0 to avoid sending an empty loggingConfig when omitted.
 	if v, ok := config["logging_config"]; ok {
 		if l := v.([]interface{}); len(l) > 0 {
 			job.LoggingConfig = expandLoggingConfig(tpgresource.ExtractFirstMapConfig(l))
@@ -1207,6 +1208,7 @@ func expandSparkSqlJob(config map[string]interface{}) *dataproc.SparkSqlJob {
 	if v, ok := config["properties"]; ok {
 		job.Properties = tpgresource.ConvertStringMap(v.(map[string]interface{}))
 	}
+	// Guard len(l) > 0 to avoid sending an empty loggingConfig when omitted.
 	if v, ok := config["logging_config"]; ok {
 		if l := v.([]interface{}); len(l) > 0 {
 			job.LoggingConfig = expandLoggingConfig(tpgresource.ExtractFirstMapConfig(l))
@@ -1291,7 +1293,6 @@ func flattenPrestoJob(job *dataproc.PrestoJob) []map[string]interface{} {
 			"query_file_uri":      job.QueryFileUri,
 			"properties":          job.Properties,
 			"output_format":       job.OutputFormat,
-			"logging_config":      flattenLoggingConfig(job.LoggingConfig),
 		},
 	}
 }
@@ -1323,11 +1324,6 @@ func expandPrestoJob(config map[string]interface{}) *dataproc.PrestoJob {
 	}
 	if v, ok := config["output_format"]; ok {
 		job.OutputFormat = v.(string)
-	}
-	if v, ok := config["logging_config"]; ok {
-		if l := v.([]interface{}); len(l) > 0 {
-			job.LoggingConfig = expandLoggingConfig(tpgresource.ExtractFirstMapConfig(l))
-		}
 	}
 
 	return job

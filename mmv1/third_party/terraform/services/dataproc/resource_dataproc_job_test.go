@@ -531,9 +531,11 @@ func testAccCheckDataprocJobAttrMatch(n, jobType string, job *dataproc.Job) reso
 			jobTests = append(jobTests, jobTestField{"pig_config.0.script_variables", job.PigJob.ScriptVariables})
 			jobTests = append(jobTests, jobTestField{"pig_config.0.properties", job.PigJob.Properties})
 			jobTests = append(jobTests, jobTestField{"pig_config.0.jar_file_uris", job.PigJob.JarFileUris})
+			var logLevels map[string]string
 			if job.PigJob.LoggingConfig != nil {
-				jobTests = append(jobTests, jobTestField{"pig_config.0.logging_config.0.driver_log_levels", job.PigJob.LoggingConfig.DriverLogLevels})
+				logLevels = job.PigJob.LoggingConfig.DriverLogLevels
 			}
+			jobTests = append(jobTests, jobTestField{"pig_config.0.logging_config.0.driver_log_levels", logLevels})
 		}
 		if jobType == "sparksql_config" {
 			queries := []string{}
@@ -545,9 +547,11 @@ func testAccCheckDataprocJobAttrMatch(n, jobType string, job *dataproc.Job) reso
 			jobTests = append(jobTests, jobTestField{"sparksql_config.0.script_variables", job.SparkSqlJob.ScriptVariables})
 			jobTests = append(jobTests, jobTestField{"sparksql_config.0.properties", job.SparkSqlJob.Properties})
 			jobTests = append(jobTests, jobTestField{"sparksql_config.0.jar_file_uris", job.SparkSqlJob.JarFileUris})
+			var logLevels map[string]string
 			if job.SparkSqlJob.LoggingConfig != nil {
-				jobTests = append(jobTests, jobTestField{"sparksql_config.0.logging_config.0.driver_log_levels", job.SparkSqlJob.LoggingConfig.DriverLogLevels})
+				logLevels = job.SparkSqlJob.LoggingConfig.DriverLogLevels
 			}
+			jobTests = append(jobTests, jobTestField{"sparksql_config.0.logging_config.0.driver_log_levels", logLevels})
 		}
 		if jobType == "presto_config" {
 			queries := []string{}
@@ -560,9 +564,6 @@ func testAccCheckDataprocJobAttrMatch(n, jobType string, job *dataproc.Job) reso
 			jobTests = append(jobTests, jobTestField{"presto_config.0.query_file_uri", job.PrestoJob.QueryFileUri})
 			jobTests = append(jobTests, jobTestField{"presto_config.0.properties", job.PrestoJob.Properties})
 			jobTests = append(jobTests, jobTestField{"presto_config.0.output_format", job.PrestoJob.OutputFormat})
-			if job.PrestoJob.LoggingConfig != nil {
-				jobTests = append(jobTests, jobTestField{"presto_config.0.logging_config.0.driver_log_levels", job.PrestoJob.LoggingConfig.DriverLogLevels})
-			}
 		}
 
 		for _, attrs := range jobTests {

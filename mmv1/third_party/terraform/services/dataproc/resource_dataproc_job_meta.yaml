@@ -59,7 +59,6 @@ fields:
   - field: 'presto_config.continue_on_failure'
     api_field: 'prestoJob.continueOnFailure'
   - field: 'presto_config.logging_config.driver_log_levels'
-    api_field: 'prestoJob.loggingConfig.driverLogLevels'
   - field: 'presto_config.output_format'
     api_field: 'prestoJob.outputFormat'
   - field: 'presto_config.properties'
