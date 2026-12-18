@@ -63,6 +63,13 @@ custom_code:
   post_update: 'templates/terraform/post_create/compute_backend_service_security_policy.go.tmpl'
   tgc_decoder: 'templates/tgc_next/decoders/compute_backend_service.go.tmpl'
 schema_version: 1
+sweeper:
+  dependencies:
+    - "google_compute_url_map"
+    - "google_compute_global_forwarding_rule"
+    - "google_compute_forwarding_rule"
+    - "google_compute_target_tcp_proxy"
+    - "google_compute_target_ssl_proxy"
 samples:
   - name: 'backend_service_basic'
     primary_resource_id: 'default'

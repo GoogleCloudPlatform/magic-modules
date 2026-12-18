@@ -55,10 +55,15 @@ custom_code:
   constants: 'templates/terraform/constants/compute_address.go.tmpl'
   post_create: 'templates/terraform/post_create/labels.tmpl'
 sweeper:
+  dependencies:
+    - "google_network_services_gateway"
+    - "google_compute_forwarding_rule"
+    - "google_compute_router"
   url_substitutions:
     - region: "us-west2"
     - region: "us-central1"
     - region: "us-east1"
+    - region: "us-east4"
     - region: "europe-west1"
     - region: "us-west1"
 samples:

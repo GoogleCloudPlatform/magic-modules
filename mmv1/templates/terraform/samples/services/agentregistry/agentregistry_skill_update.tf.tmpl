@@ -1,4 +1,4 @@
-resource "google_agent_registry_skill" "{{.PrimaryResourceId}}" {
+resource "google_agent_registry_skill" "{{$.PrimaryResourceId}}" {
   location     = "global"
   skill_id     = "{{index $.ResourceIdVars "skill_id"}}"
   display_name = "Updated Test Skill"

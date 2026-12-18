@@ -22,6 +22,8 @@ create_url: projects/{{project}}/locations/{{location}}/runtimeProjectAttachment
 id_format: projects/{{project}}/locations/{{location}}/runtimeProjectAttachments/{{runtime_project_attachment_id}}
 import_format:
   - projects/{{project}}/locations/{{location}}/runtimeProjectAttachments/{{runtime_project_attachment_id}}
+# Skipping the sweeper because acceptance tests create ephemeral host and runtime projects with apihub.googleapis.com enabled (cleaned up by the project sweeper) rather than using the default test project.
+exclude_sweeper: true
 samples:
   - name: apihub_runtime_project_attachment_basic
     primary_resource_id: apihub_runtime_project_attachment
