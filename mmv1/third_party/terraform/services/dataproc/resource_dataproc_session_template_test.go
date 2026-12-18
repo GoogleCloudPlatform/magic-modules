@@ -1,6 +1,7 @@
 package dataproc_test
 
 import (
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -45,7 +46,7 @@ func TestAccDataprocSessionTemplate_update(t *testing.T) {
 				ResourceName:            "google_dataproc_session_template.dataproc_session_templates_jupyter_update",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "location", "runtime_config.0.properties", "terraform_labels"},
+				ImportStateVerifyIgnore: []string{"display_name", "jupyter_session.0.display_name", "labels", "location", "runtime_config.0.properties", "terraform_labels"},
 			},
 			{
 				Config: testAccDataprocSessionTemplate_updated(context),
@@ -59,7 +60,7 @@ func TestAccDataprocSessionTemplate_update(t *testing.T) {
 				ResourceName:            "google_dataproc_session_template.dataproc_session_templates_jupyter_update",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "location", "runtime_config.0.properties", "terraform_labels"},
+				ImportStateVerifyIgnore: []string{"display_name", "jupyter_session.0.display_name", "labels", "location", "runtime_config.0.properties", "terraform_labels"},
 			},
 		},
 	})
@@ -195,6 +196,394 @@ resource "google_dataproc_metastore_service" "ms" {
     consumers {
       subnetwork = "projects/%{project_name}/regions/us-east1/subnetworks/%{subnetwork_name}"
     }
+  }
+}
+`, context)
+}
+
+func TestAccDataprocSessionTemplate_displayNameSparkConnect(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"project_name":  envvar.GetTestProjectFromEnv(),
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocSessionTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocSessionTemplate_displayNameSparkConnect(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_session_template.spark_connect", "display_name", "Spark Connect Template"),
+				),
+			},
+			{
+				ResourceName:            "google_dataproc_session_template.spark_connect",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"location"},
+			},
+			{
+				Config: testAccDataprocSessionTemplate_displayNameSparkConnectUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_session_template.spark_connect", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_session_template.spark_connect", "display_name", "Updated Spark Connect Template"),
+				),
+			},
+			{
+				ResourceName:            "google_dataproc_session_template.spark_connect",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"location"},
+			},
+			{
+				Config: testAccDataprocSessionTemplate_displayNameSparkConnectUnset(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_session_template.spark_connect", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_session_template.spark_connect", "display_name", ""),
+				),
+			},
+			{
+				ResourceName:            "google_dataproc_session_template.spark_connect",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"location"},
+			},
+		},
+	})
+}
+
+func testAccDataprocSessionTemplate_displayNameSparkConnect(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_session_template" "spark_connect" {
+  name         = "projects/%{project_name}/locations/us-east1/sessionTemplates/tf-test-sc-dn-%{random_suffix}"
+  location     = "us-east1"
+  display_name = "Spark Connect Template"
+
+  runtime_config {
+    version = "2.2"
+  }
+
+  environment_config {
+    execution_config {
+      ttl = "3600s"
+    }
+  }
+
+  spark_connect_session {
+  }
+}
+`, context)
+}
+
+func testAccDataprocSessionTemplate_displayNameSparkConnectUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_session_template" "spark_connect" {
+  name         = "projects/%{project_name}/locations/us-east1/sessionTemplates/tf-test-sc-dn-%{random_suffix}"
+  location     = "us-east1"
+  display_name = "Updated Spark Connect Template"
+
+  runtime_config {
+    version = "2.2"
+  }
+
+  environment_config {
+    execution_config {
+      ttl = "3600s"
+    }
+  }
+
+  spark_connect_session {
+  }
+}
+`, context)
+}
+
+func testAccDataprocSessionTemplate_displayNameSparkConnectUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_session_template" "spark_connect" {
+  name     = "projects/%{project_name}/locations/us-east1/sessionTemplates/tf-test-sc-dn-%{random_suffix}"
+  location = "us-east1"
+
+  runtime_config {
+    version = "2.2"
+  }
+
+  environment_config {
+    execution_config {
+      ttl = "3600s"
+    }
+  }
+
+  spark_connect_session {
+  }
+}
+`, context)
+}
+
+func TestAccDataprocSessionTemplate_displayNameJupyter(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"project_name":  envvar.GetTestProjectFromEnv(),
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocSessionTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocSessionTemplate_displayNameJupyter(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_session_template.jupyter", "display_name", "Top Level Jupyter Template"),
+					resource.TestCheckResourceAttr("google_dataproc_session_template.jupyter", "jupyter_session.0.display_name", ""),
+				),
+			},
+			{
+				ResourceName:            "google_dataproc_session_template.jupyter",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"location"},
+			},
+			{
+				Config:      testAccDataprocSessionTemplate_displayNameJupyterConflict(context),
+				ExpectError: regexp.MustCompile("conflicts with"),
+			},
+			{
+				Config: testAccDataprocSessionTemplate_displayNameJupyterUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_session_template.jupyter", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_session_template.jupyter", "display_name", "Updated Top Level Jupyter Template"),
+					resource.TestCheckResourceAttr("google_dataproc_session_template.jupyter", "jupyter_session.0.display_name", ""),
+				),
+			},
+			{
+				ResourceName:            "google_dataproc_session_template.jupyter",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"location"},
+			},
+		},
+	})
+}
+
+func testAccDataprocSessionTemplate_displayNameJupyter(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_session_template" "jupyter" {
+  name         = "projects/%{project_name}/locations/us-east1/sessionTemplates/tf-test-jup-dn-%{random_suffix}"
+  location     = "us-east1"
+  display_name = "Top Level Jupyter Template"
+
+  runtime_config {
+    version = "2.2"
+  }
+
+  environment_config {
+    execution_config {
+      ttl = "3600s"
+    }
+  }
+
+  jupyter_session {
+    kernel = "PYTHON"
+  }
+}
+`, context)
+}
+
+func testAccDataprocSessionTemplate_displayNameJupyterUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_session_template" "jupyter" {
+  name         = "projects/%{project_name}/locations/us-east1/sessionTemplates/tf-test-jup-dn-%{random_suffix}"
+  location     = "us-east1"
+  display_name = "Updated Top Level Jupyter Template"
+
+  runtime_config {
+    version = "2.2"
+  }
+
+  environment_config {
+    execution_config {
+      ttl = "3600s"
+    }
+  }
+
+  jupyter_session {
+    kernel = "PYTHON"
+  }
+}
+`, context)
+}
+
+func testAccDataprocSessionTemplate_displayNameJupyterConflict(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_session_template" "jupyter" {
+  name         = "projects/%{project_name}/locations/us-east1/sessionTemplates/tf-test-jup-dn-%{random_suffix}"
+  location     = "us-east1"
+  display_name = "Top Level Name"
+
+  runtime_config {
+    version = "2.2"
+  }
+
+  environment_config {
+    execution_config {
+      ttl = "3600s"
+    }
+  }
+
+  jupyter_session {
+    kernel       = "PYTHON"
+    display_name = "Conflicting Nested Name"
+  }
+}
+`, context)
+}
+
+func TestAccDataprocSessionTemplate_displayNameJupyterMigration(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"project_name":  envvar.GetTestProjectFromEnv(),
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocSessionTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocSessionTemplate_displayNameJupyterLegacy(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_session_template.jupyter_migration", "display_name", ""),
+					resource.TestCheckResourceAttr("google_dataproc_session_template.jupyter_migration", "jupyter_session.0.display_name", "Legacy Jupyter Template"),
+				),
+			},
+			{
+				ResourceName:            "google_dataproc_session_template.jupyter_migration",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"display_name", "jupyter_session.0.display_name", "location"},
+			},
+			{
+				Config: testAccDataprocSessionTemplate_displayNameJupyterLegacyUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_session_template.jupyter_migration", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_session_template.jupyter_migration", "display_name", ""),
+					resource.TestCheckResourceAttr("google_dataproc_session_template.jupyter_migration", "jupyter_session.0.display_name", "Legacy Jupyter Template Updated"),
+				),
+			},
+			{
+				Config: testAccDataprocSessionTemplate_displayNameJupyterMigrated(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_session_template.jupyter_migration", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_session_template.jupyter_migration", "display_name", "Legacy Jupyter Template Updated"),
+					resource.TestCheckResourceAttr("google_dataproc_session_template.jupyter_migration", "jupyter_session.0.display_name", ""),
+				),
+			},
+			{
+				ResourceName:            "google_dataproc_session_template.jupyter_migration",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"location"},
+			},
+		},
+	})
+}
+
+func testAccDataprocSessionTemplate_displayNameJupyterLegacy(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_session_template" "jupyter_migration" {
+  name     = "projects/%{project_name}/locations/us-east1/sessionTemplates/tf-test-jup-mig-%{random_suffix}"
+  location = "us-east1"
+
+  runtime_config {
+    version = "2.2"
+  }
+
+  environment_config {
+    execution_config {
+      ttl = "3600s"
+    }
+  }
+
+  jupyter_session {
+    kernel       = "PYTHON"
+    display_name = "Legacy Jupyter Template"
+  }
+}
+`, context)
+}
+
+func testAccDataprocSessionTemplate_displayNameJupyterLegacyUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_session_template" "jupyter_migration" {
+  name     = "projects/%{project_name}/locations/us-east1/sessionTemplates/tf-test-jup-mig-%{random_suffix}"
+  location = "us-east1"
+
+  runtime_config {
+    version = "2.2"
+  }
+
+  environment_config {
+    execution_config {
+      ttl = "3600s"
+    }
+  }
+
+  jupyter_session {
+    kernel       = "PYTHON"
+    display_name = "Legacy Jupyter Template Updated"
+  }
+}
+`, context)
+}
+
+func testAccDataprocSessionTemplate_displayNameJupyterMigrated(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_session_template" "jupyter_migration" {
+  name         = "projects/%{project_name}/locations/us-east1/sessionTemplates/tf-test-jup-mig-%{random_suffix}"
+  location     = "us-east1"
+  display_name = "Legacy Jupyter Template Updated"
+
+  runtime_config {
+    version = "2.2"
+  }
+
+  environment_config {
+    execution_config {
+      ttl = "3600s"
+    }
+  }
+
+  jupyter_session {
+    kernel = "PYTHON"
   }
 }
 `, context)

@@ -1,7 +1,8 @@
 resource "google_dataproc_session_template" "{{$.PrimaryResourceId}}" {
-    name     = "projects/{{index $.TestEnvVars "project_name"}}/locations/us-east1/sessionTemplates/{{index $.ResourceIdVars "name"}}"
-    location = "us-east1"
-    labels   = {"session_template_test": "terraform"}
+    name         = "projects/{{index $.TestEnvVars "project_name"}}/locations/us-east1/sessionTemplates/{{index $.ResourceIdVars "name"}}"
+    location     = "us-east1"
+    display_name = "tf python kernel"
+    labels       = {"session_template_test": "terraform"}
 
     runtime_config {
       properties    = { "spark.dynamicAllocation.enabled": "false", "spark.executor.instances": "2" }
@@ -19,7 +20,6 @@ resource "google_dataproc_session_template" "{{$.PrimaryResourceId}}" {
     }
 
     jupyter_session {
-      kernel       = "PYTHON"
-      display_name = "tf python kernel"
+      kernel = "PYTHON"
     }
 }

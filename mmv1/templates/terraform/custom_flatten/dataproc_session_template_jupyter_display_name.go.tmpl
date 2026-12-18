@@ -1,0 +1,9 @@
+func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	if d == nil {
+		return ""
+	}
+	if s, ok := d.Get("jupyter_session.0.display_name").(string); !ok || s == "" {
+		return ""
+	}
+	return v
+}
