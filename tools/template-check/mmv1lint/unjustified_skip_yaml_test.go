@@ -301,6 +301,68 @@ samples:
 			},
 		},
 		{
+			name: "skip_func SkipTestUntil validates YYYY-MM-DD date even when commented",
+			files: []ChangedFile{
+				{
+					Path: "mmv1/products/foo/Bar.yaml",
+					Before: []byte(`name: Bar
+samples:
+  - name: 'legacy_invalid'
+    # pre-existing invalid date
+    skip_func: acctest.SkipTestUntil(t, "bad-date")
+  - name: 'edited_to_invalid'
+    # waiting for rollout
+    skip_func: acctest.SkipTestUntil(t, "2027-01-15")
+`),
+					After: []byte(`name: Bar
+samples:
+  - name: 'legacy_invalid'
+    # pre-existing invalid date
+    skip_func: acctest.SkipTestUntil(t, "bad-date")
+  - name: 'edited_to_invalid'
+    # waiting for rollout
+    skip_func: acctest.SkipTestUntil(t, "2027-13-01")
+  - name: 'commented_invalid'
+    skip_func: acctest.SkipTestUntil(t, "2027-02-30") # waiting for rollout
+  - name: 'uncommented_invalid'
+    skip_func: acctest.SkipTestUntil(t, "not-a-date")
+  - name: 'commented_valid'
+    skip_func: acctest.SkipTestUntil(t, "2027-06-30") # waiting for rollout
+`),
+				},
+			},
+			wantFindings: []Finding{
+				{
+					Rule:    "unjustified-skip",
+					File:    "mmv1/products/foo/Bar.yaml",
+					LineNum: 8,
+					Line:    `    skip_func: acctest.SkipTestUntil(t, "2027-13-01")`,
+					Message: "`acctest.SkipTestUntil` date must be a valid `YYYY-MM-DD` date literal",
+				},
+				{
+					Rule:    "unjustified-skip",
+					File:    "mmv1/products/foo/Bar.yaml",
+					LineNum: 10,
+					Line:    `    skip_func: acctest.SkipTestUntil(t, "2027-02-30") # waiting for rollout`,
+					Message: "`acctest.SkipTestUntil` date must be a valid `YYYY-MM-DD` date literal",
+				},
+				{
+					Rule:    "unjustified-skip",
+					File:    "mmv1/products/foo/Bar.yaml",
+					LineNum: 12,
+					Line:    `    skip_func: acctest.SkipTestUntil(t, "not-a-date")`,
+					Message: "`skip_func` requires an adjacent `#` comment justifying the API/test constraint",
+				},
+				{
+					Rule:    "unjustified-skip",
+					File:    "mmv1/products/foo/Bar.yaml",
+					LineNum: 12,
+					Line:    `    skip_func: acctest.SkipTestUntil(t, "not-a-date")`,
+					Message: "`acctest.SkipTestUntil` date must be a valid `YYYY-MM-DD` date literal",
+				},
+			},
+		},
+		{
 			name: "invalid YAML returns parse error",
 			files: []ChangedFile{
 				{

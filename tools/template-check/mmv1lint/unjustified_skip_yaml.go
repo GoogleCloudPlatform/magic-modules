@@ -3,12 +3,15 @@ package mmv1lint
 import (
 	"bytes"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
 
 const unjustifiedSkipRuleName = "unjustified-skip"
+
+var skipTestUntilYAMLRe = regexp.MustCompile(`SkipTestUntil\([^,]+,\s*"([^"]*)"\s*\)`)
 
 var unjustifiedSkipYAMLRule = Rule{
 	Name: unjustifiedSkipRuleName,
@@ -19,10 +22,11 @@ var unjustifiedSkipYAMLRule = Rule{
 }
 
 type yamlSkipEntry struct {
-	path      string
-	flag      string
-	line      int
-	justified bool
+	path        string
+	flag        string
+	line        int
+	justified   bool
+	invalidDate bool
 }
 
 type yamlSkipKey struct {
@@ -49,38 +53,60 @@ func checkUnjustifiedSkipYAML(files []ChangedFile) ([]Finding, error) {
 		}
 
 		beforeCounts := make(map[yamlSkipKey]int)
+		beforeInvalidCounts := make(map[yamlSkipKey]int)
 		if len(bytes.TrimSpace(f.Before)) > 0 {
 			beforeEntries, err := parseYAMLSkipEntries(f.Before)
 			if err != nil {
 				return nil, fmt.Errorf("parse %s (before): %w", f.Path, err)
 			}
 			for _, e := range beforeEntries {
-				beforeCounts[yamlSkipKey{path: e.path, flag: e.flag}]++
+				key := yamlSkipKey{path: e.path, flag: e.flag}
+				beforeCounts[key]++
+				if e.invalidDate {
+					beforeInvalidCounts[key]++
+				}
 			}
 		}
 
 		afterLines := strings.Split(string(f.After), "\n")
 		for _, e := range afterEntries {
 			key := yamlSkipKey{path: e.path, flag: e.flag}
+			isNew := true
 			if beforeCounts[key] > 0 {
 				beforeCounts[key]--
-				continue
+				isNew = false
 			}
-			if e.justified {
-				continue
+			isNewInvalid := false
+			if e.invalidDate {
+				if beforeInvalidCounts[key] > 0 {
+					beforeInvalidCounts[key]--
+				} else {
+					isNewInvalid = true
+				}
 			}
 
 			lineText := ""
 			if e.line > 0 && e.line <= len(afterLines) {
 				lineText = afterLines[e.line-1]
 			}
-			findings = append(findings, Finding{
-				Rule:    unjustifiedSkipRuleName,
-				File:    f.Path,
-				LineNum: e.line,
-				Line:    lineText,
-				Message: yamlSkipMessage(e.flag),
-			})
+			if isNew && !e.justified {
+				findings = append(findings, Finding{
+					Rule:    unjustifiedSkipRuleName,
+					File:    f.Path,
+					LineNum: e.line,
+					Line:    lineText,
+					Message: yamlSkipMessage(e.flag),
+				})
+			}
+			if isNewInvalid {
+				findings = append(findings, Finding{
+					Rule:    unjustifiedSkipRuleName,
+					File:    f.Path,
+					LineNum: e.line,
+					Line:    lineText,
+					Message: invalidSkipTestUntilDateMsg,
+				})
+			}
 		}
 	}
 	return findings, nil
@@ -145,10 +171,11 @@ func walkYAMLSkips(node *yaml.Node, path string, sampleNode *yaml.Node, out *[]y
 				val := unwrapAlias(v)
 				if val != nil && val.Kind == yaml.ScalarNode && val.ShortTag() != "!!null" && strings.TrimSpace(val.Value) != "" {
 					*out = append(*out, yamlSkipEntry{
-						path:      path,
-						flag:      k.Value,
-						line:      v.Line,
-						justified: isYAMLSkipJustified(k, v, sampleNode),
+						path:        path,
+						flag:        k.Value,
+						line:        v.Line,
+						justified:   isYAMLSkipJustified(k, v, sampleNode),
+						invalidDate: hasInvalidYAMLSkipTestUntilDate(val.Value),
 					})
 				}
 				continue
@@ -183,6 +210,15 @@ func walkYAMLSkips(node *yaml.Node, path string, sampleNode *yaml.Node, out *[]y
 			walkYAMLSkips(item, itemPath, nil, out)
 		}
 	}
+}
+
+func hasInvalidYAMLSkipTestUntilDate(val string) bool {
+	for _, m := range skipTestUntilYAMLRe.FindAllStringSubmatch(val, -1) {
+		if len(m) >= 2 && !isValidSkipTestUntilDate(m[1]) {
+			return true
+		}
+	}
+	return false
 }
 
 func isYAMLSkipJustified(keyNode, valNode, sampleNode *yaml.Node) bool {
