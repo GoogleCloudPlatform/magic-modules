@@ -1,0 +1,26 @@
+resource "google_gke_hub_membership" "{{$.PrimaryResourceId}}" {
+  membership_id = "{{index $.ResourceIdVars "name"}}"
+  endpoint {
+    on_prem_cluster {
+      resource_link = "//gkeonprem.googleapis.com/projects/123456789/locations/us-central1/vmwareClusters/my-cluster"
+      admin_cluster = false
+      cluster_type  = "USER"
+    }
+    kubernetes_resource {
+      membership_cr_manifest = <<-EOT
+        apiVersion: hub.gke.io/v1beta1
+        kind: Membership
+        metadata:
+          name: membership-updated
+        spec:
+          owner:
+            id: projects/{{index $.TestEnvVars "project"}}
+      EOT
+      resource_options {
+        connect_version = "20261029-03-00"
+        v1beta1_crd     = false
+        k8s_version     = "1.26"
+      }
+    }
+  }
+}

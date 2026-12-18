@@ -1,0 +1,15 @@
+resource "google_gke_hub_membership" "{{$.PrimaryResourceId}}" {
+  membership_id = "{{index $.ResourceIdVars "name"}}"
+  endpoint {
+    on_prem_cluster {
+      resource_link = "//gkeonprem.googleapis.com/projects/123456789/locations/us-central1/vmwareClusters/my-cluster"
+      admin_cluster = false
+      cluster_type  = "USER"
+    }
+    kubernetes_resource {
+      resource_options {
+        v1beta1_crd = true
+      }
+    }
+  }
+}

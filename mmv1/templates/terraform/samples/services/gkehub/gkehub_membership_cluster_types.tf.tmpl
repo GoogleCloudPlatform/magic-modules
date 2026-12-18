@@ -1,0 +1,44 @@
+resource "google_gke_hub_membership" "{{$.PrimaryResourceId}}" {
+  membership_id = "{{index $.ResourceIdVars "name"}}"
+  endpoint {
+    multi_cloud_cluster {
+      resource_link = "//gkemulticloud.googleapis.com/projects/123456789/locations/us-central1/awsClusters/my-aws-cluster"
+    }
+  }
+}
+
+resource "google_gke_hub_membership" "edge" {
+  membership_id = "{{index $.ResourceIdVars "edge_name"}}"
+  endpoint {
+    edge_cluster {
+      resource_link = "//edgecontainer.googleapis.com/projects/123456789/locations/us-central1/clusters/my-edge-cluster"
+    }
+  }
+}
+
+resource "google_gke_hub_membership" "appliance" {
+  membership_id = "{{index $.ResourceIdVars "appliance_name"}}"
+  endpoint {
+    appliance_cluster {
+      resource_link = "//transferappliance.googleapis.com/projects/123456789/locations/us-central1/appliances/my-appliance"
+    }
+  }
+}
+
+resource "google_gke_hub_membership" "on_prem" {
+  membership_id = "{{index $.ResourceIdVars "on_prem_name"}}"
+  endpoint {
+    on_prem_cluster {
+      resource_link = "//gkeonprem.googleapis.com/projects/123456789/locations/us-central1/bareMetalClusters/my-cluster"
+    }
+  }
+}
+
+resource "google_gke_hub_membership" "on_prem_admin" {
+  membership_id = "{{index $.ResourceIdVars "admin_name"}}"
+  endpoint {
+    on_prem_cluster {
+      admin_cluster = true
+    }
+  }
+}
