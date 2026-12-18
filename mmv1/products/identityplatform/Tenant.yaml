@@ -33,6 +33,10 @@ timeouts:
   delete_minutes: 20
 include_in_tgc_next: true
 generate_list_resource: true
+custom_code:
+  post_create: templates/terraform/post_create/identity_platform_tenant.go.tmpl
+  update_encoder: templates/terraform/update_encoder/identity_platform_tenant.go.tmpl
+  decoder: templates/terraform/decoders/identity_platform_tenant.go.tmpl
 samples:
   - name: identity_platform_tenant_basic
     primary_resource_id: tenant
@@ -73,6 +77,66 @@ samples:
           enable_anonymous_user: null
         test_vars_overrides:
           display_name: '"tf-test-anon-tenant"'
+  - name: identity_platform_tenant_recaptcha
+    primary_resource_id: tenant
+    steps:
+      - name: identity_platform_tenant_recaptcha
+        resource_id_vars:
+          web_key_name: recaptcha-web-key
+          ios_key_name: recaptcha-ios-key
+        vars:
+          project: null
+          display_name: tenant-recaptcha
+        test_vars_overrides:
+          project: BootstrapIdentityPlatformServiceAgent(t)
+          display_name: '"tf-test-recaptcha"'
+      - name: identity_platform_tenant_recaptcha_update
+        resource_id_vars:
+          web_key_name: recaptcha-web-key
+          ios_key_name: recaptcha-ios-key
+          android_key_name: recaptcha-android-key
+        vars:
+          project: null
+          display_name: tenant-recaptcha
+        test_vars_overrides:
+          project: BootstrapIdentityPlatformServiceAgent(t)
+          display_name: '"tf-test-recaptcha"'
+      - name: identity_platform_tenant_recaptcha_leaf_unset
+        resource_id_vars:
+          web_key_name: recaptcha-web-key
+        vars:
+          project: null
+          display_name: tenant-recaptcha
+        test_vars_overrides:
+          project: BootstrapIdentityPlatformServiceAgent(t)
+          display_name: '"tf-test-recaptcha"'
+      - name: identity_platform_tenant_recaptcha_nested_unset
+        resource_id_vars:
+          web_key_name: recaptcha-web-key
+        vars:
+          project: null
+          display_name: tenant-recaptcha
+        test_vars_overrides:
+          project: BootstrapIdentityPlatformServiceAgent(t)
+          display_name: '"tf-test-recaptcha"'
+      - name: identity_platform_tenant_recaptcha_state_unset
+        resource_id_vars:
+          web_key_name: recaptcha-web-key
+        vars:
+          project: null
+          display_name: tenant-recaptcha
+        test_vars_overrides:
+          project: BootstrapIdentityPlatformServiceAgent(t)
+          display_name: '"tf-test-recaptcha"'
+      - name: identity_platform_tenant_recaptcha_unset
+        resource_id_vars:
+          web_key_name: recaptcha-web-key
+        vars:
+          project: null
+          display_name: tenant-recaptcha
+        test_vars_overrides:
+          project: BootstrapIdentityPlatformServiceAgent(t)
+          display_name: '"tf-test-recaptcha"'
 parameters:
 properties:
   - name: name
@@ -122,3 +186,120 @@ properties:
             type: Boolean
             description: |
               When true, end users cannot delete their account on the associated project through any of our API methods.
+  - name: recaptchaConfig
+    type: NestedObject
+    description: |
+      The reCAPTCHA Enterprise integration config for the tenant.
+    properties:
+      - name: emailPasswordEnforcementState
+        type: Enum
+        description: |
+          The reCAPTCHA config for the email/password provider, containing the enforcement status.
+          The email/password provider contains all email-related user flows protected by reCAPTCHA.
+        enum_values:
+          - OFF
+          - AUDIT
+          - ENFORCE
+      - name: phoneEnforcementState
+        type: Enum
+        description: |
+          The reCAPTCHA config for the phone provider, containing the enforcement status.
+          The phone provider contains all SMS-related user flows protected by reCAPTCHA.
+        enum_values:
+          - OFF
+          - ENFORCE
+      - name: managedRules
+        type: Array
+        description: |
+          The managed rules for authentication action based on reCAPTCHA scores.
+          The rules are shared across providers for a given tenant project.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: endScore
+              type: Double
+              send_empty_value: true
+              description: |
+                The end score (inclusive) of the score range for an action.
+                Must be a value between 0.0 and 1.0, at 11 discrete values;
+                e.g. 0.0, 0.1, 0.2, 0.3, ... 0.9, 1.0.
+                A score of 0.0 indicates the riskiest request (likely a bot),
+                whereas 1.0 indicates the safest request (likely a human).
+            - name: action
+              type: Enum
+              required: true
+              description: |
+                The action taken if the reCAPTCHA score of a request is within the
+                interval [start_score, end_score].
+              enum_values:
+                - BLOCK
+      - name: tollFraudManagedRules
+        type: Array
+        description: |
+          The managed rules for the authentication action based on reCAPTCHA toll
+          fraud risk scores. Toll fraud managed rules only take effect when
+          `phone_enforcement_state` is `ENFORCE` and `use_sms_toll_fraud_protection`
+          is true.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: startScore
+              type: Double
+              send_empty_value: true
+              description: |
+                The start score (inclusive) for an action.
+                Must be a value between 0.0 and 1.0, at 11 discrete values;
+                e.g. 0.0, 0.1, 0.2, 0.3, ... 0.9, 1.0.
+                A score of 0.0 indicates the safest request (likely legitimate),
+                whereas 1.0 indicates the riskiest request (likely toll fraud).
+            - name: action
+              type: Enum
+              required: true
+              description: |
+                The action taken if the reCAPTCHA score of a request is within the
+                interval [start_score, end_score].
+              enum_values:
+                - BLOCK
+      - name: recaptchaKeys
+        type: Array
+        is_set: true
+        default_from_api: true
+        description: |
+          The reCAPTCHA Enterprise keys used by the tenant.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: key
+              type: String
+              required: true
+              description: |
+                The reCAPTCHA Enterprise key resource name, e.g.
+                "projects/{project}/keys/{key}".
+            - name: type
+              type: Enum
+              required: true
+              description: |
+                The client's platform type.
+              enum_values:
+                - WEB
+                - IOS
+                - ANDROID
+      - name: useAccountDefender
+        type: Boolean
+        send_empty_value: true
+        description: |
+          Whether to use the account defender for reCAPTCHA assessment.
+          Defaults to `false`.
+      - name: useSmsBotScore
+        type: Boolean
+        send_empty_value: true
+        description: |
+          Whether to use the reCAPTCHA Enterprise bot score for the reCAPTCHA phone provider.
+          Can only be true when `phone_enforcement_state` is `ENFORCE`.
+      - name: useSmsTollFraudProtection
+        type: Boolean
+        send_empty_value: true
+        description: |
+          Whether to use the reCAPTCHA Enterprise SMS toll fraud protection risk score
+          for the reCAPTCHA phone provider. Can only be true when `phone_enforcement_state`
+          is `ENFORCE`.
