@@ -395,6 +395,8 @@ The following arguments are supported:
 
 * `key_revocation_action_type` - (optional) Action to be taken when a customer's encryption key is revoked. Supports `STOP` and `NONE`, with `NONE` being the default.
 
+* `private_ipv6_google_access` - (Optional) The private IPv6 google access type for VMs. If not specified, uses `INHERIT_FROM_SUBNETWORK` as default. Possible values are `INHERIT_FROM_SUBNETWORK`, `ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE`, and `ENABLE_BIDIRECTIONAL_ACCESS_TO_GOOGLE`.
+
 * `deletion_policy` - (Optional) Whether Terraform will be prevented from destroying the resource. Defaults to "DELETE".
     When a 'terraform destroy' or 'terraform apply' would delete the resource,
     the command will fail if this field is set to "PREVENT" in Terraform state.

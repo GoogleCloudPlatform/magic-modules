@@ -127,6 +127,8 @@ The following arguments are supported:
 
 * `key_revocation_action_type` - Action to be taken when a customer's encryption key is revoked.
 
+* `private_ipv6_google_access` - The private IPv6 google access type for VMs.
+
 <a name="nested_disk"></a>The `disk` block supports:
 
 * `auto_delete` - Whether or not the disk should be auto-deleted.

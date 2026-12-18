@@ -1743,6 +1743,56 @@ func TestAccComputeRegionInstanceTemplate_keyRevocationActionType(t *testing.T) 
 	})
 }
 
+func TestAccComputeRegionInstanceTemplate_privateIpv6GoogleAccess(t *testing.T) {
+	t.Parallel()
+
+	templateName := fmt.Sprintf("tf-test-rit-%s", acctest.RandString(t, 10))
+	step1 := map[string]interface{}{
+		"template_name":              templateName,
+		"private_ipv6_google_access": `"ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE"`,
+	}
+	step2 := map[string]interface{}{
+		"template_name":              templateName,
+		"private_ipv6_google_access": `"INHERIT_FROM_SUBNETWORK"`,
+	}
+	step3 := map[string]interface{}{
+		"template_name":              templateName,
+		"private_ipv6_google_access": "null",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeRegionInstanceTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeRegionInstanceTemplate_privateIpv6GoogleAccess(step1),
+			},
+			{
+				ResourceName:      "google_compute_region_instance_template.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccComputeRegionInstanceTemplate_privateIpv6GoogleAccess(step2),
+			},
+			{
+				ResourceName:      "google_compute_region_instance_template.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccComputeRegionInstanceTemplate_privateIpv6GoogleAccess(step3),
+			},
+			{
+				ResourceName:      "google_compute_region_instance_template.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 func TestAccComputeRegionInstanceTemplate_workloadIdentity(t *testing.T) {
 	t.Parallel()
 
@@ -5784,4 +5834,30 @@ resource "google_compute_region_instance_template" "foobar" {
   }
 }
 `, suffix, suffix, suffix, suffix, suffix, suffix)
+}
+
+func testAccComputeRegionInstanceTemplate_privateIpv6GoogleAccess(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_region_instance_template" "foobar" {
+  name                       = "%{template_name}"
+  region                     = "us-central1"
+  machine_type               = "e2-medium"
+  private_ipv6_google_access = %{private_ipv6_google_access}
+
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+    auto_delete  = true
+    boot         = true
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+`, context)
 }
