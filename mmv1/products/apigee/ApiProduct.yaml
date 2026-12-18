@@ -78,6 +78,31 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+  - name: apigee_api_product_llm_and_payload_operations
+    primary_resource_id: apigee_api_product
+    # Apigee allows only one org per project, so CI tests need a dedicated google_project
+    # (covered by apigee_api_product_llm_and_payload_operations_test).
+    exclude_test: true
+    resource_id_vars:
+      instance_name: my-instance
+      product_name: llm-payload-api-product
+    steps:
+      - name: apigee_api_product_llm_and_payload_operations
+  - name: apigee_api_product_llm_and_payload_operations_test
+    primary_resource_id: apigee_api_product
+    exclude_basic_doc: true
+    external_providers: [time]
+    resource_id_vars:
+      product_name: llm-payload-api-product
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: apigee_api_product_llm_and_payload_operations_test
+      - name: apigee_api_product_llm_and_payload_operations_update_test
+      - name: apigee_api_product_llm_and_payload_operations_unset_leaf_test
+      - name: apigee_api_product_llm_and_payload_operations_unset_nested_test
+      - name: apigee_api_product_llm_and_payload_operations_unset_groups_test
 parameters:
   - name: orgId
     type: String
@@ -418,3 +443,172 @@ properties:
     immutable: true
     description: |
       Optional. The resource ID of the parent Space. If not set, the parent resource will be the Organization.
+  - name: llmQuota
+    type: String
+    description: |
+      Number of LLM tokens permitted per app by this API product for the specified `llm_quota_interval` and `llm_quota_time_unit`.
+      For example, an `llm_quota` of 50,000, for an `llm_quota_interval` of 12 and an `llm_quota_time_unit` of `hour` means 50,000 LLM tokens are allowed to be used every 12 hours.
+  - name: llmQuotaInterval
+    type: String
+    description: |
+      Time interval over which the number of tokens from LLM responses is calculated.
+  - name: llmQuotaTimeUnit
+    type: String
+    description: |
+      Time unit defined for the `llm_quota_interval`. Valid values include `minute`, `hour`, `day`, or `month`.
+  - name: llmOperationGroup
+    type: NestedObject
+    description: |
+      Configuration used to group Apigee proxies with resources, method types, LLM model, and quotas. The resource refers to the resource URI (excluding the base path). With this grouping, the API product creator is able to fine-tune and give precise control over which REST methods have access to specific resources, specific LLM model, and how many calls can be made (using the quota setting).
+      Note: The `api_resources` setting cannot be specified for both the API product and LLM operation group; otherwise the call will fail.
+    properties:
+      - name: operationConfigs
+        type: Array
+        is_set: true
+        required: true
+        description: |
+          List of LLM operation configurations for Apigee API proxies that are associated with this API product.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: apiSource
+              type: String
+              required: true
+              description: |
+                Name of the API proxy or remote service with which the resources, methods, and quota are associated.
+            - name: llmOperations
+              type: Array
+              required: true
+              description: |
+                List of resource/method/model for the API proxy to which quota will be applied.
+                Note: Currently, you can specify only a single resource/method/model mapping. The call will fail if more than one resource/method/model mapping is provided.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: resource
+                    type: String
+                    required: true
+                    description: |
+                      REST resource path associated with the API proxy or remote service.
+                  - name: methods
+                    type: Array
+                    is_set: true
+                    description: |
+                      Methods refers to the REST verbs as in https://httpwg.org/specs/rfc9110.html. For example: GET, POST, PUT, DELETE, etc. They need to be in uppercase. When none specified, all verb types are allowed.
+                    item_type:
+                      type: String
+                  - name: model
+                    type: String
+                    required: true
+                    description: |
+                      LLM model name associated with the API proxy.
+            - name: llmTokenQuota
+              type: NestedObject
+              description: |
+                LLM token quota parameters to be enforced for the resources, methods, and API source & LLM model combination. If none are specified, quota enforcement will not be done.
+              properties:
+                - name: limit
+                  type: String
+                  required: true
+                  description: |
+                    Upper limit of LLM tokens allowed for the time interval and time unit specified. Requests exceeding this limit will be rejected.
+                - name: interval
+                  type: String
+                  required: true
+                  description: |
+                    Time interval over which the number of request messages is calculated.
+                - name: timeUnit
+                  type: String
+                  default_value: 'hour'
+                  description: |
+                    Time unit defined for the `interval`. Valid values include `minute`, `hour`, `day`, or `month`. If `limit` and `interval` are valid, the default value is `hour`.
+            - name: attributes
+              type: Array
+              is_set: true
+              description: |
+                Custom attributes associated with the operation.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: name
+                    type: String
+                    required: true
+                    description: |
+                      Key of the attribute.
+                  - name: value
+                    type: String
+                    required: true
+                    description: |
+                      Value of the attribute.
+  - name: payloadOperationGroup
+    type: NestedObject
+    description: |
+      Configuration used to group Apigee proxies with payload-based operations and quotas. Unlike `operation_group`, which matches on the URL path, this grouping matches on operation identifiers extracted from the request payload (for example, JSON-RPC method and tool names). This enables fine-grained authorization and quota enforcement for protocols such as MCP where multiple operations share a single endpoint.
+      Note: The `proxies` and `api_resources` settings cannot be specified for both the API product and payload operation group; otherwise the call will fail.
+    properties:
+      - name: operationConfigs
+        type: Array
+        is_set: true
+        required: true
+        description: |
+          List of payload operation configurations for Apigee API proxies that are associated with this API product.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: apiSource
+              type: String
+              required: true
+              description: |
+                Name of the API proxy with which the payload operations and quota are associated.
+            - name: operations
+              type: Array
+              required: true
+              description: |
+                List of payload operations for the API proxy to which quota will be applied.
+                Note: Currently, you can specify only a single payload operation. The call will fail if more than one payload operation is provided.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: operation
+                    type: String
+                    required: true
+                    description: |
+                      The operation name extracted from the request payload at runtime by the ParsePayload policy. For example, for MCP protocol requests, this could be `"tools/list"` or `"tools/call/get_weather"`. Wildcards are not supported.
+            - name: quota
+              type: NestedObject
+              description: |
+                Quota parameters to be enforced for the operations and API source combination. If none are specified, quota enforcement will not be done unless a quota is defined at the API product level.
+              properties:
+                - name: limit
+                  type: String
+                  required: true
+                  description: |
+                    Upper limit allowed for the time interval and time unit specified. Requests exceeding this limit will be rejected.
+                - name: interval
+                  type: String
+                  required: true
+                  description: |
+                    Time interval over which the number of request messages is calculated.
+                - name: timeUnit
+                  type: String
+                  default_value: 'hour'
+                  description: |
+                    Time unit defined for the `interval`. Valid values include `minute`, `hour`, `day`, or `month`. If `limit` and `interval` are valid, the default value is `hour`.
+            - name: attributes
+              type: Array
+              is_set: true
+              description: |
+                Custom attributes associated with the operation.
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: name
+                    type: String
+                    required: true
+                    description: |
+                      Key of the attribute.
+                  - name: value
+                    type: String
+                    required: true
+                    description: |
+                      Value of the attribute.
