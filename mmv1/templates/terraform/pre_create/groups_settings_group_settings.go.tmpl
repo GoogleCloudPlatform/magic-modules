@@ -1,0 +1,42 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+// A group can take a while to reach the Groups Settings API after it's created,
+// and the API answers 404 until then. Wait for the group's settings to be
+// readable before updating them, so a group and its settings can be created
+// in the same apply. The wait has its own, shorter budget so a mistyped
+// address fails in minutes rather than at the end of the create timeout.
+waitTimeout := 5 * time.Minute
+if t := d.Timeout(schema.TimeoutCreate); t < waitTimeout {
+	waitTimeout = t
+}
+_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+	Config:               config,
+	Method:               "GET",
+	Project:              billingProject,
+	RawURL:               url,
+	UserAgent:            userAgent,
+	Headers:              headers,
+	Timeout:              waitTimeout,
+	ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{transport_tpg.IsNotFoundRetryableError("group settings read")},
+})
+if err != nil {
+	groupEmail := d.Get("group_email").(string)
+	switch {
+	case transport_tpg.IsGoogleApiErrorWithCode(err, 404):
+		return fmt.Errorf("Error reading the settings of group %q: it didn't appear within %s. Check that group_email is the group's address and that the group exists: %s", groupEmail, waitTimeout, err)
+	case transport_tpg.IsGoogleApiErrorWithCode(err, 403):
+		return fmt.Errorf("Error reading the settings of group %q: permission denied. Check that the provider's scopes include https://www.googleapis.com/auth/apps.groups.settings and that the caller can manage the group: %s", groupEmail, err)
+	default:
+		return fmt.Errorf("Error reading the settings of group %q: %s", groupEmail, err)
+	}
+}
