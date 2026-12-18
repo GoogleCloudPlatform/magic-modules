@@ -32,6 +32,7 @@ timeouts:
   update_minutes: 40
   delete_minutes: 20
 custom_code:
+  decoder: 'templates/terraform/decoders/dialogflow_conversation_profile.go.tmpl'
   pre_create: 'templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl'
   pre_read: 'templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl'
   pre_update: 'templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl'

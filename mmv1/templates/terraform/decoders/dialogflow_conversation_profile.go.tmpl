@@ -1,0 +1,18 @@
+// When sttConfig is cleared via PATCH, the Dialogflow API returns a stub
+// object containing only server-defaulted zero values (specifically
+// {"disableInterimInputTranscripts": false}). Without dropping it, the
+// generated flattener sees len(original) > 0 and writes an empty stt_config
+// block into state, causing a permadiff.
+if rawStt, ok := res["sttConfig"].(map[string]interface{}); ok {
+	hasNonEmpty := false
+	for _, v := range rawStt {
+		if !tpgresource.IsEmptyValue(reflect.ValueOf(v)) {
+			hasNonEmpty = true
+			break
+		}
+	}
+	if !hasNonEmpty {
+		delete(res, "sttConfig")
+	}
+}
+return res, nil
