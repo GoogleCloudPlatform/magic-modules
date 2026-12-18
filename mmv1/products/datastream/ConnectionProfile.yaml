@@ -310,6 +310,7 @@ samples:
           refresh_token_raw_wo_version: null
   - name: datastream_connection_profile_oracle_asm_and_ssl
     primary_resource_id: default
+    exclude_basic_doc: true
     resource_id_vars:
       connection_profile_id: my-profile
     # The Datastream API does not return oracle_profile.password on read.
