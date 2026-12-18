@@ -953,3 +953,224 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		)
 	})
 }
+
+func TestSequentialTestGroupsIam(t *testing.T) {
+	fsys := templateRootFS(t)
+
+	mkSample := func(name, group string) *resource.Sample {
+		st := &resource.Step{
+			Name:              name,
+			StepSlug:          name,
+			PrimaryResourceId: "primary",
+			TestHCLText:       `resource "google_example_widget" "primary" { name = "test" }`,
+		}
+		return &resource.Sample{
+			Name:                name,
+			PrimaryResourceId:   "primary",
+			SequentialTestGroup: group,
+			Steps:               []*resource.Step{st},
+			NewConfigFuncs:      []*resource.Step{st},
+		}
+	}
+	mkProduct := func(version string, objs ...*api.Resource) *api.Product {
+		p := &api.Product{
+			Name:        "Example",
+			ApiName:     "example",
+			PackagePath: "products/example",
+			Versions:    []*product.Version{{Name: "ga", BaseUrl: "https://example.googleapis.com/v1/"}, {Name: "beta", BaseUrl: "https://example.googleapis.com/v1beta1/"}},
+			Objects:     objs,
+		}
+		p.Version = p.VersionObjOrClosest(version)
+		for _, r := range objs {
+			r.TargetVersionName = version
+			for _, s := range r.Samples {
+				s.TargetVersionName = version
+			}
+			r.SetDefault(p)
+		}
+		return p
+	}
+	parseFuncDecls := func(t *testing.T, paths ...string) map[string]*ast.FuncDecl {
+		t.Helper()
+		fset := token.NewFileSet()
+		decls := make(map[string]*ast.FuncDecl)
+		for _, p := range paths {
+			f, err := parser.ParseFile(fset, p, nil, 0)
+			if err != nil {
+				t.Fatalf("failed to parse %s: %v", p, err)
+			}
+			for _, d := range f.Decls {
+				if fn, ok := d.(*ast.FuncDecl); ok {
+					decls[fn.Name.Name] = fn
+				}
+			}
+		}
+		return decls
+	}
+	hasParallelCall := func(fn *ast.FuncDecl) bool {
+		found := false
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if ok && sel.Sel.Name == "Parallel" {
+				found = true
+				return false
+			}
+			return true
+		})
+		return found
+	}
+
+	t.Run("grouped_iam_conditions_iam_list_and_iam_only", func(t *testing.T) {
+		widget := &api.Resource{
+			Name:     "Widget",
+			BaseUrl:  "projects/{{project}}/locations/{{location}}/widgets",
+			SelfLink: "projects/{{project}}/locations/{{location}}/widgets/{{name}}",
+			IdFormat: "projects/{{project}}/locations/{{location}}/widgets/{{name}}",
+			IamPolicy: &resource.IamPolicy{
+				AllowedIamRole:           "roles/viewer",
+				ParentResourceAttribute:  "name",
+				IamConditionsRequestType: "REQUEST_BODY",
+				SampleConfigBody:         "templates/terraform/iam/iam_attributes.go.tmpl",
+				ListResource: &resource.IamListResources{
+					MemberIamResource: &resource.IamListResourceOptions{Generate: true},
+				},
+			},
+			Properties: []*api.Type{{Name: "name", Type: "String", Required: true}},
+			Samples:    []*resource.Sample{mkSample("widget_basic", "Shared")},
+		}
+		iamOnly := &api.Resource{
+			Name:            "SingletonIam",
+			ExcludeResource: true,
+			BaseUrl:         "projects/{{project}}/singleton",
+			SelfLink:        "projects/{{project}}/singleton",
+			IdFormat:        "projects/{{project}}/singleton",
+			IamPolicy: &resource.IamPolicy{
+				AllowedIamRole:          "roles/viewer",
+				ParentResourceAttribute: "project",
+				SampleConfigBody:        "templates/terraform/iam/iam_attributes.go.tmpl",
+			},
+			Properties: []*api.Type{{Name: "name", Type: "String"}},
+			Samples:    []*resource.Sample{mkSample("singleton_iam", "Shared")},
+		}
+
+		tf := NewTerraform(mkProduct("ga", widget, iamOnly), "ga", time.Now(), fsys)
+		outDir := t.TempDir()
+		td := NewTemplateData(outDir, "ga", fsys)
+		svcDir := filepath.Join(outDir, "google", "services", "example")
+		if err := os.MkdirAll(svcDir, os.ModePerm); err != nil {
+			t.Fatal(err)
+		}
+
+		tf.GenerateResourceTests(*widget, *td, outDir)
+		tf.GenerateIamPolicy(*widget, *td, outDir, true, false)
+		tf.GenerateIamPolicy(*iamOnly, *td, outDir, true, false)
+		tf.GenerateSequentialTests(outDir)
+
+		groups := tf.collectSequentialTestGroups()
+		// 1 sample + 8 widget IAM + 1 widget IAM list + 3 iamOnly IAM = 13
+		if len(groups) != 1 || groups[0].TestFuncName != "TestAccExampleShared" || len(groups[0].Members) != 13 {
+			t.Fatalf("unexpected groups: %+v", groups)
+		}
+
+		decls := parseFuncDecls(t,
+			filepath.Join(svcDir, "resource_example_widget_generated_test.go"),
+			filepath.Join(svcDir, "iam_example_widget_generated_test.go"),
+			filepath.Join(svcDir, "list_iam_example_widget_generated_test.go"),
+			filepath.Join(svcDir, "iam_example_singleton_iam_generated_test.go"),
+		)
+		for name := range decls {
+			if strings.HasPrefix(name, "TestAcc") {
+				t.Errorf("unexpected exported test %s in grouped test files", name)
+			}
+		}
+		for _, m := range groups[0].Members {
+			fn, ok := decls[m.TestFuncName]
+			if !ok {
+				t.Errorf("runner references missing helper %s (subtest %s)", m.TestFuncName, m.SubtestName)
+				continue
+			}
+			if hasParallelCall(fn) {
+				t.Errorf("grouped helper %s must not call t.Parallel()", m.TestFuncName)
+			}
+		}
+	})
+
+	t.Run("iam_min_version_filtering", func(t *testing.T) {
+		mkRes := func() *api.Resource {
+			return &api.Resource{
+				Name:      "Widget",
+				IamPolicy: &resource.IamPolicy{MinVersion: "beta"},
+				Samples:   []*resource.Sample{mkSample("widget_basic", "Shared")},
+			}
+		}
+
+		gaTF := NewTerraform(mkProduct("ga", mkRes()), "ga", time.Now(), fsys)
+		gaGroups := gaTF.collectSequentialTestGroups()
+		if len(gaGroups) != 1 || len(gaGroups[0].Members) != 1 {
+			t.Errorf("GA: got %+v, want 1 sample member only", gaGroups)
+		}
+
+		betaTF := NewTerraform(mkProduct("beta", mkRes()), "beta", time.Now(), fsys)
+		betaGroups := betaTF.collectSequentialTestGroups()
+		if len(betaGroups) != 1 || len(betaGroups[0].Members) != 4 {
+			t.Errorf("Beta: got %+v, want 4 members (1 sample + 3 IAM)", betaGroups)
+		}
+	})
+
+	t.Run("ungrouped_iam_remains_exported_parallel", func(t *testing.T) {
+		widget := &api.Resource{
+			Name:     "Widget",
+			BaseUrl:  "projects/{{project}}/locations/{{location}}/widgets",
+			SelfLink: "projects/{{project}}/locations/{{location}}/widgets/{{name}}",
+			IdFormat: "projects/{{project}}/locations/{{location}}/widgets/{{name}}",
+			IamPolicy: &resource.IamPolicy{
+				AllowedIamRole:          "roles/viewer",
+				ParentResourceAttribute: "name",
+				SampleConfigBody:        "templates/terraform/iam/iam_attributes.go.tmpl",
+				ListResource: &resource.IamListResources{
+					MemberIamResource: &resource.IamListResourceOptions{Generate: true},
+				},
+			},
+			Properties: []*api.Type{{Name: "name", Type: "String", Required: true}},
+			Samples:    []*resource.Sample{mkSample("widget_basic", "")},
+		}
+
+		tf := NewTerraform(mkProduct("ga", widget), "ga", time.Now(), fsys)
+		outDir := t.TempDir()
+		td := NewTemplateData(outDir, "ga", fsys)
+		svcDir := filepath.Join(outDir, "google", "services", "example")
+		if err := os.MkdirAll(svcDir, os.ModePerm); err != nil {
+			t.Fatal(err)
+		}
+
+		tf.GenerateIamPolicy(*widget, *td, outDir, true, false)
+		tf.GenerateSequentialTests(outDir)
+
+		if _, err := os.Stat(filepath.Join(svcDir, "example_generated_test.go")); !os.IsNotExist(err) {
+			t.Fatalf("expected no runner file for ungrouped resource")
+		}
+		decls := parseFuncDecls(t,
+			filepath.Join(svcDir, "iam_example_widget_generated_test.go"),
+			filepath.Join(svcDir, "list_iam_example_widget_generated_test.go"),
+		)
+		for _, want := range []string{
+			"TestAccExampleWidgetIamBindingGenerated",
+			"TestAccExampleWidgetIamMemberGenerated",
+			"TestAccExampleWidgetIamPolicyGenerated",
+			"TestAccExampleWidgetIamMemberListQuery_generated",
+		} {
+			fn, ok := decls[want]
+			if !ok {
+				t.Errorf("missing expected exported test %s", want)
+				continue
+			}
+			if !hasParallelCall(fn) {
+				t.Errorf("ungrouped test %s must call t.Parallel()", want)
+			}
+		}
+	})
+}

@@ -23,6 +23,7 @@ import (
 	"unicode"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
 )
 
@@ -144,7 +145,8 @@ func (p *Product) Validate() {
 }
 
 // ValidateSequentialTestGroups checks product-wide naming and collision
-// invariants across all sequential_test_group samples in p.
+// invariants across all sequential_test_group tests (samples, IAM policy, and
+// IAM list queries) in p.
 func (p *Product) ValidateSequentialTestGroups() (es []error) {
 	if p == nil || len(p.Objects) == 0 {
 		return nil
@@ -152,7 +154,7 @@ func (p *Product) ValidateSequentialTestGroups() (es []error) {
 
 	activeObjs := make([]*Resource, 0, len(p.Objects))
 	for _, obj := range p.Objects {
-		if obj == nil || obj.IsExcluded() {
+		if obj == nil || obj.Exclude {
 			continue
 		}
 		activeObjs = append(activeObjs, obj)
@@ -163,33 +165,71 @@ func (p *Product) ValidateSequentialTestGroups() (es []error) {
 
 	seenSubtests := make(map[string]string) // groupKey + "\x00" + subtestName -> description
 	seenHelpers := make(map[string]string)  // helperFunc -> description with group
+	checkMember := func(key, subtestName, helperFunc, desc string) {
+		subtestKey := key + "\x00" + subtestName
+		subtestCollided := false
+		if prev, exists := seenSubtests[subtestKey]; exists {
+			subtestCollided = true
+			es = append(es, fmt.Errorf("product %s: sequential_test_group %q has duplicate subtest name %q between %s and %s", p.Name, key, subtestName, prev, desc))
+		} else {
+			seenSubtests[subtestKey] = desc
+		}
+
+		helperDesc := fmt.Sprintf("%s (group %q)", desc, key)
+		if prev, exists := seenHelpers[helperFunc]; exists {
+			if !subtestCollided {
+				es = append(es, fmt.Errorf("product %s: duplicate sequential helper function %q between %s and %s", p.Name, helperFunc, prev, helperDesc))
+			}
+		} else {
+			seenHelpers[helperFunc] = helperDesc
+		}
+	}
 
 	for _, obj := range activeObjs {
-		for _, s := range obj.Samples {
-			if s == nil || s.ExcludeTest || s.SequentialTestGroup == "" {
-				continue
-			}
-			key := s.SequentialTestGroup
-
-			desc := fmt.Sprintf("resource %s sample %q", obj.Name, s.Name)
-			subtestName := s.SequentialSubtestName(obj.Name)
-			subtestKey := key + "\x00" + subtestName
-			subtestCollided := false
-			if prev, exists := seenSubtests[subtestKey]; exists {
-				subtestCollided = true
-				es = append(es, fmt.Errorf("product %s: sequential_test_group %q has duplicate subtest name %q between %s and %s", p.Name, key, subtestName, prev, desc))
-			} else {
-				seenSubtests[subtestKey] = desc
-			}
-
-			helperFunc := s.SequentialTestFuncName(p.Name, obj.Name)
-			helperDesc := fmt.Sprintf("%s (group %q)", desc, key)
-			if prev, exists := seenHelpers[helperFunc]; exists {
-				if !subtestCollided {
-					es = append(es, fmt.Errorf("product %s: duplicate sequential helper function %q between %s and %s", p.Name, helperFunc, prev, helperDesc))
+		if !obj.IsExcluded() {
+			for _, s := range obj.Samples {
+				if s == nil || s.ExcludeTest || s.SequentialTestGroup == "" {
+					continue
 				}
+				checkMember(
+					s.SequentialTestGroup,
+					s.SequentialSubtestName(obj.Name),
+					s.SequentialTestFuncName(p.Name, obj.Name),
+					fmt.Sprintf("resource %s sample %q", obj.Name, s.Name),
+				)
+			}
+		}
+
+		if obj.IamPolicy != nil && !obj.IamPolicy.Exclude {
+			var iamSample *resource.Sample
+			if obj.ProductMetadata != nil {
+				iamSample = obj.FirstTestConfig().Sample
 			} else {
-				seenHelpers[helperFunc] = helperDesc
+				for _, s := range obj.Samples {
+					if s != nil && !s.ExcludeTest {
+						iamSample = s
+						break
+					}
+				}
+			}
+			if iamSample != nil && iamSample.SequentialTestGroup != "" {
+				for _, suffix := range obj.IamPolicyTestSuffixes() {
+					checkMember(
+						iamSample.SequentialTestGroup,
+						obj.SequentialIamSubtestName(suffix),
+						fmt.Sprintf("testAcc%s%s%sTest", p.Name, obj.Name, suffix),
+						fmt.Sprintf("resource %s IAM test %s", obj.Name, suffix),
+					)
+				}
+				if obj.IamPolicy.MemberListResource().ShouldGenerate() {
+					const suffix = "IamMemberListQuery_generated"
+					checkMember(
+						iamSample.SequentialTestGroup,
+						obj.SequentialIamSubtestName(suffix),
+						fmt.Sprintf("testAcc%s%s%sTest", p.Name, obj.Name, suffix),
+						fmt.Sprintf("resource %s IAM list query test", obj.Name),
+					)
+				}
 			}
 		}
 	}

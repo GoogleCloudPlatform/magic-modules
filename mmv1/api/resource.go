@@ -2193,6 +2193,47 @@ func (r Resource) FirstRunnableTestConfig() TestConfig {
 	return TestConfig{}
 }
 
+// IamPolicyInVersion reports whether this resource's IAM policy should be
+// generated for targetVersion (e.g. "ga", "beta").
+func (r Resource) IamPolicyInVersion(targetVersion string) bool {
+	if r.IamPolicy == nil || r.IamPolicy.Exclude {
+		return false
+	}
+	return r.IamPolicy.MinVersion == "" || slices.Index(product.ORDER, r.IamPolicy.MinVersion) <= slices.Index(product.ORDER, targetVersion)
+}
+
+// IamPolicyTestSuffixes returns the generated IAM policy test function suffixes
+// emitted by iam_test_file.go.tmpl for this resource.
+func (r Resource) IamPolicyTestSuffixes() []string {
+	suffixes := []string{
+		"IamBindingGenerated",
+		"IamMemberGenerated",
+		"IamPolicyGenerated",
+	}
+	if r.IamPolicy != nil && r.IamPolicy.IamConditionsRequestType != "" {
+		suffixes = append(suffixes,
+			"IamBindingGenerated_withCondition",
+			"IamBindingGenerated_withAndWithoutCondition",
+			"IamMemberGenerated_withCondition",
+			"IamMemberGenerated_withAndWithoutCondition",
+			"IamPolicyGenerated_withCondition",
+		)
+	}
+	return suffixes
+}
+
+// SequentialIamSubtestName returns the subtest map key for an IAM generated
+// test suffix (e.g. "IamBindingGenerated", "IamMemberListQuery_generated").
+func (r Resource) SequentialIamSubtestName(suffix string) string {
+	return fmt.Sprintf("%s%s", r.Name, suffix)
+}
+
+// SequentialIamTestFuncName returns the unexported helper function name for an
+// IAM generated test suffix (e.g. "IamBindingGenerated").
+func (r Resource) SequentialIamTestFuncName(suffix string) string {
+	return fmt.Sprintf("testAcc%s%sTest", r.ResourceName(), suffix)
+}
+
 func (r Resource) SamplePrimaryResourceId() string {
 	samples := google.Reject(r.Samples, func(s *resource.Sample) bool {
 		return s.ExcludeTest
