@@ -333,6 +333,53 @@ samples:
           redirect_uri: https://example.com/gmcallback3
           scopes: '[]'
       - name: integration_connectors_connection_listener_auth_key_only
+  - name: eventing_connectivity_and_proxy
+    primary_resource_id: pubsubconnection
+    sequential_test_group: Connection
+    # Multi-step test sample for eventing connectivity and proxy fields; excluded from basic docs to avoid duplicating the primary eventing example.
+    exclude_basic_doc: true
+    # status.0.description is a volatile API-managed status message that may change between create/update and import.
+    ignore_read_extra:
+      - status.0.description
+    resource_id_vars:
+      connection_name: test-pubsub
+    steps:
+      - name: integration_connectors_connection_eventing_proxy
+        vars:
+          private_connectivity_enabled: 'true'
+          events_listener_ingress_endpoint: 'https://ingress1.example.com'
+          private_connectivity_allowlisted_projects: '["allowlisted-project-1", "allowlisted-project-2"]'
+          proxy_key: 'proxy_destination_config_1'
+          proxy_host: 'https://proxy1.example.com'
+          proxy_port: '8443'
+      - name: integration_connectors_connection_eventing_proxy
+        vars:
+          private_connectivity_enabled: 'false'
+          events_listener_ingress_endpoint: 'https://ingress2.example.com'
+          private_connectivity_allowlisted_projects: '["allowlisted-project-3"]'
+          proxy_key: 'proxy_destination_config_2'
+          proxy_host: 'https://proxy2.example.com'
+          proxy_port: '9443'
+      - name: integration_connectors_connection_eventing_proxy
+        vars:
+          private_connectivity_enabled: 'true'
+          events_listener_ingress_endpoint: null
+          private_connectivity_allowlisted_projects: null
+          proxy_key: null
+          proxy_host: 'https://proxy2.example.com'
+          proxy_port: null
+      - name: integration_connectors_connection_eventing_proxy
+        vars:
+          private_connectivity_enabled: 'true'
+          events_listener_ingress_endpoint: null
+          private_connectivity_allowlisted_projects: null
+          proxy_key: 'proxy_destination_config_2'
+          proxy_host: null
+          proxy_port: '9443'
+      - name: integration_connectors_connection_eventing_proxy_key_only
+        vars:
+          proxy_key: 'proxy_destination_config_2'
+      - name: integration_connectors_connection_eventing_proxy_clear
 parameters:
   - name: location
     type: String
@@ -1436,6 +1483,46 @@ properties:
             send_empty_value: true
             description: |
               Append ACL to the event.
+      - name: proxyDestinationConfig
+        type: NestedObject
+        description: |
+          Proxy for Eventing auto-registration.
+        properties:
+          - name: key
+            type: String
+            description: |
+              The key is the destination identifier that is supported by the Connector.
+          - name: destinations
+            type: Array
+            description: |
+              The destinations for the key.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: host
+                  type: String
+                  description: |
+                    For publicly routable host.
+                - name: port
+                  type: Integer
+                  description: |
+                    The port is the target port number that is accepted by the destination.
+      - name: privateConnectivityEnabled
+        type: Boolean
+        description: |
+          Private Connectivity Enabled.
+      # The upstream proto annotates this field OUTPUT_ONLY, but the backend preserves
+      # and requires the user-supplied value when eventing private connectivity is enabled.
+      - name: eventsListenerIngressEndpoint
+        type: String
+        description: |
+          Ingress endpoint of the event listener. This is used only when private connectivity is enabled.
+      - name: privateConnectivityAllowlistedProjects
+        type: Array
+        description: |
+          List of projects to be allowlisted for the service attachment created in the tenant project for eventing ingress supported only for connectors with private connectivity enabled.
+        item_type:
+          type: String
   - name: connectorVersionLaunchStage
     type: String
     description: |
