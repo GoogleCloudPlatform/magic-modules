@@ -102,16 +102,21 @@ func TestAccComputeServiceAttachment_serviceAttachmentConnectedEndpointsOutput(t
 				Config: testAccComputeServiceAttachment_serviceAttachmentBasicExampleConnectedEndpointsOutput(context, true),
 			},
 			{
-				ResourceName:            "google_compute_service_attachment.psc_ilb_service_attachment",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"target_service", "region"},
+				ResourceName:      "google_compute_service_attachment.psc_ilb_service_attachment",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// target_service uses .id while the API returns a full self_link; region is a URL parameter;
+				// connected_endpoints is populated after the sibling psc_ilb_consumer forwarding rule connects
+				// in step 1 (step 4 verifies connected_endpoints on import without ignoring it).
+				ImportStateVerifyIgnore: []string{"target_service", "region", "connected_endpoints"},
 			},
 			{
 				Config: testAccComputeServiceAttachment_serviceAttachmentBasicExampleConnectedEndpointsOutput(context, false),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrSet(
 						"google_compute_service_attachment.psc_ilb_service_attachment", "connected_endpoints.0.endpoint"),
+					resource.TestCheckResourceAttrSet(
+						"google_compute_service_attachment.psc_ilb_service_attachment", "connected_endpoints.0.endpoint_with_id"),
 					resource.TestCheckResourceAttrSet(
 						"google_compute_service_attachment.psc_ilb_service_attachment", "connected_endpoints.0.status"),
 					resource.TestCheckResourceAttrSet(
@@ -122,6 +127,8 @@ func TestAccComputeServiceAttachment_serviceAttachmentConnectedEndpointsOutput(t
 						"google_compute_service_attachment.psc_ilb_service_attachment", "connected_endpoints.0.propagated_connection_count"),
 					resource.TestCheckResourceAttrSet(
 						"google_compute_service_attachment.psc_ilb_service_attachment", "service_attachment_id"),
+					resource.TestCheckResourceAttrSet(
+						"google_compute_service_attachment.psc_ilb_service_attachment", "creation_timestamp"),
 				),
 			},
 			{
@@ -497,7 +504,7 @@ resource "google_compute_service_attachment" "psc_ilb_service_attachment" {
 
   enable_proxy_protocol    = true
   connection_preference    = "ACCEPT_MANUAL"
-  nat_subnets              = [google_compute_subnetwork.psc_ilb_nat.id]
+  nat_subnets              = [google_compute_subnetwork.psc_ilb_nat.self_link]
   target_service           = google_compute_forwarding_rule.psc_ilb_target_service.id
 
   consumer_reject_lists = ["673497134629", "482878270665"]
