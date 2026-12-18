@@ -2839,3 +2839,191 @@ func TestTypeGetPrefix(t *testing.T) {
 		}
 	})
 }
+
+func TestTypeValidateSchemaRules(t *testing.T) {
+	t.Parallel()
+
+	p := &Product{
+		Name:        "TestProduct",
+		PackagePath: "products/testproduct",
+		Versions:    []*product.Version{{Name: "ga", BaseUrl: "ga_url"}},
+	}
+
+	cases := []struct {
+		name      string
+		prop      *Type
+		wantError string
+	}{
+		{
+			name: "validation on Array rejected",
+			prop: &Type{
+				Name:       "items",
+				Type:       "Array",
+				ItemType:   &Type{Type: "String"},
+				Validation: resource.Validation{Regex: "^[a-z]+$"},
+			},
+			wantError: "must use item_validation instead of validation on Array fields",
+		},
+		{
+			name: "invalid validation on String rejected",
+			prop: &Type{
+				Name:       "code",
+				Type:       "String",
+				Validation: resource.Validation{Function: "fn", Regex: "^[a-z]+$"},
+			},
+			wantError: "cannot set both validation.function and validation.regex",
+		},
+		{
+			name: "item_validation on non-Array rejected",
+			prop: &Type{
+				Name:           "code",
+				Type:           "String",
+				ItemValidation: resource.Validation{Regex: "^[a-z]+$"},
+			},
+			wantError: "item_validation can only be set on Array fields",
+		},
+		{
+			name: "invalid item_validation on Array item type rejected",
+			prop: &Type{
+				Name:           "counts",
+				Type:           "Array",
+				ItemType:       &Type{Type: "Integer"},
+				ItemValidation: resource.Validation{Regex: "^[0-9]+$"},
+			},
+			wantError: "only supported on String and ResourceRef fields (got Integer)",
+		},
+		{
+			name: "valid item_validation on Array of String",
+			prop: &Type{
+				Name:           "tags",
+				Type:           "Array",
+				ItemType:       &Type{Type: "String"},
+				ItemValidation: resource.Validation{Regex: "^[a-z]+$"},
+			},
+		},
+		{
+			name: "KeyValueLabels with default_from_api rejected",
+			prop: &Type{
+				Name:           "labels",
+				Type:           "KeyValueLabels",
+				DefaultFromApi: true,
+			},
+			wantError: "cannot set default_from_api",
+		},
+		{
+			name: "excluded KeyValueAnnotations with default_from_api allowed",
+			prop: &Type{
+				Name:           "annotations",
+				Type:           "KeyValueAnnotations",
+				DefaultFromApi: true,
+				Exclude:        true,
+			},
+		},
+		{
+			name: "enum_values on non-Enum rejected",
+			prop: &Type{
+				Name:       "mode",
+				Type:       "String",
+				EnumValues: []string{"A", "B"},
+			},
+			wantError: "enum_values can only be set on Enum fields",
+		},
+		{
+			name: "properties on non-NestedObject rejected",
+			prop: &Type{
+				Name:       "meta",
+				Type:       "String",
+				Properties: []*Type{{Name: "k", Type: "String"}},
+			},
+			wantError: "properties can only be set on NestedObject fields",
+		},
+		{
+			name: "key_name on non-Map rejected",
+			prop: &Type{
+				Name:    "meta",
+				Type:    "String",
+				KeyName: "k",
+			},
+			wantError: "key_name and value_type can only be set on Map fields",
+		},
+		{
+			name: "value_type on non-Map rejected",
+			prop: &Type{
+				Name:      "meta",
+				Type:      "String",
+				ValueType: &Type{Type: "Integer"},
+			},
+			wantError: "key_name and value_type can only be set on Map fields",
+		},
+		{
+			name: "resource on non-ResourceRef rejected",
+			prop: &Type{
+				Name:     "disk",
+				Type:     "String",
+				Resource: "Disk",
+			},
+			wantError: "resource and imports can only be set on ResourceRef fields",
+		},
+		{
+			name: "imports on non-ResourceRef rejected",
+			prop: &Type{
+				Name:    "disk",
+				Type:    "String",
+				Imports: "name",
+			},
+			wantError: "resource and imports can only be set on ResourceRef fields",
+		},
+		{
+			name: "Map with value_type String rejected",
+			prop: &Type{
+				Name:      "attrs",
+				Type:      "Map",
+				KeyName:   "key",
+				ValueType: &Type{Type: "String"},
+			},
+			wantError: "must use KeyValuePairs instead of Map with value_type: String",
+		},
+		{
+			name: "deprecated required field rejected",
+			prop: &Type{
+				Name:               "old",
+				Type:               "String",
+				Required:           true,
+				DeprecationMessage: "Use new instead.",
+			},
+			wantError: "cannot deprecate a required field",
+		},
+		{
+			name: "deprecated optional field allowed",
+			prop: &Type{
+				Name:               "old",
+				Type:               "String",
+				DeprecationMessage: "Use new instead.",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			res := &Resource{
+				Name:       "MyResource",
+				Properties: []*Type{tc.prop},
+			}
+			res.SetDefault(p)
+			errs := tc.prop.Validate(res.Name)
+			if tc.wantError == "" {
+				if len(errs) != 0 {
+					t.Fatalf("Validate() = %v, want no errors", errs)
+				}
+				return
+			}
+			for _, err := range errs {
+				if strings.Contains(err.Error(), tc.wantError) {
+					return
+				}
+			}
+			t.Fatalf("Validate() = %v, want error containing %q", errs, tc.wantError)
+		})
+	}
+}
