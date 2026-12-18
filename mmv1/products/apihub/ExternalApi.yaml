@@ -69,9 +69,7 @@ parameters:
   - name: location
     type: String
     required: true
-    description: |-
-      Resource ID segment making up resource `name`. It identifies the resource
-      within its parent collection as described in AIP-122.
+    description: The location of the API Hub instance, for example `us-central1`.
     immutable: true
     url_param_only: true
   - name: external_api_id
