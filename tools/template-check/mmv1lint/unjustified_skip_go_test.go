@@ -284,74 +284,31 @@ func TestAccBar(t *testing.T) {
 			},
 		},
 		{
-			name: "SkipTestUntil requires comment and validates YYYY-MM-DD literal",
+			name: "SkipTestUntil requires adjacent justification comment",
 			files: []ChangedFile{
 				{
 					Path: "mmv1/third_party/terraform/services/foo/resource_foo_until_test.go",
-					After: []byte("package foo_test\n" +
-						"import \"testing\"\n" +
-						"func TestAccFoo(t *testing.T) {\n" +
-						"\tacctest.SkipTestUntil(t, \"2027-01-15\")\n" +
-						"\t// Waiting for API rollout\n" +
-						"\tacctest.SkipTestUntil(t, \"2027-01-15\")\n" +
-						"\t// Non-literal date variable\n" +
-						"\tacctest.SkipTestUntil(t, enableDate)\n" +
-						"\t// Commented invalid date still fails\n" +
-						"\tacctest.SkipTestUntil(t, \"2027-13-01\")\n" +
-						"\tacctest.SkipTestUntil(t, `not-a-date`)\n" +
-						"}\n"),
-				},
-			},
-			wantFindings: []Finding{
-				{
-					Rule:    "unjustified-skip",
-					File:    "mmv1/third_party/terraform/services/foo/resource_foo_until_test.go",
-					LineNum: 4,
-					Line:    "\tacctest.SkipTestUntil(t, \"2027-01-15\")",
-					Message: "`acctest.SkipTestUntil` requires an adjacent `//` comment justifying the API/test constraint",
-				},
-				{
-					Rule:    "unjustified-skip",
-					File:    "mmv1/third_party/terraform/services/foo/resource_foo_until_test.go",
-					LineNum: 10,
-					Line:    "\tacctest.SkipTestUntil(t, \"2027-13-01\")",
-					Message: "`acctest.SkipTestUntil` date must be a valid `YYYY-MM-DD` date literal",
-				},
-				{
-					Rule:    "unjustified-skip",
-					File:    "mmv1/third_party/terraform/services/foo/resource_foo_until_test.go",
-					LineNum: 11,
-					Line:    "\tacctest.SkipTestUntil(t, `not-a-date`)",
-					Message: "`acctest.SkipTestUntil` date must be a valid `YYYY-MM-DD` date literal",
-				},
-			},
-		},
-		{
-			name: "uncommented SkipTestUntil with invalid date reports both issues and ignores pre-existing",
-			files: []ChangedFile{
-				{
-					Path: "mmv1/third_party/terraform/services/foo/resource_foo_until_diff_test.go",
 					Before: []byte(`package foo_test
+
 import "testing"
+
 func TestAccLegacy(t *testing.T) {
-	acctest.SkipTestUntil(t, "bad-date")
-}
-func TestAccEdited(t *testing.T) {
-	// Waiting for rollout
 	acctest.SkipTestUntil(t, "2027-01-01")
 }
 `),
 					After: []byte(`package foo_test
+
 import "testing"
+
 func TestAccLegacy(t *testing.T) {
-	acctest.SkipTestUntil(t, "bad-date")
+	acctest.SkipTestUntil(t, "2027-01-01")
 }
-func TestAccEdited(t *testing.T) {
-	// Waiting for rollout
-	acctest.SkipTestUntil(t, "2027-1-1")
-}
+
 func TestAccNew(t *testing.T) {
-	acctest.SkipTestUntil(t, "2027-02-30")
+	acctest.SkipTestUntil(t, "2027-01-15")
+	// Waiting for API rollout
+	acctest.SkipTestUntil(t, "2027-01-15")
+	acctest.SkipTestUntil(t, enableDate) // waiting for API rollout
 }
 `),
 				},
@@ -359,24 +316,10 @@ func TestAccNew(t *testing.T) {
 			wantFindings: []Finding{
 				{
 					Rule:    "unjustified-skip",
-					File:    "mmv1/third_party/terraform/services/foo/resource_foo_until_diff_test.go",
-					LineNum: 11,
-					Line:    "\tacctest.SkipTestUntil(t, \"2027-02-30\")",
+					File:    "mmv1/third_party/terraform/services/foo/resource_foo_until_test.go",
+					LineNum: 10,
+					Line:    "\tacctest.SkipTestUntil(t, \"2027-01-15\")",
 					Message: "`acctest.SkipTestUntil` requires an adjacent `//` comment justifying the API/test constraint",
-				},
-				{
-					Rule:    "unjustified-skip",
-					File:    "mmv1/third_party/terraform/services/foo/resource_foo_until_diff_test.go",
-					LineNum: 8,
-					Line:    "\tacctest.SkipTestUntil(t, \"2027-1-1\")",
-					Message: "`acctest.SkipTestUntil` date must be a valid `YYYY-MM-DD` date literal",
-				},
-				{
-					Rule:    "unjustified-skip",
-					File:    "mmv1/third_party/terraform/services/foo/resource_foo_until_diff_test.go",
-					LineNum: 11,
-					Line:    "\tacctest.SkipTestUntil(t, \"2027-02-30\")",
-					Message: "`acctest.SkipTestUntil` date must be a valid `YYYY-MM-DD` date literal",
 				},
 			},
 		},

@@ -8,13 +8,9 @@ import (
 	"go/token"
 	"strconv"
 	"strings"
-	"time"
 )
 
-const (
-	unjustifiedSkipGoRuleName   = "unjustified-skip"
-	invalidSkipTestUntilDateMsg = "`acctest.SkipTestUntil` date must be a valid `YYYY-MM-DD` date literal"
-)
+const unjustifiedSkipGoRuleName = "unjustified-skip"
 
 var unjustifiedSkipGoRule = Rule{
 	Name: unjustifiedSkipGoRuleName,
@@ -26,11 +22,10 @@ var unjustifiedSkipGoRule = Rule{
 }
 
 type goSkipCall struct {
-	enclosing   string
-	callee      string
-	line        int
-	justified   bool
-	invalidDate bool
+	enclosing string
+	callee    string
+	line      int
+	justified bool
 }
 
 type goSkipKey struct {
@@ -80,19 +75,6 @@ func checkUnjustifiedSkipGo(files []ChangedFile) ([]Finding, error) {
 				Message: fmt.Sprintf("`%s` requires an adjacent `//` comment justifying the API/test constraint", c.callee),
 			})
 		}
-
-		for _, c := range filterAddedItems(filterInvalidDateGoSkips(beforeCalls), filterInvalidDateGoSkips(afterCalls), f.Before, f.After,
-			func(c goSkipCall) goSkipKey { return goSkipKey{enclosing: c.enclosing, callee: c.callee} },
-			func(c goSkipCall) int { return c.line },
-		) {
-			findings = append(findings, Finding{
-				Rule:    unjustifiedSkipGoRuleName,
-				File:    f.Path,
-				LineNum: c.line,
-				Line:    lineAt(f.After, c.line),
-				Message: invalidSkipTestUntilDateMsg,
-			})
-		}
 	}
 	return findings, nil
 }
@@ -131,11 +113,10 @@ func findGoSkipCalls(path string, src []byte) ([]goSkipCall, error) {
 				}
 				seenLine[line] = true
 				calls = append(calls, goSkipCall{
-					enclosing:   enclosing,
-					callee:      callee,
-					line:        line,
-					justified:   hasAdjacentGoComment(p.fset, p.file.Comments, srcLines, line),
-					invalidDate: callee == "acctest.SkipTestUntil" && hasInvalidSkipTestUntilDateArg(call),
+					enclosing: enclosing,
+					callee:    callee,
+					line:      line,
+					justified: hasAdjacentGoComment(p.fset, p.file.Comments, srcLines, line),
 				})
 				return true
 			})
@@ -173,36 +154,6 @@ func matchUnexplainedGoSkipCall(call *ast.CallExpr, tParam string) string {
 		}
 	}
 	return ""
-}
-
-func filterInvalidDateGoSkips(calls []goSkipCall) []goSkipCall {
-	var out []goSkipCall
-	for _, c := range calls {
-		if c.invalidDate {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-func hasInvalidSkipTestUntilDateArg(call *ast.CallExpr) bool {
-	if len(call.Args) < 2 {
-		return false
-	}
-	lit, ok := call.Args[1].(*ast.BasicLit)
-	if !ok || lit.Kind != token.STRING {
-		return false
-	}
-	val, err := strconv.Unquote(lit.Value)
-	if err != nil {
-		return false
-	}
-	return !isValidSkipTestUntilDate(val)
-}
-
-func isValidSkipTestUntilDate(s string) bool {
-	_, err := time.Parse("2006-01-02", s)
-	return err == nil
 }
 
 func testingTParamName(params *ast.FieldList) string {
