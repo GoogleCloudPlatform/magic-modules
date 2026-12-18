@@ -583,16 +583,7 @@ func TestResolveTestFixturePaths(t *testing.T) {
 		}
 	}
 
-	origWd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("getwd: %v", err)
-	}
-	if err := os.Chdir(svcDir); err != nil {
-		t.Fatalf("chdir %s: %v", svcDir, err)
-	}
-	t.Cleanup(func() {
-		_ = os.Chdir(origWd)
-	})
+	t.Chdir(svcDir)
 
 	absSharedCert := filepath.ToSlash(sharedCert)
 	absSharedKey := filepath.ToSlash(sharedKey)
