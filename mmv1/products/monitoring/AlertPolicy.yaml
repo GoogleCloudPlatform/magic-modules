@@ -151,6 +151,45 @@ properties:
         description: |
           The email address of the user making the change.
         output: true
+  - name: mutationRecord
+    type: NestedObject
+    description: |
+      A record of the most recent change to the alerting policy.
+    output: true
+    properties:
+      - name: mutateTime
+        type: String
+        description: |
+          When the change occurred.
+        output: true
+      - name: mutatedBy
+        type: String
+        description: |
+          The email address of the user making the change.
+        output: true
+  - name: validity
+    type: NestedObject
+    description: |
+      Description of how the alerting policy is invalid. This field is
+      only set when the alerting policy is invalid. An invalid alerting
+      policy will not generate incidents.
+    output: true
+    properties:
+      - name: code
+        type: Integer
+        description: |
+          The status code, which should be an enum value of google.rpc.Code.
+        output: true
+      - name: message
+        type: String
+        description: |
+          A developer-facing error message.
+        output: true
+      - name: details
+        type: JsonValue
+        description: |
+          A JSON-encoded list of messages that carry the error details.
+        output: true
   - name: enabled
     type: Boolean
     description: |
