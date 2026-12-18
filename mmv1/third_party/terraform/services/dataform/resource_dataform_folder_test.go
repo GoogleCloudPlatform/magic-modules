@@ -47,7 +47,7 @@ func testAccDataformFolder_basic(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_dataform_folder" "dataform_folder_basic" {
   region = "us-central1"
-  display_name = "Basic Folder-%{random_suffix}"
+  display_name = "tf-test-Basic Folder-%{random_suffix}"
 }
 `, context)
 }
@@ -56,7 +56,7 @@ func testAccDataformFolder_update(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_dataform_folder" "dataform_folder_basic" {
   region = "us-central1"
-  display_name = "Basic Folder Update-%{random_suffix}"
+  display_name = "tf-test-Basic Folder Update-%{random_suffix}"
 }
 `, context)
 }
