@@ -434,6 +434,7 @@ properties:
     description: Connection properties specific to Amazon Web Services.
     update_mask_fields:
       - aws.access_role.iam_role_id
+      - aws.cross_cloud_cache_options
     exactly_one_of:
       - cloud_sql
       - aws
@@ -457,12 +458,24 @@ properties:
             type: String
             description: A unique Google-owned and Google-generated identity for the Connection. This identity will be used to access the user's AWS IAM Role.
             output: true
+      - name: crossCloudCacheOptions
+        type: NestedObject
+        description: Configuration options for cross-cloud caching of data and metadata files.
+        properties:
+          - name: enabled
+            type: Boolean
+            description: |
+              Whether cross-cloud caching is enabled for queries through BigQuery.
+              When enabled, read data and metadata are cached, which can improve performance
+              and reduce network egress costs for cross-cloud queries.
+            send_empty_value: true
   - name: azure
     type: NestedObject
     description: Container for connection properties specific to Azure.
     update_mask_fields:
       - azure.customer_tenant_id
       - azure.federated_application_client_id
+      - azure.cross_cloud_cache_options
     exactly_one_of:
       - cloud_sql
       - aws
@@ -500,6 +513,17 @@ properties:
         type: String
         description: A unique Google-owned and Google-generated identity for the Connection. This identity will be used to access the user's Azure Active Directory Application.
         output: true
+      - name: crossCloudCacheOptions
+        type: NestedObject
+        description: Configuration options for cross-cloud caching of data and metadata files.
+        properties:
+          - name: enabled
+            type: Boolean
+            description: |
+              Whether cross-cloud caching is enabled for queries through BigQuery.
+              When enabled, read data and metadata are cached, which can improve performance
+              and reduce network egress costs for cross-cloud queries.
+            send_empty_value: true
   - name: cloudSpanner
     type: NestedObject
     description: Connection properties specific to Cloud Spanner
