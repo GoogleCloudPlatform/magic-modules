@@ -30,7 +30,6 @@ import_format:
   - '{{org_id}}/{{dns_zone_id}}'
 timeouts:
   insert_minutes: 30
-  update_minutes: 20
   delete_minutes: 30
 exclude_sweeper: true
 exclude_identity_generation: true

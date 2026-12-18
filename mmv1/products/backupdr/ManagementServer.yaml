@@ -26,7 +26,6 @@ create_url: projects/{{project}}/locations/{{location}}/managementServers/?manag
 delete_url: projects/{{project}}/locations/{{location}}/managementServers/{{name}}
 timeouts:
   insert_minutes: 40
-  update_minutes: 20
   delete_minutes: 40
 async:
   type: OpAsync

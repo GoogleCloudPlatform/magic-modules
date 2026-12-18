@@ -31,7 +31,6 @@ import_format:
   - '{{env_keyvaluemap_id}}/{{name}}'
 timeouts:
   insert_minutes: 1
-  update_minutes: 20
   delete_minutes: 1
 exclude_sweeper: true
 autogen_async: true
