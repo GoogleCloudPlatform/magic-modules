@@ -605,7 +605,6 @@ properties:
           To clear this configuration after it has been set, specify an empty
           `gpu_driver_config {}` block; omitting the block retains the existing values.
         default_from_api: true
-        send_empty_value: true
         allow_empty_object: true
         properties:
           - name: 'enableGpuDriver'

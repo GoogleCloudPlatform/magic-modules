@@ -10,7 +10,6 @@
       "parent": "//cloudresourcemanager.googleapis.com/projects/{{.Provider.project}}",
       "data": {
         "gceSetup": {
-          "gpuDriverConfig": null,
           "machineType": "e2-standard-2",
           "shieldedInstanceConfig": {
             "enableSecureBoot": true,
