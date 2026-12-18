@@ -130,11 +130,12 @@ func listAndActionCloudRunDomainMapping(action sweeper.ResourceAction) error {
 				}
 			}
 
-			pageToken, ok := res["nextPageToken"].(string)
-			if !ok || pageToken == "" {
+			listMeta, _ := res["metadata"].(map[string]interface{})
+			continueToken, ok := listMeta["continue"].(string)
+			if !ok || continueToken == "" {
 				break
 			}
-			pageUrl, err = transport_tpg.AddQueryParams(listUrl, map[string]string{"pageToken": pageToken})
+			pageUrl, err = transport_tpg.AddQueryParams(listUrl, map[string]string{"continue": continueToken})
 			if err != nil {
 				log.Printf("[INFO][SWEEPER_LOG] error preparing paginated list url: %s", err)
 				lastError = err
