@@ -28,12 +28,16 @@ resource "google_datastream_connection_profile" "{{$.PrimaryResourceId}}" {
       oauth_client_credentials {
         client_id = "{{index $.Vars "client_id"}}"
         client_secret {
-          raw_value      = "{{index $.Vars "client_secret_raw"}}"
+          raw_value            = "{{index $.Vars "client_secret_raw"}}"
+          raw_value_wo         = "{{index $.Vars "client_secret_raw_wo"}}"
+          raw_value_wo_version = "{{index $.Vars "client_secret_raw_wo_version"}}"
           secret_version = {{index $.Vars "client_secret_version"}}
         }
       }
       refresh_token {
-        raw_value      = "{{index $.Vars "refresh_token_raw"}}"
+        raw_value            = "{{index $.Vars "refresh_token_raw"}}"
+        raw_value_wo         = "{{index $.Vars "refresh_token_raw_wo"}}"
+        raw_value_wo_version = "{{index $.Vars "refresh_token_raw_wo_version"}}"
         secret_version = {{index $.Vars "refresh_token_version"}}
       }
     }

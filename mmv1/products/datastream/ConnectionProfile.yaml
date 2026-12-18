@@ -211,8 +211,12 @@ samples:
           client_id: my-client-id-1
           client_secret_version: google_secret_manager_secret_version.secret_v1.name
           client_secret_raw: null
+          client_secret_raw_wo: null
+          client_secret_raw_wo_version: null
           refresh_token_version: google_secret_manager_secret_version.secret_v1.name
           refresh_token_raw: null
+          refresh_token_raw_wo: null
+          refresh_token_raw_wo_version: null
       - name: datastream_connection_profile_workday
         vars:
           host: wd5-impl-services1.workday.com
@@ -220,8 +224,12 @@ samples:
           client_id: my-client-id-2
           client_secret_version: google_secret_manager_secret_version.secret_v2.name
           client_secret_raw: null
+          client_secret_raw_wo: null
+          client_secret_raw_wo_version: null
           refresh_token_version: google_secret_manager_secret_version.secret_v2.name
           refresh_token_raw: null
+          refresh_token_raw_wo: null
+          refresh_token_raw_wo_version: null
       - name: datastream_connection_profile_workday
         vars:
           host: wd5-impl-services1.workday.com
@@ -229,8 +237,12 @@ samples:
           client_id: my-client-id-2
           client_secret_version: null
           client_secret_raw: my-client-secret-1
+          client_secret_raw_wo: null
+          client_secret_raw_wo_version: null
           refresh_token_version: null
           refresh_token_raw: my-refresh-token-1
+          refresh_token_raw_wo: null
+          refresh_token_raw_wo_version: null
       - name: datastream_connection_profile_workday
         vars:
           host: wd5-impl-services1.workday.com
@@ -238,17 +250,64 @@ samples:
           client_id: my-client-id-2
           client_secret_version: null
           client_secret_raw: my-client-secret-2
+          client_secret_raw_wo: null
+          client_secret_raw_wo_version: null
           refresh_token_version: null
           refresh_token_raw: my-refresh-token-2
+          refresh_token_raw_wo: null
+          refresh_token_raw_wo_version: null
       - name: datastream_connection_profile_workday
         vars:
           host: wd5-impl-services1.workday.com
           tenant: my_tenant_2
           client_id: my-client-id-2
+          client_secret_version: null
+          client_secret_raw: null
+          client_secret_raw_wo: my-wo-client-secret-1
+          client_secret_raw_wo_version: "1"
+          refresh_token_version: null
+          refresh_token_raw: null
+          refresh_token_raw_wo: my-wo-refresh-token-1
+          refresh_token_raw_wo_version: "1"
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd3-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: null
+          client_secret_raw: null
+          client_secret_raw_wo: my-wo-client-secret-1
+          client_secret_raw_wo_version: "1"
+          refresh_token_version: null
+          refresh_token_raw: null
+          refresh_token_raw_wo: my-wo-refresh-token-1
+          refresh_token_raw_wo_version: "1"
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd3-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: null
+          client_secret_raw: null
+          client_secret_raw_wo: my-wo-client-secret-2
+          client_secret_raw_wo_version: "2"
+          refresh_token_version: null
+          refresh_token_raw: null
+          refresh_token_raw_wo: my-wo-refresh-token-2
+          refresh_token_raw_wo_version: "2"
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd3-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
           client_secret_version: google_secret_manager_secret_version.secret_v2.name
           client_secret_raw: null
+          client_secret_raw_wo: null
+          client_secret_raw_wo_version: null
           refresh_token_version: google_secret_manager_secret_version.secret_v2.name
           refresh_token_raw: null
+          refresh_token_raw_wo: null
+          refresh_token_raw_wo_version: null
 parameters:
   - name: connectionProfileId
     type: String
@@ -924,7 +983,7 @@ properties:
                     type: String
                     description: |
                       The actual raw value of the secret as plain text.
-                    sensitive: true
+                    write_only: true
                     # The Datastream API clears Secret.raw_value on read (INPUT_ONLY).
                     ignore_read: true
                     exactly_one_of:
@@ -951,7 +1010,7 @@ properties:
                 type: String
                 description: |
                   The actual raw value of the secret as plain text.
-                sensitive: true
+                write_only: true
                 # The Datastream API clears Secret.raw_value on read (INPUT_ONLY).
                 ignore_read: true
                 exactly_one_of:
