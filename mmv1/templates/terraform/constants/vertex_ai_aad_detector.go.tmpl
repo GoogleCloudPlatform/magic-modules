@@ -1,0 +1,27 @@
+// vertexAiAadDetectorRevisionCustomizeDiff plans an in-place update of
+// selected_revision_id when an ACTIVE detector with enabled = true runs an
+// older revision than its latest one, for example after an edit made outside
+// Terraform or a failed :enable. post_update then calls :enable, which runs
+// the latest revision.
+func vertexAiAadDetectorRevisionCustomizeDiff(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	if d.Id() == "" || !d.NewValueKnown("enabled") || !d.Get("enabled").(bool) {
+		return nil
+	}
+	// Any planned change other than enabled means a PATCH, which creates a new
+	// revision that post_update enables anyway. The diff is empty when the only
+	// difference is out-of-band drift that the refresh already read into state.
+	// deletion_policy is client-side only and sends no PATCH.
+	for _, k := range d.GetChangedKeysPrefix("") {
+		if k != "enabled" && k != "deletion_policy" {
+			return nil
+		}
+	}
+	if d.Get("state").(string) != "ACTIVE" {
+		return nil
+	}
+	rev := d.Get("revision_id").(string)
+	if rev != "" && rev != d.Get("selected_revision_id").(string) {
+		return d.SetNew("selected_revision_id", rev)
+	}
+	return nil
+}

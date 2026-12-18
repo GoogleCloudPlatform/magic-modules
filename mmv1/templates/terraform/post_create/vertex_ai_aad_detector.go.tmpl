@@ -1,0 +1,47 @@
+if d.Get("enabled").(bool) {
+	detectorUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}region{{"}}"}}/detectors/{{"{{"}}detector_id{{"}}"}}")
+	if err != nil {
+		return err
+	}
+	if strings.Contains(detectorUrl, "{{"{{"}}region{{"}}"}}") {
+		return fmt.Errorf("failed to qualify endpoint for a resource with a regionalized endpoint %s", detectorUrl)
+	}
+
+	_, enableErr := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "POST",
+		Project:   billingProject,
+		RawURL:    detectorUrl + ":enable",
+		UserAgent: userAgent,
+		Body:      map[string]interface{}{},
+		Timeout:   d.Timeout(schema.TimeoutCreate),
+		Headers:   headers,
+	})
+	if enableErr != nil {
+		// The detector exists but is DISABLED. Delete it so that it neither
+		// stays tainted in state nor uses one of the 5 detectors allowed per
+		// project and region. If the delete fails, keep the ID so that
+		// Terraform still tracks the detector and can delete it later.
+		_, deleteErr := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "DELETE",
+			Project:   billingProject,
+			RawURL:    detectorUrl,
+			UserAgent: userAgent,
+			Timeout:   d.Timeout(schema.TimeoutCreate),
+			Headers:   headers,
+		})
+		// Eventual consistency can briefly make a newly created detector
+		// return 404; if both :enable and DELETE return 404, keep the ID
+		// rather than assuming it was deleted.
+		deleted := deleteErr == nil || (transport_tpg.IsGoogleApiErrorWithCode(deleteErr, 404) && !transport_tpg.IsGoogleApiErrorWithCode(enableErr, 404))
+		if !deleted {
+			return fmt.Errorf("Error enabling AgentAnomalyDetectionDetector %q: %s. Deleting the disabled detector also failed: %v", d.Id(), enableErr, deleteErr)
+		}
+		id := d.Id()
+		log.Printf("[DEBUG] Deleted AgentAnomalyDetectionDetector %q after :enable failed", id)
+		d.SetId("")
+		return fmt.Errorf("Error enabling AgentAnomalyDetectionDetector %q: %s. The detector was deleted.", id, enableErr)
+	}
+	log.Printf("[DEBUG] Enabled AgentAnomalyDetectionDetector %q after create", d.Id())
+}
