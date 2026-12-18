@@ -47,6 +47,9 @@ _BOILERPLATE_HEADING_RE = re.compile(
     r"^#{1,6}\s+(?:summary(?:\s+of\s+changes)?|motivation(?:\s*&\s*proof)?|verification)\s*$",
     re.IGNORECASE,
 )
+_INTERNAL_LINK_RE = re.compile(
+    r"(?:^|[^a-z0-9-])(?i:corp\.google\.com)\b|(?:^|[\s(])(?i:https?://go/)|(?:^|[\s(])go/[a-z0-9][a-z0-9._-]+"
+)
 
 
 def extract_github_user(remote_url: str) -> str | None:
@@ -265,7 +268,7 @@ def validate_body(body: str) -> tuple[list[str], list[str]]:
                     "'<product>: <description>' (regex ^[a-z0-9_]+: .+$), "
                     f"got: {content!r}."
                 )
-        elif note_type in ("new-resource", "new-datasource"):
+        elif note_type in ("new-resource", "new-list-resource", "new-datasource", "new-action"):
             if not _NEW_RESOURCE_OR_DATASOURCE_RE.match(content):
                 errors.append(
                     f"Release-note block 'release-note:{note_type}' must match "
@@ -279,6 +282,7 @@ def validate_body(body: str) -> tuple[list[str], list[str]]:
     active_fence_len = 0
     found_headings: list[str] = []
     found_html_comment = False
+    found_internal_link = False
 
     for line in normalized.split("\n"):
         stripped = line.strip()
@@ -302,6 +306,8 @@ def validate_body(body: str) -> tuple[list[str], list[str]]:
             found_headings.append(stripped)
         if "<!--" in line:
             found_html_comment = True
+        if _INTERNAL_LINK_RE.search(line):
+            found_internal_link = True
 
     if found_headings:
         headings_list = ", ".join(repr(h) for h in found_headings)
@@ -313,6 +319,12 @@ def validate_body(body: str) -> tuple[list[str], list[str]]:
         warnings.append(
             "PR body contains an HTML comment ('<!--'). Remove leftover PR "
             "template comments before generating the link."
+        )
+    if found_internal_link:
+        warnings.append(
+            "PR body appears to contain an internal Google URL or link "
+            "(e.g. corp.google.com or go/). Replace with a public link or remove "
+            "it before opening the PR."
         )
 
     return errors, warnings

@@ -241,7 +241,7 @@ class TestReleaseNotesAndBodyValidation(unittest.TestCase):
             "compute: added `google_compute_instance`",
             "`google_compute_instance` (alpha)",
         ]
-        for note_type in ("new-resource", "new-datasource"):
+        for note_type in ("new-resource", "new-list-resource", "new-datasource", "new-action"):
             for content in valid_contents:
                 body = f"Desc.\n\n```release-note:{note_type}\n{content}\n```"
                 errors, _ = build_pr_link.validate_body(body)
@@ -299,12 +299,42 @@ class TestReleaseNotesAndBodyValidation(unittest.TestCase):
             "```markdown\n"
             "## Summary\n"
             "<!-- comment -->\n"
+            "https://foo.corp.google.com/doc\n"
+            "go/internal-doc\n"
             "```\n\n"
             "```release-note:none\n```"
         )
         errors, warnings = build_pr_link.validate_body(fenced_body)
         self.assertEqual(errors, [])
         self.assertEqual(warnings, [])
+
+    def test_soft_warnings_internal_google_links(self):
+        for snippet in (
+            "See https://buganizer.corp.google.com/issues/12345.",
+            "Details at https://go/my-design-doc.",
+            "Details at http://go/my-design-doc.",
+            "See go/my-design-doc for context.",
+            "Context (go/my_doc.v1).",
+            "See [doc](https://go/my-doc).",
+        ):
+            body = f"{snippet}\n\n```release-note:none\n```"
+            errors, warnings = build_pr_link.validate_body(body)
+            self.assertEqual(errors, [])
+            self.assertTrue(
+                any("internal Google URL or link" in w for w in warnings),
+                f"Expected internal link warning for {snippet!r}, got {warnings}",
+            )
+
+        for safe_snippet in (
+            "See https://github.com/go/foo and https://example.com/go/bar.",
+            "Updated ~/go/src/github.com/hashicorp/terraform-provider-google.",
+            "Written in Go/Python.",
+            "Check https://cloud.google.com/docs/overview.",
+        ):
+            body = f"{safe_snippet}\n\n```release-note:none\n```"
+            errors, warnings = build_pr_link.validate_body(body)
+            self.assertEqual(errors, [])
+            self.assertEqual(warnings, [], f"Unexpected warning for {safe_snippet!r}: {warnings}")
 
 
 class TestGitRemoteParsing(unittest.TestCase):
