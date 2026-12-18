@@ -67,12 +67,16 @@ include_in_tgc_next: true
 samples:
   - name: gemini_repository_group_basic
     primary_resource_id: example
-    exclude_test: true
+    sequential_test_group: RepositoryGroup
     steps:
       - name: gemini_repository_group_basic
         resource_id_vars:
+          code_repository_index: example-cri
           repository_group_id: example-repository-group
           repository_resource: projects/example-project/locations/us-central1/connections/example-connection/gitRepositoryLinks/example-repo
+        test_vars_overrides:
+          code_repository_index: 'BootstrapSharedCodeRepositoryIndex(t, "basic", "us-central1", "", map[string]string{"ccfe_debug_note": "terraform_e2e_do_not_delete"})'
+          repository_resource: 'bootstrapGeminiRepositoryResource(t, "basic", "us-central1")'
 parameters:
   - name: location
     type: String
