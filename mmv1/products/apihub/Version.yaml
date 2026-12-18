@@ -24,17 +24,20 @@ references:
   api: https://cloud.google.com/apigee/docs/reference/apis/apihub/rest/v1/projects.locations.apis.versions
 docs:
   note: |-
-    An API Hub instance (`google_apihub_api_hub_instance`) and parent API must
-    already exist in the project and location.
+    An API Hub instance (`google_apihub_api_hub_instance`) and parent API
+    (`google_apihub_api`) must already exist in the project and location.
+# Sweeper generation is skipped automatically because base_url requires the parent api parameter.
 base_url: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions
 self_link: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version_id}}
 create_url: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions?versionId={{version_id}}
-delete_url: projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version_id}}?force={{force_destroy}}
 update_mask: true
 update_verb: PATCH
 import_format:
   - projects/{{project}}/locations/{{location}}/apis/{{api}}/versions/{{version_id}}
 autogen_status: VmVyc2lvbkF1dG9nZW5WMkFnZW50
+deletion_policy_custom_docs: true
+custom_code:
+  pre_delete: templates/terraform/pre_delete/apihub_api.go.tmpl
 samples:
   - name: apihub_version_basic
     primary_resource_id: default
@@ -46,9 +49,6 @@ samples:
     test_vars_overrides:
       project: BootstrapApihubInstanceProject(t)
       api: BootstrapApihubApi(t)
-    ignore_read_extra:
-      # Virtual field not returned by the API on import.
-      - force_destroy
     steps:
       - name: apihub_version_basic
   - name: apihub_version_full
@@ -62,6 +62,7 @@ samples:
     vars:
       project: null
       api: example-api
+      deletion_policy: DELETE
       deployment_1: example-deployment-1
       deployment_2: example-deployment-2
       compliance_1: soc2
@@ -77,9 +78,6 @@ samples:
       compliance_2: '"tf-comp-2"'
       accreditation_1: '"tf-accr-1"'
       accreditation_2: '"tf-accr-2"'
-    ignore_read_extra:
-      # Virtual field not returned by the API on import.
-      - force_destroy
     steps:
       - name: apihub_version_full
       - name: apihub_version_full_update
@@ -87,12 +85,19 @@ samples:
       - name: apihub_version_full_unset_enum
       - name: apihub_version_full_unset_all
 virtual_fields:
-  - name: force_destroy
+  - name: deletion_policy
+    type: String
+    # Excluded from schema generation due to Universal Deletion Policy; used for custom docs only.
+    exclude: true
     description: |-
-      If set to true, any specs from this version will also be deleted.
-      Otherwise, the request will only work if the version has no specs.
-    type: Boolean
-    default_value: false
+      The deletion policy for the version resource. Defaults to `DELETE`.
+      Setting `FORCE` deletes the version along with any specs from this version.
+      Setting `DELETE` deletes the version only if it has no specs.
+
+      When a `terraform destroy` or `terraform apply` would delete the resource,
+      the command will fail if this field is set to `PREVENT` in Terraform state.
+      When set to `ABANDON`, the command will remove the resource from Terraform
+      management without updating or deleting the resource in the API.
 parameters:
   - name: location
     type: String
@@ -106,7 +111,7 @@ parameters:
     description: The ID of the parent API resource.
     immutable: true
     url_param_only: true
-  - name: versionId
+  - name: version_id
     type: String
     required: true
     description: |-
@@ -121,7 +126,7 @@ properties:
   - name: name
     type: String
     description: |-
-      Identifier. The name of the version.
+      The name of the version.
 
       Format:
       `projects/{project}/locations/{location}/apis/{api}/versions/{version}`
@@ -151,7 +156,6 @@ properties:
     output: true
     item_type:
       type: String
-      output: true
   - name: apiOperations
     type: Array
     description: |-
@@ -162,7 +166,6 @@ properties:
     output: true
     item_type:
       type: String
-      output: true
   - name: definitions
     type: Array
     description: |-
@@ -173,7 +176,6 @@ properties:
     output: true
     item_type:
       type: String
-      output: true
   - name: deployments
     type: Array
     is_set: true
@@ -203,6 +205,7 @@ properties:
     description: The time at which the version was last updated.
     output: true
   - name: versionLifecycle
+    # Reserved Terraform meta-argument.
     api_name: lifecycle
     type: NestedObject
     description: |-
@@ -339,21 +342,17 @@ properties:
                   output: true
   - name: attributes
     type: Map
-    key_name: attribute_key
+    key_name: attribute
     description: |-
       The list of user-defined attributes associated with the Version resource.
-      The key (`attribute_key`) is the attribute name, in the format:
-      `projects/{project}/locations/{location}/attributes/{attribute}`.
-      The value is the attribute values associated with the resource.
+      Each block's `attribute` key must be the full attribute resource name, in
+      the format `projects/{project}/locations/{location}/attributes/{attribute}`.
+      Exactly one of `enum_values`, `string_values`, `json_values`, or
+      `uri_values` must be set per attribute according to the attribute's
+      `data_type`.
     value_type:
       type: NestedObject
       properties:
-        - name: attribute
-          type: String
-          description: |-
-            The name of the attribute.
-            Format: `projects/{project}/locations/{location}/attributes/{attribute}`
-          output: true
         - name: enumValues
           type: NestedObject
           description: The attribute values associated with a resource in case attribute data type is enum.
@@ -419,7 +418,6 @@ properties:
     output: true
     item_type:
       type: NestedObject
-      output: true
       properties:
         - name: sourceType
           type: String

@@ -45,15 +45,14 @@ resource "google_apihub_attribute" "uri_attr" {
 }
 
 resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
-  project       = "{{index $.Vars "project"}}"
-  location      = "us-central1"
-  api           = "{{index $.Vars "api"}}"
-  version_id    = "{{index $.ResourceIdVars "version_id"}}"
-  display_name  = "v1.1.0"
-  force_destroy = true
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  api          = "{{index $.Vars "api"}}"
+  version_id   = "{{index $.ResourceIdVars "version_id"}}"
+  display_name = "v1.1.0"
 
   attributes {
-    attribute_key = google_apihub_attribute.enum_attr.name
+    attribute = google_apihub_attribute.enum_attr.name
     enum_values {
       values {
         id = "val-2"

@@ -51,7 +51,6 @@ resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
   version_id          = "{{index $.ResourceIdVars "version_id"}}"
   display_name        = "v1.1.0"
   description         = "Updated version description"
-  force_destroy       = false
   deployments = [
     "projects/${google_apihub_attribute.enum_attr.project}/locations/us-central1/deployments/{{index $.Vars "deployment_1"}}",
     "projects/${google_apihub_attribute.enum_attr.project}/locations/us-central1/deployments/{{index $.Vars "deployment_2"}}",
@@ -87,7 +86,7 @@ resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
   }
 
   attributes {
-    attribute_key = google_apihub_attribute.enum_attr.name
+    attribute = google_apihub_attribute.enum_attr.name
     enum_values {
       values {
         id = "val-2"
@@ -96,21 +95,21 @@ resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
   }
 
   attributes {
-    attribute_key = google_apihub_attribute.string_attr.name
+    attribute = google_apihub_attribute.string_attr.name
     string_values {
       values = ["updated-string"]
     }
   }
 
   attributes {
-    attribute_key = google_apihub_attribute.json_attr.name
+    attribute = google_apihub_attribute.json_attr.name
     json_values {
-      values = ["{\"env\":\"prod\"}"]
+      values = [jsonencode({ env = "prod" })]
     }
   }
 
   attributes {
-    attribute_key = google_apihub_attribute.uri_attr.name
+    attribute = google_apihub_attribute.uri_attr.name
     uri_values {
       values = ["https://example.com/updated"]
     }

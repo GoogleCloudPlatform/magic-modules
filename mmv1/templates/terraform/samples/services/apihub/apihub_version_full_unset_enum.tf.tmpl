@@ -52,7 +52,7 @@ resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
   display_name = "v1.1.0"
 
   attributes {
-    attribute_key = google_apihub_attribute.string_attr.name
+    attribute = google_apihub_attribute.string_attr.name
     string_values {
       values = ["updated-string"]
     }
