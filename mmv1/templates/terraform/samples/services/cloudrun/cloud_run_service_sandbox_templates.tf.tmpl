@@ -28,7 +28,6 @@ resource "google_cloud_run_service" "{{$.PrimaryResourceId}}" {
           volume_mounts {
             name       = "{{index $.Vars "volume_name"}}"
             mount_path = "{{index $.Vars "mount_path"}}"
-            read_only  = {{index $.Vars "read_only"}}
             sub_path   = "{{index $.Vars "sub_path"}}"
           }
         }
