@@ -58,7 +58,7 @@ samples:
       identity_mapping_store_id: identity-mapping-store-id
       kms_key_name: kms-key
     test_vars_overrides:
-      kms_key_name: 'BootstrapDiscoveryEngineCmekKey(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-discoveryengine-datastore-cmek")'
+      kms_key_name: 'BootstrapDiscoveryEngineCmekKey(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-datastore-cmekconfig")'
     steps:
       - name: discoveryengine_identity_mapping_store_kms_key_name
   - name: discoveryengine_identity_mapping_store_cmek_config_name
@@ -67,7 +67,7 @@ samples:
       identity_mapping_store_id: identity-mapping-store-id
       cmek_config_name: cmek-config-name
     test_vars_overrides:
-      cmek_config_name: 'BootstrapDiscoveryEngineCmekConfig(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-discoveryengine-datastore-cmek")'
+      cmek_config_name: 'BootstrapDiscoveryEngineCmekConfig(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-datastore-cmekconfig")'
     steps:
       - name: discoveryengine_identity_mapping_store_cmek_config_name
   - name: discoveryengine_identity_mapping_store_disable_cmek
@@ -107,6 +107,8 @@ parameters:
       Resource name of the CmekConfig to use for protecting this Identity
       Mapping Store. Setting this field will override the default CmekConfig if
       one is set for the project.
+      Format: `projects/{project_number}/locations/{location}/cmekConfigs/{cmek_config}`
+      (must use the numeric project number, not the project ID).
     url_param_only: true
     immutable: true
     conflicts:

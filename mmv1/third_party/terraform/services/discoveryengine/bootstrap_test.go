@@ -35,24 +35,12 @@ func BootstrapDiscoveryEngineCmekKey(t *testing.T, location, keyShortName, cmekC
 }
 
 // BootstrapDiscoveryEngineCmekConfig ensures a shared KMS key and ACTIVE non-default
-// Discovery Engine CmekConfig exist in `location`, and returns the CmekConfig resource name
-// normalized to use the test project ID so VCR recording and replay match.
+// Discovery Engine CmekConfig exist in `location`, and returns the canonical CmekConfig
+// resource name (using the numeric project number required by Discovery Engine delete/data paths).
 func BootstrapDiscoveryEngineCmekConfig(t *testing.T, location, keyShortName, cmekConfigID string) string {
 	t.Helper()
 	_, cmekConfigName := bootstrapDiscoveryEngineCmek(t, location, keyShortName, cmekConfigID)
 	return cmekConfigName
-}
-
-func normalizeDiscoveryEngineCmekConfigName(name, projectID, fallback string) string {
-	if name == "" {
-		return fallback
-	}
-	parts := strings.Split(name, "/")
-	if len(parts) >= 2 && parts[0] == "projects" {
-		parts[1] = projectID
-		return strings.Join(parts, "/")
-	}
-	return name
 }
 
 func bootstrapDiscoveryEngineCmek(t *testing.T, location, keyShortName, cmekConfigID string) (string, string) {
@@ -61,7 +49,11 @@ func bootstrapDiscoveryEngineCmek(t *testing.T, location, keyShortName, cmekConf
 	kmsKey := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", location, keyShortName)
 	kmsKeyName := kmsKey.CryptoKey.Name
 	projectID := envvar.GetTestProjectFromEnv()
-	defaultCmekConfigName := fmt.Sprintf("projects/%s/locations/%s/cmekConfigs/%s", projectID, location, cmekConfigID)
+	projectRef := envvar.GetTestProjectNumberFromEnv()
+	if projectRef == "" {
+		projectRef = projectID
+	}
+	defaultCmekConfigName := fmt.Sprintf("projects/%s/locations/%s/cmekConfigs/%s", projectRef, location, cmekConfigID)
 
 	if os.Getenv("VCR_PATH") != "" && os.Getenv("VCR_MODE") == "REPLAYING" {
 		return kmsKeyName, defaultCmekConfigName
@@ -80,8 +72,7 @@ func bootstrapDiscoveryEngineCmek(t *testing.T, location, keyShortName, cmekConf
 	cmekURL := fmt.Sprintf("%s/%s", listURL, cmekConfigID)
 
 	// Check the deterministic target cmekConfigID first so record and replay
-	// consistently use defaultCmekConfigName (project-ID format) instead of a
-	// project-number name or an unrelated CmekConfig ID returned by List.
+	// consistently use the same canonical project-number CmekConfig resource name.
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 		Config:    config,
 		Method:    "GET",
@@ -92,12 +83,16 @@ func bootstrapDiscoveryEngineCmek(t *testing.T, location, keyShortName, cmekConf
 	})
 	if err == nil {
 		state, _ := res["state"].(string)
+		name, _ := res["name"].(string)
+		if name == "" {
+			name = defaultCmekConfigName
+		}
 		switch state {
 		case "ACTIVE":
-			return kmsKeyName, defaultCmekConfigName
+			return kmsKeyName, name
 		case "CREATING":
 			waitForDiscoveryEngineCmekConfigActive(t, config, projectID, cmekURL)
-			return kmsKeyName, defaultCmekConfigName
+			return kmsKeyName, name
 		case "UNUSABLE", "DELETED":
 			log.Printf("[DEBUG] DiscoveryEngine CmekConfig %q is in state %q; re-provisioning", cmekURL, state)
 		default:
@@ -125,13 +120,16 @@ func bootstrapDiscoveryEngineCmek(t *testing.T, location, keyShortName, cmekConf
 				if cfg["kmsKey"] == kmsKeyName {
 					state, _ := cfg["state"].(string)
 					rawName, _ := cfg["name"].(string)
-					normalizedName := normalizeDiscoveryEngineCmekConfigName(rawName, projectID, defaultCmekConfigName)
+					name := rawName
+					if name == "" {
+						name = defaultCmekConfigName
+					}
 					if state == "ACTIVE" {
-						return kmsKeyName, normalizedName
+						return kmsKeyName, name
 					}
 					if state == "CREATING" && rawName != "" {
 						waitForDiscoveryEngineCmekConfigActive(t, config, projectID, fmt.Sprintf("%s%s", baseURL, rawName))
-						return kmsKeyName, normalizedName
+						return kmsKeyName, name
 					}
 				}
 			}
@@ -195,7 +193,7 @@ func bootstrapDiscoveryEngineCmek(t *testing.T, location, keyShortName, cmekConf
 	}
 
 	waitForDiscoveryEngineCmekConfigActive(t, config, projectID, cmekURL)
-	return kmsKeyName, defaultCmekConfigName
+	return kmsKeyName, fmt.Sprintf("projects/%d/locations/%s/cmekConfigs/%s", project.ProjectNumber, location, cmekConfigID)
 }
 
 func waitForDiscoveryEngineCmekConfigActive(t *testing.T, config *transport_tpg.Config, projectID, cmekURL string) {
@@ -279,53 +277,34 @@ func ensureCryptoKeyEncrypterDecrypter(t *testing.T, config *transport_tpg.Confi
 	}
 }
 
-func TestNormalizeDiscoveryEngineCmekConfigName(t *testing.T) {
-	t.Parallel()
-	const fallback = "projects/test-project/locations/us/cmekConfigs/default-id"
-	for _, tc := range []struct {
-		name  string
-		input string
-		want  string
-	}{
-		{
-			name:  "project number rewritten to project ID",
-			input: "projects/123456789012/locations/us/cmekConfigs/my-cmek",
-			want:  "projects/test-project/locations/us/cmekConfigs/my-cmek",
-		},
-		{
-			name:  "project ID unchanged",
-			input: "projects/test-project/locations/us/cmekConfigs/my-cmek",
-			want:  "projects/test-project/locations/us/cmekConfigs/my-cmek",
-		},
-		{
-			name:  "singleton cmekConfig rewritten",
-			input: "projects/123456789012/locations/us/cmekConfig",
-			want:  "projects/test-project/locations/us/cmekConfig",
-		},
-		{
-			name:  "empty uses fallback",
-			input: "",
-			want:  fallback,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := normalizeDiscoveryEngineCmekConfigName(tc.input, "test-project", fallback); got != tc.want {
-				t.Errorf("normalizeDiscoveryEngineCmekConfigName(%q) = %q, want %q", tc.input, got, tc.want)
-			}
-		})
-	}
-}
-
 func TestBootstrapDiscoveryEngineCmekConfigReplay(t *testing.T) {
-	t.Setenv("VCR_PATH", t.TempDir())
-	t.Setenv("VCR_MODE", "REPLAYING")
-	t.Setenv("GOOGLE_PROJECT", "test-project")
-	t.Setenv("TF_ACC", "1")
-	t.Setenv("GOOGLE_CREDENTIALS", "invalid credentials")
+	t.Run("uses project number when set", func(t *testing.T) {
+		t.Setenv("VCR_PATH", t.TempDir())
+		t.Setenv("VCR_MODE", "REPLAYING")
+		t.Setenv("GOOGLE_PROJECT", "test-project")
+		t.Setenv("GOOGLE_PROJECT_NUMBER", "123456789012")
+		t.Setenv("TF_ACC", "1")
+		t.Setenv("GOOGLE_CREDENTIALS", "invalid credentials")
 
-	got := BootstrapDiscoveryEngineCmekConfig(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-discoveryengine-datastore-cmek")
-	want := "projects/test-project/locations/us/cmekConfigs/tf-bootstrap-discoveryengine-datastore-cmek"
-	if got != want {
-		t.Errorf("BootstrapDiscoveryEngineCmekConfig() = %q, want %q", got, want)
-	}
+		got := BootstrapDiscoveryEngineCmekConfig(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-datastore-cmekconfig")
+		want := "projects/123456789012/locations/us/cmekConfigs/tf-bootstrap-datastore-cmekconfig"
+		if got != want {
+			t.Errorf("BootstrapDiscoveryEngineCmekConfig() = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("falls back to project ID when project number is unset", func(t *testing.T) {
+		t.Setenv("VCR_PATH", t.TempDir())
+		t.Setenv("VCR_MODE", "REPLAYING")
+		t.Setenv("GOOGLE_PROJECT", "test-project")
+		t.Setenv("GOOGLE_PROJECT_NUMBER", "")
+		t.Setenv("TF_ACC", "1")
+		t.Setenv("GOOGLE_CREDENTIALS", "invalid credentials")
+
+		got := BootstrapDiscoveryEngineCmekConfig(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-datastore-cmekconfig")
+		want := "projects/test-project/locations/us/cmekConfigs/tf-bootstrap-datastore-cmekconfig"
+		if got != want {
+			t.Errorf("BootstrapDiscoveryEngineCmekConfig() = %q, want %q", got, want)
+		}
+	})
 }
