@@ -510,6 +510,44 @@ HTTP/1.1 503 Service Unavailable
         self.assertNotIn("503 Service Unavailable", output.split("====== DESTROY ERRORS ======")[1])
         self.assertNotIn("alt=json", output)
 
+    def test_no_tests_to_run_warning(self):
+        log_path = os.path.join(self.temp_dir.name, "no_tests.log")
+        with open(log_path, "w", encoding="utf-8") as f:
+            f.write(
+                "testing: warning: no tests to run\n"
+                "PASS\n"
+                "ok  \tgithub.com/hashicorp/terraform-provider-google/google/services/example\t0.123s\n"
+            )
+
+        parser = tf_debug_parser.TFDebugParser(log_path)
+        parser.parse()
+        summary = parser.test_results_summary()
+        self.assertTrue(summary["no_tests_to_run"])
+        self.assertEqual(summary["counts"], {"pass": 0, "fail": 0, "skip": 0})
+        self.assertEqual(summary["tests"], [])
+
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            parser.print_summary()
+        output = stdout.getvalue()
+        self.assertIn("WARNING:", output)
+        self.assertIn("testing: warning: no tests to run", output)
+
+        # Normal log with a matching test (and even a payload mentioning the warning) stays False.
+        payload_path = os.path.join(self.temp_dir.name, "payload_only.log")
+        with open(payload_path, "w", encoding="utf-8") as f:
+            f.write(
+                "=== RUN   TestAccExample\n"
+                "---[ RESPONSE ]--------------------------------------\n"
+                "HTTP/1.1 200 OK\n\n"
+                '{"note": "testing: warning: no tests to run"}\n'
+                "-----------------------------------------------------\n"
+                "--- PASS: TestAccExample (1.00s)\n"
+            )
+        payload_parser = tf_debug_parser.TFDebugParser(payload_path)
+        payload_parser.parse()
+        self.assertFalse(payload_parser.test_results_summary()["no_tests_to_run"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -124,6 +124,7 @@ class TFDebugParser:
         self.events: List[Dict[str, Any]] = []
         self.failures: List[Dict[str, Any]] = []
         self.test_results: List[Dict[str, Any]] = []
+        self.no_tests_to_run = False
         self.destroy_errors: List[Dict[str, Any]] = []
         self.diffs: List[str] = []
         self.steps: List[Dict[str, Any]] = []
@@ -250,6 +251,9 @@ class TFDebugParser:
                     last_destroy_request = None
                 if "=== RUN   TestAcc" in clean_line:
                     self.test_name = clean_line.split()[-1]
+
+                if "testing: warning: no tests to run" in clean_line:
+                    self.no_tests_to_run = True
 
                 result_match = test_result_re.match(unprefixed_line)
                 if result_match:
@@ -543,6 +547,7 @@ class TFDebugParser:
         return {
             "counts": counts,
             "tests": self.test_results,
+            "no_tests_to_run": self.no_tests_to_run,
         }
 
     def to_dict(self) -> Dict[str, Any]:
@@ -586,6 +591,11 @@ class TFDebugParser:
 
         print("\n====== TEST RESULTS ======")
         results = self.test_results_summary()
+        if results["no_tests_to_run"]:
+            print(
+                "WARNING: Go reported 'testing: warning: no tests to run' "
+                "(test filter may not have matched any test)."
+            )
         if results["tests"]:
             counts = results["counts"]
             print(
