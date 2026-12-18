@@ -67,6 +67,14 @@ properties:
     enum_values:
       - 'ENABLED'
       - 'ACTIVATION_STATE_UNSPECIFIED'
+  - name: 'creationTimestamp'
+    type: Time
+    description: 'Creation timestamp in RFC3339 text format.'
+    output: true
+  - name: 'description'
+    type: String
+    description: 'Description of the preview feature.'
+    output: true
   - name: 'rolloutOperation'
     type: NestedObject
     description: 'The rollout operation of the feature.'
@@ -82,3 +90,44 @@ properties:
             required: true
             enum_values:
               - 'ROLLOUT_PLAN_FAST_ROLLOUT'
+  - name: 'status'
+    type: NestedObject
+    description: 'The status of the preview feature.'
+    output: true
+    properties:
+      - name: 'description'
+        type: String
+        description: 'The description of the feature.'
+        output: true
+      - name: 'helpLink'
+        type: String
+        description: 'Link to the public documentation for the feature.'
+        output: true
+      - name: 'releaseStatus'
+        type: NestedObject
+        description: 'The release status of the feature.'
+        output: true
+        properties:
+          - name: 'stage'
+            type: String
+            description: |
+              The stage of the feature. Possible values include `STAGE_UNSPECIFIED`, `PREVIEW`, `DEPRECATED`, and `GA`.
+              See the [Compute Engine Preview Features API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/previewFeatures) for details.
+            output: true
+          - name: 'updateDate'
+            type: NestedObject
+            description: 'The last date when a feature transitioned between release statuses.'
+            output: true
+            properties:
+              - name: 'day'
+                type: Integer
+                description: 'Day of a month. Must be from 1 to 31 and valid for the year and month, or 0 to specify a year by itself or a year and month where the day is not significant.'
+                output: true
+              - name: 'month'
+                type: Integer
+                description: 'Month of a year. Must be from 1 to 12, or 0 to specify a year without a month and day.'
+                output: true
+              - name: 'year'
+                type: Integer
+                description: 'Year of the date. Must be from 1 to 9999, or 0 to specify a date without a year.'
+                output: true
