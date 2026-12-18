@@ -99,7 +99,7 @@ self_link: 'projects/{{project}}/locations/{{location}}/resourcenames/{{name}}'
 Additional query parameters to append to `GET` requests (for example, `view=FULL` when the default view omits fields).
 
 ```yaml
-read_query_params: 'view=FULL'
+read_query_params: '?view=FULL'
 ```
 
 ### `immutable`

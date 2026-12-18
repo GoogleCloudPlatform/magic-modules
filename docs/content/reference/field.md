@@ -31,8 +31,7 @@ Omit leading field-behavior tags (`Optional.`, `Required.`, `Output only.`,
 plus `[...]` and `:` variants; `Identifier.` is allowed). MMv1 generates
 markers like `(Optional)`, `(Required)`, `(Output)`, `(Deprecated)`, and
 `Possible values are:` from the field's schema attributes, so keeping them
-duplicates text like `(Optional) Optional. ...` (and `Possible values:` on
-an `Enum` fails validation).
+duplicates text like `(Optional) Optional. ...`.
 
 ### `min_version: beta`
 Marks the field (and any subfields) as beta-only. Ensure a beta version block
@@ -236,11 +235,6 @@ Due to a [bug](https://github.com/hashicorp/terraform-provider-google/issues/132
 NestedObject fields will currently be sent as `null` if unset (rather than being
 omitted.)
 
-> **Note:** Setting `send_empty_value: true` changes request serialization in generated
-> Terraform Google Conversion (TGC) code as well. When enabling it on an existing field,
-> check whether affected TGC golden test fixtures in `mmv1/third_party/tgc/tests/data/`
-> need to be updated, and verify on the wire that `false` or `0` values are actually sent.
-
 Example:
 
 ```yaml
@@ -392,7 +386,7 @@ breaking change.
 Specifies a function for hashing elements in a Set field. If unspecified,
 `schema.HashString` will be used if the elements are strings, otherwise
 `schema.HashSchema`. The hash function should be defined in
-`custom_code.constants`, and for `NestedObject` elements it should hash every
+`custom_code.constants`. For `NestedObject` elements it should hash every
 identifying and mutable subfield so in-place updates are not dropped.
 
 ```yaml

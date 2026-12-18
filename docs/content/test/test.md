@@ -559,7 +559,9 @@ For waits inside Terraform HCL configurations (such as waiting for API enablemen
 
 ## Skip tests in VCR replaying mode {#skip-vcr}
 
-Acceptance tests are run in VCR replaying mode on PRs (using pre-recorded HTTP requests and responses) to reduce the time it takes to present results to contributors. However, not all resources or tests are possible to run in replaying mode. Incompatible tests should be skipped during VCR replaying mode. They will still run in our nightly test suite. Prefer current VCR-safe patterns (`acctest.Sleep`, `depends_on` ordering, deterministic `acctest.RandString` suffixes) rather than copying `SkipIfVcr` from older tests unless the underlying API interaction itself cannot replay deterministically.
+Acceptance tests are run in VCR replaying mode on PRs (using pre-recorded HTTP requests and responses) to reduce the time it takes to present results to contributors. However, not all resources or tests are possible to run in replaying mode. Incompatible tests should be skipped during VCR replaying mode. They will still run in our nightly test suite.
+
+Some older tests use SkipIfVcr where we wouldn't today. Use `acctest.Sleep`, `depends_on` ordering, deterministic `acctest.RandString` suffixes, and [semi-deterministic future dates](https://github.com/GoogleCloudPlatform/magic-modules/blob/09cceec3acdeb3f9714c71449029c0aff3ce2be6/mmv1/products/colab/Schedule.yaml#L97-L99) to enable VCR testing; only skip if the underlying API interaction itself cannot replay deterministically.
 
 {{% tabs "skipping-tests-in-vcr-replaying" %}}
 {{< tab "Skip a generated test" >}}

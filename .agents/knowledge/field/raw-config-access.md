@@ -1,6 +1,6 @@
 ---
 name: raw-config-access
-description: Distinguish unset from explicit zero (`false`/`0`/`""`) via `GetRawConfigAt` and pointers when `send_empty_value` would override API defaults.
+description: Distinguish unset from explicit zero (`false`/`0`/`""`) via `GetRawConfigAt` and pointers when `send_empty_value` would prevent using the API as intended.
 topics: [field]
 task_types: [field-add, bug-fix]
 source: mmv1/templates/terraform/custom_expand/modelarmor_template_data_residency_compliant.go.tmpl
@@ -10,7 +10,7 @@ last_verified: 2026-12-17
 
 # Raw config access (`GetRawConfigAt`) for explicit zero values
 
-In Terraform Plugin SDKv2, `d.Get` and `d.GetOk` collapse "unset in config" and "explicitly set to the type's zero value" (`false`, `0`, `""`). Usually `send_empty_value: true` is enough, **except** when sending a zero value on every unset resource would override a non-zero or conditional API default (for instance an `Optional + Computed` field whose API default depends on resource age or tier).
+In Terraform Plugin SDKv2, `d.Get` and `d.GetOk` collapse "unset in config" and "explicitly set to the type's zero value" (`false`, `0`, `""`). Usually `send_empty_value: true` is enough, but there are cases where it can prevent using the API as intended (because the API treats unset as a distinct case).
 
 ## When `send_empty_value: true` is the wrong tool
 

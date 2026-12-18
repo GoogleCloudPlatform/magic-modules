@@ -95,7 +95,7 @@ Every resource or datasource documentation page must include the following secti
    * `name` - The name of the MembershipRole. One of OWNER, MANAGER, MEMBER.
 
    ```
-   Make sure every `[...](#nested_<name>)` link has a matching `<a name="nested_<name>"></a>` anchor so the documentation parser validates cleanly.
+   Make sure every `[...](#nested_<name>)` link has a matching `<a name="nested_<name>"></a>` anchor.
 4. **Attribute Reference.** List all output-only fields.
    ```markdown
    ## Attribute Reference

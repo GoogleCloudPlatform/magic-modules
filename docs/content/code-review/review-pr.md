@@ -51,7 +51,7 @@ to review by repository maintainers. For community members, this is not required
       * VCR-test
       > [!NOTE]
       > Note:
-      > Some acceptance tests may be skipped in VCR and manual testing is required. Additionally, `tgc-test-integration` (`terraform-google-conversion-test-integration`) is configured as `allowFailure: true` in Cloud Build, so its failure is non-blocking.
+      > Some acceptance tests may be skipped in VCR and manual testing is required.
    1. a significant number of preexisting tests have not been modified. Changing old tests often indicates a change is backwards incompatible.
 1. Check documentation to ensure
    1. resource-level and field-level documentation are generated correctly for MMv1-based resource

@@ -76,8 +76,6 @@ The parameters the function receives are:
 - `d`:  Terraform resource data. Use `d.Get("field_name")` to get a field's current value.
 - `config`: Config object. Can be used to make API calls.
 
-For optional `NestedObject` blocks, SDKv2 passes `[]interface{}{nil}` when an empty block (`block {}`) is configured, so guard both empty lists and nil elements (`len(l) == 0 || l[0] == nil`) before type-asserting `l[0]`.
-
 The function returns a final value that will be sent to the API.
 
 ### Modify the API request data for an entire resource {#encoder}
