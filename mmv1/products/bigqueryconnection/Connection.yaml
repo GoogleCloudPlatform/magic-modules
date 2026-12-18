@@ -101,10 +101,8 @@ samples:
     primary_resource_id: connection
     resource_id_vars:
       connection_id: my-connection
+    vars:
       iam_role_id: arn:aws:iam::999999999999:role/omnirole
-    test_vars_overrides:
-      # for backward compatible
-      iam_role_id: '"arn:aws:iam::999999999999:role/omnirole" + randomSuffix'
     steps:
       - name: bigquery_connection_aws
       - name: bigquery_connection_aws_cache
