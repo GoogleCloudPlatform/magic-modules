@@ -5,7 +5,7 @@ resource "google_bigquery_connection" "{{$.PrimaryResourceId}}" {
    description   = "a riveting description"
    aws { 
       access_role {
-         iam_role_id =  "{{index $.ResourceIdVars "iam_role_id"}}"
+         iam_role_id =  "{{index $.Vars "iam_role_id"}}"
       }
    }
 }
