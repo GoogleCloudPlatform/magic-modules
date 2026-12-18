@@ -48,7 +48,8 @@ _BOILERPLATE_HEADING_RE = re.compile(
     re.IGNORECASE,
 )
 _INTERNAL_LINK_RE = re.compile(
-    r"(?:^|[^a-z0-9-])(?i:corp\.google\.com)\b|(?:^|[\s(])(?i:https?://go/)|(?:^|[\s(])go/[a-z0-9][a-z0-9._-]+"
+    r"(?:^|[^a-z0-9-])corp\.google\.com\b",
+    re.IGNORECASE,
 )
 
 
@@ -323,7 +324,7 @@ def validate_body(body: str) -> tuple[list[str], list[str]]:
     if found_internal_link:
         warnings.append(
             "PR body appears to contain an internal Google URL or link "
-            "(e.g. corp.google.com or go/). Replace with a public link or remove "
+            "(corp.google.com). Replace with a public link or remove "
             "it before opening the PR."
         )
 

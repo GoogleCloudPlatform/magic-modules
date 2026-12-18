@@ -293,14 +293,13 @@ class TestReleaseNotesAndBodyValidation(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(any("HTML comment" in w for w in warnings))
 
-        # Boilerplate heading or HTML comment inside fenced code block does not warn
+        # Boilerplate heading, HTML comment, or internal URL inside fenced code block does not warn
         fenced_body = (
             "Example:\n\n"
             "```markdown\n"
             "## Summary\n"
             "<!-- comment -->\n"
             "https://foo.corp.google.com/doc\n"
-            "go/internal-doc\n"
             "```\n\n"
             "```release-note:none\n```"
         )
@@ -310,26 +309,23 @@ class TestReleaseNotesAndBodyValidation(unittest.TestCase):
 
     def test_soft_warnings_internal_google_links(self):
         for snippet in (
-            "See https://buganizer.corp.google.com/issues/12345.",
-            "Details at https://go/my-design-doc.",
-            "Details at http://go/my-design-doc.",
-            "See go/my-design-doc for context.",
-            "Context (go/my_doc.v1).",
-            "See [doc](https://go/my-doc).",
+            "See https://example.corp.google.com/doc.",
+            "Details at https://foo.corp.google.com/path.",
+            "See [doc](https://corp.google.com/page).",
+            "Uppercase HTTPS://FOO.CORP.GOOGLE.COM/DOC.",
         ):
             body = f"{snippet}\n\n```release-note:none\n```"
             errors, warnings = build_pr_link.validate_body(body)
             self.assertEqual(errors, [])
             self.assertTrue(
-                any("internal Google URL or link" in w for w in warnings),
+                any("corp.google.com" in w for w in warnings),
                 f"Expected internal link warning for {snippet!r}, got {warnings}",
             )
 
         for safe_snippet in (
-            "See https://github.com/go/foo and https://example.com/go/bar.",
-            "Updated ~/go/src/github.com/hashicorp/terraform-provider-google.",
-            "Written in Go/Python.",
             "Check https://cloud.google.com/docs/overview.",
+            "See https://github.com/GoogleCloudPlatform/magic-modules.",
+            "See https://notcorp.google.com/doc and https://not-corp.google.com/doc.",
         ):
             body = f"{safe_snippet}\n\n```release-note:none\n```"
             errors, warnings = build_pr_link.validate_body(body)
