@@ -120,7 +120,7 @@ parameters:
     description: The region of the ModelDevelopmentCluster, for example `us-central1`.
     required: true
     url_param_only: true
-  - name: modelDevelopmentCluster
+  - name: model_development_cluster
     type: String
     description: |-
       The ID of the ModelDevelopmentCluster to enable XManager on (its
