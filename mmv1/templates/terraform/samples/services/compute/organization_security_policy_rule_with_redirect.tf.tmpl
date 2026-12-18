@@ -10,14 +10,14 @@ resource "google_compute_organization_security_policy_rule" "{{$.PrimaryResource
 
   match {
     config {
-      src_ip_ranges = ["10.0.1.0/24"]
+      src_ip_ranges = ["{{index $.Vars "src_ip_range"}}"]
     }
     versioned_expr = "SRC_IPS_V1"
   }
 
   redirect_options {
     type   = "EXTERNAL_302"
-    target = "https://www.example.com/blocked"
+    target = "{{index $.Vars "target"}}"
   }
 
   priority = 100
