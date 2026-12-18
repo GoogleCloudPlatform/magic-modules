@@ -1,0 +1,73 @@
+{{- /*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	if v == nil {
+		return v
+	}
+	l := v.([]interface{})
+
+	// encryption_options.pvk_password is INPUT_ONLY and never returned by GET.
+	// Preserve existing state values by database name, with index fallback.
+	pvkPasswordsByDB := make(map[string]string)
+	pvkPasswordsByIndex := make(map[int]string)
+	if existingBackups, ok := d.Get("sqlserver_homogeneous_migration_job_config.0.database_backups").([]interface{}); ok {
+		for idx, rawExisting := range existingBackups {
+			existingMap, ok := rawExisting.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			encList, ok := existingMap["encryption_options"].([]interface{})
+			if !ok || len(encList) == 0 {
+				continue
+			}
+			encMap, ok := encList[0].(map[string]interface{})
+			if !ok {
+				continue
+			}
+			if pw, ok := encMap["pvk_password"].(string); ok && pw != "" {
+				pvkPasswordsByIndex[idx] = pw
+				if dbName, ok := existingMap["database"].(string); ok && dbName != "" {
+					pvkPasswordsByDB[dbName] = pw
+				}
+			}
+		}
+	}
+
+	transformed := make([]interface{}, 0, len(l))
+	for i, raw := range l {
+		original := raw.(map[string]interface{})
+		if len(original) < 1 {
+			// Do not include empty json objects coming back from the api
+			continue
+		}
+		item := map[string]interface{}{
+			"database": original["database"],
+		}
+		if encRaw, ok := original["encryptionOptions"].(map[string]interface{}); ok && len(encRaw) > 0 {
+			encItem := map[string]interface{}{
+				"cert_path": encRaw["certPath"],
+				"pvk_path":  encRaw["pvkPath"],
+			}
+			if pw, ok := encRaw["pvkPassword"].(string); ok && pw != "" {
+				encItem["pvk_password"] = pw
+			} else if dbName, ok := original["database"].(string); ok && pvkPasswordsByDB[dbName] != "" {
+				encItem["pvk_password"] = pvkPasswordsByDB[dbName]
+			} else if pw, ok := pvkPasswordsByIndex[i]; ok {
+				encItem["pvk_password"] = pw
+			}
+			item["encryption_options"] = []interface{}{encItem}
+		}
+		transformed = append(transformed, item)
+	}
+	return transformed
+}
