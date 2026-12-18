@@ -595,6 +595,39 @@ func flattenAccessConfigs(accessConfigs []interface{}) ([]map[string]interface{}
 	return flattened, natIP
 }
 
+// populateInstanceAccessConfigNames populates access_config.name only for
+// instance callers, because instance template schemas share
+// flattenNetworkInterfaces and do not define access_config.name.
+func populateInstanceAccessConfigNames(networkInterfaces []map[string]interface{}, rawNetworkInterfaces []interface{}) {
+	for i, ni := range networkInterfaces {
+		if i >= len(rawNetworkInterfaces) {
+			break
+		}
+		rawNI, ok := rawNetworkInterfaces[i].(map[string]interface{})
+		if !ok {
+			continue
+		}
+		rawACs, _ := rawNI["accessConfigs"].([]interface{})
+		acs, _ := ni["access_config"].([]map[string]interface{})
+		acIdx := 0
+		for _, raw := range rawACs {
+			rawAC, ok := raw.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			if acIdx >= len(acs) {
+				break
+			}
+			if name, ok := rawAC["name"].(string); ok {
+				acs[acIdx]["name"] = name
+			} else if rawAC["name"] != nil {
+				log.Printf("[WARN] populateInstanceAccessConfigNames: unexpected type for name: %T", rawAC["name"])
+			}
+			acIdx++
+		}
+	}
+}
+
 func flattenIpv6AccessConfigs(ipv6AccessConfigs []interface{}) []map[string]interface{} {
 	flattened := make([]map[string]interface{}, 0, len(ipv6AccessConfigs))
 	for _, raw := range ipv6AccessConfigs {
@@ -844,6 +877,9 @@ func expandAccessConfigs(configs []interface{}) []interface{} {
 		}
 		if raw != nil {
 			data := raw.(map[string]interface{})
+			if name, ok := data["name"].(string); ok && name != "" {
+				ac["name"] = name
+			}
 			if v := data["nat_ip"].(string); v != "" {
 				ac["natIP"] = v
 			}

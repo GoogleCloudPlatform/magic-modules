@@ -76,6 +76,7 @@ func dataSourceGoogleComputeInstanceRead(d *schema.ResourceData, meta interface{
 	if err != nil {
 		return err
 	}
+	populateInstanceAccessConfigNames(networkInterfaces, networkInterfacesRaw)
 	if err := d.Set("network_interface", networkInterfaces); err != nil {
 		return err
 	}
