@@ -59,6 +59,45 @@ func computeReservationProjectMapDiffSuppress(k, old, new string, d *schema.Reso
 }
 {{- end }}
 
+func computeReservationResourcePoliciesDiffSuppress(k, old, new string, _ *schema.ResourceData) bool {
+	if strings.HasSuffix(k, ".%") || old == "" || new == "" {
+		return false
+	}
+	oldRel, err := tpgresource.GetRelativePath(old)
+	if err != nil {
+		oldRel = old
+	}
+	newRel, err := tpgresource.GetRelativePath(new)
+	if err != nil {
+		newRel = new
+	}
+	if oldRel == newRel {
+		return true
+	}
+	// Compute Engine returns resourcePolicies values with the canonical project number
+	// (projects/<project_number>/regions/<region>/resourcePolicies/<name>), while users
+	// commonly supply a self_link or relative path using the project ID or partial path.
+	oldParts := strings.Split(oldRel, "/")
+	newParts := strings.Split(newRel, "/")
+	if len(oldParts) == 6 && len(newParts) == 6 &&
+		oldParts[0] == "projects" && newParts[0] == "projects" &&
+		oldParts[2] == newParts[2] && oldParts[3] == newParts[3] &&
+		oldParts[4] == newParts[4] && oldParts[5] == newParts[5] {
+		_, oldIsNum := strconv.ParseInt(oldParts[1], 10, 64)
+		_, newIsNum := strconv.ParseInt(newParts[1], 10, 64)
+		if (oldIsNum == nil) != (newIsNum == nil) {
+			return true
+		}
+	}
+	if strings.HasPrefix(newRel, "regions/") && strings.HasSuffix(oldRel, "/"+newRel) {
+		return true
+	}
+	if strings.HasPrefix(oldRel, "regions/") && strings.HasSuffix(newRel, "/"+oldRel) {
+		return true
+	}
+	return false
+}
+
 {{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 func computeReservationEnableEmergentMaintenanceForceNew(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
 	if d.Id() == "" || !d.HasChange("enable_emergent_maintenance") {
@@ -76,6 +115,16 @@ func computeReservationEarlyAccessMaintenanceForceNew(_ context.Context, d *sche
 	}
 	if dt, _ := d.Get("deployment_type").(string); dt == "" || dt == "DEPLOYMENT_TYPE_UNSPECIFIED" {
 		return d.ForceNew("early_access_maintenance")
+	}
+	return nil
+}
+
+func computeReservationSchedulingTypeForceNew(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	if d.Id() == "" || !d.HasChange("scheduling_type") {
+		return nil
+	}
+	if dt, _ := d.Get("deployment_type").(string); dt == "" || dt == "DEPLOYMENT_TYPE_UNSPECIFIED" {
+		return d.ForceNew("scheduling_type")
 	}
 	return nil
 }
