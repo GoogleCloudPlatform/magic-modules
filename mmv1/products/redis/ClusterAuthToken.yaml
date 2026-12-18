@@ -72,6 +72,7 @@ parameters:
     immutable: true
     url_param_only: true
     diff_suppress_func: tpgresource.CompareResourceNames
+    state_func: 'func(v interface{}) string { return tpgresource.GetResourceNameFromSelfLink(v.(string)) }'
   - name: userId
     type: String
     description: The unique ID (username) of the Token Auth User.
@@ -79,6 +80,7 @@ parameters:
     immutable: true
     url_param_only: true
     diff_suppress_func: tpgresource.CompareResourceNames
+    state_func: 'func(v interface{}) string { return tpgresource.GetResourceNameFromSelfLink(v.(string)) }'
 properties:
   # tokenId cannot be required: true or url_param_only: true because the Redis Cluster API's
   # :addAuthToken endpoint generates sequential version-N IDs server-side and does not accept
@@ -95,6 +97,7 @@ properties:
     default_from_api: true
     immutable: true
     diff_suppress_func: tpgresource.CompareResourceNames
+    state_func: 'func(v interface{}) string { return tpgresource.GetResourceNameFromSelfLink(v.(string)) }'
     custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
   - name: name
     type: String
