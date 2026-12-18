@@ -44,6 +44,14 @@ async:
     resource_inside_response: false
 autogen_async: true
 custom_code:
+sweeper:
+  url_substitutions:
+    - location: "us-central1"
+    - location: "us-east1"
+    - location: "us-west1"
+  dependencies:
+    - "google_database_migration_service_migration_job"
+    - "google_database_migration_service_connection_profile"
 samples:
   - name: database_migration_service_private_connection
     primary_resource_id: default

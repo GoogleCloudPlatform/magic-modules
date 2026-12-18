@@ -26,6 +26,10 @@ update_verb: PATCH
 id_format: projects/{{project}}/locations/{{location}}/mirroringEndpoints/{{mirroring_endpoint_id}}
 import_format:
   - projects/{{project}}/locations/{{location}}/mirroringEndpoints/{{mirroring_endpoint_id}}
+sweeper:
+  url_substitutions:
+    - location: us-central1-a
+    - location: us-west2-a
 generate_list_resource: true
 
 async:
