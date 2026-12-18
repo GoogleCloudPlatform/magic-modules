@@ -1,4 +1,4 @@
-resource "google_vertex_ai_training_pipeline" "{{.PrimaryResourceId}}" {
+resource "google_vertex_ai_training_pipeline" "{{$.PrimaryResourceId}}" {
   display_name             = "{{index $.ResourceIdVars "display_name"}}"
   model_id                 = "{{index $.ResourceIdVars "model_id"}}"
   region                   = "us-central1"

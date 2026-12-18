@@ -20,7 +20,7 @@ resource "google_compute_region_health_check" "default" {
   }
 }
 
-resource "google_compute_region_security_policy" "{{.PrimaryResourceId}}" {
+resource "google_compute_region_security_policy" "{{$.PrimaryResourceId}}" {
   name        = "{{index $.ResourceIdVars "sec_policy_name"}}"
   description = "regional security policy with body inspection"
   region      = "us-west2"
@@ -110,5 +110,5 @@ resource "google_compute_region_backend_service" "default" {
     capacity_scaler = 1.0
   }
 
-  security_policy = google_compute_region_security_policy.{{.PrimaryResourceId}}.id
+  security_policy = google_compute_region_security_policy.{{$.PrimaryResourceId}}.id
 }
