@@ -3768,21 +3768,38 @@ func TestAccDataprocCluster_withProvisionedIopsAndThroughput(t *testing.T) {
 func TestAccDataprocCluster_withProvisionedIopsAndThroughputNodePools(t *testing.T) {
 	t.Parallel()
 
-	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	context := map[string]interface{}{
+		"cluster_name": fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10)),
+	}
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccDataprocCluster_withProvisionedIopsAndThroughputNodePools(clusterName),
+				Config: testAccDataprocCluster_withProvisionedIopsAndThroughputNodePools(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.master_config.0.disk_config.0.boot_disk_type", "hyperdisk-balanced"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.master_config.0.disk_config.0.boot_disk_provisioned_iops", "10000"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.master_config.0.disk_config.0.boot_disk_provisioned_throughput", "140"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.labels.%", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.labels.env", "test"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.boot_disk_type", "hyperdisk-balanced"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.boot_disk_provisioned_iops", "10000"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.boot_disk_provisioned_throughput", "140"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.0.disk_size_gb", "30"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.0.type", "hyperdisk-balanced"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.0.provisioned_iops", "3000"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.0.provisioned_throughput", "140"),
+				),
+			},
+			{
+				Config: testAccDataprocCluster_withProvisionedIopsAndThroughputNodePoolsUnset(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.labels.%", "0"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.#", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.0.disk_size_gb", "30"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.0.type", "hyperdisk-balanced"),
 				),
 			},
 		},
@@ -3823,25 +3840,89 @@ resource "google_dataproc_cluster" "tf_test_cluster" {
 `, clusterName)
 }
 
-func testAccDataprocCluster_withProvisionedIopsAndThroughputNodePools(clusterName string) string {
-	return fmt.Sprintf(`
+func testAccDataprocCluster_withProvisionedIopsAndThroughputNodePools(context map[string]interface{}) string {
+	return acctest.Nprintf(`
 resource "google_dataproc_cluster" "tf_test_cluster" {
-  name   = "%s"
+  name   = "%{cluster_name}"
   region = "us-east1"
 
   cluster_config {
-
     master_config {
       num_instances = 1
       machine_type  = "n4-standard-2"
       disk_config {
-        boot_disk_type = "hyperdisk-balanced"
-        boot_disk_size_gb = 500
-        boot_disk_provisioned_iops = 10000
+        boot_disk_type                   = "hyperdisk-balanced"
+        boot_disk_size_gb                = 500
+        boot_disk_provisioned_iops       = 10000
         boot_disk_provisioned_throughput = 140
       }
-    }    
+    }
 
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 500
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "node-group-id"
+      node_group {
+        roles = ["DRIVER"]
+        labels = {
+          env = "test"
+        }
+        node_group_config {
+          num_instances = 2
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type                   = "hyperdisk-balanced"
+            boot_disk_size_gb                = 500
+            boot_disk_provisioned_iops       = 10000
+            boot_disk_provisioned_throughput = 140
+            attached_disk_config {
+              disk_size_gb           = 30
+              type                   = "hyperdisk-balanced"
+              provisioned_iops       = 3000
+              provisioned_throughput = 140
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocCluster_withProvisionedIopsAndThroughputNodePoolsUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "tf_test_cluster" {
+  name   = "%{cluster_name}"
+  region = "us-east1"
+
+  cluster_config {
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type                   = "hyperdisk-balanced"
+        boot_disk_size_gb                = 500
+        boot_disk_provisioned_iops       = 10000
+        boot_disk_provisioned_throughput = 140
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 500
+      }
+    }
 
     auxiliary_node_groups {
       node_group_id = "node-group-id"
@@ -3851,17 +3932,21 @@ resource "google_dataproc_cluster" "tf_test_cluster" {
           num_instances = 2
           machine_type  = "n4-standard-2"
           disk_config {
-            boot_disk_type = "hyperdisk-balanced"
-            boot_disk_size_gb = 500
-            boot_disk_provisioned_iops = 10000
+            boot_disk_type                   = "hyperdisk-balanced"
+            boot_disk_size_gb                = 500
+            boot_disk_provisioned_iops       = 10000
             boot_disk_provisioned_throughput = 140
+            attached_disk_config {
+              disk_size_gb = 30
+              type         = "hyperdisk-balanced"
+            }
           }
         }
       }
     }
   }
 }
-`, clusterName)
+`, context)
 }
 
 func TestAccDataprocCluster_instanceFlexibilityDiskConfig(t *testing.T) {
