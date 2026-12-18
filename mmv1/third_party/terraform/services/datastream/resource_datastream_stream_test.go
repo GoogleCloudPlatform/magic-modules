@@ -1115,6 +1115,10 @@ resource "google_datastream_stream" "default" {
               }
             ])
           }
+          properties {
+            property_name = "name"
+            primary_key   = false
+          }
         }
         objects {
           object_name = "assets"
@@ -1132,6 +1136,10 @@ resource "google_datastream_stream" "default" {
                 primaryKey   = true
               }
             ])
+          }
+          properties {
+            property_name = "excluded_secondary"
+            primary_key   = false
           }
         }
       }
@@ -1199,6 +1207,10 @@ resource "google_datastream_stream" "default" {
               }
             ])
           }
+          properties {
+            property_name = "name_updated"
+            primary_key   = true
+          }
         }
         objects {
           object_name = "assets_updated"
@@ -1215,6 +1227,10 @@ resource "google_datastream_stream" "default" {
                 propertyName = "excluded_nested_updated"
               }
             ])
+          }
+          properties {
+            property_name = "excluded_secondary_updated"
+            primary_key   = true
           }
         }
       }
@@ -1276,6 +1292,9 @@ resource "google_datastream_stream" "default" {
           properties {
             property_name = "id_updated"
           }
+          properties {
+            property_name = "name_updated"
+          }
         }
         objects {
           object_name = "assets_updated"
@@ -1286,6 +1305,9 @@ resource "google_datastream_stream" "default" {
           object_name = "assets_updated"
           properties {
             property_name = "excluded_field_updated"
+          }
+          properties {
+            property_name = "excluded_secondary_updated"
           }
         }
       }
