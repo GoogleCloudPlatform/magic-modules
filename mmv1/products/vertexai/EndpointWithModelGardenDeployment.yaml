@@ -60,11 +60,9 @@ samples:
           - project
   - name: vertex_ai_deploy_huggingface_model
     primary_resource_id: deploy
-    exclude_test: true # handwritten test required since resource does not support import
     steps:
       - name: vertex_ai_deploy_huggingface_model
-        ignore_read_extra:
-          - project
+        exclude_import_test: true # resource does not support import
   - name: vertex_ai_deploy_with_configs
     primary_resource_id: deploy
     exclude_test: true # handwritten test required since resource does not support import
@@ -81,11 +79,9 @@ samples:
           - project
   - name: vertex_ai_deploy_multiple_models_in_sequence
     primary_resource_id: deploy
-    exclude_test: true # handwritten test required since resource does not support import
     steps:
       - name: vertex_ai_deploy_multiple_models_in_sequence
-        ignore_read_extra:
-          - project
+        exclude_import_test: true # resource does not support import
   - name: vertex_ai_deploy_psc_endpoint
     primary_resource_id: deploy
     exclude_test: true # handwritten test required since resource does not support import

@@ -1,0 +1,46 @@
+resource "google_compute_region_security_policy" "{{$.PrimaryResourceId}}" {
+  name   = "{{index $.ResourceIdVars "sec_policy_name"}}"
+  type   = "CLOUD_ARMOR"
+  region = "us-west2"
+
+  rules {
+    priority = "100"
+    action   = "rate_based_ban"
+    rate_limit_options {
+      rate_limit_threshold {
+        count        = 100
+        interval_sec = 30
+      }
+      conform_action      = "allow"
+      exceed_action       = "deny(404)"
+      enforce_on_key      = "HTTP_HEADER"
+      enforce_on_key_name = "user-agent"
+      ban_threshold {
+        count        = 1000
+        interval_sec = 300
+      }
+      ban_duration_sec = 300
+    }
+    match {
+      config {
+        src_ip_ranges = [
+          "*"
+        ]
+      }
+      versioned_expr = "SRC_IPS_V1"
+    }
+  }
+
+  rules {
+    action   = "allow"
+    priority = "2147483647"
+    preview  = false
+    match {
+      versioned_expr = "SRC_IPS_V1"
+      config {
+        src_ip_ranges = ["*"]
+      }
+    }
+    description = "default rule"
+  }
+}

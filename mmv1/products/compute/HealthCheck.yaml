@@ -184,6 +184,44 @@ samples:
       - name: 'compute_health_check_tcp_source_regions'
         resource_id_vars:
           health_check_name: 'tcp-health-check'
+  - name: 'health_check_type_transition'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      health_check_name: 'health-check'
+    test_vars_overrides:
+      health_check_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'health_check_type_transition'
+        vars:
+          check_block: 'https_health_check'
+          port: '443'
+        exclude_import_test: true
+      - name: 'health_check_type_transition'
+        vars:
+          check_block: 'http_health_check'
+          port: '80'
+        exclude_import_test: true
+      - name: 'health_check_type_transition'
+        vars:
+          check_block: 'ssl_health_check'
+          port: '443'
+        exclude_import_test: true
+      - name: 'health_check_type_transition'
+        vars:
+          check_block: 'tcp_health_check'
+          port: '443'
+        exclude_import_test: true
+      - name: 'health_check_type_transition'
+        vars:
+          check_block: 'http2_health_check'
+          port: '443'
+        exclude_import_test: true
+      - name: 'health_check_type_transition'
+        vars:
+          check_block: 'https_health_check'
+          port: '443'
+        exclude_import_test: true
 parameters:
 properties:
   - name: 'checkIntervalSec'

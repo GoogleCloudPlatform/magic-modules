@@ -94,6 +94,35 @@ samples:
       - name: network_connectivity_hub_policy_mode
         resource_id_vars:
           resource_name: policy
+  - name: network_connectivity_hub_long_form_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: hub
+    test_env_vars:
+      project_name: PROJECT_NAME
+    # Legacy long-form project (`projects/<id>`) is read back in short form on import.
+    ignore_read_extra:
+      - project
+    steps:
+      - name: network_connectivity_hub_long_form_update
+        vars:
+          description: A sample hub
+          label_key: label-one
+      - name: network_connectivity_hub_long_form_update
+        vars:
+          description: An updated sample hub
+          label_key: label-two
+  - name: network_connectivity_hub_basic_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: hub
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: network_connectivity_hub_basic_update_initial
+      - name: network_connectivity_hub_basic_update
 parameters:
 properties:
   - name: name

@@ -63,6 +63,16 @@ samples:
       - name: apigateway_api_full
         resource_id_vars:
           api_id: my-api
+  - name: apigateway_api_basic_update
+    primary_resource_id: api
+    exclude_basic_doc: true
+    resource_id_vars:
+      api_id: my-api
+    steps:
+      - name: apigateway_api_basic
+        exclude_import_test: true
+      - name: apigateway_api_basic_update
+        exclude_import_test: true
 parameters:
   - name: apiId
     type: String

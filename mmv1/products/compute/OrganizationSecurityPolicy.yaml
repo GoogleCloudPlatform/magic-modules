@@ -58,6 +58,20 @@ samples:
           sec_policy_name: 'security-policy'
         test_env_vars:
           org_id: 'ORG_TARGET'
+  - name: 'organization_security_policy_update'
+    primary_resource_id: 'policy'
+    exclude_basic_doc: true
+    resource_id_vars:
+      short_name: 'my-short-name'
+    test_vars_overrides:
+      short_name: '"tf-test" + randomSuffix'
+    test_env_vars:
+      org_id: 'ORG_TARGET'
+    ignore_read_extra:
+      - 'parent'
+    steps:
+      - name: 'organization_security_policy_update_start'
+      - name: 'organization_security_policy_update'
 parameters:
   - name: 'parent'
     type: String
