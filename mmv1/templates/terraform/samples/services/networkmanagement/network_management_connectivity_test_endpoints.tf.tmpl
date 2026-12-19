@@ -1,8 +1,16 @@
 resource "google_network_management_connectivity_test" "{{$.PrimaryResourceId}}" {
   name = "{{index $.ResourceIdVars "primary_resource_name"}}"
   source {
-    gke_master_cluster =  "projects/test-project/locations/us-central1/clusters/name"
-    cloud_sql_instance = "projects/test-project/instances/name"
+    gke_master_cluster            = "projects/test-project/locations/us-central1/clusters/name"
+    cloud_sql_instance            = "projects/test-project/instances/name"
+    cloud_run_job                 = "{{index $.Vars "source_cloud_run_job"}}"
+    datastream_private_connection = "{{index $.Vars "source_datastream_private_connection"}}"
+    dms_private_connection        = "{{index $.Vars "source_dms_private_connection"}}"
+    gke_pod                       = "{{index $.Vars "source_gke_pod"}}"
+    forwarding_rule               = "{{index $.Vars "source_forwarding_rule"}}"
+    fqdn                          = "{{index $.Vars "source_fqdn"}}"
+    redis_instance                = "{{index $.Vars "source_redis_instance"}}"
+    redis_cluster                 = "{{index $.Vars "source_redis_cluster"}}"
     app_engine_version {
          uri = "apps/test-project/services/default/versions/name"
     }
