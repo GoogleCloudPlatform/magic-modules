@@ -5,10 +5,6 @@ if !ok {
 	return fmt.Errorf("The response to CREATE was missing an expected field. Your create did not work.")
 }
 
-if err := d.Set("secret", secret); err != nil {
-	return fmt.Errorf("Error setting secret: %s", err)
-}
-
 metadata := res["metadata"].(map[string]interface{})
 accessId, ok := metadata["accessId"].(string)
 if !ok {
@@ -25,3 +21,17 @@ if err != nil {
 }
 
 d.SetId(id)
+
+// When persist_secret_in_state is false, we do not write the secret to Terraform
+// state. The caller must capture the value from the log output below (requires
+// TF_LOG=WARN or higher) and persist it out-of-band. Because the secret is not
+// in state, downstream resources cannot interpolate `.secret` from this resource.
+if persist, _ := d.Get("persist_secret_in_state").(bool); persist {
+	if err := d.Set("secret", secret); err != nil {
+		return fmt.Errorf("Error setting secret: %s", err)
+	}
+} else {
+	log.Printf("[WARN] google_storage_hmac_key %q was created with persist_secret_in_state=false. "+
+		"The secret value will not be stored in Terraform state and cannot be re-retrieved. "+
+		"Capture it now from this log line: secret=%s", d.Id(), secret)
+}
