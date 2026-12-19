@@ -1,0 +1,29 @@
+config := acctest.GoogleProviderConfig(t)
+url, err := tpgresource.ReplaceVarsForTest(config, rs, transport_tpg.BaseUrl(apigee.Product, config)+"{{"{{"}}org_id{{"}}"}}/securityProfilesV2/{{"{{"}}profile_id{{"}}"}}")
+if err != nil {
+	return err
+}
+
+if rs.Primary.Attributes["risk_assessment_type"] == "API_HUB" {
+	url, err = transport_tpg.AddQueryParams(url, map[string]string{"riskAssessmentType": "API_HUB"})
+	if err != nil {
+		return err
+	}
+}
+
+billingProject := ""
+
+if config.BillingProject != "" {
+	billingProject = config.BillingProject
+}
+
+_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+	Config:    config,
+	Method:    "GET",
+	Project:   billingProject,
+	RawURL:    url,
+	UserAgent: config.UserAgent,
+})
+if err == nil {
+	return fmt.Errorf("ApigeeSecurityProfileV2 still exists at %s", url)
+}

@@ -1,0 +1,51 @@
+resource "google_project" "project" {
+  project_id      = "{{index $.ResourceIdVars "project_name"}}"
+  name            = "{{index $.ResourceIdVars "project_name"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "time_sleep" "wait_60_seconds" {
+  create_duration = "60s"
+  depends_on      = [google_project.project]
+}
+
+resource "google_project_service" "apigee" {
+  project            = google_project.project.project_id
+  service            = "apigee.googleapis.com"
+  disable_on_destroy = false
+  depends_on         = [time_sleep.wait_60_seconds]
+}
+
+resource "google_apigee_organization" "apigee_org" {
+  analytics_region    = "us-central1"
+  project_id          = google_project.project.project_id
+  disable_vpc_peering = true
+  depends_on          = [google_project_service.apigee]
+}
+
+resource "google_apigee_addons_config" "apigee_org_security_addons_config" {
+  org = google_apigee_organization.apigee_org.name
+  addons_config {
+    api_security_config {
+      enabled = true
+    }
+  }
+}
+
+resource "google_apigee_security_profile_v2" "{{$.PrimaryResourceId}}" {
+  org_id               = google_apigee_organization.apigee_org.id
+  profile_id           = "{{index $.ResourceIdVars "profile_id"}}"
+  description          = "{{index $.Vars "description"}}"
+  risk_assessment_type = "{{index $.Vars "risk_assessment_type"}}"
+
+  profile_assessment_configs {
+    assessment = "auth-policies-check"
+    weight     = "MAJOR"
+  }
+
+  depends_on = [
+    google_apigee_addons_config.apigee_org_security_addons_config
+  ]
+}
