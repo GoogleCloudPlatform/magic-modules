@@ -21,6 +21,7 @@ references:
   api: https://cloud.google.com/tpu/docs/reference/rest/v2/projects.locations.queuedResources
 base_url: projects/{{project}}/locations/{{zone}}/queuedResources
 immutable: true
+generate_list_resource: true
 self_link: projects/{{project}}/locations/{{zone}}/queuedResources/{{name}}
 create_url: projects/{{project}}/locations/{{zone}}/queuedResources?queuedResourceId={{name}}
 sweeper:
