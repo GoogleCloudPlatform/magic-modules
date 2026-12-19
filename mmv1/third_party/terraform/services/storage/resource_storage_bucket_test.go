@@ -1423,6 +1423,40 @@ func TestAccStorageBucket_retentionPolicy(t *testing.T) {
 	})
 }
 
+// The API does not store a retention policy with a period of 0, so a
+// retention_period of "0" must not cause a permadiff.
+func TestAccStorageBucket_retentionPolicyZero(t *testing.T) {
+	t.Parallel()
+
+	bucketName := fmt.Sprintf("tf-test-acc-bucket-%d", acctest.RandInt(t))
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccStorageBucketDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccStorageBucket_retentionPolicyPeriod(bucketName, "0"),
+				Check:  resource.TestCheckResourceAttr("google_storage_bucket.bucket", "retention_policy.#", "0"),
+			},
+			{
+				Config: testAccStorageBucket_retentionPolicyPeriod(bucketName, "10"),
+				Check:  resource.TestCheckResourceAttr("google_storage_bucket.bucket", "retention_policy.0.retention_period", "10"),
+			},
+			{
+				Config: testAccStorageBucket_retentionPolicyPeriod(bucketName, "0"),
+				Check:  resource.TestCheckResourceAttr("google_storage_bucket.bucket", "retention_policy.#", "0"),
+			},
+			{
+				ResourceName:            "google_storage_bucket.bucket",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"force_destroy"},
+			},
+		},
+	})
+}
+
 func TestAccStorageBucket_website(t *testing.T) {
 	t.Parallel()
 
@@ -2871,6 +2905,20 @@ resource "google_storage_bucket" "bucket" {
   }
 }
 `, bucketName)
+}
+
+func testAccStorageBucket_retentionPolicyPeriod(bucketName, period string) string {
+	return fmt.Sprintf(`
+resource "google_storage_bucket" "bucket" {
+  name          = "%s"
+  location      = "US"
+  force_destroy = true
+
+  retention_policy {
+    retention_period = "%s"
+  }
+}
+`, bucketName, period)
 }
 
 func testAccStorageBucket_lockedRetentionPolicy(bucketName string) string {

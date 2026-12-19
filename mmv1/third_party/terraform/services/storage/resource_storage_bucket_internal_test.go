@@ -279,3 +279,84 @@ func TestIsBucketRetentionPolicyLocked(t *testing.T) {
 		}
 	}
 }
+
+func TestIsZeroBucketRetentionPolicy(t *testing.T) {
+	cases := map[string]struct {
+		policy   interface{}
+		expected bool
+	}{
+		"no policy": {
+			policy:   []interface{}{},
+			expected: false,
+		},
+		"zero period": {
+			policy:   []interface{}{map[string]interface{}{"retention_period": "0", "is_locked": false}},
+			expected: true,
+		},
+		"zero period with leading zeros": {
+			policy:   []interface{}{map[string]interface{}{"retention_period": "00", "is_locked": false}},
+			expected: true,
+		},
+		"zero period locked": {
+			policy:   []interface{}{map[string]interface{}{"retention_period": "0", "is_locked": true}},
+			expected: false,
+		},
+		"positive period": {
+			policy:   []interface{}{map[string]interface{}{"retention_period": "3600", "is_locked": false}},
+			expected: false,
+		},
+		"invalid period": {
+			policy:   []interface{}{map[string]interface{}{"retention_period": "1d", "is_locked": false}},
+			expected: false,
+		},
+		"empty block": {
+			policy:   []interface{}{nil},
+			expected: false,
+		},
+	}
+
+	for tn, tc := range cases {
+		if got := isZeroBucketRetentionPolicy(tc.policy); got != tc.expected {
+			t.Errorf("%s: expected %t, got %t", tn, tc.expected, got)
+		}
+	}
+}
+
+func TestIsZeroRetentionPolicyChange(t *testing.T) {
+	noPolicy := []interface{}{}
+	zeroPolicy := []interface{}{map[string]interface{}{"retention_period": "0", "is_locked": false}}
+	policy := []interface{}{map[string]interface{}{"retention_period": "10", "is_locked": false}}
+
+	cases := map[string]struct {
+		old, new interface{}
+		expected bool
+	}{
+		"no policy to zero policy": {
+			old:      noPolicy,
+			new:      zeroPolicy,
+			expected: true,
+		},
+		// The policy must be removed, so the diff must stay.
+		"policy to zero policy": {
+			old:      policy,
+			new:      zeroPolicy,
+			expected: false,
+		},
+		"no policy to policy": {
+			old:      noPolicy,
+			new:      policy,
+			expected: false,
+		},
+		"policy to no policy": {
+			old:      policy,
+			new:      noPolicy,
+			expected: false,
+		},
+	}
+
+	for tn, tc := range cases {
+		if got := isZeroRetentionPolicyChange(tc.old, tc.new); got != tc.expected {
+			t.Errorf("%s: expected %t, got %t", tn, tc.expected, got)
+		}
+	}
+}

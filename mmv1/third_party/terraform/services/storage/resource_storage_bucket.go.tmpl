@@ -473,7 +473,8 @@ func ResourceStorageBucket() *schema.Resource {
 						},
 					},
 				},
-				Description: `Configuration of the bucket's data retention policy for how long objects in the bucket should be retained.`,
+				Description:      `Configuration of the bucket's data retention policy for how long objects in the bucket should be retained.`,
+				DiffSuppressFunc: bucketZeroRetentionPolicyDiffSuppress,
 			},
 
 			"cors": {
@@ -1089,7 +1090,8 @@ func resourceStorageBucketUpdate(d *schema.ResourceData, meta interface{}) error
 	}
 
 	if d.HasChange("retention_policy") {
-		if v, ok := d.GetOk("retention_policy"); ok {
+		// An unlocked policy with retention_period = 0 is the same as no policy, so remove it.
+		if v, ok := d.GetOk("retention_policy"); ok && !isZeroBucketRetentionPolicy(v) {
 			sb.RetentionPolicy = expandBucketRetentionPolicy(v.([]interface{}))
 		} else {
 			sb.NullFields = append(sb.NullFields, "RetentionPolicy")
@@ -1808,6 +1810,42 @@ func flattenBucketRetentionPolicy(bucketRetentionPolicy *storage.BucketRetention
 
 	bucketRetentionPolicies = append(bucketRetentionPolicies, retentionPolicy)
 	return bucketRetentionPolicies
+}
+
+// isZeroBucketRetentionPolicy returns true for an unlocked retention_policy block
+// with a retention_period of 0. The API does not store such a policy.
+// A locked block is not handled here, so a lock request still reaches the API.
+func isZeroBucketRetentionPolicy(v interface{}) bool {
+	policies, ok := v.([]interface{})
+	if !ok || len(policies) == 0 {
+		return false
+	}
+	policy, ok := policies[0].(map[string]interface{})
+	if !ok {
+		return false
+	}
+	if locked, _ := policy["is_locked"].(bool); locked {
+		return false
+	}
+	period, ok := policy["retention_period"].(string)
+	if !ok {
+		return false
+	}
+	value, err := strconv.ParseInt(period, 10, 64)
+	return err == nil && value == 0
+}
+
+// bucketZeroRetentionPolicyDiffSuppress suppresses the diff when the config has
+// a zero retention_policy and the bucket has no retention policy.
+func bucketZeroRetentionPolicyDiffSuppress(_, _, _ string, d *schema.ResourceData) bool {
+	return isZeroRetentionPolicyChange(d.GetChange("retention_policy"))
+}
+
+// isZeroRetentionPolicyChange returns true when the old value has no retention
+// policy and the new value is a zero retention policy.
+func isZeroRetentionPolicyChange(o, n interface{}) bool {
+	oldPolicies, ok := o.([]interface{})
+	return ok && len(oldPolicies) == 0 && isZeroBucketRetentionPolicy(n)
 }
 
 // The API returns no retention policy when retention_period is 0.
