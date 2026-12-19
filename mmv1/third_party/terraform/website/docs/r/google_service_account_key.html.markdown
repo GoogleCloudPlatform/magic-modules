@@ -101,6 +101,8 @@ Valid values are listed at
 
 * `keepers` (Optional) Arbitrary map of values that, when changed, will trigger a new key to be generated.
 
+* `disabled` - (Optional) Whether the service account key is disabled. Defaults to `false`.
+
 * `deletion_policy` - (Optional) Whether Terraform will be prevented from destroying the resource. Defaults to "DELETE".
     When a 'terraform destroy' or 'terraform apply' would delete the resource,
     the command will fail if this field is set to "PREVENT" in Terraform state.
@@ -125,6 +127,20 @@ service account keys through the CLI or web console. This is only populated when
 
 * `valid_before` - The key can be used before this timestamp.
 A timestamp in RFC3339 UTC "Zulu" format, accurate to nanoseconds. Example: "2014-10-02T15:01:23.045123456Z".
+
+* `key_origin` - The key origin. Possible values are `ORIGIN_UNSPECIFIED`, `USER_PROVIDED`, and `GOOGLE_PROVIDED`.
+
+* `key_type` - The key type. Possible values are `KEY_TYPE_UNSPECIFIED`, `USER_MANAGED`, and `SYSTEM_MANAGED`.
+
+* `disable_reason` - If the key is disabled, it may have a `disable_reason` describing why it was disabled. Possible values are `SERVICE_ACCOUNT_KEY_DISABLE_REASON_UNSPECIFIED`, `SERVICE_ACCOUNT_KEY_DISABLE_REASON_USER_INITIATED`, `SERVICE_ACCOUNT_KEY_DISABLE_REASON_EXPOSED`, and `SERVICE_ACCOUNT_KEY_DISABLE_REASON_COMPROMISE_DETECTED`.
+
+* `extended_status` - Extended status provides permanent information about a service account key. Structure is [documented below](#nested_extended_status).
+
+<a name="nested_extended_status"></a>The `extended_status` block contains:
+
+* `key` - The key for this extended status.
+
+* `value` - The value for the extended status.
 
 ## Import
 
