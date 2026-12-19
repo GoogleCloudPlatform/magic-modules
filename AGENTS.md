@@ -36,4 +36,5 @@ here, upstream — never in the downstream repos.
 - **Keep the worktree until the PR is done**: push PR branches under a descriptive branch name, and keep the
   magic-modules worktree so follow-up fixes and reviews have the checkout.
 - **Bazel in worktrees**: inside a worktree, `make` defaults to `USE_BAZEL=0` (set `USE_BAZEL=1` to override).
+- **Use `-trimpath` for downstream provider worktrees**: pass `-trimpath` (or set `GOFLAGS="${GOFLAGS:+$GOFLAGS }-trimpath"` on downstream `terraform-provider-*` `go build` / `go test` runs) so worktrees share `GOCACHE` entries. Do **not** set `-trimpath` globally via `GOFLAGS` or on `mmv1` `go test` runs, as `mmv1` tests rely on `runtime.Caller(0)` returning on-disk paths.
 - **Helper scripts**: prefer Go over Python or complex shell scripts.
