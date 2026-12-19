@@ -110,12 +110,6 @@ samples:
       - name: vertex_ai_persistent_resource_ray_autoscaling_idle_timeout
         resource_id_vars:
           persistent_resource_id: example-persistent-resource
-  - name: vertex_ai_persistent_resource_ray_minimal
-    primary_resource_id: persistent_resource
-    steps:
-      - name: vertex_ai_persistent_resource_ray_minimal
-        resource_id_vars:
-          persistent_resource_id: example-persistent-resource
   - name: vertex_ai_persistent_resource_tpu
     primary_resource_id: persistent_resource
     steps:
