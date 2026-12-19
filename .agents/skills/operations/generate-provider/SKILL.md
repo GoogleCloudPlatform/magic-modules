@@ -39,7 +39,7 @@ cd "$PROVIDER_PATH"
 git status --porcelain
 
 # 4. Compile Binary (Already in Downstream Provider root)
-make build
+GOFLAGS="${GOFLAGS:+$GOFLAGS }-trimpath" make build
 ```
 
 ## Handoff & Guardrails
