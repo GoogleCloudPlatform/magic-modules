@@ -97,8 +97,19 @@ if d.HasChange("gce_setup.0.metadata") {
   gceSetup.(map[string]interface{})["metadata"] = mergeMaps(old_metadata,new_metadata)
 }
 
-// Omit output-only systemMetadata and immutable vmImage from PATCH bodies.
+// Omit output-only systemMetadata and immutable vmImage from PATCH bodies,
+// and avoid clearing gpu_driver_config's nvidia-driver-gcs-path during unrelated metadata updates.
 if gceSetup, ok := obj["gceSetup"].(map[string]interface{}); ok {
+  if d.HasChange("gce_setup.0.metadata") {
+    if md, ok := gceSetup["metadata"].(map[string]string); ok {
+      _, newMeta := d.GetChange("gce_setup.0.metadata")
+      if newMap, ok := newMeta.(map[string]interface{}); ok {
+        if _, inNew := newMap["nvidia-driver-gcs-path"]; !inNew {
+          delete(md, "nvidia-driver-gcs-path")
+        }
+      }
+    }
+  }
   delete(gceSetup, "systemMetadata")
   delete(gceSetup, "vmImage")
 }
