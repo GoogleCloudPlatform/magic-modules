@@ -190,7 +190,7 @@ sys.exit(1)
 echo -e "${BLUE}Building current mmv1 binary...${NC}"
 (
   cd mmv1
-  go build -o ../bin/mmv1 .
+  go build -trimpath -o ../bin/mmv1 .
 )
 MM_BINARY="$(pwd)/bin/mmv1"
 
@@ -353,7 +353,7 @@ run_version_checks() {
     echo -e "${BLUE}[${VERSION_UPPER}] Compiling diff-processor tool...${NC}"
     go mod tidy >/dev/null 2>&1
     mkdir -p bin/
-    go build -o ./bin/diff-processor .
+    go build -trimpath -o ./bin/diff-processor .
   )
 
   local HAS_ERR=0
