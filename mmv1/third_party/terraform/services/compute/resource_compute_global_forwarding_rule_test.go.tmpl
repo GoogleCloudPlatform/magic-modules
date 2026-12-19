@@ -1175,3 +1175,135 @@ resource "google_compute_global_address" "my_global_ip1" {
 }
 `, fr, backendServiceRef, backendservice, address0, address1)
 }
+
+func TestAccComputeGlobalForwardingRule_attachedExtensions(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeGlobalForwardingRuleDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeGlobalForwardingRule_attachedExtensions(context, "initial"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("data.google_compute_global_forwarding_rule.default", "attached_extensions.#", "1"),
+					resource.TestMatchResourceAttr("data.google_compute_global_forwarding_rule.default", "attached_extensions.0.reference", regexp.MustCompile("locations/global/lbTrafficExtensions/")),
+					resource.TestCheckResourceAttrSet("google_compute_global_forwarding_rule.default", "creation_timestamp"),
+					resource.TestCheckResourceAttrSet("google_compute_global_forwarding_rule.default", "self_link_with_id"),
+				),
+			},
+			{
+				ResourceName:      "google_compute_global_forwarding_rule.default",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// port_range is normalized to "80-80" and target to a full self_link by the API;
+				// labels/terraform_labels differ from effective_labels on import; attached_extensions
+				// is populated after the sibling lb_traffic_extension is created in step 1.
+				ImportStateVerifyIgnore: []string{"port_range", "target", "labels", "terraform_labels", "attached_extensions"},
+			},
+			{
+				Config: testAccComputeGlobalForwardingRule_attachedExtensions(context, "updated"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_compute_global_forwarding_rule.default", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_compute_global_forwarding_rule.default", "attached_extensions.#", "1"),
+					resource.TestMatchResourceAttr("google_compute_global_forwarding_rule.default", "attached_extensions.0.reference", regexp.MustCompile("locations/global/lbTrafficExtensions/")),
+				),
+			},
+			{
+				ResourceName:      "google_compute_global_forwarding_rule.default",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// port_range is normalized to "80-80" and target to a full self_link by the API;
+				// labels/terraform_labels differ from effective_labels on import.
+				ImportStateVerifyIgnore: []string{"port_range", "target", "labels", "terraform_labels"},
+			},
+		},
+	})
+}
+
+func testAccComputeGlobalForwardingRule_attachedExtensions(context map[string]interface{}, labelVal string) string {
+	ctx := map[string]interface{}{
+		"random_suffix": context["random_suffix"],
+		"label_val":     labelVal,
+	}
+	return acctest.Nprintf(`
+resource "google_compute_global_forwarding_rule" "default" {
+  name                  = "tf-test-fr-ext-%{random_suffix}"
+  target                = google_compute_target_http_proxy.default.id
+  port_range            = "80"
+  load_balancing_scheme = "EXTERNAL_MANAGED"
+  network_tier          = "PREMIUM"
+  labels = {
+    env = "%{label_val}"
+  }
+}
+
+resource "google_compute_target_http_proxy" "default" {
+  name        = "tf-test-proxy-ext-%{random_suffix}"
+  description = "a description"
+  url_map     = google_compute_url_map.default.id
+}
+
+resource "google_compute_url_map" "default" {
+  name            = "tf-test-urlmap-ext-%{random_suffix}"
+  description     = "a description"
+  default_service = google_compute_backend_service.default.id
+}
+
+resource "google_compute_backend_service" "default" {
+  name                  = "tf-test-bs-ext-%{random_suffix}"
+  port_name             = "http"
+  protocol              = "HTTP"
+  timeout_sec           = 10
+  load_balancing_scheme = "EXTERNAL_MANAGED"
+}
+
+resource "google_compute_backend_service" "callouts_backend" {
+  name                  = "tf-test-callout-ext-%{random_suffix}"
+  port_name             = "grpc"
+  protocol              = "HTTP2"
+  timeout_sec           = 10
+  load_balancing_scheme = "EXTERNAL_MANAGED"
+}
+
+resource "google_network_services_lb_traffic_extension" "default" {
+  name        = "tf-test-lbext-%{random_suffix}"
+  description = "my traffic extension"
+  location    = "global"
+
+  load_balancing_scheme = "EXTERNAL_MANAGED"
+  forwarding_rules      = [google_compute_global_forwarding_rule.default.self_link]
+
+  extension_chains {
+    name = "chain1"
+
+    match_condition {
+      cel_expression = "request.host == 'example.com'"
+    }
+
+    extensions {
+      name             = "ext11"
+      authority        = "ext11.com"
+      service          = google_compute_backend_service.callouts_backend.self_link
+      timeout          = "0.1s"
+      fail_open        = false
+      supported_events = ["REQUEST_HEADERS"]
+    }
+  }
+}
+
+data "google_compute_global_forwarding_rule" "default" {
+  name       = google_compute_global_forwarding_rule.default.name
+  depends_on = [google_network_services_lb_traffic_extension.default]
+}
+`, ctx)
+}
