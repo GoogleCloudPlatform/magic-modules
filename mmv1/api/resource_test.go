@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -281,12 +280,11 @@ func TestProviderDefaultFieldsAreSynthesizedAndDeduplicated(t *testing.T) {
 // to files relative to this location will remain valid even if the repository structure
 // changes or the source is downloaded without git metadata.
 func TestMagicianLocation(t *testing.T) {
-	// Get the path where this test file is located
-	_, testFilePath, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("Failed to get current test file path")
+	// Get the working directory for this package (safe under -trimpath and Bazel).
+	pwd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Failed to get current working directory: %v", err)
 	}
-	pwd := filepath.Dir(testFilePath)
 
 	// Walk up directories until we either:
 	// 1. Find the mmv1 directory
