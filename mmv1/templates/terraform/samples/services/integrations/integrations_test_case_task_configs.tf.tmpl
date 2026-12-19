@@ -75,6 +75,12 @@ resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
           }
         }
       }
+      parameters {
+        key = "mock_bool_false"
+        value {
+          boolean_value = false
+        }
+      }
     }
 
     assertions {
@@ -174,6 +180,15 @@ resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
     assertions {
       assertion_strategy = "ASSERT_FAILED_EXECUTION"
       retry_count        = 2
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key = "assert_bool_false"
+        value {
+          boolean_value = false
+        }
+      }
     }
   }
 

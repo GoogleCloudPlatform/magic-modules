@@ -122,7 +122,13 @@ samples:
         # API returns redacted placeholders for masked parameter values on import.
         ignore_read_extra:
           - test_task_configs.0.mock_config.0.parameters.0.value.0.string_value
+          - test_task_configs.0.mock_config.0.parameters.10.value.0.string_value
+          - test_task_configs.0.mock_config.0.parameters.11.value.0.string_value
+          - test_task_configs.0.mock_config.0.parameters.12.value.0.string_value
           - test_task_configs.0.assertions.0.parameter.0.value.0.string_value
+          - test_task_configs.0.assertions.12.parameter.0.value.0.string_value
+          - test_task_configs.0.assertions.13.parameter.0.value.0.string_value
+          - test_task_configs.0.assertions.14.parameter.0.value.0.string_value
       - name: integrations_test_case_task_configs_minimal
         vars:
           mock_key: keep_mock_str
@@ -619,165 +625,6 @@ properties:
               description: |
                 The identifier of this task within its parent event config.
               output: true
-            - name: parameters
-              type: Array
-              description: |
-                The customized parameters passed to this task.
-              output: true
-              custom_flatten: templates/terraform/custom_flatten/integrations_test_case_task_config_parameters.go.tmpl
-              item_type:
-                type: NestedObject
-                properties:
-                  - name: name
-                    type: String
-                    description: |
-                      Map key identifying the parameter in the task config.
-                    output: true
-                  - name: key
-                    type: String
-                    description: |
-                      Key used to retrieve the corresponding parameter value.
-                    output: true
-                  - name: masked
-                    type: Boolean
-                    description: |
-                      True if this parameter should be masked in the logs.
-                    output: true
-                  - name: value
-                    type: NestedObject
-                    description: |
-                      Value for the defined key.
-                    output: true
-                    properties:
-                      - name: stringValue
-                        type: String
-                        description: |
-                          String value.
-                        output: true
-                      - name: intValue
-                        type: String
-                        description: |
-                          Integer value.
-                        output: true
-                      - name: doubleValue
-                        type: Double
-                        description: |
-                          Double number value.
-                        output: true
-                      - name: booleanValue
-                        type: Boolean
-                        description: |
-                          Boolean value.
-                        output: true
-                      - name: jsonValue
-                        type: String
-                        description: |
-                          JSON value.
-                        output: true
-                      - name: stringArray
-                        type: NestedObject
-                        description: |
-                          String array value.
-                        output: true
-                        properties:
-                          - name: stringValues
-                            type: Array
-                            description: |
-                              String array elements.
-                            output: true
-                            item_type:
-                              type: String
-                      - name: intArray
-                        type: NestedObject
-                        description: |
-                          Integer array value.
-                        output: true
-                        properties:
-                          - name: intValues
-                            type: Array
-                            description: |
-                              Integer array elements.
-                            output: true
-                            item_type:
-                              type: String
-                      - name: doubleArray
-                        type: NestedObject
-                        description: |
-                          Double number array value.
-                        output: true
-                        properties:
-                          - name: doubleValues
-                            type: Array
-                            description: |
-                              Double number array elements.
-                            output: true
-                            item_type:
-                              type: Double
-                      - name: booleanArray
-                        type: NestedObject
-                        description: |
-                          Boolean array value.
-                        output: true
-                        properties:
-                          - name: booleanValues
-                            type: Array
-                            description: |
-                              Boolean array elements.
-                            output: true
-                            item_type:
-                              type: Boolean
-            - name: failurePolicy
-              type: NestedObject
-              description: |
-                Determines the number of times the task will be retried on failure and with what retry strategy for asynchronous calls.
-              output: true
-              properties:
-                - name: retryStrategy
-                  type: String
-                  description: |
-                    Defines what happens to the task upon failure.
-                  output: true
-                - name: maxRetries
-                  type: Integer
-                  description: |
-                    Defines the number of times the task will be retried if failed.
-                  output: true
-                - name: intervalTime
-                  type: Time
-                  description: |
-                    Defines the initial interval in seconds for backoff.
-                  output: true
-                - name: condition
-                  type: String
-                  description: |
-                    The string condition that will be evaluated to determine if the task should be retried with this failure policy.
-                  output: true
-            - name: synchronousCallFailurePolicy
-              type: NestedObject
-              description: |
-                Determines the number of times the task will be retried on failure and with what retry strategy for synchronous calls.
-              output: true
-              properties:
-                - name: retryStrategy
-                  type: String
-                  description: |
-                    Defines what happens to the task upon failure.
-                  output: true
-                - name: maxRetries
-                  type: Integer
-                  description: |
-                    Defines the number of times the task will be retried if failed.
-                  output: true
-                - name: intervalTime
-                  type: Time
-                  description: |
-                    Defines the initial interval in seconds for backoff.
-                  output: true
-                - name: condition
-                  type: String
-                  description: |
-                    The string condition that will be evaluated to determine if the task should be retried with this failure policy.
-                  output: true
             - name: nextTasks
               type: Array
               description: |
@@ -811,11 +658,6 @@ properties:
                     description: |
                       User-provided description intended to give additional business context about the task.
                     output: true
-            - name: nextTasksExecutionPolicy
-              type: String
-              description: |
-                The policy dictating the execution of the next set of tasks for the current task.
-              output: true
             - name: taskExecutionStrategy
               type: String
               description: |
@@ -826,41 +668,15 @@ properties:
               description: |
                 User-provided label that is attached to this TaskConfig in the UI.
               output: true
-            - name: successPolicy
-              type: NestedObject
-              description: |
-                Determines what action to take upon successful task completion.
-              output: true
-              properties:
-                - name: finalState
-                  type: String
-                  description: |
-                    State to which the execution snapshot status will be set if the task succeeds.
-                  output: true
-            - name: jsonValidationOption
-              type: String
-              description: |
-                Overrides the JSON validation option configured in the Task implementation class.
-              output: true
             - name: description
               type: String
               description: |
                 User-provided description intended to give additional business context about the task.
               output: true
-            - name: taskTemplate
-              type: String
-              description: |
-                Used to define task-template name if task is of type task-template.
-              output: true
             - name: errorCatcherId
               type: String
               description: |
                 Error catcher ID of the error catch flow which will be executed when execution error happens in the task.
-              output: true
-            - name: externalTaskType
-              type: String
-              description: |
-                External task type of the task.
               output: true
             - name: position
               type: NestedObject
@@ -878,66 +694,6 @@ properties:
                   description: |
                     Y axis of the coordinate.
                   output: true
-            - name: conditionalFailurePolicies
-              type: NestedObject
-              description: |
-                The list of conditional failure policies that will be applied to the task in order.
-              output: true
-              properties:
-                - name: failurePolicies
-                  type: Array
-                  description: |
-                    The list of failure policies that will be applied to the task in order.
-                  output: true
-                  item_type:
-                    type: NestedObject
-                    properties:
-                      - name: retryStrategy
-                        type: String
-                        description: |
-                          Defines what happens to the task upon failure.
-                        output: true
-                      - name: maxRetries
-                        type: Integer
-                        description: |
-                          Defines the number of times the task will be retried if failed.
-                        output: true
-                      - name: intervalTime
-                        type: Time
-                        description: |
-                          Defines the initial interval in seconds for backoff.
-                        output: true
-                      - name: condition
-                        type: String
-                        description: |
-                          The string condition that will be evaluated to determine if the task should be retried with this failure policy.
-                        output: true
-                - name: defaultFailurePolicy
-                  type: NestedObject
-                  description: |
-                    The default failure policy to be applied if no conditional failure policy matches.
-                  output: true
-                  properties:
-                    - name: retryStrategy
-                      type: String
-                      description: |
-                        Defines what happens to the task upon failure.
-                      output: true
-                    - name: maxRetries
-                      type: Integer
-                      description: |
-                        Defines the number of times the task will be retried if failed.
-                      output: true
-                    - name: intervalTime
-                      type: Time
-                      description: |
-                        Defines the initial interval in seconds for backoff.
-                      output: true
-                    - name: condition
-                      type: String
-                      description: |
-                        The string condition that will be evaluated to determine if the task should be retried with this failure policy.
-                      output: true
         - name: mockConfig
           type: NestedObject
           description: |

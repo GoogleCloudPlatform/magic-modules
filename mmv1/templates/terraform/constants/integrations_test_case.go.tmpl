@@ -14,8 +14,8 @@
 
 // integrationsTestCaseZeroValueAt inspects a ValueType block (at its .IndexInt(0)
 // path) in raw config and returns an explicit zero value (boolean_value = false,
-// double_value = 0, string_value = "") that the generated expander or state read
-// would otherwise drop.
+// double_value = 0, string_value = "") that the generated expander would
+// otherwise drop.
 func integrationsTestCaseZeroValueAt(d *schema.ResourceData, valuePath cty.Path) map[string]interface{} {
 	for _, zero := range []struct {
 		attr, apiName string
@@ -34,72 +34,71 @@ func integrationsTestCaseZeroValueAt(d *schema.ResourceData, valuePath cty.Path)
 
 // integrationsTestCaseStateValueToAPI converts a Terraform state EventParameter's
 // `value` block back into the API ValueType JSON object without calling generated
-// sibling expanders, preserving explicit zero values when raw cty config is available.
-func integrationsTestCaseStateValueToAPI(paramMap map[string]interface{}, d *schema.ResourceData, valuePath cty.Path) (map[string]interface{}, bool) {
+// sibling expanders. When the `value` block is present in state with all fields at
+// their zero values (e.g. string_value = "", double_value = 0, boolean_value = false),
+// it returns a non-empty zero-valued map so the generated flattener preserves the
+// `value` block on Read/Refresh when raw cty config is unavailable.
+func integrationsTestCaseStateValueToAPI(paramMap map[string]interface{}) (map[string]interface{}, bool) {
 	valList, ok := paramMap["value"].([]interface{})
-	if !ok || len(valList) == 0 || valList[0] == nil {
-		return nil, false
-	}
-	original, ok := valList[0].(map[string]interface{})
-	if !ok {
+	if !ok || len(valList) == 0 {
 		return nil, false
 	}
 	transformed := make(map[string]interface{})
-	if val, ok := original["string_value"].(string); ok && val != "" {
-		transformed["stringValue"] = val
-	}
-	if val, ok := original["int_value"].(string); ok && val != "" {
-		transformed["intValue"] = val
-	}
-	if val, ok := original["double_value"].(float64); ok && val != 0 {
-		transformed["doubleValue"] = val
-	}
-	if val, ok := original["boolean_value"].(bool); ok && val {
-		transformed["booleanValue"] = true
-	}
-	if val, ok := original["json_value"].(string); ok && val != "" {
-		transformed["jsonValue"] = val
-	}
-	if arr, ok := original["string_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
-		if arrMap, ok := arr[0].(map[string]interface{}); ok {
-			if vals, ok := arrMap["string_values"].([]interface{}); ok && len(vals) > 0 {
-				transformed["stringArray"] = map[string]interface{}{"stringValues": vals}
+	if original, ok := valList[0].(map[string]interface{}); ok {
+		if val, ok := original["string_value"].(string); ok && val != "" {
+			transformed["stringValue"] = val
+		}
+		if val, ok := original["int_value"].(string); ok && val != "" {
+			transformed["intValue"] = val
+		}
+		if val, ok := original["double_value"].(float64); ok && val != 0 {
+			transformed["doubleValue"] = val
+		}
+		if val, ok := original["boolean_value"].(bool); ok && val {
+			transformed["booleanValue"] = true
+		}
+		if val, ok := original["json_value"].(string); ok && val != "" {
+			transformed["jsonValue"] = val
+		}
+		if arr, ok := original["string_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+			if arrMap, ok := arr[0].(map[string]interface{}); ok {
+				if vals, ok := arrMap["string_values"].([]interface{}); ok && len(vals) > 0 {
+					transformed["stringArray"] = map[string]interface{}{"stringValues": vals}
+				}
 			}
 		}
-	}
-	if arr, ok := original["int_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
-		if arrMap, ok := arr[0].(map[string]interface{}); ok {
-			if vals, ok := arrMap["int_values"].([]interface{}); ok && len(vals) > 0 {
-				transformed["intArray"] = map[string]interface{}{"intValues": vals}
+		if arr, ok := original["int_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+			if arrMap, ok := arr[0].(map[string]interface{}); ok {
+				if vals, ok := arrMap["int_values"].([]interface{}); ok && len(vals) > 0 {
+					transformed["intArray"] = map[string]interface{}{"intValues": vals}
+				}
 			}
 		}
-	}
-	if arr, ok := original["double_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
-		if arrMap, ok := arr[0].(map[string]interface{}); ok {
-			if vals, ok := arrMap["double_values"].([]interface{}); ok && len(vals) > 0 {
-				transformed["doubleArray"] = map[string]interface{}{"doubleValues": vals}
+		if arr, ok := original["double_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+			if arrMap, ok := arr[0].(map[string]interface{}); ok {
+				if vals, ok := arrMap["double_values"].([]interface{}); ok && len(vals) > 0 {
+					transformed["doubleArray"] = map[string]interface{}{"doubleValues": vals}
+				}
 			}
 		}
-	}
-	if arr, ok := original["boolean_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
-		if arrMap, ok := arr[0].(map[string]interface{}); ok {
-			if vals, ok := arrMap["boolean_values"].([]interface{}); ok && len(vals) > 0 {
-				transformed["booleanArray"] = map[string]interface{}{"booleanValues": vals}
+		if arr, ok := original["boolean_array"].([]interface{}); ok && len(arr) > 0 && arr[0] != nil {
+			if arrMap, ok := arr[0].(map[string]interface{}); ok {
+				if vals, ok := arrMap["boolean_values"].([]interface{}); ok && len(vals) > 0 {
+					transformed["booleanArray"] = map[string]interface{}{"booleanValues": vals}
+				}
 			}
 		}
 	}
 	if len(transformed) == 0 {
-		if zv := integrationsTestCaseZeroValueAt(d, valuePath); zv != nil {
-			transformed = zv
-		}
+		transformed["stringValue"] = ""
 	}
-	return transformed, len(transformed) > 0
+	return transformed, true
 }
 
 // restoreIntegrationsTestCaseMaskedTaskParams preserves configured values from
 // Terraform state for masked EventParameters in testTaskConfigs so the API's
 // redacted read placeholder does not produce permanent diffs.
-func restoreIntegrationsTestCaseMaskedTaskParams(d *schema.ResourceData, stateTaskConfigsRaw, apiTaskConfigsRaw []interface{}) {
+func restoreIntegrationsTestCaseMaskedTaskParams(stateTaskConfigsRaw, apiTaskConfigsRaw []interface{}) {
 	if len(stateTaskConfigsRaw) == 0 || len(apiTaskConfigsRaw) == 0 {
 		return
 	}
@@ -153,19 +152,23 @@ func restoreIntegrationsTestCaseMaskedTaskParams(d *schema.ResourceData, stateTa
 					if masked, _ := ap["masked"].(bool); !masked {
 						continue
 					}
+					apKey, _ := ap["key"].(string)
 					matchedIdx := -1
-					if k, ok := ap["key"].(string); ok && k != "" {
-						if idx, exists := stateParamIdxByKey[k]; exists {
+					if i < len(stateParams) {
+						if sp, ok := stateParams[i].(map[string]interface{}); ok {
+							if spKey, _ := sp["key"].(string); spKey == apKey {
+								matchedIdx = i
+							}
+						}
+					}
+					if matchedIdx < 0 && apKey != "" {
+						if idx, exists := stateParamIdxByKey[apKey]; exists {
 							matchedIdx = idx
 						}
 					}
-					if matchedIdx < 0 && i < len(stateParams) {
-						matchedIdx = i
-					}
 					if matchedIdx >= 0 {
 						if matched, ok := stateParams[matchedIdx].(map[string]interface{}); ok {
-							valPath := cty.GetAttrPath("test_task_configs").IndexInt(stateTaskIdx).GetAttr("mock_config").IndexInt(0).GetAttr("parameters").IndexInt(matchedIdx).GetAttr("value").IndexInt(0)
-							if apiVal, hasVal := integrationsTestCaseStateValueToAPI(matched, d, valPath); hasVal {
+							if apiVal, hasVal := integrationsTestCaseStateValueToAPI(matched); hasVal {
 								ap["value"] = apiVal
 							} else {
 								delete(ap, "value")
@@ -226,8 +229,7 @@ func restoreIntegrationsTestCaseMaskedTaskParams(d *schema.ResourceData, stateTa
 				}
 				if matchedIdx >= 0 {
 					if matched, ok := extractStateAssertionParam(matchedIdx); ok {
-						valPath := cty.GetAttrPath("test_task_configs").IndexInt(stateTaskIdx).GetAttr("assertions").IndexInt(matchedIdx).GetAttr("parameter").IndexInt(0).GetAttr("value").IndexInt(0)
-						if apiVal, hasVal := integrationsTestCaseStateValueToAPI(matched, d, valPath); hasVal {
+						if apiVal, hasVal := integrationsTestCaseStateValueToAPI(matched); hasVal {
 							ap["value"] = apiVal
 						} else {
 							delete(ap, "value")

@@ -75,6 +75,33 @@ resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
           }
         }
       }
+      parameters {
+        key = "mock_bool_true_updated"
+        value {
+          boolean_value = true
+        }
+      }
+      parameters {
+        key    = "mock_masked_empty_str"
+        masked = true
+        value {
+          string_value = ""
+        }
+      }
+      parameters {
+        key    = "mock_masked_zero_double"
+        masked = true
+        value {
+          double_value = 0
+        }
+      }
+      parameters {
+        key    = "mock_masked_false_bool"
+        masked = true
+        value {
+          boolean_value = false
+        }
+      }
     }
 
     assertions {
@@ -173,6 +200,45 @@ resource "google_integrations_test_case" "{{$.PrimaryResourceId}}" {
     assertions {
       assertion_strategy = "ASSERT_FAILED_EXECUTION"
       retry_count        = 3
+    }
+    assertions {
+      assertion_strategy = "ASSERT_NOT_EQUALS"
+      parameter {
+        key = "assert_bool_true_updated"
+        value {
+          boolean_value = true
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key    = "assert_masked_empty_str"
+        masked = true
+        value {
+          string_value = ""
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key    = "assert_masked_zero_double"
+        masked = true
+        value {
+          double_value = 0
+        }
+      }
+    }
+    assertions {
+      assertion_strategy = "ASSERT_EQUALS"
+      parameter {
+        key    = "assert_masked_false_bool"
+        masked = true
+        value {
+          boolean_value = false
+        }
+      }
     }
   }
 
