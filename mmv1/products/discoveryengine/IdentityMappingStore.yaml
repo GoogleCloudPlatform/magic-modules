@@ -1,0 +1,217 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: IdentityMappingStore
+description: |
+  Identity Mapping Store which contains Identity Mapping Entries.
+  An Identity Provider (IdP) must be configured via `google_discovery_engine_acl_config`
+  for the location before creating an Identity Mapping Store.
+references:
+  api: https://cloud.google.com/generative-ai-app-builder/docs/reference/rest/v1/projects.locations.identityMappingStores
+base_url: projects/{{project}}/locations/{{location}}/identityMappingStores
+generate_list_resource: true
+immutable: true
+self_link: projects/{{project}}/locations/{{location}}/identityMappingStores/{{identity_mapping_store_id}}
+create_url: projects/{{project}}/locations/{{location}}/identityMappingStores?identityMappingStoreId={{identity_mapping_store_id}}
+delete_url: projects/{{project}}/locations/{{location}}/identityMappingStores/{{identity_mapping_store_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/identityMappingStores/{{identity_mapping_store_id}}
+timeouts:
+  insert_minutes: 20
+  delete_minutes: 20
+sweeper:
+  url_substitutions:
+    - location: global
+    - location: us
+    - location: eu
+autogen_async: true
+async:
+  actions: ['delete']
+  type: 'OpAsync'
+  operation:
+    base_url: '{{op_id}}'
+  result:
+    resource_inside_response: false
+custom_code:
+  pre_create: templates/terraform/pre_create/discoveryengine_identity_mapping_store.go.tmpl
+samples:
+  - name: discoveryengine_identity_mapping_store_basic
+    primary_resource_id: basic
+    resource_id_vars:
+      identity_mapping_store_id: identity-mapping-store-id
+    steps:
+      - name: discoveryengine_identity_mapping_store_basic
+  - name: discoveryengine_identity_mapping_store_kms_key_name
+    primary_resource_id: kms_key_name
+    resource_id_vars:
+      identity_mapping_store_id: identity-mapping-store-id
+      kms_key_name: kms-key
+    test_vars_overrides:
+      kms_key_name: 'BootstrapDiscoveryEngineCmekKey(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-datastore-cmekconfig")'
+    steps:
+      - name: discoveryengine_identity_mapping_store_kms_key_name
+  - name: discoveryengine_identity_mapping_store_cmek_config_name
+    primary_resource_id: cmek_config_name
+    resource_id_vars:
+      identity_mapping_store_id: identity-mapping-store-id
+      cmek_config_name: cmek-config-name
+    test_vars_overrides:
+      cmek_config_name: 'BootstrapDiscoveryEngineCmekConfig(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-datastore-cmekconfig")'
+    steps:
+      - name: discoveryengine_identity_mapping_store_cmek_config_name
+  - name: discoveryengine_identity_mapping_store_disable_cmek
+    primary_resource_id: disable_cmek
+    resource_id_vars:
+      identity_mapping_store_id: identity-mapping-store-id
+    steps:
+      - name: discoveryengine_identity_mapping_store_disable_cmek
+  - name: discoveryengine_identity_mapping_store_disable_cmek_false
+    primary_resource_id: disable_cmek_false
+    exclude_basic_doc: true
+    resource_id_vars:
+      identity_mapping_store_id: identity-mapping-store-id
+    steps:
+      - name: discoveryengine_identity_mapping_store_disable_cmek_false
+parameters:
+  - name: location
+    type: String
+    description: |
+      The geographic location where the identity mapping store should reside.
+      The value can only be one of "global", "us" and "eu".
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: identityMappingStoreId
+    type: String
+    description: |
+      The ID of the Identity Mapping Store to create.
+      The ID must contain only letters (a-z, A-Z), numbers (0-9), underscores
+      (_), and hyphens (-). The maximum length is 63 characters.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: cmekConfigName
+    type: String
+    description: |
+      Resource name of the CmekConfig to use for protecting this Identity
+      Mapping Store. Setting this field will override the default CmekConfig if
+      one is set for the project.
+      Format: `projects/{project_number}/locations/{location}/cmekConfigs/{cmek_config}`
+      (must use the numeric project number, not the project ID).
+    url_param_only: true
+    immutable: true
+    conflicts:
+      - disable_cmek
+      - kms_key_name
+  - name: disableCmek
+    type: Boolean
+    description: |
+      Identity Mapping Store without CMEK protections. If a default CmekConfig
+      is set for the project, setting this field will override the default
+      CmekConfig as well.
+    url_param_only: true
+    immutable: true
+    conflicts:
+      - cmek_config_name
+      - kms_key_name
+properties:
+  - name: name
+    type: String
+    description: |
+      The full resource name of the identity mapping store.
+      Format:
+      `projects/{project}/locations/{location}/identityMappingStores/{identity_mapping_store}`.
+      This field must be a UTF-8 encoded string with a length limit of 1024
+      characters.
+    output: true
+  - name: kmsKeyName
+    type: String
+    description: |
+      The KMS key to be used to protect this Identity Mapping Store at creation
+      time. Must be set for requests that need to comply with CMEK Org Policy
+      protections. If this field is set and processed successfully, the
+      Identity Mapping Store will be protected by the KMS key, as indicated in
+      the `cmek_config` field.
+    immutable: true
+    ignore_read: true
+    conflicts:
+      - cmek_config_name
+      - disable_cmek
+  - name: cmekConfig
+    type: NestedObject
+    description: |
+      CMEK-related information for the Identity Mapping Store.
+    output: true
+    properties:
+      - name: name
+        type: String
+        description: |
+          The name of the CmekConfig of the form
+          `projects/{project}/locations/{location}/cmekConfig` or
+          `projects/{project}/locations/{location}/cmekConfigs/{cmek_config}`.
+        output: true
+      - name: kmsKey
+        type: String
+        description: |
+          KMS key resource name which will be used to encrypt resources
+          `projects/{project}/locations/{location}/keyRings/{keyRing}/cryptoKeys/{keyId}`.
+        output: true
+      - name: kmsKeyVersion
+        type: String
+        description: |
+          KMS key version resource name which will be used to encrypt resources
+          `<kms_key>/cryptoKeyVersions/{keyVersion}`.
+        output: true
+      - name: state
+        type: String
+        description: |
+          The state of the CmekConfig.
+          Possible values: `STATE_UNSPECIFIED`, `CREATING`, `ACTIVE`, `KEY_ISSUE`,
+          `DELETING`, `DELETE_FAILED`, `UNUSABLE`, `ACTIVE_ROTATING`, `DELETED`,
+          `EXPIRED`; see the
+          [CmekConfig.State API reference](https://cloud.google.com/generative-ai-app-builder/docs/reference/rest/v1/projects.locations.cmekConfigs#CmekConfig.State).
+        output: true
+      - name: isDefault
+        type: Boolean
+        description: |
+          The default CmekConfig for the Customer.
+        output: true
+      - name: lastRotationTimestampMicros
+        type: Integer
+        description: |
+          The timestamp of the last key rotation.
+        output: true
+      - name: singleRegionKeys
+        type: Array
+        description: |
+          Single-regional CMEKs that are required for some VAIS features.
+        output: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: kmsKey
+              type: String
+              description: |
+                Single-regional kms key resource name which will be used to encrypt
+                resources
+                `projects/{project}/locations/{location}/keyRings/{keyRing}/cryptoKeys/{keyId}`.
+              output: true
+      - name: notebooklmState
+        type: String
+        description: |
+          Whether the NotebookLM Corpus is ready to be used.
+          Possible values: `NOTEBOOK_LM_STATE_UNSPECIFIED`, `NOTEBOOK_LM_NOT_READY`,
+          `NOTEBOOK_LM_READY`, `NOTEBOOK_LM_NOT_ENABLED`; see the
+          [CmekConfig.NotebookLMState API reference](https://cloud.google.com/generative-ai-app-builder/docs/reference/rest/v1/projects.locations.cmekConfigs#CmekConfig.NotebookLMState).
+        output: true
