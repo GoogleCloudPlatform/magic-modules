@@ -21,7 +21,7 @@ references:
   api: https://cloud.google.com/memorystore/docs/redis/reference/rest/v1/projects.locations.instances
 docs:
   attributes: |
-    * `auth_string` - AUTH String set on the instance. This field will only be populated if auth_enabled is true.
+    * `auth_string` - The Redis AUTH string. Populated only when `auth_enabled` is true and `skip_auth_string` is false.
 base_url: projects/{{project}}/locations/{{region}}/instances
 create_url: projects/{{project}}/locations/{{region}}/instances?instanceId={{name}}
 update_mask: true
@@ -38,6 +38,7 @@ sweeper:
     - region: northamerica-south1
 custom_diff:
   - customdiff.ForceNewIfChange("redis_version", isRedisVersionDecreasing)
+  - redisInstanceAuthStringDiff
   - tpgresource.DefaultProviderProject
 async:
   type: OpAsync
@@ -152,6 +153,18 @@ samples:
         oics_vars_overrides:
           prevent_destroy: "false"
 virtual_fields:
+  - name: skip_auth_string
+    type: Boolean
+    default_value: false
+    description: |
+      If true, the provider skips retrieving the Redis AUTH string and leaves
+      `auth_string` empty in state. This does not change AUTH on the instance.
+      Defaults to false.
+
+      When enabling this option on an existing instance, the initial refresh
+      uses the previous setting. Imports use the default setting. Both can
+      require `redis.instances.getAuthString` on AUTH-enabled instances.
+      Applying this option does not remove the string from older state versions.
   - name: deletion_protection
     description: |
       Whether Terraform will be prevented from destroying the instance.
