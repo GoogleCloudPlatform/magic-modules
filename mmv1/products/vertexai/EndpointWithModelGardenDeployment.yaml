@@ -1061,14 +1061,12 @@ properties:
             properties:
               - name: minScaleupPeriod
                 type: String
-                min_version: beta
                 description: |-
                   Minimum duration that a deployment will be scaled up before traffic is
                   evaluated for potential scale-down. [MinValue=300] (5 minutes)
                   [MaxValue=28800] (8 hours)
               - name: idleScaledownPeriod
                 type: String
-                min_version: beta
                 description: |-
                   Duration of no traffic before scaling to zero. [MinValue=300] (5
                   minutes) [MaxValue=28800] (8 hours)

@@ -157,7 +157,6 @@ properties:
         type: NestedObject
         description: |
           Backend settings that are applied to all backends of the Gateway.
-        min_version: beta
         required: true
         properties:
           - name: googleServiceAccount
@@ -165,7 +164,6 @@ properties:
             description: |
               Google Cloud IAM service account used to sign OIDC tokens for backends that have authentication configured
               (https://cloud.google.com/service-infrastructure/docs/service-management/reference/rest/v1/services.configs#backend).
-            min_version: beta
             required: true
             immutable: true
   - name: openapiDocuments

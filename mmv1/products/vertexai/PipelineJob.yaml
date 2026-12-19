@@ -306,23 +306,19 @@ properties:
           The default runtime for the PipelineJob.
         properties:
           - name: 'persistentResourceRuntimeDetail'
-            min_version: 'beta'
             type: NestedObject
             description: |
               Persistent resource based runtime detail.
             properties:
               - name: 'persistentResourceName'
-                min_version: 'beta'
                 type: String
                 description: |
                   PersistentResource name, format: `projects/{project}/locations/{location}/persistentResources/{persistent_resource}`.
               - name: 'taskResourceUnavailableWaitTimeMs'
-                min_version: 'beta'
                 type: String
                 description: |
                   The maxWaitTime for the task if the persistent resource is unavailable.
               - name: 'taskResourceUnavailableTimeoutBehavior'
-                min_version: 'beta'
                 type: String
                 default_from_api: true
                 description: |
