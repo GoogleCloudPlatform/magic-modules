@@ -542,33 +542,15 @@ properties:
             custom_expand: templates/terraform/custom_expand/integrations_auth_config_parameter_map.go.tmpl
             properties:
               - name: keyType
-                type: Enum
+                type: String
                 description: |
                   Option to specify key type for all entries of the map. If provided then field types for all entries must conform to this.
-                enum_values:
-                  - STRING_VALUE
-                  - INT_VALUE
-                  - DOUBLE_VALUE
-                  - BOOLEAN_VALUE
-                  - STRING_ARRAY
-                  - INT_ARRAY
-                  - DOUBLE_ARRAY
-                  - BOOLEAN_ARRAY
-                  - JSON_VALUE
+                  Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`. See [the API documentation](https://docs.cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.authConfigs#IntegrationParameterDataType) for the full list of possible values.
               - name: valueType
-                type: Enum
+                type: String
                 description: |
                   Option to specify value type for all entries of the map. If provided then field types for all entries must conform to this.
-                enum_values:
-                  - STRING_VALUE
-                  - INT_VALUE
-                  - DOUBLE_VALUE
-                  - BOOLEAN_VALUE
-                  - STRING_ARRAY
-                  - INT_ARRAY
-                  - DOUBLE_ARRAY
-                  - BOOLEAN_ARRAY
-                  - JSON_VALUE
+                  Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`. See [the API documentation](https://docs.cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.authConfigs#IntegrationParameterDataType) for the full list of possible values.
               - name: entries
                 type: Array
                 description: |
@@ -1110,33 +1092,15 @@ properties:
             custom_expand: templates/terraform/custom_expand/integrations_auth_config_parameter_map.go.tmpl
             properties:
               - name: keyType
-                type: Enum
+                type: String
                 description: |
                   Option to specify key type for all entries of the map. If provided then field types for all entries must conform to this.
-                enum_values:
-                  - STRING_VALUE
-                  - INT_VALUE
-                  - DOUBLE_VALUE
-                  - BOOLEAN_VALUE
-                  - STRING_ARRAY
-                  - INT_ARRAY
-                  - DOUBLE_ARRAY
-                  - BOOLEAN_ARRAY
-                  - JSON_VALUE
+                  Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`. See [the API documentation](https://docs.cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.authConfigs#IntegrationParameterDataType) for the full list of possible values.
               - name: valueType
-                type: Enum
+                type: String
                 description: |
                   Option to specify value type for all entries of the map. If provided then field types for all entries must conform to this.
-                enum_values:
-                  - STRING_VALUE
-                  - INT_VALUE
-                  - DOUBLE_VALUE
-                  - BOOLEAN_VALUE
-                  - STRING_ARRAY
-                  - INT_ARRAY
-                  - DOUBLE_ARRAY
-                  - BOOLEAN_ARRAY
-                  - JSON_VALUE
+                  Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`. See [the API documentation](https://docs.cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.authConfigs#IntegrationParameterDataType) for the full list of possible values.
               - name: entries
                 type: Array
                 description: |
