@@ -64,6 +64,7 @@ api_version:
 # matches this resource's base_url. Remove once that data source uses 2026-11-01.
 exclude_api_version_test: true
 custom_code:
+  post_update: 'templates/terraform/post_update/compute_image.go.tmpl'
 samples:
   - name: 'image_basic'
     primary_resource_id: 'example'
