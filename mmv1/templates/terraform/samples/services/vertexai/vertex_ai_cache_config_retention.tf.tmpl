@@ -1,0 +1,9 @@
+resource "google_vertex_ai_cache_config" "{{$.PrimaryResourceId}}" {
+  project       = "{{index $.TestEnvVars "project"}}"
+  region        = "{{index $.Vars "region"}}"
+  disable_cache = {{index $.Vars "disable_cache"}}
+
+  retention_config {
+    retention_type = "{{index $.Vars "retention_type"}}"
+  }
+}
