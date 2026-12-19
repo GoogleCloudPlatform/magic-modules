@@ -241,6 +241,14 @@ func GetMTLSEndpoint(baseEndpoint string) (string, error) {
 		return "", fmt.Errorf("api endpoint %q is missing host", u.String())
 	}
 	domainParts := strings.Split(portParts[0], ".")
+	// The base path may already point at the mTLS endpoint, since
+	// transport_tpg.BaseUrl applies the mTLS rewrite before the DCL client
+	// is created. Don't rewrite it a second time.
+	for _, part := range domainParts[1:] {
+		if part == "mtls" {
+			return u.String(), nil
+		}
+	}
 	if len(domainParts) > 1 {
 		u.Host = fmt.Sprintf("%s.mtls.%s", domainParts[0], strings.Join(domainParts[1:], "."))
 	} else {
