@@ -49,8 +49,11 @@ include_in_tgc_next: true
 api_version:
   ga: '2026-11-01'
 custom_code:
+  constants: 'templates/terraform/constants/compute_global_forwarding_rule.go.tmpl'
   pre_create: 'templates/terraform/pre_create/compute_global_forwarding_rule.go.tmpl'
   post_create: 'templates/terraform/post_create/labels.tmpl'
+custom_diff:
+  - 'globalForwardingRuleCustomizeDiff'
 legacy_long_form_project: true
 sweeper:
   prefixes:
@@ -300,9 +303,8 @@ properties:
       first fragment) to be forwarded to the backends configured with this
       forwarding rule. The L3_DEFAULT protocol requires `allPorts` be set to
       true.
-    conflicts:
-      - 'port_range'
-      - 'ports'
+    # Allow explicit all_ports = false alongside ports or port_range;
+    # globalForwardingRuleCustomizeDiff rejects all_ports = true when either is set.
   - name: 'ports'
     type: Array
     description: |
@@ -335,7 +337,6 @@ properties:
     max_size: 5
     conflicts:
       - 'port_range'
-      - 'all_ports'
   - name: 'backendService'
     type: ResourceRef
     description: |

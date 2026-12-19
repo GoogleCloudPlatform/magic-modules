@@ -1,6 +1,7 @@
 resource "google_compute_global_forwarding_rule" "{{$.PrimaryResourceId}}" {
   name                  = "{{index $.ResourceIdVars "forwarding_rule_name"}}"
   ip_protocol           = "TCP"
+  all_ports             = false
   ports                 = ["80", "443"]
   load_balancing_scheme = "EXTERNAL_PASSTHROUGH"
   backend_service       = google_compute_backend_service.default.id
