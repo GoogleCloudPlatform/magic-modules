@@ -3,16 +3,11 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/GoogleCloudPlatform/magic-modules/tools/diff-processor/detector"
-	"github.com/GoogleCloudPlatform/magic-modules/tools/test-reader/reader"
 	"github.com/spf13/cobra"
 )
 
@@ -28,7 +23,7 @@ type detectUnreadableTestsOptions struct {
 func newDetectUnreadableTestsCmd(rootOptions *rootOptions) *cobra.Command {
 	o := &detectUnreadableTestsOptions{
 		rootOptions:      rootOptions,
-		readServiceTests: readServiceTests,
+		readServiceTests: detector.ReadServiceTests,
 		knownTests:       detector.KnownUnreadableTests,
 		stdout:           os.Stdout,
 	}
@@ -62,43 +57,4 @@ func (o *detectUnreadableTestsOptions) run(args []string) error {
 		return fmt.Errorf("error encoding json: %w", err)
 	}
 	return nil
-}
-
-// Read the acceptance tests in a service directory, returning the names of the
-// acceptance test functions and the errors from reading them. A service
-// directory that doesn't exist, such as one removed by the change under review,
-// has no tests.
-//
-// The names come from the function declarations rather than the tests the
-// reader returns, because the reader names the tests in a serial test map
-// after their subtest functions.
-func readServiceTests(serviceDir string) ([]string, map[string]error, error) {
-	files, err := os.ReadDir(serviceDir)
-	if os.IsNotExist(err) {
-		return nil, nil, nil
-	} else if err != nil {
-		return nil, nil, err
-	}
-	var testFileNames []string
-	for _, file := range files {
-		if strings.HasSuffix(file.Name(), "_test.go") {
-			testFileNames = append(testFileNames, filepath.Join(serviceDir, file.Name()))
-		}
-	}
-	var testNames []string
-	fset := token.NewFileSet()
-	for _, fileName := range testFileNames {
-		f, err := parser.ParseFile(fset, fileName, nil, 0)
-		if err != nil {
-			// The reader reports the same error, keyed by file name.
-			continue
-		}
-		for _, decl := range f.Decls {
-			if funcDecl, ok := decl.(*ast.FuncDecl); ok && strings.HasPrefix(funcDecl.Name.Name, "TestAcc") {
-				testNames = append(testNames, funcDecl.Name.Name)
-			}
-		}
-	}
-	_, errs := reader.ReadTestFiles(testFileNames)
-	return testNames, errs, nil
 }
