@@ -19,6 +19,6 @@ apiTaskConfigsRaw, ok := res["testTaskConfigs"].([]interface{})
 if !ok || len(apiTaskConfigsRaw) == 0 {
 	return res, nil
 }
-restoreIntegrationsTestCaseMaskedTaskParams(d, stateTaskConfigsRaw, apiTaskConfigsRaw)
+restoreIntegrationsTestCaseMaskedTaskParams(stateTaskConfigsRaw, apiTaskConfigsRaw)
 {{- end }}
 return res, nil
