@@ -131,6 +131,133 @@ samples:
           location: us-east4
         test_vars_overrides:
           location: BootstrapIntegrationsClient(t, "us-east4").Region
+  - name: integrations_auth_config_oauth2_resource_owner_credentials
+    primary_resource_id: oauth2_resource_owner_credentials_example
+    exclude_basic_doc: true
+    resource_id_vars:
+      auth_config_name: test-authconfig-oauth2-ropc
+      token_server_name: ropc-token-srv
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
+    steps:
+      - name: integrations_auth_config_oauth2_resource_owner_credentials
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_values
+        vars:
+          request_type: REQUEST_BODY
+          key_type: STRING_VALUE
+          value_type: STRING_VALUE
+          bool_val: 'true'
+          int_val: '42'
+          double_val: '3.14'
+          json_val: 'jsonencode({ key = "value1" })'
+          string_arr: '["a", "b"]'
+          int_arr: '["1", "2"]'
+          double_arr: '[1.5, 2.5]'
+          bool_arr: '[true, false]'
+          ref_val: ref_val_1
+          str_key: k_str_1
+          str_val: v_str_1
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_values
+        vars:
+          request_type: QUERY_PARAMETERS
+          key_type: INT_VALUE
+          value_type: INT_VALUE
+          bool_val: 'false'
+          int_val: '84'
+          double_val: '0'
+          json_val: 'jsonencode({ key = "value2" })'
+          string_arr: '["c", "d"]'
+          int_arr: '["3", "4"]'
+          double_arr: '[0, 4.5]'
+          bool_arr: '[false, true]'
+          ref_val: ref_val_2
+          str_key: k_str_2
+          str_val: v_str_2
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_values
+        vars:
+          request_type: QUERY_PARAMETERS
+          key_type: INT_VALUE
+          value_type: INT_VALUE
+          bool_val: 'true'
+          int_val: '84'
+          double_val: '0'
+          json_val: 'jsonencode({ key = "value2" })'
+          string_arr: '["c", "d"]'
+          int_arr: '["3", "4"]'
+          double_arr: '[0, 4.5]'
+          bool_arr: '[false, true]'
+          ref_val: ref_val_2
+          str_key: k_str_2
+          str_val: v_str_2
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_values_unset
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_scalars
+        vars:
+          key_int_value: '10'
+          key_double_value: null
+          key_json_value: null
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_scalars
+        vars:
+          key_int_value: '20'
+          key_double_value: null
+          key_json_value: null
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_scalars
+        vars:
+          key_int_value: null
+          key_double_value: '1.5'
+          key_json_value: null
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_scalars
+        vars:
+          key_int_value: null
+          key_double_value: '0'
+          key_json_value: null
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_scalars
+        vars:
+          key_int_value: null
+          key_double_value: null
+          key_json_value: 'jsonencode({ k = "v1" })'
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_scalars
+        vars:
+          key_int_value: null
+          key_double_value: null
+          key_json_value: 'jsonencode({ k = "v2" })'
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_string_array
+        vars:
+          key_string_arr: '["a", "b"]'
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_string_array
+        vars:
+          key_string_arr: '["c", "d"]'
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_int_array
+        vars:
+          key_int_arr: '["1", "2"]'
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_int_array
+        vars:
+          key_int_arr: '["3", "4"]'
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_double_array
+        vars:
+          key_double_arr: '[1.5, 2.5]'
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_double_array
+        vars:
+          key_double_arr: '[0, 4.5]'
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_boolean_array
+        vars:
+          key_bool_arr: '[true, false]'
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_boolean_array
+        vars:
+          key_bool_arr: '[false, true]'
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_unset_leaf_pair
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_ref
+        vars:
+          key_ref: ref_key_1
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_key_ref
+        vars:
+          key_ref: ref_key_2
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_entry_key_only
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_entry_val_only
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_unset_entries
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_unset_token_params
+      - name: integrations_auth_config_oauth2_resource_owner_credentials_unset_block
   - name: integrations_auth_config_jwt
     primary_resource_id: jwt_example
     exclude_basic_doc: true
@@ -313,6 +440,7 @@ properties:
         conflicts:
           - decryptedCredential.0.oauth2_authorization_code
           - decryptedCredential.0.oauth2_client_credentials
+          - decryptedCredential.0.oauth2_resource_owner_credentials
           - decryptedCredential.0.jwt
           - decryptedCredential.0.auth_token
           - decryptedCredential.0.service_account_credentials
@@ -333,6 +461,7 @@ properties:
         conflicts:
           - decryptedCredential.0.username_and_password
           - decryptedCredential.0.oauth2_client_credentials
+          - decryptedCredential.0.oauth2_resource_owner_credentials
           - decryptedCredential.0.jwt
           - decryptedCredential.0.auth_token
           - decryptedCredential.0.service_account_credentials
@@ -413,33 +542,15 @@ properties:
             custom_expand: templates/terraform/custom_expand/integrations_auth_config_parameter_map.go.tmpl
             properties:
               - name: keyType
-                type: Enum
+                type: String
                 description: |
                   Option to specify key type for all entries of the map. If provided then field types for all entries must conform to this.
-                enum_values:
-                  - STRING_VALUE
-                  - INT_VALUE
-                  - DOUBLE_VALUE
-                  - BOOLEAN_VALUE
-                  - STRING_ARRAY
-                  - INT_ARRAY
-                  - DOUBLE_ARRAY
-                  - BOOLEAN_ARRAY
-                  - JSON_VALUE
+                  Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`. See [the API documentation](https://docs.cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.authConfigs#IntegrationParameterDataType) for the full list of possible values.
               - name: valueType
-                type: Enum
+                type: String
                 description: |
                   Option to specify value type for all entries of the map. If provided then field types for all entries must conform to this.
-                enum_values:
-                  - STRING_VALUE
-                  - INT_VALUE
-                  - DOUBLE_VALUE
-                  - BOOLEAN_VALUE
-                  - STRING_ARRAY
-                  - INT_ARRAY
-                  - DOUBLE_ARRAY
-                  - BOOLEAN_ARRAY
-                  - JSON_VALUE
+                  Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`. See [the API documentation](https://docs.cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.authConfigs#IntegrationParameterDataType) for the full list of possible values.
               - name: entries
                 type: Array
                 description: |
@@ -812,6 +923,7 @@ properties:
         conflicts:
           - decryptedCredential.0.username_and_password
           - decryptedCredential.0.oauth2_authorization_code
+          - decryptedCredential.0.oauth2_resource_owner_credentials
           - decryptedCredential.0.jwt
           - decryptedCredential.0.auth_token
           - decryptedCredential.0.service_account_credentials
@@ -888,6 +1000,286 @@ properties:
               - REQUEST_BODY
               - QUERY_PARAMETERS
               - ENCODED_HEADER
+      - name: oauth2ResourceOwnerCredentials
+        type: NestedObject
+        description: |
+          OAuth2 resource owner credentials.
+        conflicts:
+          - decryptedCredential.0.username_and_password
+          - decryptedCredential.0.oauth2_authorization_code
+          - decryptedCredential.0.oauth2_client_credentials
+          - decryptedCredential.0.jwt
+          - decryptedCredential.0.auth_token
+          - decryptedCredential.0.service_account_credentials
+          - decryptedCredential.0.oidc_token
+        properties:
+          - name: clientId
+            type: String
+            description: |
+              The client's ID.
+          - name: clientSecret
+            type: String
+            sensitive: true
+            description: |
+              The client's secret.
+          - name: username
+            type: String
+            description: |
+              The user's username.
+          - name: password
+            type: String
+            sensitive: true
+            description: |
+              The user's password.
+          - name: tokenEndpoint
+            type: String
+            required: true
+            description: |
+              The token endpoint is used by the client to obtain an access token by presenting its authorization grant or refresh token.
+          - name: scope
+            type: String
+            description: |
+              A space-delimited list of requested scope permissions.
+          - name: requestType
+            type: Enum
+            description: |
+              Represent how to pass parameters to fetch access token.
+            enum_values:
+              - REQUEST_BODY
+              - QUERY_PARAMETERS
+              - ENCODED_HEADER
+          - name: accessToken
+            type: NestedObject
+            output: true
+            description: |
+              Access token fetched from the authorization server.
+            properties:
+              - name: accessToken
+                type: String
+                output: true
+                sensitive: true
+                description: |
+                  The access token encapsulating the security identity of a process or thread.
+              - name: accessTokenExpireTime
+                type: String
+                output: true
+                description: |
+                  The approximate time until the access token retrieved is valid.
+
+                  A timestamp in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits. Examples: "2014-10-02T15:01:23Z" and "2014-10-02T15:01:23.045123456Z".
+              - name: tokenType
+                type: String
+                output: true
+                description: |
+                  Only support "bearer" token in v1 as bearer token is the predominant type used with OAuth 2.0.
+              - name: refreshToken
+                type: String
+                output: true
+                sensitive: true
+                description: |
+                  If the access token will expire, use the refresh token to obtain another access token.
+              - name: refreshTokenExpireTime
+                type: String
+                output: true
+                description: |
+                  The approximate time until the refresh token retrieved is valid.
+
+                  A timestamp in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits. Examples: "2014-10-02T15:01:23Z" and "2014-10-02T15:01:23.045123456Z".
+          - name: tokenParams
+            type: NestedObject
+            description: |
+              Token parameters for the auth request.
+            custom_expand: templates/terraform/custom_expand/integrations_auth_config_parameter_map.go.tmpl
+            properties:
+              - name: keyType
+                type: String
+                description: |
+                  Option to specify key type for all entries of the map. If provided then field types for all entries must conform to this.
+                  Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`. See [the API documentation](https://docs.cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.authConfigs#IntegrationParameterDataType) for the full list of possible values.
+              - name: valueType
+                type: String
+                description: |
+                  Option to specify value type for all entries of the map. If provided then field types for all entries must conform to this.
+                  Possible values include: `STRING_VALUE`, `INT_VALUE`, `DOUBLE_VALUE`, `BOOLEAN_VALUE`, `STRING_ARRAY`, `INT_ARRAY`, `DOUBLE_ARRAY`, `BOOLEAN_ARRAY`, `JSON_VALUE`. See [the API documentation](https://docs.cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.authConfigs#IntegrationParameterDataType) for the full list of possible values.
+              - name: entries
+                type: Array
+                description: |
+                  A list of parameter map entries.
+                item_type:
+                  type: NestedObject
+                  properties:
+                    - name: key
+                      type: NestedObject
+                      description: |
+                        Key of the map entry.
+                      properties:
+                        - name: referenceKey
+                          type: String
+                          description: |
+                            Referencing one of the Integration variables.
+                        - name: literalValue
+                          type: NestedObject
+                          description: |
+                            Literal value of the parameter key.
+                          properties:
+                            - name: stringValue
+                              type: String
+                              description: |
+                                The string value of the parameter key.
+                            - name: intValue
+                              type: String
+                              description: |
+                                Integer (int64 format).
+                            - name: doubleValue
+                              type: Double
+                              description: |
+                                Double Number.
+                            - name: booleanValue
+                              type: Boolean
+                              description: |
+                                Boolean.
+                            - name: stringArray
+                              type: NestedObject
+                              description: |
+                                String Array.
+                              properties:
+                                - name: stringValues
+                                  type: Array
+                                  required: true
+                                  description: |
+                                    String array.
+                                  item_type:
+                                    type: String
+                            - name: intArray
+                              type: NestedObject
+                              description: |
+                                Integer Array.
+                              properties:
+                                - name: intValues
+                                  type: Array
+                                  required: true
+                                  description: |
+                                    Integer array (int64 format).
+                                  item_type:
+                                    type: String
+                            - name: doubleArray
+                              type: NestedObject
+                              description: |
+                                Double Number Array.
+                              properties:
+                                - name: doubleValues
+                                  type: Array
+                                  required: true
+                                  description: |
+                                    Double number array.
+                                  item_type:
+                                    type: Double
+                            - name: booleanArray
+                              type: NestedObject
+                              description: |
+                                Boolean Array.
+                              properties:
+                                - name: booleanValues
+                                  type: Array
+                                  required: true
+                                  description: |
+                                    Boolean array.
+                                  item_type:
+                                    type: Boolean
+                            - name: jsonValue
+                              type: String
+                              description: |
+                                Json.
+                              state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+                              custom_flatten: templates/terraform/custom_flatten/normalize_json_string.go.tmpl
+                              validation:
+                                function: validation.StringIsJSON
+                    - name: value
+                      type: NestedObject
+                      description: |
+                        Value of the map entry.
+                      properties:
+                        - name: referenceKey
+                          type: String
+                          description: |
+                            Referencing one of the Integration variables.
+                        - name: literalValue
+                          type: NestedObject
+                          description: |
+                            Literal value of the parameter.
+                          properties:
+                            - name: stringValue
+                              type: String
+                              description: |
+                                The string value of the parameter.
+                            - name: intValue
+                              type: String
+                              description: |
+                                Integer (int64 format).
+                            - name: doubleValue
+                              type: Double
+                              description: |
+                                Double Number.
+                            - name: booleanValue
+                              type: Boolean
+                              description: |
+                                Boolean.
+                            - name: stringArray
+                              type: NestedObject
+                              description: |
+                                String Array.
+                              properties:
+                                - name: stringValues
+                                  type: Array
+                                  required: true
+                                  description: |
+                                    String array.
+                                  item_type:
+                                    type: String
+                            - name: intArray
+                              type: NestedObject
+                              description: |
+                                Integer Array.
+                              properties:
+                                - name: intValues
+                                  type: Array
+                                  required: true
+                                  description: |
+                                    Integer array (int64 format).
+                                  item_type:
+                                    type: String
+                            - name: doubleArray
+                              type: NestedObject
+                              description: |
+                                Double Number Array.
+                              properties:
+                                - name: doubleValues
+                                  type: Array
+                                  required: true
+                                  description: |
+                                    Double number array.
+                                  item_type:
+                                    type: Double
+                            - name: booleanArray
+                              type: NestedObject
+                              description: |
+                                Boolean Array.
+                              properties:
+                                - name: booleanValues
+                                  type: Array
+                                  required: true
+                                  description: |
+                                    Boolean array.
+                                  item_type:
+                                    type: Boolean
+                            - name: jsonValue
+                              type: String
+                              description: |
+                                Json.
+                              state_func: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s }
+                              custom_flatten: templates/terraform/custom_flatten/normalize_json_string.go.tmpl
+                              validation:
+                                function: validation.StringIsJSON
       - name: jwt
         type: NestedObject
         description: |
@@ -896,6 +1288,7 @@ properties:
           - decryptedCredential.0.username_and_password
           - decryptedCredential.0.oauth2_authorization_code
           - decryptedCredential.0.oauth2_client_credentials
+          - decryptedCredential.0.oauth2_resource_owner_credentials
           - decryptedCredential.0.auth_token
           - decryptedCredential.0.service_account_credentials
           - decryptedCredential.0.oidc_token
@@ -925,6 +1318,7 @@ properties:
           - decryptedCredential.0.username_and_password
           - decryptedCredential.0.oauth2_authorization_code
           - decryptedCredential.0.oauth2_client_credentials
+          - decryptedCredential.0.oauth2_resource_owner_credentials
           - decryptedCredential.0.jwt
           - decryptedCredential.0.service_account_credentials
           - decryptedCredential.0.oidc_token
@@ -945,6 +1339,7 @@ properties:
           - decryptedCredential.0.username_and_password
           - decryptedCredential.0.oauth2_authorization_code
           - decryptedCredential.0.oauth2_client_credentials
+          - decryptedCredential.0.oauth2_resource_owner_credentials
           - decryptedCredential.0.jwt
           - decryptedCredential.0.auth_token
           - decryptedCredential.0.oidc_token
@@ -965,6 +1360,7 @@ properties:
           - decryptedCredential.0.username_and_password
           - decryptedCredential.0.oauth2_authorization_code
           - decryptedCredential.0.oauth2_client_credentials
+          - decryptedCredential.0.oauth2_resource_owner_credentials
           - decryptedCredential.0.jwt
           - decryptedCredential.0.auth_token
           - decryptedCredential.0.service_account_credentials
