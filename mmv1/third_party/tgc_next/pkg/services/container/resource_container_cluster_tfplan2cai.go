@@ -849,12 +849,30 @@ func expandClusterAutoscaling(configured interface{}, d tpgresource.TerraformRes
 		}
 	}
 	return &container.ClusterAutoscaling{
-		EnableNodeAutoprovisioning:       config["enabled"].(bool),
-		ResourceLimits:                   resourceLimits,
-		DefaultComputeClassConfig:        defaultCCConfig,
-		AutoscalingProfile:               config["autoscaling_profile"].(string),
-		AutoprovisioningNodePoolDefaults: expandAutoProvisioningDefaults(config["auto_provisioning_defaults"], d),
-		AutoprovisioningLocations:        tpgresource.ConvertStringArr(config["auto_provisioning_locations"].([]interface{})),
+		EnableNodeAutoprovisioning:        config["enabled"].(bool),
+		ResourceLimits:                    resourceLimits,
+		DefaultComputeClassConfig:         defaultCCConfig,
+		AutoscalingProfile:                config["autoscaling_profile"].(string),
+		AutoprovisioningNodePoolDefaults:  expandAutoProvisioningDefaults(config["auto_provisioning_defaults"], d),
+		AutoprovisioningLocations:         tpgresource.ConvertStringArr(config["auto_provisioning_locations"].([]interface{})),
+		AutoprovisioningRestrictionConfig: expandAutoprovisioningRestrictionConfig(config["autoprovisioning_restriction_config"]),
+	}
+}
+
+func expandAutoprovisioningRestrictionConfig(configured interface{}) *container.AutoprovisioningRestrictionConfig {
+	l, ok := configured.([]interface{})
+	if !ok || len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	config := l[0].(map[string]interface{})
+
+	var authorized []string
+	if v, ok := config["authorized_service_accounts"].(*schema.Set); ok {
+		authorized = tpgresource.ConvertStringSet(v)
+	}
+	return &container.AutoprovisioningRestrictionConfig{
+		ServiceAccountPermissionCheck: config["service_account_permission_check"].(string),
+		AuthorizedServiceAccounts:     authorized,
 	}
 }
 
