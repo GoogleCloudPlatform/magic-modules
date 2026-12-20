@@ -24,7 +24,7 @@ import_format:
   - projects/{{project}}/locations/{{location}}/apps/{{app}}/toolsets/{{toolset_id}}
 samples:
   - name: "ces_toolset_openapi_service_account_auth_config"
-    primary_resource_id: "ces_toolset_openapi_service_account_auth_config" # yamllint disable rule:line-length
+    primary_resource_id: "ces_toolset_openapi_service_account_auth_config"
     steps:
       - name: "ces_toolset_openapi_service_account_auth_config"
         test_env_vars:

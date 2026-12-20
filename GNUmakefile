@@ -160,4 +160,10 @@ doctor:
 check:
 	./scripts/pre-gen-checks.sh
 
-.PHONY: mmv1 test clean-provider validate_environment doctor check
+format-yaml:
+	cd tools/template-check && go tool yamlfmt -conf ../../.yamlfmt ../../mmv1/products
+
+lint-yaml:
+	cd tools/template-check && go tool yamlfmt -conf ../../.yamlfmt -lint ../../mmv1/products
+
+.PHONY: mmv1 test clean-provider validate_environment doctor check format-yaml lint-yaml

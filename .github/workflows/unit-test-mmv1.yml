@@ -129,33 +129,29 @@ jobs:
         run: |
           cd repo/tools/template-check
           go run main.go mmv1-lint --base-ref "$BASE_REF"
-      - name: Find YAML files to lint
-        id: yaml_files
+      - name: Lint YAML files
         if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}
         env:
-          EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ steps.base-ref.outputs.ref }}
         run: |
           cd repo
-          if [ "$EVENT_NAME" == "pull_request" ] || [ "$EVENT_NAME" == "merge_group" ]; then
-            git diff --name-only --diff-filter=d "$BASE_REF" HEAD -- 'mmv1/products/*.yaml' 'mmv1/products/*.yml' > "$RUNNER_TEMP/yamlfiles.txt"
+          if git diff --name-only "$BASE_REF" HEAD -- .yamlfmt | grep -q .; then
+            if ! (cd tools/template-check && go tool yamlfmt -conf ../../.yamlfmt -lint ../../mmv1/products); then
+              echo "Run 'make format-yaml' to fix YAML formatting." >&2
+              exit 1
+            fi
           else
-            find mmv1/products \( -name "*.yaml" -o -name "*.yml" \) > "$RUNNER_TEMP/yamlfiles.txt"
+            yamlfiles=()
+            while IFS= read -r f; do
+              [ -n "$f" ] && [ -f "$f" ] && yamlfiles+=("../../${f}")
+            done < <(git diff --name-only --diff-filter=d "$BASE_REF" HEAD -- 'mmv1/products/*.yaml' 'mmv1/products/*.yml')
+            if [ "${#yamlfiles[@]}" -gt 0 ]; then
+              if ! (cd tools/template-check && go tool yamlfmt -conf ../../.yamlfmt -lint "${yamlfiles[@]}"); then
+                echo "Run 'make format-yaml' to fix YAML formatting." >&2
+                exit 1
+              fi
+            fi
           fi
-          if [ -s "$RUNNER_TEMP/yamlfiles.txt" ]; then
-            echo "has_files=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Install yamllint
-        id: install-yamllint
-        if: ${{ !cancelled() && steps.yaml_files.outcome == 'success' && steps.yaml_files.outputs.has_files == 'true' }}
-        run: |
-          python3 -m venv "$RUNNER_TEMP/yamllint-venv"
-          "$RUNNER_TEMP/yamllint-venv/bin/pip" install --only-binary=:all: --no-deps yamllint==1.38.0 pyyaml==6.0.4 pathspec==1.1.1
-      - name: Lint YAML files
-        if: ${{ !cancelled() && steps.install-yamllint.outcome == 'success' }}
-        run: |
-          cd repo
-          xargs -d '\n' -r -P "$(nproc)" -n 25 "$RUNNER_TEMP/yamllint-venv/bin/yamllint" -c .yamllint < "$RUNNER_TEMP/yamlfiles.txt"
       - name: Run mmv1 unit tests
         if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}
         run: |
