@@ -8,9 +8,11 @@ import (
 
 func TestClusterupgradeUpdateMask(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		changed []string
-		want    []string
+		name     string
+		changed  []string
+		removed  bool
+		previous []string
+		want     []string
 	}{
 		{
 			name: "only the empty block changed",
@@ -32,6 +34,18 @@ func TestClusterupgradeUpdateMask(t *testing.T) {
 			want:    []string{"labels", "spec.clusterupgrade.gkeUpgradeOverrides"},
 		},
 		{
+			name:    "removing an empty clusterupgrade block",
+			removed: true,
+			want:    []string{"labels"},
+		},
+		{
+			name:     "removing block with a computed post condition",
+			removed:  true,
+			changed:  []string{"spec.0.clusterupgrade.0.upstream_fleets"},
+			previous: []string{"spec.0.clusterupgrade.0.upstream_fleets", "spec.0.clusterupgrade.0.post_conditions"},
+			want:     []string{"labels", "spec.clusterupgrade.upstreamFleets", "spec.clusterupgrade.postConditions"},
+		},
+		{
 			name: "all managed fields changed",
 			changed: []string{
 				"spec.0.clusterupgrade.0.upstream_fleets",
@@ -49,6 +63,16 @@ func TestClusterupgradeUpdateMask(t *testing.T) {
 					}
 				}
 				return false
+			}, func(path string) (interface{}, interface{}) {
+				if tc.removed && path == "spec.0.clusterupgrade" {
+					return []interface{}{map[string]interface{}{}}, []interface{}{}
+				}
+				for _, previous := range tc.previous {
+					if path == previous {
+						return []interface{}{map[string]interface{}{}}, []interface{}{map[string]interface{}{}}
+					}
+				}
+				return []interface{}{}, []interface{}{}
 			})
 			if diff := cmp.Diff(tc.want, got); diff != "" {
 				t.Errorf("update mask mismatch (-want +got):\n%s", diff)

@@ -4,7 +4,13 @@ import "slices"
 
 // clusterupgradeUpdateMask restricts the mask to the user-managed fields that
 // changed, keeping the GKE-owned upgrade engine intact.
-func clusterupgradeUpdateMask(updateMask []string, hasChange func(string) bool) []string {
+func clusterupgradeUpdateMask(updateMask []string, hasChange func(string) bool, getChange func(string) (interface{}, interface{})) []string {
+	const clusterupgradePath = "spec.0.clusterupgrade"
+	oldBlock, newBlock := getChange(clusterupgradePath)
+	previous, _ := oldBlock.([]interface{})
+	current, _ := newBlock.([]interface{})
+	removed := len(previous) > 0 && len(current) == 0
+
 	updateMask = slices.DeleteFunc(updateMask, func(field string) bool {
 		return field == "spec"
 	})
@@ -16,7 +22,16 @@ func clusterupgradeUpdateMask(updateMask []string, hasChange func(string) bool) 
 		{"post_conditions", "postConditions"},
 		{"gke_upgrade_overrides", "gkeUpgradeOverrides"},
 	} {
-		if hasChange("spec.0.clusterupgrade.0." + field.terraform) {
+		path := clusterupgradePath + ".0." + field.terraform
+		changed := hasChange(path)
+		if removed {
+			// Optional+Computed fields can retain their prior value in the SDK diff
+			// even when the enclosing block is removed. Clear only fields that existed.
+			old, _ := getChange(path)
+			values, _ := old.([]interface{})
+			changed = changed || len(values) > 0
+		}
+		if changed {
 			updateMask = append(updateMask, "spec.clusterupgrade."+field.api)
 		}
 	}
