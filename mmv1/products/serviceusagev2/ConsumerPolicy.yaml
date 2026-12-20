@@ -46,19 +46,18 @@ custom_code:
   post_update_failure: templates/terraform/post_create_failure/serviceusagev2_consumer_policy.go.tmpl
   post_delete_failure: templates/terraform/post_create_failure/serviceusagev2_consumer_policy.go.tmpl
 
-
 parameters:
   - name: 'parent'
     type: String
     description: |
-     The name of the parent. It can be a project, folder or organization in the format of  projects/<project_id or project_number>, folders/<folder_number> or organizations/<org_number> .
+      The name of the parent. It can be a project, folder or organization in the format of  projects/<project_id or project_number>, folders/<folder_number> or organizations/<org_number> .
     required: true
     immutable: true
     url_param_only: true
   - name: 'name'
     type: String
     description: |
-     The name of the policy. Currently only the “default” policy name is supported.
+      The name of the policy. Currently only the “default” policy name is supported.
     required: true
     immutable: true
     url_param_only: true
