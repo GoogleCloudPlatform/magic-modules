@@ -249,6 +249,28 @@ func TestFirestoreIndex409_retryUnderlyingDataChanged(t *testing.T) {
 	}
 }
 
+func TestFirestoreDatabase403Retry(t *testing.T) {
+	err := googleapi.Error{
+		Code: 403,
+		Body: "The caller does not have permission",
+	}
+	isRetryable, _ := FirestoreDatabase403Retry(&err)
+	if !isRetryable {
+		t.Errorf("Error not detected as retryable")
+	}
+}
+
+func TestFirestoreDatabase403Retry_otherPermissionError(t *testing.T) {
+	err := googleapi.Error{
+		Code: 403,
+		Body: "Cloud Firestore API has not been used in project 123 before or it is disabled.",
+	}
+	isRetryable, _ := FirestoreDatabase403Retry(&err)
+	if isRetryable {
+		t.Errorf("Error incorrectly detected as retryable")
+	}
+}
+
 func TestFirestoreUserCreds409Retry(t *testing.T) {
 	err := googleapi.Error{
 		Code: 409,
