@@ -1,0 +1,201 @@
+package compute
+{{- if ne $.TargetVersionName "ga" }}
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+)
+
+// instanceSelectionDisk returns the map shape expandInstanceSelectionDisks
+// reads from schema.ResourceData, with overrides applied on top.
+func instanceSelectionDisk(overrides map[string]any) map[string]any {
+	disk := map[string]any{
+		"auto_delete":                    true,
+		"boot":                           false,
+		"device_name":                    "data-disk",
+		"interface":                      "",
+		"mode":                           "",
+		"type":                           "",
+		"force_attach":                   false,
+		"guest_os_features":              []any{},
+		"disk_size_gb":                   0,
+		"disk_encryption_key":            []any{},
+		"disk_name":                      "",
+		"disk_type":                      "",
+		"description":                    "",
+		"enable_confidential_compute":    false,
+		"licenses":                       []any{},
+		"on_update_action":               "",
+		"replica_zones":                  []any{},
+		"storage_pool":                   "",
+		"provisioned_iops":               0,
+		"provisioned_throughput":         0,
+		"resource_manager_tags":          resourceManagerTagsSet(),
+		"labels":                         labelSet(),
+		"source_image":                   "",
+		"source_image_encryption_key":    []any{},
+		"source_snapshot":                "",
+		"source_snapshot_encryption_key": []any{},
+		"architecture":                   "",
+		"resource_policies":              []any{},
+		"source":                         "",
+	}
+	for k, v := range overrides {
+		disk[k] = v
+	}
+	return disk
+}
+
+func resourceManagerTagsSet(tags ...map[string]any) *schema.Set {
+	return schema.NewSet(schema.HashResource(&schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"key":   {Type: schema.TypeString},
+			"value": {Type: schema.TypeString},
+		},
+	}), toAnySlice(tags))
+}
+
+func labelSet(labels ...map[string]any) *schema.Set {
+	return schema.NewSet(schema.HashResource(&schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"key":   {Type: schema.TypeString},
+			"value": {Type: schema.TypeString},
+		},
+	}), toAnySlice(labels))
+}
+
+func toAnySlice(maps []map[string]any) []any {
+	out := make([]any, 0, len(maps))
+	for _, m := range maps {
+		out = append(out, m)
+	}
+	return out
+}
+
+func TestRegionInstanceGroupManager_expandInstanceSelectionDisks_sourceInitializeParamsConflicts(t *testing.T) {
+	encryptionKey := []any{map[string]any{
+		"raw_key":                 "abc123",
+		"rsa_encrypted_key":       "",
+		"kms_key_service_account": "",
+		"kms_key_self_link":       "",
+	}}
+	tag := map[string]any{"key": "tagKeys/123", "value": "tagValues/456"}
+
+	cases := []struct {
+		name          string
+		overrides     map[string]any
+		wantConflicts []string
+	}{
+		{
+			name:          "architecture with source",
+			overrides:     map[string]any{"source": "disk-1", "architecture": "X86_64"},
+			wantConflicts: []string{"architecture"},
+		},
+		{
+			name:          "resource_manager_tags with source",
+			overrides:     map[string]any{"source": "disk-1", "resource_manager_tags": resourceManagerTagsSet(tag)},
+			wantConflicts: []string{"resource_manager_tags"},
+		},
+		{
+			name:          "resource_policies with source",
+			overrides:     map[string]any{"source": "disk-1", "resource_policies": []any{"policy-1"}},
+			wantConflicts: []string{"resource_policies"},
+		},
+		{
+			name:          "source_image_encryption_key with source",
+			overrides:     map[string]any{"source": "disk-1", "source_image_encryption_key": encryptionKey},
+			wantConflicts: []string{"source_image_encryption_key"},
+		},
+		{
+			name:          "source_snapshot_encryption_key with source",
+			overrides:     map[string]any{"source": "disk-1", "source_snapshot_encryption_key": encryptionKey},
+			wantConflicts: []string{"source_snapshot_encryption_key"},
+		},
+		{
+			name: "five fields unset with source",
+			overrides: map[string]any{
+				"source": "disk-1",
+			},
+			wantConflicts: nil,
+		},
+		{
+			name: "all five fields with source",
+			overrides: map[string]any{
+				"source":                         "disk-1",
+				"architecture":                   "ARM64",
+				"resource_manager_tags":          resourceManagerTagsSet(tag),
+				"resource_policies":              []any{"policy-1"},
+				"source_image_encryption_key":    encryptionKey,
+				"source_snapshot_encryption_key": encryptionKey,
+			},
+			wantConflicts: []string{
+				"architecture",
+				"resource_manager_tags",
+				"resource_policies",
+				"source_image_encryption_key",
+				"source_snapshot_encryption_key",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			disks, err := expandInstanceSelectionDisks([]any{instanceSelectionDisk(tc.overrides)})
+
+			if len(tc.wantConflicts) == 0 {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				if _, ok := disks[0].(map[string]interface{})["initializeParams"]; ok {
+					t.Errorf("initializeParams unexpectedly set: %#v", disks[0])
+				}
+				return
+			}
+
+			want := fmt.Sprintf("Cannot use `source` with conflicting fields: [%s]", strings.Join(tc.wantConflicts, ", "))
+			if err == nil {
+				t.Fatalf("expected error %q, got nil", want)
+			}
+			if err.Error() != want {
+				t.Errorf("got error %q, want %q", err.Error(), want)
+			}
+		})
+	}
+}
+
+func TestRegionInstanceGroupManager_expandInstanceSelectionDisks_withoutSourceSendsInitializeParams(t *testing.T) {
+	encryptionKey := []any{map[string]any{
+		"raw_key":                 "abc123",
+		"rsa_encrypted_key":       "",
+		"kms_key_service_account": "",
+		"kms_key_self_link":       "",
+	}}
+
+	disks, err := expandInstanceSelectionDisks([]any{instanceSelectionDisk(map[string]any{
+		"architecture":                   "X86_64",
+		"resource_manager_tags":          resourceManagerTagsSet(map[string]any{"key": "tagKeys/123", "value": "tagValues/456"}),
+		"resource_policies":              []any{"policy-1"},
+		"source_image_encryption_key":    encryptionKey,
+		"source_snapshot_encryption_key": encryptionKey,
+	})})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	got := disks[0].(map[string]interface{})["initializeParams"].(map[string]interface{})
+	want := map[string]interface{}{
+		"architecture":                "X86_64",
+		"resourceManagerTags":         map[string]string{"tagKeys/123": "tagValues/456"},
+		"resourcePolicies":            []string{"policy-1"},
+		"sourceImageEncryptionKey":    map[string]interface{}{"rawKey": "abc123"},
+		"sourceSnapshotEncryptionKey": map[string]interface{}{"rawKey": "abc123"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("initializeParams = %#v, want %#v", got, want)
+	}
+}
+{{- end }}

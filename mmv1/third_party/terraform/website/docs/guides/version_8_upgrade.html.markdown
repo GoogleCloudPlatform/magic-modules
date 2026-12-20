@@ -221,6 +221,18 @@ The deprecated `attachment` attribute within `logical_structure.regions.metros.f
 
 The deprecated top-level `reservation_block_count` attribute has been removed. Use `resource_status[0].reservation_block_count` instead.
 
+## Resource: `google_compute_region_instance_group_manager`
+
+### `instance_flexibility_policy.instance_selections.disks.source` now conflicts with additional fields
+
+In the `google-beta` provider, when `source` was set within an `instance_flexibility_policy.instance_selections.disks` block, the `architecture`, `resource_manager_tags`, `resource_policies`, `source_image_encryption_key`, and `source_snapshot_encryption_key` fields were silently ignored and never sent to the API, which resulted in a perpetual diff. Setting any of these fields together with `source` is now an error:
+
+```
+Cannot use `source` with conflicting fields: [...]
+```
+
+To fix the error, remove either `source` or the conflicting fields from the `disks` block. To attach an existing disk, keep `source` and remove the conflicting fields. To have the MIG create disks, remove `source` and keep the remaining fields, which are applied to the disks created for instances in the selection.
+
 ## Resource: `google_compute_service_attachment`
 
 ### `nat_subnets` is now a set

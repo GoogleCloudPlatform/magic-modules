@@ -1787,7 +1787,7 @@ func expandInstanceSelectionDisks(disks []any) ([]interface{}, error) {
 
       if v, exists := diskData["source"]; exists && v.(string) != "" {
           disk["source"] = v.(string)
-          conflicts := []string{"disk_size_gb", "disk_name", "disk_type", "provisioned_iops", "provisioned_throughput", "source_image", "source_snapshot", "labels"}
+          conflicts := []string{"disk_size_gb", "disk_name", "disk_type", "provisioned_iops", "provisioned_throughput", "source_image", "source_snapshot", "labels", "architecture", "resource_manager_tags", "resource_policies", "source_image_encryption_key", "source_snapshot_encryption_key"}
           var foundConflicts []string
           for _, conflict := range conflicts {
               if v, exists := diskData[conflict]; exists && hasFieldSet(v) {
@@ -1938,6 +1938,10 @@ func hasFieldSet(d any) bool {
         return val != 0
     case string:
         return val != ""
+    case bool:
+        return val
+    case []any:
+        return len(val) > 0
     case *schema.Set:
         return val.Len() > 0
     default:
