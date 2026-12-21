@@ -73,6 +73,8 @@ samples:
     steps:
       - name: 'region_security_policy_with_user_defined_fields'
         resource_id_vars:
+          ddos_policy_name: 'my-ddos-policy'
+          edge_service_name: 'my-edge-sec-service'
           sec_policy_name: 'my-sec-policy-user-defined-fields'
   - name: 'region_security_policy_with_rules'
     primary_resource_id: 'region-sec-policy-with-rules'
