@@ -198,7 +198,7 @@ TEMPLATE_PID=$!
   yamlfiles=()
   while IFS= read -r f; do
     if [ -n "$f" ] && [ -f "$f" ]; then
-      yamlfiles+=("../../${f}")
+      yamlfiles+=("../${f}")
     fi
   done < <(
     {
@@ -207,7 +207,7 @@ TEMPLATE_PID=$!
     } | sort -u
   )
   if [ "${#yamlfiles[@]}" -gt 0 ]; then
-    if ! go -C "${REPO_ROOT}/tools/yamlfmt" tool yamlfmt -conf ../../.yamlfmt -lint "${yamlfiles[@]}"; then
+    if ! go -C "${REPO_ROOT}/gotools" tool yamlfmt -conf ../.yamlfmt -lint "${yamlfiles[@]}"; then
       echo "Run 'make format-yaml' to fix YAML formatting." >&2
       exit 1
     fi

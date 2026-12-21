@@ -1,4 +1,4 @@
-module github.com/GoogleCloudPlatform/magic-modules/tools/yamlfmt
+module github.com/GoogleCloudPlatform/magic-modules/gotools
 
 go 1.26.0
 

@@ -66,7 +66,7 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-mmv1-tests--go-${{ hashFiles('repo/mmv1/go.sum', 'repo/tools/template-check/go.sum', 'repo/tools/yamlfmt/go.sum') }}
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-mmv1-tests--go-${{ hashFiles('repo/mmv1/go.sum', 'repo/tools/template-check/go.sum', 'repo/gotools/go.sum') }}
           restore-keys: |
             ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-mmv1-tests--go-
       - name: Cache Go caches on push
@@ -77,7 +77,7 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-mmv1-tests--go-${{ hashFiles('repo/mmv1/go.sum', 'repo/tools/template-check/go.sum', 'repo/tools/yamlfmt/go.sum') }}
+          key: ${{ env.RUNNER_IMAGE }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-mmv1-tests--go-${{ hashFiles('repo/mmv1/go.sum', 'repo/tools/template-check/go.sum', 'repo/gotools/go.sum') }}
       - name: Resolve base ref
         id: base-ref
         if: ${{ !cancelled() && steps.setup-go.outcome == 'success' }}
@@ -144,20 +144,20 @@ jobs:
           cd repo
           yamlfiles=()
           if git diff --name-only "$BASE_REF" HEAD -- .yamlfmt | grep -q .; then
-            yamlfiles=(../../mmv1/products)
+            yamlfiles=(../mmv1/products)
           else
             while IFS= read -r f; do
-              [ -n "$f" ] && [ -f "$f" ] && yamlfiles+=("../../${f}")
+              [ -n "$f" ] && [ -f "$f" ] && yamlfiles+=("../${f}")
             done < <(git diff --name-only --diff-filter=d "$BASE_REF" HEAD -- 'mmv1/products/*.yaml' 'mmv1/products/*.yml')
           fi
           if [ "${#yamlfiles[@]}" -gt 0 ]; then
-            if ! go -C tools/yamlfmt tool yamlfmt -conf ../../.yamlfmt -lint "${yamlfiles[@]}"; then
+            if ! go -C gotools tool yamlfmt -conf ../.yamlfmt -lint "${yamlfiles[@]}"; then
               echo "Run 'make format-yaml' to fix YAML formatting." >&2
               exit 1
             fi
           elif [ "$EVENT_NAME" = "push" ] && [ "$CACHE_HIT" != "true" ]; then
             # Warm the Go build cache for yamlfmt even on non-YAML pushes.
-            go -C tools/yamlfmt tool yamlfmt -version
+            go -C gotools tool yamlfmt -version
           fi
       - name: Run mmv1 unit tests
         if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}

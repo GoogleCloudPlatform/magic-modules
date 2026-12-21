@@ -161,9 +161,9 @@ check:
 	./scripts/pre-gen-checks.sh
 
 format-yaml:
-	go -C tools/yamlfmt tool yamlfmt -conf ../../.yamlfmt ../../mmv1/products
+	go -C gotools tool yamlfmt -conf ../.yamlfmt ../mmv1/products
 
 lint-yaml:
-	go -C tools/yamlfmt tool yamlfmt -conf ../../.yamlfmt -lint ../../mmv1/products
+	go -C gotools tool yamlfmt -conf ../.yamlfmt -lint ../mmv1/products
 
 .PHONY: mmv1 test clean-provider validate_environment doctor check format-yaml lint-yaml
