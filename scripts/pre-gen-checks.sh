@@ -195,23 +195,10 @@ TEMPLATE_PID=$!
 
 # Check 4: YAML Formatting Check (yamlfmt)
 (
-  YAMLFMT_VERSION="0.21.0"
-  run_yamlfmt() {
-    if command -v yamlfmt >/dev/null 2>&1; then
-      case "$(yamlfmt -version 2>/dev/null || true)" in
-        "yamlfmt ${YAMLFMT_VERSION}"*|"yamlfmt v${YAMLFMT_VERSION}"*)
-          yamlfmt "$@"
-          return
-          ;;
-      esac
-    fi
-    go run "github.com/google/yamlfmt/cmd/yamlfmt@v${YAMLFMT_VERSION}" "$@"
-  }
-
   yamlfiles=()
   while IFS= read -r f; do
     if [ -n "$f" ] && [ -f "$f" ]; then
-      yamlfiles+=("$f")
+      yamlfiles+=("../../${f}")
     fi
   done < <(
     {
@@ -220,7 +207,7 @@ TEMPLATE_PID=$!
     } | sort -u
   )
   if [ "${#yamlfiles[@]}" -gt 0 ]; then
-    if ! run_yamlfmt -lint "${yamlfiles[@]}"; then
+    if ! go -C "${REPO_ROOT}/tools/yamlfmt" tool yamlfmt -conf ../../.yamlfmt -lint "${yamlfiles[@]}"; then
       echo "Run 'make format-yaml' to fix YAML formatting." >&2
       exit 1
     fi
