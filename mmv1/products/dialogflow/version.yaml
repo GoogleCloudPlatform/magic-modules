@@ -74,3 +74,8 @@ properties:
     description: |
       The status of this version.
     output: true
+  - name: createTime
+    type: String
+    description: |
+      The creation time of this version.
+    output: true
