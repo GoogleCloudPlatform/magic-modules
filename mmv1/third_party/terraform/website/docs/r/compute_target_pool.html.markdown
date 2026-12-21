@@ -89,6 +89,8 @@ exported:
 
 * `id` - an identifier for the resource with format `projects/{{project}}/regions/{{region}}/targetPools/{{name}}`
 
+* `creation_timestamp` - Creation timestamp in RFC3339 text format.
+
 * `self_link` - The URI of the created resource.
 
 ## Timeouts
