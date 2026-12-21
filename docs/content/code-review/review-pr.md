@@ -43,10 +43,10 @@ same file follow older conventions.
    1. all resources in acceptance tests MUST use a `tf-test` or `tf_test` prefix in their primary ID field, and MMv1 `resource_id_vars` values MUST NOT repeat a `tf-test-` or `tf_test_` prefix (MMv1 prepends it automatically).
    1. all handwritten test `Config` steps MUST include `ImportState` steps following them (unless the resource does not support import).
    1. handwritten Go tests MUST use `acctest.Sleep` (or `acctest.SleepTestCheckFunc`) rather than `time.Sleep` so sleeps remain VCR-safe.
-   1. all related tests MUST pass in GA for features promoted from beta to GA.
+   1. all related tests MUST pass against the GA (`google`) provider for new or promoted GA resources and fields (exempt when test dependencies are beta-only and the generated `google` schema still targets GA).
       > [!NOTE]
       > Note:
-      > Presubmit VCR tests do not run in GA. Manual testing is required for promoted GA features.
+      > Presubmit VCR tests run only against `google-beta`. Local acceptance testing against `google` is required for new and promoted GA features.
    1. newly added or modified diff suppress functions MUST be covered by at least one unit test.
    1. the linked issue (if any) SHOULD be covered by at least one test that reproduces the issue:
       * for example, a bugfix SHOULD test the bug (or explain why it is not feasible to do so in the description, including manual results when possible), and an enhancement SHOULD test the new behaviour(s).
