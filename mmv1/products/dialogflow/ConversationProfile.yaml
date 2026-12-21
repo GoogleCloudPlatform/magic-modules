@@ -50,6 +50,8 @@ samples:
           profile_name: 'dialogflow-profile'
         vars:
           profanity_filter: 'true'
+          disable_interim_input_transcripts: 'true'
+          phrase_sets: '["projects/${google_dialogflow_agent.basic_agent.id}/locations/global/phraseSets/phrase-set-1"]'
           use_gemini_asr: 'true'
           silence_duration_ms: '1000'
           prefix_padding_ms: '500'
@@ -60,6 +62,8 @@ samples:
           profile_name: 'dialogflow-profile'
         vars:
           profanity_filter: 'false'
+          disable_interim_input_transcripts: 'false'
+          phrase_sets: '["projects/${google_dialogflow_agent.basic_agent.id}/locations/global/phraseSets/phrase-set-1", "projects/${google_dialogflow_agent.basic_agent.id}/locations/global/phraseSets/phrase-set-2"]'
           use_gemini_asr: 'false'
           silence_duration_ms: '2000'
           prefix_padding_ms: '800'
@@ -70,6 +74,8 @@ samples:
           profile_name: 'dialogflow-profile'
         vars:
           profanity_filter: 'true'
+          disable_interim_input_transcripts: 'true'
+          phrase_sets: '["projects/${google_dialogflow_agent.basic_agent.id}/locations/global/phraseSets/phrase-set-2"]'
           use_gemini_asr: 'false'
           silence_duration_ms: '2000'
           prefix_padding_ms: '800'
@@ -80,6 +86,8 @@ samples:
           profile_name: 'dialogflow-profile'
         vars:
           profanity_filter: null
+          disable_interim_input_transcripts: null
+          phrase_sets: null
           use_gemini_asr: 'false'
           silence_duration_ms: '2000'
           prefix_padding_ms: '800'
@@ -939,6 +947,20 @@ properties:
         description: |
           If set to true, the server will attempt to filter out profanities, replacing all but the initial character in each filtered word with asterisks, e.g. "f***". If set to false or omitted, profanities won't be filtered out.
         send_empty_value: true
+      - type: Boolean
+        name: 'disableInterimInputTranscripts'
+        description: |
+          Disables emission of interim input transcriptions when set to `true`.
+        send_empty_value: true
+      - type: Array
+        name: 'phraseSets'
+        description: |
+          List of names of Cloud Speech phrase sets that are used for transcription.
+          For phrase set limitations, please refer to [Cloud Speech API quotas and
+          limits](https://cloud.google.com/speech-to-text/quotas#content).
+          Format: `projects/<Project ID>/locations/<Location ID>/phraseSets/<PhraseSet ID>`.
+        item_type:
+          type: String
       - type: String
         name: 'model'
         description: |
