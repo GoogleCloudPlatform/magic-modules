@@ -1,0 +1,13 @@
+resource "google_dialogflow_conversation_profile" "{{$.PrimaryResourceId}}" {
+  display_name  = "{{index $.ResourceIdVars "profile_name"}}"
+  location      = "global"
+  language_code = "en-US"
+  human_agent_handoff_config {
+    salesforce_live_agent_config {
+      organization_id = "{{index $.Vars "organization_id"}}"
+      deployment_id   = "{{index $.Vars "deployment_id"}}"
+      button_id       = "{{index $.Vars "button_id"}}"
+      endpoint_domain = "{{index $.Vars "endpoint_domain"}}"
+    }
+  }
+}
