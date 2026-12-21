@@ -78,7 +78,7 @@ The parameters the function receives are:
 
 The function returns a final value that will be sent to the API.
 
-When writing a custom expander for a `NestedObject` (a `[]interface{}` slice in SDKv2), check `len(l) == 0` and `l[0] == nil` before type-asserting `l[0].(map[string]interface{})` so empty blocks do not panic. When empty objects are meaningful to the API (similar to [`allow_empty_object: true`]({{< ref "/reference/field#allow_empty_object" >}})), return `make(map[string]interface{})` when `l[0] == nil` rather than `nil`.
+When writing a custom expander for a `NestedObject` (a `[]interface{}` slice in SDKv2), check `len(l) == 0` and `l[0] == nil` before type-asserting `l[0].(map[string]interface{})` so empty blocks do not panic. When empty objects are meaningful to the API (similar to [`allow_empty_object: true`]({{< ref "/reference/field#allow_empty_object" >}}) paired with [`send_empty_value: true`]({{< ref "/reference/field#send_empty_value" >}})), return `make(map[string]interface{})` when `l[0] == nil` rather than `nil`.
 
 ### Modify the API request data for an entire resource {#encoder}
 

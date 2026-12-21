@@ -568,15 +568,22 @@ Example: Enum
 ## `NestedObject` properties
 
 ### `allow_empty_object`
-NestedObject only. If true, sends an empty JSON object (`{}`) to the API when
-the block is present in config with all optional subfields unset, instead of
-flattening it to `null`. When writing a `custom_expand` for a nested block,
-guard against `l[0] == nil` and return `make(map[string]interface{})` when
-empty objects should be preserved.
+NestedObject only. If true, the generated expander returns an empty map
+(`make(map[string]interface{})`) instead of `nil` when the block is present in
+config with all optional subfields unset, and the generated flattener preserves
+an empty API object (`{}`) in state instead of flattening it to `nil`. Because
+`tpgresource.IsEmptyValue` still prunes empty maps from outgoing requests, pair
+this with [`send_empty_value: true`](#send_empty_value) to actually send `{}`
+to the API.
+
+When writing a `custom_expand` for a nested block, guard against `l[0] == nil`
+and return `make(map[string]interface{})` when empty objects should be
+preserved.
 
 Example:
 
 ```yaml
+send_empty_value: true
 allow_empty_object: true
 ```
 
