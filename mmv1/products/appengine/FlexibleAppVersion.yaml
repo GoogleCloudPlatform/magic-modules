@@ -81,15 +81,26 @@ samples:
       - delete_service_on_destroy
     steps:
       - name: app_engine_flexible_app_version_error_handlers
+        vars:
+          first_error_code: ERROR_CODE_DEFAULT
+          first_mime_type: text/html
+          second_error_code: ERROR_CODE_OVER_QUOTA
+          second_mime_type: text/plain
+          second_static_file: error_over_quota.txt
         # mime_type is not returned by the API
         ignore_read_extra:
           - error_handlers.0.mime_type
           - error_handlers.1.mime_type
-      - name: app_engine_flexible_app_version_error_handlers_update
+      # Update the second handler and unset the optional fields of the first.
+      - name: app_engine_flexible_app_version_error_handlers
+        vars:
+          first_error_code: null
+          first_mime_type: null
+          second_error_code: ERROR_CODE_TIMEOUT
+          second_mime_type: application/xhtml+xml
+          second_static_file: error_timeout.html
         ignore_read_extra:
-          - error_handlers.0.mime_type
           - error_handlers.1.mime_type
-      - name: app_engine_flexible_app_version_error_handlers_defaults
       - name: app_engine_flexible_app_version_error_handlers_unset
 virtual_fields:
   - name: noop_on_destroy
@@ -418,6 +429,7 @@ properties:
           description: |
             MIME type of file. Defaults to `text/html`.
             As this field is not returned by the API, Terraform will not detect changes made outside of Terraform.
+          ignore_read: true
         - name: staticFile
           type: String
           description: |
