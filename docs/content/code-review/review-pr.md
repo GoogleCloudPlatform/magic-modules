@@ -14,9 +14,10 @@ This page provides guidelines for reviewing a Magic Modules pull request (PR).
 Google-driven changes MUST have a service team engineer review changes prior
 to review by repository maintainers. For community members, this is not required.
 
-Apply these criteria—and the current standards documented on `main`—to newly
-added or modified lines in a PR, even when untouched preexisting lines in the
-same file follow older conventions.
+Apply these criteria—and current `main` standards—to newly added or modified
+lines, even when untouched lines follow older conventions. For user-facing
+schema surface (naming, block shape, reference formats), changes SHOULD follow
+local precedent in the same resource or product for consistency.
 
 ## Review
 
@@ -27,7 +28,7 @@ same file follow older conventions.
    * establish clear context itself via title or description.
 2. If the PR adds a new resource, that resource MUST NOT already exist in the [GA provider](https://github.com/hashicorp/terraform-provider-google) or [beta provider](https://github.com/hashicorp/terraform-provider-google-beta).
 1. Read through all the changes in the PR, generated code in the downstreams, and the API documentation:
-   1. the resource schema added in the PR MUST match the API structure.
+   1. the resource schema added in the PR MUST match the API structure (unless matching local precedent in the resource or product).
    1. features MUST be added in the correct version:
       * features only available in beta MUST NOT be included in the GA `google` provider.
       * features added to the GA provider MUST also be included in the beta provider — beta MUST remain a strict superset of GA.
