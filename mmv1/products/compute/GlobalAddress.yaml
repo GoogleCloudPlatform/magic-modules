@@ -51,6 +51,12 @@ samples:
       - name: 'global_address_basic'
         resource_id_vars:
           global_address_name: 'global-appserver-ip'
+  - name: 'global_address_network_tier'
+    primary_resource_id: 'default'
+    steps:
+      - name: 'global_address_network_tier'
+        resource_id_vars:
+          global_address_name: 'global-appserver-ip'
   - name: 'global_address_private_services_connect'
     primary_resource_id: 'default'
     min_version: 'beta'
@@ -179,3 +185,25 @@ properties:
     custom_expand: 'templates/terraform/custom_expand/networkconnectivity_internal_range_ref.go.tmpl'
     diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
     is_missing_in_cai: true
+  - name: 'networkTier'
+    type: Enum
+    description: |
+      The networking tier used for configuring this address. If this field is not
+      specified, it is assumed to be PREMIUM.
+    default_from_api: true
+    enum_values:
+      - 'PREMIUM'
+  - name: 'status'
+    type: String
+    description: |
+      The status of the address, which can be one of `RESERVING`, `RESERVED`, or `IN_USE`.
+      An address that is `RESERVING` is currently in the process of being reserved.
+      A `RESERVED` address is currently reserved and available to use. An `IN_USE` address is
+      currently being used by another resource and is not available.
+    output: true
+  - name: 'users'
+    type: Array
+    description: 'The URLs of the resources that are using this address.'
+    output: true
+    item_type:
+      type: String
