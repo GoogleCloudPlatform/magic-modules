@@ -13,6 +13,9 @@ available properties, see [type.go ↗](https://github.com/GoogleCloudPlatform/m
 
 ## Shared properties
 
+Omit YAML properties that merely restate MMv1 defaults (for example,
+`immutable: false`, `required: false`, or `output: false`).
+
 ### `name`
 Specifies the name of the field within Terraform. By default this will also 
 be the key for the field in the API request message, if a separate `api_name`
@@ -178,6 +181,10 @@ If true, the provider sets the field's value in the resource state based only
 on the user's configuration. If false or unset, the provider sets the field's
 value in the resource state based on the API response. Only use this attribute
 if the field cannot be read from GCP due to either API or provider constraints.
+
+Include an adjacent YAML comment explaining the verified API behavior that
+requires `ignore_read`. Do not use `ignore_read` to mask a write-path bug, and
+do not blanket-ignore an entire nested block when only one subfield differs.
 
 `ignore_read` is current not supported inside arrays of nested objects. See [tpg#23630](https://github.com/hashicorp/terraform-provider-google/issues/23630)
 for details and workarounds.
@@ -429,6 +436,10 @@ See [Best practices: Validation]({{< ref "/best-practices/validation" >}}) for m
 
 Do not include UNSPECIFIED values in this list.
 
+MMv1 generates the `Possible values are:` section automatically from
+`enum_values`, so do not duplicate a manual `Possible values:` list inside
+`description`.
+
 Enums will validate that the provided field is in the allowed list unless a
 custom [`validation`]({{<ref "#validation" >}}) is provided.
 
@@ -555,6 +566,19 @@ Example: Enum
 ```
 
 ## `NestedObject` properties
+
+### `allow_empty_object`
+NestedObject only. If true, sends an empty JSON object (`{}`) to the API when
+the block is present in config with all optional subfields unset, instead of
+flattening it to `null`. When writing a `custom_expand` for a nested block,
+guard against `l[0] == nil` and return `make(map[string]interface{})` when
+empty objects should be preserved.
+
+Example:
+
+```yaml
+allow_empty_object: true
+```
 
 ### `properties`
 NestedObject only. Defines fields nested inside the current field.

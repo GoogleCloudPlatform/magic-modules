@@ -113,7 +113,10 @@ immutable: true
 
 ### `timeouts`
 
-Overrides one or more timeouts, in minutes. All timeouts default to 20.
+Overrides resource operation timeouts, in minutes. When the `timeouts` block is
+omitted, all timeouts default to 20. When a `timeouts` block is specified, set
+every applicable key (`insert_minutes`, `delete_minutes`, and `update_minutes`
+on updatable resources)—omitted keys unmarshal as `0` and fail validation.
 
 Example:
 

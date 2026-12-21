@@ -12,6 +12,8 @@ aliases:
 1. Make sure your [branch](https://docs.github.com/en/get-started/quickstart/github-flow#create-a-branch) contains a single self-contained change. For example:
 	 - If you are adding multiple resources to the provider, only put one resource in each PR - even if the product requires all resources to be present before it can be meaningfully used.
 	 - If you are adding a few fields and also fixing a bug, create one PR for adding the new fields and a separate PR for the bugs.
+	 - Do not include edits to unrelated preexisting tests or samples to mask flakes, or edits to shared provider, transport, CI (`.ci/`), or `acctest` harness files introduced solely for local test-environment convenience.
+1. Keep internal details out of the public repository: do not include internal issue-tracker IDs, internal shortlinks, internal repository paths, usernames, internal project IDs, or unannounced launch dates in code comments, schema descriptions, or release notes.
 1. Follow the instructions at [Creating a pull request](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request) to create a pull request to merge your branch into `GoogleCloudPlatform/magic-modules`.
    - Make sure the PR body includes the text `Fixes GITHUB_ISSUE_LINK.` once per issue resolved by your PR. Replace `GITHUB_ISSUE_LINK` with a link to a GitHub issue from the [provider issue tracker](https://github.com/hashicorp/terraform-provider-google/issues).
    - [Write release notes]({{< ref "/code-review/release-notes" >}})
@@ -22,6 +24,7 @@ aliases:
 1. Creating a new pull request or pushing a new commit automatically triggers our CI pipelines and workflows. After CI starts, downstream diff generation takes about 10 minutes; [VCR tests]({{< ref "/test/test" >}}) can take up to 2 hours. If you are a community contributor, some tests will only run after approval from a reviewer.
    - While convenient, relying on CI to test iterative changes to PRs often adds extreme latency to reviews if there are errors in test configurations or at runtime. We **strongly** recommend you [test your changes locally before pushing]({{< ref "/test/run-tests" >}}) even after the initial change.
    - VCR tests will first attempt to play back recorded HTTP requests (REPLAYING mode). If any tests fail, they will run in RECORDING mode to generate a new cassette; then, the same tests will run again in REPLAYING mode to detect any nondeterministic behavior in the test (which can cause flaky tests.)
+   - Presubmit VCR tests run only against `google-beta`. If your PR adds or promotes GA resources or fields, run the relevant acceptance tests locally against the `google` provider and note the results in the PR.
 1. A maintainer will automatically be assigned to your PR for final review. 
 1. If your assigned reviewer does not respond to changes on a pull request within two US business days, ping them on the pull request.
 

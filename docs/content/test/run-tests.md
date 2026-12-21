@@ -47,6 +47,8 @@ aliases:
 {{% tabs "version" %}}
 {{< tab "GA Provider" >}}
 
+> **Note:** Presubmit VCR tests run only against `google-beta`. Verify PRs that add or promote GA resources or fields locally against the `google` provider (confirming GA `/v1/` requests succeed, unless all test dependencies are beta-only).
+
 1. Run unit tests and linters
 
     ```bash
@@ -124,6 +126,11 @@ aliases:
 {{< /tab >}}
 {{% /tabs %}}
 
+### Verify test output and debug logs
+
+- Confirm every added or modified test shows `=== RUN` and `--- PASS` in test output (not `--- SKIP`, `FAIL`, or `no tests to run`).
+- When inspecting `TF_LOG=DEBUG` logs, verify newly added fields appear in request payloads and API responses, and that update steps actually send an update request containing the modified fields (and in `updateMask` where applicable) rather than silently no-oping.
+
 ## Troubleshooting acceptance tests {#troubleshooting}
 
 ### After applying this test step, the plan was not empty.
@@ -181,6 +188,16 @@ Tests require all of the providers they use (except the one actually being teste
       // ...
     }
     ```
+
+### HTTP 403 `USER_PROJECT_DENIED` or missing quota project
+
+When running acceptance tests locally under user-OAuth credentials against a **project-scoped** resource, do **not** add `provider "google" { user_project_override = true ... }` blocks to `.tf.tmpl` samples or `*_test.go` configs, and do **not** add a `custom_check_destroy` template mutating `config.UserProjectOverride`. Instead, export the override in your shell environment and re-run the test:
+
+```bash
+USER_PROJECT_OVERRIDE=true GOOGLE_BILLING_PROJECT="$GOOGLE_PROJECT" make testacc ...
+```
+
+Configure `user_project_override` in HCL/Go (paired with `supports_indirect_user_project_override: true` where applicable) only for non-project-scoped (org-, folder-, or customer-scoped) APIs that require `X-Goog-User-Project` even for service accounts.
 
 ## Optional: Test with different `terraform` versions
 
