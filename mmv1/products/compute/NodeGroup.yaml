@@ -133,6 +133,22 @@ properties:
         required: true
         description: |
           instances.start time of the window. This must be in UTC format that resolves to one of 00:00, 04:00, 08:00, 12:00, 16:00, or 20:00. For example, both 13:00-5 and 08:00 are valid.
+      - name: maintenanceDuration
+        type: NestedObject
+        description: |
+          A predetermined duration for the window, automatically chosen to be the smallest possible in the given scenario.
+        output: true
+        properties:
+          - name: seconds
+            type: String
+            description: |
+              Span of time at a resolution of a second. Must be from 0 to 315,576,000,000 inclusive.
+            output: true
+          - name: nanos
+            type: Integer
+            description: |
+              Span of time that's a fraction of a second at nanosecond resolution. Durations less than one second are represented with a 0 `seconds` field and a positive `nanos` field. Must be from 0 to 999,999,999 inclusive.
+            output: true
   - name: autoscalingPolicy
     type: NestedObject
     description: |
@@ -206,3 +222,9 @@ properties:
       - AS_NEEDED
       - RECURRENT
     default_from_api: true
+  - name: status
+    type: String
+    description: |
+      The status of the node group. Possible values include `CREATING`, `DELETING`, `INVALID`, and `READY`.
+      For more information, see the [API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/nodeGroups).
+    output: true
