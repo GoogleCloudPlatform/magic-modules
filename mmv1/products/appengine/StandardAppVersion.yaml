@@ -151,16 +151,17 @@ samples:
         ignore_read_extra:
           - error_handlers.0.mime_type
           - error_handlers.1.mime_type
-      # Update the second handler and unset the optional fields of the first.
       - name: app_engine_standard_app_version_error_handlers
         vars:
-          first_error_code: null
-          first_mime_type: null
+          first_error_code: ERROR_CODE_DOS_API_DENIAL
+          first_mime_type: application/xhtml+xml
           second_error_code: ERROR_CODE_TIMEOUT
-          second_mime_type: application/xhtml+xml
+          second_mime_type: text/xml
           second_static_file: error_timeout.html
         ignore_read_extra:
+          - error_handlers.0.mime_type
           - error_handlers.1.mime_type
+      - name: app_engine_standard_app_version_error_handlers_defaults
       - name: app_engine_standard_app_version_error_handlers_unset
 virtual_fields:
   - name: noop_on_destroy
