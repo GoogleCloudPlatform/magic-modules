@@ -14,6 +14,7 @@ aliases:
 	 - If you are adding a few fields and also fixing a bug, create one PR for adding the new fields and a separate PR for the bugs.
 1. Follow the instructions at [Creating a pull request](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request) to create a pull request to merge your branch into `GoogleCloudPlatform/magic-modules`.
    - Make sure the PR body includes the text `Fixes GITHUB_ISSUE_LINK.` once per issue resolved by your PR. Replace `GITHUB_ISSUE_LINK` with a link to a GitHub issue from the [provider issue tracker](https://github.com/hashicorp/terraform-provider-google/issues).
+   - Keep the description concise and focused on **why** (especially non-obvious schema choices, custom code, `ignore_read`, or test trade-offs)
    - [Write release notes]({{< ref "/code-review/release-notes" >}})
 
 ## Code review

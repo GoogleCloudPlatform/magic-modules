@@ -60,6 +60,7 @@ Read this index at decision points; open only the source the task needs. Format 
 ### Field (`field/`)
 
 - **enums-vs-strings** — Model an API enum as Enum (strict, plan-time) or String (forward-compatible): the deliberate trade-off. — [field/enums-vs-strings.md](field/enums-vs-strings.md)
+- **raw-config-access** — Distinguish unset from explicit zero (`false`/`0`/`""`) via `GetRawConfigAt` and pointers when `send_empty_value` would prevent using the API as intended. — [field/raw-config-access.md](field/raw-config-access.md)
 
 ### Template (`template/`)
 
