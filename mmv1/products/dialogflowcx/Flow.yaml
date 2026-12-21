@@ -331,7 +331,7 @@ properties:
                     allow_empty_object: true
                     send_empty_value: true
                     properties: [] # Meant to be an empty object with no properties.
-                  # 'responseType' and 'toolCall' are runtime-only ResponseMessage fields that the Flow API ignores when creating/updating resources.
+                    # 'responseType' and 'toolCall' are runtime-only ResponseMessage fields that the Flow API ignores when creating/updating resources.
             - name: webhook
               type: String
               description: |
