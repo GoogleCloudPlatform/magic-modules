@@ -1264,12 +1264,13 @@ func ResourceBigQueryTable() *schema.Resource {
 				Description: `If specified, configures this table as a view.`,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
-						// Query: [Required] A query that BigQuery executes when the view is
+						// Query: [Optional] A query that BigQuery executes when the view is
 						// referenced.
 						"query": {
-							Type:        schema.TypeString,
-							Required:    true,
-							Description: `A query that BigQuery executes when the view is referenced.`,
+							Type:         schema.TypeString,
+							Optional:     true,
+							ExactlyOneOf: []string{"view.0.query", "view.0.foreign_definitions"},
+							Description:  `A query that BigQuery executes when the view is referenced.`,
 						},
 
 						// UseLegacySQL: [Optional] Specifies whether to use BigQuery's
@@ -1280,6 +1281,99 @@ func ResourceBigQueryTable() *schema.Resource {
 							Optional:    true,
 							Computed:    true,
 							Description: `Specifies whether to use BigQuery's legacy SQL for this view. If set to false, the view will use BigQuery's standard SQL`,
+						},
+
+						// ForeignDefinitions: [Optional] Foreign view representations.
+						// ForceNew on the list forces replacement when switching between native and
+						// foreign views or changing the number of foreign definitions (BigQuery
+						// tables.update does not clear query/foreignDefinitions across view types),
+						// while query and dialect remain updatable in place on foreign views.
+						"foreign_definitions": {
+							Type:          schema.TypeList,
+							Optional:      true,
+							ForceNew:      true,
+							ExactlyOneOf:  []string{"view.0.query", "view.0.foreign_definitions"},
+							ConflictsWith: []string{"view.0.use_legacy_sql", "view.0.privacy_policy"},
+							Description:   `Foreign view representations. Changing the number of foreign definitions or switching between a native view and a foreign view forces a new resource to be created.`,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"query": {
+										Type:        schema.TypeString,
+										Required:    true,
+										Description: `The query that defines the view.`,
+									},
+									"dialect": {
+										Type:        schema.TypeString,
+										Optional:    true,
+										Description: `Represents the dialect of the query.`,
+									},
+								},
+							},
+						},
+
+						// PrivacyPolicy: [Optional] Specifies the privacy policy for the view.
+						// BigQuery tables.update/tables.patch do not update or clear privacyPolicy;
+						// modifying or removing privacy_policy requires recreating the view.
+						"privacy_policy": {
+							Type:          schema.TypeList,
+							Optional:      true,
+							MaxItems:      1,
+							ForceNew:      true,
+							ConflictsWith: []string{"view.0.foreign_definitions"},
+							Description:   `Specifies the privacy policy for the view. Changing this forces a new resource to be created.`,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"aggregation_threshold_policy": {
+										Type:        schema.TypeList,
+										Optional:    true,
+										MaxItems:    1,
+										ForceNew:    true,
+										Description: `Policy used for aggregation thresholds.`,
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"threshold": {
+													Type:        schema.TypeInt,
+													Required:    true,
+													ForceNew:    true,
+													Description: `The threshold for the "aggregation threshold" policy.`,
+												},
+												"privacy_unit_columns": {
+													Type:        schema.TypeList,
+													Required:    true,
+													ForceNew:    true,
+													Elem:        &schema.Schema{Type: schema.TypeString},
+													Description: `The privacy unit column(s) associated with this policy. For now, only one column per data source object (table, view) is allowed as a privacy unit column.`,
+												},
+											},
+										},
+									},
+									"join_restriction_policy": {
+										Type:        schema.TypeList,
+										Optional:    true,
+										MaxItems:    1,
+										ForceNew:    true,
+										Description: `Join restriction policy that enforces joins on the join_allowed_columns when data is queried from a privacy protected view.`,
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"join_condition": {
+													Type:         schema.TypeString,
+													Required:     true,
+													ForceNew:     true,
+													ValidateFunc: validation.StringInSlice([]string{"JOIN_ANY", "JOIN_ALL", "JOIN_NOT_REQUIRED", "JOIN_BLOCKED"}, false),
+													Description:  `Specifies if a join is required or not on queries for the view. Valid values are "JOIN_ANY", "JOIN_ALL", "JOIN_NOT_REQUIRED", or "JOIN_BLOCKED".`,
+												},
+												"join_allowed_columns": {
+													Type:        schema.TypeList,
+													Optional:    true,
+													ForceNew:    true,
+													Elem:        &schema.Schema{Type: schema.TypeString},
+													Description: `The only columns that joins are allowed on. Must be specified for JOIN_ANY, JOIN_ALL, and JOIN_NOT_REQUIRED, and cannot be set for JOIN_BLOCKED.`,
+												},
+											},
+										},
+									},
+								},
+							},
 						},
 					},
 				},
@@ -2077,9 +2171,10 @@ func resourceBigQueryTableCreate(d *schema.ResourceData, meta interface{}) error
 		return resourceBigQueryTableRead(d, meta)
 	}
 
-	if _, hasView := table["view"]; hasView {
+	if viewMap, hasView := table["view"].(map[string]interface{}); hasView {
+		_, hasForeignDefs := viewMap["foreignDefinitions"]
 		tableSchema, hasSchema := table["schema"].(map[string]interface{})
-		if hasSchema {
+		if hasSchema && !hasForeignDefs {
 			if schemaHasRequiredFields(tableSchema) {
 				return errors.New("Schema cannot contain required fields when creating a view")
 			}
@@ -3545,7 +3640,11 @@ func flattenRangePartitioning(rp map[string]interface{}) []map[string]interface{
 func expandView(d *schema.ResourceData) map[string]interface{} {
 	v, _ := d.GetOk("view")
 	raw := v.([]interface{})[0].(map[string]interface{})
-	vd := map[string]interface{}{"query": raw["query"].(string)}
+	vd := map[string]interface{}{}
+
+	if q, ok := raw["query"].(string); ok && q != "" {
+		vd["query"] = q
+	}
 
 	configValue := d.GetRawConfig().GetAttr("view").Index(cty.NumberIntVal(0)).AsValueMap()
 	useLegacySQLValue := configValue["use_legacy_sql"]
@@ -3553,7 +3652,73 @@ func expandView(d *schema.ResourceData) map[string]interface{} {
 		vd["useLegacySql"] = useLegacySQLValue.RawEquals(cty.True)
 	}
 
+	if foreignDefs, ok := raw["foreign_definitions"].([]interface{}); ok && len(foreignDefs) > 0 {
+		vd["foreignDefinitions"] = expandViewForeignDefinitions(foreignDefs)
+	}
+
+	if pp, ok := raw["privacy_policy"].([]interface{}); ok && len(pp) > 0 {
+		if expanded := expandViewPrivacyPolicy(pp); len(expanded) > 0 {
+			vd["privacyPolicy"] = expanded
+		}
+	}
+
 	return vd
+}
+
+func expandViewForeignDefinitions(configured []interface{}) []map[string]interface{} {
+	result := make([]map[string]interface{}, 0, len(configured))
+	for _, item := range configured {
+		if item == nil {
+			continue
+		}
+		raw := item.(map[string]interface{})
+		fd := map[string]interface{}{
+			"query": raw["query"].(string),
+		}
+		if v, ok := raw["dialect"].(string); ok && v != "" {
+			fd["dialect"] = v
+		}
+		result = append(result, fd)
+	}
+	return result
+}
+
+func expandViewPrivacyPolicy(configured []interface{}) map[string]interface{} {
+	if len(configured) == 0 || configured[0] == nil {
+		return nil
+	}
+	raw := configured[0].(map[string]interface{})
+	pp := map[string]interface{}{}
+
+	if atpList, ok := raw["aggregation_threshold_policy"].([]interface{}); ok && len(atpList) > 0 && atpList[0] != nil {
+		atpRaw := atpList[0].(map[string]interface{})
+		atp := map[string]interface{}{}
+		if v, ok := atpRaw["threshold"].(int); ok && v != 0 {
+			atp["threshold"] = strconv.FormatInt(int64(v), 10)
+		}
+		if v, ok := atpRaw["privacy_unit_columns"].([]interface{}); ok && len(v) > 0 {
+			atp["privacyUnitColumns"] = tpgresource.ConvertStringArr(v)
+		}
+		if len(atp) > 0 {
+			pp["aggregationThresholdPolicy"] = atp
+		}
+	}
+
+	if jrpList, ok := raw["join_restriction_policy"].([]interface{}); ok && len(jrpList) > 0 && jrpList[0] != nil {
+		jrpRaw := jrpList[0].(map[string]interface{})
+		jrp := map[string]interface{}{}
+		if v, ok := jrpRaw["join_condition"].(string); ok && v != "" {
+			jrp["joinCondition"] = v
+		}
+		if v, ok := jrpRaw["join_allowed_columns"].([]interface{}); ok && len(v) > 0 {
+			jrp["joinAllowedColumns"] = tpgresource.ConvertStringArr(v)
+		}
+		if len(jrp) > 0 {
+			pp["joinRestrictionPolicy"] = jrp
+		}
+	}
+
+	return pp
 }
 
 func flattenView(vd map[string]interface{}) []map[string]interface{} {
@@ -3561,6 +3726,69 @@ func flattenView(vd map[string]interface{}) []map[string]interface{} {
 	useLegacySql, _ := vd["useLegacySql"].(bool)
 	result["use_legacy_sql"] = useLegacySql
 
+	if fdRaw, ok := vd["foreignDefinitions"].([]interface{}); ok && len(fdRaw) > 0 {
+		result["foreign_definitions"] = flattenViewForeignDefinitions(fdRaw)
+	}
+
+	if ppRaw, ok := vd["privacyPolicy"].(map[string]interface{}); ok && len(ppRaw) > 0 {
+		if pp := flattenViewPrivacyPolicy(ppRaw); len(pp) > 0 {
+			result["privacy_policy"] = pp
+		}
+	}
+
+	return []map[string]interface{}{result}
+}
+
+func flattenViewForeignDefinitions(fds []interface{}) []map[string]interface{} {
+	result := make([]map[string]interface{}, 0, len(fds))
+	for _, item := range fds {
+		raw, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		fd := map[string]interface{}{
+			"query": raw["query"],
+		}
+		if v, ok := raw["dialect"].(string); ok {
+			fd["dialect"] = v
+		}
+		result = append(result, fd)
+	}
+	return result
+}
+
+func flattenViewPrivacyPolicy(ppRaw map[string]interface{}) []map[string]interface{} {
+	result := map[string]interface{}{}
+
+	if atpRaw, ok := ppRaw["aggregationThresholdPolicy"].(map[string]interface{}); ok && len(atpRaw) > 0 {
+		atp := map[string]interface{}{}
+		if v, ok := atpRaw["threshold"].(string); ok && v != "" {
+			if i, err := strconv.ParseInt(v, 10, 64); err == nil {
+				atp["threshold"] = int(i)
+			}
+		} else if v, ok := atpRaw["threshold"].(float64); ok {
+			atp["threshold"] = int(v)
+		}
+		if v, ok := atpRaw["privacyUnitColumns"].([]interface{}); ok {
+			atp["privacy_unit_columns"] = tpgresource.ConvertStringArr(v)
+		}
+		result["aggregation_threshold_policy"] = []map[string]interface{}{atp}
+	}
+
+	if jrpRaw, ok := ppRaw["joinRestrictionPolicy"].(map[string]interface{}); ok && len(jrpRaw) > 0 {
+		jrp := map[string]interface{}{}
+		if v, ok := jrpRaw["joinCondition"].(string); ok {
+			jrp["join_condition"] = v
+		}
+		if v, ok := jrpRaw["joinAllowedColumns"].([]interface{}); ok {
+			jrp["join_allowed_columns"] = tpgresource.ConvertStringArr(v)
+		}
+		result["join_restriction_policy"] = []map[string]interface{}{jrp}
+	}
+
+	if len(result) == 0 {
+		return nil
+	}
 	return []map[string]interface{}{result}
 }
 

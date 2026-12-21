@@ -457,7 +457,8 @@ The following arguments are supported:
 
 <a name="nested_view"></a>The `view` block supports:
 
-* `query` - (Required) A query that BigQuery executes when the view is referenced.
+* `query` - (Optional) A query that BigQuery executes when the view is referenced.
+    Exactly one of `query` or `foreign_definitions` must be specified.
 
 * `use_legacy_sql` - (Optional) Specifies whether to use BigQuery's legacy SQL for this view.
     If set to `false`, the view will use BigQuery's standard SQL. If set to
@@ -466,6 +467,44 @@ The following arguments are supported:
     according to the [API documentation](https://cloud.google.com/bigquery/docs/reference/rest/v2/tables#ViewDefinition).
     -> **Note**: Starting in provider version `7.0.0`, no default value is
     provided for this field unless explicitly set in the configuration.
+
+* `foreign_definitions` - (Optional) Foreign view representations.
+    Exactly one of `query` or `foreign_definitions` must be specified.
+    Changing the number of foreign definitions or switching between a native view and a foreign view forces a new resource to be created.
+    Structure is [documented below](#nested_view_foreign_definitions).
+
+* `privacy_policy` - (Optional) Specifies the privacy policy for the view.
+    Changing this forces a new resource to be created.
+    Structure is [documented below](#nested_view_privacy_policy).
+
+<a name="nested_view_foreign_definitions"></a>The `foreign_definitions` block supports:
+
+* `query` - (Required) The query that defines the view.
+
+* `dialect` - (Optional) Represents the dialect of the query.
+
+<a name="nested_view_privacy_policy"></a>The `privacy_policy` block supports:
+
+* `aggregation_threshold_policy` - (Optional) Policy used for aggregation thresholds.
+    Structure is [documented below](#nested_view_privacy_policy_aggregation_threshold_policy).
+
+* `join_restriction_policy` - (Optional) Join restriction policy that enforces joins on `join_allowed_columns` when data is queried from a privacy protected view.
+    Structure is [documented below](#nested_view_privacy_policy_join_restriction_policy).
+
+<a name="nested_view_privacy_policy_aggregation_threshold_policy"></a>The `aggregation_threshold_policy` block supports:
+
+* `threshold` - (Required) The threshold for the "aggregation threshold" policy.
+
+* `privacy_unit_columns` - (Required) The privacy unit column(s) associated with this policy.
+    For now, only one column per data source object (table, view) is allowed as a privacy unit column.
+
+<a name="nested_view_privacy_policy_join_restriction_policy"></a>The `join_restriction_policy` block supports:
+
+* `join_condition` - (Required) Specifies if a join is required or not on queries for the view.
+    Valid values are `JOIN_ANY`, `JOIN_ALL`, `JOIN_NOT_REQUIRED`, and `JOIN_BLOCKED`.
+
+* `join_allowed_columns` - (Optional) The only columns that joins are allowed on.
+    Must be specified for `JOIN_ANY`, `JOIN_ALL`, and `JOIN_NOT_REQUIRED`, and cannot be set for `JOIN_BLOCKED`.
 
 <a name="nested_materialized_view"></a>The `materialized_view` block supports:
 
