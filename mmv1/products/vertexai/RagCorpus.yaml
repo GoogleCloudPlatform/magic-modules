@@ -297,3 +297,11 @@ properties:
           created.
         required: true
         immutable: true
+  - name: 'satisfiesPzs'
+    type: Boolean
+    description: Reserved for future use.
+    output: true
+  - name: 'satisfiesPzi'
+    type: Boolean
+    description: Reserved for future use.
+    output: true
