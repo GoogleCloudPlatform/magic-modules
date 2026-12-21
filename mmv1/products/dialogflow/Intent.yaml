@@ -80,6 +80,17 @@ samples:
           user_defined: 'true'
       - name: dialogflow_intent_parameters_and_training_phrases_unset_fields
       - name: dialogflow_intent_parameters_and_training_phrases_unset_blocks
+  - name: dialogflow_intent_output_contexts
+    primary_resource_id: output_contexts_intent
+    exclude_basic_doc: true
+    sequential_test_group: SharedAgent
+    resource_id_vars:
+      intent_name: output-contexts-intent
+    steps:
+      - name: dialogflow_intent_output_contexts
+      - name: dialogflow_intent_output_contexts_update
+      - name: dialogflow_intent_output_contexts_unset_fields
+      - name: dialogflow_intent_output_contexts_clear
 parameters:
 properties:
   - name: name
@@ -124,6 +135,16 @@ properties:
       Note: If mlDisabled setting is set to true, then this intent is not taken into account during inference in ML
       ONLY match mode. Also, auto-markup in the UI is turned off.
     default_from_api: true
+  - name: liveAgentHandoff
+    type: Boolean
+    description: |
+      Indicates that a live agent should be brought in to handle the interaction with the user. In most cases, when
+      you set this flag to true, you would also want to set end_interaction to true as well. Default is false.
+  - name: endInteraction
+    type: Boolean
+    description: |
+      Indicates that this intent ends an interaction. Some integrations (e.g., Actions on Google or Dialogflow phone
+      gateway) use this information to close interaction with an end user. Default is false.
   - name: inputContextNames
     type: Array
     description: |
@@ -145,6 +166,31 @@ properties:
       The name of the action associated with the intent.
       Note: The action name must not contain whitespaces.
     default_from_api: true
+  - name: outputContexts
+    type: Array
+    description: |
+      The collection of contexts that are activated when the intent is matched. Context messages in this collection
+      should not set the parameters field. Setting the lifespan_count to 0 will reset the context when the intent is
+      matched.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: name
+          type: String
+          description: |
+            The unique identifier of the context.
+            Format: projects/<Project ID>/agent/sessions/-/contexts/<Context ID>.
+          required: true
+        - name: lifespanCount
+          type: Integer
+          description: |
+            The number of conversational query requests after which the context expires. The default is 0. If set to
+            0, the context expires immediately. Contexts expire automatically after 20 minutes if there are no
+            matching queries.
+        - name: parameters
+          type: JsonValue
+          description: |
+            The collection of parameters associated with this context as a JSON-encoded object string.
   - name: resetContexts
     type: Boolean
     description: |
