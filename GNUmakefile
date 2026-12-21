@@ -61,12 +61,7 @@ terraform build provider: validate_environment clean-provider mmv1
 mm_binary:
 	@echo "Building mmv1 binary";
 	@if [ "$(USE_BAZEL)" != "1" ]; then \
-		cd mmv1 && \
-		mkdir -p "$$(dirname "$(MM_BINARY)")" && \
-		tmp="$(MM_BINARY).tmp.$$$$" && \
-		trap 'rm -f "$$tmp"' EXIT && \
-		go build -trimpath -o "$$tmp" . && \
-		mv -f "$$tmp" "$(MM_BINARY)"; \
+		cd mmv1 && go build -trimpath -o "$(MM_BINARY)" .; \
 	else \
 		bazel --version 2>&1 > /dev/null; \
 		correctVersion=$$?; \
