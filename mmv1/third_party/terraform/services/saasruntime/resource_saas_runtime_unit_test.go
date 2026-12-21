@@ -29,6 +29,7 @@ func TestAccSaasRuntimeUnit_update(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckSaasRuntimeUnitDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccSaasRuntimeUnit_basic(context),
@@ -152,6 +153,7 @@ func TestAccSaasRuntimeUnit_application(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckSaasRuntimeUnitDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccSaasRuntimeUnit_application(context),

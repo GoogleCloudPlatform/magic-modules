@@ -24,6 +24,7 @@ func TestAccBigqueryDatapolicyv2DataPolicy_bigqueryDatapolicyv2DatapolicyBasicEx
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		// CheckDestroy:             testAccCheckBigqueryDatapolicyv2DataPolicyDestroyProducer(t),
+		CheckDestroy: testAccCheckBigqueryDatapolicyv2DataPolicyDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBigqueryDatapolicyv2DataPolicy_bigqueryDatapolicyv2DatapolicyBasicExample_basic(context),
@@ -93,6 +94,7 @@ func TestAccBigqueryDatapolicyv2DataPolicy_dataGovernanceTag(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBigqueryDatapolicyv2DataPolicyDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBigqueryDatapolicyv2DataPolicy_dataGovernanceTag(project, tagKeyShortName, tagValueShortName, policyID),

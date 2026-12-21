@@ -45,6 +45,7 @@ func TestAccBackupDRRestoreWorkload_computeInstanceBasic(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBackupDRRestoreWorkloadDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBackupDRRestoreWorkload_computeInstanceBasic(context),
@@ -81,6 +82,7 @@ func TestAccBackupDRRestoreWorkload_computeInstanceWithProperties(t *testing.T) 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBackupDRRestoreWorkloadDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBackupDRRestoreWorkload_computeInstanceWithProperties(context),
@@ -117,6 +119,7 @@ func TestAccBackupDRRestoreWorkload_diskBasic(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBackupDRRestoreWorkloadDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBackupDRRestoreWorkload_diskBasic(context),
@@ -153,6 +156,7 @@ func TestAccBackupDRRestoreWorkload_regionalDisk(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBackupDRRestoreWorkloadDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBackupDRRestoreWorkload_regionalDisk(context),
@@ -189,6 +193,7 @@ func TestAccBackupDRRestoreWorkload_deleteInstanceFalse(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBackupDRRestoreWorkloadDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBackupDRRestoreWorkload_deleteInstanceFalse(context),
