@@ -28,12 +28,13 @@ to review by repository maintainers. For community members, this is not required
    1. no [breaking changes]({{< ref "/breaking-changes/make-a-breaking-change" >}}) are introduced without a valid justification. Add the `override-breaking-change` label if there is a valid justification.
       * remember to check for changes in default behaviour like changing the flags on delete! 
    1. verify the change **fully** resolves the linked issues, if any. If it does not, change the "Fixes" message to "Part of".
+   1. API enum fields follow the [Enum vs. String guidance]({{< ref "/best-practices/validation#enum" >}}) (use `Enum` for configurable fields when values gate sibling config or change less than yearly, omitting `*_UNSPECIFIED`; otherwise—and always for output-only fields—use `String` and link to the API documentation in `description`).
+   1. MMv1 field descriptions omit redundant leading `Optional.`, `Required.`, and `Output only.` prefixes (see [field reference]({{< ref "/reference/field#description" >}})).
 1. Check the tests added/modified to ensure that:
-   1. all configurable fields added/updated in the PR appear in at least one test.
-      * It is advisable to test updating from a non-zero value to a zero value if feasible.
+   1. all configurable fields added or updated in the PR satisfy [exhaustive acceptance testing]({{< ref "/test/exhaustive-testing" >}}) (`SET`, in-place `MODIFY` with `ConfigPlanChecks` verifying `plancheck.ResourceActionUpdate`, and `UNSET`—including both `true` and `false` for mutable booleans—while respecting the documented exemptions for `Required`, `Optional+Computed` / `default_from_api`, `ForceNew`, and non-updatable resources).
       * Computed-only (`output: true`) fields generally do not need new acceptance tests; see [write tests]({{< ref "/test/test#add-an-acceptance-test" >}}) for exceptions.
-   1. all mutable fields are tested in at least one update test, and handwritten update steps include `ConfigPlanChecks` verifying `plancheck.ResourceActionUpdate` (so updates are confirmed in-place rather than silently recreating or no-oping).
-   1. all resources in the acceptance tests have a `tf-test` or `tf_test` prefix in their primary id field.
+   1. for MMv1 resources, multi-step [samples]({{< ref "/reference/sample" >}}) are preferred over unnecessary net-new handwritten `*_test.go` tests (exempt when dynamic logic or custom Go `Check` functions are required), and handwritten test config helpers accept only `context map[string]interface{}` (see [exhaustive acceptance testing]({{< ref "/test/exhaustive-testing" >}})).
+   1. all resources in the acceptance tests have a `tf-test` or `tf_test` prefix in their primary id field, and MMv1 `resource_id_vars` values do not repeat a `tf-test-` or `tf_test_` prefix (MMv1 prepends it automatically).
    1. all handwritten test Config steps include import steps following them
    1. handwritten Go tests use `acctest.Sleep` (or `acctest.SleepTestCheckFunc`) rather than `time.Sleep` so sleeps remain VCR-safe.
    1. all related tests pass in GA for features promoted from beta to GA.
@@ -51,7 +52,8 @@ to review by repository maintainers. For community members, this is not required
       > [!NOTE]
       > Note:
       > Some acceptance tests may be skipped in VCR and manual testing is required.
-   1. a significant number of preexisting tests have not been modified. Changing old tests often indicates a change is backwards incompatible.
+   1. no tests are disabled or weakened without justification, and every added or modified `ignore_read`, `ignore_read_extra`, or `ImportStateVerifyIgnore` entry has an adjacent comment explaining the real API behavior that requires it (updating existing comments whenever new ignored fields are added).
+   1. unrelated preexisting tests or samples are not modified (for example, to work around preexisting flakes), and a significant number of preexisting tests have not been modified (changing old tests often indicates a change is backwards incompatible).
 1. Check documentation to ensure
    1. resource-level and field-level documentation are generated correctly for MMv1-based resource
    1. documentation is added manually for handwritten resources.   
