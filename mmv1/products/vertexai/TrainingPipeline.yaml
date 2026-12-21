@@ -380,6 +380,36 @@ samples:
           - state
           - training_task_metadata
           - update_time
+  - name: vertex_ai_training_pipeline_predict_schemata_instance_only
+    primary_resource_id: predict_schemata_instance_pipeline
+    exclude_basic_doc: true
+    resource_id_vars:
+      display_name: test-tp-ps-inst
+      model_name: test-model-ps-inst
+      model_id: test-model-id
+      bucket_name: test-ps-inst-bucket
+    ignore_read_extra:
+      - end_time
+      - error
+      - start_time
+      - state
+      - training_task_metadata
+      - update_time
+  - name: vertex_ai_training_pipeline_predict_schemata_prediction_only
+    primary_resource_id: predict_schemata_prediction_pipeline
+    exclude_basic_doc: true
+    resource_id_vars:
+      display_name: test-tp-ps-pred
+      model_name: test-model-ps-pred
+      model_id: test-model-id
+      bucket_name: test-ps-pred-bucket
+    ignore_read_extra:
+      - end_time
+      - error
+      - start_time
+      - state
+      - training_task_metadata
+      - update_time
 parameters:
   - name: region
     type: String
@@ -567,6 +597,34 @@ properties:
         ignore_read: true
         item_type:
           type: String
+      - name: predictSchemata
+        type: NestedObject
+        description: |
+          The schemata that describe formats of the Model's predictions and explanations as given and returned via PredictionService.Predict and PredictionService.Explain.
+        properties:
+          - name: instanceSchemaUri
+            type: String
+            description: |
+              Points to a YAML file stored on Google Cloud Storage describing the format of a single instance, which are used in PredictRequest.instances, ExplainRequest.instances and BatchPredictionJob.input_config.
+              The schema is defined as an OpenAPI 3.0.2 Schema Object.
+          - name: parametersSchemaUri
+            type: String
+            description: |
+              Points to a YAML file stored on Google Cloud Storage describing the parameters of prediction and explanation via PredictRequest.parameters, ExplainRequest.parameters and BatchPredictionJob.model_parameters.
+              The schema is defined as an OpenAPI 3.0.2 Schema Object.
+          - name: predictionSchemaUri
+            type: String
+            description: |
+              Points to a YAML file stored on Google Cloud Storage describing the format of a single prediction produced by this Model, which are returned via PredictResponse.predictions, ExplainResponse.explanations, and BatchPredictionJob.output_config.
+              The schema is defined as an OpenAPI 3.0.2 Schema Object.
+      - name: metadataSchemaUri
+        type: String
+        description: |
+          Points to a YAML file stored on Google Cloud Storage describing additional information about the Model, that is specific to it. Unset if the Model does not have any additional information. The schema is defined as an OpenAPI 3.0.2 Schema Object.
+      - name: metadata
+        type: JsonValue
+        description: |
+          An additional information about the Model; the schema of the metadata can be found in metadata_schema_uri. Unset if the Model does not have any additional information. This field uses JSON data as a string.
       - name: artifactUri
         type: String
         description: The path to the directory containing the Model artifact and any of its supporting files.
