@@ -14,6 +14,10 @@ This page provides guidelines for reviewing a Magic Modules pull request (PR).
 Google-driven changes MUST have a service team engineer review changes prior
 to review by repository maintainers. For community members, this is not required.
 
+Apply these criteria—and the current standards documented on `main`—to newly
+added or modified lines in a PR, even when untouched preexisting lines in the
+same file follow older conventions.
+
 ## Review
 
 1. Read the PR description to understand the context. The PR MUST either:
@@ -62,6 +66,19 @@ to review by repository maintainers. For community members, this is not required
 1. Release notes MUST capture all user-visible changes in the PR and follow the guidance in [write release notes]({{< ref "release-notes" >}}) before merging the PR.
 
 If any of these steps are impossible, reviewers MUST clearly explain that in a comment on the PR or in a summary before handing off to a maintainer for final review.
+
+## Non-blocking feedback
+
+Reviewers MUST NOT block a PR on subjective preferences or untouched legacy
+code. Reviewers MAY leave non-blocking notes for:
+
+- Subjective naming, wording, or minor documentation and release-note polish.
+- Preexisting issues on untouched lines (for example, legacy field description
+  prefixes on fields the PR did not add or modify).
+- Optional refactoring of existing valid handwritten test helpers (for example,
+  consolidating helpers that already accept only `context map[string]interface{}`
+  into a single `acctest.Nprintf` template).
+- Open design trade-offs where valid active precedents exist on `main`.
 
 ## Special cases
 
