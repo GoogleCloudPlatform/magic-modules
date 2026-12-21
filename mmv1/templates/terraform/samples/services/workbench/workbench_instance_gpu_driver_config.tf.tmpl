@@ -1,0 +1,15 @@
+resource "google_workbench_instance" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "instance_name"}}"
+  location = "us-east1-b"
+
+  gce_setup {
+    machine_type = "n4-standard-2"
+    boot_disk {
+      disk_type = "HYPERDISK_BALANCED"
+    }
+    gpu_driver_config {
+      enable_gpu_driver      = {{index $.Vars "enable_gpu_driver"}}
+      custom_gpu_driver_path = "{{index $.Vars "custom_gpu_driver_path"}}"
+    }
+  }
+}
