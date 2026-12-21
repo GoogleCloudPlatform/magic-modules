@@ -84,6 +84,16 @@ samples:
       - name: discoveryengine_searchengine_basic_update_step2
       - name: discoveryengine_searchengine_basic_update_step3
       - name: discoveryengine_searchengine_basic_update
+  - name: discoveryengine_searchengine_kms_key_name
+    primary_resource_id: kms_key_name
+    steps:
+      - name: discoveryengine_searchengine_kms_key_name
+        resource_id_vars:
+          engine_id: example-engine-id
+          data_store_id: example-datastore-id
+          kms_key_name: kms-key
+        test_vars_overrides:
+          kms_key_name: 'BootstrapDiscoveryEngineCmekKey(t, "us", "tf-bootstrap-discoveryengine-datastore-key", "tf-bootstrap-discoveryengine-datastore-cmek")'
 parameters:
   - name: engineId
     type: String
@@ -326,3 +336,95 @@ properties:
             default_from_api: true
             description: |
               Defines the number of days for session TTL.
+  - name: associatedAgentRegistry
+    type: String
+    description: |
+      The Agent registry containing the agents, MCP servers and tools associated
+      with this engine. Derived server-side from the linked Agent Gateway's
+      registry.
+    output: true
+  - name: cmekConfig
+    type: NestedObject
+    description: |
+      CMEK-related information for the Engine.
+    output: true
+    properties:
+      - name: name
+        type: String
+        description: |
+          The unique full resource name of the CmekConfig. Values are of the
+          format `projects/{project}/locations/{location}/cmekConfig` or
+          `projects/{project}/locations/{location}/cmekConfigs/{cmek_config}`.
+        output: true
+      - name: kmsKey
+        type: String
+        description: |
+          KMS key resource name which will be used to encrypt resources
+          `projects/{project}/locations/{location}/keyRings/{keyRing}/cryptoKeys/{keyId}`.
+        output: true
+      - name: kmsKeyVersion
+        type: String
+        description: |
+          KMS key version resource name which will be used to encrypt resources
+          `<kms_key>/cryptoKeyVersions/{keyVersion}`.
+        output: true
+      - name: state
+        type: String
+        description: |
+          The state of the CmekConfig. Valid values include `STATE_UNSPECIFIED`,
+          `CREATING`, `ACTIVE`, `KEY_ISSUE`, `DELETING`, `DELETE_FAILED`,
+          `UNUSABLE`, `ACTIVE_ROTATING`, `DELETED`, and `EXPIRED`; see the
+          [CmekConfig.State API reference](https://cloud.google.com/generative-ai-app-builder/docs/reference/rest/v1/projects.locations.cmekConfigs#state)
+          for details.
+        output: true
+      - name: isDefault
+        type: Boolean
+        description: |
+          The default CmekConfig for the Customer.
+        output: true
+      - name: lastRotationTimestampMicros
+        type: Integer
+        description: |
+          The timestamp of the last key rotation.
+        output: true
+      - name: singleRegionKeys
+        type: Array
+        description: |
+          Single-regional CMEKs that are required for some VAIS features.
+        output: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: kmsKey
+              type: String
+              description: |
+                Single-regional KMS key resource name which will be used to
+                encrypt resources
+                `projects/{project}/locations/{location}/keyRings/{keyRing}/cryptoKeys/{keyId}`.
+              output: true
+      - name: notebooklmState
+        type: String
+        description: |
+          Whether the NotebookLM Corpus is ready to be used. Valid values
+          include `NOTEBOOK_LM_STATE_UNSPECIFIED`, `NOTEBOOK_LM_NOT_READY`,
+          `NOTEBOOK_LM_READY`, and `NOTEBOOK_LM_NOT_ENABLED`; see the
+          [NotebookLMState API reference](https://cloud.google.com/generative-ai-app-builder/docs/reference/rest/v1/projects.locations.cmekConfigs#notebooklmstate)
+          for details.
+        output: true
+  - name: delayedGlobalFeatureToggleStateAllowed
+    type: Boolean
+    description: |
+      Whether the project is allowed to set `global_feature_toggle_state` to
+      `DELAYED`.
+    output: true
+  - name: effectiveFeatures
+    type: KeyValuePairs
+    description: |
+      The complete, server-resolved state of every known feature toggle. Unlike
+      `features`, which stores only explicit admin overrides, this map always
+      contains an entry for every toggle. Clients should read toggle state from
+      this field. Each value is one of `FEATURE_STATE_UNSPECIFIED`,
+      `FEATURE_STATE_ON`, or `FEATURE_STATE_OFF`; see the
+      [FeatureState API reference](https://cloud.google.com/generative-ai-app-builder/docs/reference/rest/v1/projects.locations.collections.engines#featurestate)
+      for details.
+    output: true
