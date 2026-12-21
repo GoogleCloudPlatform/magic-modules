@@ -52,7 +52,7 @@ else
 	ifneq ($(USE_BAZEL), 0)
 		_ := $(shell printf "\e[1;33mWARNING:\e[0m magic-modules will start requiring installation of bazel for builds in the near future. You can opt in now by installing bazel (recommended: use bazelisk): https://bazel.build/install\n" 1>&2)
 	endif
-	MM_BINARY ?= ../bin/mmv1
+	MM_BINARY=../bin/mmv1
 endif
 
 terraform build provider: validate_environment clean-provider mmv1
@@ -61,7 +61,7 @@ terraform build provider: validate_environment clean-provider mmv1
 mm_binary:
 	@echo "Building mmv1 binary";
 	@if [ "$(USE_BAZEL)" != "1" ]; then \
-		cd mmv1 && go build -trimpath -o "$(MM_BINARY)" .; \
+		cd mmv1 && go build -trimpath -o $(MM_BINARY) .; \
 	else \
 		bazel --version 2>&1 > /dev/null; \
 		correctVersion=$$?; \
@@ -78,10 +78,10 @@ mmv1: mm_binary
 	@echo "Executing mmv1 build for $(OUTPUT_PATH)";
 	@cd mmv1;\
 		if [ "$(VERSION)" = "ga" ]; then \
-			"$(MM_BINARY)" --output $(OUTPUT_PATH) --version ga --no-docs $(mmv1_args) \
-			&& "$(MM_BINARY)" --output $(OUTPUT_PATH) --version beta --no-code $(mmv1_args); \
+			$(MM_BINARY) --output $(OUTPUT_PATH) --version ga --no-docs $(mmv1_args) \
+			&& $(MM_BINARY) --output $(OUTPUT_PATH) --version beta --no-code $(mmv1_args); \
 		else \
-			"$(MM_BINARY)" --output $(OUTPUT_PATH) --version $(VERSION) $(mmv1_args); \
+			$(MM_BINARY) --output $(OUTPUT_PATH) --version $(VERSION) $(mmv1_args); \
 		fi
 
 clean-provider: check_safe_build
