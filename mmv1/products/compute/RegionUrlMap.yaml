@@ -207,6 +207,16 @@ samples:
           region_url_map_name: 'regionurlmap'
           backend_bucket_name: 'static'
           storage_bucket_name: 'static'
+  - name: 'region_url_map_test_redirect'
+    primary_resource_id: 'regionurlmap'
+    resource_id_vars:
+      region_url_map_name: 'regionurlmap'
+      home_region_backend_service_name: 'home'
+      region_health_check_name: 'health-check'
+    steps:
+      - name: 'region_url_map_test_redirect'
+      - name: 'region_url_map_test_redirect_update'
+      - name: 'region_url_map_test_redirect_unset'
 parameters:
   - name: 'region'
     type: ResourceRef
@@ -2116,13 +2126,45 @@ properties:
           type: String
           description: 'Path portion of the URL.'
           required: true
+        - name: 'headers'
+          type: Array
+          description: |
+            HTTP headers for this request.
+          item_type:
+            type: NestedObject
+            properties:
+              - name: 'name'
+                type: String
+                description: |
+                  Header name.
+                required: true
+              - name: 'value'
+                type: String
+                description: |
+                  Header value.
+                required: true
         - name: 'service'
           type: ResourceRef
           description: A reference to expected RegionBackendService or RegionBackendBucket resource the given URL should be mapped to.
-          required: true
           custom_expand: 'templates/terraform/custom_expand/reference_to_region_backend.tmpl'
           resource: 'RegionBackendService'
           imports: 'selfLink'
+        - name: 'expectedOutputUrl'
+          type: String
+          description: |
+            The expected output URL evaluated by the load balancer containing the scheme, host, path and query parameters.
+
+            For rules that forward requests to backends, the test passes only when expectedOutputUrl matches the request forwarded by the load balancer to backends. For rules with urlRewrite, the test verifies that the forwarded request matches hostRewrite and pathPrefixRewrite in the urlRewrite action. When service is specified, expectedOutputUrl's scheme is ignored.
+
+            For rules with urlRedirect, the test passes only if expectedOutputUrl matches the URL in the load balancer's redirect response. If urlRedirect specifies httpsRedirect, the test passes only if the scheme in expectedOutputUrl is also set to HTTPS. If urlRedirect specifies stripQuery, the test passes only if expectedOutputUrl does not contain any query parameters.
+
+            expectedOutputUrl is optional when service is specified.
+        - name: 'expectedRedirectResponseCode'
+          type: Integer
+          description: |
+            For rules with urlRedirect, the test passes only if expectedRedirectResponseCode matches the HTTP status code in load balancer's redirect response.
+
+            expectedRedirectResponseCode cannot be set when service is set.
   - name: 'defaultUrlRedirect'
     type: NestedObject
     description: |
