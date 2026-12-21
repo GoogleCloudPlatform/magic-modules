@@ -160,10 +160,13 @@ doctor:
 check:
 	./scripts/pre-gen-checks.sh
 
+YAMLFMT_VERSION := 0.21.0
+YAMLFMT = $(shell if command -v yamlfmt >/dev/null 2>&1 && yamlfmt -version 2>/dev/null | grep -qE '^yamlfmt v?$(YAMLFMT_VERSION)( |$$)'; then echo yamlfmt; else echo "go run github.com/google/yamlfmt/cmd/yamlfmt@v$(YAMLFMT_VERSION)"; fi)
+
 format-yaml:
-	cd tools/template-check && go tool yamlfmt -conf ../../.yamlfmt ../../mmv1/products
+	$(YAMLFMT)
 
 lint-yaml:
-	cd tools/template-check && go tool yamlfmt -conf ../../.yamlfmt -lint ../../mmv1/products
+	$(YAMLFMT) -lint
 
 .PHONY: mmv1 test clean-provider validate_environment doctor check format-yaml lint-yaml

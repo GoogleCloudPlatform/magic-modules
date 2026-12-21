@@ -133,24 +133,40 @@ jobs:
         if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}
         env:
           BASE_REF: ${{ steps.base-ref.outputs.ref }}
+          YAMLFMT_VERSION: '0.21.0'
+          YAMLFMT_SHA256_X64: '1f300d9257b232bb3b541d7fb1b0e6b3c121bcbab381c86cd38cb8722be8a566'
+          YAMLFMT_SHA256_ARM64: '5b2689c963b177271330c5ce8ca7396751107e5a826be46f03d2cb9b6f0c7784'
         run: |
           cd repo
+          yamlfiles=()
           if git diff --name-only "$BASE_REF" HEAD -- .yamlfmt | grep -q .; then
-            if ! (cd tools/template-check && go tool yamlfmt -conf ../../.yamlfmt -lint ../../mmv1/products); then
-              echo "Run 'make format-yaml' to fix YAML formatting." >&2
-              exit 1
-            fi
+            yamlfiles=(mmv1/products)
           else
-            yamlfiles=()
             while IFS= read -r f; do
-              [ -n "$f" ] && [ -f "$f" ] && yamlfiles+=("../../${f}")
+              [ -n "$f" ] && [ -f "$f" ] && yamlfiles+=("$f")
             done < <(git diff --name-only --diff-filter=d "$BASE_REF" HEAD -- 'mmv1/products/*.yaml' 'mmv1/products/*.yml')
-            if [ "${#yamlfiles[@]}" -gt 0 ]; then
-              if ! (cd tools/template-check && go tool yamlfmt -conf ../../.yamlfmt -lint "${yamlfiles[@]}"); then
-                echo "Run 'make format-yaml' to fix YAML formatting." >&2
-                exit 1
-              fi
-            fi
+          fi
+          if [ "${#yamlfiles[@]}" -eq 0 ]; then
+            exit 0
+          fi
+
+          if [ "${RUNNER_ARCH}" = "ARM64" ]; then
+            arch="arm64"
+            sha256="$YAMLFMT_SHA256_ARM64"
+          else
+            arch="x86_64"
+            sha256="$YAMLFMT_SHA256_X64"
+          fi
+          tarball="$RUNNER_TEMP/yamlfmt_${YAMLFMT_VERSION}_Linux_${arch}.tar.gz"
+          curl -fsSL -o "$tarball" "https://github.com/google/yamlfmt/releases/download/v${YAMLFMT_VERSION}/yamlfmt_${YAMLFMT_VERSION}_Linux_${arch}.tar.gz"
+          echo "${sha256}  ${tarball}" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/yamlfmt"
+          tar -xzf "$tarball" -C "$RUNNER_TEMP/yamlfmt" yamlfmt
+          rm -f "$tarball"
+
+          if ! "$RUNNER_TEMP/yamlfmt/yamlfmt" -lint "${yamlfiles[@]}"; then
+            echo "Run 'make format-yaml' to fix YAML formatting." >&2
+            exit 1
           fi
       - name: Run mmv1 unit tests
         if: ${{ !cancelled() && steps.base-ref.outcome == 'success' }}
