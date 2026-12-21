@@ -23,6 +23,7 @@ import (
 	"unicode"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
 )
 
@@ -412,6 +413,11 @@ func Merge(self, otherObj reflect.Value, version string) {
 			} else {
 				selfObj.Field(i).Set(otherObj.Field(i))
 			}
+		} else if selfObj.Field(i).Type() == reflect.TypeOf(resource.CustomCode{}) {
+			// Merge custom_code key by key rather than replacing the whole block, so
+			// an override only needs to set the hooks it adds or changes, and hooks
+			// later added to the base resource are not silently dropped.
+			Merge(selfObj.Field(i), otherObj.Field(i), version)
 		} else {
 			selfObj.Field(i).Set(otherObj.Field(i))
 		}
