@@ -151,6 +151,14 @@ properties:
       Possible values:
       CUSTOMIZABLE
       PREDEFINED
+  - name: satisfiesPzi
+    type: Boolean
+    description: Whether this resource is zone isolated.
+    output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: Whether this resource is zone separated.
+    output: true
   - name: tags
     type: Array
     description: |-
