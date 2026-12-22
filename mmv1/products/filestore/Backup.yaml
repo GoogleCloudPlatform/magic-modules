@@ -145,7 +145,7 @@ properties:
     immutable: true
     default_from_api: true
   - name: kmsKeyName
-    exact_version: beta
+    min_version: beta
     type: String
     description: |
       KMS key name used for data encryption.

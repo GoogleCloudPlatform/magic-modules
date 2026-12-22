@@ -1,0 +1,38 @@
+	// Build a fine-grained updateMask because UpdateApiOperation rejects
+	// top-level "details" and "details.httpOperation" paths.
+	updateMask := []string{}
+
+	if d.HasChange("attributes") {
+		updateMask = append(updateMask, "attributes")
+	}
+	if d.HasChange("deployments") {
+		updateMask = append(updateMask, "deployments")
+	}
+	if d.HasChange("details.0.description") {
+		updateMask = append(updateMask, "details.description")
+	}
+	if d.HasChange("details.0.documentation") {
+		updateMask = append(updateMask, "details.documentation")
+	}
+	if d.HasChange("details.0.deprecated") {
+		updateMask = append(updateMask, "details.deprecated")
+	}
+
+	if d.Get("details.0.http_operation.#").(int) > 0 {
+		if d.HasChange("details.0.http_operation.0.path") {
+			updateMask = append(updateMask, "details.httpOperation.path")
+		}
+		if d.HasChange("details.0.http_operation.0.method") {
+			updateMask = append(updateMask, "details.httpOperation.method")
+		}
+	}
+
+	if len(updateMask) == 0 {
+		log.Printf("[DEBUG] No changes for ApiOperation %q", d.Id())
+		return resourceApihubApiOperationRead(d, meta)
+	}
+
+	url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(updateMask, ",")})
+	if err != nil {
+		return err
+	}

@@ -33,6 +33,8 @@ timeouts:
 custom_diff:
   - vmwareenginePrivateCloudEncryptionConfigCustomizeDiff
 sweeper:
+  dependencies:
+    - VmwareengineCluster
   url_substitutions:
     - region: us-central1-a
     - region: southamerica-west1-a

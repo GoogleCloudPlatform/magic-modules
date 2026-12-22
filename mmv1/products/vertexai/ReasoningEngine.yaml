@@ -235,6 +235,48 @@ samples:
           tool_response_type: 'URL_CONTEXT'
           tool_response_body: 'jsonencode({ status = "ok" })'
       - name: 'vertex_ai_reasoning_engine_tool_call_unset_blocks'
+  - name: 'vertex_ai_reasoning_engine_keep_alive_probe'
+    primary_resource_id: 'reasoning_engine'
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: 're-keep-alive'
+    ignore_read_extra:
+      - 'deletion_policy'
+    steps:
+      - name: 'vertex_ai_reasoning_engine_keep_alive_probe'
+        vars:
+          path: '/healthz'
+          port: '8080'
+          max_seconds: '1800'
+      - name: 'vertex_ai_reasoning_engine_keep_alive_probe'
+        vars:
+          path: '/'
+          port: '8081'
+          max_seconds: '3600'
+      - name: 'vertex_ai_reasoning_engine_keep_alive_probe'
+        vars:
+          path: '/'
+          port: null
+          max_seconds: null
+      - name: 'vertex_ai_reasoning_engine_keep_alive_probe_empty'
+      - name: 'vertex_ai_reasoning_engine_keep_alive_probe_unset'
+  - name: 'vertex_ai_reasoning_engine_api_parity'
+    primary_resource_id: 'primary'
+    min_version: beta
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@gcp-sa-aiplatform.iam.gserviceaccount.com"
+        role: "roles/cloudbuild.workerPoolUser"
+    steps:
+      - name: 'vertex_ai_reasoning_engine_api_parity'
+        min_version: beta
+        exclude_import_test: true # handwritten test omits import due to lifecycle.ignore_changes on agent_card and context_spec
+        resource_id_vars:
+          pool_name: 'pool'
+          display_name: 'reasoning-engine'
+        test_vars_overrides:
+          pool_name: '"tf-test-pool-" + randomSuffix'
+          display_name: '"tf-test-reasoning-engine-" + randomSuffix'
 custom_code:
   constants: 'templates/terraform/constants/vertex_ai_reasoning_engine.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/reasoning_engine_deletion_policy.go.tmpl'
@@ -762,9 +804,13 @@ properties:
                       Required. The resource name of the Agent Gateway for outbound traffic.
           - name: 'keepAliveProbe'
             type: NestedObject
-            min_version: 'beta'
+            allow_empty_object: true
+            send_empty_value: true
             description: |-
-              Optional. Specifies the configuration for keep-alive probe.
+              Specifies the configuration for keep-alive probe.
+              Contains configuration on a specified endpoint that a deployment host should use to keep the container alive based on the probe settings.
+              Pass an empty block (`keep_alive_probe {}`) to use the default keep-alive probe (`max_seconds = 3600`), which is supported for managed `AdkApp` (`spec.agent_framework = "google-adk"`) deployments and `spec.source_code_spec.image_spec` deployments running `AdkApp` (other managed frameworks do not support the default probe).
+              Custom `http_get` and `max_seconds` settings are only supported when deploying via `spec.container_spec` or `spec.source_code_spec.image_spec`.
             properties:
               - name: 'httpGet'
                 type: NestedObject
@@ -775,15 +821,15 @@ properties:
                     type: String
                     required: true
                     description: |-
-                      Required. Specifies the path of the HTTP GET request (e.g., `"/is_busy"`).
+                      Specifies the path of the HTTP GET request (e.g., `"/is_busy"`).
                   - name: 'port'
                     type: Integer
                     description: |-
-                      Optional. Specifies the port number on the container to which the request is sent.
+                      Specifies the port number on the container to which the request is sent.
               - name: 'maxSeconds'
                 type: Integer
                 description: |-
-                  Optional. Specifies the maximum duration (in seconds) to keep the instance alive via this probe. Can be a maximum of 3600 seconds (1 hour).
+                  Specifies the maximum duration (in seconds) to keep the instance alive via this probe after the last request completes. Can be between 900 and 3600 seconds (15 minutes to 1 hour). Defaults to 900 seconds when `http_get` is specified, or 3600 seconds when an empty `keep_alive_probe` is used.
           - name: 'dedicatedIngressEndpointEnabled'
             type: Boolean
             min_version: 'beta'

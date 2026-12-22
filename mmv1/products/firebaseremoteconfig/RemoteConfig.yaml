@@ -32,9 +32,11 @@ custom_code:
 samples:
   - name: firebase_remote_config_basic
     primary_resource_id: basic
-    exclude_test: true
+    sequential_test_group: RemoteConfig
     steps:
       - name: firebase_remote_config_basic
+      - name: firebase_remote_config_empty
+      - name: firebase_remote_config_full
 properties:
   - name: name
     type: String

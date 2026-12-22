@@ -68,6 +68,29 @@ samples:
           key_name: 'my-crypto-key'
         test_vars_overrides:
           key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
+  - name: 'colab_runtime_template_gpu_partition'
+    primary_resource_id: 'runtime-template'
+    exclude_basic_doc: true
+    config_path: 'templates/terraform/samples/services/colab/colab_runtime_template_gpu_partition.tf.tmpl'
+    resource_id_vars:
+      runtime_template_name: 'colab-runtime-template'
+    steps:
+      - name: 'colab_runtime_template_gpu_partition'
+        vars:
+          display_name: 'Runtime template GPU partition'
+          release_name: 'py312'
+      - name: 'colab_runtime_template_gpu_partition_update'
+        vars:
+          display_name: 'Runtime template GPU partition updated'
+          release_name: 'py311'
+  - name: 'colab_runtime_template_tpu_and_reservation'
+    primary_resource_id: 'runtime-template'
+    exclude_basic_doc: true
+    steps:
+      - name: 'colab_runtime_template_tpu_and_reservation'
+        resource_id_vars:
+          runtime_template_name: 'colab-runtime-template'
+          reservation_name: 'my-reservation'
 parameters:
   - name: 'location'
     type: String
@@ -114,6 +137,19 @@ properties:
         default_from_api: true
         immutable: true
         description: 'The number of accelerators used by the runtime.'
+      - name: 'gpuPartitionSize'
+        type: String
+        immutable: true
+        description: |
+          The Nvidia GPU partition size. When specified, the requested accelerators will be partitioned into smaller GPU partitions.
+          For example, if the request is for 8 units of NVIDIA A100 GPUs, and gpu_partition_size="1g.10gb", the service will create 8 * 7 = 56 partitioned MIG instances.
+          The partition size must be a value supported by the requested accelerator.
+          Refer to [Nvidia GPU Partitioning](https://cloud.google.com/kubernetes-engine/docs/how-to/gpus-multi#multi-instance_gpu_partitions) for the available partition sizes.
+          If set, the accelerator_count should be set to 1.
+      - name: 'tpuTopology'
+        type: String
+        immutable: true
+        description: 'The topology of the TPUs. Corresponds to the TPU topologies available from GKE. (Example: tpu_topology: "2x2x1").'
   - name: dataPersistentDiskSpec
     immutable: true
     default_from_api: true
@@ -167,6 +203,10 @@ properties:
         default_from_api: true
         type: String
         description: 'The duration after which the runtime is automatically shut down. An input of 0s disables the idle shutdown feature, and a valid range is [10m, 24h].'
+      - name: 'idleShutdownDisabled'
+        type: Boolean
+        immutable: true
+        description: 'Whether Idle Shutdown is disabled in this NotebookRuntimeTemplate.'
   - name: eucConfig
     type: NestedObject
     default_from_api: true
@@ -180,6 +220,26 @@ properties:
         immutable: true
         description: 'Disable end user credential access for the runtime.'
         diff_suppress_func: 'tpgresource.EmptyOrDefaultStringSuppress("false")'
+      - name: 'bypassActasCheck'
+        type: Boolean
+        output: true
+        description: 'Whether ActAs check is bypassed for service account attached to the VM.'
+  - name: 'createTime'
+    type: String
+    output: true
+    description: 'Timestamp when this NotebookRuntimeTemplate was created.'
+  - name: 'updateTime'
+    type: String
+    output: true
+    description: 'Timestamp when this NotebookRuntimeTemplate was most recently updated.'
+  - name: 'notebookRuntimeType'
+    type: Enum
+    default_from_api: true
+    immutable: true
+    description: 'The type of the notebook runtime template.'
+    enum_values:
+      - 'USER_DEFINED'
+      - 'ONE_CLICK'
   - name: shieldedVmConfig
     type: NestedObject
     default_from_api: true
@@ -198,6 +258,38 @@ properties:
     item_type:
       type: String
     description: 'Applies the given Compute Engine tags to the runtime.'
+  - name: 'reservationAffinity'
+    type: NestedObject
+    default_from_api: true
+    immutable: true
+    description: 'Reservation Affinity of the notebook runtime template.'
+    properties:
+      - name: 'consumeReservationType'
+        type: Enum
+        required: true
+        immutable: true
+        description: |
+          Specifies the type of reservation from which this instance can consume resources:
+          RESERVATION_NONE, RESERVATION_ANY, or RESERVATION_SPECIFIC.
+        enum_values:
+          - 'RESERVATION_NONE'
+          - 'RESERVATION_ANY'
+          - 'RESERVATION_SPECIFIC'
+      - name: 'key'
+        type: String
+        immutable: true
+        description: |
+          Corresponds to the label key of a reservation resource. To target a
+          RESERVATION_SPECIFIC by name, use compute.googleapis.com/reservation-name
+          as the key and specify the name of your reservation as its value.
+      - name: 'values'
+        type: Array
+        immutable: true
+        item_type:
+          type: String
+        description: |
+          Corresponds to the label values of a reservation resource. This must be the
+          full path name of Reservation.
   - name: encryptionSpec
     type: NestedObject
     description: 'Customer-managed encryption key spec for the notebook runtime.'
@@ -258,3 +350,7 @@ properties:
             type: String
             default_from_api: true
             description: 'The release name of the NotebookRuntime Colab image, e.g. "py310". If not specified, detault to the latest release.'
+          - name: 'description'
+            type: String
+            output: true
+            description: 'A human-readable description of the specified colab image release, populated by the system. Example: "Python 3.10", "Latest - current Python 3.11".'

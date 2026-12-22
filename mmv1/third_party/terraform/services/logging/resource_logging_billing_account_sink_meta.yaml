@@ -7,7 +7,9 @@ api_variant_patterns:
   - 'billingAccounts/{billingAccount}/sinks/{sink}'
 fields:
   - api_field: 'bigqueryOptions.usePartitionedTables'
+  - api_field: 'bigqueryOptions.usesTimestampColumnPartitioning'
   - field: 'billing_account'
+  - api_field: 'createTime'
   - api_field: 'description'
   - api_field: 'destination'
   - api_field: 'disabled'
@@ -17,6 +19,8 @@ fields:
   - api_field: 'exclusions.name'
   - api_field: 'filter'
   - api_field: 'name'
+  - api_field: 'resourceName'
+  - api_field: 'updateTime'
   - api_field: 'writerIdentity'
   - field: 'deletion_policy'
     provider_only: true

@@ -47,8 +47,10 @@ resource "google_iam_project_access_policy" "{{$.PrimaryResourceId}}" {
         permissions = ["eventarc.googleapis.com/messageBuses.publish"]
       }
       conditions {
-        service = "iam.googleapis.com"
-        expression   = "resource.matchTag('{{index $.TestEnvVars "org_id"}}/env', 'test')"
+        service     = "iam.googleapis.com"
+        expression  = "resource.matchTag('{{index $.TestEnvVars "org_id"}}/env', 'test')"
+        title       = "{{index $.Vars "allow_condition_title"}}"
+        description = "{{index $.Vars "allow_condition_description"}}"
       }
     }
     rules {
@@ -60,8 +62,10 @@ resource "google_iam_project_access_policy" "{{$.PrimaryResourceId}}" {
         permissions = ["eventarc.googleapis.com/messageBuses.publish"]
       }
       conditions {
-        service = "iam.googleapis.com"
-        expression   = "!resource.matchTag('{{index $.TestEnvVars "org_id"}}/env', 'prod')"
+        service     = "iam.googleapis.com"
+        expression  = "!resource.matchTag('{{index $.TestEnvVars "org_id"}}/env', 'prod')"
+        title       = "{{index $.Vars "deny_condition_title"}}"
+        description = "{{index $.Vars "deny_condition_description"}}"
       }
     }
   }

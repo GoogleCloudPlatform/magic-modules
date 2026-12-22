@@ -30,6 +30,7 @@ custom_code:
   pre_update: templates/terraform/pre_update/dialogflowcx_playbook_granular_update_mask.go.tmpl
   pre_delete: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
   custom_import: templates/terraform/custom_import/dialogflowcx_playbook.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/dialogflow_cx_set_location.go.tmpl
 samples:
   - name: dialogflowcx_playbook_basic
     primary_resource_id: my-playbook

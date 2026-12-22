@@ -68,6 +68,10 @@ samples:
         vars:
           enable_auto_reload: 'false'
           metadata_category: cloud-storage
+      - name: dialogflow_document_content_uri_update
+        vars:
+          enable_auto_reload: 'true'
+          metadata_category: cloud-storage
       - name: dialogflow_document_content_uri_clear
 parameters:
   - name: knowledgeBase

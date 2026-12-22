@@ -1,0 +1,8 @@
+// cloud_storage_object_path is INPUT_ONLY: the API parses the GCS object into
+// sourceProjects or sourceFolders and returns those on Read. Strip them when
+// cloud_storage_object_path is configured in Terraform to avoid a permadiff.
+if _, ok := d.GetOk("cloud_storage_object_path"); ok {
+	delete(res, "sourceProjects")
+	delete(res, "sourceFolders")
+}
+return res, nil

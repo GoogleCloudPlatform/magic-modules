@@ -55,6 +55,12 @@ func ResourceComputeTargetPool() *schema.Resource {
 				Description: `URL to the backup target pool. Must also set failover_ratio.`,
 			},
 
+			"creation_timestamp": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `Creation timestamp in RFC3339 text format.`,
+			},
+
 			"description": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -573,6 +579,9 @@ func resourceComputeTargetPoolRead(d *schema.ResourceData, meta interface{}) err
 	}
 	if err := d.Set("backup_pool", res["backupPool"]); err != nil {
 		return fmt.Errorf("Error setting backup_pool: %s", err)
+	}
+	if err := d.Set("creation_timestamp", res["creationTimestamp"]); err != nil {
+		return fmt.Errorf("Error setting creation_timestamp: %s", err)
 	}
 	if err := d.Set("description", res["description"]); err != nil {
 		return fmt.Errorf("Error setting description: %s", err)

@@ -13,6 +13,9 @@ available properties, see [type.go ↗](https://github.com/GoogleCloudPlatform/m
 
 ## Shared properties
 
+Omit YAML properties that merely restate MMv1 defaults (for example,
+`immutable: false`, `required: false`, or `output: false`).
+
 ### `name`
 Specifies the name of the field within Terraform. By default this will also 
 be the key for the field in the API request message, if a separate `api_name`
@@ -25,16 +28,24 @@ Sets the expected data type of the field. All valid types are declared [here](ht
 Sets the human-readable description for the field in the provider schema and
 generated Registry documentation.
 
-Strip redundant API/proto field-behavior prefixes—such as `Optional.`,
-`Required.`, and `Output only.`—from the start of descriptions. MMv1
-automatically prepends `(Optional)`, `(Required)`, or `(Output)` based on the
-field's schema attributes, so keeping those prefixes produces duplicated text
-(for example, `(Optional) Optional. ...`).
+Omit leading field-behavior tags (`Optional.`, `Required.`, `Output only.`,
+`Response only.`, `Input only.`, `Immutable.`, `Non-empty default.`,
+`Unordered list.`, and `Deprecated.`, plus `[...]` and `:` variants;
+`Identifier.` is allowed). MMv1 generates markers like `(Optional)`,
+`(Required)`, `(Output)`, and `(Deprecated)` from the field's schema attributes,
+so keeping them duplicates text like `(Optional) Optional. ...`.
 
 ### `min_version: beta`
 Marks the field (and any subfields) as beta-only. Ensure a beta version block
 is present in provider.yaml. Do not use if an ancestor field (or the overall
 resource) is already marked as beta-only.
+
+### `exact_version`
+Pins a field definition to a single provider version (for example,
+`exact_version: ga` when the GA API differs in `api_name` or schema from beta
+and newer providers). Do **not** use `exact_version: beta`—it silently omits the
+field from `nightly`, `private`, and `internal` providers; pair
+`exact_version: ga` with `min_version: beta` instead.
 
 ### `immutable`
 If true, the field is considered immutable - that is, only settable on create. If
@@ -171,6 +182,10 @@ on the user's configuration. If false or unset, the provider sets the field's
 value in the resource state based on the API response. Only use this attribute
 if the field cannot be read from GCP due to either API or provider constraints.
 
+Include an adjacent YAML comment explaining the verified API behavior that
+requires `ignore_read`. Do not use `ignore_read` to mask a write-path bug, and
+do not blanket-ignore an entire nested block when only one subfield differs.
+
 `ignore_read` is current not supported inside arrays of nested objects. See [tpg#23630](https://github.com/hashicorp/terraform-provider-google/issues/23630)
 for details and workarounds.
 
@@ -280,9 +295,9 @@ Example:
 ```
 
 ### `at_least_one_of`
-Specifies a list of fields (including the current field) that cannot be
-specified at the same time (but at least one of which must be set). Must be
-set separately on all listed fields. Not supported within
+Specifies a list of fields (including the current field) of which at least one
+must be set (more than one may be set at the same time). Must be set separately
+on all listed fields. Not supported within
 [lists of nested objects](https://github.com/hashicorp/terraform-plugin-sdk/issues/470#issue-630928923).
 
 Example:
@@ -421,6 +436,10 @@ See [Best practices: Validation]({{< ref "/best-practices/validation" >}}) for m
 
 Do not include UNSPECIFIED values in this list.
 
+MMv1 generates the `Possible values are:` section automatically from
+`enum_values`, so do not duplicate a manual `Possible values:` list inside
+`description`.
+
 Enums will validate that the provided field is in the allowed list unless a
 custom [`validation`]({{<ref "#validation" >}}) is provided.
 
@@ -547,6 +566,26 @@ Example: Enum
 ```
 
 ## `NestedObject` properties
+
+### `allow_empty_object`
+NestedObject only. If true, the generated expander returns an empty map
+(`make(map[string]interface{})`) instead of `nil` when the block is present in
+config with all optional subfields unset, and the generated flattener preserves
+an empty API object (`{}`) in state instead of flattening it to `nil`. Because
+`tpgresource.IsEmptyValue` still prunes empty maps from outgoing requests, pair
+this with [`send_empty_value: true`](#send_empty_value) to actually send `{}`
+to the API.
+
+When writing a `custom_expand` for a nested block, guard against `l[0] == nil`
+and return `make(map[string]interface{})` when empty objects should be
+preserved.
+
+Example:
+
+```yaml
+send_empty_value: true
+allow_empty_object: true
+```
 
 ### `properties`
 NestedObject only. Defines fields nested inside the current field.

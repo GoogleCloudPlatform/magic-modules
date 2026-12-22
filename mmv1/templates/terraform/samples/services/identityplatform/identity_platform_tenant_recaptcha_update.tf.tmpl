@@ -1,0 +1,58 @@
+resource "google_recaptcha_enterprise_key" "web" {
+  display_name = "{{index $.ResourceIdVars "web_key_name"}}"
+
+  web_settings {
+    integration_type  = "SCORE"
+    allow_all_domains = true
+  }
+}
+
+resource "google_recaptcha_enterprise_key" "ios" {
+  display_name = "{{index $.ResourceIdVars "ios_key_name"}}"
+
+  ios_settings {
+    allow_all_bundle_ids = true
+  }
+}
+
+resource "google_recaptcha_enterprise_key" "android" {
+  display_name = "{{index $.ResourceIdVars "android_key_name"}}"
+
+  android_settings {
+    allow_all_package_names = true
+  }
+}
+
+resource "google_identity_platform_tenant" "{{$.PrimaryResourceId}}" {
+  project               = "{{index $.Vars "project"}}"
+  display_name          = "{{index $.Vars "display_name"}}"
+  allow_password_signup = true
+
+  recaptcha_config {
+    email_password_enforcement_state = "ENFORCE"
+    phone_enforcement_state          = "ENFORCE"
+    use_account_defender             = false
+    use_sms_bot_score                = false
+    use_sms_toll_fraud_protection    = true
+
+    managed_rules {
+      end_score = 0.0
+      action    = "BLOCK"
+    }
+
+    toll_fraud_managed_rules {
+      start_score = 0.0
+      action      = "BLOCK"
+    }
+
+    recaptcha_keys {
+      key  = google_recaptcha_enterprise_key.web.id
+      type = "WEB"
+    }
+
+    recaptcha_keys {
+      key  = google_recaptcha_enterprise_key.android.id
+      type = "ANDROID"
+    }
+  }
+}

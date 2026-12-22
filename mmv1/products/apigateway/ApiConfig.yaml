@@ -99,6 +99,17 @@ samples:
         resource_id_vars:
           api_id: my-api
           config_id: my-config
+  - name: apigateway_api_config_basic_update
+    primary_resource_id: api_cfg
+    exclude_basic_doc: true
+    resource_id_vars:
+      api_id: my-api
+      config_id: my-config
+    steps:
+      - name: apigateway_api_config_basic
+        exclude_import_test: true
+      - name: apigateway_api_config_full
+        exclude_import_test: true
 parameters:
   - name: api
     type: String
@@ -146,7 +157,6 @@ properties:
         type: NestedObject
         description: |
           Backend settings that are applied to all backends of the Gateway.
-        min_version: beta
         required: true
         properties:
           - name: googleServiceAccount
@@ -154,7 +164,6 @@ properties:
             description: |
               Google Cloud IAM service account used to sign OIDC tokens for backends that have authentication configured
               (https://cloud.google.com/service-infrastructure/docs/service-management/reference/rest/v1/services.configs#backend).
-            min_version: beta
             required: true
             immutable: true
   - name: openapiDocuments

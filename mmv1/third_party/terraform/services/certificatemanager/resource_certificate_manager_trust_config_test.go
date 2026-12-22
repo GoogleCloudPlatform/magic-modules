@@ -51,15 +51,15 @@ resource "google_certificate_manager_trust_config" "default" {
 
   trust_stores {
     trust_anchors { 
-      pem_certificate = file("test-fixtures/cert.pem")
+      pem_certificate = file("../../test-fixtures/cert.pem")
     }
     intermediate_cas { 
-      pem_certificate = file("test-fixtures/cert.pem")
+      pem_certificate = file("../../test-fixtures/cert.pem")
     }
   }
 
   allowlisted_certificates  {
-    pem_certificate = file("test-fixtures/cert.pem") 
+    pem_certificate = file("../../test-fixtures/cert.pem") 
   }
 
   labels = {
@@ -78,15 +78,15 @@ resource "google_certificate_manager_trust_config" "default" {
 
   trust_stores {
     trust_anchors { 
-      pem_certificate = file("test-fixtures/cert2.pem")
+      pem_certificate = file("../../test-fixtures/cert2.pem")
     }
     intermediate_cas { 
-      pem_certificate = file("test-fixtures/cert2.pem")
+      pem_certificate = file("../../test-fixtures/cert2.pem")
     }
   }
 
   allowlisted_certificates  {
-    pem_certificate = file("test-fixtures/cert.pem") 
+    pem_certificate = file("../../test-fixtures/cert.pem") 
   }
 
   labels = {

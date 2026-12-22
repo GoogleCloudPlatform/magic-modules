@@ -19,6 +19,7 @@ func TestAccVmwareenginePrivateCloud_cmekValidation(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckVmwareenginePrivateCloudDestroyProducer(t),
 		Steps: []resource.TestStep{
 			// Step 1: CMEK without crypto_key_name -> fails plan
 			{

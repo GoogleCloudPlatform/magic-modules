@@ -36,6 +36,14 @@ references:
   api: 'https://cloud.google.com/compute/docs/reference/v1/disks'
 docs:
 base_url: 'projects/{{project}}/zones/{{zone}}/disks'
+api_version:
+  ga: '2026-11-01'
+  # Keep beta+ on legacy /compute/beta/ for alpha,beta-only interface, multi_writer, and erase_windows_vss_signature.
+  beta: ''
+# Generated tests include google_compute_instance, which calls GET
+# .../zones/.../disks/{disk} for its boot disk without an API version header
+# and matches this resource's base_url.
+exclude_api_version_test: true
 has_self_link: true
 immutable: true
 generate_list_resource: true
@@ -108,9 +116,14 @@ samples:
       - name: 'disk_features'
         resource_id_vars:
           disk_name: 'test-disk-features'
+  - name: 'disk_license_codes'
+    primary_resource_id: 'default'
+    steps:
+      - name: 'disk_license_codes'
+        resource_id_vars:
+          disk_name: 'test-disk-license-codes'
   - name: 'disk_source_machine_image'
     primary_resource_id: 'default'
-    min_version: 'beta'
     bootstrap_iam:
       - member: 'serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com'
         role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
@@ -197,8 +210,6 @@ properties:
       * `https://www.googleapis.com/compute/v1/projects/project/zones/zone/instantSnapshots/instantSnapshot`
       * `projects/project/zones/zone/instantSnapshots/instantSnapshot`
       * `zones/zone/instantSnapshots/instantSnapshot`
-    resource: 'Snapshot'
-    imports: 'selfLink'
     diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
   - name: 'sourceInstantSnapshotId'
     type: String
@@ -335,7 +346,6 @@ properties:
     output: true
   - name: 'sourceMachineImage'
     type: String
-    min_version: 'beta'
     description: |
       The source machine image used to create this disk. If the source machine image is
       encrypted with a customer-managed encryption key, you must also specify the
@@ -351,7 +361,6 @@ properties:
     diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
   - name: 'sourceMachineImageDiskDeviceName'
     type: String
-    min_version: 'beta'
     description: |
       The device name of the disk in the source machine image to restore from. If
       `source_machine_image` is set, this field is required. Otherwise, setting this
@@ -359,7 +368,6 @@ properties:
     immutable: true
   - name: 'sourceMachineImageEncryptionKey'
     type: NestedObject
-    min_version: 'beta'
     description: |
       The customer-managed encryption key (CMEK) of the source machine image. Required if
       the source machine image is protected by a customer-managed encryption key.
@@ -378,7 +386,6 @@ properties:
           If absent, the Compute Engine Service Agent service account is used.
   - name: 'sourceMachineImageId'
     type: String
-    min_version: 'beta'
     description: |
       The ID value of the machine image used to create this disk. This value
       identifies the exact machine image that was used to create this persistent
@@ -652,6 +659,14 @@ properties:
       description: 'An applicable license URI'
       resource: 'License'
       imports: 'selfLink'
+  - name: 'licenseCodes'
+    type: Array
+    description: |
+      Integer license codes indicating which licenses are attached to this disk.
+    immutable: true
+    default_from_api: true
+    item_type:
+      type: String
   - name: 'storagePool'
     type: String
     description: |

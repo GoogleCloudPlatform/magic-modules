@@ -130,64 +130,6 @@ data "google_compute_network" "default" {
 `, context)
 }
 
-// Test to create on-demand backup with mandatory fields.
-func TestAccAlloydbBackup_createBackupWithMandatoryFields(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
-		"network_name":  servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1"),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckAlloydbBackupDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccAlloydbBackup_createBackupWithMandatoryFields(context),
-			},
-		},
-	})
-}
-
-func testAccAlloydbBackup_createBackupWithMandatoryFields(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_alloydb_backup" "default" {
-  backup_id    = "tf-test-alloydb-backup%{random_suffix}"
-  location = "us-east1"
-  cluster_name = google_alloydb_cluster.default.name
-  depends_on = [google_alloydb_instance.default]
-}
-
-resource "google_alloydb_cluster" "default" {
-  location = "us-east1"
-  cluster_id = "tf-test-alloydb-cluster%{random_suffix}"
-  network_config {
-    network = data.google_compute_network.default.id
-  }
-
-  initial_user {
-    password = "tf_test_cluster_secret%{random_suffix}"
-  }
-
-  deletion_protection = false
-}
-
-data "google_project" "project" { }
-
-data "google_compute_network" "default" {
-  name = "%{network_name}"
-}
-
-resource "google_alloydb_instance" "default" {
-  cluster       = google_alloydb_cluster.default.name
-  instance_id   = "tf-test-alloydb-instance%{random_suffix}"
-  instance_type = "PRIMARY"
-}
-`, context)
-}
-
 func TestAccAlloydbBackup_usingCMEK(t *testing.T) {
 	t.Parallel()
 

@@ -14,6 +14,8 @@
 ---
 name: EndpointWithModelGardenDeployment
 api_resource_type_kind: Endpoint
+api_variant_patterns:
+  - projects/{project}/locations/{location}/endpoints/{endpoint}
 description: |
   Create an Endpoint and deploy a Model Garden model to it.
 references:
@@ -60,11 +62,9 @@ samples:
           - project
   - name: vertex_ai_deploy_huggingface_model
     primary_resource_id: deploy
-    exclude_test: true # handwritten test required since resource does not support import
     steps:
       - name: vertex_ai_deploy_huggingface_model
-        ignore_read_extra:
-          - project
+        exclude_import_test: true # resource does not support import
   - name: vertex_ai_deploy_with_configs
     primary_resource_id: deploy
     exclude_test: true # handwritten test required since resource does not support import
@@ -81,11 +81,9 @@ samples:
           - project
   - name: vertex_ai_deploy_multiple_models_in_sequence
     primary_resource_id: deploy
-    exclude_test: true # handwritten test required since resource does not support import
     steps:
       - name: vertex_ai_deploy_multiple_models_in_sequence
-        ignore_read_extra:
-          - project
+        exclude_import_test: true # resource does not support import
   - name: vertex_ai_deploy_psc_endpoint
     primary_resource_id: deploy
     exclude_test: true # handwritten test required since resource does not support import
@@ -1065,14 +1063,12 @@ properties:
             properties:
               - name: minScaleupPeriod
                 type: String
-                min_version: beta
                 description: |-
                   Minimum duration that a deployment will be scaled up before traffic is
                   evaluated for potential scale-down. [MinValue=300] (5 minutes)
                   [MaxValue=28800] (8 hours)
               - name: idleScaledownPeriod
                 type: String
-                min_version: beta
                 description: |-
                   Duration of no traffic before scaling to zero. [MinValue=300] (5
                   minutes) [MaxValue=28800] (8 hours)

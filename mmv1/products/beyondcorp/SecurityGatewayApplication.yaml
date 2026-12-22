@@ -30,6 +30,13 @@ iam_policy:
 id_format: projects/{{project}}/locations/global/securityGateways/{{security_gateway_id}}/applications/{{application_id}}
 import_format:
   - projects/{{project}}/locations/global/securityGateways/{{security_gateway_id}}/applications/{{application_id}}
+collection_url_key: applications
+sweeper:
+  parent:
+    resource_type: google_beyondcorp_security_gateway
+    parent_field: name
+    parent_field_extract_name: true
+    child_field: security_gateway_id
 async:
   type: OpAsync
   operation:

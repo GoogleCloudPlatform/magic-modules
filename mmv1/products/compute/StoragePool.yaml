@@ -84,6 +84,21 @@ properties:
     description: |
       Creation timestamp in RFC3339 text format.
     output: true
+  - name: "state"
+    type: String
+    description: |
+      The status of storage pool creation.
+
+      * `CREATING`: Storage pool is provisioning.
+      * `FAILED`: Storage pool creation failed.
+      * `READY`: Storage pool is ready for use.
+      * `DELETING`: Storage pool is deleting.
+    output: true
+  - name: "selfLinkWithId"
+    type: String
+    description: |
+      Server-defined URL for this resource's resource id.
+    output: true
   - name: "name"
     type: String
     description: |
@@ -188,6 +203,26 @@ properties:
           Sum of all the disks' provisioned throughput in MB/s,
           minus some amount that is allowed per disk that is not counted towards pool's throughput capacity.
         output: true
+      - name: "exapoolMaxReadIops"
+        type: String
+        description: |
+          Maximum allowed read IOPS for this Exapool.
+        output: true
+      - name: "exapoolMaxWriteIops"
+        type: String
+        description: |
+          Maximum allowed write IOPS for this Exapool.
+        output: true
+      - name: "exapoolMaxReadThroughput"
+        type: String
+        description: |
+          Maximum allowed read throughput in MiB/s for this Exapool.
+        output: true
+      - name: "exapoolMaxWriteThroughput"
+        type: String
+        description: |
+          Maximum allowed write throughput in MiB/s for this Exapool.
+        output: true
   - name: "storagePoolType"
     type: ResourceRef
     description: |
@@ -259,6 +294,26 @@ properties:
         description: |
           Sum of all the disks' provisioned throughput in MB/s,
           minus some amount that is allowed per disk that is not counted towards pool's throughput capacity.
+        output: true
+      - name: "exapoolMaxReadIops"
+        type: String
+        description: |
+          Maximum allowed read IOPS for this Exapool.
+        output: true
+      - name: "exapoolMaxWriteIops"
+        type: String
+        description: |
+          Maximum allowed write IOPS for this Exapool.
+        output: true
+      - name: "exapoolMaxReadThroughput"
+        type: String
+        description: |
+          Maximum allowed read throughput in MiB/s for this Exapool.
+        output: true
+      - name: "exapoolMaxWriteThroughput"
+        type: String
+        description: |
+          Maximum allowed write throughput in MiB/s for this Exapool.
         output: true
   - name: "capacityProvisioningType"
     type: Enum

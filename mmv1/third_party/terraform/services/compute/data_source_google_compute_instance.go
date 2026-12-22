@@ -72,7 +72,7 @@ func dataSourceGoogleComputeInstanceRead(d *schema.ResourceData, meta interface{
 	// Set the networks
 	// Use the first external IP found for the default connection info.
 	networkInterfacesRaw, _ := instance["networkInterfaces"].([]interface{})
-	networkInterfaces, _, internalIP, externalIP, err := flattenNetworkInterfaces(d, config, networkInterfacesRaw)
+	networkInterfaces, _, internalIP, externalIP, err := flattenInstanceNetworkInterfaces(d, config, networkInterfacesRaw)
 	if err != nil {
 		return err
 	}
@@ -235,6 +235,12 @@ func dataSourceGoogleComputeInstanceRead(d *schema.ResourceData, meta interface{
 	}
 	if err := d.Set("key_revocation_action_type", instance["keyRevocationActionType"]); err != nil {
 		return fmt.Errorf("Error setting key_revocation_action_type: %s", err)
+	}
+	if err := d.Set("local_ssd_encryption_mode", instance["localSsdEncryptionMode"]); err != nil {
+		return fmt.Errorf("Error setting local_ssd_encryption_mode: %s", err)
+	}
+	if err := d.Set("private_ipv6_google_access", instance["privateIpv6GoogleAccess"]); err != nil {
+		return fmt.Errorf("Error setting private_ipv6_google_access: %s", err)
 	}
 	if err := d.Set("creation_timestamp", instance["creationTimestamp"]); err != nil {
 		return fmt.Errorf("Error setting creation_timestamp: %s", err)

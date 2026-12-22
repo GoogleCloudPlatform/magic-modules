@@ -1,0 +1,27 @@
+resource "google_vertex_ai_reasoning_engine" "{{$.PrimaryResourceId}}" {
+  display_name = "{{index $.ResourceIdVars "name"}}"
+  description  = "A reasoning engine with keep alive probe"
+  region       = "us-central1"
+
+  spec {
+    deployment_spec {
+      min_instances = 1
+      keep_alive_probe {
+        http_get {
+          path = "{{index $.Vars "path"}}"
+          port = {{index $.Vars "port"}}
+        }
+        max_seconds = {{index $.Vars "max_seconds"}}
+      }
+    }
+    source_code_spec {
+      inline_source {
+        source_archive = filebase64("./test-fixtures/agent_src.tar.gz")
+      }
+
+      image_spec {
+        build_args = {}
+      }
+    }
+  }
+}

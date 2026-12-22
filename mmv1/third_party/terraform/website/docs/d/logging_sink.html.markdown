@@ -54,6 +54,12 @@ In addition to the arguments listed above, the following computed attributes are
 
 * `writer_identity` - The identity associated with this sink. This identity must be granted write access to the configured `destination`.
 
+* `create_time` - The creation timestamp of the sink.
+
+* `update_time` - The last update timestamp of the sink.
+
+* `resource_name` - The resource name of the sink.
+
 * `bigquery_options` - Options that affect sinks exporting data to BigQuery. Structure is [documented below](#nested_bigquery_options).
 
 * `exclusions` - Log entries that match any of the exclusion filters are not exported. Structure is [documented below](#nested_exclusions).
@@ -61,6 +67,7 @@ In addition to the arguments listed above, the following computed attributes are
 <a name="nested_bigquery_options"></a>The `bigquery_options` block supports:
 
 * `use_partitioned_tables` - Whether [BigQuery's partition tables](https://cloud.google.com/bigquery/docs/partitioned-tables) are used.
+* `uses_timestamp_column_partitioning` - True if new timestamp column based partitioning is in use, false if legacy ingress-time partitioning is in use.
 
 <a name="nested_exclusions"></a>The `exclusions` block supports:
 

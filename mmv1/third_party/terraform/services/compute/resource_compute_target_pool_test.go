@@ -26,6 +26,7 @@ func TestAccComputeTargetPool_basic(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckComputeTargetPoolExists(
 						t, "google_compute_target_pool.foo"),
+					resource.TestCheckResourceAttrSet("google_compute_target_pool.foo", "creation_timestamp"),
 					testAccCheckComputeTargetPoolHealthCheck("google_compute_target_pool.foo", "google_compute_http_health_check.foobar"),
 					testAccCheckComputeTargetPoolExists(
 						t, "google_compute_target_pool.bar"),

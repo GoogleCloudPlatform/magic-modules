@@ -158,6 +158,171 @@ samples:
       - name: datastream_connection_profile_mongodb
         resource_id_vars:
           source_connection_profile_id: source-profile
+  - name: datastream_connection_profile_postgresql_ssl_server_verification
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_profile_id: pg-ssl-sv
+    ignore_read_extra:
+      - postgresql_profile.0.password
+    steps:
+      - name: datastream_connection_profile_postgresql_ssl_server_verification
+        vars:
+          server_certificate_hostname: null
+      - name: datastream_connection_profile_postgresql_ssl_server_verification
+        vars:
+          server_certificate_hostname: pg-server.example.com
+      - name: datastream_connection_profile_postgresql_ssl_server_verification
+        vars:
+          server_certificate_hostname: pg-server-updated.example.com
+      - name: datastream_connection_profile_postgresql_ssl_server_verification
+        vars:
+          server_certificate_hostname: null
+  - name: datastream_connection_profile_postgresql_ssl_server_and_client_verification
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_profile_id: pg-ssl-sacv
+    ignore_read_extra:
+      - postgresql_profile.0.password
+    steps:
+      - name: datastream_connection_profile_postgresql_ssl_server_and_client_verification
+        vars:
+          server_certificate_hostname: null
+      - name: datastream_connection_profile_postgresql_ssl_server_and_client_verification
+        vars:
+          server_certificate_hostname: pg-mutual.example.com
+      - name: datastream_connection_profile_postgresql_ssl_server_and_client_verification
+        vars:
+          server_certificate_hostname: pg-mutual-updated.example.com
+      - name: datastream_connection_profile_postgresql_ssl_server_and_client_verification
+        vars:
+          server_certificate_hostname: null
+  - name: datastream_connection_profile_workday
+    primary_resource_id: default
+    resource_id_vars:
+      connection_profile_id: wd-profile
+      secret_id: wd-secret
+    steps:
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd3-impl-services1.workday.com
+          tenant: my_tenant_1
+          client_id: my-client-id-1
+          client_secret_version: google_secret_manager_secret_version.secret_v1.name
+          client_secret_raw: null
+          client_secret_raw_wo: null
+          client_secret_raw_wo_version: null
+          refresh_token_version: google_secret_manager_secret_version.secret_v1.name
+          refresh_token_raw: null
+          refresh_token_raw_wo: null
+          refresh_token_raw_wo_version: null
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd5-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: google_secret_manager_secret_version.secret_v2.name
+          client_secret_raw: null
+          client_secret_raw_wo: null
+          client_secret_raw_wo_version: null
+          refresh_token_version: google_secret_manager_secret_version.secret_v2.name
+          refresh_token_raw: null
+          refresh_token_raw_wo: null
+          refresh_token_raw_wo_version: null
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd5-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: null
+          client_secret_raw: my-client-secret-1
+          client_secret_raw_wo: null
+          client_secret_raw_wo_version: null
+          refresh_token_version: null
+          refresh_token_raw: my-refresh-token-1
+          refresh_token_raw_wo: null
+          refresh_token_raw_wo_version: null
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd5-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: null
+          client_secret_raw: my-client-secret-2
+          client_secret_raw_wo: null
+          client_secret_raw_wo_version: null
+          refresh_token_version: null
+          refresh_token_raw: my-refresh-token-2
+          refresh_token_raw_wo: null
+          refresh_token_raw_wo_version: null
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd5-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: null
+          client_secret_raw: null
+          client_secret_raw_wo: my-wo-client-secret-1
+          client_secret_raw_wo_version: "1"
+          refresh_token_version: null
+          refresh_token_raw: null
+          refresh_token_raw_wo: my-wo-refresh-token-1
+          refresh_token_raw_wo_version: "1"
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd3-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: null
+          client_secret_raw: null
+          client_secret_raw_wo: my-wo-client-secret-1
+          client_secret_raw_wo_version: "1"
+          refresh_token_version: null
+          refresh_token_raw: null
+          refresh_token_raw_wo: my-wo-refresh-token-1
+          refresh_token_raw_wo_version: "1"
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd3-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: null
+          client_secret_raw: null
+          client_secret_raw_wo: my-wo-client-secret-2
+          client_secret_raw_wo_version: "2"
+          refresh_token_version: null
+          refresh_token_raw: null
+          refresh_token_raw_wo: my-wo-refresh-token-2
+          refresh_token_raw_wo_version: "2"
+      - name: datastream_connection_profile_workday
+        vars:
+          host: wd3-impl-services1.workday.com
+          tenant: my_tenant_2
+          client_id: my-client-id-2
+          client_secret_version: google_secret_manager_secret_version.secret_v2.name
+          client_secret_raw: null
+          client_secret_raw_wo: null
+          client_secret_raw_wo_version: null
+          refresh_token_version: google_secret_manager_secret_version.secret_v2.name
+          refresh_token_raw: null
+          refresh_token_raw_wo: null
+          refresh_token_raw_wo_version: null
+  - name: datastream_connection_profile_oracle_asm_and_ssl
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_profile_id: my-profile
+    # The Datastream API does not return oracle_profile.password on read.
+    ignore_read_extra:
+      - oracle_profile.0.password
+    steps:
+      - name: datastream_connection_profile_oracle_asm_and_ssl
+      - name: datastream_connection_profile_oracle_asm_and_ssl_update
+      - name: datastream_connection_profile_oracle_asm_and_ssl_switch_secret
+      - name: datastream_connection_profile_oracle_asm_and_ssl_update_secret
+      - name: datastream_connection_profile_oracle_asm_and_ssl_unset_ssl
+      - name: datastream_connection_profile_oracle_asm_and_ssl_unset_asm
 parameters:
   - name: connectionProfileId
     type: String
@@ -206,6 +371,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: hostname
         type: String
@@ -241,6 +407,107 @@ properties:
       - name: connectionAttributes
         type: KeyValuePairs
         description: Connection string attributes
+      - name: oracleSslConfig
+        type: NestedObject
+        description: |
+          SSL configuration for the Oracle connection.
+        properties:
+          - name: caCertificate
+            type: String
+            description: |
+              PEM-encoded certificate of the CA that signed the source database
+              server's certificate.
+            sensitive: true
+            is_missing_in_cai: true
+            # The Datastream API does not return caCertificate on read (input-only).
+            ignore_read: true
+          - name: caCertificateSet
+            type: Boolean
+            description: |
+              Indicates whether the ca_certificate field has been set for
+              this Connection-Profile.
+            output: true
+            custom_expand: templates/terraform/custom_expand/datastream_connection_profile_oracle_ssl_config_ca_certificate_set.go.tmpl
+          - name: serverCertificateDistinguishedName
+            type: String
+            description: |
+              The distinguished name (DN) mentioned in the server certificate.
+              This corresponds to SSL_SERVER_CERT_DN sqlnet parameter.
+              If this field is not provided, the DN matching is not enforced.
+      - name: oracleAsmConfig
+        type: NestedObject
+        description: |
+          Configuration for Oracle Automatic Storage Management (ASM) connection.
+        properties:
+          - name: hostname
+            type: String
+            description: |
+              Hostname for the Oracle ASM connection.
+            required: true
+          - name: port
+            type: Integer
+            description: |
+              Port for the Oracle ASM connection.
+            required: true
+          - name: username
+            type: String
+            description: |
+              Username for the Oracle ASM connection.
+            required: true
+          - name: password
+            type: String
+            description: |
+              Password for the Oracle ASM connection. Mutually exclusive with the
+              `secret_manager_stored_password` field.
+            sensitive: true
+            is_missing_in_cai: true
+            # The Datastream API does not return password on read.
+            ignore_read: true
+            conflicts:
+              - oracle_profile.0.oracle_asm_config.0.secret_manager_stored_password
+          - name: secretManagerStoredPassword
+            type: String
+            description: |
+              A reference to a Secret Manager resource name storing the Oracle ASM
+              connection password. Mutually exclusive with the `password` field.
+            conflicts:
+              - oracle_profile.0.oracle_asm_config.0.password
+          - name: asmService
+            type: String
+            description: |
+              ASM service name for the Oracle ASM connection.
+            required: true
+          - name: connectionAttributes
+            type: KeyValuePairs
+            description: |
+              Connection string attributes.
+          - name: oracleSslConfig
+            type: NestedObject
+            description: |
+              SSL configuration for the Oracle ASM connection.
+            properties:
+              - name: caCertificate
+                type: String
+                description: |
+                  PEM-encoded certificate of the CA that signed the source database
+                  server's certificate.
+                sensitive: true
+                is_missing_in_cai: true
+                # The Datastream API does not return caCertificate on read (input-only).
+                ignore_read: true
+              - name: caCertificateSet
+                type: Boolean
+                description: |
+                  Indicates whether the ca_certificate field has been set for
+                  this Connection-Profile.
+                output: true
+                custom_expand: templates/terraform/custom_expand/datastream_connection_profile_oracle_ssl_config_ca_certificate_set.go.tmpl
+              - name: serverCertificateDistinguishedName
+                type: String
+                description: |
+                  The distinguished name (DN) mentioned in the server certificate.
+                  This corresponds to SSL_SERVER_CERT_DN sqlnet parameter.
+                  If this field is not provided, the DN matching is not enforced.
   - name: gcsProfile
     type: NestedObject
     description: |
@@ -255,6 +522,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: bucket
         type: String
@@ -279,6 +547,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: hostname
         type: String
@@ -373,6 +642,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties: []
   - name: postgresqlProfile
     type: NestedObject
@@ -388,6 +658,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: hostname
         type: String
@@ -431,6 +702,7 @@ properties:
             description: |
               If this field is set, the communication will be encrypted with TLS encryption
               and the server identity will be authenticated.
+            allow_empty_object: true
             properties:
               - name: caCertificate
                 type: String
@@ -439,12 +711,17 @@ properties:
                 immutable: true
                 sensitive: true
                 ignore_read: true
+              - name: serverCertificateHostname
+                type: String
+                description: |
+                  The hostname mentioned in the Subject or SAN extension of the server certificate.
+                  If this field is not provided, the hostname in the server certificate is not validated.
           - name: serverAndClientVerification
             type: NestedObject
             description: |
               If this field is set, the communication will be encrypted with TLS encryption
               and both the server identity and the client identity will be authenticated.
-            ignore_read: true
+            allow_empty_object: true
             properties:
               - name: clientCertificate
                 type: String
@@ -477,6 +754,11 @@ properties:
                 required: true
                 sensitive: true
                 ignore_read: true
+              - name: serverCertificateHostname
+                type: String
+                description: |
+                  The hostname mentioned in the Subject or SAN extension of the server certificate.
+                  If this field is not provided, the hostname in the server certificate is not validated.
   - name: salesforceProfile
     min_version: beta
     type: NestedObject
@@ -492,6 +774,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: domain
         type: String
@@ -555,6 +838,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: database
         type: String
@@ -581,6 +865,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: hostname
         type: String
@@ -626,6 +911,7 @@ properties:
       - salesforce_profile
       - spanner_profile
       - mongodb_profile
+      - workday_profile
     properties:
       - name: hostAddresses
         type: Array
@@ -758,6 +1044,104 @@ properties:
             description: |
               Specifies whether the client connects directly to the
               host[:port] in the connection URI.
+  - name: workdayProfile
+    type: NestedObject
+    description: |
+      Profile for connecting to a Workday source.
+    exactly_one_of:
+      - oracle_profile
+      - gcs_profile
+      - mysql_profile
+      - bigquery_profile
+      - postgresql_profile
+      - sql_server_profile
+      - salesforce_profile
+      - spanner_profile
+      - mongodb_profile
+      - workday_profile
+    properties:
+      - name: host
+        type: String
+        description: |
+          Host for the Workday connection. Must be a valid hostname (e.g.,
+          `wd3-impl-services1.workday.com`).
+        required: true
+      - name: tenant
+        type: String
+        description: |
+          Tenant for the Workday connection (e.g., `google12`).
+        required: true
+      - name: oauthRefreshTokenCredentials
+        type: NestedObject
+        description: |
+          OAuth Refresh Token credentials for authenticating with the Workday API.
+        required: true
+        properties:
+          - name: oauthClientCredentials
+            type: NestedObject
+            description: |
+              Specifies the OAuth Client Credentials.
+            required: true
+            properties:
+              - name: clientId
+                type: String
+                description: |
+                  Client ID for OAuth Client Credentials.
+                required: true
+              - name: clientSecret
+                type: NestedObject
+                description: |
+                  Client secret for OAuth Client Credentials.
+                required: true
+                allow_empty_object: true
+                properties:
+                  - name: rawValue
+                    type: String
+                    description: |
+                      The actual raw value of the secret as plain text.
+                    write_only: true
+                    # The Datastream API clears Secret.raw_value on read (INPUT_ONLY).
+                    ignore_read: true
+                    exactly_one_of:
+                      - workday_profile.0.oauth_refresh_token_credentials.0.oauth_client_credentials.0.client_secret.0.raw_value
+                      - workday_profile.0.oauth_refresh_token_credentials.0.oauth_client_credentials.0.client_secret.0.secret_version
+                  - name: secretVersion
+                    type: String
+                    description: |
+                      A Secret Manager resource name storing the actual value of the secret.
+                      Supported formats:
+                      * `projects/{project}/locations/{location}/secrets/{secret}/versions/{version}`
+                      * `projects/{project}/secrets/{secret}/versions/{version}`
+                    exactly_one_of:
+                      - workday_profile.0.oauth_refresh_token_credentials.0.oauth_client_credentials.0.client_secret.0.raw_value
+                      - workday_profile.0.oauth_refresh_token_credentials.0.oauth_client_credentials.0.client_secret.0.secret_version
+          - name: refreshToken
+            type: NestedObject
+            description: |
+              Specifies the OAuth Refresh Token.
+            required: true
+            allow_empty_object: true
+            properties:
+              - name: rawValue
+                type: String
+                description: |
+                  The actual raw value of the secret as plain text.
+                write_only: true
+                # The Datastream API clears Secret.raw_value on read (INPUT_ONLY).
+                ignore_read: true
+                exactly_one_of:
+                  - workday_profile.0.oauth_refresh_token_credentials.0.refresh_token.0.raw_value
+                  - workday_profile.0.oauth_refresh_token_credentials.0.refresh_token.0.secret_version
+              - name: secretVersion
+                type: String
+                description: |
+                  A Secret Manager resource name storing the actual value of the secret.
+                  Supported formats:
+                  * `projects/{project}/locations/{location}/secrets/{secret}/versions/{version}`
+                  * `projects/{project}/secrets/{secret}/versions/{version}`
+                exactly_one_of:
+                  - workday_profile.0.oauth_refresh_token_credentials.0.refresh_token.0.raw_value
+                  - workday_profile.0.oauth_refresh_token_credentials.0.refresh_token.0.secret_version
   - name: forwardSshConnectivity
     is_missing_in_cai: true
     type: NestedObject

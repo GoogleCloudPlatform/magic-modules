@@ -80,6 +80,13 @@ samples:
           timestamp_column: feature_timestamp
       - name: vertex_ai_feature_group_full
         vars:
+          description: A sample feature group with all fields (toggled)
+          service_agent_type: SERVICE_AGENT_TYPE_FEATURE_GROUP
+          dense: 'true'
+          static_data_source: 'false'
+          timestamp_column: feature_timestamp
+      - name: vertex_ai_feature_group_full
+        vars:
           description: A sample feature group with unset fields
           service_agent_type: null
           dense: null

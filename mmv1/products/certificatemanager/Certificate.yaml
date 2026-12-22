@@ -93,8 +93,8 @@ samples:
         resource_id_vars:
           cert_name: self-managed-cert
         vars:
-          pem_certificate: test-fixtures/cert.pem
-          pem_private_key: test-fixtures/private-key.pem
+          pem_certificate: ../../test-fixtures/cert.pem
+          pem_private_key: ../../test-fixtures/private-key.pem
       # Second step updates the self-managed certificate data in place
       # (via PATCH) to verify it does not force recreation. See
       # https://github.com/hashicorp/terraform-provider-google/issues/17312

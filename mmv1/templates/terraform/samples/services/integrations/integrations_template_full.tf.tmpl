@@ -1,0 +1,49 @@
+data "google_project" "project" {}
+
+resource "google_integrations_template" "{{$.PrimaryResourceId}}" {
+  location     = "{{index $.Vars "location"}}"
+  display_name = "{{index $.ResourceIdVars "template_name"}}-full"
+  description  = "Full integration template description"
+  usage_info   = "Configure the API trigger and publish the integration."
+  doc_link     = "https://cloud.google.com/application-integration/docs"
+  tags         = ["automation", "utility"]
+  categories   = ["UTILITY", "DEVOPS_IT"]
+  visibility   = "SHARED"
+  shared_with  = ["projects/${data.google_project.project.number}"]
+
+  template_bundle {
+    integration_version_template {
+      integration_version = jsonencode({
+        description = "Primary workflow version"
+        triggerConfigs = [
+          {
+            label         = "API Trigger"
+            triggerType   = "API"
+            triggerNumber = "1"
+            triggerId     = "api_trigger"
+          }
+        ]
+        taskConfigs = [
+          {
+            task        = "FieldMappingTask"
+            taskId      = "1"
+            displayName = "Data Mapping"
+          }
+        ]
+        integrationParameters = [
+          {
+            key      = "sample_param"
+            dataType = "STRING_VALUE"
+          }
+        ]
+      })
+    }
+
+    sub_integration_version_templates {
+      key = "sub-workflow-1"
+      integration_version = jsonencode({
+        description = "Sub-integration version 1"
+      })
+    }
+  }
+}

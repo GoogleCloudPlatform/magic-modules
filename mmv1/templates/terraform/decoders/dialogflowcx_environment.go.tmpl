@@ -1,0 +1,56 @@
+// Preserve oauth_config.client_secret values from Terraform state per webhook override name
+// because the Dialogflow API redacts client_secret to "REDACTED" on read.
+if webhookConfigRaw, ok := res["webhookConfig"].(map[string]interface{}); ok {
+	if overridesRaw, ok := webhookConfigRaw["webhookOverrides"].([]interface{}); ok {
+		stateSecretsByName := make(map[string]string)
+		if cfgList, ok := d.Get("webhook_config").([]interface{}); ok && len(cfgList) > 0 {
+			if cfgMap, ok := cfgList[0].(map[string]interface{}); ok {
+				if stateOverrides, ok := cfgMap["webhook_overrides"].([]interface{}); ok {
+					for _, rawOverride := range stateOverrides {
+						overrideMap, ok := rawOverride.(map[string]interface{})
+						if !ok {
+							continue
+						}
+						name, _ := overrideMap["name"].(string)
+						if name == "" {
+							continue
+						}
+						if gwsList, ok := overrideMap["generic_web_service"].([]interface{}); ok && len(gwsList) > 0 {
+							if gwsMap, ok := gwsList[0].(map[string]interface{}); ok {
+								if oauthList, ok := gwsMap["oauth_config"].([]interface{}); ok && len(oauthList) > 0 {
+									if oauthMap, ok := oauthList[0].(map[string]interface{}); ok {
+										if secret, ok := oauthMap["client_secret"].(string); ok && secret != "" {
+											stateSecretsByName[name] = secret
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		for _, rawOverride := range overridesRaw {
+			overrideMap, ok := rawOverride.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			name, _ := overrideMap["name"].(string)
+			if gwsMap, ok := overrideMap["genericWebService"].(map[string]interface{}); ok {
+				if oauthMap, ok := gwsMap["oauthConfig"].(map[string]interface{}); ok {
+					if v, exists := oauthMap["clientSecret"]; exists {
+						if s, ok := v.(string); ok && s == "REDACTED" {
+							if stateSecret, found := stateSecretsByName[name]; found {
+								oauthMap["clientSecret"] = stateSecret
+							} else {
+								delete(oauthMap, "clientSecret")
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+return res, nil

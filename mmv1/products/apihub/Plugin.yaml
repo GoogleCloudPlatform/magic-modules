@@ -21,6 +21,8 @@ create_url: projects/{{project}}/locations/{{location}}/plugins?pluginId={{plugi
 id_format: projects/{{project}}/locations/{{location}}/plugins/{{plugin_id}}
 import_format:
   - projects/{{project}}/locations/{{location}}/plugins/{{plugin_id}}
+# Skipping the sweeper because API Hub requires an API Hub instance (not enabled in the default test project) and plugin tests are excluded.
+exclude_sweeper: true
 autogen_status: UGx1Z2lu
 autogen_async: true
 samples:

@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -281,12 +280,11 @@ func TestProviderDefaultFieldsAreSynthesizedAndDeduplicated(t *testing.T) {
 // to files relative to this location will remain valid even if the repository structure
 // changes or the source is downloaded without git metadata.
 func TestMagicianLocation(t *testing.T) {
-	// Get the path where this test file is located
-	_, testFilePath, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("Failed to get current test file path")
+	// Get the working directory for this package (safe under -trimpath and Bazel).
+	pwd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Failed to get current working directory: %v", err)
 	}
-	pwd := filepath.Dir(testFilePath)
 
 	// Walk up directories until we either:
 	// 1. Find the mmv1 directory
@@ -1750,6 +1748,73 @@ func TestMergeApiVersions(t *testing.T) {
 	})
 }
 
+func TestMergeCustomCode(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		base     resource.CustomCode
+		override resource.CustomCode
+		want     resource.CustomCode
+	}{
+		{
+			name: "keeps base hooks that the override does not set",
+			base: resource.CustomCode{
+				Constants:  "templates/terraform/constants/dataplex_datascan.go.tmpl",
+				TgcDecoder: "templates/tgc_next/decoders/dataplex_datascan.go.tmpl",
+			},
+			override: resource.CustomCode{
+				Encoder: "encoders/dataplex_datascan.go.tmpl",
+			},
+			want: resource.CustomCode{
+				Constants:  "templates/terraform/constants/dataplex_datascan.go.tmpl",
+				Encoder:    "encoders/dataplex_datascan.go.tmpl",
+				TgcDecoder: "templates/tgc_next/decoders/dataplex_datascan.go.tmpl",
+			},
+		},
+		{
+			name: "override replaces a hook set in both",
+			base: resource.CustomCode{
+				Encoder: "templates/terraform/encoders/dataplex_datascan.go.tmpl",
+			},
+			override: resource.CustomCode{
+				Encoder: "encoders/dataplex_datascan.go.tmpl",
+			},
+			want: resource.CustomCode{
+				Encoder: "encoders/dataplex_datascan.go.tmpl",
+			},
+		},
+		{
+			name: "sets hooks when base has no custom_code",
+			override: resource.CustomCode{
+				UpdateEncoder: "encoders/dataplex_datascan_update.go.tmpl",
+			},
+			want: resource.CustomCode{
+				UpdateEncoder: "encoders/dataplex_datascan_update.go.tmpl",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			base := &api.Resource{
+				Name:       "Datascan",
+				CustomCode: tc.base,
+			}
+			override := api.Resource{
+				CustomCode: tc.override,
+			}
+
+			api.Merge(reflect.ValueOf(base), reflect.ValueOf(override), "nightly")
+
+			if diff := cmp.Diff(tc.want, base.CustomCode); diff != "" {
+				t.Errorf("Merge() CustomCode mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestResource_TestSampleSetUp_ContentAwareSlugDedup(t *testing.T) {
 	t.Parallel()
 
@@ -2205,6 +2270,201 @@ func TestResourceValidateListResource(t *testing.T) {
 		errs := r.Validate()
 		if len(errs) == 0 || !strings.Contains(errs[0].Error(), "exclude_read") {
 			t.Errorf("got %v, want exclude_read error", errs)
+		}
+	})
+}
+
+func TestResourceExtraMetadataFields(t *testing.T) {
+	t.Parallel()
+
+	baseResource := func(fields []api.ExtraMetadataField) *api.Resource {
+		r := &api.Resource{
+			Name:        "Widget",
+			Description: "A widget.",
+			Exclude:     true,
+			CreateVerb:  "POST",
+			ReadVerb:    "GET",
+			UpdateVerb:  "PUT",
+			DeleteVerb:  "DELETE",
+			ProductMetadata: &api.Product{
+				Name: "Test",
+				Version: &product.Version{
+					Name:    "ga",
+					BaseUrl: "https://example.googleapis.com/v1/",
+				},
+			},
+			ExtraMetadataFields: fields,
+		}
+		return r
+	}
+
+	validationCases := []struct {
+		name    string
+		fields  []api.ExtraMetadataField
+		wantErr string
+	}{
+		{
+			name: "valid mapped project field",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "ref.projectId", Field: "project"},
+			},
+		},
+		{
+			name: "valid provider_only field",
+			fields: []api.ExtraMetadataField{
+				{Field: "client_flag", ProviderOnly: true, MinVersion: "beta"},
+			},
+		},
+		{
+			name: "valid inferred field name",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "nested.someField", Json: true},
+			},
+		},
+		{
+			name:    "missing api_field and field",
+			fields:  []api.ExtraMetadataField{{}},
+			wantErr: "must set at least one of `api_field` or `field`",
+		},
+		{
+			name: "provider_only with api_field",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "foo", Field: "foo", ProviderOnly: true},
+			},
+			wantErr: "cannot set `api_field` when `provider_only` is true",
+		},
+		{
+			name: "provider_only with json",
+			fields: []api.ExtraMetadataField{
+				{Field: "client_flag", ProviderOnly: true, Json: true},
+			},
+			wantErr: "cannot set `json` when `provider_only` is true",
+		},
+		{
+			name: "underscore in api_field",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "foo_bar"},
+			},
+			wantErr: "cannot contain '_' characters",
+		},
+		{
+			name: "redundant field matching underscore(api_field)",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "fooBar", Field: "foo_bar"},
+			},
+			wantErr: "must be omitted because it can be inferred from `api_field`",
+		},
+		{
+			name: "redundant nested field matching underscore(api_field)",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "nested.fooBar", Field: "nested.foo_bar"},
+			},
+			wantErr: "must be omitted because it can be inferred from `api_field`",
+		},
+		{
+			name: "invalid min_version",
+			fields: []api.ExtraMetadataField{
+				{ApiField: "foo", MinVersion: "v1"},
+			},
+			wantErr: "invalid `min_version`",
+		},
+	}
+
+	for _, tc := range validationCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			errs := baseResource(tc.fields).Validate()
+			if tc.wantErr == "" {
+				if len(errs) != 0 {
+					t.Fatalf("Validate() = %v, want no errors", errs)
+				}
+				return
+			}
+			if len(errs) == 0 || !strings.Contains(errs[0].Error(), tc.wantErr) {
+				t.Errorf("Validate() = %v, want error containing %q", errs, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestResource_TestSampleSetUp_RedundantConfigPath(t *testing.T) {
+	t.Parallel()
+
+	sysfs := fstest.MapFS{
+		"templates/terraform/samples/services/pubsub/topic_basic.tf.tmpl": &fstest.MapFile{
+			Data: []byte("resource \"google_pubsub_topic\" \"{{$.PrimaryResourceId}}\" {}\n"),
+		},
+	}
+
+	p := &api.Product{
+		Name:     "Pubsub",
+		Versions: []*product.Version{{Name: "ga"}},
+	}
+	p.Version = p.Versions[0]
+
+	baseResource := func(samples []*resource.Sample) *api.Resource {
+		r := &api.Resource{
+			Name:              "Topic",
+			Description:       "A Pub/Sub topic.",
+			BaseUrl:           "projects/{{project}}/topics",
+			ProductMetadata:   p,
+			SourceYamlFile:    "products/pubsub/Topic.yaml",
+			TargetVersionName: "ga",
+			Properties: []*api.Type{
+				{Name: "name", Type: "String", Description: "Topic name."},
+			},
+			Samples: samples,
+		}
+		r.SetDefault(p)
+		r.TestSampleSetUp(sysfs)
+		return r
+	}
+
+	t.Run("rejects redundant sample config_path via TestSampleSetUp and Validate", func(t *testing.T) {
+		t.Parallel()
+		r := baseResource([]*resource.Sample{
+			{
+				Name:              "topic_basic",
+				PrimaryResourceId: "primary",
+				ConfigPath:        "templates/terraform/samples/services/pubsub/topic_basic.tf.tmpl",
+				Steps:             []*resource.Step{{}},
+			},
+		})
+		errs := r.Validate()
+		if len(errs) != 1 || !strings.Contains(errs[0].Error(), "redundant `config_path`") {
+			t.Fatalf("Validate() = %v, want 1 redundant config_path error", errs)
+		}
+	})
+
+	t.Run("accepts omitted default config_path", func(t *testing.T) {
+		t.Parallel()
+		r := baseResource([]*resource.Sample{
+			{
+				Name:              "topic_basic",
+				PrimaryResourceId: "primary",
+				Steps:             []*resource.Step{{}},
+			},
+		})
+		if errs := r.Validate(); len(errs) != 0 {
+			t.Fatalf("Validate() = %v, want no errors", errs)
+		}
+	})
+
+	t.Run("accepts sample config_path inherited by differently named step", func(t *testing.T) {
+		t.Parallel()
+		r := baseResource([]*resource.Sample{
+			{
+				Name:              "topic_basic",
+				PrimaryResourceId: "primary",
+				ConfigPath:        "templates/terraform/samples/services/pubsub/topic_basic.tf.tmpl",
+				Steps: []*resource.Step{
+					{Name: "topic_basic"},
+					{Name: "topic_basic_update"},
+				},
+			},
+		})
+		if errs := r.Validate(); len(errs) != 0 {
+			t.Fatalf("Validate() = %v, want no errors", errs)
 		}
 	})
 }

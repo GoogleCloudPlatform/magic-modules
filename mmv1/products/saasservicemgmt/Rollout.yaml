@@ -38,6 +38,11 @@ async:
   check_response_func_existence: transport_tpg.PollCheckForExistence
   check_response_func_absence: transport_tpg.PollCheckForAbsence
   suppress_error: false
+# While a Rollout is actively reconciling (e.g. ROLLOUT_STATE_RESUMING), the
+# backend periodically writes to it and rejects concurrent synchronous mutations
+# with HTTP 409 ABORTED ("sync mutate calls cannot be queued").
+error_retry_predicates:
+  - transport_tpg.Is409SyncMutateCannotBeQueuedError
 samples:
   - name: saas_runtime_rollout_basic
     primary_resource_id: example
@@ -108,6 +113,9 @@ samples:
       - name: saas_runtime_rollout_run_params
         vars:
           retry_failed_operations: false
+      - name: saas_runtime_rollout_run_params
+        vars:
+          retry_failed_operations: true
       - name: saas_runtime_rollout_full
         vars:
           rollout_orchestration_strategy: null

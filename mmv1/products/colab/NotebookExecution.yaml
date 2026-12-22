@@ -25,6 +25,12 @@ self_link: 'projects/{{project}}/locations/{{location}}/notebookExecutionJobs/{{
 delete_url: 'projects/{{project}}/locations/{{location}}/notebookExecutionJobs/{{notebook_execution_job_id}}'
 id_format: 'projects/{{project}}/locations/{{location}}/notebookExecutionJobs/{{notebook_execution_job_id}}'
 immutable: true
+# CreateNotebookExecutionJob ignores non-system labels passed on request (only
+# system labels such as aiplatform.googleapis.com/colab_enterprise_entry_service
+# are persisted from request.labels; user labels are inherited from the
+# NotebookRuntimeTemplate). Exclude the default goog-terraform-provisioned
+# attribution label to avoid permanent diffs.
+exclude_attribution_label: true
 generate_list_resource: true
 create_url: 'projects/{{project}}/locations/{{location}}/notebookExecutionJobs?notebook_execution_job_id={{notebook_execution_job_id}}'
 autogen_async: true
@@ -217,6 +223,36 @@ properties:
           - name: 'acceleratorCount'
             type: Integer
             description: 'The number of accelerators used by the runtime.'
+          - name: 'gpuPartitionSize'
+            type: String
+            description: |
+              The Nvidia GPU partition size. When specified, the requested accelerators will be partitioned into smaller GPU partitions. The partition size must be a value supported by the requested accelerator. Refer to [Nvidia GPU Partitioning](https://cloud.google.com/kubernetes-engine/docs/how-to/gpus-multi#multi-instance_gpu_partitions) for the available partition sizes.
+          - name: 'tpuTopology'
+            type: String
+            description: |
+              The topology of the TPUs. Corresponds to the TPU topologies available from GKE. (Example: `tpu_topology: "2x2x1"`).
+          - name: 'reservationAffinity'
+            type: NestedObject
+            description: |
+              Configuration controlling how this resource consumes reservation capacity.
+            properties:
+              - name: 'reservationAffinityType'
+                type: String
+                required: true
+                description: |
+                  Specifies the reservation affinity type.
+                  Possible values are: `NO_RESERVATION`, `ANY_RESERVATION`, `SPECIFIC_RESERVATION`.
+                  See [ReservationAffinity](https://cloud.google.com/vertex-ai/docs/reference/rest/v1/ReservationAffinity) for details.
+              - name: 'key'
+                type: String
+                description: |
+                  Corresponds to the label key of a reservation resource. To target a `SPECIFIC_RESERVATION` by name, use `compute.googleapis.com/reservation-name` as the key and specify the name of your reservation as its value.
+              - name: 'values'
+                type: Array
+                description: |
+                  Corresponds to the label values of a reservation resource. This must be the full resource name of the reservation or reservation block.
+                item_type:
+                  type: String
       - name: persistentDiskSpec
         type: NestedObject
         description: 'The configuration for the data disk of the runtime.'
@@ -324,3 +360,61 @@ properties:
       - execution_user
       - service_account
     description: 'The service account to run the execution as.'
+  - name: 'scheduleResourceName'
+    type: String
+    description: |
+      The Schedule resource name if this job is triggered by one. Format: `projects/{project_id}/locations/{location}/schedules/{schedule_id}`.
+  - name: 'encryptionSpec'
+    type: NestedObject
+    default_from_api: true
+    description: |
+      Customer-managed encryption key spec for the notebook execution job. This field is auto-populated if the NotebookRuntimeTemplate has an encryption spec.
+    properties:
+      - name: 'kmsKeyName'
+        type: String
+        required: true
+        description: |
+          The Cloud KMS resource identifier of the customer managed encryption key used to protect a resource. Has the form: `projects/my-project/locations/my-region/keyRings/my-kr/cryptoKeys/my-key`. The key needs to be in the same region as where the compute resource is created.
+  - name: 'labels'
+    type: KeyValueLabels
+    description: |
+      The labels with user-defined metadata to organize NotebookExecutionJobs.
+      System reserved label keys are prefixed with `aiplatform.googleapis.com/` and are immutable. Note that user-defined labels on a NotebookExecutionJob are inherited from the referenced NotebookRuntimeTemplate; non-system labels specified directly in the request are not persisted by the API.
+  - name: 'jobState'
+    type: String
+    output: true
+    description: |
+      The state of the NotebookExecutionJob.
+  - name: 'status'
+    type: NestedObject
+    output: true
+    description: |
+      Populated when the NotebookExecutionJob is completed. When there is an error during notebook execution, the error details are populated.
+    properties:
+      - name: 'code'
+        type: Integer
+        output: true
+        description: |
+          The status code, which should be an enum value of `google.rpc.Code`.
+      - name: 'message'
+        type: String
+        output: true
+        description: |
+          A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the `google.rpc.Status.details` field, or localized by the client.
+      - name: 'details'
+        type: Array
+        output: true
+        description: |
+          A list of messages that carry the error details. There is a common set of message types for APIs to use.
+        item_type:
+          type: KeyValuePairs
+  - name: 'createTime'
+    type: String
+    output: true
+    description: |
+      Timestamp when this NotebookExecutionJob was created.
+  - name: 'updateTime'
+    type: String
+    output: true
+    description: |
+      Timestamp when this NotebookExecutionJob was most recently updated.

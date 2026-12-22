@@ -1,0 +1,16 @@
+// The API returns an empty definition object ({"versionVariants": {}}) even
+// when definition was omitted or cleared via PATCH. Drop it so Terraform does
+// not detect a permadiff on an empty definition block.
+if rawDef, ok := res["definition"].(map[string]interface{}); ok {
+	cond, _ := rawDef["condition"].(string)
+	var hasVariants bool
+	if rawVV, ok := rawDef["versionVariants"].(map[string]interface{}); ok {
+		if variants, ok := rawVV["variants"].([]interface{}); ok && len(variants) > 0 {
+			hasVariants = true
+		}
+	}
+	if cond == "" && !hasVariants {
+		delete(res, "definition")
+	}
+}
+return res, nil

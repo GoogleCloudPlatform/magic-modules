@@ -42,6 +42,9 @@ iam_policy:
     - '{{routine_id}}'
 custom_code:
   encoder: 'templates/terraform/encoders/bigquery_routine.go.tmpl'
+extra_metadata_fields:
+  - api_field: 'routineReference.projectId'
+    field: 'project'
 samples:
   - name: 'bigquery_routine_basic'
     primary_resource_id: 'sproc'
@@ -148,6 +151,64 @@ samples:
         resource_id_vars:
           dataset_id: 'dataset_id'
           routine_id: 'routine_id'
+  - name: 'bigquery_routine_spark_jar_update'
+    primary_resource_id: 'spark_jar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'dataset_id'
+      connection_id: 'connection_id'
+      connection_updated_id: 'connection_updated_id'
+      routine_id: 'routine_id'
+    steps:
+      - name: 'bigquery_routine_spark_jar_initial'
+        vars:
+          strict_mode: 'false'
+      - name: 'bigquery_routine_spark_jar_update'
+        vars:
+          strict_mode: 'true'
+      - name: 'bigquery_routine_spark_jar_update'
+        vars:
+          strict_mode: null
+  - name: 'bigquery_routine_remote_function_update'
+    primary_resource_id: 'remote_function_routine'
+    exclude_basic_doc: true
+    resource_id_vars:
+      bucket_name: 'gcf-source'
+      connection_id: 'connection_id'
+      connection2_id: 'connection2_id'
+      dataset_id: 'dataset_id'
+      routine_id: 'routine_id'
+    test_vars_overrides:
+      bucket_name: 'randomSuffix + "-gcf-source"'
+    steps:
+      - name: 'bigquery_routine_remote_function_test'
+      - name: 'bigquery_routine_remote_function_test_update'
+  - name: 'bigquery_routine_python_function_update'
+    primary_resource_id: 'python_function'
+    min_version: beta
+    exclude_basic_doc: true
+    external_providers:
+      - 'time'
+    resource_id_vars:
+      dataset_id: 'dataset_id'
+      connection_id: 'connection_id'
+      bucket_name: 'bucket'
+      routine_id: 'routine_id'
+    test_vars_overrides:
+      bucket_name: '"tf-test-bucket-" + randomSuffix'
+    steps:
+      - name: 'bigquery_routine_python_function_initial'
+      - name: 'bigquery_routine_python_function_update'
+      - name: 'bigquery_routine_python_function_update_volume_mounts'
+  - name: 'bigquery_routine_table_type_update'
+    primary_resource_id: 'sproc'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'dataset_id'
+      routine_id: 'routine_id'
+    steps:
+      - name: 'bigquery_routine_table_type'
+      - name: 'bigquery_routine_table_type_update'
 parameters:
 properties:
   - name: 'routineReference'

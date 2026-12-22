@@ -110,3 +110,7 @@ properties:
     type: String
     diff_suppress_func: tpgresource.CompareSelfLinkOrResourceName
     description: Resource name of a KMS crypto key (managed by the user) used to encrypt/decrypt their event data. It must match the pattern `projects/*/locations/*/keyRings/*/cryptoKeys/*`.
+  - name: satisfiesPzs
+    type: Boolean
+    description: Whether the channel meets the requirements for physical zone separation.
+    output: true

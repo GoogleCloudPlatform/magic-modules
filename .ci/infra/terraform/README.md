@@ -48,7 +48,7 @@ After applying this configuration:
     gcloud source repos create cloudfunctions-test-do-not-delete --project=<project>
     gcloud source repos clone cloudfunctions-test-do-not-delete --project=<project>
     cd cloudfunctions-test-do-not-delete
-    curl https://raw.githubusercontent.com/GoogleCloudPlatform/magic-modules/main/mmv1/third_party/terraform/services/cloudfunctions/test-fixtures/http_trigger.js > index.js
+    curl https://raw.githubusercontent.com/GoogleCloudPlatform/magic-modules/main/mmv1/third_party/terraform/test-fixtures/http_trigger.js > index.js
     git add .
     git commit -m "Initial commit"
     git push origin main

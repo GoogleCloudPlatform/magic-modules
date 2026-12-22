@@ -63,7 +63,6 @@ parameters:
     type: String
     description: |
       Required. The ID of the site in which to create this channel.
-    min_version: beta
     url_param_only: true
     required: true
     immutable: true
@@ -71,7 +70,6 @@ parameters:
     type: String
     description: |
       Required. Immutable. A unique ID within the site that identifies the channel.
-    min_version: beta
     url_param_only: true
     required: true
     immutable: true
@@ -81,26 +79,22 @@ properties:
     description: |
       The fully-qualified resource name for the channel, in the format:
       sites/SITE_ID/channels/CHANNEL_ID
-    min_version: beta
     output: true
   - name: retainedReleaseCount
     type: Integer
     description: |
       The number of previous releases to retain on the channel for rollback or other
       purposes. Must be a number between 1-100. Defaults to 10 for new channels.
-    min_version: beta
     default_from_api: true
   - name: labels
     type: KeyValueLabels
     description: Text labels used for extra metadata and/or filtering
-    min_version: beta
   - name: expireTime
     type: Time
     description: |
       The time at which the channel will be automatically deleted. If null, the channel
       will not be automatically deleted. This field is present in the output whether it's
       set directly or via the `ttl` field.
-    min_version: beta
     default_from_api: true
     conflicts:
       - ttl
@@ -110,7 +104,6 @@ properties:
       Input only. A time-to-live for this channel. Sets `expire_time` to the provided
       duration past the time of the request. A duration in seconds with up to nine fractional
       digits, terminated by 's'. Example: "86400s" (one day).
-    min_version: beta
     immutable: true
     ignore_read: true
     conflicts:

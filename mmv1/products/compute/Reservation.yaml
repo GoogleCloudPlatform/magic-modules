@@ -55,6 +55,7 @@ custom_code:
 custom_diff:
   - 'computeReservationEnableEmergentMaintenanceForceNew'
   - 'computeReservationEarlyAccessMaintenanceForceNew'
+  - 'computeReservationSchedulingTypeCustomizeDiff'
 # excluding identity due to zone value inconsistency
 exclude_identity_generation: true
 sweeper:
@@ -94,6 +95,13 @@ samples:
         resource_id_vars:
           instance-template: 'instance-template'
           reservation_name: 'gce-reservation-sharing-policy'
+  - name: 'reservation_resource_policies'
+    primary_resource_id: 'gce_reservation'
+    steps:
+      - name: 'reservation_resource_policies'
+        resource_id_vars:
+          resource_policy_name: 'gce-reservation-policy'
+          reservation_name: 'gce-reservation-resource-policies'
   - name: 'shared_reservation_basic'
     primary_resource_id: 'gce_reservation'
     exclude_basic_doc: true
@@ -122,6 +130,43 @@ samples:
         min_version: 'beta'
         ignore_read_extra:
           - share_settings.0.projects
+  - name: 'reservation_update'
+    primary_resource_id: 'reservation'
+    exclude_basic_doc: true
+    resource_id_vars:
+      reservation_name: 'gce-reservation'
+    test_vars_overrides:
+      reservation_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'reservation_update'
+        vars:
+          count: '2'
+      - name: 'reservation_update'
+        vars:
+          count: '1'
+  - name: 'shared_reservation_update'
+    primary_resource_id: 'gce_reservation'
+    exclude_basic_doc: true
+    external_providers: ["time"]
+    resource_id_vars:
+      owner_project_id: 'owner-project'
+      guest_project_id: 'guest-project-2'
+      guest_project_second_id: 'guest-project-3'
+      guest_project_third_id: 'guest-project-4'
+    test_vars_overrides:
+      owner_project_id: '"tf-test" + randomSuffix'
+      guest_project_id: '"tf-test-2" + randomSuffix'
+      guest_project_second_id: '"tf-test-3" + randomSuffix'
+      guest_project_third_id: '"tf-test-4" + randomSuffix'
+    test_env_vars:
+      org_id: 'ORG_ID'
+      billing_account: 'BILLING_ACCT'
+    ignore_read_extra:
+      - share_settings
+    steps:
+      - name: 'shared_reservation_update_start'
+      - name: 'shared_reservation_update'
+      - name: 'shared_reservation_update_start'
 virtual_fields:
   - name: 'block_names'
     type: Array
@@ -420,6 +465,126 @@ properties:
     is_missing_in_cai: true
     custom_flatten: 'templates/terraform/custom_flatten/compute_reservation_enable_emergent_maintenance.go.tmpl'
     tgc_ignore_terraform_custom_flatten: true
+  - name: 'schedulingType'
+    type: Enum
+    description: |
+      Specifies the scheduling type for planned maintenance on this reservation.
+
+      ~> **Note:** `scheduling_type` is only supported on Hypercompute Cluster reservations (`deployment_type` set). Compute Engine ignores this field on reservation creation (`Reservations.Insert`) and rejects updates on standard reservations; it can only be configured or updated in place on imported Hypercompute Cluster reservations.
+    enum_values:
+      - 'GROUPED'
+      - 'INDEPENDENT'
+    default_from_api: true
+    is_missing_in_cai: true
+  - name: 'resourcePolicies'
+    type: KeyValuePairs
+    description: |
+      Resource policies to be added to this reservation. The key is defined by user,
+      and the value is resource policy url. This is to define placement policy with
+      reservation.
+    immutable: true
+    diff_suppress_func: 'computeReservationResourcePoliciesDiffSuppress'
+  - name: 'advancedDeploymentControl'
+    type: NestedObject
+    description: |
+      Advanced control for cluster management, applicable only to DENSE deployment type reservations.
+    output: true
+    properties:
+      - name: 'reservationOperationalMode'
+        type: String
+        description: |
+          Indicates chosen reservation operational mode for the reservation. Possible values include `ALL_CAPACITY` and `HIGHLY_AVAILABLE_CAPACITY`.
+        output: true
+  - name: 'aggregateReservation'
+    type: NestedObject
+    description: |
+      Reservation for aggregated resources, providing shape flexibility.
+    output: true
+    properties:
+      - name: 'vmFamily'
+        type: String
+        description: |
+          The VM family that all instances scheduled against this reservation must belong to.
+        output: true
+      - name: 'workloadType'
+        type: String
+        description: |
+          The workload type of the instances that will target this reservation. Possible values include `BATCH`, `SERVING`, and `UNSPECIFIED`.
+        output: true
+      - name: 'reservedResources'
+        type: Array
+        description: |
+          List of reserved resources (CPUs, memory, accelerators).
+        output: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: 'accelerator'
+              type: NestedObject
+              description: |
+                Properties of accelerator resources in this reservation.
+              output: true
+              properties:
+                - name: 'acceleratorCount'
+                  type: Integer
+                  description: |
+                    Number of accelerators of specified type.
+                  output: true
+                - name: 'acceleratorType'
+                  type: String
+                  description: |
+                    Full or partial URL to accelerator type. e.g. `projects/{PROJECT}/zones/{ZONE}/acceleratorTypes/ct4l`.
+                  output: true
+      - name: 'inUseResources'
+        type: Array
+        description: |
+          List of resources currently in use.
+        output: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: 'accelerator'
+              type: NestedObject
+              description: |
+                Properties of accelerator resources in this reservation.
+              output: true
+              properties:
+                - name: 'acceleratorCount'
+                  type: Integer
+                  description: |
+                    Number of accelerators of specified type.
+                  output: true
+                - name: 'acceleratorType'
+                  type: String
+                  description: |
+                    Full or partial URL to accelerator type. e.g. `projects/{PROJECT}/zones/{ZONE}/acceleratorTypes/ct4l`.
+                  output: true
+  - name: 'confidentialComputeType'
+    type: String
+    description: |
+      The confidential compute type for this reservation. Possible values include `CONFIDENTIAL_COMPUTE_TYPE_BMSAI` and `CONFIDENTIAL_COMPUTE_TYPE_TDX`.
+    output: true
+  - name: 'protectionTier'
+    type: String
+    description: |
+      The protection tier for this reservation. Possible values include `STANDARD` and `CAPACITY_OPTIMIZED`.
+    output: true
+  - name: 'resourceMetadata'
+    type: NestedObject
+    description: |
+      Metadata about the resource.
+    output: true
+    properties:
+      - name: 'apiVersion'
+        type: String
+        description: |
+          The API version of the resource.
+        output: true
+      - name: 'resourceType'
+        type: String
+        description: |
+          The type of the resource, formatted as a service-qualified resource type (for example, `compute.googleapis.com/Reservation`).
+        output: true
   - name: 'kind'
     type: String
     description: |

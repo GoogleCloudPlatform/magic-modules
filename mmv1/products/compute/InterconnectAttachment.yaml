@@ -202,17 +202,110 @@ properties:
   - name: 'pairingKey'
     type: String
     description: |
-      [Output only for type PARTNER. Not present for DEDICATED]. The opaque
-      identifier of an PARTNER attachment used to initiate provisioning with
-      a selected partner. Of the form "XXXXX/region/domain"
+      The opaque identifier of an PARTNER attachment used to initiate
+      provisioning with a selected partner. Of the form "XXXXX/region/domain".
+      Only populated for type `PARTNER`; not present for `DEDICATED`.
     output: true
   - name: 'partnerAsn'
     type: String
     description: |
-      [Output only for type PARTNER. Not present for DEDICATED]. Optional
-      BGP ASN for the router that should be supplied by a layer 3 Partner if
-      they configured BGP on behalf of the customer.
+      Optional BGP ASN for the router that should be supplied by a layer 3
+      Partner if they configured BGP on behalf of the customer. Only populated
+      for type `PARTNER`; not present for `DEDICATED`.
     output: true
+  - name: 'partnerMetadata'
+    type: NestedObject
+    description: |
+      Informational metadata about Partner attachments from Partners to display
+      to customers. Output only for PARTNER type, not available for DEDICATED.
+    output: true
+    properties:
+      - name: 'partnerName'
+        type: String
+        description: |
+          Plain text name of the Partner providing this attachment.
+        output: true
+      - name: 'interconnectName'
+        type: String
+        description: |
+          Plain text name of the Interconnect this attachment is connected to, as
+          displayed in the Partner's portal. For instance "Chicago 1".
+        output: true
+      - name: 'portalUrl'
+        type: String
+        description: |
+          URL of the Partner's portal for this Attachment. Partners may customise
+          this to be a deep link to the specific resource on the Partner portal.
+        output: true
+  - name: 'operationalStatus'
+    type: String
+    description: |
+      The current status of whether or not this interconnect attachment is functional,
+      which can take one of the following values:
+        - OS_ACTIVE: The attachment has been turned up and is ready to use.
+        - OS_UNPROVISIONED: The attachment is not ready to use yet, because turnup is not complete.
+    output: true
+  - name: 'dataplaneVersion'
+    type: Integer
+    description: |
+      Dataplane version for this InterconnectAttachment. This field is only present
+      for Dataplane version 2 and higher. Absence of this field in the API output
+      indicates that the Dataplane is version 1.
+    output: true
+  - name: 'satisfiesPzs'
+    type: Boolean
+    description: |
+      Reserved for future use.
+    output: true
+  - name: 'remoteService'
+    type: String
+    description: |
+      If the attachment is on a Cross-Cloud Interconnect connection, this field
+      contains the interconnect's remote location service provider. Example
+      values: "Amazon Web Services" "Microsoft Azure".
+      The field is set only for attachments on Cross-Cloud Interconnect
+      connections. Its value is copied from the InterconnectRemoteLocation
+      remoteService field.
+    output: true
+  - name: 'configurationConstraints'
+    type: NestedObject
+    description: |
+      Constraints for this attachment, if any. The attachment does not work if
+      these constraints are not met.
+    output: true
+    properties:
+      - name: 'bgpMd5'
+        type: String
+        description: |
+          Whether the attachment's BGP session requires/allows/disallows BGP MD5
+          authentication. This can take one of the following values:
+            - MD5_OPTIONAL: BGP MD5 authentication is supported and can optionally be configured.
+            - MD5_REQUIRED: BGP MD5 authentication must be configured.
+            - MD5_UNSUPPORTED: BGP MD5 authentication must not be configured.
+        output: true
+      - name: 'bgpPeerAsnRanges'
+        type: Array
+        description: |
+          List of ASN ranges that the remote location is known to support.
+          Formatted as an array of inclusive ranges {min: min-value, max: max-value}.
+          For example, [{min: 123, max: 123}, {min: 64512, max: 65534}] allows the
+          peer ASN to be 123 or anything in the range 64512-65534.
+          This field is only advisory. Although the API accepts other ranges,
+          these are the ranges that we recommend.
+        output: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: 'min'
+              type: Integer
+              description: |
+                Minimum ASN value (inclusive).
+              output: true
+            - name: 'max'
+              type: Integer
+              description: |
+                Maximum ASN value (inclusive).
+              output: true
   - name: 'privateInterconnectInfo'
     type: NestedObject
     description: |
@@ -465,15 +558,19 @@ properties:
           type: NestedObject
           properties:
             - name: 'vlanId' # Represents the map key (VLAN tag)
+              api_name: 'key'
               type: String
               description: 'The VLAN tag.'
             - name: 'name'
+              api_name: 'value.name'
               type: String
               description: 'The name of this appliance mapping rule.'
             - name: 'applianceIpAddress'
+              api_name: 'value.applianceIpAddress'
               type: String
               description: 'The appliance IP address.'
             - name: 'innerVlanToApplianceMappings'
+              api_name: 'value.innerVlanToApplianceMappings'
               type: Array
               item_type:
                 type: NestedObject

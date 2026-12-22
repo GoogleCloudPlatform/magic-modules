@@ -73,6 +73,8 @@ samples:
         min_version: beta
       - name: firebase_app_check_play_integrity_config_full_update
         min_version: beta
+      - name: firebase_app_check_play_integrity_config_full
+        min_version: beta
       - name: firebase_app_check_play_integrity_config_full_unset
         min_version: beta
 parameters:

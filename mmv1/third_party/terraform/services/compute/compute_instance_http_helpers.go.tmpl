@@ -153,6 +153,7 @@ func FlattenDiskHTTP(disk map[string]interface{}, configDisk map[string]any, def
 		if v, ok := initParams["provisionedIops"]; ok { diskMap["provisioned_iops"] = ParseIntHTTP(v) }
 		if v, ok := initParams["provisionedThroughput"]; ok { diskMap["provisioned_throughput"] = ParseIntHTTP(v) }
 		if v, ok := initParams["diskName"]; ok { diskMap["disk_name"] = v } else { diskMap["disk_name"] = "" }
+		if v, ok := initParams["architecture"]; ok { diskMap["architecture"] = v } else { diskMap["architecture"] = "" }
 		var diskLabels map[string]string
 		if lRaw, ok := initParams["labels"].(map[string]interface{}); ok {
 			diskLabels = make(map[string]string)
@@ -240,7 +241,6 @@ func FlattenDiskHTTP(disk map[string]interface{}, configDisk map[string]any, def
 	if v, ok := disk["mode"]; ok { diskMap["mode"] = v } else { diskMap["mode"] = "" }
 	if v, ok := disk["type"]; ok { diskMap["type"] = v } else { diskMap["type"] = "" }
 	diskMap["guest_os_features"] = flattenComputeInstanceGuestOsFeatures(guestOsFeaturesSlice)
-	diskMap["architecture"] = configDisk["architecture"]
 
 	return diskMap, nil
 }

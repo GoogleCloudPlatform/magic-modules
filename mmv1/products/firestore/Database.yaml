@@ -39,6 +39,10 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+sweeper:
+  ensure_value:
+    field: deleteProtectionState
+    value: DELETE_PROTECTION_DISABLED
 async:
   type: OpAsync
   operation:

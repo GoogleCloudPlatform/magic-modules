@@ -246,6 +246,45 @@ samples:
           health_check_name: 'health-check'
         vars:
           description: 'updated description'
+  - name: 'region_backend_service_backend_preference'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      region_backend_service_name: 'region-service'
+      default_neg_name: 'network-endpoint'
+      health_check_name: 'rbs-health-check'
+      network_name: 'network'
+      subnetwork_name: 'subnet'
+    steps:
+      - name: 'region_backend_service_backend_preference'
+        vars:
+          preference: 'DEFAULT'
+      - name: 'region_backend_service_backend_preference'
+        vars:
+          preference: 'PREFERRED'
+      - name: 'region_backend_service_backend_preference'
+        vars:
+          preference: null
+  - name: 'region_backend_service_traffic_director'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      region_backend_service_name: 'region-service'
+      health_check_name: 'rbs-health-check'
+      client_tls_policy_name: 'client-tls-policy'
+      client_tls_policy_name_2: 'client-tls-policy-2'
+    steps:
+      - name: 'region_backend_service_traffic_director_full'
+      - name: 'region_backend_service_traffic_director_update'
+      - name: 'region_backend_service_traffic_director_unset_children_a'
+      - name: 'region_backend_service_traffic_director_unset_children_b'
+      - name: 'region_backend_service_traffic_director_unset_parents'
+  - name: 'region_backend_service_metadatas'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      region_backend_service_name: 'region-service'
+    steps:
+      - name: 'region_backend_service_metadatas'
+      - name: 'region_backend_service_metadatas_update'
+      - name: 'region_backend_service_metadatas_unset'
 parameters:
   - name: 'region'
     type: ResourceRef
@@ -306,6 +345,18 @@ properties:
             A setting of 0 means the group is completely drained, offering
             0% of its available Capacity. Valid range is [0.0,1.0].
           send_empty_value: true
+        - name: 'preference'
+          type: Enum
+          description: |
+            This field indicates whether this backend should be fully utilized before sending traffic to backends
+            with default preference. This field cannot be set when loadBalancingScheme is set to 'EXTERNAL'. The possible values are:
+              - PREFERRED: Backends with this preference level will be filled up to their capacity limits first,
+                based on RTT.
+              - DEFAULT: If preferred backends don't have enough capacity, backends in this layer would be used and
+                traffic would be assigned based on the load balancing algorithm you use. This is the default
+          enum_values:
+            - 'PREFERRED'
+            - 'DEFAULT'
         - name: 'description'
           type: String
           description: |
@@ -1073,6 +1124,98 @@ properties:
       - 'MAGLEV'
       - 'WEIGHTED_MAGLEV'
       - 'WEIGHTED_ROUND_ROBIN'
+  - name: 'localityLbPolicies'
+    type: Array
+    description: |
+      A list of locality load balancing policies to be used in order of
+      preference. Either the policy or the customPolicy field should be set.
+      Overrides any value set in the localityLbPolicy field.
+
+      localityLbPolicies is only supported when the BackendService is referenced
+      by a URL Map that is referenced by a target gRPC proxy that has the
+      validateForProxyless field set to true.
+    item_type:
+      description: |
+        Container for either a built-in LB policy supported by gRPC or Envoy or
+        a custom one implemented by the end user.
+      type: NestedObject
+      properties:
+        - name: 'policy'
+          type: NestedObject
+          description: |
+            The configuration for a built-in load balancing policy.
+          properties:
+            - name: 'name'
+              type: Enum
+              description: |
+                The name of a locality load balancer policy to be used. The value
+                should be one of the predefined ones as supported by localityLbPolicy,
+                although at the moment only ROUND_ROBIN is supported.
+
+                This field should only be populated when the customPolicy field is not
+                used.
+
+                Note that specifying the same policy more than once for a backend is
+                not a valid configuration and will be rejected.
+
+                The possible values are:
+
+                * `ROUND_ROBIN`: This is a simple policy in which each healthy backend
+                                is selected in round robin order.
+
+                * `LEAST_REQUEST`: An O(1) algorithm which selects two random healthy
+                                  hosts and picks the host which has fewer active requests.
+
+                * `RING_HASH`: The ring/modulo hash load balancer implements consistent
+                              hashing to backends. The algorithm has the property that the
+                              addition/removal of a host from a set of N hosts only affects
+                              1/N of the requests.
+
+                * `RANDOM`: The load balancer selects a random healthy host.
+
+                * `ORIGINAL_DESTINATION`: Backend host is selected based on the client
+                                          connection metadata, i.e., connections are opened
+                                          to the same address as the destination address of
+                                          the incoming connection before the connection
+                                          was redirected to the load balancer.
+
+                * `MAGLEV`: used as a drop in replacement for the ring hash load balancer.
+                            Maglev is not as stable as ring hash but has faster table lookup
+                            build times and host selection times. For more information about
+                            Maglev, refer to https://ai.google/research/pubs/pub44824
+              required: true
+              enum_values:
+                - 'ROUND_ROBIN'
+                - 'LEAST_REQUEST'
+                - 'RING_HASH'
+                - 'RANDOM'
+                - 'ORIGINAL_DESTINATION'
+                - 'MAGLEV'
+        - name: 'customPolicy'
+          type: NestedObject
+          description: |
+            The configuration for a custom policy implemented by the user and
+            deployed with the client.
+          properties:
+            - name: 'name'
+              type: String
+              description: |
+                Identifies the custom policy.
+
+                The value should match the type the custom implementation is registered
+                with on the gRPC clients. It should follow protocol buffer
+                message naming conventions and include the full path (e.g.
+                myorg.CustomLbPolicy). The maximum length is 256 characters.
+
+                Note that specifying the same custom policy more than once for a
+                backend is not a valid configuration and will be rejected.
+              required: true
+            - name: 'data'
+              type: String
+              description: |
+                An arbitrary JSON object with configuration data, understood
+                by a locally installed custom policy implementation.
+              required: true
   - name: 'name'
     type: String
     description: |
@@ -1816,3 +1959,54 @@ properties:
           - 'tls_settings.0.authentication_config'
           - 'tls_settings.0.subject_alt_names'
           - 'tls_settings.0.sni'
+  - name: 'maxStreamDuration'
+    type: NestedObject
+    description: |
+      Specifies the default maximum duration (timeout) for streams to this service. Duration is computed from the
+      beginning of the stream until the response has been completely processed, including all retries. A stream that
+      does not complete in this duration is closed.
+      If not specified, there will be no timeout limit, i.e. the maximum duration is infinite.
+      This value can be overridden in the PathMatcher configuration of the UrlMap that references this backend service.
+      This field is only allowed when the loadBalancingScheme of the backend service is INTERNAL_SELF_MANAGED.
+    properties:
+      - name: 'seconds'
+        type: String
+        description: |
+          Span of time at a resolution of a second. Must be from 0 to 315,576,000,000 inclusive. (int64 format)
+        required: true
+      - name: 'nanos'
+        type: Integer
+        description: |
+          Span of time that's a fraction of a second at nanosecond resolution.
+          Durations less than one second are represented with a 0 seconds field and a positive nanos field.
+          Must be from 0 to 999,999,999 inclusive.
+  - name: 'securitySettings'
+    type: NestedObject
+    description: |
+      The security settings that apply to this backend service. This field is applicable to
+      a regional backend service with the service_protocol set to HTTP, HTTPS, HTTP2 or H2C, and
+      load_balancing_scheme set to INTERNAL_MANAGED, or with load_balancing_scheme set to
+      INTERNAL_SELF_MANAGED.
+    properties:
+      - name: 'clientTlsPolicy'
+        type: ResourceRef
+        description: |
+          ClientTlsPolicy is a resource that specifies how a client should authenticate
+          connections to backends of a service. This resource itself does not affect
+          configuration unless it is attached to a backend service resource.
+        diff_suppress_func: 'tpgresource.ProjectNumberDiffSuppress'
+        resource: 'ClientTlsPolicy'
+        imports: 'name'
+      - name: 'subjectAltNames'
+        type: Array
+        description: |
+          A list of alternate names to verify the subject identity in the certificate.
+          If specified, the client will verify that the server certificate's subject
+          alt name matches one of the specified values.
+        item_type:
+          type: String
+  - name: 'metadatas'
+    type: KeyValuePairs
+    description: |
+      Deployment metadata associated with the resource to be set by a GKE hub controller and read by the backend RCTH.
+      This field is only allowed when `load_balancing_scheme` is set to `INTERNAL_SELF_MANAGED`.

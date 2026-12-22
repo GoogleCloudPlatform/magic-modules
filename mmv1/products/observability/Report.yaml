@@ -58,6 +58,7 @@ samples:
       - name: observability_report_basic
       - name: observability_report_full
       - name: observability_report_update
+      - name: observability_report_re_enable_rendering_options
       - name: observability_report_unset_rendering_options_fields
       - name: observability_report_unset
   - name: observability_report_full

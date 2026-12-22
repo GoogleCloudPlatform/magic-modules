@@ -21850,6 +21850,35 @@ func TestAccContainerCluster_withWizSensorConfig(t *testing.T) {
 					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.proxy_secret_uri", ""),
 				),
 			},
+			{
+				ResourceName:      "google_container_cluster.with_wiz_sensor",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version = "latest" is a write-only input resolved by GKE; deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withWizSensorAllURIs(clusterName, suffix, networkName, subnetworkName, true),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.with_wiz_sensor", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.http_load_balancing.0.disabled", "true"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.enabled", "true"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.registry_secret_uri"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.proxy_secret_uri"),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.with_wiz_sensor",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version = "latest" is a write-only input resolved by GKE; deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
 		},
 	})
 }
@@ -22232,6 +22261,7 @@ func TestAccContainerCluster_withLinuxNodeConfigFields(t *testing.T) {
 	}
 
 	resourceName := "google_container_cluster.primary"
+	prefix := "node_config.0.linux_node_config.0."
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -22275,6 +22305,7 @@ func TestAccContainerCluster_withLinuxNodeConfigFields(t *testing.T) {
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.TestCheckResourceAttr(resourceName, prefix+"kernel_overrides.0.lru_gen.#", "0"),
 			},
 			{
 				ResourceName:            resourceName,
@@ -22299,6 +22330,37 @@ func TestAccContainerCluster_withLinuxNodeConfigFields(t *testing.T) {
 			},
 			{
 				Config: testAccContainerCluster_withLinuxNodeConfigFieldsStep5(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr(resourceName, prefix+"kernel_overrides.#", "0"),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withLinuxNodeConfigFieldsStep6(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withLinuxNodeConfigFieldsStep7(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						acctest.ExpectNoDelete(),
@@ -22333,13 +22395,35 @@ resource "google_container_cluster" "primary" {
       "https://www.googleapis.com/auth/cloud-platform",
     ]
     linux_node_config {
+      additional_etc_hosts {
+        host = "app.local"
+        ip   = "10.0.0.10"
+      }
+      additional_etc_resolv_conf {
+        key   = "options"
+        value = ["ndots:2"]
+      }
+      additional_etc_systemd_resolved_conf {
+        key   = "DNS"
+        value = ["8.8.8.8"]
+      }
       disk_io_scheduler {
         node_system_io_scheduler        = "mq-deadline"
         node_attached_disk_io_scheduler = "bfq"
       }
+      kernel_overrides {
+        kernel_commandline_overrides {
+          init_on_alloc = "INIT_ON_ALLOC_OFF"
+        }
+        lru_gen {
+          enabled    = true
+          min_ttl_ms = 1000
+        }
+      }
       node_vfio_config {
         dma_entry_limit = 65535
       }
+      time_zone = "UTC"
     }
   }
 }
@@ -22363,13 +22447,36 @@ resource "google_container_cluster" "primary" {
       "https://www.googleapis.com/auth/cloud-platform",
     ]
     linux_node_config {
+      additional_etc_hosts {
+        host = "api.local"
+        ip   = "10.0.0.20"
+      }
+      additional_etc_resolv_conf {
+        key   = "search"
+        value = ["example.com"]
+      }
+      additional_etc_systemd_resolved_conf {
+        key   = "FallbackDNS"
+        value = ["8.8.4.4"]
+      }
       disk_io_scheduler {
         node_system_io_scheduler        = "kyber"
         node_attached_disk_io_scheduler = "none"
       }
+      kernel_overrides {
+        kernel_commandline_overrides {
+          init_on_alloc        = "INIT_ON_ALLOC_OFF"
+          spec_rstack_overflow = "SPEC_RSTACK_OVERFLOW_OFF"
+        }
+        lru_gen {
+          enabled    = true
+          min_ttl_ms = 2000
+        }
+      }
       node_vfio_config {
         dma_entry_limit = 131072
       }
+      time_zone = "America/New_York"
     }
   }
 }
@@ -22393,9 +22500,24 @@ resource "google_container_cluster" "primary" {
       "https://www.googleapis.com/auth/cloud-platform",
     ]
     linux_node_config {
+      additional_etc_resolv_conf {
+        key = "search"
+      }
+      additional_etc_systemd_resolved_conf {
+        key = "FallbackDNS"
+      }
       disk_io_scheduler {
         node_attached_disk_io_scheduler = "none"
       }
+      kernel_overrides {
+        kernel_commandline_overrides {
+          spec_rstack_overflow = "SPEC_RSTACK_OVERFLOW_OFF"
+        }
+        lru_gen {
+          enabled = false
+        }
+      }
+      time_zone = "America/New_York"
     }
   }
 }
@@ -22422,6 +22544,15 @@ resource "google_container_cluster" "primary" {
       disk_io_scheduler {
         node_system_io_scheduler = "kyber"
       }
+      kernel_overrides {
+        kernel_commandline_overrides {
+          init_on_alloc = "INIT_ON_ALLOC_OFF"
+        }
+        lru_gen {
+          enabled = true
+        }
+      }
+      time_zone = "America/New_York"
     }
   }
 }
@@ -22429,6 +22560,62 @@ resource "google_container_cluster" "primary" {
 }
 
 func testAccContainerCluster_withLinuxNodeConfigFieldsStep5(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_config {
+    image_type = "COS_CONTAINERD"
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform",
+    ]
+    linux_node_config {
+      kernel_overrides {
+        lru_gen {}
+      }
+      time_zone = "America/Los_Angeles"
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withLinuxNodeConfigFieldsStep6(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_config {
+    image_type = "COS_CONTAINERD"
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform",
+    ]
+    linux_node_config {
+      kernel_overrides {
+        kernel_commandline_overrides {
+          init_on_alloc = "INIT_ON_ALLOC_OFF"
+        }
+      }
+      time_zone = "America/Los_Angeles"
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withLinuxNodeConfigFieldsStep7(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_container_cluster" "primary" {
   name                = "%{cluster}"
@@ -22466,6 +22653,7 @@ func TestAccContainerCluster_withNodePoolLinuxNodeConfigFields(t *testing.T) {
 	}
 
 	resourceName := "google_container_cluster.primary"
+	prefix := "node_pool.0.node_config.0.linux_node_config.0."
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -22509,6 +22697,7 @@ func TestAccContainerCluster_withNodePoolLinuxNodeConfigFields(t *testing.T) {
 						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.TestCheckResourceAttr(resourceName, prefix+"kernel_overrides.0.lru_gen.#", "0"),
 			},
 			{
 				ResourceName:            resourceName,
@@ -22533,6 +22722,37 @@ func TestAccContainerCluster_withNodePoolLinuxNodeConfigFields(t *testing.T) {
 			},
 			{
 				Config: testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep5(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr(resourceName, prefix+"kernel_overrides.#", "0"),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep6(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep7(context),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						acctest.ExpectNoDelete(),
@@ -22569,13 +22789,35 @@ resource "google_container_cluster" "primary" {
         "https://www.googleapis.com/auth/cloud-platform",
       ]
       linux_node_config {
+        additional_etc_hosts {
+          host = "app.local"
+          ip   = "10.0.0.10"
+        }
+        additional_etc_resolv_conf {
+          key   = "options"
+          value = ["ndots:2"]
+        }
+        additional_etc_systemd_resolved_conf {
+          key   = "DNS"
+          value = ["8.8.8.8"]
+        }
         disk_io_scheduler {
           node_system_io_scheduler        = "mq-deadline"
           node_attached_disk_io_scheduler = "bfq"
         }
+        kernel_overrides {
+          kernel_commandline_overrides {
+            init_on_alloc = "INIT_ON_ALLOC_OFF"
+          }
+          lru_gen {
+            enabled    = true
+            min_ttl_ms = 1000
+          }
+        }
         node_vfio_config {
           dma_entry_limit = 65535
         }
+        time_zone = "UTC"
       }
     }
   }
@@ -22602,13 +22844,36 @@ resource "google_container_cluster" "primary" {
         "https://www.googleapis.com/auth/cloud-platform",
       ]
       linux_node_config {
+        additional_etc_hosts {
+          host = "api.local"
+          ip   = "10.0.0.20"
+        }
+        additional_etc_resolv_conf {
+          key   = "search"
+          value = ["example.com"]
+        }
+        additional_etc_systemd_resolved_conf {
+          key   = "FallbackDNS"
+          value = ["8.8.4.4"]
+        }
         disk_io_scheduler {
           node_system_io_scheduler        = "kyber"
           node_attached_disk_io_scheduler = "none"
         }
+        kernel_overrides {
+          kernel_commandline_overrides {
+            init_on_alloc        = "INIT_ON_ALLOC_OFF"
+            spec_rstack_overflow = "SPEC_RSTACK_OVERFLOW_OFF"
+          }
+          lru_gen {
+            enabled    = true
+            min_ttl_ms = 2000
+          }
+        }
         node_vfio_config {
           dma_entry_limit = 131072
         }
+        time_zone = "America/New_York"
       }
     }
   }
@@ -22635,9 +22900,24 @@ resource "google_container_cluster" "primary" {
         "https://www.googleapis.com/auth/cloud-platform",
       ]
       linux_node_config {
+        additional_etc_resolv_conf {
+          key = "search"
+        }
+        additional_etc_systemd_resolved_conf {
+          key = "FallbackDNS"
+        }
         disk_io_scheduler {
           node_attached_disk_io_scheduler = "none"
         }
+        kernel_overrides {
+          kernel_commandline_overrides {
+            spec_rstack_overflow = "SPEC_RSTACK_OVERFLOW_OFF"
+          }
+          lru_gen {
+            enabled = false
+          }
+        }
+        time_zone = "America/New_York"
       }
     }
   }
@@ -22667,6 +22947,15 @@ resource "google_container_cluster" "primary" {
         disk_io_scheduler {
           node_system_io_scheduler = "kyber"
         }
+        kernel_overrides {
+          kernel_commandline_overrides {
+            init_on_alloc = "INIT_ON_ALLOC_OFF"
+          }
+          lru_gen {
+            enabled = true
+          }
+        }
+        time_zone = "America/New_York"
       }
     }
   }
@@ -22675,6 +22964,68 @@ resource "google_container_cluster" "primary" {
 }
 
 func testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep5(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_pool {
+    name               = "%{node_pool}"
+    initial_node_count = 1
+    node_config {
+      image_type = "COS_CONTAINERD"
+      oauth_scopes = [
+        "https://www.googleapis.com/auth/cloud-platform",
+      ]
+      linux_node_config {
+        kernel_overrides {
+          lru_gen {}
+        }
+        time_zone = "America/Los_Angeles"
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep6(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_pool {
+    name               = "%{node_pool}"
+    initial_node_count = 1
+    node_config {
+      image_type = "COS_CONTAINERD"
+      oauth_scopes = [
+        "https://www.googleapis.com/auth/cloud-platform",
+      ]
+      linux_node_config {
+        kernel_overrides {
+          kernel_commandline_overrides {
+            init_on_alloc = "INIT_ON_ALLOC_OFF"
+          }
+        }
+        time_zone = "America/Los_Angeles"
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep7(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_container_cluster" "primary" {
   name                = "%{cluster}"

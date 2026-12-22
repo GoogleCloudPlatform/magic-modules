@@ -51,11 +51,24 @@ samples:
           cluster: my-cluster
   - name: gkeonprem_bare_metal_node_pool_full
     primary_resource_id: nodepool-full
+    resource_id_vars:
+      name: my-nodepool
+      cluster: my-cluster
     steps:
       - name: gkeonprem_bare_metal_node_pool_full
-        resource_id_vars:
-          name: my-nodepool
-          cluster: my-cluster
+        vars:
+          registry_pull_qps: '10'
+          registry_burst: '12'
+          serialize_image_pulls_disabled: 'true'
+          concurrent_nodes: '2'
+          minimum_available_nodes: '1'
+      - name: gkeonprem_bare_metal_node_pool_full
+        vars:
+          registry_pull_qps: '0'
+          registry_burst: '15'
+          serialize_image_pulls_disabled: 'false'
+          concurrent_nodes: '3'
+          minimum_available_nodes: '0'
 parameters:
   - name: name
     type: String
@@ -167,6 +180,69 @@ properties:
           An object containing a list of "key": value pairs.
           For example: { "name": "wrench", "mass": "1.3kg", "count": "3" }.
         default_from_api: true
+      - name: kubeletConfig
+        type: NestedObject
+        description: |
+          The modifiable kubelet configurations for the bare metal machines.
+        allow_empty_object: true
+        properties:
+          - name: registryPullQps
+            type: Integer
+            description: |
+              The limit of registry pulls per second.
+              Setting this value to 0 means no limit.
+              Updating this field may impact scalability by changing the amount of
+              traffic produced by image pulls.
+              Defaults to 5.
+            default_value: 5
+            send_empty_value: true
+          - name: registryBurst
+            type: Integer
+            description: |
+              The maximum size of bursty pulls, temporarily allows pulls to burst to this
+              number, while still not exceeding `registry_pull_qps`.
+              The value must not be a negative number.
+              Updating this field may impact scalability by changing the amount of
+              traffic produced by image pulls.
+              Defaults to 10.
+            default_value: 10
+            send_empty_value: true
+          - name: serializeImagePullsDisabled
+            type: Boolean
+            description: |
+              When set to `true`, disables serializing image pulls so the Kubelet can
+              pull multiple images at a time. When `false` (the default), the Kubelet
+              pulls images one at a time.
+              We recommend *not* changing the default value on nodes that run docker
+              daemon with version < 1.9 or an Another Union File System (Aufs) storage
+              backend. Issue https://github.com/kubernetes/kubernetes/issues/10959 has
+              more details.
+            send_empty_value: true
+  - name: upgradePolicy
+    type: NestedObject
+    description: |
+      The worker node pool upgrade policy.
+    properties:
+      - name: parallelUpgradeConfig
+        type: NestedObject
+        description: |
+          The parallel upgrade settings for worker node pools.
+        allow_empty_object: true
+        properties:
+          - name: concurrentNodes
+            type: Integer
+            description: |
+              The maximum number of nodes that can be upgraded at once.
+          - name: minimumAvailableNodes
+            type: Integer
+            description: |
+              The minimum number of nodes that should be healthy and available
+              during an upgrade. Setting this value to `0` allows zero nodes to remain
+              available during an upgrade. When omitted, a node-count-based availability
+              floor is used instead. See
+              https://cloud.google.com/anthos/clusters/docs/bare-metal/latest/how-to/upgrade#np-strategy
+              for details.
+            custom_expand: 'templates/terraform/custom_expand/gkeonprem_bare_metal_node_pool_minimum_available_nodes.go.tmpl'
   - name: status
     type: NestedObject
     description: |

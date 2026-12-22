@@ -72,11 +72,9 @@ properties:
     type: String
     description: |
       The number of the Google Project that Firebase is enabled on.
-    min_version: beta
     output: true
   - name: displayName
     type: String
     description: |
       The GCP project display name
-    min_version: beta
     output: true

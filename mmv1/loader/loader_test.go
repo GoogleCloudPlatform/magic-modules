@@ -3,7 +3,6 @@ package loader_test
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -12,12 +11,24 @@ import (
 )
 
 func TestValidateAllProducts(t *testing.T) {
-	_, testFilePath, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("failed to resolve test file path")
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("failed to get working directory: %v", err)
 	}
-	mmv1Dir := filepath.Dir(filepath.Dir(testFilePath))
-	if _, err := os.Stat(filepath.Join(mmv1Dir, "products")); os.IsNotExist(err) {
+	candidates := []string{filepath.Dir(wd)}
+	if srcdir, ws := os.Getenv("TEST_SRCDIR"), os.Getenv("TEST_WORKSPACE"); srcdir != "" && ws != "" {
+		candidates = append(candidates, filepath.Join(srcdir, ws, "mmv1"))
+	}
+	mmv1Dir := candidates[0]
+	found := false
+	for _, dir := range candidates {
+		if _, err := os.Stat(filepath.Join(dir, "products")); err == nil {
+			mmv1Dir = dir
+			found = true
+			break
+		}
+	}
+	if !found {
 		t.Skipf("products directory not found at %s (sandboxed test run)", mmv1Dir)
 	}
 

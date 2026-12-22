@@ -22,6 +22,7 @@ func TestAccDialogflowCXSecuritySettings_dialogflowcxSecuritySettings_update(t *
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDialogflowCXSecuritySettingsDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDialogflowCXSecuritySettings_dialogflowcxSecuritySettings_basic(context),

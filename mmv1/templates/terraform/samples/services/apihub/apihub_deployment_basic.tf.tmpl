@@ -1,0 +1,16 @@
+resource "google_apihub_deployment" "{{$.PrimaryResourceId}}" {
+  project       = "{{index $.Vars "project"}}"
+  location      = "us-central1"
+  deployment_id = "{{index $.ResourceIdVars "deployment_id"}}"
+  display_name  = "Example Deployment"
+  resource_uri  = "organizations/example-org/environments/dev/apis/{{index $.ResourceIdVars "deployment_id"}}"
+  endpoints     = ["https://example.com/api"]
+
+  deployment_type {
+    enum_values {
+      values {
+        id = "apigee"
+      }
+    }
+  }
+}

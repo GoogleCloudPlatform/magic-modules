@@ -73,7 +73,6 @@ parameters:
       The GCP location for the TPU. If it is not provided, the provider zone is used.
     immutable: true
     url_param_only: true
-    min_version: beta
     default_from_api: true
 properties:
   - name: name
@@ -82,7 +81,6 @@ properties:
     description: |
       The immutable name of the TPU.
     immutable: true
-    min_version: beta
     custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
   - name: runtimeVersion
     type: String
@@ -90,14 +88,12 @@ properties:
     description: |
       Runtime version for the TPU.
     immutable: true
-    min_version: beta
   - name: acceleratorType
     type: String
     description: |
       TPU accelerator type for the TPU. `accelerator_type` cannot be used at the same time as
       `accelerator_config`. If neither is specified, `accelerator_type` defaults to 'v2-8'.
     immutable: true
-    min_version: beta
     conflicts:
       - accelerator_config
     default_from_api: true
@@ -105,7 +101,6 @@ properties:
     type: String
     description: |
       Text description of the TPU.
-    min_version: beta
   - name: cidrBlock
     type: String
     description: |
@@ -116,14 +111,12 @@ properties:
       with any subnetworks in the user's provided network, or the provided network is peered with
       another network that is using that CIDR block.
     immutable: true
-    min_version: beta
     default_from_api: true
   - name: networkConfig
     type: NestedObject
     description: |
       Network configurations for the TPU node.
     immutable: true
-    min_version: beta
     conflicts:
       - network_configs
     default_from_api: true
@@ -134,7 +127,6 @@ properties:
           The name of the network for the TPU node. It must be a preexisting Google Compute Engine
           network. If none is provided, "default" will be used.
         immutable: true
-        min_version: beta
         default_from_api: true
       - name: subnetwork
         type: String
@@ -142,7 +134,6 @@ properties:
           The name of the subnetwork for the TPU node. It must be a preexisting Google Compute
           Engine subnetwork. If none is provided, "default" will be used.
         immutable: true
-        min_version: beta
         default_from_api: true
       - name: enableExternalIps
         type: Boolean
@@ -151,7 +142,6 @@ properties:
           false, the specified subnetwork or network should have Private Google Access enabled.
         immutable: true
         send_empty_value: true
-        min_version: beta
       - name: canIpForward
         type: Boolean
         description: |
@@ -159,20 +149,17 @@ properties:
           IPs. This is required if you plan to use the TPU workers to forward routes.
         immutable: true
         send_empty_value: true
-        min_version: beta
       - name: queueCount
         type: Integer
         description: |
           Specifies networking queue count for TPU VM instance's network interface.
         immutable: true
-        min_version: beta
   - name: networkConfigs
     type: Array
     description: |
       Repeated network configurations for the TPU node. This field is used to specify multiple
       network configs for the TPU node.
     immutable: true
-    min_version: beta
     conflicts:
       - network_config
     item_type:
@@ -184,7 +171,6 @@ properties:
             The name of the network for the TPU node. It must be a preexisting Google Compute Engine
             network. If none is provided, "default" will be used.
           immutable: true
-          min_version: beta
           default_from_api: true
         - name: subnetwork
           type: String
@@ -192,7 +178,6 @@ properties:
             The name of the subnetwork for the TPU node. It must be a preexisting Google Compute
             Engine subnetwork. If none is provided, "default" will be used.
           immutable: true
-          min_version: beta
           default_from_api: true
         - name: enableExternalIps
           type: Boolean
@@ -201,7 +186,6 @@ properties:
             false, the specified subnetwork or network should have Private Google Access enabled.
           immutable: true
           send_empty_value: true
-          min_version: beta
         - name: canIpForward
           type: Boolean
           description: |
@@ -209,20 +193,17 @@ properties:
             IPs. This is required if you plan to use the TPU workers to forward routes.
           immutable: true
           send_empty_value: true
-          min_version: beta
         - name: queueCount
           type: Integer
           description: |
             Specifies networking queue count for TPU VM instance's network interface.
           immutable: true
-          min_version: beta
   - name: serviceAccount
     type: NestedObject
     description: |
       The Google Cloud Platform Service Account to be used by the TPU node VMs. If None is
       specified, the default compute service account will be used.
     immutable: true
-    min_version: beta
     default_from_api: true
     properties:
       - name: email
@@ -230,7 +211,6 @@ properties:
         description: |
           Email address of the service account. If empty, default Compute service account will be used.
         immutable: true
-        min_version: beta
         default_from_api: true
       - name: scope
         type: Array
@@ -238,7 +218,6 @@ properties:
           The list of scopes to be made available for this service account. If empty, access to all
           Cloud APIs will be allowed.
         immutable: true
-        min_version: beta
         diff_suppress_func: tpuServiceAccountAddedScopesSuppress
         default_from_api: true
         item_type:
@@ -248,7 +227,6 @@ properties:
     description: |
       The scheduling options for this node.
     immutable: true
-    min_version: beta
     properties:
       - name: preemptible
         type: Boolean
@@ -256,25 +234,21 @@ properties:
           Defines whether the node is preemptible.
         immutable: true
         send_empty_value: true
-        min_version: beta
       - name: reserved
         type: Boolean
         description: |
           Whether the node is created under a reservation.
         immutable: true
         send_empty_value: true
-        min_version: beta
       - name: spot
         type: Boolean
         description: |
           Optional. Defines whether the node is Spot VM.
         immutable: true
-        min_version: beta
   - name: dataDisks
     type: Array
     description: |
       The additional data disks for the Node.
-    min_version: beta
     item_type:
       type: NestedObject
       properties:
@@ -284,14 +258,12 @@ properties:
           description: |
             Specifies the full path to an existing disk. For example:
             "projects/my-project/zones/us-central1-c/disks/my-disk".
-          min_version: beta
         - name: mode
           type: Enum
           default_value: READ_WRITE
           description: |
             The mode in which to attach this disk. If not specified, the default is READ_WRITE
             mode. Only applicable to dataDisks.
-          min_version: beta
           enum_values:
             - READ_WRITE
             - READ_ONLY
@@ -300,7 +272,6 @@ properties:
     description: |
       Shielded Instance options.
     immutable: true
-    min_version: beta
     properties:
       - name: enableSecureBoot
         type: Boolean
@@ -309,14 +280,12 @@ properties:
           Defines whether the instance has Secure Boot enabled.
         immutable: true
         send_empty_value: true
-        min_version: beta
   - name: acceleratorConfig
     type: NestedObject
     description: |
       The AccleratorConfig for the TPU Node. `accelerator_config` cannot be used at the same time
       as `accelerator_type`. If neither is specified, `accelerator_type` defaults to 'v2-8'.
     immutable: true
-    min_version: beta
     conflicts:
       - accelerator_type
     default_from_api: true
@@ -327,27 +296,22 @@ properties:
         description: |
           Type of TPU. Please select one of the allowed types: https://cloud.google.com/tpu/docs/reference/rest/v2/AcceleratorConfig#Type
         immutable: true
-        min_version: beta
       - name: topology
         type: String
         required: true
         description: |
           Topology of TPU in chips.
         immutable: true
-        min_version: beta
   - name: labels
     type: KeyValueLabels
     description: Resource labels to represent user-provided metadata.
-    min_version: beta
   - name: metadata
     type: KeyValuePairs
     description: Custom metadata to apply to the TPU Node. Can set startup-script and shutdown-script.
-    min_version: beta
   - name: tags
     type: Array
     description: |
       Tags to apply to the TPU Node. Tags are used to identify valid sources or targets for network firewalls.
-    min_version: beta
     item_type:
       type: String
   - name: state
@@ -355,44 +319,37 @@ properties:
     description: |
       The current state for the TPU Node.
     output: true
-    min_version: beta
   - name: health
     type: String
     description: |
       The health status of the TPU node.
     output: true
-    min_version: beta
   - name: healthDescription
     type: String
     description: |
       If this field is populated, it contains a description of why the TPU Node is unhealthy.
     output: true
-    min_version: beta
   - name: apiVersion
     type: String
     description: |
       The API version that created this Node.
     output: true
-    min_version: beta
   - name: queuedResource
     type: String
     description: |
       The qualified name of the QueuedResource that requested this Node.
     output: true
-    min_version: beta
   - name: multisliceNode
     type: Boolean
     description: |
       Whether the Node belongs to a Multislice group.
     output: true
-    min_version: beta
   - name: networkEndpoints
     type: Array
     description: |
       The network endpoints where TPU workers can be accessed and sent work. It is recommended that
       runtime clients of the node reach out to the 0th entry in this map first.
     output: true
-    min_version: beta
     item_type:
       type: NestedObject
       properties:
@@ -401,32 +358,27 @@ properties:
           description: |
             The internal IP address of this network endpoint.
           output: true
-          min_version: beta
         - name: port
           type: Integer
           description: |
             The port of this network endpoint.
           output: true
-          min_version: beta
         - name: accessConfig
           type: NestedObject
           description: |
             The access config for the TPU worker.
           output: true
-          min_version: beta
           properties:
             - name: externalIp
               type: String
               description: |
                 An external IP address associated with the TPU worker.
               output: true
-              min_version: beta
   - name: symptoms
     type: Array
     description: |
       The Symptoms that have occurred to the TPU Node.
     output: true
-    min_version: beta
     item_type:
       type: NestedObject
       properties:
@@ -435,22 +387,18 @@ properties:
           description: |
             Timestamp when the Symptom is created.
           output: true
-          min_version: beta
         - name: symptomType
           type: String
           description: |
             Type of the Symptom.
           output: true
-          min_version: beta
         - name: details
           type: String
           description: |
             Detailed information of the current Symptom.
           output: true
-          min_version: beta
         - name: workerId
           type: String
           description: |
             A string used to uniquely distinguish a worker within a TPU node.
           output: true
-          min_version: beta

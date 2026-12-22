@@ -19,7 +19,6 @@ references:
     QUICKSTART_TITLE: https://cloud.google.com/secure-access-connect/docs/overview
   api: https://cloud.google.com/secure-access-connect/docs/reference/network-security/rest/v1beta1/projects.locations.sacRealms
 base_url: projects/{{project}}/locations/global/sacRealms
-min_version: beta
 immutable: true
 self_link: projects/{{project}}/locations/global/sacRealms/{{name}}
 create_url: projects/{{project}}/locations/global/sacRealms?sacRealmId={{name}}
@@ -31,13 +30,16 @@ async:
 autogen_async: true
 samples:
   - name: sac_realm_prisma_access
-    min_version: beta
     primary_resource_id: default
     steps:
       - name: sac_realm_prisma_access
-        min_version: beta
         resource_id_vars:
           resource_name: sac-realm-name
+  - name: sac_realm_basic
+    exclude_basic_doc: true
+    primary_resource_id: default
+    resource_id_vars:
+      resource_name: sac-realm-name
   - name: sac_realm_symantec_cloud_swg
     min_version: beta
     exclude_test: true
@@ -95,6 +97,7 @@ properties:
     description: State of the realm.
     output: true
   - name: symantecOptions
+    min_version: beta
     description: Configuration required for Symantec realms.
     type: NestedObject
     properties:

@@ -219,6 +219,16 @@ properties:
         description: |-
           Setting this to true allows the git and http proxies to perform actions on
           behalf of the user configured under the account connector.
+      - name: httpProxyBaseUri
+        type: String
+        description: |
+          The base URI of the HTTP proxy endpoint when the proxy is enabled.
+          Has the format `https://{generatedID}-a-h-{shortRegion}.developerconnect.dev`.
+        output: true
+  - name: uid
+    type: String
+    description: A system-assigned unique identifier for the Account Connector.
+    output: true
   - name: updateTime
     type: String
     description: The timestamp when the accountConnector was updated.

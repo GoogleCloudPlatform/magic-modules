@@ -63,6 +63,13 @@ custom_code:
   post_update: 'templates/terraform/post_create/compute_backend_service_security_policy.go.tmpl'
   tgc_decoder: 'templates/tgc_next/decoders/compute_backend_service.go.tmpl'
 schema_version: 1
+sweeper:
+  dependencies:
+    - "google_compute_url_map"
+    - "google_compute_global_forwarding_rule"
+    - "google_compute_forwarding_rule"
+    - "google_compute_target_tcp_proxy"
+    - "google_compute_target_ssl_proxy"
 samples:
   - name: 'backend_service_basic'
     primary_resource_id: 'default'
@@ -71,6 +78,14 @@ samples:
         resource_id_vars:
           backend_service_name: 'backend-service'
           health_check_name: 'health-check'
+  - name: 'backend_service_metadatas'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      backend_service_name: 'backend-service-metadatas'
+    steps:
+      - name: 'backend_service_metadatas'
+      - name: 'backend_service_metadatas_update'
+      - name: 'backend_service_metadatas_unset'
   - name: 'backend_service_external_iap'
     primary_resource_id: 'default'
     steps:
@@ -232,6 +247,24 @@ samples:
         resource_id_vars:
           backend_service_name: 'backend-service'
           authentication_name: 'authentication'
+  - name: 'backend_service_connection_tracking_policy'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      backend_service_name: 'backend-service'
+    steps:
+      - name: 'backend_service_connection_tracking_policy'
+        vars:
+          connection_persistence_on_unhealthy_backends: 'NEVER_PERSIST'
+          tracking_mode: 'PER_CONNECTION'
+      - name: 'backend_service_connection_tracking_policy'
+        vars:
+          connection_persistence_on_unhealthy_backends: 'ALWAYS_PERSIST'
+          tracking_mode: null
+      - name: 'backend_service_connection_tracking_policy'
+        vars:
+          connection_persistence_on_unhealthy_backends: null
+          tracking_mode: 'PER_CONNECTION'
+      - name: 'backend_service_connection_tracking_policy_unset'
 parameters:
 properties:
   - name: 'affinityCookieTtlSec'
@@ -882,6 +915,55 @@ properties:
           connections, but still work to finish started).
         api_name: drainingTimeoutSec
         default_value: 300
+  - name: 'connectionTrackingPolicy'
+    type: NestedObject
+    description: |
+      Connection Tracking configuration for this BackendService.
+      This is available only for Global External Passthrough Network Load Balancers.
+    properties:
+      - name: 'connectionPersistenceOnUnhealthyBackends'
+        type: Enum
+        description: |
+          Specifies connection persistence when backends are unhealthy.
+
+          If set to `DEFAULT_FOR_PROTOCOL`, the existing connections persist on
+          unhealthy backends only for connection-oriented protocols (TCP and SCTP)
+          and only if the Tracking Mode is PER_CONNECTION (default tracking mode)
+          or the Session Affinity is configured for 5-tuple. They do not persist
+          for UDP.
+
+          If set to `NEVER_PERSIST`, after a backend becomes unhealthy, the existing
+          connections on the unhealthy backend are never persisted on the unhealthy
+          backend. They are always diverted to newly selected healthy backends
+          (unless all backends are unhealthy).
+
+          If set to `ALWAYS_PERSIST`, existing connections always persist on
+          unhealthy backends regardless of protocol and session affinity. It is
+          generally not recommended to use this mode overriding the default.
+        default_value: 'DEFAULT_FOR_PROTOCOL'
+        enum_values:
+          - 'DEFAULT_FOR_PROTOCOL'
+          - 'NEVER_PERSIST'
+          - 'ALWAYS_PERSIST'
+      - name: 'trackingMode'
+        type: Enum
+        description: |
+          Specifies the key used for connection tracking. For Global External Passthrough
+          Network Load Balancers, only `PER_CONNECTION` is supported.
+
+          `PER_CONNECTION`: The Connection Tracking is performed as per the
+          Connection Key (default Hash Method) for the specific protocol.
+        default_value: 'PER_CONNECTION'
+        enum_values:
+          - 'PER_CONNECTION'
+      - name: 'idleTimeoutSec'
+        type: Integer
+        description: |
+          Specifies how long to keep a Connection Tracking entry while there is
+          no matching traffic (in seconds). For Global External Passthrough
+          Network Load Balancers, this value is always 60 seconds and cannot
+          be modified.
+        output: true
   - name: 'creationTimestamp'
     type: Time
     description: |
@@ -1709,6 +1791,11 @@ properties:
     description: |
       URL to networkservices.ServiceLbPolicy resource.
       Can only be set if load balancing scheme is EXTERNAL_MANAGED, INTERNAL_MANAGED or INTERNAL_SELF_MANAGED. For a global backend service, the service lb policy must be global. For a regional backend service, the service lb policy must be regional and in the same region.
+  - name: 'metadatas'
+    type: KeyValuePairs
+    description: |
+      Deployment metadata associated with the resource.
+      Only applicable when `load_balancing_scheme` is set to `INTERNAL_SELF_MANAGED`.
   - name: 'tlsSettings'
     type: NestedObject
     description: |
@@ -1805,7 +1892,6 @@ properties:
               - 'ZONAL_AFFINITY_SPILL_CROSS_ZONE'
               - 'ZONAL_AFFINITY_STAY_WITHIN_ZONE'
             default_value: 'ZONAL_AFFINITY_DISABLED'
-            min_version: beta
           - name: 'spilloverRatio'
             type: Double
             description: |
@@ -1814,7 +1900,6 @@ properties:
               distributes new connections to all healthy endpoints in the local zone only. When the ratio of the count
               of healthy backend endpoints in a zone to the count of backend endpoints in that same zone is below this
               threshold, the load balancer distributes all new connections to all healthy endpoints across all zones.
-            min_version: beta
   - name: 'dynamicForwarding'
     type: NestedObject
     description: |
@@ -1841,14 +1926,12 @@ properties:
         properties:
           - name: 'enabled'
             type: Boolean
-            min_version: beta
             description: |
               A boolean flag enabling dynamic forwarding proxy.
             immutable: true
             required: true
           - name: 'proxyMode'
             type: Enum
-            min_version: beta
             description: |
               Determines the dynamic forwarding proxy mode
             enum_values:

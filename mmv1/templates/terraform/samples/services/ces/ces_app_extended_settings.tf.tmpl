@@ -1,0 +1,54 @@
+resource "google_ces_app" "{{$.PrimaryResourceId}}" {
+  app_id       = "{{index $.ResourceIdVars "app_id"}}"
+  location     = "us"
+  display_name = "{{index $.ResourceIdVars "display_name"}}"
+
+  logging_settings {
+    conversation_logging_settings {
+      disable_conversation_logging = true
+    }
+
+    evaluation_audio_recording_config {
+      gcs_bucket      = "{{index $.Vars "eval_gcs_bucket"}}"
+      gcs_path_prefix = "{{index $.Vars "eval_gcs_path_prefix"}}"
+    }
+
+    unredacted_audio_recording_config {
+      gcs_bucket      = "{{index $.Vars "unredacted_gcs_bucket"}}"
+      gcs_path_prefix = "{{index $.Vars "unredacted_gcs_path_prefix"}}"
+    }
+  }
+
+  variable_declarations {
+    name        = "items_list"
+    description = "Array variable with item count constraints"
+    schema {
+      type      = "ARRAY"
+      min_items = {{index $.Vars "min_items"}}
+      max_items = {{index $.Vars "max_items"}}
+    }
+  }
+
+  variable_declarations {
+    name        = "score"
+    description = "Number variable with value bounds"
+    schema {
+      type    = "NUMBER"
+      minimum = {{index $.Vars "minimum"}}
+      maximum = {{index $.Vars "maximum"}}
+    }
+  }
+
+  default_channel_profile {
+    channel_type            = "WEB_UI"
+    profile_id              = "profile-id"
+    noise_suppression_level = "{{index $.Vars "noise_suppression_level"}}"
+    instagram_config {
+      instagram_account_id = "{{index $.Vars "instagram_account_id"}}"
+    }
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+}

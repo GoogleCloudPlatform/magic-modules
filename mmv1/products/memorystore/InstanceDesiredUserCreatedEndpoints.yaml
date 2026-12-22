@@ -39,12 +39,9 @@ timeouts:
   insert_minutes: 60
   update_minutes: 120
   delete_minutes: 30
-sweeper:
-  url_substitutions:
-    - region: us-central1
-    - region: us-west1
-    - region: us-east4
-    - region: northamerica-south1
+# Manages endpoints on an existing google_memorystore_instance via PATCH/custom_delete;
+# the parent instance is swept by google_memorystore_instance.
+exclude_sweeper: true
 async:
   type: OpAsync
   operation:

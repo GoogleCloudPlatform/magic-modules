@@ -85,12 +85,14 @@ Computed-only (`output: true` in MMv1, or `Computed: true` without `Optional`/`R
 - The field is only populated when an optional parent block or feature is configured—extend an existing acceptance test to enable it rather than adding a new one.
 - The field has non-trivial `custom_flatten` or decoder logic—prefer a focused [unit test]({{< ref "#add-unit-tests" >}}) (and run an existing acceptance test to verify live API responses).
 
+When an acceptance test needs PEM certificates, public keys, or private keys (or other common fixtures), reuse committed shared fixtures in `mmv1/third_party/terraform/test-fixtures/` (such as `cert.pem` and `private-key.pem`) or service-local fixtures under `mmv1/third_party/terraform/services/<product>/test-fixtures/` rather than inline fake placeholders or split `"-----BEGIN " + "PRIVATE KEY-----"` strings. Reference shared fixtures via `../../test-fixtures/...` and service-local fixtures via `test-fixtures/...` (for example, `file("../../test-fixtures/cert.pem")` or `filebase64("../../test-fixtures/openapi.yaml")`)—MMv1 automatically renders all fixture paths as `/path/to/<file>` in generated docs. Add a new service-local fixture only when the shared ones do not fit.
+
 {{% tabs "add-acceptance-test" %}}
 {{< tab "MMv1" >}}
 
 ### Steps
 
-1. Add an entry to your `RESOURCE_NAME.yaml` file's `samples` list. Each sample can contain multiple steps: the first step generates a `create` test, and subsequent steps generate in-place `update` tests (with `ResourceActionUpdate` plan checks and import/ResourceIdentity checks automatically). Prefer `samples` over handwritten tests for MMv1 resources. For a comprehensive reference, see [MMv1 sample reference ↗]({{< ref "/reference/sample" >}}).
+1. Add an entry to your `RESOURCE_NAME.yaml` file's `samples` list. Each sample can contain multiple steps: the first step generates a `create` test, and subsequent steps generate in-place `update` tests (with `ResourceActionUpdate` plan checks and import/ResourceIdentity checks automatically). Prefer `samples` over handwritten tests for MMv1 resources, and extend existing samples or update tests instead of adding duplicates. For a comprehensive reference, see [MMv1 sample reference ↗]({{< ref "/reference/sample" >}}).
 
    When defining variables for your steps, follow these guidelines:
    - **Use `resource_id_vars` for resource identifiers** (like names or IDs) that need to be unique. Values automatically receive a `tf-test` prefix and random suffix, unless they contain an underscore `_`, in which case they receive a `tf_test` prefix and random suffix. If a resource name doesn't support hyphens `-` or underscores `_`, use `test_vars_overrides` instead. For non-identifier variables, use `vars`.
@@ -190,6 +192,7 @@ Computed-only (`output: true` in MMv1, or `Computed: true` without `Optional`/`R
       - Add `min_version: beta` at the top sample level
    - If only a single test step is beta-only
       - Add `min_version: beta` at the individual step level
+   - If a GA resource depends on a beta-only Terraform resource in tests, keep the resource schema ungated in GA, gate only the sample with `min_version: beta` (matching sibling conventions), and verify it against `google-beta` rather than gating the schema or adding a raw HTTP bootstrapper.
 
 {{< /tab >}}
 {{< tab "Handwritten" >}}
@@ -210,6 +213,7 @@ An update test ensures that updatable fields can be changed without recreating t
    - Add `ConfigPlanChecks` to **every** in-place update (and in-place unset) step to verify that Terraform actually plans an in-place update (`plancheck.ResourceActionUpdate`). Without a `PreApply` plan check, a step can silently pass by destroying and recreating the resource instead of updating it, or by planning a no-op when a field change didn't take effect.
      - For other expected plan behaviors, use the corresponding `plancheck` helper (for example, `plancheck.ExpectResourceAction(..., plancheck.ResourceActionDestroyBeforeCreate)` or `plancheck.ResourceActionReplace` when explicitly testing `ForceNew` replacement, or `plancheck.ExpectEmptyPlan()` when verifying diff suppression).
      - Note that MMv1 `samples` generate `ResourceActionUpdate` plan checks automatically for subsequent steps.
+   - Follow every `Config` step for an importable resource with an `ImportState: true` + `ImportStateVerify: true` step. Omit redundant `TestCheckResourceAttr` / `TestCheckResourceAttrSet` checks on fields already verified by `ImportStateVerify: true`; reserve explicit checks for values not round-tripped or listed in `ImportStateVerifyIgnore`.
    - The resulting test function would look similar to this:
    ```go
    import "github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -280,6 +284,8 @@ See [`.ci/infra/terraform/README.md`](https://github.com/GoogleCloudPlatform/mag
 ## Bootstrap API resources {#bootstrapping}
 
 Most acceptance tests run in a the default org and default test project, which means that they can conflict for quota, resource namespaces, and control over shared resources. You can work around these limitations with "bootstrapped" resources.
+
+Declare test dependencies directly as Terraform resources in HCL whenever possible. Avoid adding new `bootstrap_test.go` files or raw `net/http` / `transport_tpg.SendRequest` bootstrap helpers unless the dependency is a genuine singleton, org-level, or non-deletable resource (or hits shared org/quota limits) and the helper is VCR-safe.
 
 ### CryptoKeys
 
@@ -551,6 +557,8 @@ For waits inside Terraform HCL configurations (such as waiting for API enablemen
 ## Skip tests in VCR replaying mode {#skip-vcr}
 
 Acceptance tests are run in VCR replaying mode on PRs (using pre-recorded HTTP requests and responses) to reduce the time it takes to present results to contributors. However, not all resources or tests are possible to run in replaying mode. Incompatible tests should be skipped during VCR replaying mode. They will still run in our nightly test suite.
+
+Any added or modified `t.Skip`, `acctest.SkipIfVcr`, `exclude_test`, `skip_test`, `skip_vcr`, or `skip_func` must include a clear justification comment and must not be used to bypass a failing test or leave a new field untested without prior maintainer sign-off.
 
 {{% tabs "skipping-tests-in-vcr-replaying" %}}
 {{< tab "Skip a generated test" >}}

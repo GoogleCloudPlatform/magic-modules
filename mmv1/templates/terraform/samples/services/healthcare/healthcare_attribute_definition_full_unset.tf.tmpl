@@ -1,0 +1,16 @@
+resource "google_healthcare_dataset" "dataset" {
+  location = "us-central1"
+  name     = "{{index $.ResourceIdVars "dataset_id"}}"
+}
+
+resource "google_healthcare_consent_store" "consent_store" {
+  dataset = google_healthcare_dataset.dataset.id
+  name    = "{{index $.ResourceIdVars "consent_store_id"}}"
+}
+
+resource "google_healthcare_attribute_definition" "{{$.PrimaryResourceId}}" {
+  consent_store           = google_healthcare_consent_store.consent_store.id
+  attribute_definition_id = "{{index $.ResourceIdVars "attribute_definition_id"}}"
+  category                = "RESOURCE"
+  allowed_values          = ["identifiable", "deidentified", "anonymized"]
+}

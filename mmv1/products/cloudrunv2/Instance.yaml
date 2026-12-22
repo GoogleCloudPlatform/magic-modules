@@ -72,17 +72,28 @@ samples:
           - 'conditions'
   - name: 'cloudrunv2_instance_full'
     primary_resource_id: 'default'
+    resource_id_vars:
+      cloud_run_instance_name: 'cloudrun-instance'
+      network_name: 'my-network'
+      subnetwork_name: 'my-subnetwork'
+    test_vars_overrides:
+      network_name: 'compute.BootstrapSharedTestNetwork(t, "cloudrunv2-instance")'
+      subnetwork_name: 'compute.BootstrapSubnetInRegion(t, "tf-bootstrap-cloudrunv2-instance-subnet", compute.BootstrapSharedTestNetwork(t, "cloudrunv2-instance"), "us-west4", "10.82.0.0/20")'
+    ignore_read_extra:
+      - 'conditions'
     steps:
       - name: 'cloudrunv2_instance_full'
-        resource_id_vars:
-          cloud_run_instance_name: 'cloudrun-instance'
-        ignore_read_extra:
-          - 'conditions'
       - name: 'cloudrunv2_instance_full_update'
-        resource_id_vars:
-          cloud_run_instance_name: 'cloudrun-instance'
-        ignore_read_extra:
-          - 'conditions'
+        vars:
+          iap_enabled: false
+          ssh_enabled: true
+          tags: '["tag3"]'
+      - name: 'cloudrunv2_instance_full_update'
+        vars:
+          iap_enabled: true
+          ssh_enabled: false
+          tags: null
+      - name: 'cloudrunv2_instance_basic'
   - name: 'cloudrunv2_instance_container_config'
     primary_resource_id: 'default'
     steps:
@@ -114,6 +125,43 @@ samples:
           cloud_run_instance_name: 'cloudrun-instance'
         ignore_read_extra:
           - 'conditions'
+  - name: 'cloudrunv2_instance_multicontainer'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      cloud_run_instance_name: 'cloudrun-instance'
+    ignore_read_extra:
+      - 'conditions'
+    steps:
+      - vars:
+          depends_on: '["hello-2"]'
+          readiness_path: '/'
+          readiness_port: 8080
+          startup_cpu_boost: true
+      - vars:
+          depends_on: '["hello-2", "hello-3"]'
+          readiness_path: '/ready'
+          readiness_port: 8081
+          startup_cpu_boost: false
+      - name: 'cloudrunv2_instance_multicontainer_update'
+        vars:
+          grpc_service: 'my-service'
+          readiness_port: 8080
+          startup_cpu_boost: true
+      - name: 'cloudrunv2_instance_multicontainer_update'
+        vars:
+          grpc_service: 'my-other-service'
+          readiness_port: 8081
+          startup_cpu_boost: null
+      - name: 'cloudrunv2_instance_multicontainer_update'
+        vars:
+          grpc_service: null
+          readiness_port: 8081
+          startup_cpu_boost: null
+      - vars:
+          depends_on: null
+          readiness_path: '/'
+          readiness_port: 8080
+          startup_cpu_boost: null
   - name: 'cloudrunv2_instance_secret'
     primary_resource_id: 'default'
     steps:
@@ -280,6 +328,47 @@ properties:
       - 'BETA'
       - 'GA'
       - 'DEPRECATED'
+  - name: 'vpcAccess'
+    type: NestedObject
+    description: |-
+      VPC Access configuration to use for this Instance. For more information, visit https://cloud.google.com/run/docs/configuring/connecting-vpc.
+    properties:
+      - name: 'egress'
+        type: Enum
+        description: |-
+          Traffic VPC egress settings.
+        default_from_api: true
+        enum_values:
+          - 'ALL_TRAFFIC'
+          - 'PRIVATE_RANGES_ONLY'
+      - name: 'networkInterfaces'
+        type: Array
+        description: |-
+          Direct VPC egress settings. Currently only single network interface is supported.
+        required: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: 'network'
+              type: String
+              description: |-
+                The VPC network that the Cloud Run resource will be able to send traffic to. At least one of network or subnetwork must be specified. If both
+                network and subnetwork are specified, the given VPC subnetwork must belong to the given VPC network. If network is not specified, it will be
+                looked up from the subnetwork.
+              default_from_api: true
+            - name: 'subnetwork'
+              type: String
+              description: |-
+                The VPC subnetwork that the Cloud Run resource will get IPs from. At least one of network or subnetwork must be specified. If both
+                network and subnetwork are specified, the given VPC subnetwork must belong to the given VPC network. If subnetwork is not specified, the
+                subnetwork with the same name with the network will be used.
+              default_from_api: true
+            - name: 'tags'
+              type: Array
+              description: |-
+                Network tags applied to this Cloud Run instance.
+              item_type:
+                type: String
   - name: 'serviceAccount'
     type: String
     description: |-
@@ -442,6 +531,10 @@ properties:
               description: |-
                 Only memory and CPU are supported. Use key `cpu` for CPU limit, `memory` for memory limit. Note: The only supported values for CPU are '1', '2', '4', '6', and '8'. Setting 4 CPU requires at least 2Gi of memory, setting 6 or more CPU requires at least 4Gi of memory. The values of the map is string form of the 'quantity' k8s type: https://github.com/kubernetes/kubernetes/blob/master/staging/src/k8s.io/apimachinery/pkg/api/resource/quantity.go
               default_from_api: true
+            - name: 'startupCpuBoost'
+              type: Boolean
+              description: |-
+                Determines whether CPU should be boosted on startup of a new container instance above the requested CPU threshold, this can help reduce cold-start latency.
         - name: 'ports'
           type: Array
           description: |-
@@ -631,6 +724,72 @@ properties:
                   description: |-
                     Optional. Service is the name of the service to place in the gRPC HealthCheckRequest (see https://github.com/grpc/grpc/blob/master/doc/health-checking.md ). If this is not specified, the default behavior is defined by gRPC
                   type: String
+        - name: 'readinessProbe'
+          type: NestedObject
+          description: |-
+            Periodic probe of container readiness.
+          properties:
+            - name: 'timeoutSeconds'
+              type: Integer
+              description: |-
+                Number of seconds after which the probe times out.
+                Defaults to 1 second. Must be smaller than period_seconds.
+              default_from_api: true
+            - name: 'periodSeconds'
+              type: Integer
+              description: |-
+                How often (in seconds) to perform the probe.
+                Default to 10 seconds.
+              default_from_api: true
+            - name: 'failureThreshold'
+              type: Integer
+              description: |-
+                Minimum consecutive failures for the probe to be considered failed after
+                having succeeded. Defaults to 3.
+              default_from_api: true
+            - name: 'httpGet'
+              type: NestedObject
+              description: |-
+                HttpGet specifies the http request to perform.
+              send_empty_value: true
+              allow_empty_object: true
+              properties:
+                - name: 'path'
+                  type: String
+                  description: |-
+                    Path to access on the HTTP server. If set, it should not be empty string.
+                  default_from_api: true
+                - name: 'port'
+                  type: Integer
+                  description: |-
+                    Port number to access on the container. Number must be in the range 1 to 65535.
+                    If not specified, defaults to the same value as container.ports[0].containerPort.
+                  default_from_api: true
+            - name: 'grpc'
+              type: NestedObject
+              description: |-
+                GRPC specifies an action involving a GRPC port.
+              send_empty_value: true
+              allow_empty_object: true
+              properties:
+                - name: 'port'
+                  type: Integer
+                  description: |-
+                    Port number to access on the container. Number must be in the range 1 to 65535.
+                    If not specified, defaults to the same value as container.ports[0].containerPort.
+                  default_from_api: true
+                - name: 'service'
+                  type: String
+                  description: |-
+                    The name of the service to place in the gRPC HealthCheckRequest
+                    (see https://github.com/grpc/grpc/blob/master/doc/health-checking.md).
+                    If this is not specified, the default behavior is defined by gRPC.
+        - name: 'dependsOn'
+          type: Array
+          description: |-
+            Containers which should be started before this container. If specified the container will wait to start until all containers with the listed names are healthy.
+          item_type:
+            type: String
   - name: 'volumes'
     type: Array
     description: |-
@@ -772,6 +931,11 @@ properties:
     send_empty_value: true
     description: |-
       Disables IAM permission check for run.routes.invoke for callers of this Instance. For more information, visit https://cloud.google.com/run/docs/securing/managing-access#invoker_check.
+  - name: 'iapEnabled'
+    type: Boolean
+    send_empty_value: true
+    description: |-
+      Used to enable/disable IAP for the Instance.
   - name: 'defaultUriDisabled'
     type: Boolean
     send_empty_value: true
@@ -786,6 +950,12 @@ properties:
       - 'ALWAYS'
       - 'ON_FAILURE'
       - 'NEVER'
+  - name: 'sshEnabled'
+    type: Boolean
+    description: |-
+      Enables SSH access to the Instance. Defaults to `true`.
+    default_value: true
+    send_empty_value: true
   - name: 'observedGeneration'
     type: String
     description: |
