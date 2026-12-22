@@ -107,12 +107,6 @@ resource "google_project_iam_member" "sa_project_owner" {
   member  = google_service_account.sa.member
 }
 
-resource "google_project_iam_member" "sa_project_privilegedaccessmanager_settings_admin" {
-  project = google_project.proj.project_id
-  role    = "roles/privilegedaccessmanager.settingsAdmin"
-  member  = google_service_account.sa.member
-}
-
 resource "google_project_iam_member" "sa_project_service_account_token_creator" {
   project = google_project.proj.project_id
   role    = "roles/iam.serviceAccountTokenCreator"
