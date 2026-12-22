@@ -24,10 +24,11 @@ references:
   api: https://cloud.google.com/apigee/docs/reference/apis/apihub/rest/v1/projects.locations.apis.versions.operations
 docs:
   note: |-
-    An API Hub instance (`google_apihub_api_hub_instance`), parent API, and
-    parent version without parsed operations must already exist in the project
-    and location. For MCP tool operations (`details.mcp_tool`), the parent API
-    must have the `mcp-api` API style (`system-api-style`).
+    An API Hub instance (`google_apihub_api_hub_instance`), parent API
+    (`google_apihub_api`), and parent version without parsed operations must
+    already exist in the project and location. For MCP tool operations
+    (`details.mcp_tool`), the parent API must have the `mcp-api` API style
+    (`system-api-style`).
   warning: |-
     Switching an operation between `details.http_operation` and
     `details.mcp_tool`, or changing `details.mcp_tool.name`, recreates the
