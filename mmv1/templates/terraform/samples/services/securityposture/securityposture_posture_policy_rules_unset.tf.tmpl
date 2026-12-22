@@ -1,0 +1,41 @@
+resource "google_securityposture_posture" "{{$.PrimaryResourceId}}" {
+  posture_id  = "{{index $.ResourceIdVars "posture_id"}}"
+  parent      = "organizations/{{index $.TestEnvVars "org_id"}}"
+  location    = "global"
+  state       = "ACTIVE"
+  description = "unset posture org policy rule parameters and resource types"
+  policy_sets {
+    policy_set_id = "org_policy_set"
+    description   = "set of org policies"
+    policies {
+      policy_id = "canned_org_policy"
+      constraint {
+        org_policy_constraint {
+          canned_constraint_id = "compute.managed.restrictDiskCreation"
+          policy_rules {
+            enforce = true
+          }
+        }
+      }
+    }
+    policies {
+      policy_id = "custom_org_policy"
+      constraint {
+        org_policy_constraint_custom {
+          custom_constraint {
+            name           = "organizations/{{index $.TestEnvVars "org_id"}}/customConstraints/custom.disableGkeAutoUpgradePolicyRules"
+            display_name   = "Disable GKE auto upgrade"
+            description    = "Only allow GKE NodePool resource to be created or updated if AutoUpgrade is not enabled where this custom constraint is enforced."
+            action_type    = "ALLOW"
+            condition      = "resource.management.autoUpgrade == false"
+            method_types   = ["CREATE", "UPDATE"]
+            resource_types = ["container.googleapis.com/NodePool"]
+          }
+          policy_rules {
+            enforce = true
+          }
+        }
+      }
+    }
+  }
+}
