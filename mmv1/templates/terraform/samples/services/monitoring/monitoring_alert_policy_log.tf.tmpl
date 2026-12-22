@@ -1,0 +1,32 @@
+resource "google_monitoring_alert_policy" "{{$.PrimaryResourceId}}" {
+  display_name = "{{index $.ResourceIdVars "alert_name"}}"
+  combiner     = "OR"
+  enabled      = true
+
+  conditions {
+    display_name = "{{index $.ResourceIdVars "condition_name"}}"
+
+    condition_matched_log {
+      filter = "protoPayload.methodName=\"google.cloud.bigquery.v2.TableService.DeleteTable\""
+      label_extractors = {
+        "test" = "EXTRACT(protoPayload.request)"
+      }
+    }
+  }
+
+  alert_strategy {
+    notification_rate_limit {
+      period = "300s"
+    }
+    auto_close           = "2000s"
+    notification_prompts = ["OPENED"]
+  }
+
+  severity = "WARNING"
+
+  documentation {
+    content   = "test content"
+    mime_type = "text/markdown"
+    subject   = "test subject"
+  }
+}
