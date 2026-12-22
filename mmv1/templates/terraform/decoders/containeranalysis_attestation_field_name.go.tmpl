@@ -12,8 +12,10 @@
 */ -}}
 {{- if eq $.TargetVersionName "ga" -}}
 // Field was renamed in GA API
-res["attestationAuthority"] = res["attestation"]
-delete(res, "attestation")
+if v, ok := res["attestation"]; ok && v != nil {
+	res["attestationAuthority"] = v
+	delete(res, "attestation")
+}
 {{- else -}}
 // decoder logic only in GA provider
 {{- end }}
