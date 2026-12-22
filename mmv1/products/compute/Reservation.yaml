@@ -55,7 +55,7 @@ custom_code:
 custom_diff:
   - 'computeReservationEnableEmergentMaintenanceForceNew'
   - 'computeReservationEarlyAccessMaintenanceForceNew'
-  - 'computeReservationSchedulingTypeForceNew'
+  - 'computeReservationSchedulingTypeCustomizeDiff'
 # excluding identity due to zone value inconsistency
 exclude_identity_generation: true
 sweeper:
@@ -433,14 +433,12 @@ properties:
     description: |
       Specifies the scheduling type for planned maintenance on this reservation.
 
-      ~> **Note:** Compute Engine only allows updating `scheduling_type` in place on Hypercompute Cluster reservations (`deployment_type` set). On standard reservations (`deployment_type` unset), changing this field forces recreation of the reservation.
+      ~> **Note:** `scheduling_type` is only supported on Hypercompute Cluster reservations (`deployment_type` set). Compute Engine ignores this field on reservation creation (`Reservations.Insert`) and rejects updates on standard reservations; it can only be configured or updated in place on imported Hypercompute Cluster reservations.
     enum_values:
       - 'GROUPED'
       - 'INDEPENDENT'
     default_from_api: true
     is_missing_in_cai: true
-    custom_flatten: 'templates/terraform/custom_flatten/compute_reservation_scheduling_type.go.tmpl'
-    tgc_ignore_terraform_custom_flatten: true
   - name: 'resourcePolicies'
     type: KeyValuePairs
     description: |

@@ -59,43 +59,27 @@ func computeReservationProjectMapDiffSuppress(k, old, new string, d *schema.Reso
 }
 {{- end }}
 
-func computeReservationResourcePoliciesDiffSuppress(k, old, new string, _ *schema.ResourceData) bool {
+func computeReservationResourcePoliciesDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
 	if strings.HasSuffix(k, ".%") || old == "" || new == "" {
 		return false
-	}
-	oldRel, err := tpgresource.GetRelativePath(old)
-	if err != nil {
-		oldRel = old
-	}
-	newRel, err := tpgresource.GetRelativePath(new)
-	if err != nil {
-		newRel = new
-	}
-	if oldRel == newRel {
-		return true
 	}
 	// Compute Engine returns resourcePolicies values with the canonical project number
 	// (projects/<project_number>/regions/<region>/resourcePolicies/<name>), while users
 	// commonly supply a self_link or relative path using the project ID or partial path.
-	oldParts := strings.Split(oldRel, "/")
-	newParts := strings.Split(newRel, "/")
-	if len(oldParts) == 6 && len(newParts) == 6 &&
-		oldParts[0] == "projects" && newParts[0] == "projects" &&
-		oldParts[2] == newParts[2] && oldParts[3] == newParts[3] &&
-		oldParts[4] == newParts[4] && oldParts[5] == newParts[5] {
-		_, oldIsNum := strconv.ParseInt(oldParts[1], 10, 64)
-		_, newIsNum := strconv.ParseInt(newParts[1], 10, 64)
-		if (oldIsNum == nil) != (newIsNum == nil) {
-			return true
-		}
-	}
-	if strings.HasPrefix(newRel, "regions/") && strings.HasSuffix(oldRel, "/"+newRel) {
+	if tpgresource.CompareSelfLinkOrResourceName(k, old, new, d) {
 		return true
 	}
-	if strings.HasPrefix(oldRel, "regions/") && strings.HasSuffix(newRel, "/"+oldRel) {
-		return true
+	oldRel, err := tpgresource.GetRelativePath(old)
+	if err != nil {
+		return false
 	}
-	return false
+	newRel, err := tpgresource.GetRelativePath(new)
+	if err != nil {
+		return false
+	}
+	oldProj, oldTail, ok1 := strings.Cut(strings.TrimPrefix(oldRel, "projects/"), "/")
+	newProj, newTail, ok2 := strings.Cut(strings.TrimPrefix(newRel, "projects/"), "/")
+	return ok1 && ok2 && oldTail != "" && oldTail == newTail && tpgresource.CompareProjectNames("", oldProj, newProj, nil)
 }
 
 {{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
@@ -119,12 +103,12 @@ func computeReservationEarlyAccessMaintenanceForceNew(_ context.Context, d *sche
 	return nil
 }
 
-func computeReservationSchedulingTypeForceNew(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
-	if d.Id() == "" || !d.HasChange("scheduling_type") {
+func computeReservationSchedulingTypeCustomizeDiff(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	if st, _ := d.Get("scheduling_type").(string); st == "" {
 		return nil
 	}
 	if dt, _ := d.Get("deployment_type").(string); dt == "" || dt == "DEPLOYMENT_TYPE_UNSPECIFIED" {
-		return d.ForceNew("scheduling_type")
+		return fmt.Errorf("scheduling_type is only supported on Hypercompute Cluster reservations (deployment_type set); Compute Engine ignores scheduling_type on Reservations.Insert and rejects updates on standard reservations")
 	}
 	return nil
 }

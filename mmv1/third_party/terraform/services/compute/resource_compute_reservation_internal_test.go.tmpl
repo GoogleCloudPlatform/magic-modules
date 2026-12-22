@@ -840,7 +840,7 @@ func TestComputeReservation_schedulingTypeCustomizeDiffAndUpdate(t *testing.T) {
 
 	buildState := func(t *testing.T, deploymentType, st string) *terraform.InstanceState {
 		t.Helper()
-		initDiff, err := schema.InternalMap(r.Schema).Diff(context.Background(), nil, terraform.NewResourceConfigRaw(makeCfg(st)), computeReservationSchedulingTypeForceNew, meta, true)
+		initDiff, err := schema.InternalMap(r.Schema).Diff(context.Background(), nil, terraform.NewResourceConfigRaw(makeCfg("")), computeReservationSchedulingTypeCustomizeDiff, meta, true)
 		if err != nil {
 			t.Fatalf("initial diff error: %v", err)
 		}
@@ -852,8 +852,27 @@ func TestComputeReservation_schedulingTypeCustomizeDiffAndUpdate(t *testing.T) {
 		if err := initData.Set("deployment_type", deploymentType); err != nil {
 			t.Fatalf("failed setting deployment_type: %v", err)
 		}
+		if st != "" {
+			if err := initData.Set("scheduling_type", st); err != nil {
+				t.Fatalf("failed setting scheduling_type: %v", err)
+			}
+		}
 		return initData.State()
 	}
+
+	t.Run("createWithSchedulingType_rejected", func(t *testing.T) {
+		_, err := schema.InternalMap(r.Schema).Diff(context.Background(), nil, terraform.NewResourceConfigRaw(makeCfg("GROUPED")), computeReservationSchedulingTypeCustomizeDiff, meta, true)
+		if err == nil {
+			t.Fatalf("expected error when setting scheduling_type on create, got nil")
+		}
+	})
+
+	t.Run("createWithoutSchedulingType_allowed", func(t *testing.T) {
+		_, err := schema.InternalMap(r.Schema).Diff(context.Background(), nil, terraform.NewResourceConfigRaw(makeCfg("")), computeReservationSchedulingTypeCustomizeDiff, meta, true)
+		if err != nil {
+			t.Fatalf("expected no error when omitting scheduling_type on create, got: %v", err)
+		}
+	})
 
 	for _, tc := range []struct {
 		name           string
@@ -862,22 +881,29 @@ func TestComputeReservation_schedulingTypeCustomizeDiffAndUpdate(t *testing.T) {
 		{name: "emptyDeploymentType", deploymentType: ""},
 		{name: "unspecifiedDeploymentType", deploymentType: "DEPLOYMENT_TYPE_UNSPECIFIED"},
 	} {
-		t.Run(tc.name+"_forcesNew", func(t *testing.T) {
-			state := buildState(t, tc.deploymentType, "GROUPED")
-			diff, err := schema.InternalMap(r.Schema).Diff(context.Background(), state, terraform.NewResourceConfigRaw(makeCfg("INDEPENDENT")), computeReservationSchedulingTypeForceNew, meta, true)
-			if err != nil {
-				t.Fatalf("update diff error: %v", err)
+		t.Run(tc.name+"_setRejected", func(t *testing.T) {
+			state := buildState(t, tc.deploymentType, "")
+			_, err := schema.InternalMap(r.Schema).Diff(context.Background(), state, terraform.NewResourceConfigRaw(makeCfg("INDEPENDENT")), computeReservationSchedulingTypeCustomizeDiff, meta, true)
+			if err == nil {
+				t.Fatalf("expected error when setting scheduling_type with deployment_type=%q, got nil", tc.deploymentType)
 			}
-			attrDiff, ok := diff.Attributes["scheduling_type"]
-			if !ok || !attrDiff.RequiresNew {
-				t.Fatalf("expected scheduling_type RequiresNew=true when deployment_type=%q, got %#v", tc.deploymentType, attrDiff)
+		})
+
+		t.Run(tc.name+"_omitAllowed", func(t *testing.T) {
+			state := buildState(t, tc.deploymentType, "")
+			diff, err := schema.InternalMap(r.Schema).Diff(context.Background(), state, terraform.NewResourceConfigRaw(makeCfg("")), computeReservationSchedulingTypeCustomizeDiff, meta, true)
+			if err != nil {
+				t.Fatalf("expected no error when omitting scheduling_type with deployment_type=%q, got: %v", tc.deploymentType, err)
+			}
+			if attrDiff, ok := diff.Attributes["scheduling_type"]; ok {
+				t.Fatalf("expected no diff when omitting scheduling_type, got %#v", attrDiff)
 			}
 		})
 	}
 
-	t.Run("omittingFieldProducesNoDiff", func(t *testing.T) {
+	t.Run("omittingFieldOnExtendedProducesNoDiff", func(t *testing.T) {
 		state := buildState(t, "DENSE", "GROUPED")
-		diff, err := schema.InternalMap(r.Schema).Diff(context.Background(), state, terraform.NewResourceConfigRaw(makeCfg("")), computeReservationSchedulingTypeForceNew, meta, true)
+		diff, err := schema.InternalMap(r.Schema).Diff(context.Background(), state, terraform.NewResourceConfigRaw(makeCfg("")), computeReservationSchedulingTypeCustomizeDiff, meta, true)
 		if err != nil {
 			t.Fatalf("omit diff error: %v", err)
 		}
@@ -919,7 +945,7 @@ func TestComputeReservation_schedulingTypeCustomizeDiffAndUpdate(t *testing.T) {
 			apiVal interface{}
 			want   string
 		}{
-			{name: "standardOmittedPreservesPrior", prior: "GROUPED", apiVal: nil, want: "GROUPED"},
+			{name: "standardOmittedClearsPrior", prior: "GROUPED", apiVal: nil, want: ""},
 			{name: "standardOmittedOnImportStaysEmpty", prior: "", apiVal: nil, want: ""},
 			{name: "extendedReadsIndependent", prior: "GROUPED", apiVal: "INDEPENDENT", want: "INDEPENDENT"},
 			{name: "extendedReadsGrouped", prior: "INDEPENDENT", apiVal: "GROUPED", want: "GROUPED"},
@@ -959,7 +985,7 @@ func TestComputeReservation_schedulingTypeCustomizeDiffAndUpdate(t *testing.T) {
 	} {
 		t.Run(tc.name+"_updatesInPlace", func(t *testing.T) {
 			state := buildState(t, tc.deploymentType, tc.oldVal)
-			diff, err := schema.InternalMap(r.Schema).Diff(context.Background(), state, terraform.NewResourceConfigRaw(makeCfg(tc.newVal)), computeReservationSchedulingTypeForceNew, meta, true)
+			diff, err := schema.InternalMap(r.Schema).Diff(context.Background(), state, terraform.NewResourceConfigRaw(makeCfg(tc.newVal)), computeReservationSchedulingTypeCustomizeDiff, meta, true)
 			if err != nil {
 				t.Fatalf("update diff error: %v", err)
 			}
