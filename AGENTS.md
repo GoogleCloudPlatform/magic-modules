@@ -16,7 +16,6 @@ here, upstream — never in the downstream repos.
   where provider knowledge lives. Refer to this to check for relevant patterns or instructions.
 - **[docs/content/code-review/review-pr.md](docs/content/code-review/review-pr.md)** — PR review
   checklist and normative requirements (schema, exhaustive tests, docs, and release notes).
-- **`.agents/archive/`** — parked tracks (currently TGC). Not maintained; do not use as reference.
 
 ## Ground rules
 
