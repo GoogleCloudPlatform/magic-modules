@@ -277,6 +277,14 @@ samples:
       - name: 'region_backend_service_traffic_director_unset_children_a'
       - name: 'region_backend_service_traffic_director_unset_children_b'
       - name: 'region_backend_service_traffic_director_unset_parents'
+  - name: 'region_backend_service_metadatas'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      region_backend_service_name: 'region-service'
+    steps:
+      - name: 'region_backend_service_metadatas'
+      - name: 'region_backend_service_metadatas_update'
+      - name: 'region_backend_service_metadatas_unset'
 parameters:
   - name: 'region'
     type: ResourceRef
@@ -1997,3 +2005,8 @@ properties:
           alt name matches one of the specified values.
         item_type:
           type: String
+  - name: 'metadatas'
+    type: KeyValuePairs
+    description: |
+      Deployment metadata associated with the resource to be set by a GKE hub controller and read by the backend RCTH.
+      This field is only allowed when `load_balancing_scheme` is set to `INTERNAL_SELF_MANAGED`.
