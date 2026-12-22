@@ -72,6 +72,14 @@ properties:
       Format:
       projects/{project}/locations/{location}/qaScorecards/{qa_scorecard}/revisions/{revision}
     output: true
+  - name: satisfiesPzi
+    type: Boolean
+    description: Whether this resource is zone isolated.
+    output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: Whether this resource is zone separated.
+    output: true
   - name: snapshot
     type: NestedObject
     description: |-
@@ -101,6 +109,14 @@ properties:
           Identifier. The scorecard name.
           Format:
           projects/{project}/locations/{location}/qaScorecards/{qa_scorecard}
+        output: true
+      - name: satisfiesPzi
+        type: Boolean
+        description: Whether this resource is zone isolated.
+        output: true
+      - name: satisfiesPzs
+        type: Boolean
+        description: Whether this resource is zone separated.
         output: true
       - name: source
         type: String

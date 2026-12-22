@@ -121,6 +121,14 @@ properties:
       - name: sampleRow
         type: Integer
         description: Number of the conversations that we should sample based on the dimension.
+  - name: satisfiesPzi
+    type: Boolean
+    description: Whether this resource is zone isolated.
+    output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: Whether this resource is zone separated.
+    output: true
   - name: scheduleInfo
     type: NestedObject
     description: Message for schedule info.
