@@ -1,0 +1,181 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Connector
+description: |-
+  A Firebase Data Connect connector, which consists of a set of predefined
+  GraphQL operations (queries and mutations).
+references:
+  guides:
+    Official Documentation: https://firebase.google.com/docs/data-connect
+  api: https://firebase.google.com/docs/reference/data-connect/rest/v1/projects.locations.services.connectors
+base_url: projects/{{project}}/locations/{{location}}/services/{{service}}/connectors
+self_link: projects/{{project}}/locations/{{location}}/services/{{service}}/connectors/{{connector_id}}
+create_url: projects/{{project}}/locations/{{location}}/services/{{service}}/connectors?connectorId={{connector_id}}
+update_mask: true
+update_verb: PATCH
+id_format: projects/{{project}}/locations/{{location}}/services/{{service}}/connectors/{{connector_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/services/{{service}}/connectors/{{connector_id}}
+  - '{{project}}/{{location}}/{{service}}/{{connector_id}}'
+  - '{{location}}/{{service}}/{{connector_id}}'
+async:
+  operation:
+    base_url: '{{op_id}}'
+  actions:
+    - create
+    - update
+    - delete
+  result:
+    resource_inside_response: true
+autogen_status: Q29ubmVjdG9yQXV0b2dlblYyQWdlbnQ=
+autogen_async: true
+samples:
+  - name: firebasedataconnect_connector_basic
+    primary_resource_id: default
+    resource_id_vars:
+      connector_id: example-connector
+    vars:
+      service_id: my-service
+    test_vars_overrides:
+      service_id: BootstrapFirebaseDataConnectServiceWithSchema(t)
+    steps:
+      - name: firebasedataconnect_connector_basic
+  - name: firebasedataconnect_connector_full
+    primary_resource_id: default
+    resource_id_vars:
+      connector_id: example-connector-full
+    vars:
+      service_id: my-service
+    test_vars_overrides:
+      service_id: BootstrapFirebaseDataConnectServiceWithSchema(t)
+    steps:
+      - name: firebasedataconnect_connector_full
+      - name: firebasedataconnect_connector_full_update
+      - name: firebasedataconnect_connector_full_unset_fields
+      - name: firebasedataconnect_connector_full_unset_client_cache
+parameters:
+  - name: location
+    type: String
+    required: true
+    description: The region in which the connector resides, e.g. "us-central1" or "asia-east1".
+    immutable: true
+    url_param_only: true
+  - name: service
+    type: String
+    required: true
+    description: The ID of the parent Firebase Data Connect service.
+    immutable: true
+    url_param_only: true
+  - name: connectorId
+    type: String
+    required: true
+    description: |-
+      The ID to use for the connector, which will become the final component
+      of the connector's resource name.
+    immutable: true
+    url_param_only: true
+properties:
+  - name: annotations
+    type: KeyValueAnnotations
+    description: Stores small amounts of arbitrary data.
+  - name: clientCache
+    type: NestedObject
+    description: Client caching settings of a connector.
+    allow_empty_object: true
+    properties:
+      - name: entityIdIncluded
+        type: Boolean
+        send_empty_value: true
+        description: |-
+          A field that, if true, means that responses served by this connector will
+          include entityIds in GraphQL response extensions. This helps the client
+          SDK cache responses in an improved way, known as "normalized caching", if
+          caching is enabled on the client. Each entityId is a stable key based on
+          primary key values. Therefore, this field should only be set to true if
+          the primary keys of accessed tables do not contain sensitive information.
+      - name: strictValidationEnabled
+        type: Boolean
+        send_empty_value: true
+        description: |-
+          A field that, if true, enables stricter validation on the connector
+          source code to make sure the operation response shapes are suitable for
+          client-side caching. This can include additional errors and warnings.
+          For example, using the same alias for different fields is disallowed, as
+          it may cause conflicts or confusion with normalized caching.
+          (This field is off by default for compatibility, but enabling it is
+          highly recommended to catch common caching pitfalls.)
+  - name: createTime
+    type: String
+    description: Create time stamp.
+    output: true
+  - name: displayName
+    type: String
+    description: Mutable human-readable name. 63 character limit.
+  - name: etag
+    type: String
+    description: |-
+      This checksum is computed by the server based on the value of other
+      fields, and may be sent on update and delete requests to ensure the
+      client has an up-to-date value before proceeding.
+      [AIP-154](https://google.aip.dev/154)
+    output: true
+  - name: labels
+    type: KeyValueLabels
+    description: Labels as key value pairs.
+  - name: name
+    type: String
+    description: |-
+      The relative resource name of the connector, in the format:
+      ```
+      projects/{project}/locations/{location}/services/{service}/connectors/{connector}
+      ```
+    output: true
+  - name: reconciling
+    type: Boolean
+    description: |-
+      A field that if true, indicates that the system is working to compile
+      and deploy the connector.
+    output: true
+  - name: source
+    type: NestedObject
+    required: true
+    description: Used to represent a set of source files.
+    properties:
+      - name: files
+        type: Array
+        required: true
+        description: The files that comprise the source set.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: content
+              type: String
+              required: true
+              description: The file's textual content.
+            - name: path
+              type: String
+              required: true
+              description: |-
+                The file name including folder path, if applicable. The path should be
+                relative to a local workspace (e.g. dataconnect/(schema|connector)/*.gql)
+                and not an absolute path (e.g. /absolute/path/(schema|connector)/*.gql).
+  - name: uid
+    type: String
+    description: System-assigned, unique identifier.
+    output: true
+  - name: updateTime
+    type: String
+    description: Update time stamp.
+    output: true
