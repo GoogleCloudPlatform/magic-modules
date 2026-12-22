@@ -386,6 +386,16 @@ properties:
   - name: description
     type: String
     description: A descriptive description for the connection
+  - name: creationTime
+    type: String
+    description: |
+      The creation timestamp of the connection, in milliseconds since the Unix epoch.
+    output: true
+  - name: lastModifiedTime
+    type: String
+    description: |
+      The last update timestamp of the connection, in milliseconds since the Unix epoch.
+    output: true
   - name: hasCredential
     type: Boolean
     description: |
