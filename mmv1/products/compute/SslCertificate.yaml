@@ -96,6 +96,12 @@ samples:
       - name: 'ssl_certificate_self_managed'
         resource_id_vars:
           cert_name: 'my-certificate'
+  - name: 'ssl_certificate_self_managed_writeonly'
+    primary_resource_id: 'default'
+    steps:
+      - name: 'ssl_certificate_self_managed_writeonly'
+        resource_id_vars:
+          cert_name: 'my-certificate'
 parameters:
 properties:
   - name: 'certificate'
@@ -149,7 +155,7 @@ properties:
     ignore_read: true
     sensitive: true
     write_only: true
-    diff_suppress_func: 'sha256DiffSuppress'
+    diff_suppress_func: 'SslCertificatePrivateKeyDiffSuppress'
     custom_flatten: 'templates/terraform/custom_flatten/sha256.tmpl'
     exactly_one_of:
       - 'private_key'
@@ -158,7 +164,7 @@ properties:
     type: NestedObject
     description: |
       Configuration and status of a self-managed SSL certificate.
-    default_from_api: true
+    diff_suppress_func: 'SslCertificateSelfManagedDiffSuppress'
     conflicts:
       - 'certificate'
       - 'private_key'
@@ -181,3 +187,5 @@ properties:
         # Write-only; the Compute API does not return selfManaged.privateKey on GET.
         ignore_read: true
         sensitive: true
+        write_only: true
+        diff_suppress_func: 'SslCertificatePrivateKeyDiffSuppress'
