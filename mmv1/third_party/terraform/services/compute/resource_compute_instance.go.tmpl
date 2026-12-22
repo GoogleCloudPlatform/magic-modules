@@ -1128,6 +1128,29 @@ func ResourceComputeInstance() *schema.Resource {
 							Optional:     true,
 							Description:  `A map of resource manager tags. Resource manager tag keys and values have the same definition as resource manager tags. Keys must be in the format tagKeys/{tag_key_id}, and values are in the format tagValues/456. The field is ignored (both PUT & PATCH) when empty.`,
 						},
+						"request_valid_for_duration": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							MaxItems:    1,
+							ForceNew:    true,
+							Description: `Relative deadline for waiting for capacity when creating a Flex Start instance.`,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"seconds": {
+										Type:        schema.TypeInt,
+										Required:    true,
+										ForceNew:    true,
+										Description: `Span of time at a resolution of a second. Must be from 0 to 315,576,000,000 inclusive.`,
+									},
+									"nanos": {
+										Type:        schema.TypeInt,
+										Optional:    true,
+										ForceNew:    true,
+										Description: `Span of time that's a fraction of a second at nanosecond resolution. Durations less than one second are represented with a 0 seconds field and a positive nanos field. Must be from 0 to 999,999,999 inclusive.`,
+									},
+								},
+							},
+						},
 					},
 				},
 			},
@@ -1759,6 +1782,20 @@ be from 0 to 999,999,999 inclusive.`,
 				Description:  `Action to be taken when a customer's encryption key is revoked. Supports "STOP" and "NONE", with "NONE" being the default.`,
 			},
 
+			"local_ssd_encryption_mode": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: `Specifies which method should be used for encrypting the Local SSDs attached to the VM. Possible values include STANDARD_ENCRYPTION and EPHEMERAL_KEY_ENCRYPTION. For more information, see the Compute Engine API documentation.`,
+			},
+
+			"private_ipv6_google_access": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: `The private IPv6 google access type for the VM. If not specified, uses INHERIT_FROM_SUBNETWORK as default. Possible values include INHERIT_FROM_SUBNETWORK, ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE, and ENABLE_BIDIRECTIONAL_ACCESS_TO_GOOGLE. For more information, see the Compute Engine API documentation.`,
+			},
+
 			"instance_encryption_key": {
 				Type:        schema.TypeList,
 				MaxItems:    1,
@@ -2026,6 +2063,12 @@ func expandComputeInstance(project string, d *schema.ResourceData, config *trans
 	}
 	if v := d.Get("key_revocation_action_type").(string); v != "" {
 		instance["keyRevocationActionType"] = v
+	}
+	if v := d.Get("local_ssd_encryption_mode").(string); v != "" {
+		instance["localSsdEncryptionMode"] = v
+	}
+	if v := d.Get("private_ipv6_google_access").(string); v != "" {
+		instance["privateIpv6GoogleAccess"] = v
 	}
 	if instanceEncryptionKey := expandComputeInstanceEncryptionKey(d); instanceEncryptionKey != nil {
 		instance["instanceEncryptionKey"] = instanceEncryptionKey
@@ -2652,6 +2695,12 @@ func populateComputeInstanceResourceData(d *schema.ResourceData, instance map[st
 	if err := d.Set("key_revocation_action_type", instance["keyRevocationActionType"]); err != nil {
 		return fmt.Errorf("Error setting key_revocation_action_type: %s", err)
 	}
+	if err := d.Set("local_ssd_encryption_mode", instance["localSsdEncryptionMode"]); err != nil {
+		return fmt.Errorf("Error setting local_ssd_encryption_mode: %s", err)
+	}
+	if err := d.Set("private_ipv6_google_access", instance["privateIpv6GoogleAccess"]); err != nil {
+		return fmt.Errorf("Error setting private_ipv6_google_access: %s", err)
+	}
 	instanceEncryptionKeyMap, _ := instance["instanceEncryptionKey"].(map[string]interface{})
 	if err := d.Set("instance_encryption_key", flattenComputeInstanceEncryptionKey(instanceEncryptionKeyMap)); err != nil {
 		return fmt.Errorf("Error setting instance_encryption_key: %s", err)
@@ -2944,6 +2993,7 @@ func resourceComputeInstanceUpdate(d *schema.ResourceData, meta interface{}) err
 				if err != nil {
 					return fmt.Errorf("Error updating params: %s", err)
 				}
+				delete(paramsMap, "requestValidForDuration")
 				instMap["params"] = paramsMap
 
 				stripInitializeParams(instMap)
@@ -4579,7 +4629,28 @@ func expandParams(d *schema.ResourceData) (map[string]interface{}, error) {
 		params["resourceManagerTags"] = tpgresource.ExpandStringMap(d, "params.0.resource_manager_tags")
 	}
 
+	if v, ok := d.GetOk("params.0.request_valid_for_duration"); ok {
+		if duration := expandComputeRequestValidForDuration(v); duration != nil {
+			params["requestValidForDuration"] = duration
+		}
+	}
+
 	return params, nil
+}
+
+func expandComputeRequestValidForDuration(v interface{}) map[string]interface{} {
+	l := v.([]interface{})
+	if len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	original := l[0].(map[string]interface{})
+	result := map[string]interface{}{
+		"seconds": int64(original["seconds"].(int)),
+	}
+	if nanos, ok := original["nanos"].(int); ok && nanos != 0 {
+		result["nanos"] = int64(nanos)
+	}
+	return result
 }
 
 func expandBootDisk(d *schema.ResourceData, config *transport_tpg.Config, project string) (map[string]interface{}, error) {

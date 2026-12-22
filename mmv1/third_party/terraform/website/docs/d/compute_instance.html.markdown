@@ -111,6 +111,10 @@ The following arguments are supported:
 
 * `key_revocation_action_type` - Action to be taken when a customer's encryption key is revoked.
 
+* `local_ssd_encryption_mode` - Specifies which method is used for encrypting the Local SSDs attached to the VM.
+
+* `private_ipv6_google_access` - The private IPv6 google access type for the VM.
+
 ---
 
 <a name="nested_boot_disk"></a>The `boot_disk` block supports:
