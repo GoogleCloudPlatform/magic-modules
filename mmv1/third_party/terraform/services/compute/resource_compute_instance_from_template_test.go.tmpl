@@ -3115,7 +3115,6 @@ func TestAccComputeInstanceFromTemplate_bootDiskInitializeParams(t *testing.T) {
 					resource.TestCheckResourceAttr("google_compute_instance_from_template.foobar", "boot_disk.0.initialize_params.0.description", "tf-test template boot disk description"),
 					resource.TestCheckResourceAttr("google_compute_instance_from_template.foobar", "boot_disk.0.initialize_params.0.disk_name", context["disk_name"].(string)),
 					resource.TestCheckResourceAttr("google_compute_instance_from_template.foobar", "boot_disk.0.initialize_params.0.licenses.#", "1"),
-					resource.TestCheckResourceAttr("google_compute_instance_from_template.foobar", "boot_disk.0.initialize_params.0.on_update_action", "USE_EXISTING_DISK"),
 					resource.TestCheckResourceAttrSet("google_compute_instance_from_template.foobar", "boot_disk.0.architecture"),
 					resource.TestCheckResourceAttr("google_compute_instance_from_template.foobar", "boot_disk.0.boot", "true"),
 					resource.TestCheckResourceAttr("google_compute_instance_from_template.foobar", "boot_disk.0.index", "0"),
@@ -3157,11 +3156,10 @@ resource "google_compute_instance_from_template" "foobar" {
   boot_disk {
     auto_delete = true
     initialize_params {
-      image            = data.google_compute_image.my_image.self_link
-      description      = "tf-test template boot disk description"
-      disk_name        = "%{disk_name}"
-      licenses         = ["https://www.googleapis.com/compute/v1/projects/debian-cloud/global/licenses/debian-13-trixie"]
-      on_update_action = "USE_EXISTING_DISK"
+      image       = data.google_compute_image.my_image.self_link
+      description = "tf-test template boot disk description"
+      disk_name   = "%{disk_name}"
+      licenses    = ["https://www.googleapis.com/compute/v1/projects/debian-cloud/global/licenses/debian-13-trixie"]
     }
   }
 }

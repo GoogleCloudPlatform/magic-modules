@@ -377,8 +377,6 @@ is desired, you will need to modify your state file manually using
 
 * `licenses` - (Optional) A list of publicly visible licenses. Reserved for Google's use.
 
-* `on_update_action` - (Optional) Specifies which action to take on instance update with this disk. Default is to use the existing disk. Possible values: `USE_EXISTING_DISK`, `RECREATE_DISK`, `RECREATE_DISK_IF_SOURCE_CHANGED`.
-
 <a name="nested_scratch_disk"></a>The `scratch_disk` block supports:
 
 * `interface` - (Required) The disk interface to use for attaching this disk; either SCSI or NVME.

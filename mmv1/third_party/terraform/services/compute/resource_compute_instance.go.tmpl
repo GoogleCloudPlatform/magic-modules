@@ -157,7 +157,6 @@ var (
 		"boot_disk.0.initialize_params.0.description",
 		"boot_disk.0.initialize_params.0.disk_name",
 		"boot_disk.0.initialize_params.0.licenses",
-		"boot_disk.0.initialize_params.0.on_update_action",
 	}
 
 	schedulingKeys = []string{
@@ -669,15 +668,6 @@ func ResourceComputeInstance() *schema.Resource {
 											Type:             schema.TypeString,
 											DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
 										},
-									},
-
-									"on_update_action": {
-										Type:         schema.TypeString,
-										Optional:     true,
-										ForceNew:     true,
-										AtLeastOneOf: initializeParamsKeys,
-										ValidateFunc: validation.StringInSlice([]string{"USE_EXISTING_DISK", "RECREATE_DISK", "RECREATE_DISK_IF_SOURCE_CHANGED"}, false),
-										Description:  `Specifies which action to take on instance update with this disk. Default is to use the existing disk. Possible values: "USE_EXISTING_DISK", "RECREATE_DISK", "RECREATE_DISK_IF_SOURCE_CHANGED".`,
 									},
 								},
 							},
@@ -4943,10 +4933,6 @@ func expandBootDisk(d *schema.ResourceData, config *transport_tpg.Config, projec
 			initializeParams["licenses"] = licenses
 		}
 
-		if v, ok := d.GetOk("boot_disk.0.initialize_params.0.on_update_action"); ok {
-			initializeParams["onUpdateAction"] = v.(string)
-		}
-
 		disk["initializeParams"] = initializeParams
 	}
 
@@ -5053,7 +5039,6 @@ func flattenBootDisk(d *schema.ResourceData, disk map[string]interface{}, config
 			"description": diskDetails["description"],
 			"disk_name": diskDetails["name"],
 			"licenses": flattenComputeInstanceDiskLicenses(diskDetails["licenses"]),
-			"on_update_action": d.Get("boot_disk.0.initialize_params.0.on_update_action"),
 		{{"}}"}}
 	}
 

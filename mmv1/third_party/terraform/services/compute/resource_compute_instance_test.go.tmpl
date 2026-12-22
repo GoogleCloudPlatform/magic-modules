@@ -15326,7 +15326,6 @@ func TestAccComputeInstance_bootDiskInitializeParamsAndDiskOutputs(t *testing.T)
 		"disk_name":        fmt.Sprintf("tf-test-boot-%s", suffix),
 		"attached_name":    fmt.Sprintf("tf-test-att-%s", suffix),
 		"disk_description": "tf-test boot disk description",
-		"on_update_action": "USE_EXISTING_DISK",
 	}
 
 	contextUpdate := map[string]interface{}{
@@ -15334,7 +15333,6 @@ func TestAccComputeInstance_bootDiskInitializeParamsAndDiskOutputs(t *testing.T)
 		"disk_name":        fmt.Sprintf("tf-test-boot2-%s", suffix),
 		"attached_name":    fmt.Sprintf("tf-test-att-%s", suffix),
 		"disk_description": "tf-test updated boot disk description",
-		"on_update_action": "RECREATE_DISK_IF_SOURCE_CHANGED",
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -15349,7 +15347,6 @@ func TestAccComputeInstance_bootDiskInitializeParamsAndDiskOutputs(t *testing.T)
 					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.description", "tf-test boot disk description"),
 					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.disk_name", context["disk_name"].(string)),
 					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.licenses.#", "1"),
-					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.on_update_action", "USE_EXISTING_DISK"),
 					resource.TestCheckResourceAttrSet("google_compute_instance.foobar", "boot_disk.0.architecture"),
 					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.boot", "true"),
 					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.index", "0"),
@@ -15372,8 +15369,8 @@ func TestAccComputeInstance_bootDiskInitializeParamsAndDiskOutputs(t *testing.T)
 				ResourceName:      "google_compute_instance.foobar",
 				ImportState:       true,
 				ImportStateVerify: true,
-				// on_update_action is not returned by the Compute GET API; current_status tracks live instance lifecycle state.
-				ImportStateVerifyIgnore: []string{"boot_disk.0.initialize_params.0.on_update_action", "current_status"},
+				// current_status tracks live instance lifecycle state and can change between apply and import.
+				ImportStateVerifyIgnore: []string{"current_status"},
 			},
 			{
 				Config: testAccComputeInstance_bootDiskInitializeParamsAndDiskOutputs(contextUpdate),
@@ -15382,15 +15379,14 @@ func TestAccComputeInstance_bootDiskInitializeParamsAndDiskOutputs(t *testing.T)
 					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.description", "tf-test updated boot disk description"),
 					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.disk_name", contextUpdate["disk_name"].(string)),
 					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.licenses.#", "1"),
-					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.on_update_action", "RECREATE_DISK_IF_SOURCE_CHANGED"),
 				),
 			},
 			{
 				ResourceName:      "google_compute_instance.foobar",
 				ImportState:       true,
 				ImportStateVerify: true,
-				// on_update_action is not returned by the Compute GET API; current_status tracks live instance lifecycle state.
-				ImportStateVerifyIgnore: []string{"boot_disk.0.initialize_params.0.on_update_action", "current_status"},
+				// current_status tracks live instance lifecycle state and can change between apply and import.
+				ImportStateVerifyIgnore: []string{"current_status"},
 			},
 		},
 	})
@@ -15418,11 +15414,10 @@ resource "google_compute_instance" "foobar" {
 
   boot_disk {
     initialize_params {
-      image            = data.google_compute_image.my_image.self_link
-      description      = "%{disk_description}"
-      disk_name        = "%{disk_name}"
-      licenses         = ["https://www.googleapis.com/compute/v1/projects/debian-cloud/global/licenses/debian-13-trixie"]
-      on_update_action = "%{on_update_action}"
+      image       = data.google_compute_image.my_image.self_link
+      description = "%{disk_description}"
+      disk_name   = "%{disk_name}"
+      licenses    = ["https://www.googleapis.com/compute/v1/projects/debian-cloud/global/licenses/debian-13-trixie"]
     }
   }
 

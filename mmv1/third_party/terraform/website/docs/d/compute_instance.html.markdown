@@ -159,8 +159,6 @@ The following arguments are supported:
 
 * `licenses` - A list of publicly visible licenses. Reserved for Google's use.
 
-* `on_update_action` - Specifies which action to take on instance update with this disk.
-
 <a name="nested_scratch_disk"></a>The `scratch_disk` block supports:
 
 * `interface` - The disk interface used for attaching this disk. One of `SCSI` or `NVME`.
