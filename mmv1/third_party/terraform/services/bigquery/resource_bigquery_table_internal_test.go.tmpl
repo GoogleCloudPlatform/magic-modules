@@ -3,10 +3,14 @@ package bigquery
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
 func TestBigQueryTableSchemaDiffSuppress(t *testing.T) {
@@ -855,4 +859,134 @@ func TestMergeDataPoliciesIntoMap(t *testing.T) {
 	if _, ok := updatedField["dataPolicies"]; !ok {
 		t.Errorf("dataPolicies were not merged into the map")
 	}
+}
+
+func TestUnitBigQueryTable_getRetriesRateLimitExceeded(t *testing.T) {
+	t.Parallel()
+
+	const tablePath = "/bigquery/v2/projects/test-proj/datasets/test_ds/tables/test_table"
+	const tableJSON = `{
+		"tableReference": {"projectId": "test-proj", "datasetId": "test_ds", "tableId": "test_table"},
+		"type": "TABLE"
+	}`
+	const rateLimitExceededJSON = `{
+		"error": {
+			"code": 403,
+			"message": "Exceeded rate limits: too many api requests per user per method for this user_method (TableService.getTable). For more information, see https://cloud.google.com/bigquery/docs/troubleshoot-quotas",
+			"errors": [
+				{
+					"message": "Exceeded rate limits: too many api requests per user per method for this user_method (TableService.getTable). For more information, see https://cloud.google.com/bigquery/docs/troubleshoot-quotas",
+					"reason": "rateLimitExceeded"
+				}
+			]
+		}
+	}`
+	const accessDeniedJSON = `{
+		"error": {
+			"code": 403,
+			"message": "Access Denied: Table test-proj:test_ds.test_table: Permission bigquery.tables.get denied on table test-proj:test_ds.test_table (or it may not exist).",
+			"errors": [
+				{
+					"message": "Access Denied: Table test-proj:test_ds.test_table: Permission bigquery.tables.get denied on table test-proj:test_ds.test_table (or it may not exist).",
+					"reason": "accessDenied"
+				}
+			]
+		}
+	}`
+
+	newResourceData := func(t *testing.T) *schema.ResourceData {
+		t.Helper()
+		d := schema.TestResourceDataRaw(t, ResourceBigQueryTable().Schema, map[string]interface{}{
+			"project":    "test-proj",
+			"dataset_id": "test_ds",
+			"table_id":   "test_table",
+		})
+		d.SetId("projects/test-proj/datasets/test_ds/tables/test_table")
+		return d
+	}
+
+	newConfig := func(srv *httptest.Server) *transport_tpg.Config {
+		return &transport_tpg.Config{
+			Client: srv.Client(),
+			CustomEndpoints: map[string]string{
+				Product.CustomEndpointField: srv.URL + "/bigquery/v2/",
+			},
+		}
+	}
+
+	// newServer answers the first tables.get with firstGetErrorJSON as a 403 and
+	// every later request to the table with the table itself.
+	newServer := func(t *testing.T, firstGetErrorJSON string, getCalls, putCalls *int32) *httptest.Server {
+		t.Helper()
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Path != tablePath || (r.Method != http.MethodGet && r.Method != http.MethodPut) {
+				t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			if r.Method == http.MethodPut {
+				atomic.AddInt32(putCalls, 1)
+			} else if atomic.AddInt32(getCalls, 1) == 1 {
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = w.Write([]byte(firstGetErrorJSON))
+				return
+			}
+			_, _ = w.Write([]byte(tableJSON))
+		}))
+	}
+
+	t.Run("read retries a transient 403 rateLimitExceeded", func(t *testing.T) {
+		t.Parallel()
+
+		var getCalls, putCalls int32
+		srv := newServer(t, rateLimitExceededJSON, &getCalls, &putCalls)
+		defer srv.Close()
+
+		d := newResourceData(t)
+		if err := resourceBigQueryTableRead(d, newConfig(srv)); err != nil {
+			t.Fatalf("expected read to succeed after retrying a 403 rateLimitExceeded response, got: %v", err)
+		}
+		if got := atomic.LoadInt32(&getCalls); got != 2 {
+			t.Fatalf("expected 2 tables.get calls (1x 403 rateLimitExceeded + 1x 200), got %d", got)
+		}
+		if got := d.Get("type").(string); got != "TABLE" {
+			t.Fatalf("expected type %q from the retried response, got %q", "TABLE", got)
+		}
+	})
+
+	t.Run("update retries a transient 403 rateLimitExceeded on its tables.get", func(t *testing.T) {
+		t.Parallel()
+
+		var getCalls, putCalls int32
+		srv := newServer(t, rateLimitExceededJSON, &getCalls, &putCalls)
+		defer srv.Close()
+
+		d := newResourceData(t)
+		if err := resourceBigQueryTableUpdate(d, newConfig(srv)); err != nil {
+			t.Fatalf("expected update to succeed after retrying a 403 rateLimitExceeded response, got: %v", err)
+		}
+		if got := atomic.LoadInt32(&getCalls); got != 3 {
+			t.Fatalf("expected 3 tables.get calls (1x 403 rateLimitExceeded + 1x 200 before the update + 1x 200 after it), got %d", got)
+		}
+		if got := atomic.LoadInt32(&putCalls); got != 1 {
+			t.Fatalf("expected 1 tables.update call, got %d", got)
+		}
+	})
+
+	t.Run("read does not retry a 403 accessDenied", func(t *testing.T) {
+		t.Parallel()
+
+		var getCalls, putCalls int32
+		srv := newServer(t, accessDeniedJSON, &getCalls, &putCalls)
+		defer srv.Close()
+
+		d := newResourceData(t)
+		if err := resourceBigQueryTableRead(d, newConfig(srv)); err == nil {
+			t.Fatalf("expected read to fail on a 403 accessDenied response, got nil")
+		}
+		if got := atomic.LoadInt32(&getCalls); got != 1 {
+			t.Fatalf("expected 1 tables.get call for a non-retryable 403, got %d", got)
+		}
+	})
 }

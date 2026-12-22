@@ -2208,11 +2208,12 @@ func resourceBigQueryTableRead(d *schema.ResourceData, meta interface{}) error {
 		tableURL = tableURL + "?view=" + tableMetadataViewRaw.(string)
 	}
 	rawRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    tableURL,
-		UserAgent: userAgent,
+		Config:               config,
+		Method:               "GET",
+		Project:              project,
+		RawURL:               tableURL,
+		UserAgent:            userAgent,
+		ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{transport_tpg.IsBigqueryIAMQuotaError},
 	})
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("BigQuery table %q", tableID))
@@ -2621,11 +2622,12 @@ func resourceBigQueryTableUpdate(d *schema.ResourceData, meta interface{}) error
 			oldTableURL = oldTableURL + "?view=" + tableMetadataView
 		}
 		oldTableRaw, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			Project:   project,
-			RawURL:    oldTableURL,
-			UserAgent: userAgent,
+			Config:               config,
+			Method:               "GET",
+			Project:              project,
+			RawURL:               oldTableURL,
+			UserAgent:            userAgent,
+			ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{transport_tpg.IsBigqueryIAMQuotaError},
 		})
 		if err != nil {
 			return err
