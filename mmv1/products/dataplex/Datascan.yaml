@@ -62,6 +62,7 @@ tgc_tests:
   - name: TestAccDataplexDatascan_dataplexDatascanDataQualityTemplateReference_update
     skip: Test data unavailable in CAIS and requires long sleep times
 custom_code:
+  constants: templates/terraform/constants/dataplex_datascan.go.tmpl
   tgc_decoder: templates/tgc_next/decoders/dataplex_datascan.go.tmpl
 samples:
   - name: dataplex_datascan_basic_profile
@@ -179,6 +180,7 @@ samples:
         vars:
           sql_dialect: GOOGLE_SQL
           catalog_publishing_enabled: "true"
+          custom_instructions: This is a custom instruction.
       - name: dataplex_datascan_documentation
         resource_id_vars:
           datascan_name: datadocumentation
@@ -186,9 +188,20 @@ samples:
           project_name: PROJECT_NAME
         vars:
           # SPARK_SQL is only accepted by the API for BLMS IRC table resources,
-          # so the update step mutates catalog_publishing_enabled instead.
+          # so the update step mutates catalog_publishing_enabled and custom_instructions instead.
           sql_dialect: GOOGLE_SQL
           catalog_publishing_enabled: "false"
+          # The API trims the trailing newline; this must not cause a diff.
+          custom_instructions: 'This is an updated custom instruction.\n'
+      - name: dataplex_datascan_documentation
+        resource_id_vars:
+          datascan_name: datadocumentation
+        test_env_vars:
+          project_name: PROJECT_NAME
+        vars:
+          sql_dialect: GOOGLE_SQL
+          catalog_publishing_enabled: "false"
+          custom_instructions: null
   - name: dataplex_datascan_onetime_documentation
     primary_resource_id: onetime_documentation
     steps:
@@ -954,3 +967,10 @@ properties:
             - TABLE_AND_COLUMN_DESCRIPTIONS
             - SQL_QUERIES
             - BUSINESS_GLOSSARY_TERM_ASSOCIATIONS
+      - name: customInstructions
+        type: String
+        # customInstructions is not present in CAI asset
+        is_missing_in_cai: true
+        description: |
+          Custom instructions for generating data documentation. The maximum length is 2,048 characters.
+        diff_suppress_func: 'dataplexDatascanCustomInstructionsDiffSuppress'
