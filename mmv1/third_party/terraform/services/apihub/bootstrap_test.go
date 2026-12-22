@@ -22,9 +22,8 @@ const (
 )
 
 var (
-	bootstrapApihubMu              sync.Mutex
-	bootstrapApihubCache           = make(map[string]string)
-	bootstrapApihubDeploymentCache = make(map[string]string)
+	bootstrapApihubMu    sync.Mutex
+	bootstrapApihubCache = make(map[string]string)
 )
 
 func bootstrapApihubProjectID() string {
@@ -84,62 +83,6 @@ func BootstrapApihubInstanceProject(t *testing.T) string {
 
 	bootstrapApihubCache[bootstrapApihubProjectPrefix] = p.ProjectId
 	return p.ProjectId
-}
-
-// BootstrapApihubDeployment ensures a persistent API Hub Deployment exists in
-// the bootstrapped API Hub test project and returns its full resource name.
-func BootstrapApihubDeployment(t *testing.T, deploymentID string) string {
-	t.Helper()
-
-	project := BootstrapApihubInstanceProject(t)
-	if project == "" {
-		return ""
-	}
-
-	fullName := fmt.Sprintf("projects/%s/locations/%s/deployments/%s", project, bootstrapApihubLocation, deploymentID)
-	if os.Getenv("VCR_MODE") == "REPLAYING" {
-		return fullName
-	}
-
-	config := transport_tpg.BootstrapConfig(t)
-	if config == nil {
-		return ""
-	}
-
-	bootstrapApihubMu.Lock()
-	defer bootstrapApihubMu.Unlock()
-
-	if cached, ok := bootstrapApihubDeploymentCache[fullName]; ok {
-		return cached
-	}
-
-	baseURL := transport_tpg.BaseUrl(apihub.Product, config)
-	getURL := fmt.Sprintf("%s%s", baseURL, fullName)
-	_, err := apihubBootstrapRequest(config, project, "GET", getURL, nil)
-	if err != nil {
-		if !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
-			t.Fatalf("Bootstrapping failed. Error getting API Hub Deployment %s in %s: %s", deploymentID, project, err)
-		}
-		createURL := fmt.Sprintf("%sprojects/%s/locations/%s/deployments?deploymentId=%s", baseURL, project, bootstrapApihubLocation, deploymentID)
-		_, err = apihubBootstrapRequest(config, project, "POST", createURL, map[string]interface{}{
-			"displayName": fmt.Sprintf("Terraform Bootstrapped Deployment %s", deploymentID),
-			"deploymentType": map[string]interface{}{
-				"enumValues": map[string]interface{}{
-					"values": []map[string]interface{}{
-						{"id": "apigee"},
-					},
-				},
-			},
-			"resourceUri": fmt.Sprintf("https://example.com/deployments/%s", deploymentID),
-			"endpoints":   []string{fmt.Sprintf("https://example.com/endpoints/%s", deploymentID)},
-		})
-		if err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 409) {
-			t.Fatalf("Bootstrapping failed. Error creating API Hub Deployment %s in %s: %s", deploymentID, project, err)
-		}
-	}
-
-	bootstrapApihubDeploymentCache[fullName] = fullName
-	return fullName
 }
 
 func ensureApihubSystemAttributeAllowedValues(t *testing.T, config *transport_tpg.Config, project, attributeID string, requiredValues []map[string]interface{}) {

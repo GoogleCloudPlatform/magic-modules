@@ -57,6 +57,40 @@ resource "google_apihub_attribute" "uri_attr" {
   depends_on = [google_apihub_attribute.json_attr]
 }
 
+resource "google_apihub_deployment" "deployment_1" {
+  project       = "{{index $.Vars "project"}}"
+  location      = "us-central1"
+  deployment_id = "{{index $.ResourceIdVars "deployment_1_id"}}"
+  display_name  = "Example Deployment 1"
+  resource_uri  = "organizations/example-org/environments/dev/apis/{{index $.ResourceIdVars "deployment_1_id"}}"
+  endpoints     = ["https://example.com/api-1"]
+
+  deployment_type {
+    enum_values {
+      values {
+        id = "apigee"
+      }
+    }
+  }
+}
+
+resource "google_apihub_deployment" "deployment_2" {
+  project       = "{{index $.Vars "project"}}"
+  location      = "us-central1"
+  deployment_id = "{{index $.ResourceIdVars "deployment_2_id"}}"
+  display_name  = "Example Deployment 2"
+  resource_uri  = "organizations/example-org/environments/dev/apis/{{index $.ResourceIdVars "deployment_2_id"}}"
+  endpoints     = ["https://example.com/api-2"]
+
+  deployment_type {
+    enum_values {
+      values {
+        id = "apigee"
+      }
+    }
+  }
+}
+
 resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
   project      = "{{index $.Vars "project"}}"
   location     = "us-central1"

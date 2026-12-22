@@ -57,22 +57,52 @@ resource "google_apihub_attribute" "uri_attr" {
   depends_on = [google_apihub_attribute.json_attr]
 }
 
-locals {
-  deployments = [
-    "{{index $.Vars "deployment_1"}}",
-    "{{index $.Vars "deployment_2"}}",
-  ]
+resource "google_apihub_deployment" "deployment_1" {
+  project       = "{{index $.Vars "project"}}"
+  location      = "us-central1"
+  deployment_id = "{{index $.ResourceIdVars "deployment_1_id"}}"
+  display_name  = "Example Deployment 1"
+  resource_uri  = "organizations/example-org/environments/dev/apis/{{index $.ResourceIdVars "deployment_1_id"}}"
+  endpoints     = ["https://example.com/api-1"]
+
+  deployment_type {
+    enum_values {
+      values {
+        id = "apigee"
+      }
+    }
+  }
+}
+
+resource "google_apihub_deployment" "deployment_2" {
+  project       = "{{index $.Vars "project"}}"
+  location      = "us-central1"
+  deployment_id = "{{index $.ResourceIdVars "deployment_2_id"}}"
+  display_name  = "Example Deployment 2"
+  resource_uri  = "organizations/example-org/environments/dev/apis/{{index $.ResourceIdVars "deployment_2_id"}}"
+  endpoints     = ["https://example.com/api-2"]
+
+  deployment_type {
+    enum_values {
+      values {
+        id = "apigee"
+      }
+    }
+  }
 }
 
 resource "google_apihub_version" "{{$.PrimaryResourceId}}" {
-  project             = "{{index $.Vars "project"}}"
-  location            = "us-central1"
-  api                 = google_apihub_api.example.api_id
-  version_id          = "{{index $.ResourceIdVars "version_id"}}"
-  display_name        = "v1.1.0"
-  description         = "Updated version description"
-  deployments         = local.deployments
-  selected_deployment = local.deployments[1]
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  api          = google_apihub_api.example.api_id
+  version_id   = "{{index $.ResourceIdVars "version_id"}}"
+  display_name = "v1.1.0"
+  description  = "Updated version description"
+  deployments = [
+    google_apihub_deployment.deployment_1.name,
+    google_apihub_deployment.deployment_2.name,
+  ]
+  selected_deployment = google_apihub_deployment.deployment_2.name
 
   documentation {
     external_uri = "https://example.com/docs/v1-1"

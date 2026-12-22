@@ -59,14 +59,12 @@ samples:
       string_attr_id: ver-string-attr
       json_attr_id: ver-json-attr
       uri_attr_id: ver-uri-attr
+      deployment_1_id: example-deployment-1
+      deployment_2_id: example-deployment-2
     vars:
       project: null
-      deployment_1: projects/example-project/locations/us-central1/deployments/example-deployment-1
-      deployment_2: projects/example-project/locations/us-central1/deployments/example-deployment-2
     test_vars_overrides:
       project: BootstrapApihubInstanceProject(t)
-      deployment_1: BootstrapApihubDeployment(t, "tf-bootstrap-ver-dep-1")
-      deployment_2: BootstrapApihubDeployment(t, "tf-bootstrap-ver-dep-2")
     steps:
       - name: apihub_version_full
       - name: apihub_version_full_update
