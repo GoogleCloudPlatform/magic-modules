@@ -1,0 +1,10 @@
+resource "google_compute_backend_service" "{{$.PrimaryResourceId}}" {
+  name                  = "{{index $.ResourceIdVars "backend_service_name"}}"
+  load_balancing_scheme = "EXTERNAL_PASSTHROUGH"
+  protocol              = "UNSPECIFIED"
+
+  connection_tracking_policy {
+    connection_persistence_on_unhealthy_backends = "{{index $.Vars "connection_persistence_on_unhealthy_backends"}}"
+    tracking_mode                                = "{{index $.Vars "tracking_mode"}}"
+  }
+}
