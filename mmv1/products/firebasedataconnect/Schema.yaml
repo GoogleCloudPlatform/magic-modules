@@ -1,0 +1,250 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Schema
+description: A Firebase Data Connect schema.
+references:
+  guides:
+    Official Documentation: https://firebase.google.com/docs/data-connect
+  api: https://firebase.google.com/docs/reference/data-connect/rest/v1/projects.locations.services.schemas
+base_url: projects/{{project}}/locations/{{location}}/services/{{service}}/schemas
+self_link: projects/{{project}}/locations/{{location}}/services/{{service}}/schemas/{{schema_id}}
+create_url: projects/{{project}}/locations/{{location}}/services/{{service}}/schemas?schemaId={{schema_id}}
+update_mask: true
+update_verb: PATCH
+id_format: projects/{{project}}/locations/{{location}}/services/{{service}}/schemas/{{schema_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/services/{{service}}/schemas/{{schema_id}}
+  - '{{project}}/{{location}}/{{service}}/{{schema_id}}'
+  - '{{location}}/{{service}}/{{schema_id}}'
+async:
+  type: OpAsync
+  operation:
+    timeouts:
+      insert_minutes: 20
+      update_minutes: 20
+      delete_minutes: 20
+    base_url: '{{op_id}}'
+  actions:
+    - create
+    - update
+    - delete
+  result:
+    resource_inside_response: true
+  include_project: false
+custom_code:
+  pre_update: templates/terraform/pre_update/firebasedataconnect_schema.go.tmpl
+autogen_status: U2NoZW1hQXV0b2dlblYyQWdlbnQ=
+autogen_async: true
+samples:
+  - name: firebasedataconnect_schema_basic
+    primary_resource_id: default
+    resource_id_vars:
+      service_id: fdc-schema-basic
+    steps:
+      - name: firebasedataconnect_schema_basic
+  - name: firebasedataconnect_schema_cloud_sql
+    primary_resource_id: default
+    resource_id_vars:
+      service_id: fdc-schema-sql
+      sql_instance_primary: fdc-pg-1
+      sql_instance_secondary: fdc-pg-2
+    steps:
+      - name: firebasedataconnect_schema_cloud_sql
+      - name: firebasedataconnect_schema_cloud_sql_update_validation
+      - name: firebasedataconnect_schema_cloud_sql_update_none
+      - name: firebasedataconnect_schema_cloud_sql_unset
+  - name: firebasedataconnect_schema_http_graphql
+    primary_resource_id: default
+    resource_id_vars:
+      service_id: fdc-schema-http
+      cloud_run_primary: fdc-gql-1
+      cloud_run_secondary: fdc-gql-2
+    steps:
+      - name: firebasedataconnect_schema_http_graphql
+      - name: firebasedataconnect_schema_http_graphql_update
+      - name: firebasedataconnect_schema_http_graphql_unset
+parameters:
+  - name: location
+    type: String
+    required: true
+    description: The region in which the service resides, e.g. "us-central1" or "asia-east1".
+    immutable: true
+    url_param_only: true
+  - name: service
+    type: String
+    required: true
+    description: The ID of the parent Firebase Data Connect service.
+    immutable: true
+    url_param_only: true
+  - name: schemaId
+    type: String
+    required: true
+    description: |-
+      The ID to use for the schema, which will become the final component of the
+      schema's resource name. Use `main` for the primary PostgreSQL schema, or a
+      custom identifier for a secondary HTTP GraphQL schema.
+    immutable: true
+    url_param_only: true
+properties:
+  - name: annotations
+    type: KeyValueAnnotations
+    description: Stores small amounts of arbitrary data.
+  - name: createTime
+    type: String
+    description: Create time stamp.
+    output: true
+  - name: datasources
+    type: Array
+    required: true
+    description: The data sources linked in the schema.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: httpGraphql
+          type: NestedObject
+          description: Settings for HTTP GraphQL server webhook.
+          properties:
+            - name: timeout
+              type: String
+              description: Timeout duration for the HTTP request.
+            - name: uri
+              type: String
+              required: true
+              description: The endpoint of the HTTP GraphQL server.
+        - name: postgresql
+          type: NestedObject
+          description: Settings for PostgreSQL data source.
+          allow_empty_object: true
+          send_empty_value: true
+          properties:
+            - name: cloudSql
+              type: NestedObject
+              description: Settings for CloudSQL instance configuration.
+              properties:
+                - name: edition
+                  type: String
+                  description: The Cloud SQL instance edition.
+                  output: true
+                - name: instance
+                  type: String
+                  required: true
+                  description: |-
+                    Name of the CloudSQL instance, in the format:
+                    ```
+                    projects/{project}/locations/{location}/instances/{instance}
+                    ```
+            - name: database
+              type: String
+              description: |-
+                Name of the PostgreSQL database. Required when `cloud_sql` is configured,
+                and must not be specified for an unlinked PostgreSQL data source.
+            - name: ephemeral
+              type: Boolean
+              description: |-
+                Ephemeral is true if this SQL Connect service is served from temporary
+                in-memory emulation of Postgres.
+
+                While Cloud SQL is being provisioned, the SQL Connect service provides
+                the ephemeral service to help developers get started.
+                Once the Cloud SQL is provisioned, SQL Connect service will transfer its
+                data on a best-effort basis to the Cloud SQL instance.
+
+                WARNING: Ephemeral data sources will expire after 24 hour. The data will
+                be lost if they aren't transferred to the Cloud SQL instance.
+
+                WARNING: When `ephemeral=true`, mutations to the database are not
+                guaranteed to be durably persisted, even if an OK status code is returned.
+                All or parts of the data may be lost or reverted to earlier versions.
+              output: true
+            - name: schema
+              type: String
+              description: |-
+                User-configured PostgreSQL schema.
+                Defaults to "public" if not specified.
+            - name: schemaMigration
+              type: Enum
+              description: |-
+                Configure how to perform automatic PostgreSQL schema migration before
+                deploying the FDC schema. This is an additive-only operation.
+              enum_values:
+                - MIGRATE_COMPATIBLE
+            - name: schemaValidation
+              type: Enum
+              description: |-
+                Configure how much PostgreSQL schema validation to perform against the
+                live database before deploying the FDC schema.
+              enum_values:
+                - NONE
+                - STRICT
+                - COMPATIBLE
+  - name: displayName
+    type: String
+    description: Mutable human-readable name. 63 character limit.
+  - name: etag
+    type: Fingerprint
+    description: |-
+      This checksum is computed by the server based on the value of other
+      fields, and may be sent on update and delete requests to ensure the
+      client has an up-to-date value before proceeding.
+      [AIP-154](https://google.aip.dev/154)
+    output: true
+  - name: labels
+    type: KeyValueLabels
+    description: Labels as key value pairs.
+  - name: name
+    type: String
+    description: |-
+      The relative resource name of the schema, in the format:
+      ```
+      projects/{project}/locations/{location}/services/{service}/schemas/{schema}
+      ```
+    output: true
+  - name: reconciling
+    type: Boolean
+    description: |-
+      A field that if true, indicates that the system is working to compile
+      and deploy the schema.
+    output: true
+  - name: source
+    type: NestedObject
+    required: true
+    description: Used to represent a set of source files.
+    properties:
+      - name: files
+        type: Array
+        required: true
+        description: The files that comprise the source set.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: content
+              type: String
+              required: true
+              description: The file's textual content.
+            - name: path
+              type: String
+              required: true
+              description: |-
+                The file name including folder path, if applicable. The path should be
+                relative to a local workspace (e.g. dataconnect/(schema|connector)/*.gql)
+                and not an absolute path (e.g. /absolute/path/(schema|connector)/*.gql).
+  - name: uid
+    type: String
+    description: System-assigned, unique identifier.
+    output: true
+  - name: updateTime
+    type: String
+    description: Update time stamp.
+    output: true

@@ -1,0 +1,83 @@
+data "google_project" "project" {}
+
+resource "google_firebase_data_connect_service" "default" {
+  location        = "us-central1"
+  service_id      = "{{index $.ResourceIdVars "service_id"}}"
+  deletion_policy = "DEFAULT"
+}
+
+resource "google_firebase_data_connect_schema" "main" {
+  location  = google_firebase_data_connect_service.default.location
+  service   = google_firebase_data_connect_service.default.service_id
+  schema_id = "main"
+
+  datasources {
+    postgresql {}
+  }
+
+  source {
+    files {
+      path    = "schema.gql"
+      content = <<-EOT
+        type Foo @table {
+          id: UUID! @default(expr: "uuidV4()")
+          content: String!
+        }
+      EOT
+    }
+  }
+}
+
+resource "google_cloud_run_v2_service" "primary" {
+  name                = "{{index $.ResourceIdVars "cloud_run_primary"}}"
+  location            = "us-central1"
+  deletion_protection = false
+
+  template {
+    containers {
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
+    }
+  }
+}
+
+resource "google_cloud_run_v2_service" "secondary" {
+  name                = "{{index $.ResourceIdVars "cloud_run_secondary"}}"
+  location            = "us-central1"
+  deletion_protection = false
+
+  template {
+    containers {
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
+    }
+  }
+}
+
+resource "google_firebase_data_connect_schema" "{{$.PrimaryResourceId}}" {
+  location  = google_firebase_data_connect_service.default.location
+  service   = google_firebase_data_connect_service.default.service_id
+  schema_id = "secondary"
+
+  datasources {
+    http_graphql {
+      uri     = "https://${google_cloud_run_v2_service.secondary.name}-${data.google_project.project.number}.us-central1.run.app/graphql"
+      timeout = "60s"
+    }
+  }
+
+  source {
+    files {
+      path    = "secondary.gql"
+      content = <<-EOT
+        type Query {
+          greeting: String
+        }
+      EOT
+    }
+  }
+
+  depends_on = [
+    google_firebase_data_connect_schema.main,
+    google_cloud_run_v2_service.primary,
+    google_cloud_run_v2_service.secondary,
+  ]
+}
