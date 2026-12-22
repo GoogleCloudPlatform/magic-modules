@@ -1748,6 +1748,73 @@ func TestMergeApiVersions(t *testing.T) {
 	})
 }
 
+func TestMergeCustomCode(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		base     resource.CustomCode
+		override resource.CustomCode
+		want     resource.CustomCode
+	}{
+		{
+			name: "keeps base hooks that the override does not set",
+			base: resource.CustomCode{
+				Constants:  "templates/terraform/constants/dataplex_datascan.go.tmpl",
+				TgcDecoder: "templates/tgc_next/decoders/dataplex_datascan.go.tmpl",
+			},
+			override: resource.CustomCode{
+				Encoder: "encoders/dataplex_datascan.go.tmpl",
+			},
+			want: resource.CustomCode{
+				Constants:  "templates/terraform/constants/dataplex_datascan.go.tmpl",
+				Encoder:    "encoders/dataplex_datascan.go.tmpl",
+				TgcDecoder: "templates/tgc_next/decoders/dataplex_datascan.go.tmpl",
+			},
+		},
+		{
+			name: "override replaces a hook set in both",
+			base: resource.CustomCode{
+				Encoder: "templates/terraform/encoders/dataplex_datascan.go.tmpl",
+			},
+			override: resource.CustomCode{
+				Encoder: "encoders/dataplex_datascan.go.tmpl",
+			},
+			want: resource.CustomCode{
+				Encoder: "encoders/dataplex_datascan.go.tmpl",
+			},
+		},
+		{
+			name: "sets hooks when base has no custom_code",
+			override: resource.CustomCode{
+				UpdateEncoder: "encoders/dataplex_datascan_update.go.tmpl",
+			},
+			want: resource.CustomCode{
+				UpdateEncoder: "encoders/dataplex_datascan_update.go.tmpl",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			base := &api.Resource{
+				Name:       "Datascan",
+				CustomCode: tc.base,
+			}
+			override := api.Resource{
+				CustomCode: tc.override,
+			}
+
+			api.Merge(reflect.ValueOf(base), reflect.ValueOf(override), "nightly")
+
+			if diff := cmp.Diff(tc.want, base.CustomCode); diff != "" {
+				t.Errorf("Merge() CustomCode mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestResource_TestSampleSetUp_ContentAwareSlugDedup(t *testing.T) {
 	t.Parallel()
 
