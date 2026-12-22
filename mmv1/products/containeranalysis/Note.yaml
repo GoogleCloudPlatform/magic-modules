@@ -43,8 +43,11 @@ timeouts:
   delete_minutes: 20
 mutex: projects/{{project}}/notes/{{name}}
 custom_code:
+  constants: templates/terraform/constants/containeranalysis_note.go.tmpl
   encoder: templates/terraform/encoders/containeranalysis_attestation_field_name.go.tmpl
   decoder: templates/terraform/decoders/containeranalysis_attestation_field_name.go.tmpl
+custom_diff:
+  - containerAnalysisNoteKindCustomizeDiff
 samples:
   - name: container_analysis_note_basic
     primary_resource_id: note
@@ -58,6 +61,16 @@ samples:
       - name: container_analysis_note_attestation_full
         resource_id_vars:
           note_name: attestor-note
+  - name: container_analysis_note_vulnerability_assessment
+    primary_resource_id: note
+    resource_id_vars:
+      note_name: vex-note
+    steps:
+      - name: container_analysis_note_vulnerability_assessment
+      - name: container_analysis_note_vulnerability_assessment_update
+      - name: container_analysis_note_vulnerability_assessment_nested_omissions
+      - name: container_analysis_note_vulnerability_assessment_nested_omissions_alt
+      - name: container_analysis_note_vulnerability_assessment_minimal
 parameters:
 properties:
   - name: name
@@ -128,7 +141,9 @@ properties:
       Note. It also provides a single point of lookup to find all attached
       Attestation Occurrences, even if they don't all live in the same
       project.
-    required: true
+    exactly_one_of:
+      - attestation_authority
+      - vulnerability_assessment
     properties:
       - name: hint
         type: NestedObject
@@ -149,3 +164,196 @@ properties:
               The human readable name of this Attestation Authority, for
               example "qa".
             required: true
+  - name: vulnerabilityAssessment
+    type: NestedObject
+    description: |
+      A note describing a vulnerability assessment (VEX) for a product and CVE.
+    exactly_one_of:
+      - attestation_authority
+      - vulnerability_assessment
+    properties:
+      - name: title
+        type: String
+        description: |
+          The title of the note (for example, `Vex-Debian-11.4`).
+      - name: shortDescription
+        type: String
+        description: |
+          A one sentence description of this VEX document.
+      - name: longDescription
+        type: String
+        description: |
+          A detailed description of this VEX document.
+      - name: languageCode
+        type: String
+        description: |
+          Identifies the language used by this document, corresponding to
+          IETF BCP 47 / RFC 5646.
+      - name: publisher
+        type: NestedObject
+        description: |
+          Publisher details of this note.
+        properties:
+          - name: name
+            type: String
+            description: |
+              Name of the publisher (for example, `Google`).
+            at_least_one_of:
+              - vulnerability_assessment.0.publisher.0.name
+              - vulnerability_assessment.0.publisher.0.issuing_authority
+              - vulnerability_assessment.0.publisher.0.publisher_namespace
+          - name: issuingAuthority
+            type: String
+            description: |
+              Provides information about the authority of the issuing party to
+              release the document.
+            at_least_one_of:
+              - vulnerability_assessment.0.publisher.0.name
+              - vulnerability_assessment.0.publisher.0.issuing_authority
+              - vulnerability_assessment.0.publisher.0.publisher_namespace
+          - name: publisherNamespace
+            type: String
+            description: |
+              A URL under control of the issuing party used as a globally
+              unique identifier for that issuing party.
+            at_least_one_of:
+              - vulnerability_assessment.0.publisher.0.name
+              - vulnerability_assessment.0.publisher.0.issuing_authority
+              - vulnerability_assessment.0.publisher.0.publisher_namespace
+      - name: product
+        type: NestedObject
+        description: |
+          The product affected by this VEX assessment.
+        required: true
+        properties:
+          - name: name
+            type: String
+            description: |
+              Name of the product.
+          - name: id
+            type: String
+            description: |
+              Token that identifies a product so that it can be referred to
+              from other parts in the document.
+          - name: genericUri
+            type: String
+            description: |
+              Contains a URI which is vendor-specific, such as the artifact
+              repository URL of an image.
+            required: true
+            immutable: true
+      - name: assessment
+        type: NestedObject
+        description: |
+          Represents a vulnerability assessment for the product.
+        required: true
+        properties:
+          - name: vulnerabilityId
+            type: String
+            description: |
+              The vulnerability identifier for this assessment (for example, a
+              CVE or GHSA identifier).
+            required: true
+            immutable: true
+          - name: shortDescription
+            type: String
+            description: |
+              A one sentence description of this VEX assessment.
+          - name: longDescription
+            type: String
+            description: |
+              A detailed description of this VEX assessment.
+          - name: relatedUris
+            type: Array
+            description: |
+              A list of references associated with this vulnerability item and
+              assessment.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: url
+                  type: String
+                  description: |
+                    Specific URL associated with the resource.
+                  required: true
+                - name: label
+                  type: String
+                  description: |
+                    Label to describe usage of the URL.
+          - name: state
+            type: Enum
+            description: |
+              Provides the state of this vulnerability assessment.
+            enum_values:
+              - AFFECTED
+              - NOT_AFFECTED
+              - FIXED
+              - UNDER_INVESTIGATION
+          - name: impacts
+            type: Array
+            description: |
+              Contains information about the impact of this vulnerability.
+            item_type:
+              type: String
+          - name: justification
+            type: NestedObject
+            description: |
+              Provides the justification when the state of the assessment is
+              `NOT_AFFECTED`.
+            properties:
+              - name: justificationType
+                type: Enum
+                description: |
+                  The justification type for this vulnerability.
+                at_least_one_of:
+                  - vulnerability_assessment.0.assessment.0.justification.0.justification_type
+                  - vulnerability_assessment.0.assessment.0.justification.0.details
+                enum_values:
+                  - COMPONENT_NOT_PRESENT
+                  - VULNERABLE_CODE_NOT_PRESENT
+                  - VULNERABLE_CODE_NOT_IN_EXECUTE_PATH
+                  - VULNERABLE_CODE_CANNOT_BE_CONTROLLED_BY_ADVERSARY
+                  - INLINE_MITIGATIONS_ALREADY_EXIST
+              - name: details
+                type: String
+                description: |
+                  Additional details on why this justification was chosen.
+                at_least_one_of:
+                  - vulnerability_assessment.0.assessment.0.justification.0.justification_type
+                  - vulnerability_assessment.0.assessment.0.justification.0.details
+          - name: remediations
+            type: Array
+            description: |
+              Specifies details on how to handle and fix a vulnerability.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: remediationType
+                  type: Enum
+                  description: |
+                    The type of remediation that can be applied.
+                  enum_values:
+                    - MITIGATION
+                    - NO_FIX_PLANNED
+                    - NONE_AVAILABLE
+                    - VENDOR_FIX
+                    - WORKAROUND
+                - name: details
+                  type: String
+                  description: |
+                    Contains a comprehensive human-readable discussion of the
+                    remediation.
+                - name: remediationUri
+                  type: NestedObject
+                  description: |
+                    Contains the URL where to obtain the remediation.
+                  properties:
+                    - name: url
+                      type: String
+                      description: |
+                        Specific URL associated with the resource.
+                      required: true
+                    - name: label
+                      type: String
+                      description: |
+                        Label to describe usage of the URL.
