@@ -1224,11 +1224,46 @@ auxiliary_node_groups{
    for each zone. See [the guide](https://cloud.google.com/compute/docs/instances/specify-min-cpu-platform)
    for details about which CPU families are available (and defaulted) for each zone.
 
+* `image_uri` - (Optional, Computed) The URI for the image to use for this auxiliary node group.
+
+* `preemptibility` - (Optional, Computed) Specifies the preemptibility of the auxiliary node group instances.
+   Possible values are `"NON_PREEMPTIBLE"`, `"PREEMPTIBLE"`, and `"SPOT"`.
+
+* `is_preemptible` - (Computed) Specifies that this instance group contains preemptible instances.
+
 * `instance_names` - (Computed) List of auxiliary node group instance names which have been assigned to the cluster.
+
+* `managed_group_config` - (Computed) The config for Compute Engine Instance Group Manager that manages this group. Structure is [documented below](#nested_auxiliary_node_groups_managed_group_config).
+
+* `instance_references` - (Computed) List of references to Compute Engine instances. Structure is [documented below](#nested_auxiliary_node_groups_instance_references).
+
+* `startup_config` - (Optional) Configuration to handle the startup of instances during cluster create and update process. Structure is [documented below](#nested_auxiliary_node_groups_startup_config).
 
 * `disk_config` - (Optional) Disk Config. Structure is [documented below](#nested_auxiliary_node_groups_disk_config).
 
 * `accelerators` - (Optional) The Compute Engine accelerator (GPU) configuration for these instances. Can be specified multiple times. Structure is [documented below](#nested_auxiliary_node_groups_accelerators).
+
+<a name="nested_auxiliary_node_groups_managed_group_config"></a>The `managed_group_config` block contains:
+
+* `instance_template_name` - (Computed) The name of the Instance Template used for the Managed Instance Group.
+
+* `instance_group_manager_name` - (Computed) The name of the Instance Group Manager for this group.
+
+* `instance_group_manager_uri` - (Computed) The partial URI to the instance group manager for this group.
+
+<a name="nested_auxiliary_node_groups_instance_references"></a>The `instance_references` block contains:
+
+* `instance_name` - (Computed) The user-friendly name of the Compute Engine instance.
+
+* `instance_id` - (Computed) The unique identifier of the Compute Engine instance.
+
+* `public_key` - (Computed) The public RSA key used for sharing data with this instance.
+
+* `public_ecies_key` - (Computed) The public ECIES key used for sharing data with this instance.
+
+<a name="nested_auxiliary_node_groups_startup_config"></a>The `startup_config` block supports:
+
+* `required_registration_fraction` - (Optional) The config setting to enable cluster creation/updation to be successful only after `required_registration_fraction` of instances are up and running.
 
 <a name="nested_auxiliary_node_groups_disk_config"></a>The `disk_config` block supports:
 
