@@ -14,6 +14,8 @@
 ---
 name: 'RegionSecurityPolicyRule'
 api_resource_type_kind: SecurityPolicy
+api_variant_patterns:
+  - 'projects/{project}/regions/{region}/securityPolicies/{securityPolicy}'
 api_resource_field: 'rules'
 description: |
   A rule for the RegionSecurityPolicy.
