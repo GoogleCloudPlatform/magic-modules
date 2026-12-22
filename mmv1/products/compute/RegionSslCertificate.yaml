@@ -54,7 +54,7 @@ api_version:
 custom_code:
   extra_schema_entry: 'templates/terraform/extra_schema_entry/ssl_certificate.tmpl'
   constants: 'templates/terraform/constants/compute_certificate.go.tmpl'
-  encoder: 'templates/terraform/encoders/compute_region_ssl_certificate.go.tmpl'
+  encoder: 'templates/terraform/encoders/compute_ssl_certificate.go.tmpl'
 samples:
   - name: 'region_ssl_certificate_basic'
     primary_resource_id: 'default'
@@ -78,18 +78,10 @@ samples:
       - name: 'region_ssl_certificate_self_managed'
         resource_id_vars:
           cert_name: 'my-certificate'
-  - name: 'region_ssl_certificate_self_managed_implicit_type'
+  - name: 'region_ssl_certificate_self_managed_writeonly'
     primary_resource_id: 'default'
-    exclude_basic_doc: true
     steps:
-      - name: 'region_ssl_certificate_self_managed_implicit_type'
-        resource_id_vars:
-          cert_name: 'my-certificate'
-  - name: 'region_ssl_certificate_legacy_explicit_type'
-    primary_resource_id: 'default'
-    exclude_basic_doc: true
-    steps:
-      - name: 'region_ssl_certificate_legacy_explicit_type'
+      - name: 'region_ssl_certificate_self_managed_writeonly'
         resource_id_vars:
           cert_name: 'my-certificate'
   - name: 'region_ssl_certificate_random_provider'
@@ -178,7 +170,7 @@ properties:
     ignore_read: true
     sensitive: true
     write_only: true
-    diff_suppress_func: 'sha256DiffSuppress'
+    diff_suppress_func: 'SslCertificatePrivateKeyDiffSuppress'
     custom_flatten: 'templates/terraform/custom_flatten/sha256.tmpl'
     is_missing_in_cai: true
     exactly_one_of:
@@ -188,7 +180,7 @@ properties:
     type: NestedObject
     description: |
       Configuration and status of a self-managed SSL certificate.
-    default_from_api: true
+    diff_suppress_func: 'SslCertificateSelfManagedDiffSuppress'
     conflicts:
       - 'certificate'
       - 'private_key'
@@ -212,6 +204,8 @@ properties:
         # Write-only; the Compute API does not return selfManaged.privateKey on GET.
         ignore_read: true
         sensitive: true
+        write_only: true
+        diff_suppress_func: 'SslCertificatePrivateKeyDiffSuppress'
         is_missing_in_cai: true
   - name: 'subjectAlternativeNames'
     type: Array
@@ -220,12 +214,3 @@ properties:
     output: true
     item_type:
       type: String
-  - name: 'type'
-    type: Enum
-    description: |
-      Specifies the type of SSL certificate. Only `SELF_MANAGED` is supported
-      for regional SSL certificates. If `self_managed` is specified and `type`
-      is omitted, `SELF_MANAGED` is sent automatically.
-    default_from_api: true
-    enum_values:
-      - 'SELF_MANAGED'

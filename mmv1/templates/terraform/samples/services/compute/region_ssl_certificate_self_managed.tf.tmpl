@@ -2,7 +2,6 @@ resource "google_compute_region_ssl_certificate" "{{$.PrimaryResourceId}}" {
   region      = "us-central1"
   name        = "{{index $.ResourceIdVars "cert_name"}}"
   description = "a description"
-  type        = "SELF_MANAGED"
   self_managed {
     certificate = file("path/to/certificate.crt")
     private_key = file("path/to/private.key")
