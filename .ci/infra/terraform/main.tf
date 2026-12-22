@@ -39,12 +39,6 @@ resource "google_organization_iam_member" "sa_assuredworkloads_admin" {
   member = google_service_account.sa.member
 }
 
-resource "google_organization_iam_member" "sa_cloudsupport_subscription_editor" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/cloudsupport.subscriptionEditor"
-  member = google_service_account.sa.member
-}
-
 resource "google_organization_iam_member" "sa_compute_xpn_admin" {
   org_id = data.google_organization.org.org_id
   role   = "roles/compute.xpnAdmin"
@@ -99,16 +93,30 @@ resource "google_organization_iam_member" "sa_principal_access_boundary_admin" {
   member = google_service_account.sa.member
 }
 
-resource "google_organization_iam_member" "dlp_admin" {
-  org_id = data.google_organization.org.org_id
-  role   = "roles/dlp.admin"
-  member = google_project_service_identity.dlp_sa.member
-}
-
 resource "google_organization_iam_member" "dlp_org_driver" {
   org_id = data.google_organization.org.org_id
   role   = "roles/dlp.orgdriver"
   member = google_project_service_identity.dlp_sa.member
+}
+
+# Explicit project-level baseline so tests on google_project.proj do not rely
+# on org-level role inheritance from var.org_id.
+resource "google_project_iam_member" "sa_project_owner" {
+  project = google_project.proj.project_id
+  role    = "roles/owner"
+  member  = google_service_account.sa.member
+}
+
+resource "google_project_iam_member" "sa_project_service_account_token_creator" {
+  project = google_project.proj.project_id
+  role    = "roles/iam.serviceAccountTokenCreator"
+  member  = google_service_account.sa.member
+}
+
+resource "google_project_iam_member" "sa_project_storage_admin" {
+  project = google_project.proj.project_id
+  role    = "roles/storage.admin"
+  member  = google_service_account.sa.member
 }
 
 resource "google_billing_account_iam_member" "sa_master_billing_admin" {
@@ -399,12 +407,6 @@ resource "google_project_iam_member" "saasservicemgmt_service_agent" {
   member  = "serviceAccount:service-${google_project.proj.number}@gcp-sa-saasservicemgmt.iam.gserviceaccount.com"
 }
 
-resource "google_project_iam_member" "infra_manager_service_agent" {
-  project = google_project.proj.project_id
-  role    = "roles/config.serviceAgent"
-  member  = "serviceAccount:service-${google_project.proj.number}@gcp-sa-config.iam.gserviceaccount.com"
-}
-
 # TestAccComposerEnvironment_fixPyPiPackages
 # TestAccComposerEnvironmentComposer2_private
 # TestAccComposerEnvironment_withEncryptionConfigComposer1
@@ -482,14 +484,6 @@ resource "google_project_iam_member" "compute_agent_encrypter_decrypter" {
   member  = "serviceAccount:service-${google_project.proj.number}@compute-system.iam.gserviceaccount.com"
 }
 
-# TestAccColabRuntime_colabRuntimeBasicExample
-# TestAccColabRuntime_colabRuntimeFullExample
-resource "google_project_iam_member" "colab_admin_permissions" {
-  project = google_project.proj.project_id
-  role    = "roles/aiplatform.colabEnterpriseAdmin"
-  member  = "user:gterraformtestuser@gmail.com"
-}
-
 data "google_organization" "org2" {
   organization = var.org2_id
 }
@@ -515,6 +509,12 @@ resource "google_organization_iam_member" "sa_org2_owner" {
 resource "google_organization_iam_member" "sa_org2_policy_admin" {
   org_id = data.google_organization.org2.org_id
   role   = "roles/orgpolicy.policyAdmin"
+  member = google_service_account.sa.member
+}
+
+resource "google_organization_iam_member" "sa_org2_project_creator" {
+  org_id = data.google_organization.org2.org_id
+  role   = "roles/resourcemanager.projectCreator"
   member = google_service_account.sa.member
 }
 

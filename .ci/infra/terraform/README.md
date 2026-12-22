@@ -30,6 +30,7 @@ Prerequisites:
 - A BeyondCorp subscription on the organization
 
 After applying this configuration:
+- Grant `roles/billing.user` to the new `hashicorp-test-runner` service account on `var.billing_account_id` (managed externally by the billing account administrators, not by this Terraform config)
 - (Internal setup) Enable stubbed calls for GKE MultiCloud resources
 - (Internal setup) Verify ownership of `hashicorptest.com` for new service account
 - Enable Media CDN
