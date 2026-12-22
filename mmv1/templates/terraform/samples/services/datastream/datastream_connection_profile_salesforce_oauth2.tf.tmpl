@@ -1,0 +1,14 @@
+resource "google_datastream_connection_profile" "{{$.PrimaryResourceId}}" {
+  display_name              = "Salesforce Source"
+  location                  = "us-central1"
+  connection_profile_id     = "{{index $.ResourceIdVars "connection_profile_id"}}"
+  create_without_validation = true
+
+  salesforce_profile {
+    domain = "{{index $.Vars "domain"}}"
+    oauth2_client_credentials {
+      client_id     = "{{index $.Vars "client_id"}}"
+      client_secret = "{{index $.Vars "client_secret"}}"
+    }
+  }
+}
