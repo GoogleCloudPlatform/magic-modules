@@ -1,0 +1,12 @@
+resource "google_monitoring_service" "{{$.PrimaryResourceId}}" {
+  service_id   = "{{index $.ResourceIdVars "service_id"}}"
+  display_name = "My GKE Workload Service"
+
+  gke_workload {
+    location                  = "us-central1"
+    cluster_name              = "{{index $.ResourceIdVars "cluster_name"}}"
+    namespace_name            = "{{index $.ResourceIdVars "namespace_name"}}"
+    top_level_controller_type = "Deployment"
+    top_level_controller_name = "{{index $.ResourceIdVars "workload_name"}}"
+  }
+}

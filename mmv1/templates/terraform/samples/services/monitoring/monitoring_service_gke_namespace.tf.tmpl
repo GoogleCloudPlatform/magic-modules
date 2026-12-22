@@ -1,0 +1,10 @@
+resource "google_monitoring_service" "{{$.PrimaryResourceId}}" {
+  service_id   = "{{index $.ResourceIdVars "service_id"}}"
+  display_name = "{{index $.Vars "display_name"}}"
+
+  gke_namespace {
+    location       = "us-central1"
+    cluster_name   = "{{index $.ResourceIdVars "cluster_name"}}"
+    namespace_name = "{{index $.ResourceIdVars "namespace_name"}}"
+  }
+}
