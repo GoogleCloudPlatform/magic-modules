@@ -145,9 +145,17 @@ func dataSourceGoogleComputeInstanceRead(d *schema.ResourceData, meta interface{
 		} else {
 			diskSource, _ := disk["source"].(string)
 			di := map[string]interface{}{
-				"source":      tpgresource.ConvertSelfLinkToV1(diskSource),
-				"device_name": disk["deviceName"],
-				"mode":        disk["mode"],
+				"source":                          tpgresource.ConvertSelfLinkToV1(diskSource),
+				"device_name":                     disk["deviceName"],
+				"mode":                            disk["mode"],
+				"architecture":                    disk["architecture"],
+				"boot":                            disk["boot"],
+				"index":                           getInt(disk["index"]),
+				"kind":                            disk["kind"],
+				"licenses":                        flattenComputeInstanceDiskLicenses(disk["licenses"]),
+				"saved_state":                     disk["savedState"],
+				"shielded_instance_initial_state": flattenComputeInstanceDiskShieldedInstanceInitialState(disk["shieldedInstanceInitialState"]),
+				"type":                            disk["type"],
 			}
 			if key, ok := disk["diskEncryptionKey"].(map[string]interface{}); ok {
 				di["disk_encryption_key_sha256"] = key["sha256"]

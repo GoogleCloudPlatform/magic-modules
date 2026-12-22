@@ -371,6 +371,14 @@ is desired, you will need to modify your state file manually using
 
 * `replica_zones` - (Optional) A list of short names or self_links of zones in which to create the disk. Setting this field converts the disk to a regional disk. You must provide exactly two replica zones, and one zone must be the same as the instance zone.
 
+* `description` - (Optional) An optional description of the disk.
+
+* `disk_name` - (Optional) Specifies the disk name. If not specified, the default is to use the name of the instance.
+
+* `licenses` - (Optional) A list of publicly visible licenses. Reserved for Google's use.
+
+* `on_update_action` - (Optional) Specifies which action to take on instance update with this disk. Default is to use the existing disk. Possible values: `USE_EXISTING_DISK`, `RECREATE_DISK`, `RECREATE_DISK_IF_SOURCE_CHANGED`.
+
 <a name="nested_scratch_disk"></a>The `scratch_disk` block supports:
 
 * `interface` - (Required) The disk interface to use for attaching this disk; either SCSI or NVME.
@@ -804,6 +812,66 @@ This field is always inherited from its subnetwork.
 * `boot_disk.disk_encryption_key_sha256` - The [RFC 4648 base64](https://tools.ietf.org/html/rfc4648#section-4)
     encoded SHA-256 hash of the [customer-supplied encryption key]
     (https://cloud.google.com/compute/docs/disks/customer-supplied-encryption) that protects this resource.
+
+* `boot_disk.0.architecture` - The architecture of the attached disk.
+
+* `boot_disk.0.boot` - Indicates that this is a boot disk.
+
+* `boot_disk.0.index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `boot_disk.0.kind` - Type of the resource. Always `compute#attachedDisk` for attached disks.
+
+* `boot_disk.0.licenses` - Any valid publicly visible licenses.
+
+* `boot_disk.0.saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
+
+* `boot_disk.0.shielded_instance_initial_state` - Any shielded instance initial state. Structure is [documented below](#nested_disk_shielded_instance_initial_state).
+
+* `boot_disk.0.type` - Specifies the type of the disk, either `SCRATCH` or `PERSISTENT`.
+
+* `attached_disk.0.architecture` - The architecture of the attached disk.
+
+* `attached_disk.0.boot` - Indicates that this is a boot disk.
+
+* `attached_disk.0.index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `attached_disk.0.kind` - Type of the resource. Always `compute#attachedDisk` for attached disks.
+
+* `attached_disk.0.licenses` - Any valid publicly visible licenses.
+
+* `attached_disk.0.saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
+
+* `attached_disk.0.shielded_instance_initial_state` - Any shielded instance initial state. Structure is [documented below](#nested_disk_shielded_instance_initial_state).
+
+* `attached_disk.0.type` - Specifies the type of the disk, either `SCRATCH` or `PERSISTENT`.
+
+* `scratch_disk.0.architecture` - The architecture of the attached disk.
+
+* `scratch_disk.0.boot` - Indicates that this is a boot disk.
+
+* `scratch_disk.0.index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `scratch_disk.0.kind` - Type of the resource. Always `compute#attachedDisk` for attached disks.
+
+* `scratch_disk.0.saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
+
+* `scratch_disk.0.type` - Specifies the type of the disk, either `SCRATCH` or `PERSISTENT`.
+
+<a name="nested_disk_shielded_instance_initial_state"></a>The `shielded_instance_initial_state` block contains:
+
+* `dbs` - The Key Database (db). Structure is [documented below](#nested_disk_shielded_instance_initial_state_file_content_buffer).
+
+* `dbxs` - The forbidden key database (dbx). Structure is [documented below](#nested_disk_shielded_instance_initial_state_file_content_buffer).
+
+* `keks` - The Key Exchange Key (KEK). Structure is [documented below](#nested_disk_shielded_instance_initial_state_file_content_buffer).
+
+* `pk` - The Platform Key (PK). Structure is [documented below](#nested_disk_shielded_instance_initial_state_file_content_buffer).
+
+<a name="nested_disk_shielded_instance_initial_state_file_content_buffer"></a>The `dbs`, `dbxs`, `keks`, and `pk` blocks contain:
+
+* `content` - The raw content in the secure keys file.
+
+* `file_type` - The file type of source file.
 
 * `boot_disk.initialize_params.source_image_encryption_key.sha256` - The [RFC 4648 base64](https://tools.ietf.org/html/rfc4648#section-4)
     encoded SHA-256 hash of the [customer-supplied encryption key]

@@ -112,6 +112,13 @@ func computeInstanceFromMachineImageSchema() map[string]*schema.Schema {
 	for _, field := range initializeParamsSchema {
 		field.AtLeastOneOf = []string{}
 	}
+	for _, name := range []string{"description", "disk_name", "licenses", "on_update_action"} {
+		if field, ok := initializeParamsSchema[name]; ok {
+			field.Optional = false
+			field.Computed = true
+			field.ForceNew = false
+		}
+	}
 	// End disk schema modifications
 
 	return s

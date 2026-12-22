@@ -154,6 +154,10 @@ var (
 		"boot_disk.0.initialize_params.0.resource_policies",
 		"boot_disk.0.initialize_params.0.architecture",
 		"boot_disk.0.initialize_params.0.replica_zones",
+		"boot_disk.0.initialize_params.0.description",
+		"boot_disk.0.initialize_params.0.disk_name",
+		"boot_disk.0.initialize_params.0.licenses",
+		"boot_disk.0.initialize_params.0.on_update_action",
 	}
 
 	schedulingKeys = []string{
@@ -635,6 +639,46 @@ func ResourceComputeInstance() *schema.Resource {
 											DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
 										},
 									},
+
+									"description": {
+										Type:         schema.TypeString,
+										Optional:     true,
+										ForceNew:     true,
+										AtLeastOneOf: initializeParamsKeys,
+										Description:  `An optional description of the disk.`,
+									},
+
+									"disk_name": {
+										Type:         schema.TypeString,
+										Optional:     true,
+										Computed:     true,
+										ForceNew:     true,
+										AtLeastOneOf: initializeParamsKeys,
+										ValidateFunc: verify.ValidateRFC1035Name(1, 63),
+										Description:  `Specifies the disk name. If not specified, the default is to use the name of the instance.`,
+									},
+
+									"licenses": {
+										Type:         schema.TypeList,
+										Optional:     true,
+										Computed:     true,
+										ForceNew:     true,
+										AtLeastOneOf: initializeParamsKeys,
+										Description:  `A list of publicly visible licenses. Reserved for Google's use.`,
+										Elem: &schema.Schema{
+											Type:             schema.TypeString,
+											DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
+										},
+									},
+
+									"on_update_action": {
+										Type:         schema.TypeString,
+										Optional:     true,
+										ForceNew:     true,
+										AtLeastOneOf: initializeParamsKeys,
+										ValidateFunc: validation.StringInSlice([]string{"USE_EXISTING_DISK", "RECREATE_DISK", "RECREATE_DISK_IF_SOURCE_CHANGED"}, false),
+										Description:  `Specifies which action to take on instance update with this disk. Default is to use the existing disk. Possible values: "USE_EXISTING_DISK", "RECREATE_DISK", "RECREATE_DISK_IF_SOURCE_CHANGED".`,
+									},
 								},
 							},
 						},
@@ -668,6 +712,53 @@ func ResourceComputeInstance() *schema.Resource {
 							ForceNew:         true,
 							DiffSuppressFunc: DisksForceAttachDiffSuppress,
 							Description:      `Whether to force attach the regional disk even if it's currently attached to another instance. If you try to force attach a zonal disk to an instance, you will receive an error. Setting this parameter cause VM recreation.`,
+						},
+
+						"architecture": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `The architecture of the attached disk.`,
+						},
+
+						"boot": {
+							Type:        schema.TypeBool,
+							Computed:    true,
+							Description: `Indicates that this is a boot disk.`,
+						},
+
+						"index": {
+							Type:        schema.TypeInt,
+							Computed:    true,
+							Description: `A zero-based index to this disk, where 0 is reserved for the boot disk.`,
+						},
+
+						"kind": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Type of the resource. Always compute#attachedDisk for attached disks.`,
+						},
+
+						"licenses": {
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: `Any valid publicly visible licenses.`,
+							Elem: &schema.Schema{
+								Type: schema.TypeString,
+							},
+						},
+
+						"saved_state": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `For LocalSSD disks on VM Instances in STOPPED or SUSPENDED state, this field is set to PRESERVED if the LocalSSD data has been saved to a persistent location by customer request.`,
+						},
+
+						"shielded_instance_initial_state": computeInstanceDiskShieldedInstanceInitialStateSchema(),
+
+						"type": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Specifies the type of the disk, either SCRATCH or PERSISTENT.`,
 						},
 					},
 				},
@@ -1054,6 +1145,53 @@ func ResourceComputeInstance() *schema.Resource {
 							ForceNew:     true,
 							DiffSuppressFunc: DisksForceAttachDiffSuppress,
 							Description: `Whether to force attach the regional disk even if it's currently attached to another instance. If you try to force attach a zonal disk to an instance, you will receive an error. Setting this parameter cause VM recreation.`,
+						},
+
+						"architecture": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `The architecture of the attached disk.`,
+						},
+
+						"boot": {
+							Type:        schema.TypeBool,
+							Computed:    true,
+							Description: `Indicates that this is a boot disk.`,
+						},
+
+						"index": {
+							Type:        schema.TypeInt,
+							Computed:    true,
+							Description: `A zero-based index to this disk, where 0 is reserved for the boot disk.`,
+						},
+
+						"kind": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Type of the resource. Always compute#attachedDisk for attached disks.`,
+						},
+
+						"licenses": {
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: `Any valid publicly visible licenses.`,
+							Elem: &schema.Schema{
+								Type: schema.TypeString,
+							},
+						},
+
+						"saved_state": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `For LocalSSD disks on VM Instances in STOPPED or SUSPENDED state, this field is set to PRESERVED if the LocalSSD data has been saved to a persistent location by customer request.`,
+						},
+
+						"shielded_instance_initial_state": computeInstanceDiskShieldedInstanceInitialStateSchema(),
+
+						"type": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Specifies the type of the disk, either SCRATCH or PERSISTENT.`,
 						},
 					},
 				},
@@ -1461,6 +1599,36 @@ be from 0 to 999,999,999 inclusive.`,
 							ValidateFunc: validation.IntAtLeast(375),
 							Default:      375,
 							Description:  `The size of the disk in gigabytes. One of 375 or 3000.`,
+						},
+						"architecture": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `The architecture of the attached disk.`,
+						},
+						"boot": {
+							Type:        schema.TypeBool,
+							Computed:    true,
+							Description: `Indicates that this is a boot disk.`,
+						},
+						"index": {
+							Type:        schema.TypeInt,
+							Computed:    true,
+							Description: `A zero-based index to this disk, where 0 is reserved for the boot disk.`,
+						},
+						"kind": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Type of the resource. Always compute#attachedDisk for attached disks.`,
+						},
+						"saved_state": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `For LocalSSD disks on VM Instances in STOPPED or SUSPENDED state, this field is set to PRESERVED if the LocalSSD data has been saved to a persistent location by customer request.`,
+						},
+						"type": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Specifies the type of the disk, either SCRATCH or PERSISTENT.`,
 						},
 					},
 				},
@@ -2496,9 +2664,17 @@ func populateComputeInstanceResourceData(d *schema.ResourceData, instance map[st
 			}
 			adIndex, inConfig := attachedDiskSources[sourceLink]
 			di := map[string]interface{}{
-				"source":      tpgresource.ConvertSelfLinkToV1(diskSource),
-				"device_name": disk["deviceName"],
-				"mode":        disk["mode"],
+				"source":                          tpgresource.ConvertSelfLinkToV1(diskSource),
+				"device_name":                     disk["deviceName"],
+				"mode":                            disk["mode"],
+				"architecture":                    disk["architecture"],
+				"boot":                            disk["boot"],
+				"index":                           getInt(disk["index"]),
+				"kind":                            disk["kind"],
+				"licenses":                        flattenComputeInstanceDiskLicenses(disk["licenses"]),
+				"saved_state":                     disk["savedState"],
+				"shielded_instance_initial_state": flattenComputeInstanceDiskShieldedInstanceInitialState(disk["shieldedInstanceInitialState"]),
+				"type":                            disk["type"],
 			}
 			if key, ok := disk["diskEncryptionKey"].(map[string]interface{}); ok {
 				if inConfig {
@@ -4751,6 +4927,26 @@ func expandBootDisk(d *schema.ResourceData, config *transport_tpg.Config, projec
 			initializeParams["replicaZones"] = replicaZones
 		}
 
+		if v, ok := d.GetOk("boot_disk.0.initialize_params.0.description"); ok {
+			initializeParams["description"] = v.(string)
+		}
+
+		if v, ok := d.GetOk("boot_disk.0.initialize_params.0.disk_name"); ok {
+			initializeParams["diskName"] = v.(string)
+		}
+
+		if v, ok := d.GetOk("boot_disk.0.initialize_params.0.licenses"); ok {
+			licenses, err := expandComputeInstanceDiskLicenses(v, d, config)
+			if err != nil {
+				return nil, err
+			}
+			initializeParams["licenses"] = licenses
+		}
+
+		if v, ok := d.GetOk("boot_disk.0.initialize_params.0.on_update_action"); ok {
+			initializeParams["onUpdateAction"] = v.(string)
+		}
+
 		disk["initializeParams"] = initializeParams
 	}
 
@@ -4780,12 +4976,20 @@ func flattenBootDisk(d *schema.ResourceData, disk map[string]interface{}, config
 	}
 	diskSource, _ := disk["source"].(string)
 	result := map[string]interface{}{
-		"auto_delete": disk["autoDelete"],
-		"device_name": disk["deviceName"],
-		"mode":        disk["mode"],
-		"source":      tpgresource.ConvertSelfLinkToV1(diskSource),
-		"guest_os_features":       flattenComputeInstanceGuestOsFeatures(guestOsFeaturesSlice),
-		"force_attach": d.Get("boot_disk.0.force_attach"),
+		"auto_delete":                     disk["autoDelete"],
+		"device_name":                     disk["deviceName"],
+		"mode":                            disk["mode"],
+		"source":                          tpgresource.ConvertSelfLinkToV1(diskSource),
+		"guest_os_features":               flattenComputeInstanceGuestOsFeatures(guestOsFeaturesSlice),
+		"force_attach":                    d.Get("boot_disk.0.force_attach"),
+		"architecture":                    disk["architecture"],
+		"boot":                            disk["boot"],
+		"index":                           getInt(disk["index"]),
+		"kind":                            disk["kind"],
+		"licenses":                        flattenComputeInstanceDiskLicenses(disk["licenses"]),
+		"saved_state":                     disk["savedState"],
+		"shielded_instance_initial_state": flattenComputeInstanceDiskShieldedInstanceInitialState(disk["shieldedInstanceInitialState"]),
+		"type":                            disk["type"],
 		// disk_encryption_key_raw is not returned from the API, so copy it from what the user
 		// originally specified to avoid diffs.
 		"disk_encryption_key_raw": d.Get("boot_disk.0.disk_encryption_key_raw"),
@@ -4846,6 +5050,10 @@ func flattenBootDisk(d *schema.ResourceData, disk map[string]interface{}, config
 			"enable_confidential_compute": diskDetails["enableConfidentialCompute"],
 			"storage_pool": tpgresource.GetResourceNameFromSelfLink(storagePool),
 			"replica_zones": flattenReplicaZones(replicaZones),
+			"description": diskDetails["description"],
+			"disk_name": diskDetails["name"],
+			"licenses": flattenComputeInstanceDiskLicenses(diskDetails["licenses"]),
+			"on_update_action": d.Get("boot_disk.0.initialize_params.0.on_update_action"),
 		{{"}}"}}
 	}
 
@@ -4897,11 +5105,152 @@ func expandScratchDisks(d *schema.ResourceData, config *transport_tpg.Config, pr
 
 func flattenScratchDisk(disk map[string]interface{}) map[string]interface{} {
 	result := map[string]interface{}{
-		"device_name": disk["deviceName"],
-		"interface": disk["interface"],
-		"size": getInt(disk["diskSizeGb"]),
+		"device_name":  disk["deviceName"],
+		"interface":    disk["interface"],
+		"size":         getInt(disk["diskSizeGb"]),
+		"architecture": disk["architecture"],
+		"boot":         disk["boot"],
+		"index":        getInt(disk["index"]),
+		"kind":         disk["kind"],
+		"saved_state":  disk["savedState"],
+		"type":         disk["type"],
 	}
 	return result
+}
+
+func computeInstanceFileContentBufferSchema() *schema.Resource {
+	return &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"content": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `The raw content in the secure keys file.`,
+			},
+			"file_type": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `The file type of source file.`,
+			},
+		},
+	}
+}
+
+func computeInstanceDiskShieldedInstanceInitialStateSchema() *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeList,
+		Computed:    true,
+		Description: `Any shielded instance initial state.`,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"dbs": {
+					Type:        schema.TypeList,
+					Computed:    true,
+					Description: `The Key Database (db).`,
+					Elem:        computeInstanceFileContentBufferSchema(),
+				},
+				"dbxs": {
+					Type:        schema.TypeList,
+					Computed:    true,
+					Description: `The forbidden key database (dbx).`,
+					Elem:        computeInstanceFileContentBufferSchema(),
+				},
+				"keks": {
+					Type:        schema.TypeList,
+					Computed:    true,
+					Description: `The Key Exchange Key (KEK).`,
+					Elem:        computeInstanceFileContentBufferSchema(),
+				},
+				"pk": {
+					Type:        schema.TypeList,
+					Computed:    true,
+					Description: `The Platform Key (PK).`,
+					Elem:        computeInstanceFileContentBufferSchema(),
+				},
+			},
+		},
+	}
+}
+
+func expandComputeInstanceDiskLicenses(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) ([]interface{}, error) {
+	l := v.([]interface{})
+	req := make([]interface{}, 0, len(l))
+	for _, raw := range l {
+		if raw == nil {
+			return nil, fmt.Errorf("Invalid value for licenses: nil")
+		}
+		f, err := tpgresource.ParseGlobalFieldValue("licenses", raw.(string), "project", d, config, true)
+		if err != nil {
+			return nil, fmt.Errorf("Invalid value for licenses: %s", err)
+		}
+		req = append(req, f.RelativeLink())
+	}
+	return req, nil
+}
+
+func flattenComputeInstanceDiskLicenses(v interface{}) interface{} {
+	if v == nil {
+		return nil
+	}
+	l, ok := v.([]interface{})
+	if !ok {
+		return nil
+	}
+	return tpgresource.ConvertAndMapStringArr(l, tpgresource.ConvertSelfLinkToV1)
+}
+
+func flattenComputeInstanceDiskShieldedInstanceInitialState(v interface{}) interface{} {
+	if v == nil {
+		return nil
+	}
+	original, ok := v.(map[string]interface{})
+	if !ok || len(original) == 0 {
+		return nil
+	}
+	transformed := map[string]interface{}{
+		"pk":   flattenComputeInstanceFileContentBuffer(original["pk"]),
+		"keks": flattenComputeInstanceFileContentBufferList(original["keks"]),
+		"dbs":  flattenComputeInstanceFileContentBufferList(original["dbs"]),
+		"dbxs": flattenComputeInstanceFileContentBufferList(original["dbxs"]),
+	}
+	return []interface{}{transformed}
+}
+
+func flattenComputeInstanceFileContentBuffer(v interface{}) interface{} {
+	if v == nil {
+		return nil
+	}
+	original, ok := v.(map[string]interface{})
+	if !ok || len(original) == 0 {
+		return nil
+	}
+	return []interface{}{
+		map[string]interface{}{
+			"content":   original["content"],
+			"file_type": original["fileType"],
+		},
+	}
+}
+
+func flattenComputeInstanceFileContentBufferList(v interface{}) interface{} {
+	if v == nil {
+		return nil
+	}
+	l, ok := v.([]interface{})
+	if !ok {
+		return nil
+	}
+	transformed := make([]interface{}, 0, len(l))
+	for _, raw := range l {
+		original, ok := raw.(map[string]interface{})
+		if !ok || len(original) == 0 {
+			continue
+		}
+		transformed = append(transformed, map[string]interface{}{
+			"content":   original["content"],
+			"file_type": original["fileType"],
+		})
+	}
+	return transformed
 }
 
 func flattenReplicaZones(zones []string) []interface{} {
