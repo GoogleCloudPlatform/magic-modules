@@ -450,6 +450,14 @@ The following arguments are supported:
 * `disk_name` - (Optional) Name of the disk. When not provided, this defaults
     to the name of the instance.
 
+* `description` - (Optional) An optional description of this disk. Provide this property when creating the disk.
+
+* `enable_confidential_compute` - (Optional) Whether this disk is using confidential compute mode.
+
+* `licenses` - (Optional) A list of publicly visible licenses. Reserved for Google's use.
+
+* `replica_zones` - (Optional) A list of short names or self_links of zones in which to create a regional disk. You must provide exactly two replica zones.
+
 * `provisioned_iops` - (Optional) Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle. For more details, see the [Extreme persistent disk documentation](https://cloud.google.com/compute/docs/disks/extreme-persistent-disk) or the [Hyperdisk documentation](https://cloud.google.com/compute/docs/disks/hyperdisks) depending on the selected disk_type.
 
 * `provisioned_throughput` - (Optional) Indicates how much throughput to provision for the disk, in MB/s. This sets the amount of data that can be read or written from the disk per second. Values must greater than or equal to 1. For more details, see the [Hyperdisk documentation](https://cloud.google.com/compute/docs/disks/hyperdisks).
@@ -865,6 +873,8 @@ exported:
 Referencing an instance template via this attribute prevents Time of Check to Time of Use attacks when the instance template resides in a shared/untrusted environment.
 
 * `tags_fingerprint` - The unique fingerprint of the tags.
+
+* `disk.0.index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
 
 * `network_interface.0.parent_nic_name` - Name of the parent network interface of a dynamic network interface.
 

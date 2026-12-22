@@ -2511,6 +2511,75 @@ func TestAccComputeInstanceTemplate_storagePool(t *testing.T) {
 	})
 }
 
+func TestAccComputeInstanceTemplate_diskInitializeParams(t *testing.T) {
+	t.Parallel()
+
+	var instanceTemplate map[string]interface{}
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstanceTemplate_diskInitializeParams(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceTemplateExists(
+						t, "google_compute_instance_template.foobar", &instanceTemplate),
+					resource.TestCheckResourceAttr("google_compute_instance_template.foobar", "disk.0.index", "0"),
+					resource.TestCheckResourceAttr("google_compute_instance_template.foobar", "disk.0.description", "boot disk description"),
+					resource.TestCheckResourceAttr("google_compute_instance_template.foobar", "disk.0.enable_confidential_compute", "false"),
+					resource.TestCheckResourceAttr("google_compute_instance_template.foobar", "disk.0.licenses.#", "1"),
+					resource.TestCheckResourceAttr("google_compute_instance_template.foobar", "disk.1.index", "1"),
+					resource.TestCheckResourceAttr("google_compute_instance_template.foobar", "disk.1.description", "regional data disk description"),
+					resource.TestCheckResourceAttr("google_compute_instance_template.foobar", "disk.1.replica_zones.#", "2"),
+				),
+			},
+			{
+				ResourceName:      "google_compute_instance_template.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func TestAccComputeInstanceTemplate_diskConfidentialCompute(t *testing.T) {
+	t.Parallel()
+
+	var instanceTemplate map[string]interface{}
+	kmsKey := kms.BootstrapKMSKeyInLocation(t, "us-central1")
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+		"kms_key_name":  kmsKey.CryptoKey.Name,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstanceTemplate_diskConfidentialCompute(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceTemplateExists(
+						t, "google_compute_instance_template.foobar", &instanceTemplate),
+					resource.TestCheckResourceAttr("google_compute_instance_template.foobar", "disk.0.enable_confidential_compute", "true"),
+					resource.TestCheckResourceAttr("google_compute_instance_template.foobar", "disk.0.index", "0"),
+				),
+			},
+			{
+				ResourceName:      "google_compute_instance_template.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 func testAccCheckComputeInstanceTemplateHasDiskStoragePool(instanceTemplate *map[string]interface{}, poolName string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		props, _ := (*instanceTemplate)["properties"].(map[string]interface{})
@@ -6448,3 +6517,79 @@ resource "google_compute_instance_template" "foobar" {
 `, suffix, suffix, suffix)
 }
 {{- end }}
+
+func testAccComputeInstanceTemplate_diskInitializeParams(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-12"
+  project = "debian-cloud"
+}
+
+resource "google_compute_instance_template" "foobar" {
+  name         = "tf-test-instance-template-%{random_suffix}"
+  machine_type = "e2-medium"
+
+  disk {
+    source_image                = data.google_compute_image.my_image.self_link
+    auto_delete                 = true
+    boot                        = true
+    disk_size_gb                = 10
+    description                 = "boot disk description"
+    enable_confidential_compute = false
+    licenses                    = ["projects/debian-cloud/global/licenses/debian-12-bookworm"]
+  }
+
+  disk {
+    auto_delete   = true
+    boot          = false
+    disk_type     = "pd-balanced"
+    disk_size_gb  = 10
+    description   = "regional data disk description"
+    replica_zones = ["us-central1-a", "us-central1-b"]
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+`, context)
+}
+
+func testAccComputeInstanceTemplate_diskConfidentialCompute(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "ubuntu" {
+  family  = "ubuntu-2204-lts"
+  project = "ubuntu-os-cloud"
+}
+
+resource "google_compute_instance_template" "foobar" {
+  name             = "tf-test-instance-template-%{random_suffix}"
+  machine_type     = "n2d-standard-16"
+  min_cpu_platform = "AMD Milan"
+
+  confidential_instance_config {
+    enable_confidential_compute = true
+  }
+
+  scheduling {
+    on_host_maintenance = "TERMINATE"
+  }
+
+  disk {
+    source_image                = data.google_compute_image.ubuntu.self_link
+    auto_delete                 = true
+    boot                        = true
+    disk_type                   = "hyperdisk-balanced"
+    enable_confidential_compute = true
+
+    disk_encryption_key {
+      kms_key_self_link = "%{kms_key_name}"
+    }
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+`, context)
+}

@@ -152,6 +152,26 @@ func ResourceComputeInstanceTemplate() *schema.Resource {
 							Description: `Name of the disk. When not provided, this defaults to the name of the instance.`,
 						},
 
+						"description": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							ForceNew:    true,
+							Description: `An optional description of this disk. Provide this property when creating the disk.`,
+						},
+
+						"enable_confidential_compute": {
+							Type:        schema.TypeBool,
+							Optional:    true,
+							ForceNew:    true,
+							Description: `Whether this disk is using confidential compute mode.`,
+						},
+
+						"index": {
+							Type:        schema.TypeInt,
+							Computed:    true,
+							Description: `A zero-based index to this disk, where 0 is reserved for the boot disk.`,
+						},
+
 						"architecture": {
 							Type:        schema.TypeString,
 							Optional:    true,
@@ -184,6 +204,28 @@ func ResourceComputeInstanceTemplate() *schema.Resource {
 								Type: schema.TypeString,
 							},
 							Description: `A set of key/value label pairs to assign to disks,`,
+						},
+
+						"licenses": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							ForceNew:    true,
+							Description: `A list of publicly visible licenses. Reserved for Google's use.`,
+							Elem: &schema.Schema{
+								Type:             schema.TypeString,
+								DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
+							},
+						},
+
+						"replica_zones": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							ForceNew:    true,
+							Description: `A list of short names or self_links of zones in which to create a regional disk. You must provide exactly two replica zones.`,
+							Elem: &schema.Schema{
+								Type:             schema.TypeString,
+								DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
+							},
 						},
 
 						"provisioned_iops": {
@@ -1528,7 +1570,7 @@ func buildDisks(d *schema.ResourceData, config *transport_tpg.Config) ([]*comput
 		}
 		if v, ok := d.GetOk(prefix + ".source"); ok {
 			disk.Source = v.(string)
-			conflicts := []string{"disk_size_gb", "disk_name", "disk_type", "provisioned_iops", "provisioned_throughput", "source_image", "source_snapshot", "labels", "architecture"}
+			conflicts := []string{"disk_size_gb", "disk_name", "disk_type", "provisioned_iops", "provisioned_throughput", "source_image", "source_snapshot", "labels", "architecture", "description", "enable_confidential_compute", "licenses", "replica_zones"}
 			for _, conflict := range conflicts {
 				if _, ok := d.GetOk(prefix + "." + conflict); ok {
 					return nil, fmt.Errorf("Cannot use `source` with any of the fields in %s", conflicts)
@@ -1540,7 +1582,9 @@ func buildDisks(d *schema.ResourceData, config *transport_tpg.Config) ([]*comput
 			if v, ok := d.GetOk(prefix + ".architecture"); ok {
 				disk.InitializeParams.Architecture = v.(string)
 			}
-
+			if v, ok := d.GetOk(prefix + ".description"); ok {
+				disk.InitializeParams.Description = v.(string)
+			}
 			if v, ok := d.GetOk(prefix + ".disk_name"); ok {
 				disk.InitializeParams.DiskName = v.(string)
 			}
@@ -1552,11 +1596,30 @@ func buildDisks(d *schema.ResourceData, config *transport_tpg.Config) ([]*comput
 			if v, ok := d.GetOk(prefix + ".disk_type"); ok {
 				disk.InitializeParams.DiskType = v.(string)
 			}
+			if v, ok := d.GetOk(prefix + ".enable_confidential_compute"); ok {
+				disk.InitializeParams.EnableConfidentialCompute = v.(bool)
+			}
+			if v, ok := d.GetOk(prefix + ".licenses"); ok {
+				disk.InitializeParams.Licenses = tpgresource.ConvertStringArr(v.([]interface{}))
+			}
 			if v, ok := d.GetOk(prefix + ".provisioned_iops"); ok {
 				disk.InitializeParams.ProvisionedIops = int64(v.(int))
 			}
 			if v, ok := d.GetOk(prefix + ".provisioned_throughput"); ok {
 				disk.InitializeParams.ProvisionedThroughput = int64(v.(int))
+			}
+			if v, ok := d.GetOk(prefix + ".replica_zones"); ok {
+				replicaZones := make([]string, 0, len(v.([]interface{})))
+				for _, zone := range v.([]interface{}) {
+					zoneStr := zone.(string)
+					if !strings.Contains(zoneStr, "/") {
+						zoneStr = fmt.Sprintf("projects/%s/zones/%s", project, zoneStr)
+					} else if strings.HasPrefix(zoneStr, "zones/") {
+						zoneStr = fmt.Sprintf("projects/%s/%s", project, zoneStr)
+					}
+					replicaZones = append(replicaZones, zoneStr)
+				}
+				disk.InitializeParams.ReplicaZones = replicaZones
 			}
 			if _, ok := d.GetOk(prefix + ".resource_manager_tags"); ok {
 				disk.InitializeParams.ResourceManagerTags = tpgresource.ExpandStringMap(d, prefix + ".resource_manager_tags")
@@ -1912,8 +1975,12 @@ func flattenDisk(disk *compute.AttachedDisk, configDisk map[string]any, defaultP
 			diskMap["source_image"] = ""
 		}
 		diskMap["disk_type"] = disk.InitializeParams.DiskType
+		diskMap["description"] = disk.InitializeParams.Description
+		diskMap["enable_confidential_compute"] = disk.InitializeParams.EnableConfidentialCompute
+		diskMap["licenses"] = disk.InitializeParams.Licenses
 		diskMap["provisioned_iops"] = disk.InitializeParams.ProvisionedIops
 		diskMap["provisioned_throughput"] = disk.InitializeParams.ProvisionedThroughput
+		diskMap["replica_zones"] = disk.InitializeParams.ReplicaZones
 		diskMap["disk_name"] = disk.InitializeParams.DiskName
 		diskMap["architecture"] = disk.InitializeParams.Architecture
 		diskMap["labels"] = disk.InitializeParams.Labels
@@ -1957,6 +2024,7 @@ func flattenDisk(disk *compute.AttachedDisk, configDisk map[string]any, defaultP
 	diskMap["auto_delete"] = disk.AutoDelete
 	diskMap["boot"] = disk.Boot
 	diskMap["device_name"] = disk.DeviceName
+	diskMap["index"] = disk.Index
 	diskMap["interface"] = disk.Interface
 	diskMap["source"] = tpgresource.ConvertSelfLinkToV1(disk.Source)
 	diskMap["mode"] = disk.Mode
