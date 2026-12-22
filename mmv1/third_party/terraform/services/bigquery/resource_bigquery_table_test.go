@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
@@ -6151,6 +6152,229 @@ EOF
   deletion_protection = false
 }
 `, project, tagKeyShortName, tagValueShortName, datasetID, tableID)
+}
+
+func TestAccBigQueryTable_viewForeignDefinitions(t *testing.T) {
+	t.Parallel()
+
+	randomSuffix := acctest.RandString(t, 10)
+	contextCreate := map[string]interface{}{
+		"random_suffix": randomSuffix,
+		"dialect":       "HiveBigQuery",
+		"query":         "SELECT 'a' AS id",
+	}
+	contextUpdate := map[string]interface{}{
+		"random_suffix": randomSuffix,
+		"dialect":       "Spark",
+		"query":         "SELECT 'b' AS id",
+	}
+	contextUnsetDialect := map[string]interface{}{
+		"random_suffix": randomSuffix,
+		"dialect":       nil,
+		"query":         "SELECT 'c' AS id",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBigQueryTableDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccBigQueryTable_viewForeignDefinitions(contextCreate),
+			},
+			{
+				ResourceName:            "google_bigquery_table.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "ignore_auto_generated_schema", "generated_schema_columns"},
+			},
+			{
+				Config: testAccBigQueryTable_viewForeignDefinitions(contextUpdate),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bigquery_table.test", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_bigquery_table.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "ignore_auto_generated_schema", "generated_schema_columns"},
+			},
+			{
+				Config: testAccBigQueryTable_viewForeignDefinitions(contextUnsetDialect),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_bigquery_table.test", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_bigquery_table.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "ignore_auto_generated_schema", "generated_schema_columns"},
+			},
+		},
+	})
+}
+
+func testAccBigQueryTable_viewForeignDefinitions(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_bigquery_dataset" "test" {
+  dataset_id = "tf_test_%{random_suffix}"
+}
+
+resource "google_bigquery_table" "test" {
+  deletion_protection = false
+  table_id            = "tf_test_%{random_suffix}"
+  dataset_id          = google_bigquery_dataset.test.dataset_id
+
+  schema = jsonencode([
+    {
+      name = "id"
+      type = "STRING"
+      mode = "NULLABLE"
+    }
+  ])
+
+  view {
+    foreign_definitions {
+      dialect = "%{dialect}"
+      query   = "%{query}"
+    }
+  }
+}
+`, context)
+}
+
+func TestAccBigQueryTable_viewPrivacyPolicy(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+		"backtick":      "`",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBigQueryTableDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccBigQueryTable_viewPrivacyPolicy(context),
+			},
+			{
+				ResourceName:            "google_bigquery_table.aggregation_threshold_only",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "ignore_auto_generated_schema", "generated_schema_columns"},
+			},
+			{
+				ResourceName:            "google_bigquery_table.aggregation_and_join_blocked",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "ignore_auto_generated_schema", "generated_schema_columns"},
+			},
+			{
+				ResourceName:            "google_bigquery_table.join_restriction_only",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "ignore_auto_generated_schema", "generated_schema_columns"},
+			},
+		},
+	})
+}
+
+func testAccBigQueryTable_viewPrivacyPolicy(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_bigquery_dataset" "test" {
+  dataset_id = "tf_test_%{random_suffix}"
+}
+
+resource "google_bigquery_table" "base" {
+  deletion_protection = false
+  table_id            = "tf_test_base_%{random_suffix}"
+  dataset_id          = google_bigquery_dataset.test.dataset_id
+
+  schema = jsonencode([
+    {
+      name = "id"
+      type = "STRING"
+      mode = "NULLABLE"
+    },
+    {
+      name = "val"
+      type = "INT64"
+      mode = "NULLABLE"
+    },
+    {
+      name = "grp"
+      type = "STRING"
+      mode = "NULLABLE"
+    }
+  ])
+}
+
+resource "google_bigquery_table" "aggregation_threshold_only" {
+  deletion_protection = false
+  table_id            = "tf_test_atp_%{random_suffix}"
+  dataset_id          = google_bigquery_dataset.test.dataset_id
+
+  view {
+    query          = "SELECT id, val, grp FROM %{backtick}${google_bigquery_table.base.project}.${google_bigquery_table.base.dataset_id}.${google_bigquery_table.base.table_id}%{backtick}"
+    use_legacy_sql = false
+
+    privacy_policy {
+      aggregation_threshold_policy {
+        threshold            = 10
+        privacy_unit_columns = ["id"]
+      }
+    }
+  }
+}
+
+resource "google_bigquery_table" "aggregation_and_join_blocked" {
+  deletion_protection = false
+  table_id            = "tf_test_atp_jrp_%{random_suffix}"
+  dataset_id          = google_bigquery_dataset.test.dataset_id
+
+  view {
+    query          = "SELECT id, val, grp FROM %{backtick}${google_bigquery_table.base.project}.${google_bigquery_table.base.dataset_id}.${google_bigquery_table.base.table_id}%{backtick}"
+    use_legacy_sql = false
+
+    privacy_policy {
+      aggregation_threshold_policy {
+        threshold            = 10
+        privacy_unit_columns = ["id"]
+      }
+
+      join_restriction_policy {
+        join_condition = "JOIN_BLOCKED"
+      }
+    }
+  }
+}
+
+resource "google_bigquery_table" "join_restriction_only" {
+  deletion_protection = false
+  table_id            = "tf_test_jrp_%{random_suffix}"
+  dataset_id          = google_bigquery_dataset.test.dataset_id
+
+  view {
+    query          = "SELECT id, val, grp FROM %{backtick}${google_bigquery_table.base.project}.${google_bigquery_table.base.dataset_id}.${google_bigquery_table.base.table_id}%{backtick}"
+    use_legacy_sql = false
+
+    privacy_policy {
+      join_restriction_policy {
+        join_condition       = "JOIN_ANY"
+        join_allowed_columns = ["grp"]
+      }
+    }
+  }
+}
+`, context)
 }
 
 var TEST_CSV = `lifelock,LifeLock,,web,Tempe,AZ,1-May-07,6850000,USD,b
