@@ -36,7 +36,7 @@ samples:
         resource_id_vars:
           cloudcontrol_name: "example-cloudcontrol"
         test_env_vars:
-          org_id: "ORG_ID"
+          org_id: "ORG_TARGET"
   - name: "cloudsecuritycompliance_cloudcontrol_project_basic"
     primary_resource_id: "example"
     steps:
@@ -50,7 +50,7 @@ samples:
         resource_id_vars:
           cloudcontrol_name: "example-cloudcontrol"
         test_env_vars:
-          org_id: "ORG_ID"
+          org_id: "ORG_TARGET"
   - name: "cloudsecuritycompliance_cloudcontrol_org_update"
     primary_resource_id: "example"
     exclude_basic_doc: true
@@ -60,7 +60,7 @@ samples:
       # Preserve legacy cloud control id format to match recorded VCR cassette.
       cloudcontrol_name: '"tf-test-" + randomSuffix'
     test_env_vars:
-      org_id: "ORG_ID"
+      org_id: "ORG_TARGET"
     steps:
       - name: "cloudsecuritycompliance_cloudcontrol_org_update_initial"
       - name: "cloudsecuritycompliance_cloudcontrol_org_update"
@@ -84,7 +84,7 @@ samples:
       # Preserve legacy cloud control id format to match recorded VCR cassette.
       cloudcontrol_name: '"tf-test-" + randomSuffix'
     test_env_vars:
-      org_id: "ORG_ID"
+      org_id: "ORG_TARGET"
 identity_schema_version: 2
 identity_upgraders: true
 autogen_status: Q2xvdWRDb250cm9s

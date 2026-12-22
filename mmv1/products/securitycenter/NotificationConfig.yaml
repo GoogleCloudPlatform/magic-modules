@@ -52,7 +52,7 @@ samples:
           topic_name: my-topic
           config_id: my-config
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: scc_notification_config_update
     primary_resource_id: custom_notification_config
     exclude_basic_doc: true
@@ -60,7 +60,7 @@ samples:
       topic_name: my-topic
       config_id: my-config
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: scc_notification_config_basic
       - name: scc_notification_config_update
