@@ -231,8 +231,8 @@ resource "google_compute_ssl_certificate" "default" {
   name        = "tf-test-cert-%{random_suffix}"
   description = "migration test"
   self_managed {
-    certificate = file("test-fixtures/cert.pem")
-    private_key = file("test-fixtures/private-key.pem")
+    certificate = file("../../test-fixtures/cert.pem")
+    private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 `, context)
@@ -243,8 +243,8 @@ func testAccComputeSslCertificate_migrateLegacyRotated(context map[string]interf
 resource "google_compute_ssl_certificate" "default" {
   name        = "tf-test-cert-%{random_suffix}"
   description = "migration test"
-  certificate = file("test-fixtures/cert.pem")
-  private_key = file("test-fixtures/private-key.pem")
+  certificate = file("../../test-fixtures/cert.pem")
+  private_key = file("../../test-fixtures/private-key.pem")
 }
 `, context)
 }
