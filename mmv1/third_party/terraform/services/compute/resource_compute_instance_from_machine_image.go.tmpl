@@ -117,6 +117,7 @@ func computeInstanceFromMachineImageSchema() map[string]*schema.Schema {
 			field.Optional = false
 			field.Computed = true
 			field.ForceNew = false
+			field.ValidateFunc = nil
 		}
 	}
 	// End disk schema modifications
