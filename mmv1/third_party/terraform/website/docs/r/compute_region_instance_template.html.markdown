@@ -499,6 +499,16 @@ The following arguments are supported:
     * `https://www.googleapis.com/compute/v1/projects/{project}/zones/{zone}/storagePools/{storagePool}`
     * `/projects/{project}/zones/{zone}/storagePools/{storagePool}`
 
+* `description` - (Optional) An optional description of this disk. Provide this property when you create the resource.
+
+* `enable_confidential_compute` - (Optional) Whether this disk is using confidential compute mode. Note: Only supported on hyperdisk skus, `disk_encryption_key` is required when setting to true.
+
+* `index` - (Computed) A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `licenses` - (Optional) A list of publicly visible licenses. Reserved for Google's use. A License represents billing and aggregate usage data for public and marketplace images.
+
+* `replica_zones` - (Optional) URLs of the zones where the disk should be replicated to. Only applicable for regional disks.
+
 
 <a name="nested_source_image_encryption_key"></a>The `source_image_encryption_key` block supports:
 

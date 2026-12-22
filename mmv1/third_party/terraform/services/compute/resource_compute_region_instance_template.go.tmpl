@@ -367,6 +367,49 @@ Google Cloud KMS. Only one of kms_key_self_link, rsa_encrypted_key and raw_key m
 							DiffSuppressFunc: tpgresource.CompareResourceNames,
 							Description:      `The self_link or ID of the Storage Pool to create this disk in.`,
 						},
+
+						"description": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							ForceNew:    true,
+							Description: `An optional description of this disk. Provide this property when you create the resource.`,
+						},
+
+						"enable_confidential_compute": {
+							Type:        schema.TypeBool,
+							Optional:    true,
+							ForceNew:    true,
+							Description: `Whether this disk is using confidential compute mode. Note: Only supported on hyperdisk skus, disk_encryption_key is required when setting to true.`,
+						},
+
+						"index": {
+							Type:        schema.TypeInt,
+							Computed:    true,
+							Description: `A zero-based index to this disk, where 0 is reserved for the boot disk.`,
+						},
+
+						"licenses": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							Computed:    true,
+							ForceNew:    true,
+							Description: `A list of publicly visible licenses. Reserved for Google's use. A License represents billing and aggregate usage data for public and marketplace images.`,
+							Elem: &schema.Schema{
+								Type:             schema.TypeString,
+								DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
+							},
+						},
+
+						"replica_zones": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							ForceNew:    true,
+							Description: `URLs of the zones where the disk should be replicated to. Only applicable for regional disks.`,
+							Elem: &schema.Schema{
+								Type:             schema.TypeString,
+								DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
+							},
+						},
 					},
 				},
 			},
