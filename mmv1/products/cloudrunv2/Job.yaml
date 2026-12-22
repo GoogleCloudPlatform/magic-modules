@@ -52,23 +52,12 @@ custom_code:
 samples:
   - name: cloudrunv2_job_basic
     primary_resource_id: default
-    resource_id_vars:
-      cloud_run_job_name: cloudrun-job
-    ignore_read_extra:
-      - deletion_protection
     steps:
-      - vars:
-          client: null
-          client_version: null
-      - vars:
-          client: example-client
-          client_version: "1.0.0"
-      - vars:
-          client: example-client-updated
-          client_version: "2.0.0"
-      - vars:
-          client: null
-          client_version: null
+      - name: cloudrunv2_job_basic
+        resource_id_vars:
+          cloud_run_job_name: cloudrun-job
+        ignore_read_extra:
+          - deletion_protection
   - name: cloudrunv2_job_limits
     primary_resource_id: default
     steps:
