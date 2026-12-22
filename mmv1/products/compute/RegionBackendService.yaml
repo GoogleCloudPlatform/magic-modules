@@ -14,6 +14,8 @@
 ---
 name: 'RegionBackendService'
 api_resource_type_kind: BackendService
+api_variant_patterns:
+  - 'projects/{project}/regions/{region}/backendServices/{backendService}'
 kind: 'compute#backendService'
 description: |
   A Region Backend Service defines a regionally-scoped group of virtual
