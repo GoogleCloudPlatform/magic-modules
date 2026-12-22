@@ -201,6 +201,9 @@ func FlattenDiskHTTP(disk map[string]interface{}, configDisk map[string]any, def
 		if sp, ok := initParams["storagePool"].(string); ok && sp != "" {
 			diskMap["storage_pool"] = tpgresource.GetResourceNameFromSelfLink(sp)
 		}
+		if v, ok := initParams["architecture"].(string); ok && v != "" {
+			diskMap["architecture"] = v
+		}
 	}
 
 	if encKeyRaw, ok := disk["diskEncryptionKey"]; ok && encKeyRaw != nil {
@@ -240,7 +243,13 @@ func FlattenDiskHTTP(disk map[string]interface{}, configDisk map[string]any, def
 	if v, ok := disk["mode"]; ok { diskMap["mode"] = v } else { diskMap["mode"] = "" }
 	if v, ok := disk["type"]; ok { diskMap["type"] = v } else { diskMap["type"] = "" }
 	diskMap["guest_os_features"] = flattenComputeInstanceGuestOsFeatures(guestOsFeaturesSlice)
-	diskMap["architecture"] = configDisk["architecture"]
+	if _, ok := diskMap["architecture"]; !ok {
+		if v, ok := disk["architecture"].(string); ok && v != "" {
+			diskMap["architecture"] = v
+		} else {
+			diskMap["architecture"] = ""
+		}
+	}
 
 	return diskMap, nil
 }

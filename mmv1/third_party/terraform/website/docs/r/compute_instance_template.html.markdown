@@ -491,7 +491,7 @@ The following arguments are supported:
     or READ_ONLY. If you are attaching or creating a boot disk, this must
     read-write mode.
 
-* `architecture` - (Optional) The architecture of the attached disk. Valid values are `ARM64` or `x86_64`.
+* `architecture` - (Optional) The architecture of the attached disk. Valid values are `ARM64` or `X86_64`.
 
 * `source` - (Optional) The name (**not self_link**)
     of the disk (such as those managed by `google_compute_disk`) to attach.

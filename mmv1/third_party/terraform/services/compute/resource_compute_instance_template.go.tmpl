@@ -1528,7 +1528,7 @@ func buildDisks(d *schema.ResourceData, config *transport_tpg.Config) ([]*comput
 		}
 		if v, ok := d.GetOk(prefix + ".source"); ok {
 			disk.Source = v.(string)
-			conflicts := []string{"disk_size_gb", "disk_name", "disk_type", "provisioned_iops", "provisioned_throughput", "source_image", "source_snapshot", "labels"}
+			conflicts := []string{"disk_size_gb", "disk_name", "disk_type", "provisioned_iops", "provisioned_throughput", "source_image", "source_snapshot", "labels", "architecture"}
 			for _, conflict := range conflicts {
 				if _, ok := d.GetOk(prefix + "." + conflict); ok {
 					return nil, fmt.Errorf("Cannot use `source` with any of the fields in %s", conflicts)
@@ -1536,6 +1536,10 @@ func buildDisks(d *schema.ResourceData, config *transport_tpg.Config) ([]*comput
 			}
 		} else {
 			disk.InitializeParams = &compute.AttachedDiskInitializeParams{}
+
+			if v, ok := d.GetOk(prefix + ".architecture"); ok {
+				disk.InitializeParams.Architecture = v.(string)
+			}
 
 			if v, ok := d.GetOk(prefix + ".disk_name"); ok {
 				disk.InitializeParams.DiskName = v.(string)
@@ -1644,10 +1648,6 @@ func buildDisks(d *schema.ResourceData, config *transport_tpg.Config) ([]*comput
 					}
 				}
 			}
-		}
-
-		if v, ok := d.GetOk(prefix + ".architecture"); ok {
-			disk.Architecture = v.(string)
 		}
 
 		disks = append(disks, &disk)
@@ -1961,7 +1961,13 @@ func flattenDisk(disk *compute.AttachedDisk, configDisk map[string]any, defaultP
 	diskMap["mode"] = disk.Mode
 	diskMap["type"] = disk.Type
 	diskMap["guest_os_features"] = flattenComputeInstanceGuestOsFeatures(guestOsFeaturesSlice)
-	diskMap["architecture"] = configDisk["architecture"]
+	if disk.InitializeParams != nil && disk.InitializeParams.Architecture != "" {
+		diskMap["architecture"] = disk.InitializeParams.Architecture
+	} else if disk.Architecture != "" {
+		diskMap["architecture"] = disk.Architecture
+	} else {
+		diskMap["architecture"] = ""
+	}
 
 	return diskMap, nil
 }

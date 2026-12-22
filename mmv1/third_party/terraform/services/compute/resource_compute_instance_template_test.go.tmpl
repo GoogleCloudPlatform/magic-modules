@@ -1996,6 +1996,88 @@ func TestAccComputeInstanceTemplate_GuestOsFeatures(t *testing.T) {
 	})
 }
 
+func TestAccComputeInstanceTemplate_diskArchitecture(t *testing.T) {
+	t.Parallel()
+
+	var instanceTemplate map[string]interface{}
+	context := map[string]interface{}{
+		"template_name": fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10)),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstanceTemplate_diskArchitecture(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceTemplateExists(
+						t, "google_compute_instance_template.foobar", &instanceTemplate),
+					resource.TestCheckResourceAttr("google_compute_instance_template.foobar", "disk.0.architecture", "X86_64"),
+					testAccCheckComputeInstanceTemplateHasDiskArchitecture(&instanceTemplate, "X86_64"),
+				),
+			},
+			{
+				ResourceName:      "google_compute_instance_template.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccComputeInstanceTemplate_diskArchitectureUnset(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceTemplateExists(
+						t, "google_compute_instance_template.foobar", &instanceTemplate),
+					resource.TestCheckResourceAttr("google_compute_instance_template.foobar", "disk.0.architecture", ""),
+				),
+			},
+			{
+				ResourceName:      "google_compute_instance_template.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func TestAccComputeInstanceTemplate_diskArchitectureSourceConflict(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"template_name": fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10)),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceTemplateDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config:      testAccComputeInstanceTemplate_diskArchitectureSourceConflict(context),
+				ExpectError: regexp.MustCompile("Cannot use `source`.*"),
+			},
+		},
+	})
+}
+
+func testAccCheckComputeInstanceTemplateHasDiskArchitecture(instanceTemplate *map[string]interface{}, expectedArch string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		props, _ := (*instanceTemplate)["properties"].(map[string]interface{})
+		disks, _ := props["disks"].([]interface{})
+		for _, rawDisk := range disks {
+			disk, _ := rawDisk.(map[string]interface{})
+			initParams, ok := disk["initializeParams"].(map[string]interface{})
+			if ok {
+				arch, _ := initParams["architecture"].(string)
+				if arch == expectedArch {
+					return nil
+				}
+			}
+		}
+		return fmt.Errorf("initializeParams.architecture %q not found in instance template disks", expectedArch)
+	}
+}
+
 func TestAccComputeInstanceTemplate_withLabels(t *testing.T) {
 	acctest.SkipIfVcr(t)
 	t.Parallel()
@@ -6204,6 +6286,74 @@ resource "google_compute_instance_template" "foobar" {
 
   network_interface {
 	network = "default"
+  }
+}
+`, context)
+}
+
+func testAccComputeInstanceTemplate_diskArchitecture(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_instance_template" "foobar" {
+  name         = "%{template_name}"
+  machine_type = "e2-medium"
+
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+    auto_delete  = true
+    boot         = true
+    architecture = "X86_64"
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+`, context)
+}
+
+func testAccComputeInstanceTemplate_diskArchitectureUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_instance_template" "foobar" {
+  name         = "%{template_name}-unset"
+  machine_type = "e2-medium"
+
+  disk {
+    source_image = data.google_compute_image.my_image.self_link
+    auto_delete  = true
+    boot         = true
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+`, context)
+}
+
+func testAccComputeInstanceTemplate_diskArchitectureSourceConflict(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_compute_instance_template" "foobar" {
+  name         = "%{template_name}"
+  machine_type = "e2-medium"
+
+  disk {
+    source       = "existing-disk"
+    architecture = "X86_64"
+    boot         = true
+  }
+
+  network_interface {
+    network = "default"
   }
 }
 `, context)
