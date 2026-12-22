@@ -60,7 +60,7 @@ samples:
           # for backward compatible
           folder: '"folder" + randomSuffix'
         test_env_vars:
-          org_id: 'ORG_ID'
+          org_id: 'ORG_TARGET'
           service_acct: 'SERVICE_ACCT'
   - name: 'firewall_policy_rule_network_scope'
     primary_resource_id: 'primary'
@@ -75,7 +75,7 @@ samples:
           # for backward compatible
           folder: '"folder" + randomSuffix'
         test_env_vars:
-          org_id: 'ORG_ID'
+          org_id: 'ORG_TARGET'
         min_version: beta
   - name: 'firewall_policy_rule_network_context'
     primary_resource_id: 'primary'
@@ -88,7 +88,7 @@ samples:
           # for backward compatible
           folder: '"folder" + randomSuffix'
         test_env_vars:
-          org_id: 'ORG_ID'
+          org_id: 'ORG_TARGET'
   - name: 'firewall_policy_rule_secure_tags'
     primary_resource_id: 'primary'
     steps:
@@ -102,7 +102,7 @@ samples:
           # for backward compatible
           folder: '"folder" + randomSuffix'
         test_env_vars:
-          org_id: 'ORG_ID'
+          org_id: 'ORG_TARGET'
   - name: 'firewall_policy_rule_basic_test'
     primary_resource_id: 'fw_policy_rule'
     exclude_basic_doc: true
@@ -110,7 +110,7 @@ samples:
       folder_name: 'folder-'
       policy_name: 'policy-'
     test_env_vars:
-      org_id: 'ORG_ID'
+      org_id: 'ORG_TARGET'
   - name: 'firewall_policy_rule_secure_tags_update'
     primary_resource_id: 'fw_policy_rule'
     exclude_basic_doc: true
@@ -120,7 +120,7 @@ samples:
       tag_key_name: 'tagkey-'
       tag_value_name: 'tagvalue-'
     test_env_vars:
-      org_id: 'ORG_ID'
+      org_id: 'ORG_TARGET'
     ignore_read_extra:
       # Organization-level firewall policy rule is not scoped to a project on read/import.
       - 'project'

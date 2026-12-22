@@ -78,7 +78,7 @@ samples:
     resource_id_vars:
       project_id: id
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     ignore_read_extra:
       # API normalizes CEL condition expressions on read.
       - spec.0.rules.0.condition.0.expression
@@ -88,7 +88,7 @@ samples:
     resource_id_vars:
       folder_name: folder
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     ignore_read_extra:
       # API normalizes CEL condition expressions on read.
       - spec.0.rules.0.condition.0.expression
@@ -117,7 +117,7 @@ samples:
     resource_id_vars:
       project_id: id
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     ignore_read_extra:
       # API normalizes CEL condition expressions on read.
       - spec.0.rules.0.condition.0.expression

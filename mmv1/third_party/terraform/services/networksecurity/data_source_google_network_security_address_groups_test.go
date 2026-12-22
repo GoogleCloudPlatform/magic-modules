@@ -57,7 +57,7 @@ func TestAccDataSourceNetworkSecurityAddressGroups_organization(t *testing.T) {
 
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
-		"org_id":        envvar.GetTestOrgFromEnv(t),
+		"org_id":        envvar.GetTestOrgTargetFromEnv(t),
 		"location":      "us-central1",
 	}
 

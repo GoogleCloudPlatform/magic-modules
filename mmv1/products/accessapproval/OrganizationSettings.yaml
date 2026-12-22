@@ -48,14 +48,14 @@ samples:
     steps:
       - name: organization_access_approval_full
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: organization_access_approval_active_key_version
     primary_resource_id: organization_access_approval
     exclude_test: true
     steps:
       - name: organization_access_approval_active_key_version
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: update
     primary_resource_id: organization_access_approval
     sequential_test_group: Settings
@@ -63,7 +63,7 @@ samples:
     external_providers:
       - time
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: access_approval_organization_settings_full
       - name: access_approval_organization_settings_update

@@ -48,7 +48,7 @@ samples:
     steps:
       - name: data_lineage_config_project
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: data_lineage_config_folder
     primary_resource_id: default
     external_providers: [time]
@@ -57,20 +57,20 @@ samples:
         resource_id_vars:
           folder_name: config-f
         test_env_vars:
-          organization: ORG_ID
+          organization: ORG_TARGET
           service_account: SERVICE_ACCT
   - name: data_lineage_config_organization
     primary_resource_id: default
     steps:
       - name: data_lineage_config_organization
         test_env_vars:
-          organization: ORG_ID
+          organization: ORG_TARGET
   - name: data_lineage_config_update
     primary_resource_id: default
     exclude_basic_doc: true
     external_providers: [time]
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: data_lineage_config_update_basic
       - name: data_lineage_config_update

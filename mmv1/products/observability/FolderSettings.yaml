@@ -46,7 +46,7 @@ samples:
         resource_id_vars:
           kms_key_name: example-key
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
         test_vars_overrides:
           kms_key_name: kms.BootstrapKMSKeyInLocation(t, "us").CryptoKey.Name
   - name: observability_folder_settings_basic_global
@@ -55,7 +55,7 @@ samples:
     steps:
       - name: observability_folder_settings_basic_global
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: observability_folder_settings_update
     primary_resource_id: primary
     exclude_basic_doc: true
@@ -63,7 +63,7 @@ samples:
     resource_id_vars:
       kms_key_name: example-key
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     test_vars_overrides:
       kms_key_name: kms.BootstrapKMSKeyInLocation(t, "us").CryptoKey.Name
     steps:
@@ -75,7 +75,7 @@ samples:
     external_providers: [time]
     config_path: templates/terraform/samples/services/observability/observability_folder_settings_global_update.tf.tmpl
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: observability_folder_settings_global_update_initial
         vars:

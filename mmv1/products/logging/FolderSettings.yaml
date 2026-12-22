@@ -51,7 +51,7 @@ samples:
           key_name: kms-key
           folder_name: folder-name
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
         test_vars_overrides:
           key_name: kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name
   - name: logging_folder_settings_update
