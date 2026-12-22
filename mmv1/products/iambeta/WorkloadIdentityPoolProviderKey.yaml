@@ -27,9 +27,6 @@ create_url: projects/{{project}}/locations/global/workloadIdentityPools/{{worklo
 immutable: true
 import_format:
   - projects/{{project}}/locations/global/workloadIdentityPools/{{workload_identity_pool_id}}/providers/{{workload_identity_pool_provider_id}}/keys/{{workload_identity_pool_provider_key_id}}
-timeouts:
-  insert_minutes: 20
-  delete_minutes: 20
 async:
   type: OpAsync
   operation:
