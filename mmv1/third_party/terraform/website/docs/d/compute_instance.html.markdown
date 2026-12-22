@@ -173,6 +173,8 @@ The following arguments are supported:
 
 <a name="nested_access_config"></a>The `access_config` block supports:
 
+* `name` - The name of this access configuration.
+
 * `nat_ip` - The IP address that is be 1:1 mapped to the instance's
     network ip.
 

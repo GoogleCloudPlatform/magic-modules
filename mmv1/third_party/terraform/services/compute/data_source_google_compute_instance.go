@@ -72,7 +72,7 @@ func dataSourceGoogleComputeInstanceRead(d *schema.ResourceData, meta interface{
 	// Set the networks
 	// Use the first external IP found for the default connection info.
 	networkInterfacesRaw, _ := instance["networkInterfaces"].([]interface{})
-	networkInterfaces, _, internalIP, externalIP, err := flattenNetworkInterfaces(d, config, networkInterfacesRaw)
+	networkInterfaces, _, internalIP, externalIP, err := flattenInstanceNetworkInterfaces(d, config, networkInterfacesRaw)
 	if err != nil {
 		return err
 	}
