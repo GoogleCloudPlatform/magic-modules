@@ -17,4 +17,52 @@ func waitforConnectionReady(d *schema.ResourceData, config *transport_tpg.Config
 	return nil
 	})
 }
+
+func validateEuaAdditionalVariableOneof(rawVar cty.Value, index int) error {
+	if !rawVar.IsKnown() || rawVar.IsNull() {
+		return nil
+	}
+	setCount := 0
+	for _, attr := range []string{"int_value", "string_value", "bool_value"} {
+		val := rawVar.GetAttr(attr)
+		if val.IsKnown() && !val.IsNull() {
+			setCount++
+		}
+	}
+	for _, attr := range []string{"secret_value", "encryption_key_value"} {
+		val := rawVar.GetAttr(attr)
+		if val.IsKnown() && !val.IsNull() && val.LengthInt() > 0 {
+			setCount++
+		}
+	}
+	if setCount > 1 {
+		return fmt.Errorf("eua_oauth_auth_config.0.additional_variables.%d: at most one of int_value, string_value, bool_value, secret_value, or encryption_key_value may be set", index)
+	}
+	return nil
+}
+
+func integrationConnectorsConnectionEuaAdditionalVariablesDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	rawConfig := diff.GetRawConfig()
+	if !rawConfig.IsKnown() || rawConfig.IsNull() {
+		return nil
+	}
+	euaList := rawConfig.GetAttr("eua_oauth_auth_config")
+	if !euaList.IsKnown() || euaList.IsNull() || euaList.LengthInt() == 0 {
+		return nil
+	}
+	euaBlock := euaList.Index(cty.NumberIntVal(0))
+	if !euaBlock.IsKnown() || euaBlock.IsNull() {
+		return nil
+	}
+	varsList := euaBlock.GetAttr("additional_variables")
+	if !varsList.IsKnown() || varsList.IsNull() {
+		return nil
+	}
+	for i := 0; i < varsList.LengthInt(); i++ {
+		if err := validateEuaAdditionalVariableOneof(varsList.Index(cty.NumberIntVal(int64(i))), i); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 {{- end }}

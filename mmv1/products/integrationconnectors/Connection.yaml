@@ -40,9 +40,12 @@ async:
 autogen_async: true
 custom_code:
   constants: templates/terraform/constants/integration_connectors_connection.go.tmpl
+  encoder: templates/terraform/encoders/integration_connectors_connection.go.tmpl
   post_create: templates/terraform/post_create/integration_connectors_connection.go.tmpl
   post_update: templates/terraform/post_update/integration_connectors_connection.go.tmpl
   post_import: templates/terraform/post_import/integration_connectors_connection.go.tmpl
+custom_diff:
+  - integrationConnectorsConnectionEuaAdditionalVariablesDiff
 samples:
   - name: integration_connectors_connection_basic
     primary_resource_id: pubsubconnection
@@ -184,7 +187,7 @@ samples:
           username: listener2@xyz.com
           secret_ver: '2'
           string_key: sample_string_updated
-          string_val: sampleString2
+          string_val: ''
           bool_key: sample_boolean_updated
           bool_val: 'false'
           int_key: sample_integer_updated
@@ -199,7 +202,7 @@ samples:
           username: listener2@xyz.com
           secret_ver: '2'
           string_key: sample_string_updated
-          string_val: sampleString2
+          string_val: ''
           bool_key: sample_boolean_updated
           bool_val: 'true'
           int_key: sample_integer_updated
@@ -380,6 +383,87 @@ samples:
         vars:
           proxy_key: 'proxy_destination_config_2'
       - name: integration_connectors_connection_eventing_proxy_clear
+  - name: eua_oauth_auth_config
+    primary_resource_id: xeroconnection
+    sequential_test_group: Connection
+    # Multi-step exhaustive update and unset test sample for EUA OAuth auth config; omitted from basic docs.
+    exclude_basic_doc: true
+    # status.0.description is a volatile API-managed status message that may change between create/update and import.
+    ignore_read_extra:
+      - status.0.description
+    resource_id_vars:
+      connection_name: test-xero-eua
+      secret_id: test-secret
+    steps:
+      - name: integration_connectors_connection_eua_oauth_auth_full
+        vars:
+          auth_key: sampleEuaAuthKey1
+          auth_code: sampleeuaauthcode1
+          pkce_verifier: sampleeuapkceverifier1
+          redirect_uri: https://example.com/eua-callback1
+          client_id: sampleeuaclientid1
+          secret_ver: '1'
+          scopes: '["eua_scope_1", "eua_scope_2"]'
+          enable_pkce: 'true'
+          auth_uri: https://example.com/eua-auth1
+          string_key: sample_string
+          string_val: sampleString1
+          bool_key: sample_boolean
+          bool_val: 'true'
+          int_key: sample_integer
+          int_val: '1'
+          secret_key: sample_secret
+          enc_key: sample_encryption_key
+          enc_type: GOOGLE_MANAGED
+          kms_key_name: sampleEuaKmsKey1
+      - name: integration_connectors_connection_eua_oauth_auth_full
+        vars:
+          auth_key: sampleEuaAuthKey2
+          auth_code: sampleeuaauthcode2
+          pkce_verifier: sampleeuapkceverifier2
+          redirect_uri: https://example.com/eua-callback2
+          client_id: sampleeuaclientid2
+          secret_ver: '2'
+          scopes: '["eua_scope_1", "eua_scope_3"]'
+          enable_pkce: 'false'
+          auth_uri: https://example.com/eua-auth2
+          string_key: sample_string_updated
+          string_val: ''
+          bool_key: sample_boolean_updated
+          bool_val: 'false'
+          int_key: sample_integer_updated
+          int_val: '0'
+          secret_key: sample_secret_updated
+          enc_key: sample_encryption_key_updated
+          enc_type: CUSTOMER_MANAGED
+          kms_key_name: sampleEuaKmsKey2
+      - name: integration_connectors_connection_eua_oauth_auth_full
+        vars:
+          auth_key: sampleEuaAuthKey2
+          auth_code: sampleeuaauthcode2
+          pkce_verifier: sampleeuapkceverifier2
+          redirect_uri: https://example.com/eua-callback2
+          client_id: sampleeuaclientid2
+          secret_ver: '2'
+          scopes: '["eua_scope_1", "eua_scope_3"]'
+          enable_pkce: 'true'
+          auth_uri: https://example.com/eua-auth2
+          string_key: sample_string_updated
+          string_val: sampleString2
+          bool_key: sample_boolean_updated
+          bool_val: 'true'
+          int_key: sample_integer_updated
+          int_val: '2'
+          secret_key: sample_secret_updated
+          enc_key: sample_encryption_key_updated
+          enc_type: CUSTOMER_MANAGED
+          kms_key_name: sampleEuaKmsKey2
+      - name: integration_connectors_connection_eua_oauth_auth_unset_rest
+      - name: integration_connectors_connection_eua_oauth_auth_unset_first
+      - name: integration_connectors_connection_eua_oauth_auth_unset_blocks
+      - name: integration_connectors_connection_eua_oauth_auth_write_only
+      - name: integration_connectors_connection_eua_oauth_auth_minimal
+      - name: integration_connectors_connection_eua_oauth_auth_clear
 parameters:
   - name: location
     type: String
@@ -1593,3 +1677,132 @@ properties:
           description: |
             Specifies the duration over which the API call quota limits are calculated.
             A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.5s".
+  - name: euaOauthAuthConfig
+    type: NestedObject
+    description: |
+      Additional OAuth 2.0 auth config for End User Authentication (EUA).
+      If the connection is configured using non-OAuth authentication but OAuth
+      needs to be used for EUA, this field can be populated with the OAuth config.
+      Only `OAUTH2_AUTH_CODE_FLOW` auth type is supported, and `auth_override_enabled`
+      must be set to `true`.
+    properties:
+      - name: authType
+        type: Enum
+        required: true
+        description: |
+          The type of authentication configured. Only `OAUTH2_AUTH_CODE_FLOW` is supported for EUA OAuth auth config.
+        enum_values:
+          - OAUTH2_AUTH_CODE_FLOW
+      - name: additionalVariables
+        type: Array
+        description: |
+          List containing additional auth configs. At most one value field may be set per variable.
+        item_type:
+          type: NestedObject
+          properties:
+            - name: key
+              type: String
+              required: true
+              description: |
+                Key for the config variable.
+            - name: intValue
+              type: Integer
+              description: |
+                Integer value of the config variable.
+            - name: stringValue
+              type: String
+              description: |
+                String value of the config variable.
+            - name: boolValue
+              type: Boolean
+              description: |
+                Boolean value of the config variable.
+            - name: secretValue
+              type: NestedObject
+              description: |
+                Secret value of the config variable.
+              properties:
+                - name: secretVersion
+                  type: String
+                  required: true
+                  description: |
+                    The resource name of the secret version in the format
+                    `projects/*/secrets/*/versions/*`.
+            - name: encryptionKeyValue
+              type: NestedObject
+              description: |
+                Encryption key value of the config variable.
+              properties:
+                - name: type
+                  type: Enum
+                  description: |
+                    Type of encryption key.
+                  enum_values:
+                    - GOOGLE_MANAGED
+                    - CUSTOMER_MANAGED
+                - name: kmsKeyName
+                  type: String
+                  description: |
+                    The KMS key name with which the content of the operation is encrypted.
+                    The expected format is `projects/*/locations/*/keyRings/*/cryptoKeys/*`.
+                    Will be empty string if Google-managed.
+      - name: authKey
+        type: String
+        description: |
+          Identifier key for auth config.
+      - name: oauth2AuthCodeFlow
+        type: NestedObject
+        description: |
+          Parameters to support OAuth 2.0 Auth Code Grant authentication.
+        allow_empty_object: true
+        properties:
+          - name: authCode
+            type: String
+            sensitive: true
+            # Write-only: not returned by GET.
+            ignore_read: true
+            description: |
+              Authorization code to be exchanged for access and refresh tokens.
+          - name: pkceVerifier
+            type: String
+            sensitive: true
+            # Write-only: not returned by GET.
+            ignore_read: true
+            description: |
+              PKCE verifier to be used during the auth code exchange.
+          - name: redirectUri
+            type: String
+            # Write-only: not returned by GET.
+            ignore_read: true
+            description: |
+              Redirect URI to be provided during the auth code exchange.
+          - name: clientId
+            type: String
+            description: |
+              Client ID for user-provided OAuth app.
+          - name: clientSecret
+            type: NestedObject
+            description: |
+              Client secret for user-provided OAuth app.
+            properties:
+              - name: secretVersion
+                type: String
+                required: true
+                description: |
+                  The resource name of the secret version in the format
+                  `projects/*/secrets/*/versions/*`.
+          - name: scopes
+            type: Array
+            description: |
+              Scopes the connection will request when the user performs the auth code flow.
+            item_type:
+              type: String
+          - name: enablePkce
+            type: Boolean
+            send_empty_value: true
+            description: |
+              Whether to enable PKCE when the user performs the auth code flow.
+          - name: authUri
+            type: String
+            description: |
+              Auth URL for Authorization Code Flow.
