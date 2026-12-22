@@ -17,8 +17,10 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"path"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
@@ -120,6 +122,9 @@ type Sample struct {
 	// The reason to skip a test. For example, a link to a ticket explaining the issue that needs to be resolved before
 	// unskipping the test. If this is not empty, the test will be skipped.
 	TGCSkipTest string `yaml:"tgc_skip_test,omitempty"`
+
+	configPathChecked bool    `yaml:"-"`
+	configPathErrs    []error `yaml:"-"`
 }
 
 func (s *Sample) TestSampleSlug(productName, resourceName string) string {
@@ -209,6 +214,7 @@ func (s *Sample) Validate(rName string) (es []error) {
 		}
 	}
 	es = append(es, s.ValidateExternalProviders()...)
+	es = append(es, s.configPathErrs...)
 
 	// TestSampleSetUp skips samples and steps above TargetVersionName (e.g.
 	// min_version: beta during GA builds), and unit tests may call Validate
@@ -269,6 +275,89 @@ func (s *Sample) Validate(rName string) (es []error) {
 	}
 
 	return es
+}
+
+func defaultSampleConfigPath(packageName, name string) string {
+	return fmt.Sprintf("templates/terraform/samples/services/%s/%s.tf.tmpl", packageName, name)
+}
+
+// CheckRedundantConfigPaths inspects sample- and step-level config_path values
+// before TestSampleSetUp mutates them via inheritance and defaulting, recording
+// validation errors surfaced by Sample.Validate.
+func (s *Sample) CheckRedundantConfigPaths(packageName, rName string) {
+	if s.configPathChecked {
+		return
+	}
+	s.configPathChecked = true
+
+	hasPkg := packageName != "" && packageName != "." && packageName != "/"
+	sampleName := strings.TrimSpace(s.Name)
+	sampleConfigRaw := strings.TrimSpace(s.ConfigPath)
+	hasSampleConfig := sampleConfigRaw != ""
+	sampleConfigClean := ""
+	if hasSampleConfig {
+		sampleConfigClean = path.Clean(sampleConfigRaw)
+	}
+
+	// Sample-level config_path is redundant when it matches the default path for
+	// sample.name and no step inheriting it has a different effective name.
+	sampleConfigRedundant := false
+	if hasSampleConfig && hasPkg && sampleName != "" && sampleConfigClean == defaultSampleConfigPath(packageName, sampleName) {
+		neededForRenamedStep := false
+		for _, st := range s.Steps {
+			stepName := strings.TrimSpace(st.Name)
+			if stepName == "" {
+				stepName = sampleName
+			}
+			if strings.TrimSpace(st.ConfigPath) == "" && stepName != sampleName {
+				neededForRenamedStep = true
+				break
+			}
+		}
+		if !neededForRenamedStep {
+			sampleConfigRedundant = true
+			s.configPathErrs = append(s.configPathErrs, fmt.Errorf(
+				"redundant `config_path` %q for sample %q of resource %q; omit `config_path` when it matches the default template path (unnamed steps inherit `sample.name`)",
+				sampleConfigRaw, s.Name, rName,
+			))
+		}
+	}
+
+	for _, st := range s.Steps {
+		stepConfigRaw := strings.TrimSpace(st.ConfigPath)
+		if stepConfigRaw == "" {
+			continue
+		}
+		stepConfigClean := path.Clean(stepConfigRaw)
+		stepName := strings.TrimSpace(st.Name)
+		if stepName == "" {
+			stepName = sampleName
+		}
+
+		if !hasSampleConfig {
+			if hasPkg && stepName != "" && stepConfigClean == defaultSampleConfigPath(packageName, stepName) {
+				s.configPathErrs = append(s.configPathErrs, fmt.Errorf(
+					"redundant `config_path` %q for step %q in sample %q of resource %q; omit `config_path` when it matches the default template path",
+					stepConfigRaw, st.Name, s.Name, rName,
+				))
+			}
+			continue
+		}
+
+		if stepConfigClean == sampleConfigClean {
+			if !sampleConfigRedundant {
+				s.configPathErrs = append(s.configPathErrs, fmt.Errorf(
+					"redundant `config_path` %q for step %q in sample %q of resource %q; steps inherit `config_path` from the parent sample",
+					stepConfigRaw, st.Name, s.Name, rName,
+				))
+			} else if hasPkg && stepName != "" && stepConfigClean == defaultSampleConfigPath(packageName, stepName) {
+				s.configPathErrs = append(s.configPathErrs, fmt.Errorf(
+					"redundant `config_path` %q for step %q in sample %q of resource %q; omit `config_path` when it matches the default template path",
+					stepConfigRaw, st.Name, s.Name, rName,
+				))
+			}
+		}
+	}
 }
 
 func (s *Sample) ValidateExternalProviders() (es []error) {

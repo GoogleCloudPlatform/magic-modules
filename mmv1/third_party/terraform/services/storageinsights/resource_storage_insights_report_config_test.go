@@ -21,6 +21,7 @@ func TestAccStorageInsightsReportConfig_update(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckStorageInsightsReportConfigDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageInsightsReportConfig_full(context),
@@ -56,6 +57,7 @@ func TestAccStorageInsightsReportConfig_parquet(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckStorageInsightsReportConfigDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageInsightsReportConfig_parquet(context),

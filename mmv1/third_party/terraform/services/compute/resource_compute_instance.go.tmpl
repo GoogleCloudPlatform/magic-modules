@@ -801,6 +801,11 @@ func ResourceComputeInstance() *schema.Resource {
 										Optional:    true,
 										Description: `The DNS domain name for the public PTR record.`,
 									},
+									"name": {
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: `The name of this access configuration.`,
+									},
 									"security_policy": {
 										Type:        schema.TypeString,
 										Computed:    true,
@@ -2394,7 +2399,7 @@ func populateComputeInstanceResourceData(d *schema.ResourceData, instance map[st
 	}
 	// Set the networks
 	networkInterfacesRaw, _ := instance["networkInterfaces"].([]interface{})
-	networkInterfaces, _, _, _, err := flattenNetworkInterfaces(d, config, networkInterfacesRaw)
+	networkInterfaces, _, _, _, err := flattenInstanceNetworkInterfaces(d, config, networkInterfacesRaw)
 	if err != nil {
 		return err
 	}

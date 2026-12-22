@@ -785,6 +785,8 @@ This field is always inherited from its subnetwork.
 
 * `network_interface.0.name` - The name of the interface.
 
+* `network_interface.0.access_config.0.name` - The name of this access configuration.
+
 * `network_interface.0.access_config.0.security_policy` - The URL of the security policy applied to this access config. To set it, use `network_interface.security_policy`.
 
 * `network_interface.0.ipv6_access_config.0.security_policy` - The URL of the security policy applied to this IPv6 access config. To set it, use `network_interface.security_policy`.

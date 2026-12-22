@@ -19,12 +19,19 @@ func TestAccCloudRunV2Job_cloudrunv2JobFullUpdate(t *testing.T) {
 	t.Parallel()
 
 	context := map[string]interface{}{
-		"random_suffix":  acctest.RandString(t, 10),
-		"base_image_uri": "us-central1-docker.pkg.dev/serverless-runtimes/google-22/runtimes/nodejs22",
+		"random_suffix":     acctest.RandString(t, 10),
+		"base_image_uri":    "us-central1-docker.pkg.dev/serverless-runtimes/google-22/runtimes/nodejs22",
+		"startup_cpu_boost": false,
 	}
 	contextUnsetBaseImageUri := map[string]interface{}{
-		"random_suffix":  context["random_suffix"],
-		"base_image_uri": nil,
+		"random_suffix":     context["random_suffix"],
+		"base_image_uri":    nil,
+		"startup_cpu_boost": true,
+	}
+	contextUnsetStartupCpuBoost := map[string]interface{}{
+		"random_suffix":     context["random_suffix"],
+		"base_image_uri":    nil,
+		"startup_cpu_boost": nil,
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -57,6 +64,20 @@ func TestAccCloudRunV2Job_cloudrunv2JobFullUpdate(t *testing.T) {
 			},
 			{
 				Config: testAccCloudRunV2Job_cloudrunv2JobFullUpdate(contextUnsetBaseImageUri),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_cloud_run_v2_job.default", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_cloud_run_v2_job.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"location", "launch_stage", "labels", "terraform_labels", "annotations", "deletion_protection"},
+			},
+			{
+				Config: testAccCloudRunV2Job_cloudrunv2JobFullUpdate(contextUnsetStartupCpuBoost),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_cloud_run_v2_job.default", plancheck.ResourceActionUpdate),
@@ -125,6 +146,7 @@ func testAccCloudRunV2Job_cloudrunv2JobFull(context map[string]interface{}) stri
               cpu = "4"
               memory = "2Gi"
             }
+            startup_cpu_boost = true
           }
         }
         max_retries = 5
@@ -201,6 +223,7 @@ resource "google_cloud_run_v2_job" "default" {
             cpu = "2"
             memory = "8Gi"
           }
+          startup_cpu_boost = %{startup_cpu_boost}
         }
       }
       vpc_access{

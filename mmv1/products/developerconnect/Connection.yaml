@@ -148,7 +148,6 @@ samples:
       connection_name: my-connection
     steps:
       - name: developer_connect_connection_git_proxy_config
-        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_git_proxy_config.tf.tmpl
         vars:
           enabled: 'true'
       - name: developer_connect_connection_git_proxy_config_disabled
@@ -160,7 +159,6 @@ samples:
         vars:
           enabled: 'true'
       - name: developer_connect_connection_git_proxy_config_unset
-        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_git_proxy_config_unset.tf.tmpl
   - name: developer_connect_connection_github_enterprise_organization
     primary_resource_id: my-connection
     bootstrap_iam:
@@ -168,7 +166,6 @@ samples:
         role: "roles/secretmanager.admin"
     steps:
       - name: developer_connect_connection_github_enterprise_organization
-        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_github_enterprise_organization.tf.tmpl
         resource_id_vars:
           connection_name: my-connection
   - name: developer_connect_connection_secure_source_manager_instance
@@ -178,7 +175,6 @@ samples:
         role: "roles/securesourcemanager.developerConnectLinker"
     steps:
       - name: developer_connect_connection_secure_source_manager_instance
-        config_path: templates/terraform/samples/services/developerconnect/developer_connect_connection_secure_source_manager_instance.tf.tmpl
         resource_id_vars:
           connection_name: my-connection
           instance_id: my-instance

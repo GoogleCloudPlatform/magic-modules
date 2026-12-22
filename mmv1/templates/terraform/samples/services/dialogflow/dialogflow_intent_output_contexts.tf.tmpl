@@ -1,0 +1,19 @@
+resource "google_dialogflow_agent" "basic_agent" {
+  display_name          = "example_agent"
+  default_language_code = "en"
+  time_zone             = "America/New_York"
+}
+
+resource "google_dialogflow_intent" "{{$.PrimaryResourceId}}" {
+  depends_on         = [google_dialogflow_agent.basic_agent]
+  display_name       = "{{index $.ResourceIdVars "intent_name"}}"
+  end_interaction    = true
+  live_agent_handoff = true
+  output_contexts {
+    name           = "projects/${google_dialogflow_agent.basic_agent.id}/agent/sessions/-/contexts/output_context_1"
+    lifespan_count = 5
+    parameters = jsonencode({
+      param1 = "value1"
+    })
+  }
+}

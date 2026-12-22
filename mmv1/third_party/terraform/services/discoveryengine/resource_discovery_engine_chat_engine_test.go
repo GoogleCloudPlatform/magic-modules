@@ -19,6 +19,7 @@ func TestAccDiscoveryEngineChatEngine_discoveryengineChatengine_update(t *testin
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDiscoveryEngineChatEngineDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDiscoveryEngineChatEngine_discoveryengineChatengine_basic(context),

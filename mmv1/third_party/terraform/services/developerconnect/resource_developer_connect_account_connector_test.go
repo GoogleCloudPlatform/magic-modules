@@ -20,6 +20,7 @@ func TestAccDeveloperConnectAccountConnector_developerConnectAccountConnectorGit
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDeveloperConnectAccountConnectorDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDeveloperConnectAccountConnector_Github(context),
@@ -95,6 +96,7 @@ func TestAccDeveloperConnectAccountConnector_developerConnectAccountConnectorGit
 
 	acctest.VcrTest(t, resource.TestCase{
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDeveloperConnectAccountConnectorDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDeveloperConnectAccountConnector_Gitlab(context),
@@ -172,6 +174,7 @@ func TestAccDeveloperConnectAccountConnector_developerConnectAccountConnectorGHE
 
 	acctest.VcrTest(t, resource.TestCase{
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDeveloperConnectAccountConnectorDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDeveloperConnectAccountConnector_GHE(context),
@@ -316,6 +319,7 @@ func TestAccDeveloperConnectAccountConnector_developerConnectAccountConnectorGLE
 
 	acctest.VcrTest(t, resource.TestCase{
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDeveloperConnectAccountConnectorDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDeveloperConnectAccountConnector_GLE(context),
@@ -460,6 +464,7 @@ func TestAccDeveloperConnectAccountConnector_GhePrivAccountConnector(t *testing.
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDeveloperConnectAccountConnectorDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDeveloperConnectAccountConnector_GhePrivAccountConnector(context),
@@ -537,6 +542,7 @@ func TestAccDeveloperConnectAccountConnector_GlePrivAccountConnector(t *testing.
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDeveloperConnectAccountConnectorDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDeveloperConnectAccountConnector_GlePrivAccountConnector(context),
@@ -614,6 +620,7 @@ func TestAccDeveloperConnectAccountConnector_BbdcPrivAccountConnector(t *testing
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDeveloperConnectAccountConnectorDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDeveloperConnectAccountConnector_BbdcPrivAccountConnector(context),

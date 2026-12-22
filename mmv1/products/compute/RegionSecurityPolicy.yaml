@@ -41,6 +41,7 @@ async:
 include_in_tgc_next: true
 custom_code:
   constants: 'templates/terraform/constants/region_security_policy.go.tmpl'
+  post_create: 'templates/terraform/post_create/labels.tmpl'
 # excluding identity due to name value inconsistency
 exclude_identity_generation: true
 sweeper:
@@ -73,6 +74,8 @@ samples:
     steps:
       - name: 'region_security_policy_with_user_defined_fields'
         resource_id_vars:
+          ddos_policy_name: 'my-ddos-policy'
+          edge_service_name: 'my-edge-sec-service'
           sec_policy_name: 'my-sec-policy-user-defined-fields'
   - name: 'region_security_policy_with_rules'
     primary_resource_id: 'region-sec-policy-with-rules'
@@ -245,6 +248,14 @@ samples:
           log_level: 'NORMAL'
           user_ip_request_header: 'x-real-ip'
           request_body_inspection_size: '16KB'
+  - name: 'region_security_policy_labels'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      sec_policy_name: 'my-sec-policy-labels'
+    steps:
+      - name: 'region_security_policy_labels'
+      - name: 'region_security_policy_labels_update'
+      - name: 'region_security_policy_labels_unset'
 parameters:
   - name: 'region'
     type: ResourceRef
@@ -280,6 +291,24 @@ properties:
     description: |
       Fingerprint of this resource. This field is used internally during
       updates of this resource.
+    output: true
+  - name: 'labels'
+    type: KeyValueLabels
+    update_url: 'projects/{{project}}/regions/{{region}}/securityPolicies/{{name}}/setLabels'
+    update_verb: 'POST'
+    description: |
+      Labels for this resource. These can only be added or modified by the setLabels
+      method. Each label key/value pair must comply with RFC1035. Label values may be empty.
+  - name: 'labelFingerprint'
+    type: Fingerprint
+    update_url: 'projects/{{project}}/regions/{{region}}/securityPolicies/{{name}}/setLabels'
+    update_verb: 'POST'
+    description: |
+      A fingerprint for the labels being applied to this security policy, which is essentially
+      a hash of the labels set used for optimistic locking. The fingerprint is initially generated
+      by Compute Engine and changes after every request to modify or update labels.
+      You must always provide an up-to-date fingerprint hash in order to update or change labels,
+      otherwise the request will fail with error 412 conditionNotMet.
     output: true
   - name: 'type'
     type: Enum

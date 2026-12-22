@@ -64,9 +64,22 @@ CHANGED_FILES="$(
   } | sort -u
 )"
 
-SCRATCH_DIR="${REPO_ROOT}/scratch/pre-gen-checks"
-LOGS_DIR="${SCRATCH_DIR}/logs"
-mkdir -p "$LOGS_DIR"
+TMP_BASE="${TMPDIR:-/tmp}"
+LOGS_DIR="$(mktemp -d "${TMP_BASE%/}/mm-pre-gen-checks.XXXXXX")"
+PIDS_ACTIVE=1
+cleanup() {
+  if [ "${PIDS_ACTIVE:-0}" -eq 1 ]; then
+    for pid in "${SUBMODULE_PID:-}" "${GOFMT_PID:-}" "${TEMPLATE_PID:-}" "${YAMLLINT_PID:-}" "${MMV1_PID:-}" "${TOOLS_PID:-}"; do
+      if [ -n "$pid" ]; then
+        kill "$pid" 2>/dev/null || true
+      fi
+    done
+  fi
+  rm -rf "$LOGS_DIR"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 echo -e "${BLUE}Running pre-generation checks in parallel (base: ${BASE_REF})...${NC}"
 
@@ -125,9 +138,15 @@ GOFMT_PID=$!
 
   cd "$REPO_ROOT/tools/template-check"
 
+  TEMPLATE_CHECK_BIN="${LOGS_DIR}/template-check"
+  if ! go build -trimpath -o "$TEMPLATE_CHECK_BIN" .; then
+    echo "Failed to build tools/template-check." >&2
+    exit 1
+  fi
+
   if [ -n "$tmpls_csv" ]; then
     echo "--- version-guard ---"
-    if ! go run main.go version-guard --file-list "$tmpls_csv"; then
+    if ! "$TEMPLATE_CHECK_BIN" version-guard --file-list "$tmpls_csv"; then
       template_failed=1
     fi
   else
@@ -149,7 +168,7 @@ GOFMT_PID=$!
 
   if [ -n "$newtmplfiles_csv" ]; then
     echo "--- unused-tmpl ---"
-    if ! go run main.go unused-tmpl --file-list "$newtmplfiles_csv"; then
+    if ! "$TEMPLATE_CHECK_BIN" unused-tmpl --file-list "$newtmplfiles_csv"; then
       template_failed=1
     fi
   else
@@ -159,7 +178,7 @@ GOFMT_PID=$!
   # 3c. disallow-legacy-apiary on tracked diffs (mirroring CI) + untracked files in checked pathspecs
   echo "--- disallow-legacy-apiary ---"
   if git -C "$REPO_ROOT" rev-parse --verify "$DIFF_BASE" >/dev/null 2>&1; then
-    if ! go run main.go disallow-legacy-apiary --base-ref "$DIFF_BASE" --include-untracked; then
+    if ! "$TEMPLATE_CHECK_BIN" disallow-legacy-apiary --base-ref "$DIFF_BASE" --include-untracked; then
       template_failed=1
     fi
   else
@@ -169,7 +188,7 @@ GOFMT_PID=$!
   # 3d. mmv1-lint on tracked changes + untracked files
   echo "--- mmv1-lint ---"
   if git -C "$REPO_ROOT" rev-parse --verify "$DIFF_BASE" >/dev/null 2>&1; then
-    if ! go run main.go mmv1-lint --base-ref "$DIFF_BASE" --include-untracked; then
+    if ! "$TEMPLATE_CHECK_BIN" mmv1-lint --base-ref "$DIFF_BASE" --include-untracked; then
       template_failed=1
     fi
   else
@@ -179,7 +198,7 @@ GOFMT_PID=$!
   # 3e. check-cloud-links on tracked diffs + untracked files (live HTTP(S); no-op when no links added, fails only on 404)
   echo "--- check-cloud-links ---"
   if git -C "$REPO_ROOT" rev-parse --verify "$DIFF_BASE" >/dev/null 2>&1; then
-    if ! go run main.go check-cloud-links --base-ref "$DIFF_BASE" --include-untracked; then
+    if ! "$TEMPLATE_CHECK_BIN" check-cloud-links --base-ref "$DIFF_BASE" --include-untracked; then
       template_failed=1
     fi
   else
@@ -281,6 +300,7 @@ MMV1_STATUS=$?
 
 wait $TOOLS_PID
 TOOLS_STATUS=$?
+PIDS_ACTIVE=0
 set -e
 
 # Quiet on success: only output failure logs when something fails
