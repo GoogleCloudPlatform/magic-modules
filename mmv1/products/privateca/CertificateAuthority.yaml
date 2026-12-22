@@ -648,15 +648,6 @@ properties:
                   inspect the certificate subject; requests that combine them will be
                   rejected.
                 immutable: true
-                conflicts:
-                  - config.0.subject_config.0.subject.0.common_name
-                  - config.0.subject_config.0.subject.0.country_code
-                  - config.0.subject_config.0.subject.0.organization
-                  - config.0.subject_config.0.subject.0.organizational_unit
-                  - config.0.subject_config.0.subject.0.locality
-                  - config.0.subject_config.0.subject.0.province
-                  - config.0.subject_config.0.subject.0.street_address
-                  - config.0.subject_config.0.subject.0.postal_code
                 item_type:
                   type: NestedObject
                   properties:
@@ -664,6 +655,7 @@ properties:
                       type: Array
                       description: |
                         Attributes describes the attribute value assertions in the RDN.
+                      required: true
                       immutable: true
                       item_type:
                         type: NestedObject
