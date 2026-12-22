@@ -143,6 +143,10 @@ var (
 					startDate: newDate(2026, 10, 8),
 					endDate:   newDate(2026, 11, 8),
 				},
+				{
+					startDate: newDate(2026, 12, 23),
+					endDate:   newDate(2027, 1, 3),
+				},
 			},
 		},
 		"ScottSuarez": {
