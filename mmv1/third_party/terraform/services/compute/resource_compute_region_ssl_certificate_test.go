@@ -120,8 +120,8 @@ resource "google_compute_region_ssl_certificate" "default" {
   name        = "tf-test-cert-%{random_suffix}"
   description = "migration test"
   self_managed {
-    certificate = file("test-fixtures/cert.pem")
-    private_key = file("test-fixtures/private-key.pem")
+    certificate = file("../../test-fixtures/cert.pem")
+    private_key = file("../../test-fixtures/private-key.pem")
   }
 }
 `, context)
@@ -133,8 +133,8 @@ resource "google_compute_region_ssl_certificate" "default" {
   region      = "us-central1"
   name        = "tf-test-cert-%{random_suffix}"
   description = "migration test"
-  certificate = file("test-fixtures/cert.pem")
-  private_key = file("test-fixtures/private-key.pem")
+  certificate = file("../../test-fixtures/cert.pem")
+  private_key = file("../../test-fixtures/private-key.pem")
 }
 `, context)
 }
