@@ -373,11 +373,18 @@ func Merge(self, otherObj reflect.Value, version string) {
 	// Skip merge if otherObj targets a higher version than what is being generated
 	for i := 0; i < otherObj.NumField(); i++ {
 		if otherObj.Type().Field(i).Name == "MinVersion" {
-			for j := slices.Index(product.ORDER, version) + 1; j < len(product.ORDER); j++ {
-				if otherObj.Field(i).String() == product.ORDER[j] {
-					return
-				}
+			otherMinVersion := otherObj.Field(i).String()
+			if otherMinVersion == "" {
+				break
 			}
+			otherIdx := slices.Index(product.ORDER, otherMinVersion)
+			if otherIdx == -1 {
+				log.Fatalf("invalid min_version %q on %s override; must be one of %v", otherMinVersion, otherObj.Type(), product.ORDER)
+			}
+			if otherIdx > slices.Index(product.ORDER, version) {
+				return
+			}
+			break
 		}
 	}
 
@@ -385,6 +392,11 @@ func Merge(self, otherObj reflect.Value, version string) {
 
 		// skip unexported fields
 		if !selfObj.Field(i).CanSet() {
+			continue
+		}
+
+		// Preserve selfObj.MinVersion; otherObj.MinVersion only gates whether the override applies.
+		if selfObj.Type().Field(i).Name == "MinVersion" {
 			continue
 		}
 
