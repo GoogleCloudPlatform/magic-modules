@@ -52,6 +52,12 @@ samples:
           - password
         resource_id_vars:
           name: my-instance
+  - name: sql_source_representation_instance_password_wo
+    primary_resource_id: instance
+    steps:
+      - name: sql_source_representation_instance_password_wo
+        resource_id_vars:
+          name: my-instance
 properties:
   - name: name
     type: String
@@ -97,7 +103,7 @@ properties:
         type: String
         description: |
           The password for the replication user account.
-        sensitive: true
+        write_only: true
         custom_flatten: templates/terraform/custom_flatten/source_representation_instance_configuration_password.go.tmpl
       - name: dumpFilePath
         type: String
