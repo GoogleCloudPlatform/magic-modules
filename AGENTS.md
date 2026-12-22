@@ -14,6 +14,8 @@ here, upstream — never in the downstream repos.
   troubleshooting). Each skill's `SKILL.md` frontmatter states when to use it.
 - **[.agents/knowledge/index.md](.agents/knowledge/index.md)** — the knowledge index: a short map of
   where provider knowledge lives. Refer to this to check for relevant patterns or instructions.
+- **[docs/content/code-review/review-pr.md](docs/content/code-review/review-pr.md)** — PR review
+  checklist and normative requirements (schema, exhaustive tests, docs, and release notes).
 - **`.agents/archive/`** — parked tracks (currently TGC). Not maintained; do not use as reference.
 
 ## Ground rules

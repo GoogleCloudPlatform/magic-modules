@@ -177,6 +177,10 @@ See [SDKv2 Schema Behaviors - DiffSuppressFunc ↗](https://developer.hashicorp.
 
 This is common for fields that store credentials or similar information. Such fields should also be marked as [`sensitive`]({{< ref "/reference/field#sensitive" >}}).
 
+Include an adjacent comment explaining the real, verified API behavior whenever adding `ignore_read`, `ignore_read_extra`, or `ImportStateVerifyIgnore`. Do not use `ignore_read` to mask a backend write-path bug, and do not blanket-ignore an entire nested block when only one subfield differs.
+
+> **Note:** `DiffSuppressFunc` runs only at plan time, not during `ImportStateVerify`. When `GET` genuinely omits, normalizes, or adds server-side properties that differ from config, listing the affected subfield(s) in `ignore_read_extra` or `ImportStateVerifyIgnore` (with a justifying comment) is expected.
+
 In the flattener for the field, return the value of the field in the user's configuration.
 
 {{% tabs "ignore_read" %}}
