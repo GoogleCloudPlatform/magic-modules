@@ -1,0 +1,98 @@
+data "google_project" "test_project" {
+}
+
+resource "google_secret_manager_secret" "secret-basic" {
+  secret_id = "{{index $.ResourceIdVars "secret_id"}}"
+  replication {
+    user_managed {
+      replicas {
+        location = "us-central1"
+      }
+    }
+  }
+}
+
+resource "google_secret_manager_secret_version" "secret-version-1" {
+  secret      = google_secret_manager_secret.secret-basic.id
+  secret_data = "dummypassword1"
+}
+
+resource "google_secret_manager_secret_version" "secret-version-2" {
+  secret      = google_secret_manager_secret.secret-basic.id
+  secret_data = "dummypassword2"
+  depends_on  = [google_secret_manager_secret_version.secret-version-1]
+}
+
+resource "google_secret_manager_secret_iam_member" "secret_iam" {
+  secret_id = google_secret_manager_secret.secret-basic.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  depends_on = [
+    google_secret_manager_secret_version.secret-version-1,
+    google_secret_manager_secret_version.secret-version-2,
+  ]
+}
+
+resource "google_integration_connectors_connection" "{{$.PrimaryResourceId}}" {
+  name              = "{{index $.ResourceIdVars "connection_name"}}"
+  description       = "tf eua oauth auth config test"
+  location          = "us-central1"
+  service_account   = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  connector_version = "projects/${data.google_project.test_project.project_id}/locations/global/providers/xero/connectors/xero/versions/1"
+  config_variable {
+    key          = "schema"
+    string_value = "ACCOUNTING"
+  }
+  auth_config {
+    auth_type = "OAUTH2_CLIENT_CREDENTIALS"
+    oauth2_client_credentials {
+      client_id = "testclientid"
+      client_secret {
+        secret_version = google_secret_manager_secret_version.secret-version-1.name
+      }
+    }
+  }
+  auth_override_enabled = true
+  eua_oauth_auth_config {
+    auth_type = "OAUTH2_AUTH_CODE_FLOW"
+    auth_key  = "{{index $.Vars "auth_key"}}"
+    oauth2_auth_code_flow {
+      auth_code     = "{{index $.Vars "auth_code"}}"
+      pkce_verifier = "{{index $.Vars "pkce_verifier"}}"
+      redirect_uri  = "{{index $.Vars "redirect_uri"}}"
+      client_id     = "{{index $.Vars "client_id"}}"
+      client_secret {
+        secret_version = google_secret_manager_secret_version.secret-version-{{index $.Vars "secret_ver"}}.name
+      }
+      scopes      = {{index $.Vars "scopes"}}
+      enable_pkce = {{index $.Vars "enable_pkce"}}
+      auth_uri    = "{{index $.Vars "auth_uri"}}"
+    }
+    additional_variables {
+      key          = "{{index $.Vars "string_key"}}"
+      string_value = "{{index $.Vars "string_val"}}"
+    }
+    additional_variables {
+      key        = "{{index $.Vars "bool_key"}}"
+      bool_value = {{index $.Vars "bool_val"}}
+    }
+    additional_variables {
+      key       = "{{index $.Vars "int_key"}}"
+      int_value = {{index $.Vars "int_val"}}
+    }
+    additional_variables {
+      key = "{{index $.Vars "secret_key"}}"
+      secret_value {
+        secret_version = google_secret_manager_secret_version.secret-version-{{index $.Vars "secret_ver"}}.name
+      }
+    }
+    additional_variables {
+      key = "{{index $.Vars "enc_key"}}"
+      encryption_key_value {
+        type         = "{{index $.Vars "enc_type"}}"
+        kms_key_name = "{{index $.Vars "kms_key_name"}}"
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.secret_iam]
+}
