@@ -58,6 +58,7 @@ resource "google_workstations_workstation_config" "{{$.PrimaryResourceId}}" {
       size_gb                = 200
       reclaim_policy         = "DELETE"
       archive_timeout        = "3600s"
+      max_size_gb            = {{index $.Vars "max_size_gb"}}
       provisioned_iops       = {{index $.Vars "provisioned_iops"}}
       provisioned_throughput = {{index $.Vars "provisioned_throughput"}}
     }

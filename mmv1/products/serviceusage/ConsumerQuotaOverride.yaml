@@ -116,7 +116,6 @@ parameters:
     description: |
       The server-generated name of the quota override.
     output: true
-    min_version: beta
     custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
   - name: force
     type: Boolean
@@ -125,7 +124,6 @@ parameters:
       If the new quota would decrease the existing quota by more than 10%, the request is rejected.
       If `force` is `true`, that safety check is ignored.
     url_param_only: true
-    min_version: beta
   - name: service
     type: String
     required: true
@@ -133,7 +131,6 @@ parameters:
       The service that the metrics belong to, e.g. `compute.googleapis.com`.
     immutable: true
     url_param_only: true
-    min_version: beta
   - name: metric
     type: String
     required: true
@@ -141,7 +138,6 @@ parameters:
       The metric that should be limited, e.g. `compute.googleapis.com/cpus`.
     immutable: true
     url_param_only: true
-    min_version: beta
   - name: limit
     type: String
     required: true
@@ -152,18 +148,15 @@ parameters:
       E.g. use `/project/user` instead of `1/{project}/{user}`.
     immutable: true
     url_param_only: true
-    min_version: beta
 properties:
   - name: overrideValue
     type: String
     required: true
     description: |
       The overriding quota limit value. Can be any nonnegative integer, or -1 (unlimited quota).
-    min_version: beta
     custom_flatten: templates/terraform/custom_flatten/consumer_quote_override_override_value.go.tmpl
   - name: dimensions
     type: KeyValuePairs
     description: |
       If this map is nonempty, then this override applies only to specific values for dimensions defined in the limit unit.
     immutable: true
-    min_version: beta

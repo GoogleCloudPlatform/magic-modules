@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
@@ -318,4 +319,637 @@ func TestUnitNodePoolCacheRefreshDropsDeletedNodePools(t *testing.T) {
 	if _, err := cache.get(otherCluster.fullyQualifiedName("pool-b")); err != nil {
 		t.Errorf("get(pool-b) in another cluster error = %v, want it kept", err)
 	}
+}
+
+func TestLinuxNodeConfigKernelOverridesExpandFlatten(t *testing.T) {
+	t.Parallel()
+
+	input := []interface{}{
+		map[string]interface{}{
+			"kernel_commandline_overrides": []interface{}{
+				map[string]interface{}{
+					"init_on_alloc":        "INIT_ON_ALLOC_OFF",
+					"spec_rstack_overflow": "SPEC_RSTACK_OVERFLOW_OFF",
+				},
+			},
+			"lru_gen": []interface{}{
+				map[string]interface{}{
+					"enabled":    true,
+					"min_ttl_ms": 1000,
+				},
+			},
+		},
+	}
+
+	expanded := expandKernelOverrides(input)
+	wantAPI := &container.KernelOverrides{
+		KernelCommandlineOverrides: &container.KernelCommandlineOverrides{
+			InitOnAlloc:        "INIT_ON_ALLOC_OFF",
+			SpecRstackOverflow: "SPEC_RSTACK_OVERFLOW_OFF",
+		},
+		LruGen: &container.LRUGen{
+			Enabled:  true,
+			MinTtlMs: 1000,
+		},
+	}
+	if diff := cmp.Diff(wantAPI, expanded); diff != "" {
+		t.Fatalf("expandKernelOverrides mismatch (-want +got):\n%s", diff)
+	}
+
+	wantFlat := []map[string]interface{}{
+		{
+			"kernel_commandline_overrides": []map[string]interface{}{
+				{
+					"init_on_alloc":        "INIT_ON_ALLOC_OFF",
+					"spec_rstack_overflow": "SPEC_RSTACK_OVERFLOW_OFF",
+				},
+			},
+			"lru_gen": []map[string]interface{}{
+				{
+					"enabled":    true,
+					"min_ttl_ms": int64(1000),
+				},
+			},
+		},
+	}
+	if diff := cmp.Diff(wantFlat, flattenKernelOverrides(expanded)); diff != "" {
+		t.Errorf("flattenKernelOverrides mismatch (-want +got):\n%s", diff)
+	}
+
+	// Empty or disabled lru_gen without non-zero min_ttl_ms expands to nil (so GKE clears cleanly),
+	// collapsing an otherwise empty kernel_overrides block to nil as well.
+	if got := expandKernelOverrides([]interface{}{
+		map[string]interface{}{
+			"lru_gen": []interface{}{
+				map[string]interface{}{"enabled": false, "min_ttl_ms": 0},
+			},
+		},
+	}); got != nil {
+		t.Errorf("expandKernelOverrides with disabled lru_gen = %#v, want nil", got)
+	}
+	if got := expandKernelOverrides([]interface{}{map[string]interface{}{}}); got != nil {
+		t.Errorf("expandKernelOverrides with empty block = %#v, want nil", got)
+	}
+	if got := expandLRUGen([]interface{}{nil}); got != nil {
+		t.Errorf("expandLRUGen with nil element = %#v, want nil", got)
+	}
+	// Keep sending disabled lru_gen when min_ttl_ms is non-zero so GKE surfaces its validation error.
+	if got := expandLRUGen([]interface{}{
+		map[string]interface{}{"enabled": false, "min_ttl_ms": 1000},
+	}); got == nil || got.Enabled || got.MinTtlMs != 1000 {
+		t.Errorf("expandLRUGen with enabled=false, min_ttl_ms=1000 = %#v, want non-nil", got)
+	}
+}
+
+func TestLinuxNodeConfigLruGenDiffSuppress(t *testing.T) {
+	t.Parallel()
+
+	linuxNodeConfigSchema := schemaNodeConfig().Elem.(*schema.Resource).Schema["linux_node_config"]
+	minimalNodeConfigSchema := &schema.Schema{
+		Type:     schema.TypeList,
+		Optional: true,
+		MaxItems: 1,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"linux_node_config": linuxNodeConfigSchema,
+			},
+		},
+	}
+
+	nodePoolResource := &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"node_config": minimalNodeConfigSchema,
+		},
+	}
+
+	inlineNodePoolResource := &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"node_pool": {
+				Type:     schema.TypeList,
+				Optional: true,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"node_config": minimalNodeConfigSchema,
+					},
+				},
+			},
+		},
+	}
+
+	t.Run("node_config existing resource suppresses disabled lru_gen permadiff", func(t *testing.T) {
+		state := &terraform.InstanceState{
+			ID: "existing",
+			Attributes: map[string]string{
+				"node_config.#":                                                "1",
+				"node_config.0.linux_node_config.#":                            "1",
+				"node_config.0.linux_node_config.0.cgroup_mode":                "CGROUP_MODE_V2",
+				"node_config.0.linux_node_config.0.transparent_hugepage_enabled": "TRANSPARENT_HUGEPAGE_ENABLED_MADVISE",
+			},
+		}
+		config := terraform.NewResourceConfigRaw(map[string]interface{}{
+			"node_config": []interface{}{
+				map[string]interface{}{
+					"linux_node_config": []interface{}{
+						map[string]interface{}{
+							"kernel_overrides": []interface{}{
+								map[string]interface{}{
+									"lru_gen": []interface{}{
+										map[string]interface{}{
+											"enabled": false,
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		})
+		diff, err := nodePoolResource.Diff(context.Background(), state, config, nil)
+		if err != nil {
+			t.Fatalf("unexpected diff error: %s", err)
+		}
+		if diff != nil && !diff.Empty() {
+			t.Fatalf("expected empty diff for disabled lru_gen, got: %#v", diff.Attributes)
+		}
+	})
+
+	t.Run("node_config existing resource plans update from enabled true to false", func(t *testing.T) {
+		state := &terraform.InstanceState{
+			ID: "existing",
+			Attributes: map[string]string{
+				"node_config.#":                                                          "1",
+				"node_config.0.linux_node_config.#":                                      "1",
+				"node_config.0.linux_node_config.0.kernel_overrides.#":                   "1",
+				"node_config.0.linux_node_config.0.kernel_overrides.0.lru_gen.#":         "1",
+				"node_config.0.linux_node_config.0.kernel_overrides.0.lru_gen.0.enabled": "true",
+			},
+		}
+		config := terraform.NewResourceConfigRaw(map[string]interface{}{
+			"node_config": []interface{}{
+				map[string]interface{}{
+					"linux_node_config": []interface{}{
+						map[string]interface{}{
+							"kernel_overrides": []interface{}{
+								map[string]interface{}{
+									"lru_gen": []interface{}{
+										map[string]interface{}{
+											"enabled": false,
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		})
+		diff, err := nodePoolResource.Diff(context.Background(), state, config, nil)
+		if err != nil {
+			t.Fatalf("unexpected diff error: %s", err)
+		}
+		if diff == nil || diff.Empty() {
+			t.Fatal("expected non-empty diff when transitioning lru_gen.enabled from true to false")
+		}
+	})
+
+	t.Run("node_config existing resource does not suppress invalid disabled lru_gen with min_ttl_ms", func(t *testing.T) {
+		state := &terraform.InstanceState{
+			ID: "existing",
+			Attributes: map[string]string{
+				"node_config.#":                     "1",
+				"node_config.0.linux_node_config.#": "1",
+			},
+		}
+		config := terraform.NewResourceConfigRaw(map[string]interface{}{
+			"node_config": []interface{}{
+				map[string]interface{}{
+					"linux_node_config": []interface{}{
+						map[string]interface{}{
+							"kernel_overrides": []interface{}{
+								map[string]interface{}{
+									"lru_gen": []interface{}{
+										map[string]interface{}{
+											"enabled":    false,
+											"min_ttl_ms": 1000,
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		})
+		diff, err := nodePoolResource.Diff(context.Background(), state, config, nil)
+		if err != nil {
+			t.Fatalf("unexpected diff error: %s", err)
+		}
+		if diff == nil || diff.Empty() {
+			t.Fatal("expected non-empty diff when min_ttl_ms is set with enabled = false")
+		}
+	})
+
+	t.Run("inline node_pool existing resource suppresses empty lru_gen permadiff", func(t *testing.T) {
+		state := &terraform.InstanceState{
+			ID: "existing",
+			Attributes: map[string]string{
+				"node_pool.#":                                                                "1",
+				"node_pool.0.node_config.#":                                                  "1",
+				"node_pool.0.node_config.0.linux_node_config.#":                              "1",
+				"node_pool.0.node_config.0.linux_node_config.0.cgroup_mode":                  "CGROUP_MODE_V2",
+				"node_pool.0.node_config.0.linux_node_config.0.transparent_hugepage_enabled": "TRANSPARENT_HUGEPAGE_ENABLED_MADVISE",
+			},
+		}
+		config := terraform.NewResourceConfigRaw(map[string]interface{}{
+			"node_pool": []interface{}{
+				map[string]interface{}{
+					"node_config": []interface{}{
+						map[string]interface{}{
+							"linux_node_config": []interface{}{
+								map[string]interface{}{
+									"kernel_overrides": []interface{}{
+										map[string]interface{}{
+											"lru_gen": []interface{}{
+												map[string]interface{}{},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		})
+		diff, err := inlineNodePoolResource.Diff(context.Background(), state, config, nil)
+		if err != nil {
+			t.Fatalf("unexpected diff error: %s", err)
+		}
+		if diff != nil && !diff.Empty() {
+			t.Fatalf("expected empty diff for inline node_pool empty lru_gen, got: %#v", diff.Attributes)
+		}
+	})
+
+	t.Run("create does not suppress disabled lru_gen", func(t *testing.T) {
+		state := &terraform.InstanceState{}
+		config := terraform.NewResourceConfigRaw(map[string]interface{}{
+			"node_config": []interface{}{
+				map[string]interface{}{
+					"linux_node_config": []interface{}{
+						map[string]interface{}{
+							"kernel_overrides": []interface{}{
+								map[string]interface{}{
+									"lru_gen": []interface{}{
+										map[string]interface{}{"enabled": false},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		})
+		diff, err := nodePoolResource.Diff(context.Background(), state, config, nil)
+		if err != nil {
+			t.Fatalf("unexpected diff error: %s", err)
+		}
+		if diff == nil || diff.Empty() {
+			t.Fatal("expected non-empty diff on create")
+		}
+	})
+
+	t.Run("existing resource suppresses disabled lru_gen alongside kernel_commandline_overrides", func(t *testing.T) {
+		state := &terraform.InstanceState{
+			ID: "existing",
+			Attributes: map[string]string{
+				"node_config.#":                                                                                  "1",
+				"node_config.0.linux_node_config.#":                                                              "1",
+				"node_config.0.linux_node_config.0.kernel_overrides.#":                                           "1",
+				"node_config.0.linux_node_config.0.kernel_overrides.0.kernel_commandline_overrides.#":            "1",
+				"node_config.0.linux_node_config.0.kernel_overrides.0.kernel_commandline_overrides.0.init_on_alloc": "INIT_ON_ALLOC_OFF",
+			},
+		}
+		config := terraform.NewResourceConfigRaw(map[string]interface{}{
+			"node_config": []interface{}{
+				map[string]interface{}{
+					"linux_node_config": []interface{}{
+						map[string]interface{}{
+							"kernel_overrides": []interface{}{
+								map[string]interface{}{
+									"kernel_commandline_overrides": []interface{}{
+										map[string]interface{}{"init_on_alloc": "INIT_ON_ALLOC_OFF"},
+									},
+									"lru_gen": []interface{}{
+										map[string]interface{}{"enabled": false},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		})
+		diff, err := nodePoolResource.Diff(context.Background(), state, config, nil)
+		if err != nil {
+			t.Fatalf("unexpected diff error: %s", err)
+		}
+		if diff != nil && !diff.Empty() {
+			t.Fatalf("expected empty diff alongside kernel_commandline_overrides, got: %#v", diff.Attributes)
+		}
+	})
+
+	t.Run("existing resource plans update when removing kernel_commandline_overrides while adding disabled lru_gen", func(t *testing.T) {
+		state := &terraform.InstanceState{
+			ID: "existing",
+			Attributes: map[string]string{
+				"node_config.#":                                                                                  "1",
+				"node_config.0.linux_node_config.#":                                                              "1",
+				"node_config.0.linux_node_config.0.kernel_overrides.#":                                           "1",
+				"node_config.0.linux_node_config.0.kernel_overrides.0.kernel_commandline_overrides.#":            "1",
+				"node_config.0.linux_node_config.0.kernel_overrides.0.kernel_commandline_overrides.0.init_on_alloc": "INIT_ON_ALLOC_OFF",
+			},
+		}
+		config := terraform.NewResourceConfigRaw(map[string]interface{}{
+			"node_config": []interface{}{
+				map[string]interface{}{
+					"linux_node_config": []interface{}{
+						map[string]interface{}{
+							"kernel_overrides": []interface{}{
+								map[string]interface{}{
+									"lru_gen": []interface{}{
+										map[string]interface{}{"enabled": false},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		})
+		diff, err := nodePoolResource.Diff(context.Background(), state, config, nil)
+		if err != nil {
+			t.Fatalf("unexpected diff error: %s", err)
+		}
+		if diff == nil || diff.Empty() {
+			t.Fatal("expected non-empty diff when removing kernel_commandline_overrides")
+		}
+	})
+
+	t.Run("inline node_pool non-zero index suppresses disabled lru_gen with explicit min_ttl_ms zero", func(t *testing.T) {
+		state := &terraform.InstanceState{
+			ID: "existing",
+			Attributes: map[string]string{
+				"node_pool.#":                                   "2",
+				"node_pool.0.node_config.#":                     "1",
+				"node_pool.0.node_config.0.linux_node_config.#": "1",
+				"node_pool.1.node_config.#":                     "1",
+				"node_pool.1.node_config.0.linux_node_config.#": "1",
+			},
+		}
+		config := terraform.NewResourceConfigRaw(map[string]interface{}{
+			"node_pool": []interface{}{
+				map[string]interface{}{
+					"node_config": []interface{}{
+						map[string]interface{}{
+							"linux_node_config": []interface{}{map[string]interface{}{}},
+						},
+					},
+				},
+				map[string]interface{}{
+					"node_config": []interface{}{
+						map[string]interface{}{
+							"linux_node_config": []interface{}{
+								map[string]interface{}{
+									"kernel_overrides": []interface{}{
+										map[string]interface{}{
+											"lru_gen": []interface{}{
+												map[string]interface{}{"enabled": false, "min_ttl_ms": 0},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		})
+		diff, err := inlineNodePoolResource.Diff(context.Background(), state, config, nil)
+		if err != nil {
+			t.Fatalf("unexpected diff error: %s", err)
+		}
+		if diff != nil && !diff.Empty() {
+			t.Fatalf("expected empty diff for node_pool.1 disabled lru_gen, got: %#v", diff.Attributes)
+		}
+	})
+}
+
+// TestLinuxNodeConfigLruGenDiffSuppressPlanUnknowns exercises the SDKv2
+// PlanResourceChange shim path (ShimInstanceStateFromValue, RawConfig/RawPlan,
+// NewResourceConfigShimmed, and SimpleDiff) for known and unknown values.
+func TestLinuxNodeConfigLruGenDiffSuppressPlanUnknowns(t *testing.T) {
+	t.Parallel()
+
+	linuxNodeConfigSchema := schemaNodeConfig().Elem.(*schema.Resource).Schema["linux_node_config"]
+	res := &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"node_config": {
+				Type:     schema.TypeList,
+				Optional: true,
+				MaxItems: 1,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"linux_node_config": linuxNodeConfigSchema,
+					},
+				},
+			},
+		},
+	}
+	if err := res.InternalValidate(nil, true); err != nil {
+		t.Fatalf("InternalValidate failed: %s", err)
+	}
+	block := res.CoreConfigSchema()
+	impliedType := block.ImpliedType()
+
+	setAttr := func(obj cty.Value, key string, val cty.Value) cty.Value {
+		m := obj.AsValueMap()
+		m[key] = val
+		return cty.ObjectVal(m)
+	}
+
+	ncType := impliedType.AttributeType("node_config").ElementType()
+	lncType := ncType.AttributeType("linux_node_config").ElementType()
+	koType := lncType.AttributeType("kernel_overrides").ElementType()
+	cmdType := koType.AttributeType("kernel_commandline_overrides").ElementType()
+	lruType := koType.AttributeType("lru_gen").ElementType()
+
+	emptyOf := func(ty cty.Type) cty.Value {
+		m := make(map[string]cty.Value, len(ty.AttributeTypes()))
+		for k, at := range ty.AttributeTypes() {
+			switch {
+			case at.IsListType():
+				m[k] = cty.ListValEmpty(at.ElementType())
+			case at.IsSetType():
+				m[k] = cty.SetValEmpty(at.ElementType())
+			case at.IsMapType():
+				m[k] = cty.MapValEmpty(at.ElementType())
+			default:
+				m[k] = cty.NullVal(at)
+			}
+		}
+		return cty.ObjectVal(m)
+	}
+
+	buildRoot := func(id string, koList cty.Value) cty.Value {
+		lnc := emptyOf(lncType)
+		if koList != cty.NilVal {
+			lnc = setAttr(lnc, "kernel_overrides", koList)
+		}
+		nc := setAttr(emptyOf(ncType), "linux_node_config", cty.ListVal([]cty.Value{lnc}))
+		root := setAttr(emptyOf(impliedType), "node_config", cty.ListVal([]cty.Value{nc}))
+		if id != "" {
+			root = setAttr(root, "id", cty.StringVal(id))
+		}
+		return root
+	}
+
+	buildKO := func(cmdList, lruList cty.Value) cty.Value {
+		ko := emptyOf(koType)
+		if cmdList != cty.NilVal {
+			ko = setAttr(ko, "kernel_commandline_overrides", cmdList)
+		}
+		if lruList != cty.NilVal {
+			ko = setAttr(ko, "lru_gen", lruList)
+		}
+		return cty.ListVal([]cty.Value{ko})
+	}
+
+	cmdOff := cty.ListVal([]cty.Value{
+		setAttr(emptyOf(cmdType), "init_on_alloc", cty.StringVal("INIT_ON_ALLOC_OFF")),
+	})
+	lruObj := func(enabled, minTtl cty.Value) cty.Value {
+		v := emptyOf(lruType)
+		if enabled != cty.NilVal {
+			v = setAttr(v, "enabled", enabled)
+		}
+		if minTtl != cty.NilVal {
+			v = setAttr(v, "min_ttl_ms", minTtl)
+		}
+		return cty.ListVal([]cty.Value{v})
+	}
+
+	cases := []struct {
+		name       string
+		priorKO    cty.Value
+		configKO   cty.Value
+		wantChange bool
+	}{
+		{
+			name:       "suppresses known disabled lru_gen when absent",
+			configKO:   buildKO(cty.NilVal, lruObj(cty.False, cty.NilVal)),
+			wantChange: false,
+		},
+		{
+			name:       "suppresses known empty lru_gen when absent",
+			configKO:   buildKO(cty.NilVal, lruObj(cty.NilVal, cty.NilVal)),
+			wantChange: false,
+		},
+		{
+			name:       "suppresses known disabled lru_gen alongside kernel_commandline_overrides",
+			priorKO:    buildKO(cmdOff, cty.NilVal),
+			configKO:   buildKO(cmdOff, lruObj(cty.False, cty.NumberIntVal(0))),
+			wantChange: false,
+		},
+		{
+			name:       "plans change when transitioning enabled true to false",
+			priorKO:    buildKO(cty.NilVal, lruObj(cty.True, cty.NilVal)),
+			configKO:   buildKO(cty.NilVal, lruObj(cty.False, cty.NilVal)),
+			wantChange: true,
+		},
+		{
+			name:       "plans change when enabled false with non-zero min_ttl_ms",
+			configKO:   buildKO(cty.NilVal, lruObj(cty.False, cty.NumberIntVal(1000))),
+			wantChange: true,
+		},
+		{
+			name:       "plans change when lru_gen enabled is unknown",
+			configKO:   buildKO(cty.NilVal, lruObj(cty.UnknownVal(cty.Bool), cty.NilVal)),
+			wantChange: true,
+		},
+		{
+			name:       "plans change when enabled false and min_ttl_ms is unknown",
+			configKO:   buildKO(cty.NilVal, lruObj(cty.False, cty.UnknownVal(cty.Number))),
+			wantChange: true,
+		},
+		{
+			name:       "plans change when dynamic lru_gen is unknown",
+			configKO:   buildKO(cty.NilVal, cty.UnknownVal(cty.List(lruType))),
+			wantChange: true,
+		},
+		{
+			name:       "plans change when dynamic kernel_commandline_overrides is unknown",
+			configKO:   buildKO(cty.UnknownVal(cty.List(cmdType)), cty.NilVal),
+			wantChange: true,
+		},
+		{
+			name:       "plans change when dynamic kernel_commandline_overrides is unknown alongside disabled lru_gen",
+			configKO:   buildKO(cty.UnknownVal(cty.List(cmdType)), lruObj(cty.False, cty.NilVal)),
+			wantChange: true,
+		},
+		{
+			name:       "plans change when dynamic kernel_overrides is unknown",
+			priorKO:    buildKO(cmdOff, cty.NilVal),
+			configKO:   cty.UnknownVal(cty.List(koType)),
+			wantChange: true,
+		},
+		{
+			name:       "plans change when existing kernel_commandline_overrides has unknown lru_gen enabled",
+			priorKO:    buildKO(cmdOff, cty.NilVal),
+			configKO:   buildKO(cmdOff, lruObj(cty.UnknownVal(cty.Bool), cty.NilVal)),
+			wantChange: true,
+		},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			prior := buildRoot("existing", tc.priorKO)
+			cfg := buildRoot("", tc.configKO)
+			proposed := buildRoot("existing", tc.configKO)
+			priorState, err := res.ShimInstanceStateFromValue(prior)
+			if err != nil {
+				t.Fatalf("ShimInstanceStateFromValue failed: %s", err)
+			}
+			priorState.RawState = prior
+			priorState.RawConfig = cfg
+			priorState.RawPlan = proposed
+			shimmedCfg := terraform.NewResourceConfigShimmed(proposed, block)
+			diff, err := res.SimpleDiff(context.Background(), priorState, shimmedCfg, nil)
+			if err != nil {
+				t.Fatalf("SimpleDiff returned error: %s", err)
+			}
+			changed := diff != nil && !diff.Empty()
+			if changed != tc.wantChange {
+				t.Fatalf("changed = %v, want %v\ndiff: %#v", changed, tc.wantChange, diff)
+			}
+		})
+	}
+
+	t.Run("diff suppressors return false directly when kernel_overrides list is unknown", func(t *testing.T) {
+		state := &terraform.InstanceState{
+			ID:        "existing",
+			RawConfig: buildRoot("", cty.UnknownVal(cty.List(koType))),
+		}
+		d, err := schema.InternalMap(res.Schema).Data(state, nil)
+		if err != nil {
+			t.Fatalf("InternalMap.Data failed: %s", err)
+		}
+		if linuxNodeConfigKernelOverridesDiffSuppress("node_config.0.linux_node_config.0.kernel_overrides.#", "0", "", d) {
+			t.Fatal("expected kernel_overrides diff suppressor to return false for unknown kernel_overrides list")
+		}
+		if linuxNodeConfigLruGenDiffSuppress("node_config.0.linux_node_config.0.kernel_overrides.0.lru_gen.#", "0", "", d) {
+			t.Fatal("expected lru_gen diff suppressor to return false for unknown kernel_overrides list")
+		}
+	})
 }

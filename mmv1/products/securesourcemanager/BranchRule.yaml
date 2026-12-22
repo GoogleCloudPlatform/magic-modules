@@ -60,11 +60,13 @@ samples:
         vars:
           minimum_approvals_count: '2'
           minimum_reviews_count: '2'
+          require_code_owner_approval: 'true'
           require_comments_resolved: 'true'
           require_linear_history: 'true'
           require_pull_request: 'true'
           disabled: 'false'
           allow_stale_reviews: 'false'
+          required_status_check_context: ci/test
         test_vars_overrides:
           deletion_policy: '"DELETE"'
         oics_vars_overrides:
@@ -80,11 +82,47 @@ samples:
         vars:
           minimum_approvals_count: '1'
           minimum_reviews_count: '1'
+          require_code_owner_approval: 'false'
           require_comments_resolved: 'false'
           require_linear_history: 'false'
           require_pull_request: 'false'
           disabled: 'true'
           allow_stale_reviews: 'true'
+          required_status_check_context: ci/lint
+        test_vars_overrides:
+          deletion_policy: '"DELETE"'
+        oics_vars_overrides:
+          deletion_policy: DELETE
+      - name: secure_source_manager_branch_rule_with_fields
+        ignore_read_extra:
+          - deletion_policy
+        resource_id_vars:
+          branch_rule_id: my-basic-branchrule
+          deletion_policy: PREVENT
+          instance_id: my-basic-instance
+          repository_id: my-basic-repository
+        vars:
+          minimum_approvals_count: '2'
+          minimum_reviews_count: '2'
+          require_code_owner_approval: 'true'
+          require_comments_resolved: 'true'
+          require_linear_history: 'true'
+          require_pull_request: 'true'
+          disabled: 'false'
+          allow_stale_reviews: 'false'
+          required_status_check_context: ci/test
+        test_vars_overrides:
+          deletion_policy: '"DELETE"'
+        oics_vars_overrides:
+          deletion_policy: DELETE
+      - name: secure_source_manager_branch_rule_basic
+        ignore_read_extra:
+          - deletion_policy
+        resource_id_vars:
+          branch_rule_id: my-basic-branchrule
+          deletion_policy: PREVENT
+          instance_id: my-basic-instance
+          repository_id: my-basic-repository
         test_vars_overrides:
           deletion_policy: '"DELETE"'
         oics_vars_overrides:
@@ -150,6 +188,10 @@ properties:
     type: Integer
     description: |
       The minimum number of approvals required for the branch rule to be matched.
+  - name: requireCodeOwnerApproval
+    type: Boolean
+    description: |
+      Determines if code owners must approve before merging to the branch.
   - name: requireCommentsResolved
     type: Boolean
     description: |
@@ -162,3 +204,15 @@ properties:
     type: Boolean
     description: |
       Determines if require linear history before merging to the branch.
+  - name: requiredStatusChecks
+    type: Array
+    description: |
+      List of required status checks before merging to the branch.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: context
+          type: String
+          required: true
+          description: |
+            The context of the check.

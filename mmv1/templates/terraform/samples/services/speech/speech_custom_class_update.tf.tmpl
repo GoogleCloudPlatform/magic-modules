@@ -1,0 +1,8 @@
+resource "google_speech_custom_class" "basic_custom_class" {
+  location        = "global"
+  custom_class_id = "{{index $.ResourceIdVars "custom_class_id"}}"
+
+  items {
+    value = "gamma"
+  }
+}

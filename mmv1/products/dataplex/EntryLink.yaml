@@ -144,6 +144,7 @@ properties:
       type: NestedObject
       properties:
         - name: aspectKey
+          api_name: key
           type: String
           immutable: true
           required: true
@@ -151,6 +152,7 @@ properties:
             The map keys of the Aspects which the service should modify.
             It should be the aspect type reference in the format `{project_number}.{location_id}.{aspect_type_id}`.
         - name: aspect
+          api_name: value
           type: NestedObject
           required: true
           properties:

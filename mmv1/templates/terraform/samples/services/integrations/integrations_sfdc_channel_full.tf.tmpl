@@ -1,6 +1,25 @@
+resource "google_integrations_auth_config" "auth_config" {
+  location     = "{{index $.Vars "location"}}"
+  display_name = "{{index $.ResourceIdVars "auth_config_name"}}"
+  decrypted_credential {
+    credential_type = "USERNAME_AND_PASSWORD"
+    username_and_password {
+      username = "test-username"
+      password = "test-password"
+    }
+  }
+}
+
+resource "google_integrations_sfdc_instance" "instance" {
+  location          = "{{index $.Vars "location"}}"
+  display_name      = "{{index $.ResourceIdVars "sfdc_instance_name"}}"
+  service_authority = "{{index $.ResourceIdVars "service_authority"}}.my.salesforce.com"
+  auth_config_id    = [basename(google_integrations_auth_config.auth_config.name)]
+}
+
 resource "google_integrations_sfdc_channel" "{{$.PrimaryResourceId}}" {
-  location      = "us-east4"
-  sfdc_instance = "{{index $.Vars "sfdc_instance"}}"
+  location      = "{{index $.Vars "location"}}"
+  sfdc_instance = basename(google_integrations_sfdc_instance.instance.name)
   display_name  = "{{index $.ResourceIdVars "display_name"}}"
   channel_topic = "{{index $.Vars "channel_topic"}}"
   description   = "{{index $.Vars "description"}}"

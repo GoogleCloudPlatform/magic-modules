@@ -114,6 +114,43 @@ samples:
           cloud_run_instance_name: 'cloudrun-instance'
         ignore_read_extra:
           - 'conditions'
+  - name: 'cloudrunv2_instance_multicontainer'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      cloud_run_instance_name: 'cloudrun-instance'
+    ignore_read_extra:
+      - 'conditions'
+    steps:
+      - vars:
+          depends_on: '["hello-2"]'
+          readiness_path: '/'
+          readiness_port: 8080
+          startup_cpu_boost: true
+      - vars:
+          depends_on: '["hello-2", "hello-3"]'
+          readiness_path: '/ready'
+          readiness_port: 8081
+          startup_cpu_boost: false
+      - name: 'cloudrunv2_instance_multicontainer_update'
+        vars:
+          grpc_service: 'my-service'
+          readiness_port: 8080
+          startup_cpu_boost: true
+      - name: 'cloudrunv2_instance_multicontainer_update'
+        vars:
+          grpc_service: 'my-other-service'
+          readiness_port: 8081
+          startup_cpu_boost: null
+      - name: 'cloudrunv2_instance_multicontainer_update'
+        vars:
+          grpc_service: null
+          readiness_port: 8081
+          startup_cpu_boost: null
+      - vars:
+          depends_on: null
+          readiness_path: '/'
+          readiness_port: 8080
+          startup_cpu_boost: null
   - name: 'cloudrunv2_instance_secret'
     primary_resource_id: 'default'
     steps:
@@ -442,6 +479,10 @@ properties:
               description: |-
                 Only memory and CPU are supported. Use key `cpu` for CPU limit, `memory` for memory limit. Note: The only supported values for CPU are '1', '2', '4', '6', and '8'. Setting 4 CPU requires at least 2Gi of memory, setting 6 or more CPU requires at least 4Gi of memory. The values of the map is string form of the 'quantity' k8s type: https://github.com/kubernetes/kubernetes/blob/master/staging/src/k8s.io/apimachinery/pkg/api/resource/quantity.go
               default_from_api: true
+            - name: 'startupCpuBoost'
+              type: Boolean
+              description: |-
+                Determines whether CPU should be boosted on startup of a new container instance above the requested CPU threshold, this can help reduce cold-start latency.
         - name: 'ports'
           type: Array
           description: |-
@@ -631,6 +672,72 @@ properties:
                   description: |-
                     Optional. Service is the name of the service to place in the gRPC HealthCheckRequest (see https://github.com/grpc/grpc/blob/master/doc/health-checking.md ). If this is not specified, the default behavior is defined by gRPC
                   type: String
+        - name: 'readinessProbe'
+          type: NestedObject
+          description: |-
+            Periodic probe of container readiness.
+          properties:
+            - name: 'timeoutSeconds'
+              type: Integer
+              description: |-
+                Number of seconds after which the probe times out.
+                Defaults to 1 second. Must be smaller than period_seconds.
+              default_from_api: true
+            - name: 'periodSeconds'
+              type: Integer
+              description: |-
+                How often (in seconds) to perform the probe.
+                Default to 10 seconds.
+              default_from_api: true
+            - name: 'failureThreshold'
+              type: Integer
+              description: |-
+                Minimum consecutive failures for the probe to be considered failed after
+                having succeeded. Defaults to 3.
+              default_from_api: true
+            - name: 'httpGet'
+              type: NestedObject
+              description: |-
+                HttpGet specifies the http request to perform.
+              send_empty_value: true
+              allow_empty_object: true
+              properties:
+                - name: 'path'
+                  type: String
+                  description: |-
+                    Path to access on the HTTP server. If set, it should not be empty string.
+                  default_from_api: true
+                - name: 'port'
+                  type: Integer
+                  description: |-
+                    Port number to access on the container. Number must be in the range 1 to 65535.
+                    If not specified, defaults to the same value as container.ports[0].containerPort.
+                  default_from_api: true
+            - name: 'grpc'
+              type: NestedObject
+              description: |-
+                GRPC specifies an action involving a GRPC port.
+              send_empty_value: true
+              allow_empty_object: true
+              properties:
+                - name: 'port'
+                  type: Integer
+                  description: |-
+                    Port number to access on the container. Number must be in the range 1 to 65535.
+                    If not specified, defaults to the same value as container.ports[0].containerPort.
+                  default_from_api: true
+                - name: 'service'
+                  type: String
+                  description: |-
+                    The name of the service to place in the gRPC HealthCheckRequest
+                    (see https://github.com/grpc/grpc/blob/master/doc/health-checking.md).
+                    If this is not specified, the default behavior is defined by gRPC.
+        - name: 'dependsOn'
+          type: Array
+          description: |-
+            Containers which should be started before this container. If specified the container will wait to start until all containers with the listed names are healthy.
+          item_type:
+            type: String
   - name: 'volumes'
     type: Array
     description: |-

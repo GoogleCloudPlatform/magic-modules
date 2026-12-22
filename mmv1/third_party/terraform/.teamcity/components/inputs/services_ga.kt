@@ -461,6 +461,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Eventarc",
         "path" to "./google/services/eventarc"
     ),
+    "faulttesting" to mapOf(
+        "name" to "faulttesting",
+        "displayName" to "Fault Injection Testing",
+        "path" to "./google/services/faulttesting"
+    ),
     "filestore" to mapOf(
         "name" to "filestore",
         "displayName" to "Filestore",
@@ -851,6 +856,11 @@ var ServicesListGa = mapOf(
         "displayName" to "Spanner",
         "path" to "./google/services/spanner"
     ),
+    "speech" to mapOf(
+        "name" to "speech",
+        "displayName" to "Cloud Speech-to-Text",
+        "path" to "./google/services/speech"
+    ),
     "sql" to mapOf(
         "name" to "sql",
         "displayName" to "Sql",
@@ -905,6 +915,11 @@ var ServicesListGa = mapOf(
         "name" to "transcoder",
         "displayName" to "Transcoder",
         "path" to "./google/services/transcoder"
+    ),
+    "translate" to mapOf(
+        "name" to "translate",
+        "displayName" to "Translate",
+        "path" to "./google/services/translate"
     ),
     "vectorsearch" to mapOf(
         "name" to "vectorsearch",

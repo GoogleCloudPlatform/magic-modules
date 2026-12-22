@@ -49,10 +49,12 @@ var hclResourceRegexp = regexp.MustCompile(`(?:resource|data|list|ephemeral) "(?
 // Regular expressions used when rendering sample/step HCL. Compiled once at
 // init as they are applied to every step of every sample, several times each.
 var (
-	trailingBlankLineRegexp = regexp.MustCompile(`\n\n$`)
-	regionTagLineRegexp     = regexp.MustCompile(`# \[[a-zA-Z_ ]+\]\n`)
-	regionTagTrailingRegexp = regexp.MustCompile(`\n# \[[a-zA-Z_ ]+\]`)
-	testPlaceholderRegexp   = regexp.MustCompile(`%\{([^{}]+)\}`)
+	trailingBlankLineRegexp            = regexp.MustCompile(`\n\n$`)
+	regionTagLineRegexp                = regexp.MustCompile(`# \[[a-zA-Z_ ]+\]\n`)
+	regionTagTrailingRegexp            = regexp.MustCompile(`\n# \[[a-zA-Z_ ]+\]`)
+	testPlaceholderRegexp              = regexp.MustCompile(`%\{([^{}]+)\}`)
+	docPathRegexp                      = regexp.MustCompile(`"(?:(?:\./|(?:\.\./)+(?:[a-zA-Z0-9_-]+/)*)?test-fixtures/|path/to/|\.\./static/img/)([^"]+)"`)
+	unqualifiedPrimaryResourceIdRegexp = regexp.MustCompile(`\{\{-?\s*\.PrimaryResourceId\b`)
 )
 
 type Step struct {
@@ -380,6 +382,9 @@ func (s *Step) Validate(rName, sName string) (es []error) {
 		es = append(es, fmt.Errorf("missing `name` for one step in test sample %s in resource %s", sName, rName))
 	}
 	es = append(es, s.templateErrs...)
+	if s.rawTemplateContent != "" && unqualifiedPrimaryResourceIdRegexp.MatchString(s.rawTemplateContent) {
+		es = append(es, fmt.Errorf("sample template %q uses unqualified {{.PrimaryResourceId}} for step %q in sample %q of resource %q; use {{$.PrimaryResourceId}} instead", s.ConfigPath, s.Name, sName, rName))
+	}
 
 	for _, check := range []struct {
 		field string
@@ -495,6 +500,7 @@ func (s *Step) SetHCLText(sysfs fs.FS) {
 	re2 := regionTagTrailingRegexp
 	s.DocumentationHCLText = re1.ReplaceAllString(s.DocumentationHCLText, "")
 	s.DocumentationHCLText = re2.ReplaceAllString(s.DocumentationHCLText, "")
+	s.DocumentationHCLText = SubstituteDocPaths(s.DocumentationHCLText)
 
 	testResourceIdVars := make(map[string]string)
 	testVars := make(map[string]string)
@@ -686,6 +692,13 @@ func SubstituteExamplePaths(config string) string {
 	config = strings.ReplaceAll(config, "path/to/id_rsa.pub", "../static/ssh_rsa.pub")
 	config = strings.ReplaceAll(config, "path/to/certificate.crt", "../static/ssl_cert/test.crt")
 	return config
+}
+
+// SubstituteDocPaths rewrites quoted local test-fixture, legacy static image,
+// and relative "path/to/..." paths in generated documentation HCL to
+// "/path/to/<file>".
+func SubstituteDocPaths(config string) string {
+	return docPathRegexp.ReplaceAllString(config, `"/path/to/$1"`)
 }
 
 func SubstituteTestPaths(config string) string {

@@ -146,6 +146,42 @@ func TestUnguardedBetaTest(t *testing.T) {
 			},
 		},
 		{
+			name: "new beta reference inserted above an existing one flags the new line",
+			files: []ChangedFile{
+				{
+					Path: "mmv1/third_party/terraform/services/foo/resource_foo_bar_test.go",
+					Before: []byte("package foo_test\n" +
+						"func testConfig() string {\n" +
+						"\treturn `\n" +
+						"resource \"google_foo\" \"existing\" {\n" +
+						"  provider = google-beta\n" +
+						"}\n" +
+						"`\n" +
+						"}\n"),
+					After: []byte("package foo_test\n" +
+						"func testConfig() string {\n" +
+						"\treturn `\n" +
+						"resource \"google_foo\" \"added\" {\n" +
+						"  provider = google-beta\n" +
+						"}\n" +
+						"resource \"google_foo\" \"existing\" {\n" +
+						"  provider = google-beta\n" +
+						"}\n" +
+						"`\n" +
+						"}\n"),
+				},
+			},
+			wantFindings: []Finding{
+				{
+					Rule:    "unguarded-beta-test",
+					File:    "mmv1/third_party/terraform/services/foo/resource_foo_bar_test.go",
+					LineNum: 5,
+					Line:    "  provider = google-beta",
+					Message: "non-template `*_test.go` references `google-beta`; rename to `*_test.go.tmpl` and guard with `{{ if ne $.TargetVersionName \"ga\" }}`",
+				},
+			},
+		},
+		{
 			name: "invalid Go returns parse error",
 			files: []ChangedFile{
 				{

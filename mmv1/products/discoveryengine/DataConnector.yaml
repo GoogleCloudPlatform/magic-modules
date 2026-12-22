@@ -119,9 +119,16 @@ samples:
       - name: 'discoveryengine_dataconnector_msft_google_managed'
         resource_id_vars:
           collection_id: 'msft-goog-managed'
+        # GET omits write-only params keys (auth_token, auth_type) and injects
+        # server-defaulted boolean picker_config_provider into params and
+        # actionParams, hydrating json_params and action_config.0.json_action_params
+        # on import.
         ignore_read_extra:
+          - action_config.0.action_params
+          - action_config.0.json_action_params
           - action_state
           - errors
+          - json_params
           - state
           - update_time
 parameters:

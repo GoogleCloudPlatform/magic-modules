@@ -56,11 +56,14 @@ samples:
           vpn_tunnel_name: basic-test-tunnel
   - name: network_management_vpc_flow_logs_config_network_basic
     primary_resource_id: network-test
+    resource_id_vars:
+      network_name: basic-network-test-network
+      vpc_flow_logs_config_id: basic-network-test-id
     steps:
-      - name: network_management_vpc_flow_logs_config_network_basic
-        resource_id_vars:
-          network_name: basic-network-test-network
-          vpc_flow_logs_config_id: basic-network-test-id
+      - vars:
+          connection_logging: CONNECTION_LOGGING_ENABLED
+      - vars:
+          connection_logging: CONNECTION_LOGGING_DISABLED
   - name: network_management_vpc_flow_logs_config_subnet_basic
     primary_resource_id: subnet-test
     steps:
@@ -136,6 +139,17 @@ properties:
     type: String
     description: |
       Optional. Export filter used to define which VPC Flow Logs should be logged.
+  - name: connectionLogging
+    type: Enum
+    description: |
+      Configures whether connection logging is enabled for VPC Flow Logs.
+      Connection logging is supported for network and subnet target resources, and is
+      not supported for VPN tunnel or Interconnect attachment target resources.
+      Default value is CONNECTION_LOGGING_DISABLED.
+    default_from_api: true
+    enum_values:
+      - CONNECTION_LOGGING_ENABLED
+      - CONNECTION_LOGGING_DISABLED
   - name: interconnectAttachment
     type: String
     description: |

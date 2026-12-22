@@ -1297,6 +1297,161 @@ func schemaNodeConfig() *schema.Schema {
 									},
 								},
 							},
+							"additional_etc_hosts": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								Description: `Additional entries to be added to /etc/hosts.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"host": {
+											Type:        schema.TypeString,
+											Required:    true,
+											Description: `The hostname of the host.`,
+										},
+										"ip": {
+											Type:        schema.TypeString,
+											Required:    true,
+											Description: `The IPv4 or IPv6 address of the host.`,
+										},
+									},
+								},
+							},
+							"additional_etc_resolv_conf": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								Description: `Additional entries to be added to /etc/resolv.conf.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"key": {
+											Type:        schema.TypeString,
+											Required:    true,
+											Description: `The key of resolv.conf.`,
+										},
+										"value": {
+											Type:        schema.TypeList,
+											Optional:    true,
+											Elem:        &schema.Schema{Type: schema.TypeString},
+											Description: `A list of values for the resolv.conf entry.`,
+										},
+									},
+								},
+							},
+							"additional_etc_systemd_resolved_conf": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								Description: `Additional entries to be added to /etc/systemd/resolved.conf.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"key": {
+											Type:        schema.TypeString,
+											Required:    true,
+											Description: `The key of resolved.conf.`,
+										},
+										"value": {
+											Type:        schema.TypeList,
+											Optional:    true,
+											Elem:        &schema.Schema{Type: schema.TypeString},
+											Description: `A list of values for the resolved.conf entry.`,
+										},
+									},
+								},
+							},
+							"disk_io_scheduler": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								MaxItems:    1,
+								Description: `Controls the configuration for the disk IO scheduler.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"node_system_io_scheduler": {
+											Type:        schema.TypeString,
+											Optional:    true,
+											Description: `Configures the IO scheduler for the boot disk or ephemeral local SSD that runs node system workloads. Supported values are mq-deadline, bfq, kyber, none.`,
+										},
+										"node_attached_disk_io_scheduler": {
+											Type:        schema.TypeString,
+											Optional:    true,
+											Description: `Configures the IO scheduler for the attached disks. Supported values are mq-deadline, bfq, kyber, none.`,
+										},
+									},
+								},
+							},
+							"kernel_overrides": {
+								Type:             schema.TypeList,
+								Optional:         true,
+								MaxItems:         1,
+								Description:      `Defines the kernel overrides to be applied to the nodes.`,
+								DiffSuppressFunc: linuxNodeConfigKernelOverridesDiffSuppress,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"kernel_commandline_overrides": {
+											Type:        schema.TypeList,
+											Optional:    true,
+											MaxItems:    1,
+											Description: `Allows setting optional kernel command line argument overrides.`,
+											Elem: &schema.Resource{
+												Schema: map[string]*schema.Schema{
+													"init_on_alloc": {
+														Type:             schema.TypeString,
+														Optional:         true,
+														ValidateFunc:     validation.StringInSlice([]string{"INIT_ON_ALLOC_OFF"}, false),
+														DiffSuppressFunc: tpgresource.EmptyOrDefaultStringSuppress("INIT_ON_ALLOC_UNSPECIFIED"),
+														Description:      `Defines the change of init_on_alloc.`,
+													},
+													"spec_rstack_overflow": {
+														Type:             schema.TypeString,
+														Optional:         true,
+														ValidateFunc:     validation.StringInSlice([]string{"SPEC_RSTACK_OVERFLOW_OFF"}, false),
+														DiffSuppressFunc: tpgresource.EmptyOrDefaultStringSuppress("SPEC_RSTACK_OVERFLOW_UNSPECIFIED"),
+														Description:      `Defines the change of spec_rstack_overflow.`,
+													},
+												},
+											},
+										},
+										"lru_gen": {
+											Type:             schema.TypeList,
+											Optional:         true,
+											MaxItems:         1,
+											Description:      `Multi-Gen LRU (lrugen) options. Omitting this block or setting enabled to false (with min_ttl_ms unset or 0) clears lru_gen.`,
+											DiffSuppressFunc: linuxNodeConfigLruGenDiffSuppress,
+											Elem: &schema.Resource{
+												Schema: map[string]*schema.Schema{
+													"enabled": {
+														Type:        schema.TypeBool,
+														Optional:    true,
+														Description: `Enables lrugen.`,
+													},
+													"min_ttl_ms": {
+														Type:        schema.TypeInt,
+														Optional:    true,
+														Description: `Minimum TTL in milliseconds to prevent the working set from getting evicted.`,
+													},
+												},
+											},
+										},
+									},
+								},
+							},
+							"node_vfio_config": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								MaxItems:    1,
+								Description: `Contains VFIO-related configurations for this node.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"dma_entry_limit": {
+											Type:        schema.TypeInt,
+											Optional:    true,
+											Description: `Specifies the maximum number of DMA entries (pages) that can be mapped by the VFIO IOMMU type 1 driver for a container. Supported values are integers between 65535 and 4194304.`,
+										},
+									},
+								},
+							},
+							"time_zone": {
+								Type:        schema.TypeString,
+								Optional:    true,
+								Description: `Configures the IANA timezone of the node (for example, UTC or America/New_York).`,
+							},
 						},
 					},
 				},
@@ -2417,6 +2572,34 @@ func expandLinuxNodeConfig(v interface{}) *container.LinuxNodeConfig {
 		linuxNodeConfig.CustomNodeInit = expandCustomNodeInit(v)
 	}
 
+	if v, ok := cfg["additional_etc_hosts"]; ok {
+		linuxNodeConfig.AdditionalEtcHosts = expandEtcHostsEntries(v)
+	}
+
+	if v, ok := cfg["additional_etc_resolv_conf"]; ok {
+		linuxNodeConfig.AdditionalEtcResolvConf = expandResolvedConfEntries(v)
+	}
+
+	if v, ok := cfg["additional_etc_systemd_resolved_conf"]; ok {
+		linuxNodeConfig.AdditionalEtcSystemdResolvedConf = expandResolvedConfEntries(v)
+	}
+
+	if v, ok := cfg["disk_io_scheduler"]; ok {
+		linuxNodeConfig.DiskIoScheduler = expandDiskIoScheduler(v)
+	}
+
+	if v, ok := cfg["kernel_overrides"]; ok {
+		linuxNodeConfig.KernelOverrides = expandKernelOverrides(v)
+	}
+
+	if v, ok := cfg["node_vfio_config"]; ok {
+		linuxNodeConfig.NodeVfioConfig = expandNodeVfioConfig(v)
+	}
+
+	if v, ok := cfg["time_zone"]; ok {
+		linuxNodeConfig.TimeZone = v.(string)
+	}
+
 	return linuxNodeConfig
 }
 
@@ -2595,6 +2778,174 @@ func expandInitScript(v interface{}) *container.InitScript {
 		initScript.GcpSecretManagerSecretUri = v.(string)
 	}
 	return initScript
+}
+
+func expandEtcHostsEntries(v interface{}) []*container.EtcHostsEntry {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 {
+		return nil
+	}
+	result := make([]*container.EtcHostsEntry, 0, len(ls))
+	for _, raw := range ls {
+		if raw == nil {
+			continue
+		}
+		cfg := raw.(map[string]interface{})
+		entry := &container.EtcHostsEntry{}
+		if v, ok := cfg["host"]; ok {
+			entry.Host = v.(string)
+		}
+		if v, ok := cfg["ip"]; ok {
+			entry.Ip = v.(string)
+		}
+		result = append(result, entry)
+	}
+	return result
+}
+
+func expandResolvedConfEntries(v interface{}) []*container.ResolvedConfEntry {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 {
+		return nil
+	}
+	result := make([]*container.ResolvedConfEntry, 0, len(ls))
+	for _, raw := range ls {
+		if raw == nil {
+			continue
+		}
+		cfg := raw.(map[string]interface{})
+		entry := &container.ResolvedConfEntry{}
+		if v, ok := cfg["key"]; ok {
+			entry.Key = v.(string)
+		}
+		if v, ok := cfg["value"]; ok && v != nil {
+			entry.Value = tpgresource.ConvertStringArr(v.([]interface{}))
+		}
+		result = append(result, entry)
+	}
+	return result
+}
+
+func expandDiskIoScheduler(v interface{}) *container.DiskIoScheduler {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 {
+		return nil
+	}
+	if ls[0] == nil {
+		return &container.DiskIoScheduler{}
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	diskIoScheduler := &container.DiskIoScheduler{}
+	if v, ok := cfg["node_system_io_scheduler"]; ok {
+		diskIoScheduler.NodeSystemIoScheduler = v.(string)
+	}
+	if v, ok := cfg["node_attached_disk_io_scheduler"]; ok {
+		diskIoScheduler.NodeAttachedDiskIoScheduler = v.(string)
+	}
+	return diskIoScheduler
+}
+
+func expandKernelOverrides(v interface{}) *container.KernelOverrides {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 || ls[0] == nil {
+		return nil
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	kernelOverrides := &container.KernelOverrides{}
+	if v, ok := cfg["kernel_commandline_overrides"]; ok {
+		kernelOverrides.KernelCommandlineOverrides = expandKernelCommandlineOverrides(v)
+	}
+	if v, ok := cfg["lru_gen"]; ok {
+		kernelOverrides.LruGen = expandLRUGen(v)
+	}
+	if kernelOverrides.KernelCommandlineOverrides == nil && kernelOverrides.LruGen == nil {
+		return nil
+	}
+	return kernelOverrides
+}
+
+func expandKernelCommandlineOverrides(v interface{}) *container.KernelCommandlineOverrides {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 {
+		return nil
+	}
+	if ls[0] == nil {
+		return &container.KernelCommandlineOverrides{}
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	overrides := &container.KernelCommandlineOverrides{}
+	if v, ok := cfg["init_on_alloc"]; ok {
+		overrides.InitOnAlloc = v.(string)
+	}
+	if v, ok := cfg["spec_rstack_overflow"]; ok {
+		overrides.SpecRstackOverflow = v.(string)
+	}
+	return overrides
+}
+
+func expandLRUGen(v interface{}) *container.LRUGen {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 || ls[0] == nil {
+		return nil
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	lruGen := &container.LRUGen{}
+	if v, ok := cfg["enabled"]; ok {
+		lruGen.Enabled = v.(bool)
+	}
+	if v, ok := cfg["min_ttl_ms"]; ok {
+		lruGen.MinTtlMs = int64(v.(int))
+	}
+	// GKE rejects lru_gen when enabled is false, including an empty lru_gen
+	// block. Return nil when disabled without a non-zero min_ttl_ms so GKE
+	// clears lru_gen cleanly; keep sending when min_ttl_ms is non-zero so GKE
+	// surfaces its validation error.
+	if !lruGen.Enabled && lruGen.MinTtlMs == 0 {
+		return nil
+	}
+	return lruGen
+}
+
+func expandNodeVfioConfig(v interface{}) *container.NodeVfioConfig {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 {
+		return nil
+	}
+	if ls[0] == nil {
+		return &container.NodeVfioConfig{}
+	}
+	cfg := ls[0].(map[string]interface{})
+
+	vfioConfig := &container.NodeVfioConfig{}
+	if v, ok := cfg["dma_entry_limit"]; ok {
+		vfioConfig.DmaEntryLimit = int64(v.(int))
+	}
+	return vfioConfig
 }
 
 func expandSwapConfig(v interface{}) *container.SwapConfig {
@@ -3661,18 +4012,215 @@ func flattenLinuxNodeConfig(c *container.LinuxNodeConfig) []map[string]interface
 	result := []map[string]interface{}{}
 	if c != nil {
 		result = append(result, map[string]interface{}{
-			"sysctls":                      c.Sysctls,
-			"cgroup_mode":                  c.CgroupMode,
-			"hugepages_config":             flattenHugepagesConfig(c.Hugepages),
-			"transparent_hugepage_enabled": c.TransparentHugepageEnabled,
-			"transparent_hugepage_defrag":  c.TransparentHugepageDefrag,
-			"node_kernel_module_loading":   flattenNodeKernelModuleLoading(c.NodeKernelModuleLoading),
-			"swap_config":                  flattenSwapConfig(c.SwapConfig),
-			"accurate_time_config":         flattenAccurateTimeConfig(c.AccurateTimeConfig),
-			"custom_node_init":             flattenCustomNodeInit(c.CustomNodeInit),
+			"sysctls":                              c.Sysctls,
+			"cgroup_mode":                          c.CgroupMode,
+			"hugepages_config":                     flattenHugepagesConfig(c.Hugepages),
+			"transparent_hugepage_enabled":         c.TransparentHugepageEnabled,
+			"transparent_hugepage_defrag":          c.TransparentHugepageDefrag,
+			"node_kernel_module_loading":           flattenNodeKernelModuleLoading(c.NodeKernelModuleLoading),
+			"swap_config":                          flattenSwapConfig(c.SwapConfig),
+			"accurate_time_config":                 flattenAccurateTimeConfig(c.AccurateTimeConfig),
+			"custom_node_init":                     flattenCustomNodeInit(c.CustomNodeInit),
+			"additional_etc_hosts":                 flattenEtcHostsEntries(c.AdditionalEtcHosts),
+			"additional_etc_resolv_conf":           flattenResolvedConfEntries(c.AdditionalEtcResolvConf),
+			"additional_etc_systemd_resolved_conf": flattenResolvedConfEntries(c.AdditionalEtcSystemdResolvedConf),
+			"disk_io_scheduler":                    flattenDiskIoScheduler(c.DiskIoScheduler),
+			"kernel_overrides":                     flattenKernelOverrides(c.KernelOverrides),
+			"node_vfio_config":                     flattenNodeVfioConfig(c.NodeVfioConfig),
+			"time_zone":                            c.TimeZone,
 		})
 	}
 	return result
+}
+
+func flattenEtcHostsEntries(entries []*container.EtcHostsEntry) []map[string]interface{} {
+	if len(entries) == 0 {
+		return nil
+	}
+	result := make([]map[string]interface{}, 0, len(entries))
+	for _, entry := range entries {
+		if entry == nil {
+			continue
+		}
+		result = append(result, map[string]interface{}{
+			"host": entry.Host,
+			"ip":   entry.Ip,
+		})
+	}
+	return result
+}
+
+func flattenResolvedConfEntries(entries []*container.ResolvedConfEntry) []map[string]interface{} {
+	if len(entries) == 0 {
+		return nil
+	}
+	result := make([]map[string]interface{}, 0, len(entries))
+	for _, entry := range entries {
+		if entry == nil {
+			continue
+		}
+		result = append(result, map[string]interface{}{
+			"key":   entry.Key,
+			"value": entry.Value,
+		})
+	}
+	return result
+}
+
+func flattenDiskIoScheduler(c *container.DiskIoScheduler) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"node_system_io_scheduler":        c.NodeSystemIoScheduler,
+			"node_attached_disk_io_scheduler": c.NodeAttachedDiskIoScheduler,
+		})
+	}
+	return result
+}
+
+func flattenKernelOverrides(c *container.KernelOverrides) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"kernel_commandline_overrides": flattenKernelCommandlineOverrides(c.KernelCommandlineOverrides),
+			"lru_gen":                      flattenLRUGen(c.LruGen),
+		})
+	}
+	return result
+}
+
+func flattenKernelCommandlineOverrides(c *container.KernelCommandlineOverrides) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"init_on_alloc":        c.InitOnAlloc,
+			"spec_rstack_overflow": c.SpecRstackOverflow,
+		})
+	}
+	return result
+}
+
+func flattenLRUGen(c *container.LRUGen) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"enabled":    c.Enabled,
+			"min_ttl_ms": c.MinTtlMs,
+		})
+	}
+	return result
+}
+
+func flattenNodeVfioConfig(c *container.NodeVfioConfig) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"dma_entry_limit": c.DmaEntryLimit,
+		})
+	}
+	return result
+}
+
+func isDisabledLruGen(v interface{}) bool {
+	if v == nil {
+		return true
+	}
+	cfg, ok := v.(map[string]interface{})
+	if !ok {
+		return false
+	}
+	enabled, _ := cfg["enabled"].(bool)
+	minTtlMs, _ := cfg["min_ttl_ms"].(int)
+	return !enabled && minTtlMs == 0
+}
+
+func rawConfigKeyWhollyKnown(d *schema.ResourceData, key string) bool {
+	rawConfig := d.GetRawConfig()
+	if rawConfig == cty.NilVal || rawConfig.IsNull() {
+		return true
+	}
+	if !rawConfig.IsKnown() {
+		return false
+	}
+	parts := strings.Split(key, ".")
+	if len(parts) == 0 || parts[0] == "" {
+		return false
+	}
+	path := cty.GetAttrPath(parts[0])
+	for _, part := range parts[1:] {
+		if index, err := strconv.Atoi(part); err == nil {
+			path = path.IndexInt(index)
+		} else {
+			path = path.GetAttr(part)
+		}
+	}
+	val, diags := d.GetRawConfigAt(path)
+	if len(diags) > 0 || val == cty.NilVal {
+		return false
+	}
+	return val.IsWhollyKnown()
+}
+
+func linuxNodeConfigKernelOverridesDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
+	if d == nil || d.Id() == "" {
+		return false
+	}
+	idx := strings.LastIndex(k, "kernel_overrides")
+	if idx == -1 {
+		return false
+	}
+	koKey := k[:idx+len("kernel_overrides")]
+	if !rawConfigKeyWhollyKnown(d, koKey) {
+		return false
+	}
+	oldKO, newKO := d.GetChange(koKey)
+	oldKOList, _ := oldKO.([]interface{})
+	newKOList, _ := newKO.([]interface{})
+	if len(oldKOList) != 0 || len(newKOList) != 1 {
+		return false
+	}
+	if newKOList[0] == nil {
+		return true
+	}
+	newKOMap, ok := newKOList[0].(map[string]interface{})
+	if !ok {
+		return false
+	}
+	if newCmd, _ := newKOMap["kernel_commandline_overrides"].([]interface{}); len(newCmd) != 0 {
+		return false
+	}
+	newLru, _ := newKOMap["lru_gen"].([]interface{})
+	return len(newLru) == 0 || (len(newLru) == 1 && isDisabledLruGen(newLru[0]))
+}
+
+func linuxNodeConfigLruGenDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
+	if d == nil || d.Id() == "" {
+		return false
+	}
+	idx := strings.LastIndex(k, "kernel_overrides")
+	if idx == -1 {
+		return false
+	}
+	koKey := k[:idx+len("kernel_overrides")]
+	if !rawConfigKeyWhollyKnown(d, koKey+".0.lru_gen") {
+		return false
+	}
+	oldKO, newKO := d.GetChange(koKey)
+	oldKOList, _ := oldKO.([]interface{})
+	newKOList, _ := newKO.([]interface{})
+	var oldLru []interface{}
+	if len(oldKOList) == 1 && oldKOList[0] != nil {
+		if oldKOMap, ok := oldKOList[0].(map[string]interface{}); ok {
+			oldLru, _ = oldKOMap["lru_gen"].([]interface{})
+		}
+	}
+	var newLru []interface{}
+	if len(newKOList) == 1 && newKOList[0] != nil {
+		if newKOMap, ok := newKOList[0].(map[string]interface{}); ok {
+			newLru, _ = newKOMap["lru_gen"].([]interface{})
+		}
+	}
+	return len(oldLru) == 0 && len(newLru) == 1 && isDisabledLruGen(newLru[0])
 }
 
 func flattenAccurateTimeConfig(c *container.AccurateTimeConfig) []map[string]interface{} {

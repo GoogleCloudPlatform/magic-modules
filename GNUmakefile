@@ -61,7 +61,7 @@ terraform build provider: validate_environment clean-provider mmv1
 mm_binary:
 	@echo "Building mmv1 binary";
 	@if [ "$(USE_BAZEL)" != "1" ]; then \
-		cd mmv1 && go build -o $(MM_BINARY) .; \
+		cd mmv1 && go build -trimpath -o $(MM_BINARY) .; \
 	else \
 		bazel --version 2>&1 > /dev/null; \
 		correctVersion=$$?; \
@@ -160,4 +160,10 @@ doctor:
 check:
 	./scripts/pre-gen-checks.sh
 
-.PHONY: mmv1 test clean-provider validate_environment doctor check
+format-yaml:
+	go -C gotools tool yamlfmt -conf ../.yamlfmt ../mmv1/products
+
+lint-yaml:
+	go -C gotools tool yamlfmt -conf ../.yamlfmt -lint ../mmv1/products
+
+.PHONY: mmv1 test clean-provider validate_environment doctor check format-yaml lint-yaml

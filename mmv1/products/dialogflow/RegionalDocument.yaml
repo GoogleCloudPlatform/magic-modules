@@ -1,0 +1,193 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: RegionalDocument
+api_resource_type_kind: Document
+api_variant_patterns:
+  - projects/{project}/locations/{location}/knowledgeBases/{knowledge_base}/documents/{document}
+description: |
+  A knowledge document to be used by a regional Dialogflow KnowledgeBase.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/dialogflow/es/docs/how/knowledge-bases
+  api: https://cloud.google.com/dialogflow/es/docs/reference/rest/v2/projects.locations.knowledgeBases.documents
+docs:
+  note: |
+    A Dialogflow Knowledge Base must exist in the project and location before creating documents in it.
+    For global documents, use `google_dialogflow_document`.
+base_url: projects/{{project}}/locations/{{location}}/knowledgeBases/{{knowledge_base}}/documents
+self_link: projects/{{project}}/locations/{{location}}/knowledgeBases/{{knowledge_base}}/documents/{{document_id}}
+create_url: projects/{{project}}/locations/{{location}}/knowledgeBases/{{knowledge_base}}/documents
+id_format: projects/{{project}}/locations/{{location}}/knowledgeBases/{{knowledge_base}}/documents/{{document_id}}
+update_mask: true
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/knowledgeBases/{{knowledge_base}}/documents/{{document_id}}
+# Sweeper skipped because listing documents requires an existing parent knowledge_base and pre_delete dynamically rewrites the regional endpoint host.
+exclude_sweeper: true
+custom_code:
+  pre_create: templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl
+  pre_read: templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl
+  pre_update: templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl
+  pre_delete: templates/terraform/pre_create/dialogflow_set_endpoint.go.tmpl
+  test_check_destroy: templates/terraform/test_check_destroy/dialogflow_regional_document.go.tmpl
+async:
+  type: OpAsync
+  operation:
+    base_url: '{{op_id}}'
+  result:
+    resource_inside_response: true
+  actions:
+    - create
+    - update
+    - delete
+samples:
+  - name: dialogflow_regional_document_basic
+    primary_resource_id: default
+    resource_id_vars:
+      knowledge_base_name: basic-knowledge-base
+      display_name: basic-document
+    steps:
+      - name: dialogflow_regional_document_basic
+      - name: dialogflow_regional_document_basic_update
+      - name: dialogflow_regional_document_basic
+  - name: dialogflow_regional_document_content_uri
+    primary_resource_id: default
+    config_path: templates/terraform/samples/services/dialogflow/dialogflow_regional_document_content_uri.tf.tmpl
+    resource_id_vars:
+      bucket_name: dialogflow-doc-bucket
+      knowledge_base_name: gcs-knowledge-base
+      display_name: gcs-document
+    steps:
+      - vars:
+          metadata_category: storage
+      - vars:
+          metadata_category: cloud-storage
+parameters:
+  - name: location
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    validation:
+      function: 'verify.StringNotInSlice([]string{"global"}, true)'
+    description: |
+      The location of the regional document (for example, `us-central1`).
+      Must be a regional location (not `global`); for global documents, use `google_dialogflow_document`.
+  - name: knowledgeBase
+    type: String
+    required: true
+    immutable: true
+    url_param_only: true
+    description: |
+      The ID of the knowledge base that owns this document.
+  - name: documentId
+    type: String
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/id_from_name.tmpl
+    description: |
+      The ID of the document.
+properties:
+  - name: name
+    type: String
+    output: true
+    description: |
+      The document resource name.
+      Format: `projects/<Project ID>/locations/<Location ID>/knowledgeBases/<Knowledge Base ID>/documents/<Document ID>`.
+  - name: displayName
+    type: String
+    required: true
+    description: |
+      The display name of the document. The name must be 1024 bytes or less; otherwise, the creation request fails.
+  - name: mimeType
+    type: String
+    required: true
+    immutable: true
+    description: |
+      The MIME type of this document. For example, `text/plain`, `text/csv`, `text/html`, or `application/pdf`.
+  - name: knowledgeTypes
+    type: Array
+    required: true
+    immutable: true
+    item_type:
+      type: Enum
+      name: knowledgeType
+      description: |
+        The knowledge type of document content.
+      enum_values:
+        - FAQ
+        - EXTRACTIVE_QA
+        - ARTICLE_SUGGESTION
+        - AGENT_FACING_SMART_REPLY
+    description: |
+      The knowledge type of document content.
+  - name: contentUri
+    type: String
+    immutable: true
+    exactly_one_of:
+      - content_uri
+      - raw_content
+    description: |
+      The URI where the file content is located.
+      For documents stored in Google Cloud Storage, these URIs must have the form `gs://<bucket-name>/<object-name>`.
+      External URLs must correspond to public webpages indexed by Google Search.
+  - name: rawContent
+    type: String
+    immutable: true
+    exactly_one_of:
+      - content_uri
+      - raw_content
+    description: |
+      The raw content of the document, base64-encoded.
+      This field is only permitted for `EXTRACTIVE_QA` and `FAQ` knowledge types.
+  - name: metadata
+    type: KeyValuePairs
+    description: |
+      Metadata for the document supporting arbitrary key-value pairs.
+      The maximum size of a key or value is 1024 bytes.
+  - name: latestReloadStatus
+    type: NestedObject
+    output: true
+    description: |
+      The time and status of the latest reload.
+      This reload may have been triggered automatically or manually and may not have succeeded.
+    properties:
+      - name: time
+        type: String
+        output: true
+        description: |
+          The time of a reload attempt in RFC3339 UTC format.
+      - name: status
+        type: NestedObject
+        output: true
+        description: |
+          The status of a reload attempt or the initial load.
+        properties:
+          - name: code
+            type: Integer
+            output: true
+            description: |
+              The status code, which should be an enum value of `google.rpc.Code`.
+          - name: message
+            type: String
+            output: true
+            description: |
+              A developer-facing error message, which should be in English.
+  - name: state
+    type: String
+    output: true
+    description: |
+      The current state of the document.
+      Possible values include `CREATING`, `ACTIVE`, `UPDATING`, `RELOADING`, and `DELETING`.
+      See the [Dialogflow REST API documentation](https://cloud.google.com/dialogflow/es/docs/reference/rest/v2/projects.agent.knowledgeBases.documents#Document.State) for all supported values.

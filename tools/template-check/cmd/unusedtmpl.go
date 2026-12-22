@@ -33,8 +33,9 @@ type resourceYaml struct {
 		Name string `yaml:"name"`
 	} `yaml:"examples,omitempty"`
 	Samples []struct {
-		Name  string `yaml:"name"`
-		Steps []struct {
+		Name       string `yaml:"name"`
+		ConfigPath string `yaml:"config_path,omitempty"`
+		Steps      []struct {
 			Name       string `yaml:"name"`
 			ConfigPath string `yaml:"config_path,omitempty"`
 		} `yaml:"steps"`
@@ -325,14 +326,33 @@ func findSamples(yamlFiles []string) (map[string]bool, error) {
 		}
 		packageName := filepath.Base(filepath.Dir(yamlFile))
 		for _, sample := range r.Samples {
-			for _, step := range sample.Steps {
-				var tmplPath string
-				if step.ConfigPath != "" {
-					tmplPath = step.ConfigPath
-				} else {
-					tmplPath = fmt.Sprintf("templates/terraform/samples/services/%s/%s.tf.tmpl", packageName, step.Name)
+			if len(sample.Steps) == 0 {
+				tmplPath := sample.ConfigPath
+				if tmplPath == "" && sample.Name != "" {
+					tmplPath = fmt.Sprintf("templates/terraform/samples/services/%s/%s.tf.tmpl", packageName, sample.Name)
 				}
-				allSamples[tmplPath] = true
+				if tmplPath != "" {
+					allSamples[tmplPath] = true
+				}
+				continue
+			}
+			for _, step := range sample.Steps {
+				tmplPath := step.ConfigPath
+				if tmplPath == "" {
+					tmplPath = sample.ConfigPath
+				}
+				if tmplPath == "" {
+					stepName := step.Name
+					if stepName == "" {
+						stepName = sample.Name
+					}
+					if stepName != "" {
+						tmplPath = fmt.Sprintf("templates/terraform/samples/services/%s/%s.tf.tmpl", packageName, stepName)
+					}
+				}
+				if tmplPath != "" {
+					allSamples[tmplPath] = true
+				}
 			}
 		}
 	}

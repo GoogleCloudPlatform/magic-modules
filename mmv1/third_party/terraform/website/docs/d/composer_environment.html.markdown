@@ -62,3 +62,14 @@ The following attributes are exported:
     * `config.0.airflow_uri` -
     The URI of the Apache Airflow Web UI hosted within the
     environment.
+
+    * `config.0.airflow_byoid_uri` -
+    The 'bring your own identity' variant of the URI of the Apache Airflow Web UI
+    hosted within the environment.
+
+* `mode` -
+    The environment mode that determines what settings are customizable
+    and what features are available in the environment.
+
+* `state` -
+    The current state of the environment.

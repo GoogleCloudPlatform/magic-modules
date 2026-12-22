@@ -30,6 +30,9 @@ iam_policy:
 id_format: projects/{{project}}/locations/{{location}}/securityGateways/{{security_gateway_id}}
 import_format:
   - projects/{{project}}/locations/{{location}}/securityGateways/{{security_gateway_id}}
+sweeper:
+  url_substitutions:
+    - location: global
 async:
   type: OpAsync
   operation:

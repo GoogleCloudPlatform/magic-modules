@@ -39,6 +39,9 @@ error_retry_predicates:
   - transport_tpg.IsCloudRunCreationConflict
 schema_version: 1
 state_upgraders: true
+# Handwritten sweeper in third_party/terraform/services/cloudrun/resource_cloud_run_domain_mapping_sweeper.go
+# reads resource names from Knative metadata.name instead of top-level name.
+exclude_sweeper: true
 cai_asset_name_format: projects/{{project}}/locations/{{location}}/domainmappings/{{name}}
 custom_code:
   encoder: templates/terraform/encoders/cloud_run_domain_mapping.go.tmpl

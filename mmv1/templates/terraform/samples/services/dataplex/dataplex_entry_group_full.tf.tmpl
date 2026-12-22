@@ -7,4 +7,8 @@ resource "google_dataplex_entry_group" "{{$.PrimaryResourceId}}" {
   display_name = "terraform entry group"
   description = "entry group created by Terraform"
   type = "context-set"
+
+  change_request_config {
+    approver_emails = ["test-user@example.com"]
+  }
 }

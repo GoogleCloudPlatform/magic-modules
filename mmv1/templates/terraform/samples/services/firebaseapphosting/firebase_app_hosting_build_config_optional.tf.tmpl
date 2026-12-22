@@ -1,0 +1,143 @@
+resource "google_firebase_app_hosting_build" "{{$.PrimaryResourceId}}" {
+  project  = google_firebase_app_hosting_backend.example.project
+  location = google_firebase_app_hosting_backend.example.location
+  backend  = google_firebase_app_hosting_backend.example.backend_id
+  build_id = "{{index $.ResourceIdVars "build_id_cpu"}}"
+
+  source {
+    container {
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
+    }
+  }
+
+  config {
+    run_config {
+      cpu = 1
+    }
+  }
+}
+
+resource "google_firebase_app_hosting_build" "run_config_memory" {
+  project  = google_firebase_app_hosting_backend.example.project
+  location = google_firebase_app_hosting_backend.example.location
+  backend  = google_firebase_app_hosting_backend.example.backend_id
+  build_id = "{{index $.ResourceIdVars "build_id_mem"}}"
+
+  source {
+    container {
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
+    }
+  }
+
+  config {
+    run_config {
+      memory_mib = 512
+    }
+  }
+
+  depends_on = [
+    google_firebase_app_hosting_build.{{$.PrimaryResourceId}},
+  ]
+}
+
+resource "google_firebase_app_hosting_build" "env_only" {
+  project  = google_firebase_app_hosting_backend.example.project
+  location = google_firebase_app_hosting_backend.example.location
+  backend  = google_firebase_app_hosting_backend.example.backend_id
+  build_id = "{{index $.ResourceIdVars "build_id_env"}}"
+
+  source {
+    container {
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
+    }
+  }
+
+  config {
+    env {
+      variable = "PLAIN_VAR"
+      value    = "plain-value"
+    }
+  }
+
+  depends_on = [
+    google_firebase_app_hosting_build.run_config_memory,
+  ]
+}
+
+resource "google_firebase_app_hosting_build" "env_secret_only" {
+  project  = google_firebase_app_hosting_backend.example.project
+  location = google_firebase_app_hosting_backend.example.location
+  backend  = google_firebase_app_hosting_backend.example.backend_id
+  build_id = "{{index $.ResourceIdVars "build_id_secret"}}"
+
+  source {
+    container {
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
+    }
+  }
+
+  config {
+    env {
+      variable = "SECRET_VAR"
+      secret   = google_secret_manager_secret_version.secret_version.name
+    }
+  }
+
+  depends_on = [
+    google_firebase_app_hosting_build.env_only,
+    google_secret_manager_secret_iam_member.secret_accessor,
+  ]
+}
+
+resource "google_secret_manager_secret" "secret" {
+  project   = "{{index $.TestEnvVars "project_id"}}"
+  secret_id = "{{index $.ResourceIdVars "secret_id"}}"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "secret_version" {
+  secret      = google_secret_manager_secret.secret.id
+  secret_data = "opt-secret-value"
+}
+
+resource "google_secret_manager_secret_iam_member" "secret_accessor" {
+  project   = google_secret_manager_secret.secret.project
+  secret_id = google_secret_manager_secret.secret.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.service_account.member
+}
+
+resource "google_firebase_app_hosting_backend" "example" {
+  project          = "{{index $.TestEnvVars "project_id"}}"
+  location         = "us-central1"
+  backend_id       = "{{index $.ResourceIdVars "backend_id"}}"
+  app_id           = "1:0000000000:web:674cde32020e16fbce9dbd"
+  serving_locality = "GLOBAL_ACCESS"
+  service_account  = google_service_account.service_account.email
+
+  depends_on = [
+    google_project_service.fah,
+    google_project_iam_member.app_hosting_sa_runner,
+  ]
+}
+
+resource "google_service_account" "service_account" {
+  project                      = "{{index $.TestEnvVars "project_id"}}"
+  account_id                   = "{{index $.ResourceIdVars "service_act_id"}}"
+  display_name                 = "Firebase App Hosting compute service account"
+  create_ignore_already_exists = true
+}
+
+resource "google_project_iam_member" "app_hosting_sa_runner" {
+  project = "{{index $.TestEnvVars "project_id"}}"
+  role    = "roles/firebaseapphosting.computeRunner"
+  member  = google_service_account.service_account.member
+}
+
+resource "google_project_service" "fah" {
+  project = "{{index $.TestEnvVars "project_id"}}"
+  service = "firebaseapphosting.googleapis.com"
+}

@@ -81,6 +81,22 @@ samples:
           subnetwork_name: BootstrapSubnetWithFirewallForDataprocBatches(t, "spark-connect-session-test-network", "spark-connect-session-test-subnetwork")
         ignore_read_extra:
           - runtime_config.0.properties
+  - name: dataproc_session_templates_spark_connect_full
+    primary_resource_id: example_session_templates_spark_connect_full
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: sc-session-template-full
+      network1_name: dp-st-net1
+      network2_name: dp-st-net2
+      tag_key: dpstkey
+      tag_value1: dpstval1
+      tag_value2: dpstval2
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: dataproc_session_templates_spark_connect_full
+      - name: dataproc_session_templates_spark_connect_full_update
+      - name: dataproc_session_templates_spark_connect_full_unset
 parameters:
   - name: location
     type: String
@@ -96,6 +112,10 @@ properties:
       projects/{project}/locations/{location}/sessionTemplates/{template_id}
     required: true
     immutable: true
+  - name: description
+    type: String
+    description: |
+      Brief description of the template.
   - name: uuid
     type: String
     description: |
@@ -142,6 +162,41 @@ properties:
         description: |
           A mapping of property names to values, which are used to configure workload execution.
         output: true
+      - name: repositoryConfig
+        type: NestedObject
+        description: |
+          Dependency repository configuration.
+        properties:
+          - name: pypiRepositoryConfig
+            type: NestedObject
+            description: |
+              Configuration for PyPi repository.
+            properties:
+              - name: pypiRepository
+                type: String
+                description: |
+                  The PyPi repository address.
+      - name: autotuningConfig
+        type: NestedObject
+        description: |
+          Autotuning configuration of the workload.
+        properties:
+          - name: scenarios
+            type: Array
+            description: |
+              Scenarios for which tunings are applied.
+            item_type:
+              type: Enum
+              enum_values:
+                - SCALING
+                - BROADCAST_HASH_JOIN
+                - MEMORY
+                - NONE
+                - AUTO
+      - name: cohort
+        type: String
+        description: |
+          Cohort identifier. Identifies families of the workloads that have the same shape, for example, daily ETL jobs.
   - name: environmentConfig
     type: NestedObject
     description: |
@@ -195,10 +250,27 @@ properties:
               Cloud Dataproc will determine a Cloud Storage location according to the region where your workload is running,
               and then create and manage project-level, per-location staging and temporary buckets.
               This field requires a Cloud Storage bucket name, not a gs://... URI to a Cloud Storage bucket.
+          - name: networkUri
+            type: String
+            description: |
+              Network configuration for workload execution.
+            conflicts:
+              - environment_config.0.execution_config.0.subnetwork_uri
           - name: subnetworkUri
             type: String
             description: |
               Subnetwork configuration for workload execution.
+            conflicts:
+              - environment_config.0.execution_config.0.network_uri
+          - name: resourceManagerTags
+            type: KeyValuePairs
+            description: |
+              Associates Resource Manager tags with the workload nodes.
+              There is a max limit of 30 tags.
+              Keys and values can be either in numeric format, such as
+              `tagKeys/{tag_key_id}` and `tagValues/{tag_value_id}`, or in namespaced
+              format, such as `{org_id|project_id}/{tag_key_short_name}` and
+              `{tag_value_short_name}`.
           - name: authenticationConfig
             type: NestedObject
             description: |

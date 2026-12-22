@@ -1,0 +1,5 @@
+resource "google_eventarc_google_channel_config" "{{$.PrimaryResourceId}}" {
+  location        = "{{index $.TestEnvVars "region"}}"
+  name            = "projects/{{index $.TestEnvVars "project_name"}}/locations/{{index $.TestEnvVars "region"}}/googleChannelConfig"
+  crypto_key_name = "{{index $.Vars "crypto_key_name"}}"
+}

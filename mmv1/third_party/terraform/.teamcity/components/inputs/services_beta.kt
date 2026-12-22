@@ -461,6 +461,11 @@ var ServicesListBeta = mapOf(
         "displayName" to "Eventarc",
         "path" to "./google-beta/services/eventarc"
     ),
+    "faulttesting" to mapOf(
+        "name" to "faulttesting",
+        "displayName" to "Fault Injection Testing",
+        "path" to "./google-beta/services/faulttesting"
+    ),
     "filestore" to mapOf(
         "name" to "filestore",
         "displayName" to "Filestore",
@@ -897,6 +902,11 @@ var ServicesListBeta = mapOf(
         "displayName" to "Spanner",
         "path" to "./google-beta/services/spanner"
     ),
+    "speech" to mapOf(
+        "name" to "speech",
+        "displayName" to "Cloud Speech-to-Text",
+        "path" to "./google-beta/services/speech"
+    ),
     "sql" to mapOf(
         "name" to "sql",
         "displayName" to "Sql",
@@ -951,6 +961,11 @@ var ServicesListBeta = mapOf(
         "name" to "transcoder",
         "displayName" to "Transcoder",
         "path" to "./google-beta/services/transcoder"
+    ),
+    "translate" to mapOf(
+        "name" to "translate",
+        "displayName" to "Translate",
+        "path" to "./google-beta/services/translate"
     ),
     "vectorsearch" to mapOf(
         "name" to "vectorsearch",

@@ -1,0 +1,67 @@
+# First Cloud SQL PostgreSQL instance (retained during switch)
+resource "google_sql_database_instance" "instance_a" {
+  project             = "{{index $.TestEnvVars "project_id"}}"
+  name                = "{{index $.ResourceIdVars "instance_a"}}"
+  database_version    = "POSTGRES_15"
+  region              = "us-east1"
+  deletion_protection = false
+
+  settings {
+    tier = "db-f1-micro"
+    database_flags {
+      name  = "cloudsql.iam_authentication"
+      value = "on"
+    }
+  }
+}
+
+resource "google_sql_database" "database_a" {
+  project  = "{{index $.TestEnvVars "project_id"}}"
+  name     = "{{index $.ResourceIdVars "database_a"}}"
+  instance = google_sql_database_instance.instance_a.name
+}
+
+# Second Cloud SQL PostgreSQL instance for testing in-place updates
+resource "google_sql_database_instance" "instance_b" {
+  project             = "{{index $.TestEnvVars "project_id"}}"
+  name                = "{{index $.ResourceIdVars "instance_b"}}"
+  database_version    = "POSTGRES_15"
+  region              = "us-east1"
+  deletion_protection = false
+
+  settings {
+    tier = "db-f1-micro"
+    database_flags {
+      name  = "cloudsql.iam_authentication"
+      value = "on"
+    }
+  }
+}
+
+resource "google_sql_database" "database_b" {
+  project  = "{{index $.TestEnvVars "project_id"}}"
+  name     = "{{index $.ResourceIdVars "database_b"}}"
+  instance = google_sql_database_instance.instance_b.name
+}
+
+# Update Firebase Data Connect service schema datasource
+resource "google_firebase_data_connect_service" "{{$.PrimaryResourceId}}" {
+  project         = "{{index $.TestEnvVars "project_id"}}"
+  location        = "us-east1"
+  service_id      = "{{index $.ResourceIdVars "service_id"}}"
+  deletion_policy = "FORCE"
+
+  schemas {
+    datasources {
+      postgresql {
+        database          = google_sql_database.database_b.name
+        schema            = "{{index $.Vars "pg_schema"}}"
+        schema_validation = "{{index $.Vars "schema_validation"}}"
+        schema_migration  = "{{index $.Vars "schema_migration"}}"
+        cloud_sql {
+          instance = "projects/{{index $.TestEnvVars "project_id"}}/locations/us-east1/instances/${google_sql_database_instance.instance_b.name}"
+        }
+      }
+    }
+  }
+}

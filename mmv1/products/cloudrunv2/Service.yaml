@@ -47,6 +47,7 @@ iam_policy:
     - 'projects/{{project}}/locations/{{location}}/services/{{name}}'
     - '{{name}}'
 custom_code:
+  decoder: 'templates/terraform/decoders/cloudrunv2_service.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/cloudrunv2_service_deletion_policy.go.tmpl'
 taint_resource_on_failed_create: true
 samples:
@@ -222,13 +223,30 @@ samples:
   - name: 'cloudrunv2_service_zip_deploy'
     primary_resource_id: 'default'
     min_version: 'beta'
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-zip-service'
+    ignore_read_extra:
+      - 'deletion_protection'
     steps:
       - name: 'cloudrunv2_service_zip_deploy'
         min_version: 'beta'
-        resource_id_vars:
-          cloud_run_service_name: 'cloudrun-zip-service'
+      # Cloud Run returns inlined source as a Cloud Storage source, so it can't be imported.
+      - name: 'cloudrunv2_service_inlined_source'
+        min_version: 'beta'
+        vars:
+          filename: 'index.js'
+          message: 'Hello'
         ignore_read_extra:
-          - 'deletion_protection'
+          - 'template.0.containers.0.source_code'
+      - name: 'cloudrunv2_service_inlined_source'
+        min_version: 'beta'
+        vars:
+          filename: 'app.js'
+          message: 'Updated'
+        ignore_read_extra:
+          - 'template.0.containers.0.source_code'
+      - name: 'cloudrunv2_service_zip_deploy'
+        min_version: 'beta'
   - name: 'cloudrunv2_service_emptydir_disk'
     primary_resource_id: 'default'
     steps:
@@ -1055,7 +1073,7 @@ properties:
                   description: |-
                     Entry point of the function when the image is a Cloud Run function.
                   output: true
-                - name: 'source_location'
+                - name: 'sourceLocation'
                   type: String
                   description: |-
                     Source code location of the image.
@@ -1063,7 +1081,7 @@ properties:
             - name: 'sourceCode'
               type: NestedObject
               description: |-
-                Location of the source.
+                Location of the source. Only one of `cloud_storage_source` or `inlined_source` can be set.
               min_version: 'beta'
               properties:
                 - name: 'cloudStorageSource'
@@ -1085,6 +1103,32 @@ properties:
                       type: String
                       description: |-
                         The Cloud Storage object generation. The is an int64 value. As with most Google APIs, its JSON representation will be a string instead of an integer.
+                - name: 'inlinedSource'
+                  type: NestedObject
+                  description: |-
+                    Source code inlined in the configuration. Cloud Run stores it in Cloud Storage and returns a Cloud Storage source instead.
+                    Terraform keeps the configured value in state rather than reading it back, so it isn't populated on import.
+                  properties:
+                    - name: 'sources'
+                      type: Array
+                      description: |-
+                        The source code files.
+                      required: true
+                      item_type:
+                        type: NestedObject
+                        properties:
+                          - name: 'filename'
+                            type: String
+                            description: |-
+                              The file name for the source code, for example `index.js` or `node_modules/dependency.js`.
+                              The file name must be at most 255 characters, can't contain `..`, `./` or `//`, and can't end with `/`.
+                              Cloud Run places the files in subdirectories of the container, so use relative paths to access them.
+                            required: true
+                          - name: 'content'
+                            type: String
+                            description: |-
+                              Represents the exact, literal, and complete source code of the file.
+                            required: true
       - name: 'volumes'
         type: Array
         description: |-

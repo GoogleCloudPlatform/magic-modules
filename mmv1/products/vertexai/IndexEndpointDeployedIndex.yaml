@@ -108,6 +108,42 @@ samples:
           display_name: vertex-deployed-index
           index_endpoint_display_name: sample-endpoint
           deployed_index_id: deployed_index_id
+  - name: vertex_ai_index_endpoint_deployed_index_dedicated_resources_update
+    primary_resource_id: dedicated_resources_update
+    exclude_basic_doc: true
+    resource_id_vars:
+      display_name_index: test-index
+      bucket_name: bucket-name
+      display_name: vertex-deployed-index
+      index_endpoint_display_name: sample-endpoint
+      deployed_index_id: deployed_index_id
+    steps:
+      - name: vertex_ai_index_endpoint_deployed_index_dedicated_resources_update
+        vars:
+          min_replica_count: '1'
+          max_replica_count: '2'
+      - name: vertex_ai_index_endpoint_deployed_index_dedicated_resources_update
+        vars:
+          min_replica_count: '2'
+          max_replica_count: '3'
+  - name: vertex_ai_index_endpoint_deployed_index_automatic_resources_update
+    primary_resource_id: automatic_resources_update
+    exclude_basic_doc: true
+    resource_id_vars:
+      display_name_index: test-index
+      bucket_name: bucket-name
+      display_name: vertex-deployed-index
+      index_endpoint_display_name: sample-endpoint
+      deployed_index_id: deployed_index_id
+    steps:
+      - name: vertex_ai_index_endpoint_deployed_index_automatic_resources_update
+        vars:
+          min_replica_count: '1'
+          max_replica_count: '2'
+      - name: vertex_ai_index_endpoint_deployed_index_automatic_resources_update
+        vars:
+          min_replica_count: '2'
+          max_replica_count: '3'
 parameters:
   - name: indexEndpoint
     type: ResourceRef

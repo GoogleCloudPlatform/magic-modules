@@ -95,8 +95,8 @@ resource "google_certificate_manager_certificate" "certificate" {
 	name        = "%s"
 	description = "Global cert"
 	self_managed {
-	  pem_certificate = file("test-fixtures/cert.pem")
-	  pem_private_key = file("test-fixtures/private-key.pem")
+	  pem_certificate = file("../../test-fixtures/cert.pem")
+	  pem_private_key = file("../../test-fixtures/private-key.pem")
 	}
 }
 resource "google_certificate_manager_certificate_map_entry" "cert_map_entry" {

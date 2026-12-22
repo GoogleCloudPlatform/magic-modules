@@ -1,0 +1,71 @@
+resource "google_compute_network_attachment" "{{$.PrimaryResourceId}}" {
+  name                  = "{{index $.ResourceIdVars "resource_name"}}"
+  region                = "us-central1"
+  description           = "basic network attachment description"
+  connection_preference = "ACCEPT_MANUAL"
+
+  subnetworks = [
+    {{index $.Vars "subnetwork"}}
+  ]
+
+  producer_accept_lists = [
+    {{index $.Vars "accepted_producer_project"}}
+  ]
+
+  producer_reject_lists = [
+    {{index $.Vars "rejected_producer_project"}}
+  ]
+}
+
+resource "google_compute_network" "default" {
+  name                    = "{{index $.ResourceIdVars "network_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "net1" {
+  name   = "{{index $.ResourceIdVars "subnetwork_name_1"}}"
+  region = "us-central1"
+
+  network       = google_compute_network.default.id
+  ip_cidr_range = "10.0.0.0/16"
+}
+
+resource "google_compute_subnetwork" "net2" {
+  name   = "{{index $.ResourceIdVars "subnetwork_name_2"}}"
+  region = "us-central1"
+
+  network       = google_compute_network.default.id
+  ip_cidr_range = "10.1.0.0/16"
+}
+
+resource "google_project" "rejected_producer_project1" {
+  project_id      = "{{index $.ResourceIdVars "rejected_producer_project_1"}}"
+  name            = "{{index $.ResourceIdVars "rejected_producer_project_1"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project" "rejected_producer_project2" {
+  project_id      = "{{index $.ResourceIdVars "rejected_producer_project_2"}}"
+  name            = "{{index $.ResourceIdVars "rejected_producer_project_2"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project" "accepted_producer_project1" {
+  project_id      = "{{index $.ResourceIdVars "accepted_producer_project_1"}}"
+  name            = "{{index $.ResourceIdVars "accepted_producer_project_1"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project" "accepted_producer_project2" {
+  project_id      = "{{index $.ResourceIdVars "accepted_producer_project_2"}}"
+  name            = "{{index $.ResourceIdVars "accepted_producer_project_2"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}

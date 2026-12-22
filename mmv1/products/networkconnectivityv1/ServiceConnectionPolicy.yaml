@@ -38,6 +38,10 @@ sweeper:
     - region: us-central1
     - region: us-east1
     - region: europe-west1
+  dependencies:
+    - google_memorystore_instance
+    - google_redis_cluster
+    - google_filestore_instance
 async:
   type: OpAsync
   operation:

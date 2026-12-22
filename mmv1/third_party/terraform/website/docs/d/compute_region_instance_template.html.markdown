@@ -109,9 +109,11 @@ The following arguments are supported:
 * `enable_display` - Enable [Virtual Displays](https://cloud.google.com/compute/docs/instances/enable-instance-virtual-display#verify_display_driver) on this instance.
 **Note**: [`allow_stopping_for_update`](#allow_stopping_for_update) must be set to true in order to update this field.
 
-* `confidential_instance_config` - Enable [Confidential Mode](https://cloud.google.com/compute/confidential-vm/docs/about-cvm) on this VM. Structure is [documented below](#nested_confidential_instance_config)
+* `confidential_instance_config` - Enable [Confidential Mode](https://docs.cloud.google.com/compute/confidential-vm/docs/about-cvm) on this VM. Structure is [documented below](#nested_confidential_instance_config)
 
 * `key_revocation_action_type` - Action to be taken when a customer's encryption key is revoked.
+
+* `private_ipv6_google_access` - The private IPv6 google access type for VMs.
 
 <a name="nested_disk"></a>The `disk` block supports:
 

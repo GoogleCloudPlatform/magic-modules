@@ -1732,6 +1732,11 @@ func canonicalizeTargetAssociatedEntitiesGkeClusters(des, initial *TargetAssocia
 	} else {
 		cDes.ProxyUrl = des.ProxyUrl
 	}
+	if dcl.BoolCanonicalize(des.DnsEndpoint, initial.DnsEndpoint) || dcl.IsZeroValue(des.DnsEndpoint) {
+		cDes.DnsEndpoint = initial.DnsEndpoint
+	} else {
+		cDes.DnsEndpoint = des.DnsEndpoint
+	}
 
 	return cDes
 }
@@ -1783,6 +1788,9 @@ func canonicalizeNewTargetAssociatedEntitiesGkeClusters(c *Client, des, nw *Targ
 	}
 	if dcl.StringCanonicalize(des.ProxyUrl, nw.ProxyUrl) {
 		nw.ProxyUrl = des.ProxyUrl
+	}
+	if dcl.BoolCanonicalize(des.DnsEndpoint, nw.DnsEndpoint) {
+		nw.DnsEndpoint = des.DnsEndpoint
 	}
 
 	return nw
@@ -2100,7 +2108,7 @@ func diffTarget(c *Client, desired, actual *Target, opts ...dcl.ApplyOption) ([]
 		newDiffs = append(newDiffs, ds...)
 	}
 
-	if ds, err := dcl.Diff(desired.AssociatedEntities, actual.AssociatedEntities, dcl.DiffInfo{ObjectFunction: compareTargetAssociatedEntitiesNewStyle, EmptyObject: EmptyTargetAssociatedEntities, OperationSelector: dcl.TriggersOperation("updateTargetUpdateTargetOperation")}, fn.AddNest("AssociatedEntities")); len(ds) != 0 || err != nil {
+	if ds, err := dcl.Diff(desired.AssociatedEntities, actual.AssociatedEntities, dcl.DiffInfo{ObjectFunction: compareTargetAssociatedEntitiesNewStyle, EmptyObject: EmptyTargetAssociatedEntities, CustomDiff: compareTargetAssociatedEntitiesMap, OperationSelector: dcl.TriggersOperation("updateTargetUpdateTargetOperation")}, fn.AddNest("AssociatedEntities")); len(ds) != 0 || err != nil {
 		if err != nil {
 			return nil, err
 		}
@@ -2342,6 +2350,54 @@ func compareTargetCustomTargetNewStyle(d, a interface{}, fn dcl.FieldName) ([]*d
 	return diffs, nil
 }
 
+// compareTargetAssociatedEntitiesMap compares AssociatedEntities maps by keys and
+// delegates per-entry comparison to compareTargetAssociatedEntitiesNewStyle so
+// nested fields (such as DnsEndpoint, InternalIP, and ReferenceType fields) preserve
+// pointer/bool/reference comparison semantics.
+func compareTargetAssociatedEntitiesMap(d, a any) bool {
+	var desired map[string]TargetAssociatedEntities
+	if d != nil {
+		var ok bool
+		desired, ok = d.(map[string]TargetAssociatedEntities)
+		if !ok {
+			return false
+		}
+	}
+	var actual map[string]TargetAssociatedEntities
+	if a != nil {
+		var ok bool
+		actual, ok = a.(map[string]TargetAssociatedEntities)
+		if !ok {
+			return false
+		}
+	}
+	if len(desired) != len(actual) {
+		return false
+	}
+	for k, dVal := range desired {
+		aVal, ok := actual[k]
+		if !ok {
+			return false
+		}
+		if dVal.GkeClusters == nil {
+			dVal.GkeClusters = []TargetAssociatedEntitiesGkeClusters{}
+		}
+		if aVal.GkeClusters == nil {
+			aVal.GkeClusters = []TargetAssociatedEntitiesGkeClusters{}
+		}
+		if dVal.AnthosClusters == nil {
+			dVal.AnthosClusters = []TargetAssociatedEntitiesAnthosClusters{}
+		}
+		if aVal.AnthosClusters == nil {
+			aVal.AnthosClusters = []TargetAssociatedEntitiesAnthosClusters{}
+		}
+		if ds, err := compareTargetAssociatedEntitiesNewStyle(&dVal, &aVal, dcl.FieldName{FieldName: fmt.Sprintf("AssociatedEntities[%s]", k)}); err != nil || len(ds) != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func compareTargetAssociatedEntitiesNewStyle(d, a interface{}, fn dcl.FieldName) ([]*dcl.FieldDiff, error) {
 	var diffs []*dcl.FieldDiff
 
@@ -2413,6 +2469,13 @@ func compareTargetAssociatedEntitiesGkeClustersNewStyle(d, a interface{}, fn dcl
 	}
 
 	if ds, err := dcl.Diff(desired.ProxyUrl, actual.ProxyUrl, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateTargetUpdateTargetOperation")}, fn.AddNest("ProxyUrl")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		diffs = append(diffs, ds...)
+	}
+
+	if ds, err := dcl.Diff(desired.DnsEndpoint, actual.DnsEndpoint, dcl.DiffInfo{OperationSelector: dcl.TriggersOperation("updateTargetUpdateTargetOperation")}, fn.AddNest("DnsEndpoint")); len(ds) != 0 || err != nil {
 		if err != nil {
 			return nil, err
 		}
@@ -3624,6 +3687,9 @@ func expandTargetAssociatedEntitiesGkeClusters(c *Client, f *TargetAssociatedEnt
 	if v := f.ProxyUrl; !dcl.IsEmptyValueIndirect(v) {
 		m["proxyUrl"] = v
 	}
+	if v := f.DnsEndpoint; !dcl.IsEmptyValueIndirect(v) {
+		m["dnsEndpoint"] = v
+	}
 
 	return m, nil
 }
@@ -3644,6 +3710,7 @@ func flattenTargetAssociatedEntitiesGkeClusters(c *Client, i interface{}, res *T
 	r.Cluster = dcl.FlattenString(m["cluster"])
 	r.InternalIP = dcl.FlattenBool(m["internalIp"])
 	r.ProxyUrl = dcl.FlattenString(m["proxyUrl"])
+	r.DnsEndpoint = dcl.FlattenBool(m["dnsEndpoint"])
 
 	return r
 }

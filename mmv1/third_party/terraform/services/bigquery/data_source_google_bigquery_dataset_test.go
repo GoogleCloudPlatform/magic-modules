@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/bigquery"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/bigqueryreservation"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 )
 
 func TestAccDataSourceGoogleBigqueryDataset_basic(t *testing.T) {
@@ -54,6 +55,37 @@ func TestAccDataSourceGoogleBigqueryDataset_replicasAndFailoverReservation(t *te
 					resource.TestCheckResourceAttr("data.google_bigquery_dataset.bar", "failover_reservation_id", fmt.Sprintf("%s.tf-test-ds-dr-%s", pid, suffix)),
 					resource.TestCheckResourceAttr("data.google_bigquery_dataset.bar", "replicas.#", "2"),
 					testAccCheckBigQueryDatasetReplicasMetadata("data.google_bigquery_dataset.bar", 2, true),
+				),
+			},
+		},
+	})
+}
+
+func TestAccDataSourceGoogleBigqueryDataset_linkedDataset(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBigQueryDatasetDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataSourceGoogleBigqueryDataset_linkedDataset(context),
+				Check: resource.ComposeTestCheckFunc(
+					acctest.CheckDataSourceStateMatchesResourceState("data.google_bigquery_dataset.bar", "google_bigquery_dataset.linked"),
+					resource.TestCheckResourceAttr("google_bigquery_dataset.source", "type", "DEFAULT"),
+					resource.TestCheckResourceAttr("google_bigquery_dataset.linked", "type", "LINKED"),
+					resource.TestCheckResourceAttr("google_bigquery_dataset.linked", "linked_dataset_metadata.#", "1"),
+					resource.TestCheckResourceAttr("google_bigquery_dataset.linked", "linked_dataset_metadata.0.link_state", "LINKED"),
+					resource.TestCheckResourceAttrPair("google_bigquery_dataset.linked", "linked_dataset_source.0.source_dataset.0.dataset_id", "google_bigquery_dataset.source", "dataset_id"),
+					resource.TestCheckResourceAttrPair("google_bigquery_dataset.linked", "linked_dataset_source.0.source_dataset.0.project_id", "data.google_project.project", "number"),
+					resource.TestCheckResourceAttr("data.google_bigquery_dataset.bar", "type", "LINKED"),
+					resource.TestCheckResourceAttr("data.google_bigquery_dataset.bar", "linked_dataset_metadata.#", "1"),
+					resource.TestCheckResourceAttr("data.google_bigquery_dataset.bar", "linked_dataset_metadata.0.link_state", "LINKED"),
 				),
 			},
 		},
@@ -112,6 +144,35 @@ resource "google_bigquery_dataset" "foo" {
 
 data "google_bigquery_dataset" "bar" {
   dataset_id = google_bigquery_dataset.foo.dataset_id
+}
+`, context)
+}
+
+func testAccDataSourceGoogleBigqueryDataset_linkedDataset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_project" "project" {}
+
+resource "google_bigquery_dataset" "source" {
+  dataset_id  = "tf_test_ds_src_%{random_suffix}"
+  description = "Source dataset for linked dataset datasource test"
+  location    = "US"
+}
+
+resource "google_bigquery_dataset" "linked" {
+  dataset_id  = "tf_test_ds_lnk_%{random_suffix}"
+  description = "Linked dataset for datasource test"
+  location    = "US"
+
+  linked_dataset_source {
+    source_dataset {
+      dataset_id = google_bigquery_dataset.source.dataset_id
+      project_id = data.google_project.project.number
+    }
+  }
+}
+
+data "google_bigquery_dataset" "bar" {
+  dataset_id = google_bigquery_dataset.linked.dataset_id
 }
 `, context)
 }

@@ -163,4 +163,58 @@ func TestDetectMissingTestsCmdRun(t *testing.T) {
 			t.Errorf("expected field_one UNSET to be COVERED, got %+v", info.Fields["field_one"].Unset)
 		}
 	})
+
+	t.Run("exhaustive-bool-missing-detail-json-and-markdown", func(t *testing.T) {
+		boolSD := diff.SchemaDiff{
+			"covered_resource": {
+				Fields: map[string]diff.FieldDiff{
+					"field_seven": {
+						New: &schema.Schema{Type: schema.TypeBool, Optional: true},
+					},
+				},
+			},
+		}
+
+		var jsonBuf bytes.Buffer
+		oJSON := &detectMissingTestsOptions{
+			computeSchemaDiff: func() diff.SchemaDiff { return boolSD },
+			stdout:            &jsonBuf,
+			exhaustive:        true,
+			format:            "json",
+		}
+		if err := oJSON.run([]string{"../../test-reader/reader/testdata"}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		var got map[string]*detector.ExhaustiveMissingTestInfo
+		if err := json.Unmarshal(jsonBuf.Bytes(), &got); err != nil {
+			t.Fatalf("unmarshal error: %v", err)
+		}
+		info := got["covered_resource"]
+		if info == nil {
+			t.Fatalf("expected covered_resource in exhaustive bool output")
+		}
+		// covered_resource sets field_seven = %{bool}, which test-reader replaces with
+		// __unresolved__ (not "true"), so both true and false remain missing.
+		if st := info.Fields["field_seven"].Set; st.Status != detector.StatusMissing || st.MissingDetail != "missing true, false" {
+			t.Errorf("field_seven.Set = %+v, want MISSING (missing true, false)", st)
+		}
+		if st := info.Fields["field_seven"].Modify; st.Status != detector.StatusMissing || st.MissingDetail != "missing true -> false, false -> true" {
+			t.Errorf("field_seven.Modify = %+v, want MISSING (missing true -> false, false -> true)", st)
+		}
+
+		var mdBuf bytes.Buffer
+		oMD := &detectMissingTestsOptions{
+			computeSchemaDiff: func() diff.SchemaDiff { return boolSD },
+			stdout:            &mdBuf,
+			exhaustive:        true,
+			format:            "markdown",
+		}
+		if err := oMD.run([]string{"../../test-reader/reader/testdata"}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		md := mdBuf.String()
+		if !strings.Contains(md, "MISSING (missing true, false)") || !strings.Contains(md, "MISSING (missing true -> false, false -> true)") {
+			t.Errorf("unexpected markdown bool output:\n%s", md)
+		}
+	})
 }

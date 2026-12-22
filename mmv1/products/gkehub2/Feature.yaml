@@ -18,7 +18,7 @@ description: |
 references:
   guides:
     Registering a Cluster: https://cloud.google.com/anthos/multicluster-management/connect/registering-a-cluster#register_cluster
-  api: https://cloud.google.com/anthos/fleet-management/docs/reference/rest/v1/projects.locations.features
+  api: https://docs.cloud.google.com/anthos/fleet-management/docs/reference/rest/v1/projects.locations.features
 docs:
 base_url: projects/{{project}}/locations/{{location}}/features
 self_link: projects/{{project}}/locations/{{location}}/features/{{name}}?return_partial_success=true

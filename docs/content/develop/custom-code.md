@@ -78,6 +78,8 @@ The parameters the function receives are:
 
 The function returns a final value that will be sent to the API.
 
+When writing a custom expander for a `NestedObject` (a `[]interface{}` slice in SDKv2), check `len(l) == 0` and `l[0] == nil` before type-asserting `l[0].(map[string]interface{})` so empty blocks do not panic. When empty objects are meaningful to the API (similar to [`allow_empty_object: true`]({{< ref "/reference/field#allow_empty_object" >}}) paired with [`send_empty_value: true`]({{< ref "/reference/field#send_empty_value" >}})), return `make(map[string]interface{})` when `l[0] == nil` rather than `nil`.
+
 ### Modify the API request data for an entire resource {#encoder}
 
 ```yaml
@@ -218,7 +220,7 @@ The parameters the functions receive are:
 - `meta`: Can be cast to a Config object (which can make API calls) using `meta.(*transport_tpg.Config)`
 - `err`: The error returned by the API request or operation.
 
-The hook should return an error (either `err` or a new error that wraps it with `%w`) or return `nil` to ignore the error and continue as though the call succeeded.
+The hook should return an error (either `err` or a new error that wraps it with `%w`) or return `nil` to ignore the error and continue as though the call succeeded. When inspecting wrapped errors in failure hooks or retry predicates, use `errors.As` or `errors.Is` rather than single-level `errors.Unwrap` or direct type assertions.
 
 ### Custom retry handling
 

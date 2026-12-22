@@ -46,4 +46,7 @@ In addition the arguments listed above, the following attributes are exported:
 * `psc_target_service` - The target service url used to set up private service connection to a Google API or a PSC Producer Service Attachment.
 * `default_port` - The RNEG default port.
 * `size` - Number of network endpoints in the network endpoint group.
+* `annotations` - Metadata defined as annotations on the network endpoint group.
+* `effective_annotations` - All of annotations (key/value pairs) present on the resource in GCP, including the annotations configured through Terraform, other clients and services.
+* `creation_timestamp` - Creation timestamp in RFC3339 text format.
 * `generated_id` - The uniquely generated identifier for the resource. This identifier is defined by the server.

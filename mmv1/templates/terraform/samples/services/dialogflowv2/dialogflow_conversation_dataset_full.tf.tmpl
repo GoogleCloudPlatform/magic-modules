@@ -1,4 +1,4 @@
-resource "google_dialogflow_conversation_dataset" "{{.PrimaryResourceId}}" {
+resource "google_dialogflow_conversation_dataset" "{{$.PrimaryResourceId}}" {
   location     = "global"
   display_name = "{{index $.ResourceIdVars "dataset_name"}}"
   description  = "A sample conversation dataset for model training."

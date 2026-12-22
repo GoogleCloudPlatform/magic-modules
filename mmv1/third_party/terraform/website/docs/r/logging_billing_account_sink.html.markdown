@@ -11,7 +11,7 @@ description: |-
     * [Exporting Logs](https://cloud.google.com/logging/docs/export)
 
 ~> **Note** You must have the "Logs Configuration Writer" IAM role (`roles/logging.configWriter`)
-[granted on the billing account](https://cloud.google.com/billing/reference/rest/v1/billingAccounts/getIamPolicy) to
+[granted on the billing account](https://docs.cloud.google.com/billing/reference/rest/v1/billingAccounts/getIamPolicy) to
 the credentials used with Terraform. [IAM roles granted on a billing account](https://cloud.google.com/billing/docs/how-to/billing-access) are separate from the
 typical IAM roles granted on a project.
 
@@ -85,6 +85,7 @@ The following arguments are supported:
     By default, Logging creates dated tables based on the log entries' timestamps, e.g. syslog_20170523. With partitioned
     tables, the date suffix is no longer present and [special query syntax](https://cloud.google.com/bigquery/docs/querying-partitioned-tables)
     has to be used instead. In both cases, tables are sharded based on UTC timezone.
+* `uses_timestamp_column_partitioning` - (Output) True if new timestamp column based partitioning is in use, false if legacy ingress-time partitioning is in use.
 
 <a name="nested_exclusions"></a>The `exclusions` block supports:
 
@@ -103,6 +104,12 @@ exported:
 
 * `writer_identity` - The identity associated with this sink. This identity must be granted write access to the
     configured `destination`.
+
+* `create_time` - The creation timestamp of the sink.
+
+* `update_time` - The last update timestamp of the sink.
+
+* `resource_name` - The resource name of the sink.
 
 ## Import
 

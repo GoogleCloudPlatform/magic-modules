@@ -343,7 +343,7 @@ The following arguments are supported:
 - - -
 
 * `settings` - (Optional) The settings to use for the database. The
-    configuration is detailed below. Required if `clone` is not set.
+    configuration is detailed [below](#nested_settings). Required if `clone` is not set.
 
 * `database_center_integration` - (Optional) The Database Center integration control. Supported values include `ENABLED` and `DISABLED`.
 * `database_version` - (Required) The MySQL, PostgreSQL or
@@ -354,7 +354,10 @@ SQL Server version to use. Supported values include `MYSQL_5_6`,
 `SQLSERVER_2022_WEB`, `SQLSERVER_2025_STANDARD`, `SQLSERVER_2025_ENTERPRISE`,
 `SQLSERVER_2025_EXPRESS`, `SQLSERVER_2025_WEB`.
 [Database Version Policies](https://cloud.google.com/sql/docs/db-versions)
-includes an up-to-date reference of supported versions.
+includes an up-to-date reference of supported versions. Upgrading to a higher
+version is performed in-place. Changing to a lower version of the same engine
+(for example, `POSTGRES_18` to `POSTGRES_16`) is not supported by Cloud SQL and
+forces recreation of the instance, which deletes its data.
 
 * `switch_transaction_logs_to_cloud_storage_enabled` - (Optional) When set to `true`, Cloud SQL instances can switch storing point-in-time recovery transaction logs from a data disk to Cloud Storage, freeing up data disk space and enabling longer retention windows. This is an input-only field that is not persisted in the API.
 
@@ -375,7 +378,7 @@ includes an up-to-date reference of supported versions.
     is not provided, the provider project is used.
 
 * `replica_configuration` - (Optional) The configuration for replication. The
-    configuration is detailed below.
+    configuration is detailed [below](#nested_replica_configuration).
 
 * `replica_names` - (Optional, Computed) List of replica names. Can be updated.
 
@@ -443,7 +446,7 @@ includes an up-to-date reference of supported versions.
 * `blue_green_deployment` - (Optional) The configuration for a Cloud SQL Blue-Green Deployment on this instance. The configuration is detailed below.
   ~> **WARNING:** Because `blue_green_deployment` is authoritatively managed by Terraform on the primary instance resource, if a Blue-Green Deployment is created on this instance outside of Terraform (for example, via `gcloud` or the Cloud Console) and the `blue_green_deployment` block is not present in your Terraform configuration, running `terraform apply` will delete the out-of-band Blue-Green Deployment along with its green target instance.
     
-The `settings` block supports:
+<a name="nested_settings"></a>The `settings` block supports:
 
 * `tier` - (Required) The machine type to use. See [tiers](https://cloud.google.com/sql/docs/admin-api/v1beta4/tiers)
     for more details and supported versions. Postgres supports only shared-core machine types,
@@ -512,6 +515,8 @@ The `settings` block supports:
 * `time_zone` - (Optional) The time_zone to be used by the database engine (supported only for SQL Server), in SQL Server timezone format.
 
 * `retain_backups_on_delete` - (Optional) When this parameter is set to true, Cloud SQL retains backups of the instance even after the instance is deleted. The `ON_DEMAND` backup will be retained until customer deletes the backup or the project. The `AUTOMATED` backup will be retained based on the backups retention setting.
+
+* `performance_capture_config` - (Optional) Configuration of Performance Capture. Structure is [documented below](#nested_settings_performance_capture_config).
 
 The optional `final_backup_config` subblock supports:
 
@@ -720,37 +725,37 @@ The optional `settings.password_validation_policy` subblock for instances declar
 
 * `enable_password_policy` - Enables or disable the password validation policy.
 
-The optional `settings.performance_capture_config` (Beta) subblock for instances declares Performance Capture configuration. It contains:
+<a name="nested_settings_performance_capture_config"></a>The optional `settings.performance_capture_config` subblock for instances declares Performance Capture configuration. It contains:
 
-* `enabled` - (Beta) True if the Performance Capture feature is enabled.
+* `enabled` - True if the Performance Capture feature is enabled.
 
-* `probing_interval_seconds` - (Beta) The time interval in seconds between any two probes.
+* `probing_interval_seconds` - The time interval in seconds between any two probes.
 
-* `probe_threshold` - (Beta) The minimum number of consecutive readings above threshold that triggers instance state capture.
+* `probe_threshold` - The minimum number of consecutive readings above threshold that triggers instance state capture.
 
-* `running_threads_threshold` - (Beta) The minimum number of server threads running to trigger the capture on primary.
+* `running_threads_threshold` - The minimum number of server threads running to trigger the capture on primary.
 
-* `seconds_behind_source_threshold` - (Beta) The minimum number of seconds replica must be lagging behind primary to trigger capture on replica.
+* `seconds_behind_source_threshold` - The minimum number of seconds replica must be lagging behind primary to trigger capture on replica.
 
-* `transaction_duration_threshold` - (Beta) The amount of time in seconds that a transaction needs to have been open before the watcher starts recording it.
+* `transaction_duration_threshold` - The amount of time in seconds that a transaction needs to have been open before the watcher starts recording it.
 
-* `cpu_utilization_threshold_percent` - (Beta) The minimum percentage of CPU utilization that triggers the performance capture. Valid range is 10 to 99. `0` disables the check.
+* `cpu_utilization_threshold_percent` - The minimum percentage of CPU utilization that triggers the performance capture. Valid range is 10 to 99. `0` disables the check.
 
-* `memory_usage_threshold_percent` - (Beta) The minimum percentage of memory usage that triggers the performance capture. Valid range is 10 to 99. `0` disables the check.
+* `memory_usage_threshold_percent` - The minimum percentage of memory usage that triggers the performance capture. Valid range is 10 to 99. `0` disables the check.
 
-* `history_list_length_threshold_count` - (Beta) The minimum number of undo log entries in the history list length that triggers the performance capture. Valid range is 10000 to 10000000. `0` disables the check.
+* `history_list_length_threshold_count` - The minimum number of undo log entries in the history list length that triggers the performance capture. Valid range is 10000 to 10000000. `0` disables the check.
 
-* `semaphore_wait_threshold_count` - (Beta) The minimum number of semaphore waits that triggers the performance capture. Valid range is 10 to 10000. `0` disables the check.
+* `semaphore_wait_threshold_count` - The minimum number of semaphore waits that triggers the performance capture. Valid range is 10 to 10000. `0` disables the check.
 
-* `transaction_lock_wait_threshold_count` - (Beta) The minimum number of transactions in lock wait state that triggers the performance capture. Valid range is 10 to 10000. `0` disables the check.
+* `transaction_lock_wait_threshold_count` - The minimum number of transactions in lock wait state that triggers the performance capture. Valid range is 10 to 10000. `0` disables the check.
 
-* `transaction_kill_threshold_seconds` - (Beta) The amount of time in seconds that a transaction needs to have been open before the watcher starts terminating it. Valid range is 60 to 604800. `0` disables termination.
+* `transaction_kill_threshold_seconds` - The amount of time in seconds that a transaction needs to have been open before the watcher starts terminating it. Valid range is 60 to 604800. `0` disables termination.
 
-* `transaction_kill_type` - (Beta) Determines which transactions are allowed to be terminated when they exceed `transaction_kill_threshold_seconds`. Possible values are: `TRANSACTION_KILL_TYPE_UNSPECIFIED`, `READ_ONLY_TRANSACTIONS`, `ALL_TRANSACTIONS`.
+* `transaction_kill_type` - Determines which transactions are allowed to be terminated when they exceed `transaction_kill_threshold_seconds`. Possible values are: `TRANSACTION_KILL_TYPE_UNSPECIFIED`, `READ_ONLY_TRANSACTIONS`, `ALL_TRANSACTIONS`.
 
-* `transaction_kill_excluded_user_hosts` - (Beta) A list of users to exclude from transaction termination. Entries can be in the format `user@host` or just `user`.
+* `transaction_kill_excluded_user_hosts` - A list of users to exclude from transaction termination. Entries can be in the format `user@host` or just `user`.
 
-The optional `replica_configuration` block must have `master_instance_name` set
+<a name="nested_replica_configuration"></a>The optional `replica_configuration` block must have `master_instance_name` set
 to work, cannot be updated and supports:
 
 ~> **Note:** `replica_configuration` field is not meant to be used if the master

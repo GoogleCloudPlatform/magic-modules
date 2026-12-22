@@ -57,7 +57,6 @@ parameters:
     type: String
     description: |
       The name of the location this config is located in.
-    min_version: beta
     url_param_only: true
     required: false
     immutable: true
@@ -67,13 +66,11 @@ parameters:
     description: |-
       The name of the project's VPC SC Config.
       Always of the form: projects/{project}/location/{location}/vpcscConfig
-    min_version: beta
     output: true
 properties:
   - name: vpcscPolicy
     type: Enum
     description: The VPC SC policy for project and location.
-    min_version: beta
     enum_values:
       - DENY
       - ALLOW

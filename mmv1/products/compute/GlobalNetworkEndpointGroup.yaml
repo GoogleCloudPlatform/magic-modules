@@ -93,6 +93,18 @@ properties:
     description: |
       The default port used if the port number is not specified in the
       network endpoint.
+  - name: 'annotations'
+    type: KeyValueAnnotations
+    description: |
+      Metadata defined as annotations on the network endpoint group.
+  - name: 'creationTimestamp'
+    type: Time
+    description: 'Creation timestamp in RFC3339 text format.'
+    output: true
+  - name: 'size'
+    type: Integer
+    description: 'Number of network endpoints in the network endpoint group.'
+    output: true
   - name: 'generated_id'
     type: Integer
     api_name: 'id'

@@ -52,30 +52,24 @@ func checkUnguardedBetaTest(files []ChangedFile) ([]Finding, error) {
 			continue
 		}
 
-		beforeCounts := make(map[betaTestRefKey]int)
+		var beforeRefs []betaTestRef
 		if len(bytes.TrimSpace(f.Before)) > 0 {
-			beforeRefs, err := findBetaTestRefs(f.Path, f.Before)
+			beforeRefs, err = findBetaTestRefs(f.Path, f.Before)
 			if err != nil {
 				// On a .go.tmpl -> .go GA promotion rename, Before contains Go template
 				// directives; treat Before as empty so any remaining beta refs in After are flagged.
 				if !bytes.Contains(f.Before, []byte("{{")) {
 					return nil, fmt.Errorf("parse %s (before): %w", f.Path, err)
 				}
-			} else {
-				for _, r := range beforeRefs {
-					beforeCounts[betaTestRefKey{enclosing: r.enclosing, kind: r.kind}]++
-				}
+				beforeRefs = nil
 			}
 		}
 
 		afterLines := strings.Split(string(f.After), "\n")
-		for _, r := range afterRefs {
-			key := betaTestRefKey{enclosing: r.enclosing, kind: r.kind}
-			if beforeCounts[key] > 0 {
-				beforeCounts[key]--
-				continue
-			}
-
+		for _, r := range filterAddedItems(beforeRefs, afterRefs, f.Before, f.After,
+			func(r betaTestRef) betaTestRefKey { return betaTestRefKey{enclosing: r.enclosing, kind: r.kind} },
+			func(r betaTestRef) int { return r.line },
+		) {
 			lineText := ""
 			if r.line > 0 && r.line <= len(afterLines) {
 				lineText = afterLines[r.line-1]

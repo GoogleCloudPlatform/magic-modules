@@ -46,6 +46,11 @@ api_version:
   ga: '2026-11-01'
 custom_code:
 include_in_tgc_next: true
+sweeper:
+  dependencies:
+    - "google_compute_backend_service"
+    - "google_compute_region_backend_service"
+    - "ComputeTargetPool"
 samples:
   - name: 'http_health_check_basic'
     primary_resource_id: 'default'

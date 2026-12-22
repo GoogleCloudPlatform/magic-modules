@@ -14,36 +14,6 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/services/tags"
 )
 
-func TestAccComputeReservation_update(t *testing.T) {
-	t.Parallel()
-
-	reservationName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeReservationDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeReservation_basic(reservationName, "2"),
-			},
-			{
-				ResourceName:      "google_compute_reservation.reservation",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-			{
-				Config: testAccComputeReservation_basic(reservationName, "1"),
-			},
-			{
-				ResourceName:      "google_compute_reservation.reservation",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
 func TestAccComputeReservation_deleteAtTime(t *testing.T) {
 	acctest.SkipIfVcr(t) // timestamp
 	t.Parallel()
@@ -101,23 +71,6 @@ func TestAccComputeReservation_deleteAfterDuration(t *testing.T) {
 			},
 		},
 	})
-}
-
-func testAccComputeReservation_basic(reservationName, count string) string {
-	return fmt.Sprintf(`
-resource "google_compute_reservation" "reservation" {
-  name = "%s"
-  zone = "us-central1-a"
-
-  specific_reservation {
-    count = %s
-    instance_properties {
-      min_cpu_platform = "Intel Cascade Lake"
-      machine_type     = "n2-standard-2"
-    }
-  }
-}
-`, reservationName, count)
 }
 
 func testAccComputeReservation_deleteAtTime(reservationName, time string) string {

@@ -56,6 +56,20 @@ samples:
           project: PROJECT_NAME
         ignore_read_extra:
           - project
+  - name: scc_project_notification_config_update
+    primary_resource_id: custom_notification_config
+    exclude_basic_doc: true
+    resource_id_vars:
+      topic_name: my-topic
+      config_id: my-config
+    test_env_vars:
+      project: PROJECT_NAME
+    ignore_read_extra:
+      - project
+    steps:
+      - name: scc_project_notification_config_basic
+      - name: scc_project_notification_config_update
+      - name: scc_project_notification_config_empty_filter
 parameters:
   - name: configId
     type: String

@@ -69,6 +69,18 @@ samples:
           api_id: my-api
           config_id: my-config
           gateway_id: my-gateway
+  - name: apigateway_gateway_basic_update
+    primary_resource_id: api_gw
+    exclude_basic_doc: true
+    resource_id_vars:
+      api_id: my-api
+      config_id: my-config
+      gateway_id: my-gateway
+    steps:
+      - name: apigateway_gateway_basic
+        exclude_import_test: true
+      - name: apigateway_gateway_basic_update
+        exclude_import_test: true
 parameters:
   - name: region
     type: String

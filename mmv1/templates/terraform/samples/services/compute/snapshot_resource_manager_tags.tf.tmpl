@@ -1,0 +1,39 @@
+resource "google_tags_tag_key" "tag_key" {
+  parent     = "projects/{{index $.TestEnvVars "project_id"}}"
+  short_name = "{{index $.ResourceIdVars "tag_key_short_name"}}"
+}
+
+resource "google_tags_tag_value" "tag_value" {
+  parent     = "tagKeys/${google_tags_tag_key.tag_key.name}"
+  short_name = "{{index $.ResourceIdVars "tag_value_short_name"}}"
+}
+
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_disk" "foobar" {
+  name  = "{{index $.ResourceIdVars "disk_name"}}"
+  image = data.google_compute_image.my_image.self_link
+  size  = 10
+  type  = "pd-ssd"
+  zone  = "us-central1-a"
+}
+
+resource "google_compute_instant_snapshot" "foobar" {
+  name        = "{{index $.ResourceIdVars "instant_snapshot_name"}}"
+  zone        = "us-central1-a"
+  source_disk = google_compute_disk.foobar.id
+}
+
+resource "google_compute_snapshot" "{{$.PrimaryResourceId}}" {
+  name                    = "{{index $.ResourceIdVars "snapshot_name"}}"
+  zone                    = "us-central1-a"
+  source_instant_snapshot = google_compute_instant_snapshot.foobar.id
+  params {
+    resource_manager_tags = {
+      "${google_tags_tag_key.tag_key.id}" = "${google_tags_tag_value.tag_value.id}"
+    }
+  }
+}

@@ -1,0 +1,202 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: DeploymentGroup
+description: |
+  A DeploymentGroup is a collection of DeploymentUnits in a DAG-like structure.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/infrastructure-manager/docs
+  api: https://cloud.google.com/infrastructure-manager/docs/reference/rest/v1/projects.locations.deploymentGroups
+base_url: projects/{{project}}/locations/{{location}}/deploymentGroups
+self_link: projects/{{project}}/locations/{{location}}/deploymentGroups/{{deployment_group_id}}
+create_url: projects/{{project}}/locations/{{location}}/deploymentGroups?deploymentGroupId={{deployment_group_id}}
+update_mask: true
+update_verb: PATCH
+id_format: projects/{{project}}/locations/{{location}}/deploymentGroups/{{deployment_group_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/deploymentGroups/{{deployment_group_id}}
+  - '{{project}}/{{location}}/{{deployment_group_id}}'
+  - '{{location}}/{{deployment_group_id}}'
+autogen_async: true
+async:
+  type: OpAsync
+  operation:
+    base_url: '{{op_id}}'
+  actions: [create, delete, update]
+sweeper:
+  query_string: '?force=true&deploymentReferencePolicy=IGNORE_DEPLOYMENT_REFERENCES'
+deletion_policy_custom_docs: true
+custom_code:
+  pre_delete: templates/terraform/pre_delete/config_deployment_group.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/config_deployment_group.go.tmpl
+samples:
+  - name: config_deployment_group_basic
+    primary_resource_id: default
+    resource_id_vars:
+      deployment_group_id: my-deployment-group
+  - name: config_deployment_group_full
+    primary_resource_id: default
+    external_providers:
+      - time
+    resource_id_vars:
+      deployment_group_id: my-dg-full
+      account_id: dg-sa
+      bucket_name: dg-bp-bucket
+      deployment_1_name: dg-dep-1
+      deployment_2_name: dg-dep-2
+    ignore_read_extra:
+      # deletion_policy is a client-side virtual field not returned by the API.
+      - deletion_policy
+    steps:
+      - name: config_deployment_group_full
+      - name: config_deployment_group_full_update
+      - name: config_deployment_group_full_unset_fields
+      - name: config_deployment_group_full_unset_units
+      - name: config_deployment_group_full_reattach
+        config_path: templates/terraform/samples/services/config/config_deployment_group_full.tf.tmpl
+virtual_fields:
+  - name: deletion_policy
+    type: String
+    # Excluded from schema generation due to Universal Deletion Policy; used for custom docs only.
+    exclude: true
+    description: |
+      The deletion policy for the deployment group. Defaults to `DELETE`.
+      Setting `FORCE` deletes the deployment group along with any revisions (`force=true`)
+      and ignores any referenced deployments (`deploymentReferencePolicy=IGNORE_DEPLOYMENT_REFERENCES`).
+      Setting `DELETE` deletes the deployment group only if it has no revisions and no active
+      referenced deployments.
+
+      When a `terraform destroy` or `terraform apply` would delete the resource,
+      the command will fail if this field is set to `PREVENT` in Terraform state.
+      When set to `ABANDON`, the command will remove the resource from Terraform
+      management without updating or deleting the resource in the API.
+parameters:
+  - name: location
+    type: String
+    description: |
+      The location for the resource.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: deployment_group_id
+    type: String
+    description: |
+      The user-specified ID of the deployment group.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The name of the deployment group.
+      Format: `projects/{project_id}/locations/{location}/deploymentGroups/{deployment_group}`.
+    output: true
+  - name: createTime
+    type: Time
+    description: |
+      Time when the deployment group was created.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Time when the deployment group was last updated.
+    output: true
+  - name: labels
+    type: KeyValueLabels
+    description: |
+      User-defined metadata for the deployment group.
+  - name: annotations
+    type: KeyValueAnnotations
+    description: |
+      Arbitrary key-value metadata storage e.g. to help client tools identify
+      deployment group during automation. See https://google.aip.dev/148#annotations
+      for details on format and size limitations.
+  - name: state
+    type: String
+    description: |
+      Current state of the deployment group.
+      Possible values: `STATE_UNSPECIFIED`, `CREATING`, `ACTIVE`, `UPDATING`,
+      `DELETING`, `FAILED`, `SUSPENDED`, `DELETED`.
+    output: true
+  - name: stateDescription
+    type: String
+    description: |
+      Additional information regarding the current state.
+    output: true
+  - name: deploymentUnits
+    type: Array
+    description: |
+      The deployment units of the deployment group in a DAG like structure.
+      When a deployment group is being provisioned, the deployment units are
+      deployed in a DAG order.
+      The provided units must be in a DAG order, otherwise an error will be returned.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: id
+          type: String
+          description: |
+            The id of the deployment unit. Must be unique within the deployment group.
+          required: true
+        - name: deployment
+          type: String
+          description: |
+            The name of the deployment to be provisioned.
+            Format: `projects/{project_id}/locations/{location}/deployments/{deployment}`.
+        - name: dependencies
+          type: Array
+          description: |
+            The IDs of the deployment units within the deployment group that this unit depends on.
+          item_type:
+            type: String
+  - name: provisioningState
+    type: String
+    description: |
+      The provisioning state of the deployment group.
+      Possible values: `PROVISIONING_STATE_UNSPECIFIED`, `PROVISIONING`, `PROVISIONED`,
+      `FAILED_TO_PROVISION`, `DEPROVISIONING`, `DEPROVISIONED`, `FAILED_TO_DEPROVISION`.
+    output: true
+  - name: provisioningStateDescription
+    type: String
+    description: |
+      Additional information regarding the current provisioning state.
+    output: true
+  - name: provisioningError
+    type: NestedObject
+    description: |
+      The error status of the deployment group provisioning or deprovisioning.
+    output: true
+    properties:
+      - name: code
+        type: Integer
+        description: |
+          The status code, which should be an enum value of `google.rpc.Code`.
+        output: true
+      - name: message
+        type: String
+        description: |
+          A developer-facing error message, which should be in English. Any
+          user-facing error message should be localized and sent in the
+          `google.rpc.Status.details` field, or localized by the client.
+        output: true
+      - name: details
+        type: Array
+        description: |
+          A list of messages that carry the error details. There is a common set of
+          message types for APIs to use.
+        output: true
+        item_type:
+          type: KeyValuePairs

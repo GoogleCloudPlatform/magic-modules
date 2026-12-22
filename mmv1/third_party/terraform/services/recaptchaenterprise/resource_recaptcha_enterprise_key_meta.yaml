@@ -6,6 +6,7 @@ api_resource_type_kind: 'Key'
 fields:
   - api_field: 'androidSettings.allowAllPackageNames'
   - api_field: 'androidSettings.allowedPackageNames'
+  - api_field: 'androidSettings.supportNonGoogleAppStoreDistribution'
   - api_field: 'createTime'
   - api_field: 'displayName'
   - field: 'effective_labels'
@@ -13,6 +14,9 @@ fields:
   - api_field: 'expressSettings'
   - api_field: 'iosSettings.allowAllBundleIds'
   - api_field: 'iosSettings.allowedBundleIds'
+  - api_field: 'iosSettings.appleDeveloperId.keyId'
+  - api_field: 'iosSettings.appleDeveloperId.privateKey'
+  - api_field: 'iosSettings.appleDeveloperId.teamId'
   - api_field: 'labels'
   - api_field: 'name'
   - field: 'project'
@@ -31,6 +35,7 @@ fields:
   - field: 'deletion_policy'
     provider_only: true
   - api_field: 'webSettings.challengeSettings.defaultSettings.scoreThreshold'
-  - field: 'web_settings.challenge_settings.action_settings.action'
-    provider_only: true
-  - api_field: 'webSettings.challengeSettings.actionSettings.scoreThreshold'
+  - api_field: 'webSettings.challengeSettings.actionSettings.key'
+    field: 'web_settings.challenge_settings.action_settings.action'
+  - api_field: 'webSettings.challengeSettings.actionSettings.value.scoreThreshold'
+    field: 'web_settings.challenge_settings.action_settings.score_threshold'

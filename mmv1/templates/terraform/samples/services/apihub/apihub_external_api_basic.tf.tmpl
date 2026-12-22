@@ -1,0 +1,6 @@
+resource "google_apihub_external_api" "{{$.PrimaryResourceId}}" {
+  project         = "{{index $.Vars "project"}}"
+  location        = "us-central1"
+  external_api_id = "{{index $.ResourceIdVars "external_api_id"}}"
+  display_name    = "Example External API"
+}

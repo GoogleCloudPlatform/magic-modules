@@ -36,11 +36,68 @@ custom_code:
 samples:
   - name: identity_platform_default_supported_idp_config_basic
     primary_resource_id: idp_config
-    # Skip test due to operating on singleton and the handwritten update test handles this
-    # If we could spin up a project and enable identity platform we could test this separately
-    exclude_test: true
+    sequential_test_group: DefaultSupportedIdpConfig
     steps:
       - name: identity_platform_default_supported_idp_config_basic
+        vars:
+          enabled: true
+          client_secret: secret
+      - name: identity_platform_default_supported_idp_config_basic
+        vars:
+          enabled: false
+          client_secret: anothersecret
+  - name: identity_platform_default_supported_idp_config_apple
+    primary_resource_id: idp_config
+    sequential_test_group: DefaultSupportedIdpConfig
+    resource_id_vars:
+      client_id: apple-client
+    vars:
+      fixtures_dir: path/to
+    test_vars_overrides:
+      fixtures_dir: testAccIdentityPlatformCertManagerFixturesDir(t)
+    steps:
+      - name: identity_platform_default_supported_idp_config_apple
+        vars:
+          bundle_ids: '["com.example.app-b", "com.example.app-a"]'
+          key_id: KEY1234567
+          private_key_file: private-key.pem
+          team_id: TEAM123456
+      - name: identity_platform_default_supported_idp_config_apple
+        vars:
+          bundle_ids: '["com.example.app-updated"]'
+          key_id: KEY7654321
+          private_key_file: private-key-updated.pem
+          team_id: TEAM654321
+      - name: identity_platform_default_supported_idp_config_apple_write_only
+        vars:
+          bundle_ids: '["com.example.app-updated"]'
+          key_id: KEY7654321
+          private_key_file: private-key.pem
+          private_key_wo_version: '1'
+          team_id: TEAM654321
+      - name: identity_platform_default_supported_idp_config_apple_write_only
+        vars:
+          bundle_ids: '["com.example.app-wo"]'
+          key_id: KEY7654321
+          private_key_file: private-key-updated.pem
+          private_key_wo_version: '2'
+          team_id: TEAM654321
+      - name: identity_platform_default_supported_idp_config_apple
+        vars:
+          bundle_ids: '["com.example.app-updated"]'
+          key_id: KEY7654321
+          private_key_file: private-key-updated.pem
+          team_id: TEAM654321
+      - name: identity_platform_default_supported_idp_config_apple_unset_code_flow
+        vars:
+          bundle_ids: '["com.example.app-updated"]'
+      - name: identity_platform_default_supported_idp_config_apple
+        vars:
+          bundle_ids: null
+          key_id: KEY1112223
+          private_key_file: private-key.pem
+          team_id: TEAM111222
+      - name: identity_platform_default_supported_idp_config_apple_unset
 parameters:
 properties:
   - name: name
@@ -89,3 +146,43 @@ properties:
     type: Boolean
     description: |
       If this IDP allows the user to sign in
+  - name: appleSignInConfig
+    type: NestedObject
+    description: |
+      Additional config for Apple-based projects. Only applicable when `idp_id` is `apple.com`.
+    properties:
+      - name: bundleIds
+        type: Array
+        description: |
+          A list of Bundle IDs usable by this project.
+        min_size: 1
+        item_type:
+          type: String
+        at_least_one_of:
+          - apple_sign_in_config.0.bundle_ids
+          - apple_sign_in_config.0.code_flow_config
+      - name: codeFlowConfig
+        type: NestedObject
+        description: |
+          Additional config for Apple for code flow.
+        at_least_one_of:
+          - apple_sign_in_config.0.bundle_ids
+          - apple_sign_in_config.0.code_flow_config
+        properties:
+          - name: keyId
+            type: String
+            description: |
+              Key ID for the private key.
+            required: true
+          - name: privateKey
+            type: String
+            description: |
+              Private key used for signing the client secret JWT.
+            required: true
+            ignore_read: true
+            write_only: true
+          - name: teamId
+            type: String
+            description: |
+              Apple Developer Team ID.
+            required: true

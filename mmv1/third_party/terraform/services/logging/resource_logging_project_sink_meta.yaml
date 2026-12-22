@@ -7,6 +7,8 @@ api_variant_patterns:
   - 'projects/{project}/sinks/{sink}'
 fields:
   - api_field: 'bigqueryOptions.usePartitionedTables'
+  - api_field: 'bigqueryOptions.usesTimestampColumnPartitioning'
+  - api_field: 'createTime'
   - field: 'custom_writer_identity'
   - api_field: 'description'
   - api_field: 'destination'
@@ -18,7 +20,9 @@ fields:
   - api_field: 'filter'
   - api_field: 'name'
   - field: 'project'
+  - api_field: 'resourceName'
   - field: 'unique_writer_identity'
+  - api_field: 'updateTime'
   - api_field: 'writerIdentity'
   - field: 'deletion_policy'
     provider_only: true

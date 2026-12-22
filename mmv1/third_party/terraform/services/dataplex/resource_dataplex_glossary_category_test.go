@@ -20,6 +20,7 @@ func TestAccDataplexGlossaryCategory_update(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataplexGlossaryCategoryDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDataplexGlossaryCategory_dataplexGlossaryCategoryFull(context),

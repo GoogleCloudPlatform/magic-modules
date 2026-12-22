@@ -6,16 +6,27 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
 	if len(original) == 0 {
 		return nil
 	}
-	// if automated_backup_config is not defined 
+	// If automatedBackupMode is DISABLED and automated_backup_config is not defined in state/config, return nil.
 	if original["automatedBackupMode"] == "DISABLED" {
-		return nil
+		if d == nil {
+			return nil
+		}
+		if abc, ok := d.Get("automated_backup_config").([]interface{}); !ok || len(abc) == 0 {
+			return nil
+		}
 	}
 	transformed := make(map[string]interface{})
+	transformed["automated_backup_mode"] =
+		flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}AutomatedBackupMode(original["automatedBackupMode"], d, config)
 	transformed["fixed_frequency_schedule"] =
 		flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}FixedFrequencySchedule(original["fixedFrequencySchedule"], d, config)
 	transformed["retention"] =
 		flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}Retention(original["retention"], d, config)
 	return []interface{}{transformed}
+}
+
+func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}AutomatedBackupMode(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	return v
 }
 func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}FixedFrequencySchedule(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
 	if v == nil {

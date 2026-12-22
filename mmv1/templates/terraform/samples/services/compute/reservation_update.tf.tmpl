@@ -1,0 +1,11 @@
+resource "google_compute_reservation" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "reservation_name"}}"
+  zone = "us-central1-c"
+
+  specific_reservation {
+    count = {{index $.Vars "count"}}
+    instance_properties {
+      machine_type = "e2-standard-2"
+    }
+  }
+}

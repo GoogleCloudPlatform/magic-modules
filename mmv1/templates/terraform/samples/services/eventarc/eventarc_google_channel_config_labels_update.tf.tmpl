@@ -1,0 +1,8 @@
+resource "google_eventarc_google_channel_config" "{{$.PrimaryResourceId}}" {
+  location = "{{index $.TestEnvVars "region"}}"
+  name     = "projects/{{index $.TestEnvVars "project_name"}}/locations/{{index $.TestEnvVars "region"}}/googleChannelConfig"
+  labels = {
+    foo  = "baz"
+    key2 = "val2"
+  }
+}

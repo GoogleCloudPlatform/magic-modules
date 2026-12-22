@@ -53,6 +53,21 @@ samples:
     exclude_test: true
     steps:
       - name: privileged_access_manager_settings_basic
+  - name: privileged_access_manager_settings_empty
+    primary_resource_id: settings
+    min_version: beta
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    steps:
+      - name: privileged_access_manager_settings_empty
+        resource_id_vars:
+          folder_name: my-folder
+        test_vars_overrides:
+          folder_name: '"tf-test-" + randomSuffix'
+        test_env_vars:
+          org_id: ORG_ID
+        exclude_import_test: true
 parameters:
   - name: location
     type: String

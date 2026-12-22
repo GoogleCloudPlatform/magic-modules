@@ -23,11 +23,27 @@ references:
   api: 'https://cloud.google.com/network-intelligence-center/docs/reference/networkmanagement/rest/v1/projects.locations.networkMonitoringProviders'
 docs:
 samples:
-  - name: 'network_management_network_monitoring_provider_basic'
+  - name: 'basic'
     primary_resource_id: 'provider'
-    exclude_test: true
+    sequential_test_group: 'NetworkMonitoringProvider'
+    # deletion_policy is a virtual field that is never read back from the API.
+    ignore_read_extra:
+      - 'deletion_policy'
     steps:
       - name: 'network_management_network_monitoring_provider_basic'
+        resource_id_vars:
+          network_monitoring_provider_id: 'my-provider'
+  - name: 'deletion_policy'
+    primary_resource_id: 'provider'
+    sequential_test_group: 'NetworkMonitoringProvider'
+    exclude_basic_doc: true
+    # deletion_policy is a virtual field that is never read back from the API.
+    ignore_read_extra:
+      - 'deletion_policy'
+    steps:
+      - name: 'network_management_network_monitoring_provider_deletion_policy'
+        resource_id_vars:
+          network_monitoring_provider_id: 'provider-dp'
 base_url: 'projects/{{project}}/locations/{{location}}/networkMonitoringProviders'
 self_link: 'projects/{{project}}/locations/{{location}}/networkMonitoringProviders/{{network_monitoring_provider_id}}'
 create_url: 'projects/{{project}}/locations/{{location}}/networkMonitoringProviders?networkMonitoringProviderId={{network_monitoring_provider_id}}'

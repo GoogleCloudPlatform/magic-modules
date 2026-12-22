@@ -134,8 +134,8 @@ func matchUnexplainedGoSkipCall(call *ast.CallExpr, tParam string) string {
 	if !ok {
 		return ""
 	}
-	if recv.Name == "acctest" && sel.Sel.Name == "SkipIfVcr" {
-		return "acctest.SkipIfVcr"
+	if recv.Name == "acctest" && (sel.Sel.Name == "SkipIfVcr" || sel.Sel.Name == "SkipTestUntil") {
+		return "acctest." + sel.Sel.Name
 	}
 	if recv.Name != "t" && (tParam == "" || recv.Name != tParam) {
 		return ""

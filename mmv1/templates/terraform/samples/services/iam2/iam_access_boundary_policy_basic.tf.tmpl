@@ -35,14 +35,14 @@ resource "google_access_context_manager_access_policy" "access-policy" {
 resource "google_iam_access_boundary_policy" "{{$.PrimaryResourceId}}" {
   parent   = urlencode("cloudresourcemanager.googleapis.com/projects/${google_project.project.project_id}")
   name     = "{{index $.ResourceIdVars "policy_name"}}"
-  display_name = "My AB policy"
+  display_name = "{{index $.Vars "display_name"}}"
   rules {
-    description = "AB rule"
+    description = "{{index $.Vars "rule_description"}}"
     access_boundary_rule {
       available_resource = "*"
       available_permissions = ["*"]
       availability_condition {
-        title = "Access level expr"
+        title = "{{index $.Vars "condition_title"}}"
         expression = "request.matchAccessLevels('${google_project.project.org_id}', ['${google_access_context_manager_access_level.test-access.name}'])"
       }
     }
