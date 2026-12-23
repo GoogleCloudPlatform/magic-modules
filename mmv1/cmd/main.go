@@ -117,6 +117,8 @@ func main() {
 	switch *typeFlag {
 	case "product":
 		generator.GenerateProductFile(*outputPathFlag)
+	case "product_test_main":
+		generator.GenerateProductTestMainFile(*outputPathFlag)
 	case "resource":
 		generator.GenerateResourceFile(*product.Objects[0], *outputPathFlag)
 	case "metadata":

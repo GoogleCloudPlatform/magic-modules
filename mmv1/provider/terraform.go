@@ -375,17 +375,20 @@ func (t *Terraform) GenerateSingularDataSourceTests(object api.Resource, templat
 
 }
 
-// GenerateProduct creates the product.go file for a given service directory.
-// This will be used to seed the directory and add a package-level comment
-// specific to the product.
+// GenerateProduct creates the product.go and test_main_generated_test.go files for a given service directory.
+// product.go seeds the directory and adds a package-level comment specific to the product;
+// test_main_generated_test.go hooks package-level test helpers such as output-field verification.
 func (t *Terraform) GenerateProduct(outputFolder string) {
 	targetFolder := t.makeFolder(outputFolder, t.FolderName(), "services", t.Product.ApiName)
 	targetFilePath := path.Join(targetFolder, "product.go")
 	templateData := NewTemplateData(outputFolder, t.TargetVersionName, t.templateFS)
 	templateData.GenerateProductFile(targetFilePath, *t.Product)
+
+	testMainPath := path.Join(targetFolder, "test_main_generated_test.go")
+	templateData.GenerateProductTestMainFile(testMainPath, *t.Product)
 }
 
-// GenerateProduct creates the product.go file for the bazel version of the MM compiler.
+// GenerateProductFile creates the product.go file for the bazel version of the MM compiler.
 func (t *Terraform) GenerateProductFile(targetFilePath string) {
 	targetFolder := path.Dir(targetFilePath)
 	if err := os.MkdirAll(targetFolder, os.ModePerm); err != nil {
@@ -394,6 +397,17 @@ func (t *Terraform) GenerateProductFile(targetFilePath string) {
 
 	templateData := NewTemplateData("", t.TargetVersionName, t.templateFS)
 	templateData.GenerateProductFile(targetFilePath, *t.Product)
+}
+
+// GenerateProductTestMainFile creates the test_main_generated_test.go file for the bazel version of the MM compiler.
+func (t *Terraform) GenerateProductTestMainFile(targetFilePath string) {
+	targetFolder := path.Dir(targetFilePath)
+	if err := os.MkdirAll(targetFolder, os.ModePerm); err != nil {
+		log.Println(fmt.Errorf("error creating parent directory %v: %v", targetFolder, err))
+	}
+
+	templateData := NewTemplateData("", t.TargetVersionName, t.templateFS)
+	templateData.GenerateProductTestMainFile(targetFilePath, *t.Product)
 }
 
 func (t *Terraform) GenerateOperation(outputFolder string) {

@@ -104,6 +104,14 @@ func (td *TemplateData) GenerateProductFile(filePath string, product api.Product
 	td.GenerateFile(filePath, templatePath, product, true, templates...)
 }
 
+func (td *TemplateData) GenerateProductTestMainFile(filePath string, product api.Product) {
+	templatePath := "templates/terraform/product_test_main.go.tmpl"
+	templates := []string{
+		templatePath,
+	}
+	td.GenerateFile(filePath, templatePath, product, true, templates...)
+}
+
 func (td *TemplateData) GenerateOperationFile(filePath string, resource api.Resource) {
 	templatePath := "templates/terraform/operation.go.tmpl"
 	templates := []string{

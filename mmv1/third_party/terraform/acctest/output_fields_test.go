@@ -2,6 +2,7 @@ package acctest
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -129,15 +130,24 @@ func syntheticOutputSchemaIndex() *outputSchemaIndex {
 	}
 
 	return &outputSchemaIndex{
+		knownPackages: map[string]struct{}{
+			"compute":      {},
+			"storage":      {},
+			"pubsub":       {},
+			"cloudbilling": {},
+		},
 		schemas: map[schemaLookupKey]*resourceOutputSchema{
 			{Mode: tfjson.ManagedResourceMode, Type: "google_test_sdk_resource"}: buildResourceOutputSchemaFromV5(
-				tfjson.ManagedResourceMode, "google_test_sdk_resource", v5Resource, true,
+				tfjson.ManagedResourceMode, "google_test_sdk_resource", "compute", v5Resource, true,
 			),
 			{Mode: tfjson.DataResourceMode, Type: "google_test_sdk_resource"}: buildResourceOutputSchemaFromV5(
-				tfjson.DataResourceMode, "google_test_sdk_resource", v5DataSource, true,
+				tfjson.DataResourceMode, "google_test_sdk_resource", "compute", v5DataSource, true,
 			),
 			{Mode: tfjson.ManagedResourceMode, Type: "google_test_fw_resource"}: buildResourceOutputSchemaFromV6(
-				tfjson.ManagedResourceMode, "google_test_fw_resource", v6FrameworkResource, false,
+				tfjson.ManagedResourceMode, "google_test_fw_resource", "storage", v6FrameworkResource, false,
+			),
+			{Mode: tfjson.ManagedResourceMode, Type: "google_test_unmapped_owner"}: buildResourceOutputSchemaFromV5(
+				tfjson.ManagedResourceMode, "google_test_unmapped_owner", "legacy_alias", v5DataSource, true,
 			),
 		},
 	}
@@ -149,13 +159,16 @@ func TestOutputFieldSchemaDiscovery_LiveProvider(t *testing.T) {
 		t.Fatalf("loadProviderOutputSchemas() error = %v", err)
 	}
 
-	// Verify an SDKv2 resource schema is loaded with nested & top-level outputs.
+	// SDKv2 resource schema and owning package.
 	neg, ok := idx.get(tfjson.ManagedResourceMode, "google_compute_network_endpoint_group")
 	if !ok {
 		t.Fatalf("expected google_compute_network_endpoint_group in SDKv2 schema index")
 	}
 	if !neg.IsSDKv2 {
 		t.Errorf("expected google_compute_network_endpoint_group IsSDKv2 = true")
+	}
+	if neg.OwnerPackage != "compute" {
+		t.Errorf("google_compute_network_endpoint_group OwnerPackage = %q, want %q", neg.OwnerPackage, "compute")
 	}
 	if node, ok := neg.NodesByPath["self_link"]; !ok || !node.IsOutputOnly {
 		t.Errorf("expected self_link to be IsOutputOnly on google_compute_network_endpoint_group, got %+v (ok=%v)", node, ok)
@@ -164,16 +177,25 @@ func TestOutputFieldSchemaDiscovery_LiveProvider(t *testing.T) {
 		t.Errorf("expected OutputLeaves to include self_link, got %v", neg.OutputLeaves)
 	}
 
-	// Verify a data source schema is loaded distinctly under DataResourceMode.
+	// Data source schema with distinct mode and owning package.
 	ds, ok := idx.get(tfjson.DataResourceMode, "google_compute_network_endpoint_group")
 	if !ok {
 		t.Fatalf("expected data.google_compute_network_endpoint_group in schema index")
 	}
-	if _, ok := ds.NodesByPath["self_link"]; !ok {
-		t.Errorf("expected self_link on data.google_compute_network_endpoint_group")
+	if ds.OwnerPackage != "compute" {
+		t.Errorf("data.google_compute_network_endpoint_group OwnerPackage = %q, want %q", ds.OwnerPackage, "compute")
 	}
 
-	// Verify a Plugin Framework resource is loaded with IsSDKv2 = false.
+	// Data source whose registry ProductName ("billing") differs from Go package ("cloudbilling").
+	billingDS, ok := idx.get(tfjson.DataResourceMode, "google_billing_account")
+	if !ok {
+		t.Fatalf("expected data.google_billing_account in schema index")
+	}
+	if billingDS.OwnerPackage != "cloudbilling" {
+		t.Errorf("data.google_billing_account OwnerPackage = %q, want %q", billingDS.OwnerPackage, "cloudbilling")
+	}
+
+	// Plugin Framework resource with IsSDKv2 = false and owning package.
 	fw, ok := idx.get(tfjson.ManagedResourceMode, "google_storage_notification")
 	if !ok {
 		t.Fatalf("expected google_storage_notification (Plugin Framework) in schema index")
@@ -181,8 +203,18 @@ func TestOutputFieldSchemaDiscovery_LiveProvider(t *testing.T) {
 	if fw.IsSDKv2 {
 		t.Errorf("expected google_storage_notification IsSDKv2 = false")
 	}
-	if node, ok := fw.NodesByPath["self_link"]; !ok || !node.IsOutputOnly {
-		t.Errorf("expected self_link to be IsOutputOnly on google_storage_notification, got %+v (ok=%v)", node, ok)
+	if fw.OwnerPackage != "storage" {
+		t.Errorf("google_storage_notification OwnerPackage = %q, want %q", fw.OwnerPackage, "storage")
+	}
+
+	// Test-only provider config data sources.
+	sdkCfg, ok := idx.get(tfjson.DataResourceMode, "google_provider_config_sdk")
+	if !ok || sdkCfg.OwnerPackage != "provider" {
+		t.Errorf("google_provider_config_sdk = %+v (ok=%v), want OwnerPackage=provider", sdkCfg, ok)
+	}
+	fwCfg, ok := idx.get(tfjson.DataResourceMode, "google_provider_config_plugin_framework")
+	if !ok || fwCfg.OwnerPackage != "fwprovider" || fwCfg.IsSDKv2 {
+		t.Errorf("google_provider_config_plugin_framework = %+v (ok=%v), want OwnerPackage=fwprovider IsSDKv2=false", fwCfg, ok)
 	}
 }
 
@@ -206,7 +238,6 @@ func TestOutputFieldSchemaLeaves(t *testing.T) {
 	if !slices.Equal(sdkSchema.OutputLeaves, wantSDKLeaves) {
 		t.Errorf("SDKv2 OutputLeaves mismatch:\ngot:  %v\nwant: %v", sdkSchema.OutputLeaves, wantSDKLeaves)
 	}
-	// Optional+Computed should be IsComputed but not IsOutputOnly.
 	apiDefaultNode := sdkSchema.NodesByPath["api_defaulted"]
 	if apiDefaultNode == nil || !apiDefaultNode.IsComputed || apiDefaultNode.IsOutputOnly {
 		t.Errorf("api_defaulted = %+v, want IsComputed=true IsOutputOnly=false", apiDefaultNode)
@@ -268,7 +299,7 @@ func TestEvaluateOutputField_SDKv2AndFramework(t *testing.T) {
 	}{
 		{"creation_timestamp", OutputFieldPopulated},
 		{"secret_token", OutputFieldUnset},
-		{"id", OutputFieldUnset}, // nil
+		{"id", OutputFieldUnset},
 		{"size", OutputFieldZeroOrUnset},
 		{"reconciling", OutputFieldZeroOrUnset},
 		{"tags", OutputFieldUnset},
@@ -276,7 +307,7 @@ func TestEvaluateOutputField_SDKv2AndFramework(t *testing.T) {
 		{"used_by", OutputFieldUnset},
 		{"used_by.reference", OutputFieldParentAbsent},
 		{"resource_status", OutputFieldPopulated},
-		{"resource_status.physical_host", OutputFieldPopulated}, // element 1 is populated
+		{"resource_status.physical_host", OutputFieldPopulated},
 		{"resource_status.effective_metadata.enable_oslogin", OutputFieldPopulated},
 		{"cdn_policy.signed_url_key_names", OutputFieldPopulated},
 	}
@@ -286,7 +317,6 @@ func TestEvaluateOutputField_SDKv2AndFramework(t *testing.T) {
 		}
 	}
 
-	// Non-zero SDKv2 number and true bool are POPULATED.
 	sdkNonZero := map[string]interface{}{
 		"size":        json.Number("5"),
 		"reconciling": true,
@@ -298,7 +328,6 @@ func TestEvaluateOutputField_SDKv2AndFramework(t *testing.T) {
 		}
 	}
 
-	// Plugin Framework distinguishes explicit 0/false from null.
 	fwAttrs := map[string]interface{}{
 		"id":         nil,
 		"zero_int":   json.Number("0"),
@@ -425,10 +454,9 @@ func TestParseOutputFieldSelectorAndMatch(t *testing.T) {
 func TestParseOutputFieldSpecEnv(t *testing.T) {
 	idx := syntheticOutputSchemaIndex()
 
-	// Inline spec with multiple selectors, ?zero modifier, and data source.
 	exps, err := parseOutputFieldSpecEnv(
 		"google_test_sdk_resource:creation_timestamp,size?zero,used_by.reference; data.google_test_sdk_resource:creation_timestamp",
-		false, EnvAssertOutputFields, idx,
+		EnvAssertOutputFields, idx,
 	)
 	if err != nil {
 		t.Fatalf("parseOutputFieldSpecEnv inline error = %v", err)
@@ -447,20 +475,18 @@ func TestParseOutputFieldSpecEnv(t *testing.T) {
 		t.Errorf("expected size expectation to have allowZero=true")
 	}
 
-	// JSON file spec with wildcard expansion.
 	specFile := filepath.Join(t.TempDir(), "spec.json")
 	if err := os.WriteFile(specFile, []byte(`{"data.google_test_sdk_resource": ["*"]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	jsonExps, err := parseOutputFieldSpecEnv("@"+specFile, true, EnvAssertOutputFields, idx)
+	jsonExps, err := parseOutputFieldSpecEnv("@"+specFile, EnvAssertOutputFields, idx)
 	if err != nil {
 		t.Fatalf("parseOutputFieldSpecEnv JSON error = %v", err)
 	}
-	if len(jsonExps) != 1 || jsonExps[0].fieldPath != "creation_timestamp" || !jsonExps[0].requireResource {
+	if len(jsonExps) != 1 || jsonExps[0].fieldPath != "creation_timestamp" {
 		t.Errorf("unexpected wildcard JSON expectations: %+v", jsonExps)
 	}
 
-	// Error cases.
 	errCases := []struct {
 		name        string
 		spec        string
@@ -475,7 +501,7 @@ func TestParseOutputFieldSpecEnv(t *testing.T) {
 	}
 	for _, tc := range errCases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := parseOutputFieldSpecEnv(tc.spec, false, EnvAssertOutputFields, idx)
+			_, err := parseOutputFieldSpecEnv(tc.spec, EnvAssertOutputFields, idx)
 			if err == nil {
 				t.Fatalf("expected error containing %q, got nil", tc.wantContain)
 			}
@@ -487,7 +513,7 @@ func TestParseOutputFieldSpecEnv(t *testing.T) {
 }
 
 func TestExtendWithOutputFieldChecks_StepSelection(t *testing.T) {
-	// When no env vars or assertions are active, TestCase is returned unchanged.
+	t.Setenv("TF_ACC", "")
 	t.Setenv(EnvAssertOutputFields, "")
 	t.Setenv(EnvOutputReportDir, "")
 
@@ -503,9 +529,15 @@ func TestExtendWithOutputFieldChecks_StepSelection(t *testing.T) {
 		t.Fatalf("expected no checks injected when output-field tracking is disabled")
 	}
 
-	// Enable tracking via env var and verify exact step injection and preservation.
+	// TF_ACC_ASSERT_OUTPUT_FIELDS alone without TF_ACC does not enable tracking during unit tests.
 	t.Setenv(EnvAssertOutputFields, "google_compute_network_endpoint_group:self_link")
+	stillUnchanged := extendWithOutputFieldChecks(t, orig)
+	if len(stillUnchanged.Steps[0].ConfigPlanChecks.PostApplyPostRefresh) != 0 {
+		t.Fatalf("expected no checks injected when TF_ACC is unset")
+	}
 
+	// Enable TF_ACC=1 and verify exact step injection and preservation.
+	t.Setenv("TF_ACC", "1")
 	existingPlanCheck := ExpectNoDelete()
 	tc := resource.TestCase{
 		Steps: []resource.TestStep{
@@ -525,26 +557,21 @@ func TestExtendWithOutputFieldChecks_StepSelection(t *testing.T) {
 
 	extended := extendWithOutputFieldChecks(t, tc)
 
-	// Step 0 (Config): existing check preserved + our PreRefresh & PostRefresh checks injected.
 	if got := len(extended.Steps[0].ConfigPlanChecks.PostApplyPreRefresh); got != 1 {
 		t.Errorf("step 0 PostApplyPreRefresh count = %d, want 1", got)
 	}
 	if got := len(extended.Steps[0].ConfigPlanChecks.PostApplyPostRefresh); got != 2 {
 		t.Errorf("step 0 PostApplyPostRefresh count = %d, want 2 (1 existing + 1 injected)", got)
 	}
-	// Ensure caller's original slice was not mutated.
 	if len(tc.Steps[0].ConfigPlanChecks.PostApplyPostRefresh) != 1 {
 		t.Errorf("caller's original ConfigPlanChecks slice was mutated")
 	}
-	// Step 1 (ImportState): skipped.
 	if len(extended.Steps[1].ConfigPlanChecks.PostApplyPostRefresh) != 0 {
 		t.Errorf("step 1 (ImportState) should not have ConfigPlanChecks")
 	}
-	// Step 2 (RefreshState): RefreshPlanChecks.PostRefresh injected.
 	if got := len(extended.Steps[2].RefreshPlanChecks.PostRefresh); got != 1 {
 		t.Errorf("step 2 (RefreshState) PostRefresh count = %d, want 1", got)
 	}
-	// Steps 3-5 (PlanOnly, Destroy, ExpectError): skipped.
 	for _, idx := range []int{3, 4, 5} {
 		if len(extended.Steps[idx].ConfigPlanChecks.PostApplyPreRefresh) != 0 ||
 			len(extended.Steps[idx].ConfigPlanChecks.PostApplyPostRefresh) != 0 {
@@ -553,31 +580,23 @@ func TestExtendWithOutputFieldChecks_StepSelection(t *testing.T) {
 	}
 }
 
-func TestOutputFieldSession_MultiStepUnionAndReporting(t *testing.T) {
+func TestPackageOutputCollector_SplitAcrossTwoTestsAndReport(t *testing.T) {
 	idx := syntheticOutputSchemaIndex()
 	reportDir := t.TempDir()
 
-	session := &outputFieldSession{
-		testName:          "TestAccSynthetic_multiStep",
-		schemaIndex:       idx,
-		reportDir:         reportDir,
-		observeAll:        true,
-		observedResources: make(map[observedResourceKey]struct{}),
-		observedFields:    make(map[observedFieldKey]observedFieldRecord),
+	collector := newPackageOutputCollector("compute", idx)
+	if err := collector.configure(
+		"google_test_sdk_resource:creation_timestamp,used_by.reference,cdn_policy.signed_url_key_names,size?zero",
+		reportDir,
+		"",
+		true,
+	); err != nil {
+		t.Fatalf("configure() error = %v", err)
 	}
 
-	exps, err := parseOutputFieldSpecEnv(
-		"google_test_sdk_resource:creation_timestamp,used_by.reference,size?zero",
-		true, EnvAssertOutputFields, idx,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	session.expectations = exps
-
-	// Step 1 pre-refresh: used_by is still empty; non-google resource should be ignored;
-	// sensitive value must never leak into the JSONL report.
-	step1Pre := &tfjson.Plan{
+	// Test 1 ("basic"): populates creation_timestamp and size=0, leaves used_by & cdn_policy absent.
+	// Also includes a non-google resource (ignored) and a sensitive field (must never leak to report).
+	test1Plan := &tfjson.Plan{
 		PriorState: &tfjson.State{
 			Values: &tfjson.StateValues{
 				RootModule: &tfjson.StateModule{
@@ -593,13 +612,14 @@ func TestOutputFieldSession_MultiStepUnionAndReporting(t *testing.T) {
 						{
 							Mode:    tfjson.ManagedResourceMode,
 							Type:    "google_test_sdk_resource",
-							Address: "google_test_sdk_resource.default",
+							Address: "google_test_sdk_resource.basic",
 							AttributeValues: map[string]interface{}{
 								"id":                 "res-1",
 								"creation_timestamp": "2026-12-23T00:00:00Z",
 								"secret_token":       "SUPER-SECRET-TOKEN-VALUE",
 								"size":               json.Number("0"),
 								"used_by":            []interface{}{},
+								"cdn_policy":         []interface{}{},
 							},
 						},
 					},
@@ -608,20 +628,29 @@ func TestOutputFieldSession_MultiStepUnionAndReporting(t *testing.T) {
 		},
 	}
 
-	check1Pre := &outputFieldPlanCheck{session: session, stepNum: 1, phase: "post_apply_pre_refresh"}
 	var resp plancheck.CheckPlanResponse
-	check1Pre.CheckPlan(context.Background(), plancheck.CheckPlanRequest{Plan: step1Pre}, &resp)
-	if resp.Error != nil {
-		t.Fatalf("unexpected CheckPlan error: %v", resp.Error)
+	(&outputFieldPlanCheck{
+		collector: collector,
+		testName:  "TestAccSynthetic_basic",
+		stepNum:   1,
+		phase:     "post_apply_pre_refresh",
+	}).CheckPlan(context.Background(), plancheck.CheckPlanRequest{Plan: test1Plan}, &resp)
+
+	// After only Test 1, package check should fail on used_by.reference and cdn_policy.signed_url_key_names.
+	var stderr bytes.Buffer
+	if code := finalizePackageOutputCheck(collector, 0, &stderr); code != 1 {
+		t.Fatalf("expected exitCode 1 with only Test 1 run, got %d (stderr=%q)", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "used_by.reference") || !strings.Contains(stderr.String(), "cdn_policy.signed_url_key_names") {
+		t.Errorf("stderr missing expected failure details:\n%s", stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "TestAccSynthetic_basic") {
+		t.Errorf("stderr should name observing test:\n%s", stderr.String())
 	}
 
-	// Before step 1 post-refresh, used_by.reference should fail with PARENT_ABSENT.
-	if failures := session.evaluateExpectationsLocked(); len(failures) != 1 || !strings.Contains(failures[0], "PARENT_ABSENT") {
-		t.Fatalf("expected 1 PARENT_ABSENT failure before refresh, got: %v", failures)
-	}
-
-	// Step 1 post-refresh: cross-resource side effect populates used_by (and child module resource appears).
-	step1Post := &tfjson.Plan{
+	// Test 2 ("full"): populates cdn_policy.signed_url_key_names and (via post-refresh) used_by.reference,
+	// plus a child module data source.
+	test2Plan := &tfjson.Plan{
 		PriorState: &tfjson.State{
 			Values: &tfjson.StateValues{
 				RootModule: &tfjson.StateModule{
@@ -629,14 +658,18 @@ func TestOutputFieldSession_MultiStepUnionAndReporting(t *testing.T) {
 						{
 							Mode:    tfjson.ManagedResourceMode,
 							Type:    "google_test_sdk_resource",
-							Address: "google_test_sdk_resource.default",
+							Address: "google_test_sdk_resource.full",
 							AttributeValues: map[string]interface{}{
-								"id":                 "res-1",
-								"creation_timestamp": "2026-12-23T00:00:00Z",
-								"secret_token":       "SUPER-SECRET-TOKEN-VALUE",
-								"size":               json.Number("0"),
+								"id":                 "res-2",
+								"creation_timestamp": "",
 								"used_by": []interface{}{
 									map[string]interface{}{"reference": "https://compute.googleapis.com/.../proxies/p1"},
+								},
+								"cdn_policy": []interface{}{
+									map[string]interface{}{
+										"cache_mode":           "CACHE_ALL_STATIC",
+										"signed_url_key_names": []interface{}{"key-1"},
+									},
 								},
 							},
 						},
@@ -661,21 +694,23 @@ func TestOutputFieldSession_MultiStepUnionAndReporting(t *testing.T) {
 		},
 	}
 
-	check1Post := &outputFieldPlanCheck{session: session, stepNum: 1, phase: "post_apply_post_refresh"}
-	check1Post.CheckPlan(context.Background(), plancheck.CheckPlanRequest{Plan: step1Post}, &resp)
+	(&outputFieldPlanCheck{
+		collector: collector,
+		testName:  "TestAccSynthetic_full",
+		stepNum:   1,
+		phase:     "post_apply_post_refresh",
+	}).CheckPlan(context.Background(), plancheck.CheckPlanRequest{Plan: test2Plan}, &resp)
 
-	// Now all expectations (including size?zero and used_by.reference) pass!
-	if failures := session.evaluateExpectationsLocked(); len(failures) != 0 {
-		t.Fatalf("expected 0 failures after post-refresh, got: %v", failures)
+	// Reset reportDir so we inspect the clean final report after both tests.
+	finalReportDir := t.TempDir()
+	collector.reportDir = finalReportDir
+	stderr.Reset()
+	if code := finalizePackageOutputCheck(collector, 0, &stderr); code != 0 {
+		t.Fatalf("expected exitCode 0 across union of Test 1 + Test 2, got %d:\n%s", code, stderr.String())
 	}
 
-	// Write JSONL report and verify entries + absence of sensitive raw values.
-	entries := session.buildReportEntriesLocked(false)
-	if err := appendOutputFieldReport(reportDir, entries); err != nil {
-		t.Fatalf("appendOutputFieldReport() error = %v", err)
-	}
-
-	matches, err := filepath.Glob(filepath.Join(reportDir, "output-fields-*.jsonl"))
+	// Verify sensitive-safe JSONL report.
+	matches, err := filepath.Glob(filepath.Join(finalReportDir, "output-fields-compute-*.jsonl"))
 	if err != nil || len(matches) != 1 {
 		t.Fatalf("expected 1 JSONL report file, got %v (err=%v)", matches, err)
 	}
@@ -684,7 +719,7 @@ func TestOutputFieldSession_MultiStepUnionAndReporting(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(rawBytes), "SUPER-SECRET-TOKEN-VALUE") {
-		t.Fatalf("sensitive raw attribute value leaked into JSONL report!")
+		t.Fatalf("sensitive raw attribute value leaked into JSONL report")
 	}
 
 	var decoded []OutputFieldReportEntry
@@ -696,13 +731,13 @@ func TestOutputFieldSession_MultiStepUnionAndReporting(t *testing.T) {
 		}
 		decoded = append(decoded, e)
 	}
-	if len(decoded) == 0 {
-		t.Fatalf("expected non-empty JSONL report entries")
-	}
 
 	var foundUsedBy, foundChildDS bool
 	for _, e := range decoded {
-		if e.Address == "google_test_sdk_resource.default" && e.FieldPath == "used_by.reference" {
+		if e.Package != "compute" {
+			t.Errorf("report entry Package = %q, want compute", e.Package)
+		}
+		if e.TestName == "TestAccSynthetic_full" && e.FieldPath == "used_by.reference" {
 			foundUsedBy = true
 			if e.Status != OutputFieldPopulated || e.Phase != "post_apply_post_refresh" {
 				t.Errorf("used_by.reference entry = %+v, want POPULATED at post_apply_post_refresh", e)
@@ -715,30 +750,43 @@ func TestOutputFieldSession_MultiStepUnionAndReporting(t *testing.T) {
 			}
 		}
 	}
-	if !foundUsedBy {
-		t.Errorf("missing used_by.reference in JSONL report")
-	}
-	if !foundChildDS {
-		t.Errorf("missing child module data source entry in JSONL report")
+	if !foundUsedBy || !foundChildDS {
+		t.Errorf("missing expected report entries: foundUsedBy=%v foundChildDS=%v", foundUsedBy, foundChildDS)
 	}
 }
 
-func TestOutputFieldSession_FailuresAndRequireResource(t *testing.T) {
+func TestPackageOutputCollector_PackageOwnershipAndZeroValues(t *testing.T) {
 	idx := syntheticOutputSchemaIndex()
 
-	// 1. SDKv2 zero value without AllowZeroValue fails with actionable hint.
-	session := &outputFieldSession{
-		testName:          "TestAccSynthetic_zeroFail",
-		schemaIndex:       idx,
-		observedResources: make(map[observedResourceKey]struct{}),
-		observedFields:    make(map[observedFieldKey]observedFieldRecord),
-	}
-	exps, err := parseOutputFieldSpecEnv("google_test_sdk_resource:size", true, "AssertOutputFieldsSet", idx)
-	if err != nil {
+	// 1. Expectation for compute resource is skipped cleanly when running package "pubsub".
+	pubsubCollector := newPackageOutputCollector("pubsub", idx)
+	if err := pubsubCollector.configure("google_test_sdk_resource:creation_timestamp", "", "", true); err != nil {
 		t.Fatal(err)
 	}
-	session.expectations = exps
-	session.observeState(&tfjson.State{
+	var stderr bytes.Buffer
+	if code := finalizePackageOutputCheck(pubsubCollector, 0, &stderr); code != 0 {
+		t.Fatalf("expected non-owning package pubsub to pass, got %d:\n%s", code, stderr.String())
+	}
+
+	// 2. Same expectation fails in owning package "compute" when no test observed the resource.
+	computeCollector := newPackageOutputCollector("compute", idx)
+	if err := computeCollector.configure("google_test_sdk_resource:creation_timestamp", "", "", true); err != nil {
+		t.Fatal(err)
+	}
+	stderr.Reset()
+	if code := finalizePackageOutputCheck(computeCollector, 0, &stderr); code != 1 {
+		t.Fatalf("expected owning package compute to fail when 0 tests observed resource, got %d", code)
+	}
+	if !strings.Contains(stderr.String(), `no test in package "compute" observed`) {
+		t.Errorf("unexpected stderr:\n%s", stderr.String())
+	}
+
+	// 3. SDKv2 zero value fails without ?zero and reports actionable hint.
+	zeroCollector := newPackageOutputCollector("compute", idx)
+	if err := zeroCollector.configure("google_test_sdk_resource:size", "", "", true); err != nil {
+		t.Fatal(err)
+	}
+	zeroCollector.observeState("TestAccSynthetic_zero", &tfjson.State{
 		Values: &tfjson.StateValues{
 			RootModule: &tfjson.StateModule{
 				Resources: []*tfjson.StateResource{
@@ -755,76 +803,51 @@ func TestOutputFieldSession_FailuresAndRequireResource(t *testing.T) {
 		},
 	}, 1, "post_apply_post_refresh")
 
-	failures := session.evaluateExpectationsLocked()
-	if len(failures) != 1 || !strings.Contains(failures[0], "ZERO_OR_UNSET") || !strings.Contains(failures[0], "AllowZeroValue") {
-		t.Errorf("expected ZERO_OR_UNSET failure with AllowZeroValue hint, got: %v", failures)
+	stderr.Reset()
+	if code := finalizePackageOutputCheck(zeroCollector, 0, &stderr); code != 1 {
+		t.Fatalf("expected ZERO_OR_UNSET failure without ?zero, got %d", code)
+	}
+	if !strings.Contains(stderr.String(), "ZERO_OR_UNSET") || !strings.Contains(stderr.String(), "?zero") {
+		t.Errorf("expected ZERO_OR_UNSET + ?zero hint, got:\n%s", stderr.String())
 	}
 
-	// 2. Resource not observed: fails when requireResource=true, passes when requireResource=false.
-	emptySession := &outputFieldSession{
-		testName:          "TestAccSynthetic_missingResource",
-		schemaIndex:       idx,
-		observedResources: make(map[observedResourceKey]struct{}),
-		observedFields:    make(map[observedFieldKey]observedFieldRecord),
+	// 4. Non-zero m.Run() exit code is preserved without piling on output-field failure noise.
+	stderr.Reset()
+	if code := finalizePackageOutputCheck(zeroCollector, 2, &stderr); code != 2 {
+		t.Fatalf("expected exitCode 2 preserved, got %d", code)
 	}
-	optExps, _ := parseOutputFieldSpecEnv("google_test_sdk_resource:creation_timestamp", false, EnvAssertOutputFields, idx)
-	emptySession.expectations = optExps
-	if f := emptySession.evaluateExpectationsLocked(); len(f) != 0 {
-		t.Errorf("expected 0 failures when requireResource=false and resource absent, got: %v", f)
+	if stderr.Len() != 0 {
+		t.Errorf("expected no extra stderr output when m.Run() already failed, got:\n%s", stderr.String())
 	}
 
-	reqExps, _ := parseOutputFieldSpecEnv("google_test_sdk_resource:creation_timestamp", true, EnvAssertOutputFields, idx)
-	emptySession.expectations = reqExps
-	if f := emptySession.evaluateExpectationsLocked(); len(f) != 1 || !strings.Contains(f[0], "no matching resource was observed") {
-		t.Errorf("expected missing-resource failure when requireResource=true, got: %v", f)
+	// 5. Resource with unmapped owner falls back to enforcing in whichever package observes it.
+	unmappedPubsub := newPackageOutputCollector("pubsub", idx)
+	if err := unmappedPubsub.configure("google_test_unmapped_owner:creation_timestamp", "", "", true); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestAssertOutputFieldsSet_EndToEndCleanup(t *testing.T) {
-	// Registers expectations via public API, feeds state via injected PlanCheck,
-	// and lets t.Cleanup verify everything cleanly with zero failures.
-	t.Run("type_and_address_assertions_pass", func(t *testing.T) {
-		AssertOutputFieldsSet(t, "google_compute_network_endpoint_group", "self_link")
-		AssertResourceOutputFieldsSetWithOptions(
-			t,
-			"google_compute_network_endpoint_group.neg",
-			[]string{"size"},
-			AllowZeroValue(),
-		)
-
-		tc := extendWithOutputFieldChecks(t, resource.TestCase{
-			Steps: []resource.TestStep{
-				{Config: `resource "google_compute_network_endpoint_group" "neg" {}`},
-			},
-		})
-		if len(tc.Steps[0].ConfigPlanChecks.PostApplyPostRefresh) != 1 {
-			t.Fatalf("expected 1 injected PostApplyPostRefresh plan check")
-		}
-
-		plan := &tfjson.Plan{
-			PriorState: &tfjson.State{
-				Values: &tfjson.StateValues{
-					RootModule: &tfjson.StateModule{
-						Resources: []*tfjson.StateResource{
-							{
-								Mode:    tfjson.ManagedResourceMode,
-								Type:    "google_compute_network_endpoint_group",
-								Address: "google_compute_network_endpoint_group.neg",
-								AttributeValues: map[string]interface{}{
-									"self_link": "https://www.googleapis.com/compute/v1/projects/p/zones/us-central1-a/networkEndpointGroups/neg",
-									"size":      json.Number("0"),
-								},
-							},
-						},
+	if code := finalizePackageOutputCheck(unmappedPubsub, 0, &stderr); code != 0 {
+		t.Fatalf("expected unmapped owner not observed in pubsub to pass, got %d", code)
+	}
+	unmappedBilling := newPackageOutputCollector("cloudbilling", idx)
+	if err := unmappedBilling.configure("google_test_unmapped_owner:creation_timestamp", "", "", true); err != nil {
+		t.Fatal(err)
+	}
+	unmappedBilling.observeState("TestAccBilling_basic", &tfjson.State{
+		Values: &tfjson.StateValues{
+			RootModule: &tfjson.StateModule{
+				Resources: []*tfjson.StateResource{
+					{
+						Mode:            tfjson.ManagedResourceMode,
+						Type:            "google_test_unmapped_owner",
+						Address:         "google_test_unmapped_owner.a",
+						AttributeValues: map[string]interface{}{"creation_timestamp": ""},
 					},
 				},
 			},
-		}
-		var resp plancheck.CheckPlanResponse
-		tc.Steps[0].ConfigPlanChecks.PostApplyPostRefresh[0].CheckPlan(
-			context.Background(),
-			plancheck.CheckPlanRequest{Plan: plan},
-			&resp,
-		)
-	})
+		},
+	}, 1, "post_apply_post_refresh")
+	stderr.Reset()
+	if code := finalizePackageOutputCheck(unmappedBilling, 0, &stderr); code != 1 {
+		t.Fatalf("expected unmapped owner observed unset in cloudbilling to fail, got %d", code)
+	}
 }

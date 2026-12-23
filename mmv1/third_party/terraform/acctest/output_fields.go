@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,20 +22,24 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	tpgprovider "github.com/hashicorp/terraform-provider-google/google/provider"
+	"github.com/hashicorp/terraform-provider-google/google/registry"
 )
 
 const (
-	// EnvAssertOutputFields enables runtime assertions that listed output fields
-	// are populated in Terraform state across any acctest.VcrTest run.
+	// EnvAssertOutputFields enables package-level runtime assertions (evaluated once
+	// at package exit in RunPackageTestMain) that listed output fields are populated
+	// in Terraform state across the union of acceptance tests run in the resource's
+	// owning package.
 	//
 	// Format: semicolon- or newline-separated `<selector>:<field1>,<field2>` entries,
 	// or `@/path/to/file.json` containing a JSON object `map[string][]string`.
 	//
 	// Selectors:
-	//   - `<resource_type>` (e.g. `google_compute_network_endpoint_group`)
+	//   - `<resource_type>` (e.g. `google_compute_storage_pool`)
 	//   - `data.<data_source_type>` (e.g. `data.google_compute_network_endpoint_group`)
 	//   - `<resource_type>.<name>` or `data.<data_source_type>.<name>` (specific address)
 	//
@@ -42,14 +49,9 @@ const (
 	// to permit SDKv2 numeric/bool zero values (`0` / `false`).
 	EnvAssertOutputFields = "TF_ACC_ASSERT_OUTPUT_FIELDS"
 
-	// EnvAssertOutputFieldsRequireResource, when set to "1" or "true", causes tests
-	// running with TF_ACC_ASSERT_OUTPUT_FIELDS to fail if a targeted selector was
-	// never observed in Terraform state during the test.
-	EnvAssertOutputFieldsRequireResource = "TF_ACC_ASSERT_OUTPUT_FIELDS_REQUIRE_RESOURCE"
-
-	// EnvOutputReportDir enables lock-free per-process JSONL reporting of observed
-	// output-field statuses into `<dir>/output-fields-<pid>.jsonl`. Raw attribute
-	// values are never written to the report.
+	// EnvOutputReportDir enables lock-free per-package JSONL reporting of observed
+	// output-field statuses into `<dir>/output-fields-<pkg>-<pid>.jsonl`. Raw
+	// attribute values are never written to the report.
 	EnvOutputReportDir = "TF_ACC_OUTPUT_REPORT_DIR"
 
 	// EnvObserveOutputFields optionally scopes TF_ACC_OUTPUT_REPORT_DIR telemetry to
@@ -102,6 +104,7 @@ func bestOutputFieldStatus(a, b OutputFieldStatus) OutputFieldStatus {
 // OutputFieldReportEntry is a single sensitive-safe JSONL record written when
 // TF_ACC_OUTPUT_REPORT_DIR is set.
 type OutputFieldReportEntry struct {
+	Package      string            `json:"package,omitempty"`
 	TestName     string            `json:"test_name"`
 	ResourceType string            `json:"resource_type"`
 	Mode         string            `json:"mode"`
@@ -112,17 +115,6 @@ type OutputFieldReportEntry struct {
 	Phase        string            `json:"phase,omitempty"`
 	IsSDKv2      bool              `json:"is_sdkv2"`
 	TestFailed   bool              `json:"test_failed,omitempty"`
-}
-
-// OutputFieldOption configures an AssertOutputFieldsSet or AssertResourceOutputFieldsSet expectation.
-type OutputFieldOption func(*outputFieldExpectation)
-
-// AllowZeroValue permits SDKv2 numeric/boolean zero values (0 or false) to satisfy
-// an output-field assertion.
-func AllowZeroValue() OutputFieldOption {
-	return func(e *outputFieldExpectation) {
-		e.allowZero = true
-	}
 }
 
 type outputFieldValueKind uint8
@@ -160,6 +152,7 @@ type outputSchemaNode struct {
 type resourceOutputSchema struct {
 	Mode         tfjson.ResourceMode
 	Type         string
+	OwnerPackage string // Go service package name (e.g. "compute", "provider", "fwprovider")
 	IsSDKv2      bool
 	Root         map[string]*outputSchemaNode
 	NodesByPath  map[string]*outputSchemaNode
@@ -172,7 +165,8 @@ type schemaLookupKey struct {
 }
 
 type outputSchemaIndex struct {
-	schemas map[schemaLookupKey]*resourceOutputSchema
+	schemas       map[schemaLookupKey]*resourceOutputSchema
+	knownPackages map[string]struct{}
 }
 
 func (idx *outputSchemaIndex) get(mode tfjson.ResourceMode, resType string) (*resourceOutputSchema, bool) {
@@ -181,6 +175,14 @@ func (idx *outputSchemaIndex) get(mode tfjson.ResourceMode, resType string) (*re
 	}
 	s, ok := idx.schemas[schemaLookupKey{Mode: mode, Type: resType}]
 	return s, ok
+}
+
+func (idx *outputSchemaIndex) isKnownPackage(pkg string) bool {
+	if idx == nil || pkg == "" {
+		return false
+	}
+	_, ok := idx.knownPackages[pkg]
+	return ok
 }
 
 var (
@@ -198,9 +200,23 @@ func loadProviderOutputSchemas() (*outputSchemaIndex, error) {
 
 func buildProviderOutputSchemas() (*outputSchemaIndex, error) {
 	ctx := context.Background()
-	idx := &outputSchemaIndex{
-		schemas: make(map[schemaLookupKey]*resourceOutputSchema),
+	knownPkgs := map[string]struct{}{
+		"provider":   {},
+		"fwprovider": {},
 	}
+	for _, p := range registry.ListProducts() {
+		if p.Name != "" {
+			knownPkgs[strings.ToLower(p.Name)] = struct{}{}
+		}
+	}
+
+	idx := &outputSchemaIndex{
+		schemas:       make(map[schemaLookupKey]*resourceOutputSchema),
+		knownPackages: knownPkgs,
+	}
+
+	resProducts := registry.ResourceProductNames()
+	dsProducts := registry.DataSourceProductNames()
 
 	// SDKv2 provider schemas (Protocol v5), including test-only data sources exposed by GetSDKProvider.
 	sdkProv := tpgprovider.Provider()
@@ -210,12 +226,17 @@ func buildProviderOutputSchemas() (*outputSchemaIndex, error) {
 		return nil, fmt.Errorf("failed to get SDKv2 provider schema: %w", err)
 	}
 	for resType, sch := range v5Resp.ResourceSchemas {
+		owner := resolveSDKOwnerPackage(sdkProv.ResourcesMap[resType], resProducts[resType])
 		idx.schemas[schemaLookupKey{Mode: tfjson.ManagedResourceMode, Type: resType}] =
-			buildResourceOutputSchemaFromV5(tfjson.ManagedResourceMode, resType, sch, true)
+			buildResourceOutputSchemaFromV5(tfjson.ManagedResourceMode, resType, owner, sch, true)
 	}
 	for dsType, sch := range v5Resp.DataSourceSchemas {
+		owner := resolveSDKOwnerPackage(sdkProv.DataSourcesMap[dsType], dsProducts[dsType])
+		if dsType == "google_provider_config_sdk" {
+			owner = "provider"
+		}
 		idx.schemas[schemaLookupKey{Mode: tfjson.DataResourceMode, Type: dsType}] =
-			buildResourceOutputSchemaFromV5(tfjson.DataResourceMode, dsType, sch, true)
+			buildResourceOutputSchemaFromV5(tfjson.DataResourceMode, dsType, owner, sch, true)
 	}
 
 	// Plugin Framework provider schemas (Protocol v6 preserves NestedType per-child flags),
@@ -227,24 +248,67 @@ func buildProviderOutputSchemas() (*outputSchemaIndex, error) {
 		return nil, fmt.Errorf("failed to get Plugin Framework provider schema: %w", err)
 	}
 	for resType, sch := range v6Resp.ResourceSchemas {
+		owner := strings.ToLower(resProducts[resType])
 		idx.schemas[schemaLookupKey{Mode: tfjson.ManagedResourceMode, Type: resType}] =
-			buildResourceOutputSchemaFromV6(tfjson.ManagedResourceMode, resType, sch, false)
+			buildResourceOutputSchemaFromV6(tfjson.ManagedResourceMode, resType, owner, sch, false)
 	}
 	for dsType, sch := range v6Resp.DataSourceSchemas {
+		owner := strings.ToLower(dsProducts[dsType])
+		if dsType == "google_provider_config_plugin_framework" {
+			owner = "fwprovider"
+		}
 		idx.schemas[schemaLookupKey{Mode: tfjson.DataResourceMode, Type: dsType}] =
-			buildResourceOutputSchemaFromV6(tfjson.DataResourceMode, dsType, sch, false)
+			buildResourceOutputSchemaFromV6(tfjson.DataResourceMode, dsType, owner, sch, false)
 	}
 
 	return idx, nil
 }
 
-func buildResourceOutputSchemaFromV5(mode tfjson.ResourceMode, resType string, sch *tfprotov5.Schema, isSDKv2 bool) *resourceOutputSchema {
+func resolveSDKOwnerPackage(res *schema.Resource, registryProduct string) string {
+	if res != nil {
+		for _, fn := range []interface{}{res.ReadContext, res.Read, res.CreateContext, res.Create} {
+			if pkg := servicePackageFromFunc(fn); pkg != "" {
+				return pkg
+			}
+		}
+	}
+	return strings.ToLower(registryProduct)
+}
+
+func servicePackageFromFunc(fn interface{}) string {
+	if fn == nil {
+		return ""
+	}
+	v := reflect.ValueOf(fn)
+	if v.Kind() != reflect.Func || v.IsNil() {
+		return ""
+	}
+	rf := runtime.FuncForPC(v.Pointer())
+	if rf == nil {
+		return ""
+	}
+	// Example: github.com/hashicorp/terraform-provider-google/google/services/cloudbilling.dataSourceGoogleBillingAccountRead
+	name := rf.Name()
+	const marker = "/services/"
+	idx := strings.Index(name, marker)
+	if idx < 0 {
+		return ""
+	}
+	rest := name[idx+len(marker):]
+	if dot := strings.Index(rest, "."); dot > 0 {
+		return rest[:dot]
+	}
+	return ""
+}
+
+func buildResourceOutputSchemaFromV5(mode tfjson.ResourceMode, resType, ownerPkg string, sch *tfprotov5.Schema, isSDKv2 bool) *resourceOutputSchema {
 	ros := &resourceOutputSchema{
-		Mode:        mode,
-		Type:        resType,
-		IsSDKv2:     isSDKv2,
-		Root:        make(map[string]*outputSchemaNode),
-		NodesByPath: make(map[string]*outputSchemaNode),
+		Mode:         mode,
+		Type:         resType,
+		OwnerPackage: ownerPkg,
+		IsSDKv2:      isSDKv2,
+		Root:         make(map[string]*outputSchemaNode),
+		NodesByPath:  make(map[string]*outputSchemaNode),
 	}
 	if sch == nil || sch.Block == nil {
 		return ros
@@ -311,13 +375,14 @@ func v5BlockContainerKind(nesting tfprotov5.SchemaNestedBlockNestingMode) output
 	}
 }
 
-func buildResourceOutputSchemaFromV6(mode tfjson.ResourceMode, resType string, sch *tfprotov6.Schema, isSDKv2 bool) *resourceOutputSchema {
+func buildResourceOutputSchemaFromV6(mode tfjson.ResourceMode, resType, ownerPkg string, sch *tfprotov6.Schema, isSDKv2 bool) *resourceOutputSchema {
 	ros := &resourceOutputSchema{
-		Mode:        mode,
-		Type:        resType,
-		IsSDKv2:     isSDKv2,
-		Root:        make(map[string]*outputSchemaNode),
-		NodesByPath: make(map[string]*outputSchemaNode),
+		Mode:         mode,
+		Type:         resType,
+		OwnerPackage: ownerPkg,
+		IsSDKv2:      isSDKv2,
+		Root:         make(map[string]*outputSchemaNode),
+		NodesByPath:  make(map[string]*outputSchemaNode),
 	}
 	if sch == nil || sch.Block == nil {
 		return ros
@@ -792,9 +857,7 @@ func parseOutputFieldSelector(raw string) (outputFieldSelector, error) {
 		return outputFieldSelector{}, errors.New("empty resource selector")
 	}
 
-	// Module-qualified address: module.foo.google_bar.baz or module.foo.data.google_bar.baz
 	if strings.HasPrefix(raw, "module.") {
-		// Find the resource segment after the last module.<name>.
 		parts := strings.Split(raw, ".")
 		var mode tfjson.ResourceMode
 		var resType string
@@ -876,11 +939,10 @@ func parseOutputFieldSelector(raw string) (outputFieldSelector, error) {
 }
 
 type outputFieldExpectation struct {
-	selector        outputFieldSelector
-	fieldPath       string
-	allowZero       bool
-	requireResource bool
-	source          string // e.g. "AssertOutputFieldsSet" or EnvAssertOutputFields
+	selector  outputFieldSelector
+	fieldPath string
+	allowZero bool
+	source    string
 }
 
 func parseOutputFieldPathSpec(raw string) (fieldPath string, allowZero bool, err error) {
@@ -903,7 +965,7 @@ func parseOutputFieldPathSpec(raw string) (fieldPath string, allowZero bool, err
 	return fieldPath, allowZero, nil
 }
 
-func parseOutputFieldSpecEnv(rawSpec string, requireResource bool, source string, idx *outputSchemaIndex) ([]outputFieldExpectation, error) {
+func parseOutputFieldSpecEnv(rawSpec string, source string, idx *outputSchemaIndex) ([]outputFieldExpectation, error) {
 	rawSpec = strings.TrimSpace(rawSpec)
 	if rawSpec == "" {
 		return nil, nil
@@ -955,7 +1017,7 @@ func parseOutputFieldSpecEnv(rawSpec string, requireResource bool, source string
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", source, err)
 		}
-		expanded, err := expandAndValidateExpectations(sel, entries[selRaw], false, requireResource, source, idx)
+		expanded, err := expandAndValidateExpectations(sel, entries[selRaw], source, idx)
 		if err != nil {
 			return nil, err
 		}
@@ -967,8 +1029,6 @@ func parseOutputFieldSpecEnv(rawSpec string, requireResource bool, source string
 func expandAndValidateExpectations(
 	sel outputFieldSelector,
 	fieldSpecs []string,
-	defaultAllowZero bool,
-	requireResource bool,
 	source string,
 	idx *outputSchemaIndex,
 ) ([]outputFieldExpectation, error) {
@@ -987,11 +1047,10 @@ func expandAndValidateExpectations(
 	var out []outputFieldExpectation
 	seen := make(map[string]bool)
 	for _, rawField := range fieldSpecs {
-		fieldPath, allowZeroMod, err := parseOutputFieldPathSpec(rawField)
+		fieldPath, allowZero, err := parseOutputFieldPathSpec(rawField)
 		if err != nil {
 			return nil, fmt.Errorf("%s (%s): %w", source, sel.raw, err)
 		}
-		allowZero := defaultAllowZero || allowZeroMod
 		if fieldPath == "*" {
 			if len(ros.OutputLeaves) == 0 {
 				return nil, fmt.Errorf("%s (%s): resource has no Computed-only output fields", source, sel.raw)
@@ -1002,11 +1061,10 @@ func expandAndValidateExpectations(
 				}
 				seen[leaf] = true
 				out = append(out, outputFieldExpectation{
-					selector:        sel,
-					fieldPath:       leaf,
-					allowZero:       allowZero,
-					requireResource: requireResource,
-					source:          source,
+					selector:  sel,
+					fieldPath: leaf,
+					allowZero: allowZero,
+					source:    source,
 				})
 			}
 			continue
@@ -1024,11 +1082,10 @@ func expandAndValidateExpectations(
 		}
 		seen[fieldPath] = true
 		out = append(out, outputFieldExpectation{
-			selector:        sel,
-			fieldPath:       fieldPath,
-			allowZero:       allowZero,
-			requireResource: requireResource,
-			source:          source,
+			selector:  sel,
+			fieldPath: fieldPath,
+			allowZero: allowZero,
+			source:    source,
 		})
 	}
 	return out, nil
@@ -1046,7 +1103,15 @@ func fieldPathIndexHint(fieldPath string) string {
 	return ""
 }
 
-type observedFieldKey struct {
+type packageObservedResourceKey struct {
+	testName string
+	mode     tfjson.ResourceMode
+	resType  string
+	address  string
+}
+
+type packageObservedFieldKey struct {
+	testName  string
 	mode      tfjson.ResourceMode
 	resType   string
 	address   string
@@ -1060,103 +1125,62 @@ type observedFieldRecord struct {
 	isSDKv2   bool
 }
 
-type observedResourceKey struct {
-	mode    tfjson.ResourceMode
-	resType string
-	address string
-}
-
-type outputFieldSession struct {
+// packageOutputCollector accumulates output-field observations across all
+// acctest.VcrTest runs in a Go test package process.
+type packageOutputCollector struct {
 	mu                sync.Mutex
-	testName          string
+	pkgName           string
 	schemaIndex       *outputSchemaIndex
 	expectations      []outputFieldExpectation
-	envInitialized    bool
 	reportDir         string
 	observeAll        bool
-	observeTargets    []outputFieldExpectation // non-empty when EnvObserveOutputFields is set
-	observedResources map[observedResourceKey]struct{}
-	observedFields    map[observedFieldKey]observedFieldRecord
+	observeTargets    []outputFieldExpectation
+	observedResources map[packageObservedResourceKey]struct{}
+	observedFields    map[packageObservedFieldKey]observedFieldRecord
+	failedTests       map[string]bool
+	skippedTests      map[string]bool
 }
 
-var (
-	outputFieldSessionsLock sync.RWMutex
-	outputFieldSessions     = make(map[string]*outputFieldSession)
-	outputReportFileLock    sync.Mutex
-)
-
-func getOutputFieldSession(testName string) *outputFieldSession {
-	outputFieldSessionsLock.RLock()
-	s := outputFieldSessions[testName]
-	outputFieldSessionsLock.RUnlock()
-	return s
-}
-
-func getOrCreateOutputFieldSession(t *testing.T, idx *outputSchemaIndex) *outputFieldSession {
-	t.Helper()
-	testName := t.Name()
-	outputFieldSessionsLock.Lock()
-	if s, ok := outputFieldSessions[testName]; ok {
-		outputFieldSessionsLock.Unlock()
-		return s
-	}
-	s := &outputFieldSession{
-		testName:          testName,
+func newPackageOutputCollector(pkgName string, idx *outputSchemaIndex) *packageOutputCollector {
+	return &packageOutputCollector{
+		pkgName:           pkgName,
 		schemaIndex:       idx,
-		observedResources: make(map[observedResourceKey]struct{}),
-		observedFields:    make(map[observedFieldKey]observedFieldRecord),
+		observedResources: make(map[packageObservedResourceKey]struct{}),
+		observedFields:    make(map[packageObservedFieldKey]observedFieldRecord),
+		failedTests:       make(map[string]bool),
+		skippedTests:      make(map[string]bool),
 	}
-	outputFieldSessions[testName] = s
-	outputFieldSessionsLock.Unlock()
-
-	t.Cleanup(func() {
-		outputFieldSessionsLock.Lock()
-		delete(outputFieldSessions, testName)
-		outputFieldSessionsLock.Unlock()
-		s.finalize(t)
-	})
-	return s
 }
 
-func (s *outputFieldSession) initFromEnv() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.envInitialized {
-		return nil
-	}
-	s.envInitialized = true
+func (c *packageOutputCollector) configure(assertRaw, reportDir, observeRaw string, tfAcc bool) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
-	if rawAssert := strings.TrimSpace(os.Getenv(EnvAssertOutputFields)); rawAssert != "" {
-		reqRes := isEnvTruthy(os.Getenv(EnvAssertOutputFieldsRequireResource))
-		exps, err := parseOutputFieldSpecEnv(rawAssert, reqRes, EnvAssertOutputFields, s.schemaIndex)
+	if tfAcc && strings.TrimSpace(assertRaw) != "" {
+		exps, err := parseOutputFieldSpecEnv(assertRaw, EnvAssertOutputFields, c.schemaIndex)
 		if err != nil {
 			return err
 		}
-		s.expectations = append(s.expectations, exps...)
+		c.expectations = exps
 	}
 
-	if reportDir := strings.TrimSpace(os.Getenv(EnvOutputReportDir)); reportDir != "" {
-		s.reportDir = reportDir
-		rawObserve := strings.TrimSpace(os.Getenv(EnvObserveOutputFields))
-		if rawObserve == "" {
-			s.observeAll = true
+	reportDir = strings.TrimSpace(reportDir)
+	if reportDir != "" {
+		c.reportDir = reportDir
+		if strings.TrimSpace(observeRaw) == "" {
+			c.observeAll = true
 		} else {
-			obsExps, err := parseOutputFieldSpecEnv(rawObserve, false, EnvObserveOutputFields, s.schemaIndex)
+			obs, err := parseOutputFieldSpecEnv(observeRaw, EnvObserveOutputFields, c.schemaIndex)
 			if err != nil {
 				return err
 			}
-			s.observeTargets = obsExps
+			c.observeTargets = obs
 		}
 	}
 	return nil
 }
 
-func isEnvTruthy(v string) bool {
-	v = strings.ToLower(strings.TrimSpace(v))
-	return v == "1" || v == "true" || v == "yes"
-}
-
-func (s *outputFieldSession) observeState(state *tfjson.State, stepNum int, phase string) {
+func (c *packageOutputCollector) observeState(testName string, state *tfjson.State, stepNum int, phase string) {
 	if state == nil || state.Values == nil || state.Values.RootModule == nil {
 		return
 	}
@@ -1166,35 +1190,36 @@ func (s *outputFieldSession) observeState(state *tfjson.State, stepNum int, phas
 		return
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
 	for _, res := range resources {
 		if res == nil || !strings.HasPrefix(res.Type, "google_") {
 			continue
 		}
-		ros, ok := s.schemaIndex.get(res.Mode, res.Type)
+		ros, ok := c.schemaIndex.get(res.Mode, res.Type)
 		if !ok {
 			continue
 		}
-		s.observedResources[observedResourceKey{
-			mode:    res.Mode,
-			resType: res.Type,
-			address: res.Address,
+		c.observedResources[packageObservedResourceKey{
+			testName: testName,
+			mode:     res.Mode,
+			resType:  res.Type,
+			address:  res.Address,
 		}] = struct{}{}
 
-		fieldsToEval := s.fieldsToEvaluateLocked(res, ros)
-		for _, fieldPath := range fieldsToEval {
+		for _, fieldPath := range c.fieldsToEvaluateLocked(res, ros) {
 			st := evaluateOutputField(res.AttributeValues, ros, fieldPath)
-			key := observedFieldKey{
+			key := packageObservedFieldKey{
+				testName:  testName,
 				mode:      res.Mode,
 				resType:   res.Type,
 				address:   res.Address,
 				fieldPath: fieldPath,
 			}
-			prev, exists := s.observedFields[key]
+			prev, exists := c.observedFields[key]
 			if !exists || outputFieldStatusRank(st) > outputFieldStatusRank(prev.status) {
-				s.observedFields[key] = observedFieldRecord{
+				c.observedFields[key] = observedFieldRecord{
 					status:    st,
 					firstStep: stepNum,
 					phase:     phase,
@@ -1205,20 +1230,31 @@ func (s *outputFieldSession) observeState(state *tfjson.State, stepNum int, phas
 	}
 }
 
-func (s *outputFieldSession) fieldsToEvaluateLocked(res *tfjson.StateResource, ros *resourceOutputSchema) []string {
+func (c *packageOutputCollector) markTestResult(testName string, failed, skipped bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if failed {
+		c.failedTests[testName] = true
+	}
+	if skipped {
+		c.skippedTests[testName] = true
+	}
+}
+
+func (c *packageOutputCollector) fieldsToEvaluateLocked(res *tfjson.StateResource, ros *resourceOutputSchema) []string {
 	fieldSet := make(map[string]struct{})
-	if s.observeAll {
+	if c.observeAll {
 		for _, leaf := range ros.OutputLeaves {
 			fieldSet[leaf] = struct{}{}
 		}
 	} else {
-		for _, target := range s.observeTargets {
+		for _, target := range c.observeTargets {
 			if target.selector.matches(res) {
 				fieldSet[target.fieldPath] = struct{}{}
 			}
 		}
 	}
-	for _, exp := range s.expectations {
+	for _, exp := range c.expectations {
 		if exp.selector.matches(res) {
 			fieldSet[exp.fieldPath] = struct{}{}
 		}
@@ -1234,52 +1270,19 @@ func (s *outputFieldSession) fieldsToEvaluateLocked(res *tfjson.StateResource, r
 	return out
 }
 
-func collectModuleResources(mod *tfjson.StateModule, out *[]*tfjson.StateResource) {
-	if mod == nil {
-		return
-	}
-	*out = append(*out, mod.Resources...)
-	for _, child := range mod.ChildModules {
-		collectModuleResources(child, out)
-	}
-}
-
-func (s *outputFieldSession) finalize(t *testing.T) {
-	if t.Skipped() {
-		return
-	}
-
-	s.mu.Lock()
-	reportDir := s.reportDir
-	entries := s.buildReportEntriesLocked(t.Failed())
-	var failures []string
-	if !t.Failed() {
-		failures = s.evaluateExpectationsLocked()
-	}
-	s.mu.Unlock()
-
-	if reportDir != "" && len(entries) > 0 {
-		if err := appendOutputFieldReport(reportDir, entries); err != nil {
-			t.Errorf("failed to write output-field report to %q: %v", reportDir, err)
-		}
-	}
-
-	for _, msg := range failures {
-		t.Error(msg)
-	}
-}
-
-func (s *outputFieldSession) buildReportEntriesLocked(testFailed bool) []OutputFieldReportEntry {
-	if s.reportDir == "" || len(s.observedFields) == 0 {
+func (c *packageOutputCollector) buildReportEntriesLocked() []OutputFieldReportEntry {
+	if c.reportDir == "" || len(c.observedFields) == 0 {
 		return nil
 	}
-	keys := make([]observedFieldKey, 0, len(s.observedFields))
-	for k := range s.observedFields {
-		// When TF_ACC_OBSERVE_OUTPUT_FIELDS is set, limit report entries to observed targets.
-		if !s.observeAll && len(s.observeTargets) > 0 {
+	keys := make([]packageObservedFieldKey, 0, len(c.observedFields))
+	for k := range c.observedFields {
+		if c.skippedTests[k.testName] {
+			continue
+		}
+		if !c.observeAll && len(c.observeTargets) > 0 {
 			matched := false
 			res := &tfjson.StateResource{Mode: k.mode, Type: k.resType, Address: k.address}
-			for _, target := range s.observeTargets {
+			for _, target := range c.observeTargets {
 				if target.fieldPath == k.fieldPath && target.selector.matches(res) {
 					matched = true
 					break
@@ -1292,6 +1295,9 @@ func (s *outputFieldSession) buildReportEntriesLocked(testFailed bool) []OutputF
 		keys = append(keys, k)
 	}
 	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].testName != keys[j].testName {
+			return keys[i].testName < keys[j].testName
+		}
 		if keys[i].address != keys[j].address {
 			return keys[i].address < keys[j].address
 		}
@@ -1300,9 +1306,10 @@ func (s *outputFieldSession) buildReportEntriesLocked(testFailed bool) []OutputF
 
 	entries := make([]OutputFieldReportEntry, 0, len(keys))
 	for _, k := range keys {
-		rec := s.observedFields[k]
+		rec := c.observedFields[k]
 		entries = append(entries, OutputFieldReportEntry{
-			TestName:     s.testName,
+			Package:      c.pkgName,
+			TestName:     k.testName,
 			ResourceType: k.resType,
 			Mode:         string(k.mode),
 			Address:      k.address,
@@ -1311,43 +1318,66 @@ func (s *outputFieldSession) buildReportEntriesLocked(testFailed bool) []OutputF
 			FirstStep:    rec.firstStep,
 			Phase:        rec.phase,
 			IsSDKv2:      rec.isSDKv2,
-			TestFailed:   testFailed,
+			TestFailed:   c.failedTests[k.testName],
 		})
 	}
 	return entries
 }
 
-func (s *outputFieldSession) evaluateExpectationsLocked() []string {
+// evaluatePackageExpectationsLocked checks every expectation applicable to
+// c.pkgName across the union of all passing tests in the package.
+func (c *packageOutputCollector) evaluatePackageExpectationsLocked() []string {
 	var failures []string
-	for _, exp := range s.expectations {
-		var matchedAddresses []string
-		for resKey := range s.observedResources {
+	for _, exp := range c.expectations {
+		ros, _ := c.schemaIndex.get(exp.selector.mode, exp.selector.resType)
+		ownerPkg := ""
+		if ros != nil {
+			ownerPkg = ros.OwnerPackage
+		}
+
+		// Collect all matching (testName, address) observations across the package.
+		matchedTestsSet := make(map[string]struct{})
+		var matchedKeys []packageObservedResourceKey
+		for resKey := range c.observedResources {
+			if c.skippedTests[resKey.testName] || c.failedTests[resKey.testName] {
+				continue
+			}
 			if exp.selector.matches(&tfjson.StateResource{
 				Mode:    resKey.mode,
 				Type:    resKey.resType,
 				Address: resKey.address,
 			}) {
-				matchedAddresses = append(matchedAddresses, resKey.address)
+				matchedTestsSet[resKey.testName] = struct{}{}
+				matchedKeys = append(matchedKeys, resKey)
 			}
 		}
-		sort.Strings(matchedAddresses)
 
-		if len(matchedAddresses) == 0 {
-			if exp.requireResource {
+		// Skip expectations owned by a different known package so multi-package
+		// `go test ./google/services/...` runs only enforce each resource in its
+		// owning package.
+		if c.pkgName != "" && ownerPkg != "" && ownerPkg != c.pkgName && c.schemaIndex.isKnownPackage(ownerPkg) {
+			continue
+		}
+
+		if len(matchedKeys) == 0 {
+			// When this package owns the resource (or no package filter was set),
+			// failing on 0 observations catches typos or incomplete -run filters.
+			if c.pkgName == "" || ownerPkg == c.pkgName {
 				failures = append(failures, fmt.Sprintf(
-					"%s: expected output field %q on %q to be set in state, but no matching resource was observed in any applied step",
-					exp.source, exp.fieldPath, exp.selector.raw,
+					"  - %s.%s: no test in package %q observed %q in Terraform state",
+					exp.selector.raw, exp.fieldPath, c.pkgName, exp.selector.raw,
 				))
 			}
 			continue
 		}
 
 		var best OutputFieldStatus
-		for _, addr := range matchedAddresses {
-			rec, ok := s.observedFields[observedFieldKey{
-				mode:      exp.selector.mode,
-				resType:   exp.selector.resType,
-				address:   addr,
+		for _, resKey := range matchedKeys {
+			rec, ok := c.observedFields[packageObservedFieldKey{
+				testName:  resKey.testName,
+				mode:      resKey.mode,
+				resType:   resKey.resType,
+				address:   resKey.address,
 				fieldPath: exp.fieldPath,
 			}]
 			if ok {
@@ -1362,28 +1392,51 @@ func (s *outputFieldSession) evaluateExpectationsLocked() []string {
 		if best == "" {
 			best = OutputFieldUnset
 		}
+		matchedTests := make([]string, 0, len(matchedTestsSet))
+		for tn := range matchedTestsSet {
+			matchedTests = append(matchedTests, tn)
+		}
+		sort.Strings(matchedTests)
+
 		hint := ""
 		if best == OutputFieldZeroOrUnset {
-			hint = " (SDKv2 numeric/bool zero value is ambiguous with unset; pass acctest.AllowZeroValue() or append `?zero` if 0/false is expected)"
+			hint = " (SDKv2 numeric/bool zero value is ambiguous with unset; append `?zero` if 0/false is expected)"
 		} else if best == OutputFieldParentAbsent {
-			hint = " (enclosing nested block was empty/absent in all steps)"
+			hint = " (enclosing nested block was empty/absent across all matching tests)"
 		}
 		failures = append(failures, fmt.Sprintf(
-			"%s: output field %q on %q (matched %s) was not populated in state across any step (best status: %s)%s",
-			exp.source, exp.fieldPath, exp.selector.raw, strings.Join(matchedAddresses, ", "), best, hint,
+			"  - %s.%s: not populated across package tests (best status: %s; observed in %d test(s): %s)%s",
+			exp.selector.raw, exp.fieldPath, best, len(matchedTests), strings.Join(matchedTests, ", "), hint,
 		))
 	}
 	return failures
 }
 
-func appendOutputFieldReport(reportDir string, entries []OutputFieldReportEntry) error {
+func collectModuleResources(mod *tfjson.StateModule, out *[]*tfjson.StateResource) {
+	if mod == nil {
+		return
+	}
+	*out = append(*out, mod.Resources...)
+	for _, child := range mod.ChildModules {
+		collectModuleResources(child, out)
+	}
+}
+
+func writeOutputFieldReport(reportDir, pkgName string, entries []OutputFieldReportEntry) error {
+	if len(entries) == 0 {
+		return nil
+	}
 	outputReportFileLock.Lock()
 	defer outputReportFileLock.Unlock()
 
 	if err := os.MkdirAll(reportDir, 0o755); err != nil {
 		return err
 	}
-	path := filepath.Join(reportDir, fmt.Sprintf("output-fields-%d.jsonl", os.Getpid()))
+	fileName := fmt.Sprintf("output-fields-%d.jsonl", os.Getpid())
+	if pkgName != "" {
+		fileName = fmt.Sprintf("output-fields-%s-%d.jsonl", pkgName, os.Getpid())
+	}
+	path := filepath.Join(reportDir, fileName)
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
@@ -1400,9 +1453,10 @@ func appendOutputFieldReport(reportDir string, entries []OutputFieldReportEntry)
 }
 
 type outputFieldPlanCheck struct {
-	session *outputFieldSession
-	stepNum int
-	phase   string
+	collector *packageOutputCollector
+	testName  string
+	stepNum   int
+	phase     string
 }
 
 var _ plancheck.PlanCheck = (*outputFieldPlanCheck)(nil)
@@ -1411,39 +1465,151 @@ func (c *outputFieldPlanCheck) CheckPlan(_ context.Context, req plancheck.CheckP
 	if req.Plan == nil || req.Plan.PriorState == nil {
 		return
 	}
-	c.session.observeState(req.Plan.PriorState, c.stepNum, c.phase)
+	c.collector.observeState(c.testName, req.Plan.PriorState, c.stepNum, c.phase)
 }
 
-func isOutputFieldTrackingEnabled(testName string) bool {
-	if getOutputFieldSession(testName) != nil {
-		return true
-	}
-	if strings.TrimSpace(os.Getenv(EnvAssertOutputFields)) != "" {
-		return true
-	}
+var (
+	activeCollectorLock    sync.Mutex
+	activePackageCollector *packageOutputCollector
+	managedByTestMain      bool
+	outputReportFileLock   sync.Mutex
+)
+
+func isOutputFieldTrackingEnabled() bool {
 	if strings.TrimSpace(os.Getenv(EnvOutputReportDir)) != "" {
+		return true
+	}
+	if os.Getenv("TF_ACC") != "" && strings.TrimSpace(os.Getenv(EnvAssertOutputFields)) != "" {
 		return true
 	}
 	return false
 }
 
-// extendWithOutputFieldChecks attaches zero-overhead PlanChecks reading
-// plan.PriorState on eligible Config and RefreshState steps when output-field
-// assertions or reporting are active for t.
-func extendWithOutputFieldChecks(t *testing.T, c resource.TestCase) resource.TestCase {
-	t.Helper()
-	if !isOutputFieldTrackingEnabled(t.Name()) {
-		return c
+// RunPackageTestMain executes a package's tests and, when TF_ACC_ASSERT_OUTPUT_FIELDS
+// or TF_ACC_OUTPUT_REPORT_DIR is set, evaluates package-wide output-field coverage
+// across the union of all acceptance tests run in pkgName.
+func RunPackageTestMain(m *testing.M, pkgName string) int {
+	if !isOutputFieldTrackingEnabled() {
+		return m.Run()
 	}
 
 	idx, err := loadProviderOutputSchemas()
 	if err != nil {
-		t.Fatalf("failed to load provider schemas for output-field checking: %v", err)
+		fmt.Fprintf(os.Stderr, "output-fields: failed to load provider schemas: %v\n", err)
+		return 1
 	}
-	session := getOrCreateOutputFieldSession(t, idx)
-	if err := session.initFromEnv(); err != nil {
+
+	collector := newPackageOutputCollector(pkgName, idx)
+	if err := collector.configure(
+		os.Getenv(EnvAssertOutputFields),
+		os.Getenv(EnvOutputReportDir),
+		os.Getenv(EnvObserveOutputFields),
+		os.Getenv("TF_ACC") != "",
+	); err != nil {
+		fmt.Fprintf(os.Stderr, "output-fields: %v\n", err)
+		return 1
+	}
+
+	activeCollectorLock.Lock()
+	activePackageCollector = collector
+	managedByTestMain = true
+	activeCollectorLock.Unlock()
+
+	defer func() {
+		activeCollectorLock.Lock()
+		activePackageCollector = nil
+		managedByTestMain = false
+		activeCollectorLock.Unlock()
+	}()
+
+	exitCode := m.Run()
+	return finalizePackageOutputCheck(collector, exitCode, os.Stderr)
+}
+
+func finalizePackageOutputCheck(collector *packageOutputCollector, exitCode int, stderr io.Writer) int {
+	collector.mu.Lock()
+	reportDir := collector.reportDir
+	pkgName := collector.pkgName
+	entries := collector.buildReportEntriesLocked()
+	var failures []string
+	if exitCode == 0 {
+		failures = collector.evaluatePackageExpectationsLocked()
+	}
+	collector.mu.Unlock()
+
+	if reportDir != "" && len(entries) > 0 {
+		if err := writeOutputFieldReport(reportDir, pkgName, entries); err != nil {
+			fmt.Fprintf(stderr, "output-fields: failed to write report to %q: %v\n", reportDir, err)
+			if exitCode == 0 {
+				exitCode = 1
+			}
+		}
+	}
+
+	if exitCode != 0 {
+		return exitCode
+	}
+
+	if len(failures) > 0 {
+		fmt.Fprintf(stderr, "FAIL: %s (package %s):\n%s\n", EnvAssertOutputFields, pkgName, strings.Join(failures, "\n"))
+		return 1
+	}
+	return 0
+}
+
+func getOrInitCollectorForVcrTest(t *testing.T) (*packageOutputCollector, bool) {
+	t.Helper()
+	activeCollectorLock.Lock()
+	if managedByTestMain && activePackageCollector != nil {
+		c := activePackageCollector
+		activeCollectorLock.Unlock()
+		return c, true
+	}
+	activeCollectorLock.Unlock()
+
+	// Fallback when a package does not wire TestMain: create a collector scoped to
+	// this test so TF_ACC_OUTPUT_REPORT_DIR still captures telemetry safely under t.Parallel().
+	idx, err := loadProviderOutputSchemas()
+	if err != nil {
+		t.Fatalf("failed to load provider schemas for output-field tracking: %v", err)
+	}
+	c := newPackageOutputCollector("", idx)
+	if err := c.configure(
+		os.Getenv(EnvAssertOutputFields),
+		os.Getenv(EnvOutputReportDir),
+		os.Getenv(EnvObserveOutputFields),
+		os.Getenv("TF_ACC") != "",
+	); err != nil {
 		t.Fatal(err)
 	}
+	return c, false
+}
+
+// extendWithOutputFieldChecks attaches zero-overhead PlanChecks reading
+// plan.PriorState on eligible Config and RefreshState steps when package-level
+// output-field assertions or reporting are active.
+func extendWithOutputFieldChecks(t *testing.T, c resource.TestCase) resource.TestCase {
+	t.Helper()
+	if !isOutputFieldTrackingEnabled() {
+		return c
+	}
+
+	collector, hasTestMain := getOrInitCollectorForVcrTest(t)
+	testName := t.Name()
+	t.Cleanup(func() {
+		collector.markTestResult(testName, t.Failed(), t.Skipped())
+		if !hasTestMain {
+			collector.mu.Lock()
+			reportDir := collector.reportDir
+			entries := collector.buildReportEntriesLocked()
+			collector.mu.Unlock()
+			if reportDir != "" && len(entries) > 0 {
+				if err := writeOutputFieldReport(reportDir, "", entries); err != nil {
+					t.Errorf("failed to write output-field report to %q: %v", reportDir, err)
+				}
+			}
+		}
+	})
 
 	updatedSteps := make([]resource.TestStep, len(c.Steps))
 	for i, step := range c.Steps {
@@ -1454,25 +1620,28 @@ func extendWithOutputFieldChecks(t *testing.T, c resource.TestCase) resource.Tes
 				pre := make([]plancheck.PlanCheck, len(step.ConfigPlanChecks.PostApplyPreRefresh), len(step.ConfigPlanChecks.PostApplyPreRefresh)+1)
 				copy(pre, step.ConfigPlanChecks.PostApplyPreRefresh)
 				step.ConfigPlanChecks.PostApplyPreRefresh = append(pre, &outputFieldPlanCheck{
-					session: session,
-					stepNum: stepNum,
-					phase:   "post_apply_pre_refresh",
+					collector: collector,
+					testName:  testName,
+					stepNum:   stepNum,
+					phase:     "post_apply_pre_refresh",
 				})
 
 				post := make([]plancheck.PlanCheck, len(step.ConfigPlanChecks.PostApplyPostRefresh), len(step.ConfigPlanChecks.PostApplyPostRefresh)+1)
 				copy(post, step.ConfigPlanChecks.PostApplyPostRefresh)
 				step.ConfigPlanChecks.PostApplyPostRefresh = append(post, &outputFieldPlanCheck{
-					session: session,
-					stepNum: stepNum,
-					phase:   "post_apply_post_refresh",
+					collector: collector,
+					testName:  testName,
+					stepNum:   stepNum,
+					phase:     "post_apply_post_refresh",
 				})
 			} else if step.RefreshState {
 				postRefresh := make([]plancheck.PlanCheck, len(step.RefreshPlanChecks.PostRefresh), len(step.RefreshPlanChecks.PostRefresh)+1)
 				copy(postRefresh, step.RefreshPlanChecks.PostRefresh)
 				step.RefreshPlanChecks.PostRefresh = append(postRefresh, &outputFieldPlanCheck{
-					session: session,
-					stepNum: stepNum,
-					phase:   "post_refresh",
+					collector: collector,
+					testName:  testName,
+					stepNum:   stepNum,
+					phase:     "post_refresh",
 				})
 			}
 		}
@@ -1480,82 +1649,4 @@ func extendWithOutputFieldChecks(t *testing.T, c resource.TestCase) resource.Tes
 	}
 	c.Steps = updatedSteps
 	return c
-}
-
-// AssertOutputFieldsSet registers a test-scoped assertion that every listed
-// Computed field path (in index-free schema dot notation, e.g. "creation_timestamp"
-// or "used_by.reference") is populated in Terraform state on at least one instance
-// of resourceType (prefix with "data." for data sources) during t.
-//
-// Call before acctest.VcrTest(t, ...). Verified in t.Cleanup unless t failed or
-// was skipped.
-func AssertOutputFieldsSet(t *testing.T, resourceType string, fieldPaths ...string) {
-	t.Helper()
-	AssertOutputFieldsSetWithOptions(t, resourceType, fieldPaths)
-}
-
-// AssertOutputFieldsSetWithOptions is like AssertOutputFieldsSet with additional
-// OutputFieldOption modifiers such as AllowZeroValue().
-func AssertOutputFieldsSetWithOptions(t *testing.T, resourceType string, fieldPaths []string, opts ...OutputFieldOption) {
-	t.Helper()
-	registerOutputFieldAssertion(t, resourceType, false, fieldPaths, opts...)
-}
-
-// AssertResourceOutputFieldsSet registers a test-scoped assertion scoped to a
-// specific Terraform resource or data source address (e.g.
-// "google_compute_storage_pool.default" or "data.google_compute_network_endpoint_group.default").
-//
-// Call before acctest.VcrTest(t, ...). Verified in t.Cleanup unless t failed or
-// was skipped.
-func AssertResourceOutputFieldsSet(t *testing.T, resourceAddr string, fieldPaths ...string) {
-	t.Helper()
-	AssertResourceOutputFieldsSetWithOptions(t, resourceAddr, fieldPaths)
-}
-
-// AssertResourceOutputFieldsSetWithOptions is like AssertResourceOutputFieldsSet
-// with additional OutputFieldOption modifiers such as AllowZeroValue().
-func AssertResourceOutputFieldsSetWithOptions(t *testing.T, resourceAddr string, fieldPaths []string, opts ...OutputFieldOption) {
-	t.Helper()
-	registerOutputFieldAssertion(t, resourceAddr, true, fieldPaths, opts...)
-}
-
-func registerOutputFieldAssertion(t *testing.T, rawSelector string, requireAddress bool, fieldPaths []string, opts ...OutputFieldOption) {
-	t.Helper()
-	source := "AssertOutputFieldsSet"
-	if requireAddress {
-		source = "AssertResourceOutputFieldsSet"
-	}
-
-	sel, err := parseOutputFieldSelector(rawSelector)
-	if err != nil {
-		t.Fatalf("%s: %v", source, err)
-	}
-	if requireAddress && sel.address == "" {
-		t.Fatalf("%s: expected a resource address (e.g. \"google_foo.bar\"), got type-only selector %q", source, rawSelector)
-	}
-	if !requireAddress && sel.address != "" {
-		t.Fatalf("%s: expected a resource type (e.g. \"google_foo\" or \"data.google_foo\"), got address %q (use AssertResourceOutputFieldsSet)", source, rawSelector)
-	}
-
-	idx, err := loadProviderOutputSchemas()
-	if err != nil {
-		t.Fatalf("%s: failed to load provider schemas: %v", source, err)
-	}
-
-	var defaultExp outputFieldExpectation
-	for _, opt := range opts {
-		if opt != nil {
-			opt(&defaultExp)
-		}
-	}
-
-	exps, err := expandAndValidateExpectations(sel, fieldPaths, defaultExp.allowZero, true, source, idx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	session := getOrCreateOutputFieldSession(t, idx)
-	session.mu.Lock()
-	session.expectations = append(session.expectations, exps...)
-	session.mu.Unlock()
 }

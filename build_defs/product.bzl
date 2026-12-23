@@ -31,6 +31,7 @@ def _tpg_product_impl(ctx):
 
     outputs = [
         ctx.actions.declare_file("{}/product.go".format(product.version)),
+        ctx.actions.declare_file("{}/test_main_generated_test.go".format(product.version)),
     ]
     ctx.actions.run(
         executable = ctx.executable._compiler,
@@ -49,8 +50,28 @@ def _tpg_product_impl(ctx):
             outputs[0].path,
         ],
         inputs = depset([i for i in inputs]),
-        outputs = outputs,
+        outputs = [outputs[0]],
         mnemonic = "TpgGenerateProduct",
+    )
+    ctx.actions.run(
+        executable = ctx.executable._compiler,
+        arguments = [
+            "--product",
+            product.yaml.path,
+            "--version",
+            product.version,
+            "--product_name",
+            product.name,
+            "--type",
+            "product_test_main",
+            "--provider",
+            "tpg",
+            "--output",
+            outputs[1].path,
+        ],
+        inputs = depset([i for i in inputs]),
+        outputs = [outputs[1]],
+        mnemonic = "TpgGenerateProductTestMain",
     )
     if operations:
         operation_go = ctx.actions.declare_file("{}/{}_operation.go".format(product.version, product.name))
