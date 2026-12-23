@@ -1,66 +1,8 @@
-package apigee_test
-
-import (
-	"testing"
-
-	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-
-	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/apigee"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/servicenetworking"
-)
-
-func TestAccApigeeDeveloper_apigeeDeveloperUpdateTest(t *testing.T) {
-	t.Parallel()
-
-	randomSuffix := acctest.RandString(t, 10)
-
-	context := map[string]interface{}{
-		"billing_account": envvar.GetTestBillingAccountFromEnv(t),
-		"org_id":          envvar.GetTestOrgFromEnv(t),
-		"random_suffix":   randomSuffix,
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		ExternalProviders: map[string]resource.ExternalProvider{
-			"time": {},
-		},
-		CheckDestroy: testAccCheckApigeeDeveloperDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccApigeeDeveloper_apigeeDeveloperBasicTestExample(context),
-			},
-			{
-				ResourceName:            "google_apigee_developer.apigee_developer",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"org_id"},
-			},
-			{
-				Config: testAccApigeeDeveloper_apigeeDeveloperUpdateTest(context),
-			},
-			{
-				ResourceName:            "google_apigee_developer.apigee_developer",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"org_id"},
-			},
-		},
-	})
-}
-
-func testAccApigeeDeveloper_apigeeDeveloperUpdateTest(context map[string]interface{}) string {
-	return acctest.Nprintf(`
 resource "google_project" "project" {
   project_id      = "tf-test%{random_suffix}"
   name            = "tf-test%{random_suffix}"
-  org_id          = "%{org_id}"
-  billing_account = "%{billing_account}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
   deletion_policy = "DELETE"
 }
 
@@ -131,7 +73,7 @@ resource "google_apigee_instance" "apigee_instance" {
   peering_cidr_range = "SLASH_22"
 }
 
-resource "google_apigee_developer" "apigee_developer" {
+resource "google_apigee_developer" "{{$.PrimaryResourceId}}" {
   email      = "tf-test%{random_suffix}@acme.com"
   first_name = "Yamada"
   last_name  = "Taro"
@@ -140,6 +82,4 @@ resource "google_apigee_developer" "apigee_developer" {
   depends_on = [
     google_apigee_instance.apigee_instance
   ]
-}
-`, context)
 }
