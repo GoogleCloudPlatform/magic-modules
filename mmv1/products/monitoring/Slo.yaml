@@ -85,6 +85,56 @@ samples:
       - name: monitoring_slo_windows_based_ratio_threshold
         resource_id_vars:
           service_id: custom-srv-windows-slos
+  - name: monitoring_slo_generic_service
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_id: srv
+    test_vars_overrides:
+      service_id: '"tf-test-srv-" + randomSuffix'
+  - name: monitoring_slo_request_based_update
+    primary_resource_id: test_slo
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_id: custom-srv
+    test_vars_overrides:
+      service_id: '"tf-test-custom-srv-" + randomSuffix'
+    steps:
+      - name: monitoring_slo_req_dist_max
+      - name: monitoring_slo_req_good_total
+      - name: monitoring_slo_req_good_bad
+  - name: monitoring_slo_window_based_update_slis
+    primary_resource_id: test_slo
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_id: custom-srv
+    test_vars_overrides:
+      service_id: '"tf-test-custom-srv-" + randomSuffix'
+    steps:
+      - name: monitoring_slo_win_good_bad_filter
+      - name: monitoring_slo_win_ratio_good_bad
+      - name: monitoring_slo_win_metric_mean
+      - name: monitoring_slo_win_metric_sum
+  - name: monitoring_slo_window_based_metric_mean_range
+    primary_resource_id: test_slo
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_id: custom-srv
+    test_vars_overrides:
+      service_id: '"tf-test-custom-srv-" + randomSuffix'
+    steps:
+      - name: monitoring_slo_win_metric_mean
+      - name: monitoring_slo_win_metric_mean_update
+  - name: monitoring_slo_window_based_metric_sum_range
+    primary_resource_id: test_slo
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_id: custom-srv
+    test_vars_overrides:
+      service_id: '"tf-test-custom-srv-" + randomSuffix'
+    steps:
+      - name: monitoring_slo_win_metric_sum
+      - name: monitoring_slo_win_metric_sum_update
 parameters:
   - name: service
     type: String

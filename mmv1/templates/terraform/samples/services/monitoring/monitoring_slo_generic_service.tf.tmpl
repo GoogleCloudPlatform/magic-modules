@@ -1,0 +1,22 @@
+resource "google_monitoring_service" "srv" {
+  service_id   = "{{index $.ResourceIdVars "service_id"}}"
+  display_name = "My Basic CloudEnpoints Service"
+  basic_service {
+    service_type = "CLOUD_ENDPOINTS"
+    service_labels = {
+      service = "another-endpoint"
+    }
+  }
+}
+
+resource "google_monitoring_slo" "{{$.PrimaryResourceId}}" {
+  service = google_monitoring_service.srv.service_id
+
+  goal                = 0.9
+  rolling_period_days = 1
+
+  basic_sli {
+    availability {
+    }
+  }
+}
