@@ -1,0 +1,15 @@
+resource "google_agent_identity_auth_provider" "{{$.PrimaryResourceId}}" {
+  location         = "us-central1"
+  auth_provider_id = "tf-test-2lo-%{random_suffix}"
+  description      = "Test covering two-legged OAuth configuration"
+  allowed_scopes   = ["https://www.googleapis.com/auth/cloud-platform"]
+  workload_ids     = ["principal://agents.global.org-123456.system.id.goog/resources/aiplatform/projects/12345/locations/us-central1/reasoningEngines/123"]
+
+  auth_provider_type_params {
+    two_legged_oauth {
+      client_id     = "test-client-id"
+      client_secret = "test-client-secret"
+      token_url     = "https://auth.example.com/token"
+    }
+  }
+}
