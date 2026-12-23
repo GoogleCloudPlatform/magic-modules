@@ -1197,6 +1197,63 @@ func TestAccSqlDatabaseInstance_basic_with_user_labels(t *testing.T) {
 	})
 }
 
+func TestAccSqlDatabaseInstance_tags(t *testing.T) {
+	t.Parallel()
+
+	databaseName := "tf-test-" + acctest.RandString(t, 10)
+	tagKey := "tf-test-key-" + acctest.RandString(t, 10)
+	tagValue := "tf-test-value-" + acctest.RandString(t, 10)
+	pid := envvar.GetTestProjectFromEnv()
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccSqlDatabaseInstanceDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testGoogleSqlDatabaseInstance_tags(pid, tagKey, tagValue, databaseName),
+			},
+			{
+				ResourceName:            "google_sql_database_instance.instance",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				// tags is input only and is not returned by the API.
+				ImportStateVerifyIgnore: []string{"deletion_protection", "tags"},
+			},
+		},
+	})
+}
+
+func testGoogleSqlDatabaseInstance_tags(pid, tagKey, tagValue, databaseName string) string {
+	return fmt.Sprintf(`
+resource "google_tags_tag_key" "key" {
+  parent     = "projects/%s"
+  short_name = "%s"
+}
+
+resource "google_tags_tag_value" "value" {
+  parent     = google_tags_tag_key.key.id
+  short_name = "%s"
+}
+
+resource "google_sql_database_instance" "instance" {
+  name                = "%s"
+  region              = "us-central1"
+  database_version    = "POSTGRES_17"
+  deletion_protection = false
+
+  settings {
+    tier    = "db-custom-2-7680"
+    edition = "ENTERPRISE"
+  }
+
+  tags = {
+    (google_tags_tag_key.key.id) = google_tags_tag_value.value.id
+  }
+}
+`, pid, tagKey, tagValue, databaseName)
+}
+
 func TestAccSqlDatabaseInstance_withPrivateNetwork_withoutAllocatedIpRange(t *testing.T) {
 	t.Parallel()
 
