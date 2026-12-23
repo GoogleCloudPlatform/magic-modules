@@ -28,6 +28,22 @@ if d.HasChange("mongodb_profile.0.additional_options") {
     updateMask = append(updateMask, "mongodbProfile.additionalOptions")
 }
 
+// Profiles marked immutable: true (ForceNew on block add/remove so switching
+// connection profile type forces replacement, since the API rejects profile
+// type changes) are omitted from MMv1's generated PATCH UpdateBodyProperties,
+// even though their child fields are mutable in-place. Expand and add them to
+// obj and updateMask here when changed.
+if d.HasChange("salesforce_marketing_cloud_profile") {
+	salesforceMarketingCloudProfileProp, err := expandDatastreamConnectionProfileSalesforceMarketingCloudProfile(d.Get("salesforce_marketing_cloud_profile"), d, config)
+	if err != nil {
+		return err
+	}
+	if !tpgresource.IsEmptyValue(reflect.ValueOf(salesforceMarketingCloudProfileProp)) {
+		obj["salesforceMarketingCloudProfile"] = salesforceMarketingCloudProfileProp
+	}
+	updateMask = append(updateMask, "salesforceMarketingCloudProfile")
+}
+
 // Override the previous setting of updateMask to include state.
 // updateMask is a URL parameter but not present in the schema, so ReplaceVars
 // won't set it
