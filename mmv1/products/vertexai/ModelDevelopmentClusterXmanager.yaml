@@ -44,14 +44,14 @@ immutable: true
 self_link: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}
 create_url: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}:enableXmanager
 delete_url: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}:disableXmanager
-delete_verb: POST
 # Handwritten sweeper in third_party/terraform/services/vertexai/resource_vertex_ai_model_development_cluster_xmanager_sweeper.go.tmpl.
-exclude_sweeper: true
+delete_verb: POST
+# Fine-grained :enableXmanager/:disableXmanager action resource, not a standalone CAI asset.
+exclude_tgc: true
 import_format:
   - projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}
 timeouts:
   insert_minutes: 120
-  update_minutes: 20
   delete_minutes: 120
 async:
   operation:
@@ -67,7 +67,6 @@ custom_code:
 samples:
   - name: vertex_ai_model_development_cluster_xmanager_basic
     primary_resource_id: default
-    min_version: beta
     bootstrap_iam:
       - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
         role: roles/resourcemanager.projectIamAdmin
@@ -81,7 +80,6 @@ samples:
         role: roles/hypercomputecluster.editor
     steps:
       - name: vertex_ai_model_development_cluster_xmanager_basic
-        min_version: beta
         resource_id_vars:
           model_development_cluster_id: tftest-xm
           network_name: mdc-xm-net
@@ -91,7 +89,6 @@ samples:
           model_development_cluster_id: '"tfgen" + randomSuffix[:5]'
   - name: vertex_ai_model_development_cluster_xmanager_full
     primary_resource_id: default
-    min_version: beta
     bootstrap_iam:
       - member: serviceAccount:service-{project_number}@gcp-sa-vertex-vtc.iam.gserviceaccount.com
         role: roles/resourcemanager.projectIamAdmin
@@ -105,7 +102,6 @@ samples:
         role: roles/hypercomputecluster.editor
     steps:
       - name: vertex_ai_model_development_cluster_xmanager_full
-        min_version: beta
         resource_id_vars:
           model_development_cluster_id: tftest-xmf
           network_name: mdc-xmf-net
