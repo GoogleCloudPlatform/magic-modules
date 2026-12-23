@@ -848,14 +848,58 @@ func expandClusterAutoscaling(configured interface{}, d tpgresource.TerraformRes
 			Enabled: defaultCCEnabled.(bool),
 		}
 	}
+	scaleToZeroConfig := expandScaleToZeroConfig(config["scale_to_zero_config"], d)
 	return &container.ClusterAutoscaling{
 		EnableNodeAutoprovisioning:       config["enabled"].(bool),
 		ResourceLimits:                   resourceLimits,
 		DefaultComputeClassConfig:        defaultCCConfig,
+		ScaleToZeroConfig:                scaleToZeroConfig,
 		AutoscalingProfile:               config["autoscaling_profile"].(string),
 		AutoprovisioningNodePoolDefaults: expandAutoProvisioningDefaults(config["auto_provisioning_defaults"], d),
 		AutoprovisioningLocations:        tpgresource.ConvertStringArr(config["auto_provisioning_locations"].([]interface{})),
 	}
+}
+
+// formatProtoDuration normalizes a Go duration string (e.g. "10m") to the
+// protobuf JSON Duration format (e.g. "600s") expected by the GKE API.
+func formatProtoDuration(s string) string {
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return s
+	}
+	nanos := d.Nanoseconds()
+	secs := nanos / int64(time.Second)
+	rem := nanos % int64(time.Second)
+	if rem == 0 {
+		return fmt.Sprintf("%ds", secs)
+	}
+	if rem < 0 {
+		rem = -rem
+	}
+	frac := strings.TrimRight(fmt.Sprintf("%09d", rem), "0")
+	if nanos < 0 && secs == 0 {
+		return fmt.Sprintf("-0.%ss", frac)
+	}
+	return fmt.Sprintf("%d.%ss", secs, frac)
+}
+
+func expandScaleToZeroConfig(configured interface{}, d tpgresource.TerraformResourceData) *container.ScaleToZeroConfig {
+	l, ok := configured.([]interface{})
+	if !ok || len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	stz := &container.ScaleToZeroConfig{}
+	if enabled, ok := d.GetOkExists("cluster_autoscaling.0.scale_to_zero_config.0.enabled"); ok {
+		stz.Enabled = enabled.(bool)
+		stz.ForceSendFields = append(stz.ForceSendFields, "Enabled")
+	}
+	if delay, ok := d.GetOkExists("cluster_autoscaling.0.scale_to_zero_config.0.delay"); ok {
+		if delayStr, ok := delay.(string); ok && delayStr != "" {
+			stz.Delay = formatProtoDuration(delayStr)
+			stz.ForceSendFields = append(stz.ForceSendFields, "Delay")
+		}
+	}
+	return stz
 }
 
 func expandAutoProvisioningDefaults(configured interface{}, d tpgresource.TerraformResourceData) *container.AutoprovisioningNodePoolDefaults {

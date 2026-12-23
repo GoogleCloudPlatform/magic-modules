@@ -777,6 +777,14 @@ when deciding to remove nodes from a cluster. Can be `BALANCED` or `OPTIMIZE_UTI
 
 * `default_compute_class_enabled` - (Optional) Specifies whether default compute class behaviour is enabled. If enabled, cluster autoscaler will use Compute Class with name default for all the workloads, if not overriden.
 
+* `scale_to_zero_config` - (Optional) Configuration for cluster scale-to-zero. Structure is [documented below](#nested_scale_to_zero_config).
+
+<a name="nested_scale_to_zero_config"></a>The `scale_to_zero_config` block supports:
+
+* `enabled` - (Optional) Specifies whether Cluster Autoscaler should scale down the cluster to 0 nodes when there are no non-system workloads running. Defaults to `false` on Standard clusters. On Autopilot clusters, scale-to-zero is always enabled and `enabled` cannot be set to `false`. Removing `scale_to_zero_config` from configuration leaves the server setting unchanged; set `enabled = false` to disable on Standard clusters.
+
+* `delay` - (Optional) Delay before cluster is scaled down to 0 nodes by Cluster Autoscaler, in Go duration format (e.g. `"300s"`, `"10m"`, `"3h"`, `"0s"`). Must be between 0 seconds and 3 hours, inclusive. Default value is 3 hours (`10800s`). On Standard clusters, `delay` can only be set when `enabled` is `true`. Removing `delay` from configuration leaves the server setting unchanged.
+
 <a name="nested_resource_limits"></a>The `resource_limits` block supports:
 
 * `resource_type` - (Required) The type of the resource. For example, `cpu` and

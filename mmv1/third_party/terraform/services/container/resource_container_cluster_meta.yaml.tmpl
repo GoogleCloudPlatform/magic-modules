@@ -125,6 +125,10 @@ fields:
     api_field: 'autoscaling.resourceLimits.minimum'
   - field: 'cluster_autoscaling.resource_limits.resource_type'
     api_field: 'autoscaling.resourceLimits.resourceType'
+  - field: 'cluster_autoscaling.scale_to_zero_config.delay'
+    api_field: 'autoscaling.scaleToZeroConfig.delay'
+  - field: 'cluster_autoscaling.scale_to_zero_config.enabled'
+    api_field: 'autoscaling.scaleToZeroConfig.enabled'
   - api_field: 'clusterIpv4Cidr'
 {{- if ne $.TargetVersionName "ga" }}
   - api_field: 'clusterTelemetry.type'
