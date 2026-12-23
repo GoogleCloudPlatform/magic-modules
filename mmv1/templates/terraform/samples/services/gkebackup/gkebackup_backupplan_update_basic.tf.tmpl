@@ -1,0 +1,13 @@
+resource "google_gke_backup_backup_plan" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "name"}}"
+  cluster  = "{{index $.ResourceIdVars "cluster"}}"
+  location = "us-east1"
+  backup_config {
+    include_volume_data = false
+    include_secrets     = false
+    all_namespaces      = true
+  }
+  labels = {
+    "some-key-1" : "some-value-1"
+  }
+}
