@@ -1,0 +1,15 @@
+resource "google_chronicle_watchlist" "{{$.PrimaryResourceId}}" {
+  location           = "us"
+  instance           = "{{index $.TestEnvVars "chronicle_id"}}"
+  watchlist_id       = "tf-test-watchlist-name%{random_suffix}"
+  description        = "tf-test-watchlist-updated-description%{random_suffix}"
+  display_name       = "tf-test-updated-watchlist%{random_suffix}"
+  multiplying_factor = 2
+  entity_population_mechanism {
+    manual {
+    }
+  }
+  watchlist_user_preferences {
+    pinned = true
+  }
+}

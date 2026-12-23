@@ -86,6 +86,14 @@ samples:
       - name: 'chronicle_ruledeployment_single_event_diff_suppressed'
         test_env_vars:
           chronicle_id: 'CHRONICLE_ID'
+  - name: chronicle_ruledeployment_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    test_env_vars:
+      chronicle_id: CHRONICLE_ID
+    steps:
+      - name: chronicle_ruledeployment_basic
+      - name: chronicle_ruledeployment_update
 parameters:
   - name: location
     type: String
