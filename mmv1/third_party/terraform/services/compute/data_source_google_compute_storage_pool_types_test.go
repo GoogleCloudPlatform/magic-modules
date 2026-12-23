@@ -7,8 +7,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 )
 
 func TestAccDataSourceGoogleStoragePoolTypes(t *testing.T) {
@@ -45,21 +45,17 @@ func testAccDataSourceGoogleStoragePoolTypesCheck(projectID, data_source_name st
 
 		ds_attr := ds.Primary.Attributes
 
-{{- if eq $.TargetVersionName "ga" }}
 		ver := "v1"
-{{- else }}
-		ver := "beta"
-{{- end }}
 
 		expected := map[string]string{
-			"kind":                             "compute#storagePoolType",
-			"id":                               "1002",
-			"creation_timestamp":               "1969-12-31T16:00:00.000-08:00",
-			"name":                             "hyperdisk-balanced",
-			"description":                      "Hyperdisk Balanced Storage Pool",
-			"zone":                             fmt.Sprintf("https://www.googleapis.com/compute/%s/projects/%s/zones/us-central1-a", ver, projectID),
-			"self_link":                        fmt.Sprintf("https://www.googleapis.com/compute/%s/projects/%s/zones/us-central1-a/storagePoolTypes/hyperdisk-balanced", ver, projectID),
-			"self_link_with_id":                fmt.Sprintf("https://www.googleapis.com/compute/%s/projects/%s/zones/us-central1-a/storagePoolTypes/1002", ver, projectID),
+			"kind":               "compute#storagePoolType",
+			"id":                 "1002",
+			"creation_timestamp": "1969-12-31T16:00:00.000-08:00",
+			"name":               "hyperdisk-balanced",
+			"description":        "Hyperdisk Balanced Storage Pool",
+			"zone":               fmt.Sprintf("https://www.googleapis.com/compute/%s/projects/%s/zones/us-central1-a", ver, projectID),
+			"self_link":          fmt.Sprintf("https://www.googleapis.com/compute/%s/projects/%s/zones/us-central1-a/storagePoolTypes/hyperdisk-balanced", ver, projectID),
+			"self_link_with_id":  fmt.Sprintf("https://www.googleapis.com/compute/%s/projects/%s/zones/us-central1-a/storagePoolTypes/1002", ver, projectID),
 		}
 
 		for k, v := range expected {
