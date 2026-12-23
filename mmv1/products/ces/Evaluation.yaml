@@ -78,6 +78,53 @@ samples:
           app_id: app-id-scenario-ts
           app_display_name: my-app-scenario-ts
           toolset_id: ts-scen
+  - name: ces_evaluation_update
+    primary_resource_id: ces_evaluation_full
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_display_name: my-app-update
+      app_id: app-
+      evaluation_id: eval-
+      tool_id: tool-id-full
+      tool_id_updated: tool-id-updated
+    steps:
+      - name: ces_evaluation_full
+      - name: ces_evaluation_update_fields
+      - name: ces_evaluation_update_minimal
+  - name: ces_evaluation_toolset_update
+    primary_resource_id: ces_evaluation_toolset
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_display_name: my-app-toolset-update
+      app_id: app-toolset-
+      evaluation_id: eval-toolset-
+    steps:
+      - name: ces_evaluation_toolset
+      - name: ces_evaluation_toolset_update_fields
+  - name: ces_evaluation_scenario_update
+    primary_resource_id: ces_evaluation_scenario_full
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_display_name: my-app-scenario-update
+      app_id: app-scenario-
+      evaluation_id: eval-scenario-
+      tool_id: tool-id-scenario
+      tool_update_id: tool-upd-
+    steps:
+      - name: ces_evaluation_scenario_full
+      - name: ces_evaluation_scenario_update_fields
+  - name: ces_evaluation_scenario_toolset_update
+    primary_resource_id: ces_evaluation_scenario_toolset
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_display_name: my-app-scen-ts-upd
+      app_id: app-scen-ts-
+      evaluation_id: eval-scen-ts-
+      toolset_id: ts-scen-
+      toolset_update_id: ts-scen-upd-
+    steps:
+      - name: ces_evaluation_scenario_toolset
+      - name: ces_evaluation_scenario_toolset_update_fields
 parameters:
   - name: location
     type: String

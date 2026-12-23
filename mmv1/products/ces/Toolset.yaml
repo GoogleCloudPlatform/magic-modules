@@ -107,6 +107,86 @@ samples:
           app_display_name: 'my-app'
           app_id: 'app-id'
           toolset_id: 'toolset1'
+  - name: ces_toolset_bearer_token_config_update
+    primary_resource_id: ces_toolset_bearer_token_config
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      my_app: "my-app"
+      toolset1: "toolset1"
+    steps:
+      - name: ces_toolset_bearer_token_config_update_basic
+      - name: ces_toolset_bearer_token_config_update
+  - name: ces_toolset_mcp_api_key_config_update
+    primary_resource_id: ces_toolset_mcp_api_key_config
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      app_display_name: "my-app"
+      toolset_id: "toolset1"
+    steps:
+      - name: ces_toolset_mcp_api_key_config
+      - name: ces_toolset_mcp_api_key_config_update
+  - name: ces_toolset_mcp_bearer_token_config_update
+    primary_resource_id: ces_toolset_mcp_bearer_token_config
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      app_display_name: "my-app"
+      toolset_id: "toolset1"
+    steps:
+      - name: ces_toolset_mcp_bearer_token_config
+      - name: ces_toolset_mcp_bearer_token_config_update
+  - name: ces_toolset_mcp_oauth_config_update
+    primary_resource_id: ces_toolset_mcp_oauth_config
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      app_display_name: "my-app"
+      toolset_id: "toolset1"
+    steps:
+      - name: ces_toolset_mcp_oauth_config
+      - name: ces_toolset_mcp_oauth_config_update
+  - name: ces_toolset_mcp_service_agent_id_token_update
+    primary_resource_id: ces_toolset_mcp_service_agent_id_token_auth_config
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      app_display_name: "my-app"
+      toolset_id: "toolset1"
+    steps:
+      - name: ces_toolset_mcp_service_agent_id_token_auth_config
+      - name: ces_toolset_mcp_service_agent_id_token_update
+  - name: ces_toolset_openapi_api_key_config_update
+    primary_resource_id: ces_toolset_openapi_api_key_config
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      my_app: "my-app"
+      toolset1: "toolset1"
+    steps:
+      - name: ces_toolset_openapi_api_key_config_update_basic
+      - name: ces_toolset_openapi_api_key_config_update
+  - name: ces_toolset_openapi_oauth_config_update
+    primary_resource_id: ces_toolset_openapi_oauth_config
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      app_display_name: "my-app"
+      toolset_id: "toolset1"
+    steps:
+      - name: ces_toolset_openapi_oauth_config
+      - name: ces_toolset_openapi_oauth_config_update
+  - name: ces_toolset_openapi_service_agent_id_token_auth_config_update
+    primary_resource_id: ces_toolset_openapi_service_agent_id_token_auth_config
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      app_display_name: "my-app"
+      toolset_id: "toolset1"
+    steps:
+      - name: ces_toolset_openapi_service_agent_id_token_auth_config
+      - name: ces_toolset_openapi_service_agent_id_token_auth_config_update
 autogen_async: true
 autogen_status: VG9vbHNldA==
 parameters:
