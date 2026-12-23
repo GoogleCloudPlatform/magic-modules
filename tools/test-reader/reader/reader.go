@@ -755,7 +755,10 @@ func applyContextMap(templateStr string, ctxMap map[string]contextValue) string 
 				out.WriteString(escapedRaw)
 			} else if cv.raw == "" {
 				out.WriteString(`""`)
-			} else if !cv.isString || isValidHCLValueExpr(cv.raw) {
+			} else if !cv.isString || isValidHCLValueExpr(cv.raw) ||
+				(strings.HasSuffix(trimmedBefore, ".") && hclsyntax.ValidIdentifier(cv.raw)) {
+				// Leave valid HCL identifiers unquoted after '.' (e.g.
+				// google_compute_network.%{network}.self_link).
 				out.WriteString(escapedRaw)
 			} else {
 				out.WriteString(strconv.Quote(escapedRaw))

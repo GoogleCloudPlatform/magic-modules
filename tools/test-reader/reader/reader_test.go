@@ -729,6 +729,70 @@ resource "my_resource" "primary" {
 	}
 }
 
+func TestReadContextMapAttributeIdentifier(t *testing.T) {
+	testFile := filepath.Join(t.TempDir(), "context_map_attr_ident_test.go")
+	src := `package service_test
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-provider-google-beta/google-beta/acctest"
+)
+
+func TestAccContextMapAttrIdent(t *testing.T) {
+	context := map[string]interface{}{
+		"network": "network-1",
+		"label":   "key1",
+	}
+
+	context_1 := map[string]interface{}{
+		"network": "network-2",
+		"label":   "key2",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContextMapAttrIdentConfig(context),
+			},
+			{
+				Config: testAccContextMapAttrIdentConfig(context_1),
+			},
+		},
+	})
+}
+
+func testAccContextMapAttrIdentConfig(context map[string]interface{}) string {
+	return acctest.Nprintf(` + "`" + `
+resource "my_resource" "primary" {
+  network_url = google_compute_network.%{network}.self_link
+  api_key_id  = google_apikeys_key.%{label}.uid
+  depends_on  = [google_compute_network.%{network}]
+}
+` + "`" + `, context)
+}
+`
+	if err := os.WriteFile(testFile, []byte(src), 0o600); err != nil {
+		t.Fatalf("error writing temp test file: %v", err)
+	}
+	tests, errs := ReadTestFiles([]string{testFile})
+	if len(errs) > 0 {
+		t.Fatalf("unexpected errors reading attribute identifier context map test file: %v", errs)
+	}
+	if len(tests) != 1 || len(tests[0].Steps) != 2 {
+		t.Fatalf("expected 1 test with 2 steps, got %#v", tests)
+	}
+	got0 := tests[0].Steps[0][ResourceBlock]["my_resource"]["primary"]
+	if got0["network_url"] != "google_compute_network.network-1.self_link" || got0["api_key_id"] != "google_apikeys_key.key1.uid" {
+		t.Errorf("step 0 mismatch: got %#v", got0)
+	}
+	got1 := tests[0].Steps[1][ResourceBlock]["my_resource"]["primary"]
+	if got1["network_url"] != "google_compute_network.network-2.self_link" || got1["api_key_id"] != "google_apikeys_key.key2.uid" {
+		t.Errorf("step 1 mismatch: got %#v", got1)
+	}
+}
+
 func TestReadEmptyAndRepeatedNestedBlocks(t *testing.T) {
 	testFile := filepath.Join(t.TempDir(), "empty_and_repeated_blocks_test.go")
 	src := `package service_test
