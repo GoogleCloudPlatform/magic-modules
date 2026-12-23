@@ -65,6 +65,16 @@ samples:
           aspect_type_name: aspect-type-full
         test_env_vars:
           project_name: PROJECT_NAME
+  - name: dataplex_aspect_type_update
+    primary_resource_id: test_aspect_type
+    exclude_basic_doc: true
+    resource_id_vars:
+      aspect_type_id: aspect-type
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: dataplex_aspect_type_update_initial
+      - name: dataplex_aspect_type_update
 parameters:
   - name: location
     type: String

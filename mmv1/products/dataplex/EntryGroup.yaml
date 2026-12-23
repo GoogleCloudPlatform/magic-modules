@@ -65,6 +65,18 @@ samples:
           entry_group_name: entry-group-full
         test_env_vars:
           project_name: PROJECT_NAME
+  - name: dataplex_entry_group_update
+    primary_resource_id: test_entry_group
+    exclude_basic_doc: true
+    resource_id_vars:
+      entry_group_name: entry-group
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: dataplex_entry_group_basic
+      - name: dataplex_entry_group_update
+      - name: dataplex_entry_group_update_change_request
+      - name: dataplex_entry_group_basic
 parameters:
   - name: location
     type: String
