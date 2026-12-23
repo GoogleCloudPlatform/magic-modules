@@ -326,7 +326,7 @@ func VcrTest(t *testing.T, c resource.TestCase) {
 	}
 
 	if !isReleaseDiffEnabled() {
-		c = extendWithOutputFieldChecks(t, c)
+		c = extendWithOutputFieldChecks(c)
 	}
 
 	// terraform_labels is a computed field to which "goog-terraform-provisioned": "true" is always

@@ -183,35 +183,24 @@ func DatasourceMap() map[string]*schema.Resource {
 	return ret
 }
 
-// ResourceProductNames returns a map of registered resource names (both SDKv2
-// and Plugin Framework) to their registered ProductName.
-func ResourceProductNames() map[string]string {
+// SchemaProductNames returns a map of registered resource and data source keys
+// ("<resource_type>" or "data.<data_source_type>") to their ProductName.
+func SchemaProductNames() map[string]string {
 	ret := make(map[string]string)
 	schemas.RLock()
 	for k, v := range schemas.r {
 		ret[k] = v.ProductName
+	}
+	for k, v := range schemas.d {
+		ret["data."+k] = v.ProductName
 	}
 	schemas.RUnlock()
 	framework.RLock()
 	for k, v := range framework.resource {
 		ret[k] = v.ProductName
 	}
-	framework.RUnlock()
-	return ret
-}
-
-// DataSourceProductNames returns a map of registered data source names (both
-// SDKv2 and Plugin Framework) to their registered ProductName.
-func DataSourceProductNames() map[string]string {
-	ret := make(map[string]string)
-	schemas.RLock()
-	for k, v := range schemas.d {
-		ret[k] = v.ProductName
-	}
-	schemas.RUnlock()
-	framework.RLock()
 	for k, v := range framework.dataSource {
-		ret[k] = v.ProductName
+		ret["data."+k] = v.ProductName
 	}
 	framework.RUnlock()
 	return ret
