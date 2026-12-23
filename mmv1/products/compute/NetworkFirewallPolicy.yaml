@@ -14,6 +14,8 @@
 ---
 name: 'NetworkFirewallPolicy'
 api_resource_type_kind: FirewallPolicy
+api_variant_patterns:
+  - 'projects/{project}/global/firewallPolicies/{firewallPolicy}'
 description: "The Compute NetworkFirewallPolicy resource"
 docs:
 base_url: 'projects/{{project}}/global/firewallPolicies'

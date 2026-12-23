@@ -14,6 +14,8 @@
 ---
 name: 'RegionUrlMap'
 api_resource_type_kind: UrlMap
+api_variant_patterns:
+  - 'projects/{project}/regions/{region}/urlMaps/{urlMap}'
 kind: 'compute#urlMap'
 description: |
   UrlMaps are used to route requests to a backend service based on rules
