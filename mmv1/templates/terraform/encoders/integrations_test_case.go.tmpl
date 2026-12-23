@@ -11,8 +11,8 @@
 	limitations under the License.
 */ -}}
 {{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
-// default_value is a proto3 oneof, so the generated expander drops explicit
-// zero values (boolean_value = false, double_value = 0, string_value = "").
+// ValueType is a proto3 oneof, so the generated expander drops explicit zero
+// values (boolean_value = false, double_value = 0, string_value = "").
 // If nothing survived expansion, restore the zero value set in config.
 if params, ok := obj["testInputParameters"].([]interface{}); ok {
 	for i, raw := range params {
@@ -21,17 +21,52 @@ if params, ok := obj["testInputParameters"].([]interface{}); ok {
 			continue
 		}
 		valuePath := cty.GetAttrPath("test_input_parameters").IndexInt(i).GetAttr("default_value").IndexInt(0)
-		for _, zero := range []struct {
-			attr, apiName string
-			value         interface{}
-		}{
-			{"boolean_value", "booleanValue", false},
-			{"double_value", "doubleValue", float64(0)},
-			{"string_value", "stringValue", ""},
-		} {
-			if val, diags := d.GetRawConfigAt(valuePath.GetAttr(zero.attr)); !diags.HasError() && val.IsKnown() && !val.IsNull() {
-				param["defaultValue"] = map[string]interface{}{zero.apiName: zero.value}
-				break
+		if zv := integrationsTestCaseZeroValueAt(d, valuePath); zv != nil {
+			param["defaultValue"] = zv
+		}
+	}
+}
+
+if taskConfigs, ok := obj["testTaskConfigs"].([]interface{}); ok {
+	for i, tcRaw := range taskConfigs {
+		tc, ok := tcRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		if mc, ok := tc["mockConfig"].(map[string]interface{}); ok {
+			if params, ok := mc["parameters"].([]interface{}); ok {
+				for j, pRaw := range params {
+					pm, ok := pRaw.(map[string]interface{})
+					if !ok || pm["value"] != nil {
+						continue
+					}
+					valuePath := cty.GetAttrPath("test_task_configs").IndexInt(i).GetAttr("mock_config").IndexInt(0).GetAttr("parameters").IndexInt(j).GetAttr("value").IndexInt(0)
+					if zv := integrationsTestCaseZeroValueAt(d, valuePath); zv != nil {
+						pm["value"] = zv
+					}
+				}
+			}
+		}
+
+		if assertions, ok := tc["assertions"].([]interface{}); ok {
+			for j, aRaw := range assertions {
+				am, ok := aRaw.(map[string]interface{})
+				if !ok {
+					continue
+				}
+				pm, hasPM := am["parameter"].(map[string]interface{})
+				if hasPM && pm["value"] != nil {
+					continue
+				}
+				valuePath := cty.GetAttrPath("test_task_configs").IndexInt(i).GetAttr("assertions").IndexInt(j).GetAttr("parameter").IndexInt(0).GetAttr("value").IndexInt(0)
+				if zv := integrationsTestCaseZeroValueAt(d, valuePath); zv != nil {
+					if !hasPM {
+						pm = make(map[string]interface{})
+						am["parameter"] = pm
+					}
+					pm["value"] = zv
+				}
 			}
 		}
 	}
