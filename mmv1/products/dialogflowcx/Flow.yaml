@@ -1278,3 +1278,8 @@ properties:
                   description: |
                     The name of the schema.
                   required: true
+  - name: locked
+    type: Boolean
+    send_empty_value: true
+    description: |
+      Indicates whether the flow is locked for changes. If the flow is locked, modifications to the flow will be rejected.
