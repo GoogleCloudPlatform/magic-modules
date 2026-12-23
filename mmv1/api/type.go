@@ -564,6 +564,11 @@ func (t *Type) Validate(rName string) (es []error) {
 		}
 	}
 
+	// ignore_read is not supported inside an Array of NestedObject: https://github.com/hashicorp/terraform-provider-google/issues/23630
+	if !t.isExcluded() && t.IgnoreRead && t.hasArrayOfNestedObjectAncestor() {
+		es = append(es, fmt.Errorf("property %s cannot set ignore_read because it is nested inside an Array of NestedObject in resource %s", fullFieldPath, rName))
+	}
+
 	if t.Output && (t.IsA("Enum") || (t.IsA("Array") && t.ItemType != nil && t.ItemType.IsA("Enum"))) {
 		es = append(es, fmt.Errorf("property %s cannot be an output-only Enum in resource %s; use String instead", fullFieldPath, rName))
 	}
@@ -822,6 +827,22 @@ func (t *Type) hasBetaAncestor() bool {
 	for p := t.ParentMetadata; p != nil && !seen[p]; p = p.ParentMetadata {
 		seen[p] = true
 		if p.MinVersion == "beta" {
+			return true
+		}
+	}
+	return false
+}
+
+// hasArrayOfNestedObjectAncestor reports whether any ancestor of t is an Array
+// whose item_type is a NestedObject.
+func (t *Type) hasArrayOfNestedObjectAncestor() bool {
+	if t == nil {
+		return false
+	}
+	seen := map[*Type]bool{t: true}
+	for p := t.ParentMetadata; p != nil && !seen[p]; p = p.ParentMetadata {
+		seen[p] = true
+		if p.IsA("Array") && p.ItemType != nil && p.ItemType.IsA("NestedObject") {
 			return true
 		}
 	}
