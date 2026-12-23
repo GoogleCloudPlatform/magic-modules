@@ -131,9 +131,10 @@ func ResourceComputeTargetPool() *schema.Resource {
 			},
 
 			"security_policy": {
-				Type:        schema.TypeString,
-				Optional:    true,
-				Description: `The resource URL for the security policy associated with this target pool.`,
+				Type:             schema.TypeString,
+				Optional:         true,
+				DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
+				Description:      `The resource URL for the security policy associated with this target pool.`,
 			},
 			//UDP schema start
             "deletion_policy": tpgresource.DeletionPolicySchemaEntry("DELETE"),
