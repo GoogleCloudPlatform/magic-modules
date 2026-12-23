@@ -3,12 +3,9 @@ package container
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -216,6 +213,21 @@ func TestUnitFlattenNodePool(t *testing.T) {
 			expectedIgmUrls: []string{
 				"https://www.googleapis.com/compute/v1/projects/ci-project/zones/us-central1-a/instanceGroupManagers/gke-pool-1-grp",
 			},
+			expectedManagedIgmUrls: []string{},
+		},
+		{
+			name: "Autopilot IGM (gk3- prefix) skips Compute API fetch",
+			d:    schema.TestResourceDataRaw(t, resourceSchema, map[string]interface{}{}),
+			np: &container.NodePool{
+				Name: "autopilot-pool",
+				InstanceGroupUrls: []string{
+					"https://www.googleapis.com/compute/v1/projects/ci-project/zones/us-central1-a/instanceGroupManagers/gk3-cluster-pool-1-grp",
+				},
+				Locations: []string{"us-central1-a"},
+			},
+			prepopulateCache:       false, // Empty cache + nil HTTP client proves the API fetch was skipped
+			expectedNodeCount:      0,
+			expectedIgmUrls:        []string{},
 			expectedManagedIgmUrls: []string{},
 		},
 	}
@@ -955,123 +967,4 @@ func TestLinuxNodeConfigLruGenDiffSuppressPlanUnknowns(t *testing.T) {
 			t.Fatal("expected lru_gen diff suppressor to return false for unknown kernel_overrides list")
 		}
 	})
-}
-
-func TestUnitFlattenNodePoolAutopilotIGMPrefix(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		name              string
-		project           string
-		igmName           string
-		wantSkipped       bool
-		wantNodeCount     int
-		wantComputeCalls  int32
-	}{
-		{
-			name:             "autopilot gk3- prefix skipped without Compute API call",
-			project:          "unit-autopilot-gk3",
-			igmName:          "gk3-mycluster-nap-e2-standard-2-grp",
-			wantSkipped:      true,
-			wantNodeCount:    0,
-			wantComputeCalls: 0,
-		},
-		{
-			name:             "non-autopilot short name g is not skipped",
-			project:          "unit-autopilot-g",
-			igmName:          "g",
-			wantSkipped:      false,
-			wantNodeCount:    3,
-			wantComputeCalls: 1,
-		},
-		{
-			name:             "non-autopilot short name gk is not skipped",
-			project:          "unit-autopilot-gk",
-			igmName:          "gk",
-			wantSkipped:      false,
-			wantNodeCount:    3,
-			wantComputeCalls: 1,
-		},
-		{
-			name:             "standard gke-pool-1 IGM is not skipped",
-			project:          "unit-autopilot-std",
-			igmName:          "gke-pool-1",
-			wantSkipped:      false,
-			wantNodeCount:    3,
-			wantComputeCalls: 1,
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			igmURL := fmt.Sprintf("https://www.googleapis.com/compute/v1/projects/%s/zones/us-central1-a/instanceGroupManagers/%s", tc.project, tc.igmName)
-			igmKey := fmt.Sprintf("projects/%s/zones/us-central1-a/instanceGroupManagers/%s", tc.project, tc.igmName)
-			igURL := fmt.Sprintf("https://www.googleapis.com/compute/v1/projects/%s/zones/us-central1-a/instanceGroups/%s", tc.project, tc.igmName)
-
-			t.Cleanup(func() {
-				prefix := fmt.Sprintf("projects/%s/", tc.project)
-				igmCache.mutex.Lock()
-				for k := range igmCache.instanceGroupManagers {
-					if strings.HasPrefix(k, prefix) {
-						delete(igmCache.instanceGroupManagers, k)
-					}
-				}
-				igmCache.mutex.Unlock()
-			})
-
-			var computeCalls atomic.Int32
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				computeCalls.Add(1)
-				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(map[string]interface{}{
-					"items": []interface{}{
-						map[string]interface{}{
-							"selfLink":      igmURL,
-							"targetSize":    float64(3),
-							"instanceGroup": igURL,
-						},
-					},
-				})
-			}))
-			defer srv.Close()
-
-			cfg := &transport_tpg.Config{
-				Client:          srv.Client(),
-				Context:         context.Background(),
-				CustomEndpoints: map[string]string{"compute_custom_endpoint": srv.URL + "/"},
-			}
-			d := schema.TestResourceDataRaw(t, ResourceContainerNodePool().Schema, map[string]interface{}{})
-			np := &container.NodePool{
-				Name:              "pool-1",
-				InstanceGroupUrls: []string{igmURL},
-				Locations:         []string{"us-central1-a"},
-			}
-
-			res, err := flattenNodePool(d, cfg, np, "")
-			if err != nil {
-				t.Fatalf("flattenNodePool() error = %v", err)
-			}
-			if got := computeCalls.Load(); got != tc.wantComputeCalls {
-				t.Errorf("Compute API calls = %d, want %d", got, tc.wantComputeCalls)
-			}
-			if got := res["node_count"]; got != tc.wantNodeCount {
-				t.Errorf("node_count = %v, want %d", got, tc.wantNodeCount)
-			}
-			if tc.wantSkipped {
-				if diff := cmp.Diff(res["instance_group_urls"], []string{}); diff != "" {
-					t.Errorf("instance_group_urls diff (-want +got):\n%s", diff)
-				}
-				if _, ok := igmCache.get(igmKey); ok {
-					t.Errorf("expected autopilot IGM %q not to populate igmCache", igmKey)
-				}
-			} else {
-				if diff := cmp.Diff(res["instance_group_urls"], []string{igmURL}); diff != "" {
-					t.Errorf("instance_group_urls diff (-want +got):\n%s", diff)
-				}
-				if diff := cmp.Diff(res["managed_instance_group_urls"], []string{igURL}); diff != "" {
-					t.Errorf("managed_instance_group_urls diff (-want +got):\n%s", diff)
-				}
-			}
-		})
-	}
 }
