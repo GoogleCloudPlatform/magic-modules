@@ -1,0 +1,81 @@
+resource "google_privateca_certificate_template" "{{$.PrimaryResourceId}}" {
+  location         = "{{index $.TestEnvVars "region"}}"
+  name             = "{{index $.ResourceIdVars "template_name"}}"
+  maximum_lifetime = "172800s"
+  description      = "A sample certificate template"
+
+  identity_constraints {
+    allow_subject_alt_names_passthrough = false
+    allow_subject_passthrough           = false
+
+    cel_expression {
+      description = "Always false"
+      expression  = "false"
+      location    = "update.certificate_template.json"
+      title       = "New sample expression"
+    }
+  }
+
+  passthrough_extensions {
+    additional_extensions {
+      object_id_path = [1, 7]
+    }
+
+    known_extensions = ["BASE_KEY_USAGE"]
+  }
+
+  predefined_values {
+    additional_extensions {
+      object_id {
+        object_id_path = [1, 7]
+      }
+
+      value    = "bmV3LXN0cmluZw=="
+      critical = false
+    }
+
+    aia_ocsp_servers = ["new-string"]
+
+    ca_options {
+      is_ca                  = true
+      max_issuer_path_length = 7
+    }
+
+    key_usage {
+      base_key_usage {
+        cert_sign          = true
+        content_commitment = false
+        crl_sign           = true
+        data_encipherment  = false
+        decipher_only      = false
+        digital_signature  = false
+        encipher_only      = false
+        key_agreement      = false
+        key_encipherment   = false
+      }
+
+      extended_key_usage {
+        client_auth      = false
+        code_signing     = false
+        email_protection = false
+        ocsp_signing     = false
+        server_auth      = false
+        time_stamping    = false
+      }
+
+      unknown_extended_key_usages {
+        object_id_path = [1, 7]
+      }
+    }
+
+    policy_ids {
+      object_id_path = [1, 7]
+    }
+  }
+
+  project = "{{index $.TestEnvVars "project_name"}}"
+
+  labels = {
+    label-one = "value-one"
+  }
+}

@@ -69,6 +69,13 @@ samples:
           table_id: example_table
           tool_name: connector-tool
         min_version: beta
+  - name: dialogflowcx_tool_version_service_account_auth
+    primary_resource_id: open_api_tool_version
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dfcx-agent-sa-
+      account_id: dfcx-
+      tool_name: dfcx-tool-sa-
 parameters:
   - name: parent
     type: String

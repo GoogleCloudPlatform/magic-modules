@@ -1,0 +1,30 @@
+resource "google_cloud_run_v2_job" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "cloud_run_job_name"}}"
+  location = "us-central1"
+  deletion_protection = false
+
+  template {
+    template {
+      containers {
+        name  = "baz"
+        image = "us-docker.pkg.dev/cloudrun/container/hello"
+        ports {
+          container_port = 8080
+        }
+        startup_probe {
+          grpc {}
+        }
+      }
+      containers {
+        name  = "bar"
+        image = "us-docker.pkg.dev/cloudrun/container/hello"
+        ports {
+          container_port = 8080
+        }
+        depends_on = [
+          "baz"
+        ]
+      }
+    }
+  }
+}

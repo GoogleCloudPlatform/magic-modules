@@ -101,6 +101,49 @@ samples:
           operator_name: '"Charlie" + randomSuffix'
           # for backward compatible
           operator_email: '"charlie@google.com" + randomSuffix'
+  - name: apphub_application_update_full
+    primary_resource_id: example2
+    exclude_basic_doc: true
+    resource_id_vars:
+      application_id: example-application
+      display_name: Application Full
+      display_name_update: Application Full New
+      desc: Application for testing
+      business_name: Alice
+      business_email: alice@google.com
+      developer_name: Bob
+      developer_email: bob@google.com
+      developer_2_name: Derek
+      developer_2_email: derek@google.com
+      operator_name: Charlie
+      operator_email: charlie@google.com
+    test_vars_overrides:
+      display_name: '"Application Full" + randomSuffix'
+      display_name_update: '"Application Full New" + randomSuffix'
+      desc: '"Application for testing" + randomSuffix'
+      business_name: '"Alice" + randomSuffix'
+      business_email: '"alice@google.com" + randomSuffix'
+      developer_name: '"Bob" + randomSuffix'
+      developer_email: '"bob@google.com" + randomSuffix'
+      developer_2_name: '"Derek" + randomSuffix'
+      developer_2_email: '"derek@google.com" + randomSuffix'
+      operator_name: '"Charlie" + randomSuffix'
+      operator_email: '"charlie@google.com" + randomSuffix'
+    steps:
+      - name: apphub_application_full
+      - name: apphub_application_update_attrs
+        vars:
+          environment_type: STAGING
+          criticality_type: MISSION_CRITICAL
+      - name: apphub_application_update_attrs
+        vars:
+          environment_type: TEST
+          criticality_type: MISSION_CRITICAL
+      - name: apphub_application_update_attrs
+        vars:
+          environment_type: TEST
+          criticality_type: MEDIUM
+      - name: apphub_application_update_owners
 parameters:
   - name: location
     type: String

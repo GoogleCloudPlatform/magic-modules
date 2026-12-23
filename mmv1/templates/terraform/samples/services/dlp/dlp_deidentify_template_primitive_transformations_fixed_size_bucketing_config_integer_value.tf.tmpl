@@ -1,0 +1,27 @@
+resource "google_data_loss_prevention_deidentify_template" "{{$.PrimaryResourceId}}" {
+  parent = "organizations/{{index $.TestEnvVars "organization"}}"
+  description = "Description"
+  display_name = "Displayname"
+
+  deidentify_config {
+    info_type_transformations {
+      transformations {
+        info_types {
+          name = "FIXED_BUCKETING_EXAMPLE"
+        }
+
+        primitive_transformation {
+          fixed_size_bucketing_config {
+            lower_bound {
+              integer_value = 0
+            }
+            upper_bound {
+              integer_value = 200
+            }
+            bucket_size = 20
+          }
+        }
+      }
+    }
+  }
+}

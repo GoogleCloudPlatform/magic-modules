@@ -71,14 +71,73 @@ samples:
     # Docs example only. The tag key/value IDs here are illustrative
     # placeholders, not real resources, so this sample is excluded from
     # generating a live acceptance test (which would fail against real GCP).
-    # Real coverage lives in TestAccParameterManagerParameter_tags in
-    # resource_parameter_manager_parameter_test.go, which bootstraps an
-    # actual org tag key/value.
+    # Real coverage lives in the parameter_with_tags_test sample below,
+    # which bootstraps an actual org tag key/value.
     exclude_test: true
     steps:
       - name: parameter_with_tags
         resource_id_vars:
           parameter_id: parameter
+  - name: parameter_with_tags_test
+    primary_resource_id: parameter-tags
+    exclude_basic_doc: true
+    steps:
+      - name: parameter_with_tags_test
+        resource_id_vars:
+          parameter_id: parameter
+          tag_key: tag-key
+          tag_value: tag-value
+        test_env_vars:
+          org: ORG_ID
+        test_vars_overrides:
+          # for backward compatible
+          parameter_id: '"tf_test_parameter" + randomSuffix'
+          tag_key: tags.BootstrapSharedTestOrganizationTagKey(t, "parameter_manager_parameter-tagkey", map[string]interface{}{})
+          tag_value: tags.BootstrapSharedTestOrganizationTagValue(t, "parameter_manager_parameter-tagvalue", tags.BootstrapSharedTestOrganizationTagKey(t, "parameter_manager_parameter-tagkey", map[string]interface{}{}))
+  - name: parameter_labels_update
+    primary_resource_id: parameter-with-labels
+    exclude_basic_doc: true
+    resource_id_vars:
+      parameter_id: parameter
+    test_vars_overrides:
+      # for backward compatible
+      parameter_id: '"tf_test_parameter" + randomSuffix'
+    steps:
+      - name: parameter_labels_update_none
+        config_path: templates/terraform/samples/services/parametermanager/parameter_with_format.tf.tmpl
+      - name: parameter_labels_update
+      - name: parameter_labels_update_other
+      - name: parameter_labels_update_none
+        config_path: templates/terraform/samples/services/parametermanager/parameter_with_format.tf.tmpl
+  - name: parameter_kms_key_update
+    primary_resource_id: parameter-with-kms-key
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-pm.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    config_path: templates/terraform/samples/services/parametermanager/parameter_kms_key_update.tf.tmpl
+    resource_id_vars:
+      parameter_id: parameter
+    test_vars_overrides:
+      # for backward compatible
+      parameter_id: '"tf_test_parameter" + randomSuffix'
+    steps:
+      - name: parameter_kms_key_update_unset
+        vars:
+          kms_key: null
+      - name: parameter_kms_key_update_set
+        vars:
+          kms_key: kms-key
+        test_vars_overrides:
+          kms_key: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "global", "tf-parameter-manager-managed-1").CryptoKey.Name
+      - name: parameter_kms_key_update_other
+        vars:
+          kms_key: kms-key-other
+        test_vars_overrides:
+          kms_key: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "global", "tf-parameter-manager-managed-2").CryptoKey.Name
+      - name: parameter_kms_key_update_unset
+        vars:
+          kms_key: null
 parameters:
   - name: parameterId
     type: String

@@ -1,0 +1,7 @@
+resource "google_compute_disk" "{{$.PrimaryResourceId}}" {
+  name                   = "{{index $.ResourceIdVars "disk_name"}}"
+  type                   = "hyperdisk-throughput"
+  size                   = 2048
+  provisioned_throughput = 140
+  storage_pool           = "{{index $.ResourceIdVars "storage_pool"}}"
+}

@@ -488,15 +488,45 @@ data "google_organization" "org2" {
   organization = var.org2_id
 }
 
+resource "google_organization_iam_member" "sa_org2_access_boundary_admin" {
+  org_id = data.google_organization.org2.org_id
+  role   = "roles/iam.accessBoundaryAdmin"
+  member = google_service_account.sa.member
+}
+
 resource "google_organization_iam_member" "sa_org2_admin" {
   org_id = data.google_organization.org2.org_id
   role   = "roles/resourcemanager.organizationAdmin"
   member = google_service_account.sa.member
 }
 
+resource "google_organization_iam_member" "sa_org2_assuredworkloads_admin" {
+  org_id = data.google_organization.org2.org_id
+  role   = "roles/assuredworkloads.admin"
+  member = google_service_account.sa.member
+}
+
+resource "google_organization_iam_member" "sa_org2_compute_xpn_admin" {
+  org_id = data.google_organization.org2.org_id
+  role   = "roles/compute.xpnAdmin"
+  member = google_service_account.sa.member
+}
+
+resource "google_organization_iam_member" "sa_org2_deny_admin" {
+  org_id = data.google_organization.org2.org_id
+  role   = "roles/iam.denyAdmin"
+  member = google_service_account.sa.member
+}
+
 resource "google_organization_iam_member" "sa_org2_folder_admin" {
   org_id = data.google_organization.org2.org_id
   role   = "roles/resourcemanager.folderAdmin"
+  member = google_service_account.sa.member
+}
+
+resource "google_organization_iam_member" "sa_org2_org_role_viewer" {
+  org_id = data.google_organization.org2.org_id
+  role   = "roles/iam.organizationRoleViewer"
   member = google_service_account.sa.member
 }
 
@@ -512,6 +542,18 @@ resource "google_organization_iam_member" "sa_org2_policy_admin" {
   member = google_service_account.sa.member
 }
 
+resource "google_organization_iam_member" "sa_org2_principal_access_boundary_admin" {
+  org_id = data.google_organization.org2.org_id
+  role   = "roles/iam.principalAccessBoundaryAdmin"
+  member = google_service_account.sa.member
+}
+
+resource "google_organization_iam_member" "sa_org2_privilegedaccessmanager_settings_admin" {
+  org_id = data.google_organization.org2.org_id
+  role   = "roles/privilegedaccessmanager.settingsAdmin"
+  member = google_service_account.sa.member
+}
+
 resource "google_organization_iam_member" "sa_org2_project_creator" {
   org_id = data.google_organization.org2.org_id
   role   = "roles/resourcemanager.projectCreator"
@@ -522,6 +564,24 @@ resource "google_organization_iam_member" "sa_org2_resource_settings_admin" {
   org_id = data.google_organization.org2.org_id
   role   = "roles/resourcesettings.admin"
   member = google_service_account.sa.member
+}
+
+resource "google_organization_iam_member" "sa_org2_service_account_token_creator" {
+  org_id = data.google_organization.org2.org_id
+  role   = "roles/iam.serviceAccountTokenCreator"
+  member = google_service_account.sa.member
+}
+
+resource "google_organization_iam_member" "sa_org2_storage_admin" {
+  org_id = data.google_organization.org2.org_id
+  role   = "roles/storage.admin"
+  member = google_service_account.sa.member
+}
+
+resource "google_organization_iam_member" "dlp_org2_org_driver" {
+  org_id = data.google_organization.org2.org_id
+  role   = "roles/dlp.orgdriver"
+  member = google_project_service_identity.dlp_sa.member
 }
 
 output "service_account" {

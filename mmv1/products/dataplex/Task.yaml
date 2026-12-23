@@ -74,6 +74,24 @@ samples:
       - name: dataplex_task_notebook
         test_env_vars:
           project_name: PROJECT_NAME
+  - name: dataplex_task_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      lake_name: lake
+      task_id: task
+    test_env_vars:
+      project_name: PROJECT_NAME
+    # execution_status is populated asynchronously by the API and may differ on import.
+    ignore_read_extra:
+      - execution_status
+    steps:
+      - name: dataplex_task_update
+        vars:
+          python_script_file: gs://dataproc-examples/pyspark/hello-world/hello-world.py
+      - name: dataplex_task_update
+        vars:
+          python_script_file: gs://dataplex-clouddq-api-integration-test/clouddq_pyspark_driver.py
 parameters:
   - name: location
     type: String

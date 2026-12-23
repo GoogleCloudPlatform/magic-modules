@@ -112,6 +112,19 @@ samples:
       - name: network_management_connectivity_test_gke_pod
         resource_id_vars:
           primary_resource_name: conn-test-pod
+  - name: network_management_connectivity_test_update
+    primary_resource_id: conn-test
+    exclude_basic_doc: true
+    resource_id_vars:
+      addr: "addr"
+      connet: "connet"
+      connnet: "connnet"
+      conntest: "conntest"
+      src_vm: "src-vm"
+      vm_dest: "vm-dest"
+    steps:
+      - name: network_management_connectivity_test_update_basic
+      - name: network_management_connectivity_test_update
 properties:
   - name: name
     type: String

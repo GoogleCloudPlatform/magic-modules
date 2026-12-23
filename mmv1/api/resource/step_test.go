@@ -726,3 +726,79 @@ func TestStep_SetHCLText_DocPaths(t *testing.T) {
 		t.Errorf("TestContextVars mismatch (-want +got):\n%s", diff)
 	}
 }
+
+func TestStep_ShouldGenerateDoc(t *testing.T) {
+	cases := []struct {
+		name   string
+		index  int
+		sample resource.Sample
+		step   resource.Step
+		want   bool
+	}{
+		{
+			name:   "first step included by default",
+			index:  0,
+			sample: resource.Sample{TargetVersionName: "ga"},
+			want:   true,
+		},
+		{
+			name:   "later step excluded without include_step_doc",
+			index:  1,
+			sample: resource.Sample{TargetVersionName: "ga"},
+			want:   false,
+		},
+		{
+			name:   "later step included with include_step_doc",
+			index:  1,
+			sample: resource.Sample{TargetVersionName: "ga"},
+			step:   resource.Step{IncludeStepDoc: true},
+			want:   true,
+		},
+		{
+			name:   "first step excluded by exclude_basic_doc",
+			index:  0,
+			sample: resource.Sample{TargetVersionName: "ga", ExcludeBasicDoc: true},
+			want:   false,
+		},
+		{
+			name:   "sample min_version above target excluded",
+			index:  0,
+			sample: resource.Sample{TargetVersionName: "nightly", MinVersion: "private"},
+			want:   false,
+		},
+		{
+			name:   "sample min_version matching target included",
+			index:  0,
+			sample: resource.Sample{TargetVersionName: "private", MinVersion: "private"},
+			want:   true,
+		},
+		{
+			name:   "step min_version above target excluded",
+			index:  1,
+			sample: resource.Sample{TargetVersionName: "nightly"},
+			step:   resource.Step{IncludeStepDoc: true, MinVersion: "private"},
+			want:   false,
+		},
+		{
+			name:   "step min_version below target included",
+			index:  1,
+			sample: resource.Sample{TargetVersionName: "internal"},
+			step:   resource.Step{IncludeStepDoc: true, MinVersion: "private"},
+			want:   true,
+		},
+		{
+			name:   "unset target version falls back to doc flags",
+			index:  0,
+			sample: resource.Sample{MinVersion: "private"},
+			want:   true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.step.ShouldGenerateDoc(tc.index, &tc.sample); got != tc.want {
+				t.Errorf("ShouldGenerateDoc(%d) = %v, want %v", tc.index, got, tc.want)
+			}
+		})
+	}
+}

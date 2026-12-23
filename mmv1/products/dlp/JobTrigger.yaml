@@ -142,6 +142,77 @@ samples:
       - name: dlp_job_trigger_without_min_likelihood_per_info_type
         test_env_vars:
           project: PROJECT_NAME
+  - name: dlp_job_trigger_actions_optional
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_job_trigger_actions_optional_basic
+      - name: dlp_job_trigger_start
+      - name: dlp_job_trigger_actions_optional_basic
+  - name: dlp_job_trigger_changing_actions
+    primary_resource_id: actions
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: dlp_test
+    test_env_vars:
+      project: PROJECT_NAME
+    test_vars_overrides:
+      name: '"tf_test_" + randomSuffix'
+    steps:
+      - name: dlp_job_trigger_job_notification_emails
+      - name: dlp_job_trigger_deidentify_basic
+      - name: dlp_job_trigger_job_notification_emails
+  - name: dlp_job_trigger_deidentify_update
+    primary_resource_id: actions
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: dlp_test
+    test_env_vars:
+      project: PROJECT_NAME
+    test_vars_overrides:
+      name: '"tf_test_" + randomSuffix'
+    steps:
+      - name: dlp_job_trigger_deidentify_basic
+      - name: dlp_job_trigger_deidentify_update
+  - name: dlp_job_trigger_inspect_optional
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_job_trigger_inspect_optional_basic
+      - name: dlp_job_trigger_start
+      - name: dlp_job_trigger_inspect_optional_basic
+  - name: dlp_job_trigger_save_to_cloud_storage
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_job_trigger_inspect_update_save_to_cloud_storage
+      - name: dlp_job_trigger_inspect_update_save_to_cloud_storage_update
+  - name: dlp_job_trigger_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_job_trigger_start
+      - name: dlp_job_trigger_update
+  - name: dlp_job_trigger_fields_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_job_trigger_identifying_fields
+      - name: dlp_job_trigger_identifying_fields_update
+      - name: dlp_job_trigger_excluded_fields
+      - name: dlp_job_trigger_excluded_fields_update
+      - name: dlp_job_trigger_included_fields
+      - name: dlp_job_trigger_included_fields_update
 parameters:
   - name: parent
     type: String

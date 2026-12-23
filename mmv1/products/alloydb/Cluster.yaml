@@ -172,6 +172,262 @@ samples:
       - name: alloydb_cluster_maintenance_update_modify
       - name: alloydb_cluster_maintenance_update_unset_subfields
       - name: alloydb_cluster_maintenance_update_unset
+  - name: alloydb_cluster_add_automated_backup_policy_and_initial_user
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      alloydb_cluster_name: alloydb-cluster
+    ignore_read_extra:
+      # deletion_protection is a client-side field not returned by the API on read.
+      - deletion_protection
+    steps:
+      - name: alloydb_cluster_without_automated_backup_policy
+      - name: alloydb_cluster_with_initial_user_and_automated_backup_policy
+      - name: alloydb_cluster_basic
+        exclude_import_test: true
+  - name: alloydb_cluster_delete_automated_backup_policy_and_initial_user
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      alloydb_cluster_name: alloydb-cluster
+    ignore_read_extra:
+      # deletion_protection is a client-side field not returned by the API on read.
+      - deletion_protection
+    steps:
+      - name: alloydb_cluster_with_initial_user_and_automated_backup_policy
+      - name: alloydb_cluster_without_automated_backup_policy
+      - name: alloydb_cluster_basic
+        exclude_import_test: true
+  - name: alloydb_cluster_automated_backup_policy_handles_midnight
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      alloydb_cluster_name: alloydb-cluster
+    ignore_read_extra:
+      # deletion_protection is a client-side field not returned by the API on read.
+      - deletion_protection
+    steps:
+      - name: alloydb_cluster_with_initial_user_and_automated_backup_policy_midnight
+      - name: alloydb_cluster_basic
+        exclude_import_test: true
+  - name: alloydb_cluster_missing_weekly_schedule
+    primary_resource_id: default
+    exclude_basic_doc: true
+    ignore_read_extra:
+      # deletion_protection is a client-side field not returned by the API on read.
+      - deletion_protection
+    steps:
+      - name: alloydb_cluster_missing_weekly_schedule
+  - name: alloydb_cluster_using_cmek
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east1", "tf-bootstrap-alloydb-cluster-key1").CryptoKey.Name
+    ignore_read_extra:
+      # deletion_protection is a client-side field not returned by the API on read.
+      - deletion_protection
+    steps:
+      - name: alloydb_cluster_using_cmek
+  - name: alloydb_cluster_with_network_config
+    primary_resource_id: default
+    exclude_basic_doc: true
+    ignore_read_extra:
+      # deletion_protection is a client-side field not returned by the API on read.
+      - deletion_protection
+    steps:
+      - name: alloydb_cluster_with_network_config
+  - name: alloydb_cluster_with_network_config_and_allocated_ip_range
+    primary_resource_id: default
+    exclude_basic_doc: true
+    ignore_read_extra:
+      # deletion_protection is a client-side field not returned by the API on read.
+      - deletion_protection
+    steps:
+      - name: alloydb_cluster_with_network_config_and_allocated_ip_range
+  - name: alloydb_secondary_cluster_mandatory_fields
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: alloydb-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      # reconciling is transient and deletion_protection is a client-side field not returned on read.
+      - deletion_protection
+      - reconciling
+    steps:
+      - name: alloydb_secondary_cluster_mandatory_fields
+  - name: alloydb_secondary_cluster_update
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: alloydb-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      # reconciling is transient and deletion_protection is a client-side field not returned on read.
+      - deletion_protection
+      - reconciling
+    steps:
+      - name: alloydb_secondary_cluster_mandatory_fields
+      - name: alloydb_secondary_cluster_update
+  - name: alloydb_secondary_cluster_using_cmek
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: alloydb-network
+      kms_key_name: kms-key
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+      kms_key_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east1", "tf-bootstrap-alloydb-secondary-key1").CryptoKey.Name
+    ignore_read_extra:
+      # reconciling is transient and deletion_protection is a client-side field not returned on read.
+      - deletion_protection
+      - reconciling
+    steps:
+      - name: alloydb_secondary_cluster_using_cmek
+  - name: alloydb_secondary_cluster_with_network_config
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: alloydb-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      # reconciling is transient and deletion_protection is a client-side field not returned on read.
+      - deletion_protection
+      - reconciling
+    steps:
+      - name: alloydb_secondary_cluster_with_network_config
+  - name: alloydb_secondary_cluster_with_network_config_and_ip_range
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: alloydb-network
+      address_name: alloydb-address
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+      address_name: compute.BootstrapSharedTestGlobalAddress(t, "alloydb-1")
+    ignore_read_extra:
+      # reconciling is transient and deletion_protection is a client-side field not returned on read.
+      - deletion_protection
+      - reconciling
+    steps:
+      - name: alloydb_secondary_cluster_with_network_config_and_ip_range
+  - name: alloydb_secondary_cluster_promote
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: alloydb-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      - deletion_protection
+      - reconciling
+      - deletion_policy
+    steps:
+      - name: alloydb_secondary_cluster_with_instance
+      - name: alloydb_secondary_cluster_promote
+  - name: alloydb_secondary_cluster_promote_and_simultaneous_update
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: alloydb-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      - deletion_protection
+      - reconciling
+      - deletion_policy
+    steps:
+      - name: alloydb_secondary_cluster_with_instance
+      - name: alloydb_secondary_cluster_promote_and_simultaneous_update
+  - name: alloydb_secondary_cluster_promote_and_delete_primary
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: alloydb-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      - deletion_protection
+      - reconciling
+      - deletion_policy
+    steps:
+      - name: alloydb_secondary_cluster_with_instance
+      - name: alloydb_secondary_cluster_promote
+      - name: alloydb_secondary_cluster_promote_and_delete_primary
+  - name: alloydb_secondary_cluster_promote_and_update
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: alloydb-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      - deletion_protection
+      - reconciling
+      - deletion_policy
+    steps:
+      - name: alloydb_secondary_cluster_with_instance
+      - name: alloydb_secondary_cluster_promote
+      - name: alloydb_secondary_cluster_promote_and_update
+  - name: alloydb_secondary_cluster_promote_with_ip_range
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: alloydb-network
+      address_name: alloydb-address
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+      address_name: compute.BootstrapSharedTestGlobalAddress(t, "alloydb-1")
+    ignore_read_extra:
+      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      - deletion_protection
+      - reconciling
+      - deletion_policy
+    steps:
+      - name: alloydb_secondary_cluster_with_instance_and_ip_range
+      - name: alloydb_secondary_cluster_promote_with_ip_range
+  - name: alloydb_secondary_cluster_promote_add_delete_backup_policy
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: alloydb-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      - deletion_protection
+      - reconciling
+      - deletion_policy
+    steps:
+      - name: alloydb_secondary_cluster_with_instance
+      - name: alloydb_secondary_cluster_promote
+      - name: alloydb_secondary_cluster_promote_add_backup_policy
+      - name: alloydb_secondary_cluster_promote
+  - name: alloydb_secondary_cluster_promote_add_continuous_backup
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: alloydb-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      # reconciling is transient; deletion_protection and deletion_policy are client-side fields not returned on read.
+      - deletion_protection
+      - reconciling
+      - deletion_policy
+    steps:
+      - name: alloydb_secondary_cluster_with_instance
+      - name: alloydb_secondary_cluster_promote
+      - name: alloydb_secondary_cluster_promote_add_continuous_backup
 virtual_fields:
   - name: deletion_policy
     description: |

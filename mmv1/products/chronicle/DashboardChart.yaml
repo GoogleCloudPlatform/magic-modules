@@ -56,6 +56,24 @@ samples:
           dashboard_description: "dashboard_description"
         test_env_vars:
           chronicle_id: "CHRONICLE_ID"
+  - name: chronicle_dashboardchart_update
+    primary_resource_id: my_chart
+    exclude_basic_doc: true
+    test_env_vars:
+      chronicle_id: CHRONICLE_ID
+    ignore_read_extra:
+      # API normalizes/augments layout, query, and server-side lastViewedTime on read.
+      - chart_layout
+      - dashboard_query
+      - dashboardUserData.0.lastViewedTime
+    steps:
+      - name: chronicle_dashboardchart_update_initial
+      - name: chronicle_dashboardchart_update_line_chart
+      - name: chronicle_dashboardchart_update_map_chart
+      - name: chronicle_dashboardchart_update_pie_chart
+      - name: chronicle_dashboardchart_update_bar_chart_with_table
+      - name: chronicle_dashboardchart_update_gauge_chart
+      - name: chronicle_dashboardchart_update_text_tile_complete
 parameters:
   - name: location
     type: String

@@ -1,0 +1,35 @@
+data "google_compute_network" "default" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}
+
+resource "google_database_migration_service_connection_profile" "{{$.PrimaryResourceId}}" {
+  location              = "us-central1"
+  connection_profile_id = "{{index $.ResourceIdVars "profile"}}"
+  display_name          = "{{index $.ResourceIdVars "profile"}}-display"
+  labels = {
+    foo = "bar"
+  }
+  alloydb {
+    cluster_id = "{{index $.ResourceIdVars "cluster_id"}}"
+    settings {
+      initial_user {
+        user     = "{{index $.ResourceIdVars "user"}}"
+        password = "{{index $.ResourceIdVars "password"}}"
+      }
+      vpc_network = data.google_compute_network.default.id
+      labels = {
+        alloyfoo = "alloybar"
+      }
+      primary_instance_settings {
+        id = "priminstid"
+        machine_config {
+          cpu_count = 2
+        }
+        database_flags = {}
+        labels = {
+          alloysinstfoo = "allowinstbar"
+        }
+      }
+    }
+  }
+}

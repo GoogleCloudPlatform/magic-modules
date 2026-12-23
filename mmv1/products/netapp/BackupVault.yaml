@@ -60,6 +60,14 @@ samples:
       - name: netapp_backup_vault
         resource_id_vars:
           backup_vault_name: test-backup-vault
+  - name: netapp_backup_vault_update
+    primary_resource_id: test_backup_vault
+    exclude_basic_doc: true
+    resource_id_vars:
+      backup_vault_name: test-backup-vault
+    steps:
+      - name: netapp_backup_vault_update_initial
+      - name: netapp_backup_vault_update
 parameters:
   - name: location
     type: String

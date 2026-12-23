@@ -1,0 +1,16 @@
+resource "google_netapp_storage_pool" "{{$.PrimaryResourceId}}" {
+  name          = "{{index $.ResourceIdVars "pool_name"}}"
+  location      = "europe-west3-a"
+  service_level = "FLEX"
+  capacity_gib  = "2048"
+  network       = data.google_compute_network.default.id
+}
+
+resource "time_sleep" "wait_5_minutes" {
+  depends_on       = [google_netapp_storage_pool.{{$.PrimaryResourceId}}]
+  destroy_duration = "5m"
+}
+
+data "google_compute_network" "default" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}

@@ -57,6 +57,14 @@ samples:
       - name: netapp_host_group
         resource_id_vars:
           host_group_name: test-host-group
+  - name: netapp_host_group_update
+    primary_resource_id: test_host_group
+    exclude_basic_doc: true
+    resource_id_vars:
+      host_group_name: test-host-group
+    steps:
+      - name: netapp_host_group
+      - name: netapp_host_group_update
 parameters:
   - name: location
     type: String

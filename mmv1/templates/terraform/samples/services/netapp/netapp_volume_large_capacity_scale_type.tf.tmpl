@@ -1,0 +1,27 @@
+resource "google_netapp_storage_pool" "default" {
+  name = "{{index $.ResourceIdVars "pool_name"}}"
+  location = "us-east4-a"
+  service_level = "FLEX"
+  capacity_gib = "13312"
+  type = "UNIFIED"
+  scale_type = "SCALE_TYPE_SCALEOUT"
+  network = data.google_compute_network.default.id
+}
+
+resource "google_netapp_volume" "{{$.PrimaryResourceId}}" {
+  location = "us-east4-a"
+  name = "{{index $.ResourceIdVars "volume_name"}}"
+  capacity_gib = "{{index $.Vars "capacity_gib"}}"
+  storage_pool = google_netapp_storage_pool.default.name
+  protocols = ["NFSV3"]
+  description = "This is a test description"
+  share_name = "{{index $.ResourceIdVars "share_name"}}"
+  security_style = "UNIX"
+  large_capacity_config {
+    constituent_count = 6
+  }
+}
+
+data "google_compute_network" "default" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}

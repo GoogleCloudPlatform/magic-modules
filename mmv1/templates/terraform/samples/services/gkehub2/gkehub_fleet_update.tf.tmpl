@@ -1,0 +1,50 @@
+resource "google_project" "project" {
+  name            = "tf-test-gkehub%{random_suffix}"
+  project_id      = "tf-test-gkehub%{random_suffix}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project_service" "gkehub" {
+  project    = google_project.project.project_id
+  service    = "gkehub.googleapis.com"
+  depends_on = [google_project_service.anthos]
+}
+
+resource "google_project_service" "anthos" {
+  project = google_project.project.project_id
+  service = "anthos.googleapis.com"
+}
+
+resource "time_sleep" "wait_for_gkehub_enablement" {
+  create_duration = "150s"
+  depends_on      = [google_project_service.gkehub]
+}
+
+resource "google_gke_hub_fleet" "{{$.PrimaryResourceId}}" {
+  project      = google_project.project.project_id
+  display_name = "my updated fleet"
+  default_cluster_config {
+    binary_authorization_config {
+      evaluation_mode = "POLICY_BINDINGS"
+      policy_bindings {
+        name = "projects/${google_project.project.project_id}/platforms/gke/policies/policy_id"
+      }
+    }
+    security_posture_config {
+      mode               = "BASIC"
+      vulnerability_mode = "VULNERABILITY_BASIC"
+    }
+    compliance_posture_config {
+      mode = "ENABLED"
+      compliance_standards {
+        standard = "cis-gke-v1.5.0"
+      }
+    }
+  }
+  labels = {
+    env = "prod"
+  }
+  depends_on = [time_sleep.wait_for_gkehub_enablement]
+}

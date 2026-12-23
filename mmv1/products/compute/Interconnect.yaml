@@ -49,6 +49,14 @@ samples:
       - name: compute_interconnect_basic_test
         resource_id_vars:
           interconnect_name: example-interconnect
+  - name: 'compute_interconnect_application_awareness_update'
+    primary_resource_id: 'example-interconnect'
+    exclude_basic_doc: true
+    resource_id_vars:
+      interconnect_name: 'example-interconnect'
+    steps:
+      - name: 'compute_interconnect_application_awareness_create'
+      - name: 'compute_interconnect_application_awareness_update'
 properties:
   - name: description
     type: String

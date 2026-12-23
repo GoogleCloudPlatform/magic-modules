@@ -103,6 +103,73 @@ samples:
           folder: '"folder" + randomSuffix'
         test_env_vars:
           org_id: 'ORG_ID'
+  - name: 'firewall_policy_rule_basic_test'
+    primary_resource_id: 'fw_policy_rule'
+    exclude_basic_doc: true
+    resource_id_vars:
+      folder_name: 'folder-'
+      policy_name: 'policy-'
+    test_env_vars:
+      org_id: 'ORG_ID'
+  - name: 'firewall_policy_rule_secure_tags_update'
+    primary_resource_id: 'fw_policy_rule'
+    exclude_basic_doc: true
+    resource_id_vars:
+      folder_name: 'folder-'
+      policy_name: 'policy-'
+      tag_key_name: 'tagkey-'
+      tag_value_name: 'tagvalue-'
+    test_env_vars:
+      org_id: 'ORG_ID'
+    ignore_read_extra:
+      # Organization-level firewall policy rule is not scoped to a project on read/import.
+      - 'project'
+    steps:
+      - name: 'firewall_policy_rule_secure_tags_start'
+      - name: 'firewall_policy_rule_secure_tags_update'
+  - name: 'firewall_policy_rule_security_profile_group_update'
+    primary_resource_id: 'fw_policy_rule1'
+    exclude_basic_doc: true
+    resource_id_vars:
+      folder_name: 'folder-'
+      sp_name: 'my-sp'
+      spg_name: 'my-spg'
+      spg_updated_name: 'my-spg-updated'
+      policy_name: 'policy-'
+    test_env_vars:
+      org_id: 'ORG_ID'
+    steps:
+      - name: 'firewall_policy_rule_security_profile_group_start'
+      - name: 'firewall_policy_rule_security_profile_group_update'
+        ignore_read_extra:
+          # API normalizes target_resources URLs/empty slices on read/import.
+          - 'target_resources'
+  - name: 'firewall_policy_rule_update'
+    primary_resource_id: 'fw_policy_rule1'
+    exclude_basic_doc: true
+    resource_id_vars:
+      sa_name: 'sa-'
+      sa2_name: 'sa2-'
+      network1_name: 'network-1'
+      network2_name: '2-'
+      folder_name: 'folder-'
+      policy_name: 'policy-'
+      address_group_name: 'policy'
+    test_vars_overrides:
+      network1_name: '"tf-test-" + randomSuffix'
+    test_env_vars:
+      org_id: 'ORG_ID'
+    steps:
+      - name: 'firewall_policy_rule_update_start'
+      - name: 'firewall_policy_rule_update'
+        ignore_read_extra:
+          # API canonicalizes target_resources self_links on read/import.
+          - 'target_resources'
+      - name: 'firewall_policy_rule_update_remove_configs'
+        ignore_read_extra:
+          # API canonicalizes target_resources self_links on read/import.
+          - 'target_resources'
+      - name: 'firewall_policy_rule_update_start'
 parameters:
   - name: 'firewallPolicy'
     type: ResourceRef

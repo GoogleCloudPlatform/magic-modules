@@ -63,6 +63,20 @@ samples:
           snap_name: testvolumesnap
         test_vars_overrides:
           network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+  - name: volume_snapshot_update
+    primary_resource_id: test_snapshot
+    exclude_basic_doc: true
+    resource_id_vars:
+      volume_name: test-volume
+      pool_name: test-pool
+      network_name: test-network
+      snap_name: testvolumesnap
+      snap2_name: testvolumesnap2
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: volume_snapshot_update_initial
+      - name: volume_snapshot_update
 parameters:
   - name: location
     type: String

@@ -57,6 +57,40 @@ samples:
         resource_id_vars:
           display_name: metric-descriptor
           type: daily_sales
+  - name: monitoring_metric_descriptor_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      type: daily_sales_
+    steps:
+      - vars:
+          description: initial description
+          display_name: initial display name
+          sample_period: 30s
+          ingest_delay: 30s
+          time_series_resource_hierarchy_level: '["PROJECT"]'
+      - vars:
+          description: updated description
+          display_name: updated display name
+          sample_period: 60s
+          ingest_delay: 60s
+          time_series_resource_hierarchy_level: '["PROJECT", "ORGANIZATION", "FOLDER"]'
+      - vars:
+          description: null
+          display_name: null
+          sample_period: 30s
+          ingest_delay: 30s
+          time_series_resource_hierarchy_level: null
+        ignore_read_extra:
+          # description and display_name are omitted after previously being set and retain prior API values on read
+          - description
+          - display_name
+      - vars:
+          description: updated description
+          display_name: updated display name
+          sample_period: null
+          ingest_delay: null
+          time_series_resource_hierarchy_level: '["PROJECT", "FOLDER"]'
 parameters:
 properties:
   - name: name

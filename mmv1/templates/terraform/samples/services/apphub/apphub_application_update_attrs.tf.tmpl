@@ -1,0 +1,28 @@
+resource "google_apphub_application" "{{$.PrimaryResourceId}}" {
+  location       = "us-east1"
+  application_id = "{{index $.ResourceIdVars "application_id"}}"
+  display_name   = "{{index $.ResourceIdVars "display_name_update"}}"
+  scope {
+    type = "REGIONAL"
+  }
+  attributes {
+    environment {
+      type = "{{index $.Vars "environment_type"}}"
+    }
+    criticality {
+      type = "{{index $.Vars "criticality_type"}}"
+    }
+    business_owners {
+      display_name = "{{index $.ResourceIdVars "business_name"}}"
+      email        = "{{index $.ResourceIdVars "business_email"}}"
+    }
+    developer_owners {
+      display_name = "{{index $.ResourceIdVars "developer_name"}}"
+      email        = "{{index $.ResourceIdVars "developer_email"}}"
+    }
+    operator_owners {
+      display_name = "{{index $.ResourceIdVars "operator_name"}}"
+      email        = "{{index $.ResourceIdVars "operator_email"}}"
+    }
+  }
+}

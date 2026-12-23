@@ -1,0 +1,13 @@
+resource "google_firebase_ai_logic_prompt_template" "{{$.PrimaryResourceId}}" {
+  provider                      = google-beta
+  project                       = "{{index $.TestEnvVars "project_id"}}"
+  location                      = "global"
+  template_id                   = "{{index $.ResourceIdVars "template_id"}}"
+  regional_propagation_disabled = false
+  template_string               = <<EOF
+---
+model: googleai/gemini-2.0-flash
+---
+{{index $.Vars "template_message"}}
+EOF
+}

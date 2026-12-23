@@ -76,6 +76,51 @@ samples:
           network_name: network
         test_vars_overrides:
           network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+  - name: netapp_backup_full_update
+    primary_resource_id: test_backup
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      pool_name: backup-pool
+      volume_name: backup-volume
+      backup_vault_name: backup-vault
+      snapshot_name: testvolumesnap
+      backup_name: test-backup
+      network_name: network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: netapp_backup_full_update_initial
+      - name: netapp_backup_full_update
+  - name: netapp_backup_flex
+    primary_resource_id: test_backup
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      pool_name: backup-pool
+      volume_name: backup-volume
+      backup_vault_name: backup-vault
+      snapshot_name: testvolumesnap
+      backup_name: test-backup
+      network_name: network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+  - name: netapp_backup_integrated
+    primary_resource_id: test_backup
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      pool_name: backup-pool
+      volume_name: backup-volume
+      backup_vault_name: backup-vault
+      snapshot_name: testvolumesnap
+      backup_name: test-backup
+      network_name: network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
 parameters:
   - name: location
     type: String

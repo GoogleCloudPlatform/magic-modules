@@ -118,3 +118,13 @@ properties:
     type: String
     description: 'Output only. A system-assigned unique identifier for a the GitRepositoryLink. '
     output: true
+  - name: webhookId
+    type: String
+    description: External ID of the webhook created for the repository.
+    output: true
+  - name: gitProxyUri
+    type: String
+    description: |
+      URI to access the linked repository through the Git proxy. This field
+      is only populated if the Git proxy is enabled for the connection.
+    output: true

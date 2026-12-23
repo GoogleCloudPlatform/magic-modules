@@ -2472,15 +2472,18 @@ func (r Resource) IsExcluded() bool {
 	return r.Exclude || r.ExcludeResource
 }
 
-func (r Resource) TestSamples() []*resource.Sample {
+func (r Resource) DocSamples() []*resource.Sample {
 	return google.Reject(r.Samples, func(s *resource.Sample) bool {
-		if s.ExcludeTest {
-			return true
-		}
 		if s.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, s.MinVersion) {
 			return true
 		}
 		return len(s.TestSteps()) == 0
+	})
+}
+
+func (r Resource) TestSamples() []*resource.Sample {
+	return google.Reject(r.DocSamples(), func(s *resource.Sample) bool {
+		return s.ExcludeTest
 	})
 }
 

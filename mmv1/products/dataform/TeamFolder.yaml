@@ -39,6 +39,17 @@ samples:
       team_folder_name: Basic TeamFolder
     steps:
       - name: dataform_team_folder_basic
+  - name: dataform_team_folder_update
+    primary_resource_id: dataform_team_folder_basic
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dataform/dataform_team_folder_basic.tf.tmpl
+    steps:
+      - name: dataform_team_folder_update_initial
+        resource_id_vars:
+          team_folder_name: Basic TeamFolder-
+      - name: dataform_team_folder_update
+        resource_id_vars:
+          team_folder_name: Basic TeamFolder Update-
 parameters:
   - name: region
     type: String

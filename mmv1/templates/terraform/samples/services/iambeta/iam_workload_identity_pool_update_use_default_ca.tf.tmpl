@@ -1,0 +1,31 @@
+resource "google_iam_workload_identity_pool" "{{$.PrimaryResourceId}}" {
+  workload_identity_pool_id = "{{index $.ResourceIdVars "workload_identity_pool_id"}}"
+  display_name              = "Updated name of the pool"
+  description               = "Updated identity pool operates in TRUST_DOMAIN mode"
+  disabled                  = false
+  mode                      = "TRUST_DOMAIN"
+  inline_certificate_issuance_config {
+    use_default_shared_ca      = true
+    lifetime                   = "172800s"
+    rotation_window_percentage = 75
+    key_algorithm              = "RSA_4096"
+  }
+  inline_trust_config {
+    additional_trust_bundles {
+      trust_domain            = "ca-pool-baz.global.project-baz.workload.id.goog"
+	  trust_default_shared_ca = true
+      trust_anchors {
+        pem_certificate = file("test-fixtures/trust_anchor_updated.pem")
+      }
+    }
+  }
+  attestation_rules {
+    google_cloud_resource = "//run.googleapis.com/projects/{{index $.TestEnvVars "project"}}/type/Service/*"
+  }
+  attestation_rules {
+    google_cloud_resource = "//run.googleapis.com/projects/{{index $.TestEnvVars "project"}}/type/Service/*"
+  }
+  attestation_rules {
+    google_cloud_resource = "//run.googleapis.com/projects/{{index $.TestEnvVars "project"}}/type/Service/*"
+  }
+}

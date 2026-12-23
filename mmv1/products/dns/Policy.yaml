@@ -72,6 +72,45 @@ samples:
           ipv6_address: 'fd20:3e9:7a70:680d:0:8::1'
           forwarding_path: private
       - name: dns_policy_ipv6_unset
+  - name: dns_policy_update
+    primary_resource_id: example-policy
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dns/dns_policy_update.tf.tmpl
+    resource_id_vars:
+      policy_name: example-policy-
+      network_1_name: network-1-
+      network_2_name: network-2-
+    steps:
+      - name: dns_policy_private
+        vars:
+          enable_inbound_forwarding: true
+          first_nameserver: 172.16.1.10
+          second_nameserver: 172.16.1.30
+          network: google_compute_network.network-1.self_link
+      - name: dns_policy_update
+        vars:
+          enable_inbound_forwarding: false
+          first_nameserver: 172.16.1.20
+          second_nameserver: 172.16.1.40
+          network: google_compute_network.network-2.self_link
+  - name: dns_policy_outbound_endpoints_update
+    primary_resource_id: example_policy
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dns/dns_policy_outbound_endpoints_update.tf.tmpl
+    resource_id_vars:
+      network_name: dns-oe-net-
+      subnetwork_name: dns-oe-subnet-
+      proxy_subnetwork_name: dns-oe-proxy-
+      endpoint_1_name: dns-oe-1-
+      endpoint_2_name: dns-oe-2-
+      policy_name: outbound-policy-
+    steps:
+      - name: dns_policy_outbound_endpoints
+        vars:
+          endpoint: google_dns_outbound_endpoint.endpoint_1.id
+      - name: dns_policy_outbound_endpoints_update
+        vars:
+          endpoint: google_dns_outbound_endpoint.endpoint_2.id
 parameters:
 properties:
   - name: alternativeNameServerConfig
