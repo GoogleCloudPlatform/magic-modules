@@ -307,10 +307,7 @@ func (t *Terraform) GenerateListResourceQueryTest(object api.Resource, templateD
 
 // GenerateIamListResourceQueryTest emits list_iam_<resource>_generated_test.go.
 func (t *Terraform) GenerateIamListResourceQueryTest(object api.Resource, templateData TemplateData, targetFolder string) {
-	samples := google.Reject(object.Samples, func(s *resource.Sample) bool {
-		return s.ExcludeTest
-	})
-	if len(samples) == 0 {
+	if object.FirstTestConfig().Sample == nil {
 		log.Printf("[WARNING] No IAM list resource test generated for %s: no non-excluded samples available", object.Name)
 		return
 	}
@@ -421,23 +418,43 @@ func (t *Terraform) GenerateOperationFile(object api.Resource, targetFilePath st
 	templateData.GenerateOperationFile(targetFilePath, object)
 }
 
-// collectSequentialTestGroups gathers active grouped sample tests across all
-// non-excluded objects in t.Product. Groups are sorted by key and members
-// within each group are sorted by SubtestName.
+// collectSequentialTestGroups gathers active grouped sample, IAM policy, and
+// IAM list-query tests across all objects in t.Product. Groups are sorted by
+// key and members within each group are sorted by SubtestName.
 func (t *Terraform) collectSequentialTestGroups() []SequentialTestGroup {
 	membersByGroup := make(map[string][]SequentialTestMember)
+	addMember := func(group, subtestName, testFuncName string) {
+		membersByGroup[group] = append(membersByGroup[group], SequentialTestMember{
+			SubtestName:  subtestName,
+			TestFuncName: testFuncName,
+		})
+	}
+
 	for _, object := range t.Product.Objects {
-		if object.IsExcluded() || object.NotInVersion(t.Product.Version) {
-			continue
-		}
-		for _, sample := range object.TestSamples() {
-			if sample.SequentialTestGroup == "" {
-				continue
+		if !object.IsExcluded() && !object.NotInVersion(t.Product.Version) {
+			for _, sample := range object.TestSamples() {
+				if sample.SequentialTestGroup == "" {
+					continue
+				}
+				addMember(
+					sample.SequentialTestGroup,
+					sample.SequentialSubtestName(object.Name),
+					sample.SequentialTestFuncName(t.Product.Name, object.Name),
+				)
 			}
-			membersByGroup[sample.SequentialTestGroup] = append(membersByGroup[sample.SequentialTestGroup], SequentialTestMember{
-				SubtestName:  sample.SequentialSubtestName(object.Name),
-				TestFuncName: sample.SequentialTestFuncName(t.Product.Name, object.Name),
-			})
+		}
+
+		if object.IamPolicyInVersion(t.TargetVersionName) {
+			if cfg := object.FirstTestConfig(); cfg.Sample != nil && cfg.Sample.SequentialTestGroup != "" {
+				group := cfg.Sample.SequentialTestGroup
+				for _, suffix := range object.IamPolicyTestSuffixes() {
+					addMember(group, object.SequentialIamSubtestName(suffix), object.SequentialIamTestFuncName(suffix))
+				}
+				if object.IamPolicy.MemberListResource().ShouldGenerate() {
+					const suffix = "IamMemberListQuery_generated"
+					addMember(group, object.SequentialIamSubtestName(suffix), object.SequentialIamTestFuncName(suffix))
+				}
+			}
 		}
 	}
 	if len(membersByGroup) == 0 {
@@ -487,7 +504,7 @@ func (t *Terraform) GenerateIamPolicy(object api.Resource, templateData Template
 		object.IamPolicy.SampleConfigBody = "templates/terraform/iam/iam_attributes.go.tmpl"
 	}
 
-	if generateCode && object.IamPolicy != nil && (object.IamPolicy.MinVersion == "" || slices.Index(product.ORDER, object.IamPolicy.MinVersion) <= slices.Index(product.ORDER, t.TargetVersionName)) {
+	if generateCode && object.IamPolicyInVersion(t.TargetVersionName) {
 		targetFolder := t.makeFolder(outputFolder, t.FolderName(), "services", t.Product.ApiName)
 		targetFilePath := path.Join(targetFolder, fmt.Sprintf("iam_%s.go", t.ResourceGoFilename(object)))
 		templateData.GenerateIamPolicyFile(targetFilePath, object)
@@ -496,10 +513,7 @@ func (t *Terraform) GenerateIamPolicy(object api.Resource, templateData Template
 		t.GenerateIamListResource(object, templateData, targetFolder)
 
 		// Only generate test if testable example configs exist.
-		samples := google.Reject(object.Samples, func(s *resource.Sample) bool {
-			return s.ExcludeTest
-		})
-		if len(samples) != 0 {
+		if object.FirstTestConfig().Sample != nil {
 			targetFilePath := path.Join(targetFolder, fmt.Sprintf("iam_%s_generated_test.go", t.ResourceGoFilename(object)))
 			templateData.GenerateIamPolicyTestFile(targetFilePath, object)
 		}

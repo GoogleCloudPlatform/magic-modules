@@ -42,8 +42,10 @@ var (
 
 {{- if $.IamPolicy.MemberListResource.ShouldGenerate }}
 
-func TestAcc{{ $.ResourceName }}IamMemberListQuery_generated(t *testing.T) {
+func {{ if $sample.SequentialTestGroup }}{{ $.SequentialIamTestFuncName "IamMemberListQuery_generated" }}{{ else }}TestAcc{{ $.ResourceName }}IamMemberListQuery_generated{{ end }}(t *testing.T) {
+{{- if not $sample.SequentialTestGroup }}
 	t.Parallel()
+{{- end }}
 
 	{{- if $sample.SkipVcr }}
 	acctest.SkipIfVcr(t)
