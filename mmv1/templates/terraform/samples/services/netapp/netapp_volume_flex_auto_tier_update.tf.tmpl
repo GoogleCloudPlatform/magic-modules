@@ -1,0 +1,31 @@
+resource "google_netapp_storage_pool" "default" {
+  name = "{{index $.ResourceIdVars "pool_name"}}"
+  location = "us-east4-c"
+  service_level = "FLEX"
+  capacity_gib = "2048"
+  network = data.google_compute_network.default.id
+  allow_auto_tiering = true
+  custom_performance_enabled = true
+  total_throughput_mibps = "64"
+  total_iops = "1024"
+  hot_tier_size_gib = "1024"
+  enable_hot_tier_auto_resize = true
+}
+
+resource "google_netapp_volume" "{{$.PrimaryResourceId}}" {
+  location = "us-east4-c"
+  name = "{{index $.ResourceIdVars "volume_name"}}"
+  capacity_gib = "100"
+  share_name = "{{index $.ResourceIdVars "volume_name"}}"
+  storage_pool = google_netapp_storage_pool.default.name
+  protocols = ["NFSV3"]
+  tiering_policy {
+    cooling_threshold_days = {{index $.Vars "cooling_threshold_days"}}
+    tier_action = "ENABLED"
+    hot_tier_bypass_mode_enabled = {{index $.Vars "hot_tier_bypass_mode_enabled"}}
+  }
+}
+
+data "google_compute_network" "default" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}
