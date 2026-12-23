@@ -411,6 +411,13 @@ properties:
       Defaults to 120s if not set.
     custom_flatten: 'templates/terraform/custom_flatten/default_if_empty.tmpl'
     default_value: 120
+  - name: 'effectiveTcpTimeWaitTimeoutSec'
+    type: Integer
+    description: |
+      Effective timeout (in seconds) for TCP connections that are in TIME_WAIT state.
+      This value is equal to `tcp_time_wait_timeout_sec`.
+      If `tcp_time_wait_timeout_sec` isn't set, the effective timeout is 30s or 120s.
+    output: true
   - name: 'logConfig'
     type: NestedObject
     description: |

@@ -83,6 +83,8 @@ func TestAccComputeRouterNat_update(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccComputeRouterNatBasicBeforeUpdate(routerName),
+				Check: resource.TestCheckResourceAttr(
+					"google_compute_router_nat.foobar", "effective_tcp_time_wait_timeout_sec", "120"),
 			},
 			{
 				ResourceName:            "google_compute_router_nat.foobar",
@@ -92,6 +94,8 @@ func TestAccComputeRouterNat_update(t *testing.T) {
 			},
 			{
 				Config: testAccComputeRouterNatUpdated(routerName),
+				Check: resource.TestCheckResourceAttr(
+					"google_compute_router_nat.foobar", "effective_tcp_time_wait_timeout_sec", "60"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_compute_router_nat.foobar", plancheck.ResourceActionUpdate),
@@ -134,6 +138,8 @@ func TestAccComputeRouterNat_update(t *testing.T) {
 			},
 			{
 				Config: testAccComputeRouterNatBasicBeforeUpdate(routerName),
+				Check: resource.TestCheckResourceAttr(
+					"google_compute_router_nat.foobar", "effective_tcp_time_wait_timeout_sec", "120"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_compute_router_nat.foobar", plancheck.ResourceActionUpdate),
