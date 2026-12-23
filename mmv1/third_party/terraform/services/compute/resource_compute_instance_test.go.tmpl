@@ -5117,10 +5117,15 @@ func TestAccComputeInstance_localSsdEncryptionModeAndPrivateIpv6GoogleAccess(t *
 
 const errorDeleteAccessConfigWithSecPolicy = "Cannot delete an access config with a security policy set. Please remove the security policy first"
 
-// The tests related to security_policy use network_edge_security_service resource
-// which can only exist one per region. Because of that, all the following tests must run serially.
+// The tests related to security_policy rely on a bootstrapped
+// network_edge_security_service in europe-west4 (only one can exist per region).
+// Subtests run serially in live/RECORDING mode to stay within the
+// NET_LB_SECURITY_POLICIES_PER_REGION quota (10 per region, allowing multiple
+// concurrent CI runs without exhausting quota).
 func TestAccComputeInstanceNetworkIntefaceWithSecurityPolicy(t *testing.T) {
 	t.Parallel()
+
+	tpgcompute.BootstrapNetworkEdgeSecurityService(t, "europe-west4")
 
 	testCases := map[string]func(t *testing.T){
 		"two_access_config": testAccComputeInstance_nic_securityPolicyCreateWithTwoAccessConfigs,
@@ -5496,61 +5501,6 @@ func testAccComputeInstance_nic_securityPolicyCreateWithTwoAccessConfigsUpdateSe
 		CheckDestroy:             testAccCheckComputeInstanceDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				// Clean up any NetworkEdgeSecurityService left over from a previously failed recording
-				// before creating a new one. Only one can exist per region.
-				PreConfig: func() {
-					if acctest.IsVcrReplaying() {
-						return
-					}
-					config := acctest.GoogleProviderConfig(t)
-					listUrl := fmt.Sprintf("%sprojects/%s/aggregated/networkEdgeSecurityServices", transport_tpg.BaseUrl(tpgcompute.Product, config), config.Project)
-					found, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-						Config:    config,
-						Method:    "GET",
-						Project:   config.Project,
-						RawURL:    listUrl,
-						UserAgent: config.UserAgent,
-					})
-					if err != nil {
-						return
-					}
-					items, ok := found["items"].(map[string]interface{})
-					if !ok {
-						return
-					}
-					scopedList, ok := items["regions/europe-west1"].(map[string]interface{})
-					if !ok {
-						return
-					}
-					services, ok := scopedList["networkEdgeSecurityServices"].([]interface{})
-					if !ok {
-						return
-					}
-					for _, raw := range services {
-						nesec, ok := raw.(map[string]interface{})
-						if !ok {
-							continue
-						}
-						nesecName, _ := nesec["name"].(string)
-						if !strings.HasPrefix(nesecName, "tf-test-") {
-							continue
-						}
-						deleteUrl := fmt.Sprintf("%sprojects/%s/regions/europe-west1/networkEdgeSecurityServices/%s", transport_tpg.BaseUrl(tpgcompute.Product, config), config.Project, nesecName)
-						op, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-							Config:    config,
-							Method:    "DELETE",
-							Project:   config.Project,
-							RawURL:    deleteUrl,
-							UserAgent: config.UserAgent,
-						})
-						if err != nil {
-							continue
-						}
-						if waitErr := tpgcompute.ComputeOperationWaitTime(config, op, config.Project, "deleting leftover NetworkEdgeSecurityService", config.UserAgent, 10*time.Minute); waitErr != nil {
-							t.Logf("Warning: cleanup of leftover NetworkEdgeSecurityService %q failed: %v", nesecName, waitErr)
-						}
-					}
-				},
 				Config: testAccComputeInstance_nic_securityPolicyCreateWithTwoAccessConfigsWithTwoSecurityPoliciesAndStatus(suffix, policyName, instanceName, "\"\"", "RUNNING"),
 				Check: resource.ComposeTestCheckFunc(
 					testAccCheckComputeInstanceExists(
@@ -13322,31 +13272,13 @@ data "google_compute_image" "my_image" {
   project = "debian-cloud"
 }
 
-# First activate advanced network DDoS protection for the desired region
-resource "google_compute_region_security_policy" "policyddosprotection" {
-  region      = "europe-west1"
-  name        = "tf-test-policyddosprotection-%s"
-  description = "region security policy for instance"
-  type        = "CLOUD_ARMOR_NETWORK"
-  ddos_protection_config {
-    ddos_protection = "ADVANCED_PREVIEW"
-  }
-}
-
-resource "google_compute_network_edge_security_service" "edge_sec_service" {
-  region          = "europe-west1"
-  name            = "tf-test-edgesecservice-%s"
-  description     = "My basic resource using security policy"
-  security_policy = google_compute_region_security_policy.policyddosprotection.self_link
-}
-
 resource "google_compute_network" "net" {
   name                    = "tf-test-network-%s"
   auto_create_subnetworks = false
 }
 
 resource "google_compute_subnetwork" "subnet" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-%s"
   ip_cidr_range              = "192.168.0.0/16"
   purpose                    = "PRIVATE"
@@ -13355,7 +13287,7 @@ resource "google_compute_subnetwork" "subnet" {
 }
 
 resource "google_compute_subnetwork" "subnet-ipv6" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-ip6-%s"
   ip_cidr_range              = "10.0.0.0/22"
   purpose                    = "PRIVATE"
@@ -13365,7 +13297,7 @@ resource "google_compute_subnetwork" "subnet-ipv6" {
 }
 
 resource "google_compute_address" "ipv6-address" {
-  region             = "europe-west1"
+  region             = "europe-west4"
   name               = "tf-test-addr-ipv6-%s"
   address_type       = "EXTERNAL"
   ip_version         = "IPV6"
@@ -13375,17 +13307,16 @@ resource "google_compute_address" "ipv6-address" {
 }
 
 resource "google_compute_region_security_policy" "policyforinstance" {
-  region      = "europe-west1"
+  region      = "europe-west4"
   name        = "%s"
   description = "region security policy to set to instance"
   type        = "CLOUD_ARMOR_NETWORK"
-  depends_on  = [google_compute_network_edge_security_service.edge_sec_service]
 }
 
 resource "google_compute_instance" "foobar" {
   name         = "%s"
   machine_type = "e2-medium"
-  zone         = "europe-west1-b"
+  zone         = "europe-west4-a"
   tags         = ["foo", "bar"]
 
   boot_disk {
@@ -13414,7 +13345,7 @@ resource "google_compute_instance" "foobar" {
     foo = "bar"
   }
 }
-`, suffix, suffix, suffix, suffix, suffix, suffix, policy, instance)
+`, suffix, suffix, suffix, suffix, policy, instance)
 }
 
 func testAccComputeInstance_nic_securityPolicyCreateWithTwoAccessConfigsWithTwoSecurityPoliciesAndStatus(suffix, policy, instance, policyToSetOne, desiredStatus string) string {
@@ -13424,31 +13355,13 @@ data "google_compute_image" "my_image" {
   project = "debian-cloud"
 }
 
-# First activate advanced network DDoS protection for the desired region
-resource "google_compute_region_security_policy" "policyddosprotection" {
-  region      = "europe-west1"
-  name        = "tf-test-policyddosprotection-%s"
-  description = "region security policy for instance"
-  type        = "CLOUD_ARMOR_NETWORK"
-  ddos_protection_config {
-    ddos_protection = "ADVANCED_PREVIEW"
-  }
-}
-
-resource "google_compute_network_edge_security_service" "edge_sec_service" {
-  region          = "europe-west1"
-  name            = "tf-test-edgesecservice-%s"
-  description     = "My basic resource using security policy"
-  security_policy = google_compute_region_security_policy.policyddosprotection.self_link
-}
-
 resource "google_compute_network" "net" {
   name                    = "tf-test-network-%s"
   auto_create_subnetworks = false
 }
 
 resource "google_compute_subnetwork" "subnet" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-%s"
   ip_cidr_range              = "192.168.0.0/16"
   purpose                    = "PRIVATE"
@@ -13457,17 +13370,16 @@ resource "google_compute_subnetwork" "subnet" {
 }
 
 resource "google_compute_region_security_policy" "policyforinstance" {
-  region      = "europe-west1"
+  region      = "europe-west4"
   name        = "%s"
   description = "region security policy to set to instance"
   type        = "CLOUD_ARMOR_NETWORK"
-  depends_on  = [google_compute_network_edge_security_service.edge_sec_service]
 }
 
 resource "google_compute_instance" "foobar" {
   name         = "%s"
   machine_type = "e2-medium"
-  zone         = "europe-west1-b"
+  zone         = "europe-west4-a"
   tags         = ["foo", "bar"]
 
   boot_disk {
@@ -13491,7 +13403,7 @@ resource "google_compute_instance" "foobar" {
 
   desired_status = "%s"
 }
-`, suffix, suffix, suffix, suffix, policy, instance, policyToSetOne, desiredStatus)
+`, suffix, suffix, policy, instance, policyToSetOne, desiredStatus)
 }
 
 func testAccComputeInstance_nic_securityPolicyCreateWithTwoNicsAndTwoAccessConfigsUpdateTwoPolicies(suffix, policy, policy2, instance, policyToSetOne, policyToSetTwo string) string {
@@ -13501,31 +13413,13 @@ data "google_compute_image" "my_image" {
   project = "debian-cloud"
 }
 
-# First activate advanced network DDoS protection for the desired region
-resource "google_compute_region_security_policy" "policyddosprotection" {
-  region      = "europe-west1"
-  name        = "tf-test-policyddosprotection-%s"
-  description = "region security policy for instance"
-  type        = "CLOUD_ARMOR_NETWORK"
-  ddos_protection_config {
-    ddos_protection = "ADVANCED_PREVIEW"
-  }
-}
-
-resource "google_compute_network_edge_security_service" "edge_sec_service" {
-  region          = "europe-west1"
-  name            = "tf-test-edgesecservice-%s"
-  description     = "My basic resource using security policy"
-  security_policy = google_compute_region_security_policy.policyddosprotection.self_link
-}
-
 resource "google_compute_network" "net" {
   name                    = "tf-test-network-%s"
   auto_create_subnetworks = false
 }
 
 resource "google_compute_subnetwork" "subnet" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-%s"
   ip_cidr_range              = "192.168.0.0/16"
   purpose                    = "PRIVATE"
@@ -13534,7 +13428,7 @@ resource "google_compute_subnetwork" "subnet" {
 }
 
 resource "google_compute_subnetwork" "subnet-ipv6" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-ip6-%s"
   ip_cidr_range              = "10.0.0.0/22"
   purpose                    = "PRIVATE"
@@ -13544,12 +13438,12 @@ resource "google_compute_subnetwork" "subnet-ipv6" {
 }
 
 resource "google_compute_address" "normal-address" {
-  region   = "europe-west1"
+  region   = "europe-west4"
   name     = "tf-test-addr-normal-%s"
 }
 
 resource "google_compute_address" "ipv6-address" {
-  region             = "europe-west1"
+  region             = "europe-west4"
   name               = "tf-test-addr-ipv6-%s"
   address_type       = "EXTERNAL"
   ip_version         = "IPV6"
@@ -13564,7 +13458,7 @@ resource "google_compute_network" "net2" {
 }
 
 resource "google_compute_subnetwork" "subnet2" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet2-%s"
   ip_cidr_range              = "192.170.0.0/20"
   purpose                    = "PRIVATE"
@@ -13573,7 +13467,7 @@ resource "google_compute_subnetwork" "subnet2" {
 }
 
 resource "google_compute_subnetwork" "subnet-ipv62" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-ip62-%s"
   ip_cidr_range              = "10.10.0.0/20"
   purpose                    = "PRIVATE"
@@ -13583,12 +13477,12 @@ resource "google_compute_subnetwork" "subnet-ipv62" {
 }
 
 resource "google_compute_address" "normal-address2" {
-  region   = "europe-west1"
+  region   = "europe-west4"
   name     = "tf-test-addr-normal2-%s"
 }
 
 resource "google_compute_address" "ipv6-address2" {
-  region             = "europe-west1"
+  region             = "europe-west4"
   name               = "tf-test-addr-ipv62-%s"
   address_type       = "EXTERNAL"
   ip_version         = "IPV6"
@@ -13598,25 +13492,23 @@ resource "google_compute_address" "ipv6-address2" {
 }
 
 resource "google_compute_region_security_policy" "policyforinstance" {
-  region      = "europe-west1"
+  region      = "europe-west4"
   name        = "%s"
   description = "region security policy to set to instance"
   type        = "CLOUD_ARMOR_NETWORK"
-  depends_on  = [google_compute_network_edge_security_service.edge_sec_service]
 }
 
 resource "google_compute_region_security_policy" "policyforinstance2" {
-  region      = "europe-west1"
+  region      = "europe-west4"
   name        = "%s"
   description = "region security policy 2 to set to instance"
   type        = "CLOUD_ARMOR_NETWORK"
-  depends_on  = [google_compute_network_edge_security_service.edge_sec_service]
 }
 
 resource "google_compute_instance" "foobar" {
   name         = "%s"
   machine_type = "e2-medium"
-  zone         = "europe-west1-b"
+  zone         = "europe-west4-a"
   tags         = ["foo", "bar"]
 
   boot_disk {
@@ -13663,7 +13555,7 @@ resource "google_compute_instance" "foobar" {
     foo = "bar"
   }
 }
-`, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, policy, policy2, instance, policyToSetOne, policyToSetTwo)
+`, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, policy, policy2, instance, policyToSetOne, policyToSetTwo)
 }
 
 func testAccComputeInstance_nic_securityPolicyCreateWithTwoNicsAndTwoAccessConfigsUpdateTwoPoliciesRemoveAccessConfig(suffix, policy, policy2, instance, policyToSetOne, policyToSetTwo string) string {
@@ -13673,31 +13565,13 @@ data "google_compute_image" "my_image" {
   project = "debian-cloud"
 }
 
-# First activate advanced network DDoS protection for the desired region
-resource "google_compute_region_security_policy" "policyddosprotection" {
-  region      = "europe-west1"
-  name        = "tf-test-policyddosprotection-%s"
-  description = "region security policy for instance"
-  type        = "CLOUD_ARMOR_NETWORK"
-  ddos_protection_config {
-    ddos_protection = "ADVANCED_PREVIEW"
-  }
-}
-
-resource "google_compute_network_edge_security_service" "edge_sec_service" {
-  region          = "europe-west1"
-  name            = "tf-test-edgesecservice-%s"
-  description     = "My basic resource using security policy"
-  security_policy = google_compute_region_security_policy.policyddosprotection.self_link
-}
-
 resource "google_compute_network" "net" {
   name                    = "tf-test-network-%s"
   auto_create_subnetworks = false
 }
 
 resource "google_compute_subnetwork" "subnet" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-%s"
   ip_cidr_range              = "192.168.0.0/16"
   purpose                    = "PRIVATE"
@@ -13706,7 +13580,7 @@ resource "google_compute_subnetwork" "subnet" {
 }
 
 resource "google_compute_subnetwork" "subnet-ipv6" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-ip6-%s"
   ip_cidr_range              = "10.0.0.0/22"
   purpose                    = "PRIVATE"
@@ -13716,12 +13590,12 @@ resource "google_compute_subnetwork" "subnet-ipv6" {
 }
 
 resource "google_compute_address" "normal-address" {
-  region   = "europe-west1"
+  region   = "europe-west4"
   name     = "tf-test-addr-normal-%s"
 }
 
 resource "google_compute_address" "ipv6-address" {
-  region             = "europe-west1"
+  region             = "europe-west4"
   name               = "tf-test-addr-ipv6-%s"
   address_type       = "EXTERNAL"
   ip_version         = "IPV6"
@@ -13736,7 +13610,7 @@ resource "google_compute_network" "net2" {
 }
 
 resource "google_compute_subnetwork" "subnet2" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet2-%s"
   ip_cidr_range              = "192.170.0.0/20"
   purpose                    = "PRIVATE"
@@ -13745,7 +13619,7 @@ resource "google_compute_subnetwork" "subnet2" {
 }
 
 resource "google_compute_subnetwork" "subnet-ipv62" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-ip62-%s"
   ip_cidr_range              = "10.10.0.0/20"
   purpose                    = "PRIVATE"
@@ -13755,12 +13629,12 @@ resource "google_compute_subnetwork" "subnet-ipv62" {
 }
 
 resource "google_compute_address" "normal-address2" {
-  region   = "europe-west1"
+  region   = "europe-west4"
   name     = "tf-test-addr-normal2-%s"
 }
 
 resource "google_compute_address" "ipv6-address2" {
-  region             = "europe-west1"
+  region             = "europe-west4"
   name               = "tf-test-addr-ipv62-%s"
   address_type       = "EXTERNAL"
   ip_version         = "IPV6"
@@ -13770,25 +13644,23 @@ resource "google_compute_address" "ipv6-address2" {
 }
 
 resource "google_compute_region_security_policy" "policyforinstance" {
-  region      = "europe-west1"
+  region      = "europe-west4"
   name        = "%s"
   description = "region security policy to set to instance"
   type        = "CLOUD_ARMOR_NETWORK"
-  depends_on  = [google_compute_network_edge_security_service.edge_sec_service]
 }
 
 resource "google_compute_region_security_policy" "policyforinstance2" {
-  region      = "europe-west1"
+  region      = "europe-west4"
   name        = "%s"
   description = "region security policy 2 to set to instance"
   type        = "CLOUD_ARMOR_NETWORK"
-  depends_on  = [google_compute_network_edge_security_service.edge_sec_service]
 }
 
 resource "google_compute_instance" "foobar" {
   name         = "%s"
   machine_type = "e2-medium"
-  zone         = "europe-west1-b"
+  zone         = "europe-west4-a"
   tags         = ["foo", "bar"]
 
   boot_disk {
@@ -13829,7 +13701,7 @@ resource "google_compute_instance" "foobar" {
     foo = "bar"
   }
 }
-`, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, policy, policy2, instance, policyToSetOne, policyToSetTwo)
+`, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, suffix, policy, policy2, instance, policyToSetOne, policyToSetTwo)
 }
 
 func testAccComputeInstance_nic_securityPolicyCreateWithTwoNicsAndAccessConfigsWithEmptyAndNullSecurityPolicies(suffix, instance string) string {
@@ -13845,7 +13717,7 @@ resource "google_compute_network" "net" {
 }
 
 resource "google_compute_subnetwork" "subnet" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-%s"
   ip_cidr_range              = "192.168.0.0/16"
   purpose                    = "PRIVATE"
@@ -13859,7 +13731,7 @@ resource "google_compute_network" "net2" {
 }
 
 resource "google_compute_subnetwork" "subnet2" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet2-%s"
   ip_cidr_range              = "192.170.0.0/20"
   purpose                    = "PRIVATE"
@@ -13870,7 +13742,7 @@ resource "google_compute_subnetwork" "subnet2" {
 resource "google_compute_instance" "foobar" {
   name         = "%s"
   machine_type = "e2-medium"
-  zone         = "europe-west1-b"
+  zone         = "europe-west4-a"
   tags         = ["foo", "bar"]
 
   boot_disk {
@@ -13911,31 +13783,13 @@ data "google_compute_image" "my_image" {
   project = "debian-cloud"
 }
 
-# First activate advanced network DDoS protection for the desired region
-resource "google_compute_region_security_policy" "policyddosprotection" {
-  region      = "europe-west1"
-  name        = "tf-test-policyddosprotection-%s"
-  description = "region security policy for instance"
-  type        = "CLOUD_ARMOR_NETWORK"
-  ddos_protection_config {
-    ddos_protection = "ADVANCED_PREVIEW"
-  }
-}
-
-resource "google_compute_network_edge_security_service" "edge_sec_service" {
-  region          = "europe-west1"
-  name            = "tf-test-edgesecservice-%s"
-  description     = "My basic resource using security policy"
-  security_policy = google_compute_region_security_policy.policyddosprotection.self_link
-}
-
 resource "google_compute_network" "net" {
   name                    = "tf-test-network-%s"
   auto_create_subnetworks = false
 }
 
 resource "google_compute_subnetwork" "subnet" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-%s"
   ip_cidr_range              = "192.168.0.0/16"
   purpose                    = "PRIVATE"
@@ -13944,7 +13798,7 @@ resource "google_compute_subnetwork" "subnet" {
 }
 
 resource "google_compute_subnetwork" "subnet-ipv6" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-ip6-%s"
   ip_cidr_range              = "10.0.0.0/22"
   purpose                    = "PRIVATE"
@@ -13954,12 +13808,12 @@ resource "google_compute_subnetwork" "subnet-ipv6" {
 }
 
 resource "google_compute_address" "normal-address" {
-  region   = "europe-west1"
+  region   = "europe-west4"
   name     = "tf-test-addr-normal-%s"
 }
 
 resource "google_compute_address" "ipv6-address" {
-  region             = "europe-west1"
+  region             = "europe-west4"
   name               = "tf-test-addr-ipv6-%s"
   address_type       = "EXTERNAL"
   ip_version         = "IPV6"
@@ -13969,17 +13823,16 @@ resource "google_compute_address" "ipv6-address" {
 }
 
 resource "google_compute_region_security_policy" "policyforinstance" {
-  region      = "europe-west1"
+  region      = "europe-west4"
   name        = "%s"
   description = "region security policy to set to instance"
   type        = "CLOUD_ARMOR_NETWORK"
-  depends_on  = [google_compute_network_edge_security_service.edge_sec_service]
 }
 
 resource "google_compute_instance" "foobar" {
   name         = "%s"
   machine_type = "e2-medium"
-  zone         = "europe-west1-b"
+  zone         = "europe-west4-a"
   tags         = ["foo", "bar"]
 
   boot_disk {
@@ -14009,7 +13862,7 @@ resource "google_compute_instance" "foobar" {
     foo = "bar"
   }
 }
-`, suffix, suffix, suffix, suffix, suffix, suffix, suffix, policy, instance)
+`, suffix, suffix, suffix, suffix, suffix, policy, instance)
 }
 
 func testAccComputeInstance_nic_securityPolicyCreateWithTwoAccessConfigsRemoveAccessConfig(suffix, policy, instance string) string {
@@ -14019,31 +13872,13 @@ data "google_compute_image" "my_image" {
   project = "debian-cloud"
 }
 
-# First activate advanced network DDoS protection for the desired region
-resource "google_compute_region_security_policy" "policyddosprotection" {
-  region      = "europe-west1"
-  name        = "tf-test-policyddosprotection-%s"
-  description = "region security policy for instance"
-  type        = "CLOUD_ARMOR_NETWORK"
-  ddos_protection_config {
-    ddos_protection = "ADVANCED_PREVIEW"
-  }
-}
-
-resource "google_compute_network_edge_security_service" "edge_sec_service" {
-  region          = "europe-west1"
-  name            = "tf-test-edgesecservice-%s"
-  description     = "My basic resource using security policy"
-  security_policy = google_compute_region_security_policy.policyddosprotection.self_link
-}
-
 resource "google_compute_network" "net" {
   name                    = "tf-test-network-%s"
   auto_create_subnetworks = false
 }
 
 resource "google_compute_subnetwork" "subnet" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-%s"
   ip_cidr_range              = "192.168.0.0/16"
   purpose                    = "PRIVATE"
@@ -14052,7 +13887,7 @@ resource "google_compute_subnetwork" "subnet" {
 }
 
 resource "google_compute_subnetwork" "subnet-ipv6" {
-  region                     = "europe-west1"
+  region                     = "europe-west4"
   name                       = "tf-test-subnet-ip6-%s"
   ip_cidr_range              = "10.0.0.0/22"
   purpose                    = "PRIVATE"
@@ -14062,12 +13897,12 @@ resource "google_compute_subnetwork" "subnet-ipv6" {
 }
 
 resource "google_compute_address" "normal-address" {
-  region   = "europe-west1"
+  region   = "europe-west4"
   name     = "tf-test-addr-normal-%s"
 }
 
 resource "google_compute_address" "ipv6-address" {
-  region             = "europe-west1"
+  region             = "europe-west4"
   name               = "tf-test-addr-ipv6-%s"
   address_type       = "EXTERNAL"
   ip_version         = "IPV6"
@@ -14077,17 +13912,16 @@ resource "google_compute_address" "ipv6-address" {
 }
 
 resource "google_compute_region_security_policy" "policyforinstance" {
-  region      = "europe-west1"
+  region      = "europe-west4"
   name        = "%s"
   description = "region security policy to set to instance"
   type        = "CLOUD_ARMOR_NETWORK"
-  depends_on  = [google_compute_network_edge_security_service.edge_sec_service]
 }
 
 resource "google_compute_instance" "foobar" {
   name         = "%s"
   machine_type = "e2-medium"
-  zone         = "europe-west1-b"
+  zone         = "europe-west4-a"
   tags         = ["foo", "bar"]
 
   boot_disk {
@@ -14108,7 +13942,7 @@ resource "google_compute_instance" "foobar" {
     foo = "bar"
   }
 }
-`, suffix, suffix, suffix, suffix, suffix, suffix, suffix, policy, instance)
+`, suffix, suffix, suffix, suffix, suffix, policy, instance)
 }
 
 func testAccComputeInstance_networkAttachment(context map[string]interface{}) string {
