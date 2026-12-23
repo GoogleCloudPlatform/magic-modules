@@ -644,6 +644,7 @@ properties:
       `json_schema` or `struct_schema` must be provided. To retrieve or update a
       schema after creation, use `google_discovery_engine_schema`.
     immutable: true
+    # Used only by CreateDataStore; the API omits startingSchema from all responses.
     ignore_read: true
     properties:
       - name: 'name'
