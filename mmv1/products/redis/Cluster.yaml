@@ -297,6 +297,44 @@ samples:
       deletion_protection_enabled: "false"
     steps:
       - name: redis_cluster_cluster_endpoints
+  - name: redis_cluster_automated_backup_config_update
+    primary_resource_id: cluster_abc
+    exclude_basic_doc: true
+    resource_id_vars:
+      redis_abc: "redis-abc-"
+    steps:
+      - name: redis_cluster_automated_backup_config_update_basic
+      - name: redis_cluster_automated_backup_config_update
+  - name: redis_cluster_with_acl_policy
+    primary_resource_id: test
+    exclude_basic_doc: true
+    resource_id_vars:
+      policy: "policy-"
+      redis: "redis-"
+  - name: redis_cluster_with_token_auth
+    primary_resource_id: test
+    exclude_basic_doc: true
+    resource_id_vars:
+      redis: "redis-"
+    steps:
+      - name: redis_cluster_with_token_auth_basic
+      - name: redis_cluster_with_token_auth
+  - name: redis_cluster_ha_with_labels_update
+    primary_resource_id: cluster-ha-with-labels
+    exclude_basic_doc: true
+    resource_id_vars:
+      cluster_name: ha-cluster
+      deletion_protection_enabled: "true"
+      network_name: my-network
+      policy_name: my-policy
+      subnet_name: my-subnet
+    test_vars_overrides:
+      deletion_protection_enabled: "false"
+    oics_vars_overrides:
+      deletion_protection_enabled: "false"
+    steps:
+      - name: redis_cluster_ha_with_labels
+      - name: redis_cluster_ha_with_labels_update
 parameters:
   - name: name
     type: String
