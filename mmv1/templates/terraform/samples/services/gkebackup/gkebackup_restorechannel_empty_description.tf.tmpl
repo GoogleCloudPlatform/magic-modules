@@ -1,0 +1,7 @@
+resource "google_gke_backup_restore_channel" "{{$.PrimaryResourceId}}" {
+  name                = "{{index $.ResourceIdVars "name"}}"
+  location            = "us-east1"
+  description         = ""
+  destination_project = "projects/331279474308"
+  labels              = { "key" : "some-value" }
+}
