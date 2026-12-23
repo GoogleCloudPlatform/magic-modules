@@ -66,6 +66,42 @@ samples:
         ignore_read_extra:
           - source_projects
       - name: storage_insights_dataset_config_object_path_unset
+  - name: storage_insights_dataset_config_update_scope
+    primary_resource_id: config
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_config_id: my_config
+    steps:
+      - name: storage_insights_dataset_config_update_project
+      - name: storage_insights_dataset_config_update_org
+      - name: storage_insights_dataset_config_update_folder
+      - name: storage_insights_dataset_config_update_org
+      - name: storage_insights_dataset_config_update_project
+      - name: storage_insights_dataset_config_update_folder
+      - name: storage_insights_dataset_config_update_project
+  - name: storage_insights_dataset_config_update_filters
+    primary_resource_id: config
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_config_id: my_config
+    steps:
+      - name: storage_insights_dataset_config_full_filters
+      - name: storage_insights_dataset_config_update_filters
+  - name: storage_insights_dataset_config_update_link
+    primary_resource_id: config
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_config_id: my_config
+    test_env_vars:
+      project_id: PROJECT_NAME
+    ignore_read_extra:
+      # link_dataset is a client-side control field not returned by the API on read.
+      - link_dataset
+    steps:
+      - name: storage_insights_dataset_config_full_link
+        test_env_vars:
+          org_id: ORG_ID
+      - name: storage_insights_dataset_config_update_unlink
 virtual_fields:
   - name: link_dataset
     type: Boolean
