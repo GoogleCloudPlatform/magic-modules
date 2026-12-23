@@ -1,0 +1,104 @@
+{{- if ne $.TargetVersionName "ga" -}}
+package vertexai
+
+import (
+	"fmt"
+	"log"
+
+	"github.com/hashicorp/terraform-provider-google/google/sweeper"
+	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
+)
+
+func init() {
+	sweeper.AddTestSweepers(&sweeper.Sweeper{
+		Name:           "google_vertex_ai_model_development_cluster_xmanager",
+		DeleteFunction: testSweepVertexAIModelDevelopmentClusterXmanager,
+		Parents:        []string{"google_vertex_ai_model_development_cluster"},
+	})
+}
+
+func testSweepVertexAIModelDevelopmentClusterXmanager(_ string) error {
+	log.Printf("[INFO][SWEEPER_LOG] Starting sweeper for VertexAIModelDevelopmentClusterXmanager")
+
+	parentSweeper, ok := sweeper.GetSweeper("google_vertex_ai_model_development_cluster")
+	if !ok || parentSweeper.ListAndAction == nil {
+		return fmt.Errorf("parent sweeper for google_vertex_ai_model_development_cluster not found")
+	}
+
+	return parentSweeper.ListAndAction(func(config *transport_tpg.Config, d *tpgresource.ResourceDataMock, obj map[string]interface{}) error {
+		fullName, _ := obj["name"].(string)
+		clusterID := tpgresource.GetResourceNameFromSelfLink(fullName)
+		if !sweeper.IsSweepableTestResource(clusterID) {
+			return nil
+		}
+
+		// XManager is only supported on GKE-backed clusters.
+		if orchSpec, ok := obj["orchestratorSpec"].(map[string]interface{}); ok && orchSpec["kubernetesSpec"] == nil {
+			return nil
+		}
+
+		// :disableXmanager requires a RUNNING cluster; skip early when list already reports another state.
+		if listStatus, ok := obj["clusterStatus"].(map[string]interface{}); ok {
+			if state, _ := listStatus["state"].(string); state != "" && state != "RUNNING" {
+				return nil
+			}
+		}
+
+		// ListModelDevelopmentClusters omits runtime.xmanager, so GET each candidate cluster.
+		clusterURL, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+fullName)
+		if err != nil {
+			return fmt.Errorf("preparing cluster GET URL for %s: %w", clusterID, err)
+		}
+
+		cluster, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "GET",
+			Project:   config.Project,
+			RawURL:    clusterURL,
+			UserAgent: config.UserAgent,
+		})
+		if err != nil {
+			if transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+				return nil
+			}
+			return fmt.Errorf("reading cluster %s: %w", clusterID, err)
+		}
+
+		clusterRuntime, _ := cluster["runtime"].(map[string]interface{})
+		xmanager, _ := clusterRuntime["xmanager"].(map[string]interface{})
+		if len(xmanager) == 0 {
+			return nil
+		}
+
+		clusterStatus, _ := cluster["clusterStatus"].(map[string]interface{})
+		if state, _ := clusterStatus["state"].(string); state != "RUNNING" {
+			log.Printf("[INFO][SWEEPER_LOG] Skipping XManager on cluster %s in state %q", clusterID, state)
+			return nil
+		}
+		if state, _ := xmanager["state"].(string); state != "RUNNING" && state != "ERROR" {
+			log.Printf("[INFO][SWEEPER_LOG] Skipping XManager on cluster %s with xmanager state %q", clusterID, state)
+			return nil
+		}
+
+		// Don't wait on the LRO: :disableXmanager moves the instance to DELETING
+		// right away, and cluster deletion only blocks while XManager is RUNNING.
+		log.Printf("[INFO][SWEEPER_LOG] Disabling XManager on cluster %s", clusterID)
+		_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "POST",
+			Project:   config.Project,
+			RawURL:    clusterURL + ":disableXmanager",
+			UserAgent: config.UserAgent,
+		})
+		if err != nil {
+			if transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+				return nil
+			}
+			return fmt.Errorf("disabling XManager on cluster %s: %w", clusterID, err)
+		}
+
+		return nil
+	})
+}
+{{- end }}
