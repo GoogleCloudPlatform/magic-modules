@@ -26,6 +26,7 @@ create_url: projects/{{project}}/locations/{{location}}/endpointAttachments?endp
 generate_list_resource: true
 update_mask: true
 update_verb: PATCH
+read_query_params: ?view=ENDPOINT_ATTACHMENT_VIEW_FULL
 timeouts:
   insert_minutes: 5
   update_minutes: 5
@@ -101,3 +102,9 @@ properties:
     type: Boolean
     description: |
       Enable global access for endpoint attachment.
+  - name: state
+    type: String
+    description: |
+      The current state of the Private Service Connect endpoint.
+      Possible values include: `PENDING`, `ACCEPTED`, `REJECTED`, `CLOSED`, `FROZEN`, `NEEDS_ATTENTION`, `ACCEPTED_NOT_PROGRAMMED`.
+    output: true
