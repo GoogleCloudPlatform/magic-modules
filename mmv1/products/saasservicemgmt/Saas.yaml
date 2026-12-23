@@ -211,6 +211,12 @@ properties:
         type: Integer
         description: The status code, which should be an enum value of google.rpc.Code.
         output: true
+      - name: details
+        type: Array
+        description: Error details, with each message encoded as a JSON string.
+        output: true
+        item_type:
+          type: JsonValue
       - name: message
         type: String
         description: A developer-facing error message.
