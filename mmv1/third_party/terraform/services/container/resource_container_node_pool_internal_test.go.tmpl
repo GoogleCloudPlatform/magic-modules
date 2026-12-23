@@ -3,8 +3,10 @@ package container
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -950,6 +952,113 @@ func TestLinuxNodeConfigLruGenDiffSuppressPlanUnknowns(t *testing.T) {
 		}
 		if linuxNodeConfigLruGenDiffSuppress("node_config.0.linux_node_config.0.kernel_overrides.0.lru_gen.#", "0", "", d) {
 			t.Fatal("expected lru_gen diff suppressor to return false for unknown kernel_overrides list")
+		}
+	})
+}
+
+func TestUnitIGMCacheRefreshCompute404PreservesStateID(t *testing.T) {
+	const proj = "unit-igm-404-state-wipe"
+	t.Cleanup(func() {
+		prefix := fmt.Sprintf("projects/%s/", proj)
+		igmCache.mutex.Lock()
+		for k := range igmCache.instanceGroupManagers {
+			if strings.HasPrefix(k, prefix) {
+				delete(igmCache.instanceGroupManagers, k)
+			}
+		}
+		igmCache.mutex.Unlock()
+	})
+
+	igmURL := fmt.Sprintf("https://www.googleapis.com/compute/v1/projects/%s/zones/us-central1-a/instanceGroupManagers/mig-404", proj)
+
+	t.Run("direct refreshIfNeeded returns error and preserves d.Id on Compute 404", func(t *testing.T) {
+		for _, statusCode := range []int{http.StatusNotFound, http.StatusForbidden} {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(statusCode)
+				_, _ = fmt.Fprintf(w, `{"error":{"code":%d,"message":"compute error"}}`, statusCode)
+			}))
+
+			cfg := &transport_tpg.Config{
+				Client:          srv.Client(),
+				Context:         context.Background(),
+				CustomEndpoints: map[string]string{"compute_custom_endpoint": srv.URL + "/"},
+			}
+			cache := &instanceGroupManagerCache{
+				instanceGroupManagers: make(map[string]*instanceGroupManagerWithUpdateTime),
+				ttl:                   5 * time.Minute,
+			}
+
+			d := schema.TestResourceDataRaw(t, ResourceContainerNodePool().Schema, map[string]interface{}{})
+			const origID = "projects/unit-igm-404-state-wipe/locations/us-central1-a/clusters/c1/nodePools/pool-404"
+			d.SetId(origID)
+
+			err := cache.refreshIfNeeded(d, cfg, "ua", "pool-404", igmURL)
+			if err == nil {
+				t.Errorf("HTTP %d: refreshIfNeeded() returned nil error, want error", statusCode)
+			} else if !strings.Contains(err.Error(), "Error reading InstanceGroupManagers for node pool") {
+				t.Errorf("HTTP %d: refreshIfNeeded() error = %q, want InstanceGroupManagers context", statusCode, err.Error())
+			}
+			if d.Id() != origID {
+				t.Errorf("HTTP %d: refreshIfNeeded() mutated d.Id() from %q to %q", statusCode, origID, d.Id())
+			}
+
+			// Nil ResourceData must also return an error without panicking.
+			if err := cache.refreshIfNeeded(nil, cfg, "ua", "pool-404", igmURL); err == nil {
+				t.Errorf("HTTP %d with nil d: refreshIfNeeded() returned nil error, want error", statusCode)
+			}
+			srv.Close()
+		}
+	})
+
+	t.Run("flattenNodePool returns error and preserves node pool and cluster IDs on Compute 404", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":{"code":404,"message":"zone not found"}}`))
+		}))
+		defer srv.Close()
+
+		cfg := &transport_tpg.Config{
+			Client:          srv.Client(),
+			Context:         context.Background(),
+			CustomEndpoints: map[string]string{"compute_custom_endpoint": srv.URL + "/"},
+		}
+		np := &container.NodePool{
+			Name:              "pool-404",
+			Locations:         []string{"us-central1-a"},
+			InstanceGroupUrls: []string{igmURL},
+		}
+
+		// Standalone google_container_node_pool ResourceData.
+		npD := schema.TestResourceDataRaw(t, ResourceContainerNodePool().Schema, map[string]interface{}{
+			"project":  proj,
+			"location": "us-central1-a",
+			"cluster":  "c1",
+			"name":     "pool-404",
+		})
+		const npID = "projects/unit-igm-404-state-wipe/locations/us-central1-a/clusters/c1/nodePools/pool-404"
+		npD.SetId(npID)
+		if _, err := flattenNodePool(npD, cfg, np, ""); err == nil {
+			t.Errorf("flattenNodePool() on Compute 404 returned nil error, want error")
+		}
+		if npD.Id() != npID {
+			t.Errorf("flattenNodePool() on Compute 404 mutated node pool ID to %q, want %q", npD.Id(), npID)
+		}
+
+		// Inline node_pool on google_container_cluster ResourceData.
+		clusterD := schema.TestResourceDataRaw(t, ResourceContainerCluster().Schema, map[string]interface{}{
+			"project":  proj,
+			"location": "us-central1-a",
+			"name":     "c1",
+		})
+		const clusterID = "projects/unit-igm-404-state-wipe/locations/us-central1-a/clusters/c1"
+		clusterD.SetId(clusterID)
+		if _, err := flattenNodePool(clusterD, cfg, np, "node_pool.0."); err == nil {
+			t.Errorf("flattenNodePool(cluster) on Compute 404 returned nil error, want error")
+		}
+		if clusterD.Id() != clusterID {
+			t.Errorf("flattenNodePool(cluster) on Compute 404 mutated cluster ID to %q, want %q", clusterD.Id(), clusterID)
 		}
 	})
 }
