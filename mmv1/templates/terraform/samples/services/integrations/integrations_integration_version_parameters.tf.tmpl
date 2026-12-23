@@ -1,0 +1,267 @@
+resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.Vars "location"}}"
+  integration = "{{index $.ResourceIdVars "integration_name"}}"
+  description = "Integration version with parameters"
+
+  integration_parameters {
+    key                 = "my_str"
+    description         = "String parameter"
+    data_type           = "STRING_VALUE"
+    input_output_type   = "IN_OUT"
+    is_transient        = false
+    producer            = "1_1"
+    searchable          = true
+    contains_large_data = true
+    masked              = true
+
+    default_value {
+      string_value = "hello"
+    }
+  }
+
+  integration_parameters {
+    key                 = "my_int"
+    data_type           = "INT_VALUE"
+    input_output_type   = "IN"
+    is_transient        = true
+    searchable          = false
+    contains_large_data = false
+    masked              = false
+
+    default_value {
+      int_value = "42"
+    }
+  }
+
+  integration_parameters {
+    key       = "my_dbl"
+    data_type = "DOUBLE_VALUE"
+    default_value {
+      double_value = 3.14
+    }
+  }
+
+  integration_parameters {
+    key       = "my_bool_true"
+    data_type = "BOOLEAN_VALUE"
+    default_value {
+      boolean_value = true
+    }
+  }
+
+  integration_parameters {
+    key       = "my_bool_false"
+    data_type = "BOOLEAN_VALUE"
+    default_value {
+      boolean_value = false
+    }
+  }
+
+  integration_parameters {
+    key       = "my_sarr"
+    data_type = "STRING_ARRAY"
+    default_value {
+      string_array {
+        string_values = ["a", "b"]
+      }
+    }
+  }
+
+  integration_parameters {
+    key       = "my_iarr"
+    data_type = "INT_ARRAY"
+    default_value {
+      int_array {
+        int_values = ["1", "2"]
+      }
+    }
+  }
+
+  integration_parameters {
+    key       = "my_darr"
+    data_type = "DOUBLE_ARRAY"
+    default_value {
+      double_array {
+        double_values = [1.5, 2.5]
+      }
+    }
+  }
+
+  integration_parameters {
+    key       = "my_barr"
+    data_type = "BOOLEAN_ARRAY"
+    default_value {
+      boolean_array {
+        boolean_values = [true, false]
+      }
+    }
+  }
+
+  integration_parameters {
+    key         = "my_json"
+    data_type   = "JSON_VALUE"
+    json_schema = jsonencode({ type = "object" })
+    default_value {
+      json_value = jsonencode({ k = "v" })
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key                 = "\u0060CONFIG_str\u0060"
+      description         = "Config string parameter"
+      data_type           = "STRING_VALUE"
+      input_output_type   = "IN"
+      is_transient        = false
+      producer            = "1_1"
+      searchable          = true
+      contains_large_data = true
+      masked              = true
+      default_value {
+        string_value = "def_str"
+      }
+    }
+    value {
+      string_value = "val_str"
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key                 = "\u0060CONFIG_int\u0060"
+      data_type           = "INT_VALUE"
+      input_output_type   = "OUT"
+      is_transient        = true
+      searchable          = false
+      contains_large_data = false
+      masked              = false
+      default_value {
+        int_value = "10"
+      }
+    }
+    value {
+      int_value = "20"
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key       = "\u0060CONFIG_dbl\u0060"
+      data_type = "DOUBLE_VALUE"
+      default_value {
+        double_value = 1.25
+      }
+    }
+    value {
+      double_value = 2.5
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key       = "\u0060CONFIG_bool_true\u0060"
+      data_type = "BOOLEAN_VALUE"
+      default_value {
+        boolean_value = true
+      }
+    }
+    value {
+      boolean_value = true
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key       = "\u0060CONFIG_bool_false\u0060"
+      data_type = "BOOLEAN_VALUE"
+      default_value {
+        boolean_value = false
+      }
+    }
+    value {
+      boolean_value = false
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key       = "\u0060CONFIG_sarr\u0060"
+      data_type = "STRING_ARRAY"
+      default_value {
+        string_array {
+          string_values = ["x"]
+        }
+      }
+    }
+    value {
+      string_array {
+        string_values = ["y"]
+      }
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key       = "\u0060CONFIG_iarr\u0060"
+      data_type = "INT_ARRAY"
+      default_value {
+        int_array {
+          int_values = ["1"]
+        }
+      }
+    }
+    value {
+      int_array {
+        int_values = ["2"]
+      }
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key       = "\u0060CONFIG_darr\u0060"
+      data_type = "DOUBLE_ARRAY"
+      default_value {
+        double_array {
+          double_values = [1.1]
+        }
+      }
+    }
+    value {
+      double_array {
+        double_values = [2.2]
+      }
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key       = "\u0060CONFIG_barr\u0060"
+      data_type = "BOOLEAN_ARRAY"
+      default_value {
+        boolean_array {
+          boolean_values = [true]
+        }
+      }
+    }
+    value {
+      boolean_array {
+        boolean_values = [false]
+      }
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key         = "\u0060CONFIG_json\u0060"
+      data_type   = "JSON_VALUE"
+      json_schema = jsonencode({ type = "object" })
+      default_value {
+        json_value = jsonencode({ d = 1 })
+      }
+    }
+    value {
+      json_value = jsonencode({ v = 2 })
+    }
+  }
+}
