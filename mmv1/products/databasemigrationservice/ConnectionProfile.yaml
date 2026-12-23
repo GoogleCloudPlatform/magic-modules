@@ -175,6 +175,22 @@ samples:
           network_name: destination-alloydb
         test_vars_overrides:
           network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+  - name: database_migration_service_connection_profile_alloydb_shared_network
+    primary_resource_id: alloydbprofile
+    exclude_basic_doc: true
+    ignore_read_extra:
+      # password is a write-only sensitive credential not returned by the API on read
+      - alloydb.0.settings.0.initial_user.0.password
+    resource_id_vars:
+      network_name: vpc-network
+      profile: my-profileid
+      cluster_id: dbmsalloycluster
+      user: alloyuser
+      password: alloypass
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "vpc-network-1")
+      user: '"alloyuser" + randomSuffix'
+      password: '"alloypass" + randomSuffix'
 parameters:
   - name: connectionProfileId
     type: String
