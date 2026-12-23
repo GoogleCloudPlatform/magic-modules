@@ -6655,7 +6655,10 @@ func expandClusterAutoscaling(configured interface{}, d *schema.ResourceData) *c
 	    Enabled: defaultCCEnabled.(bool),
 	  }
 	}
-	scaleToZeroConfig := expandScaleToZeroConfig(d)
+	var scaleToZeroConfig *container.ScaleToZeroConfig
+	if shouldInclude(d, "cluster_autoscaling.0.scale_to_zero_config") {
+		scaleToZeroConfig = expandScaleToZeroConfig(config["scale_to_zero_config"], d, enableAutopilot)
+	}
 	var defaults *container.AutoprovisioningNodePoolDefaults
 	if shouldInclude(d, "cluster_autoscaling.0.auto_provisioning_defaults") {
 		defaults = expandAutoProvisioningDefaults(config["auto_provisioning_defaults"], d)
@@ -6671,48 +6674,34 @@ func expandClusterAutoscaling(configured interface{}, d *schema.ResourceData) *c
 	}
 }
 
-// formatProtoDuration normalizes a Go duration string (e.g. "10m") to the
-// protobuf JSON Duration format (e.g. "600s") expected by the GKE API.
-func formatProtoDuration(s string) string {
-	d, err := time.ParseDuration(s)
-	if err != nil {
-		return s
-	}
-	nanos := d.Nanoseconds()
-	secs := nanos / int64(time.Second)
-	rem := nanos % int64(time.Second)
-	if rem == 0 {
-		return fmt.Sprintf("%ds", secs)
-	}
-	if rem < 0 {
-		rem = -rem
-	}
-	frac := strings.TrimRight(fmt.Sprintf("%09d", rem), "0")
-	if nanos < 0 && secs == 0 {
-		return fmt.Sprintf("-0.%ss", frac)
-	}
-	return fmt.Sprintf("%d.%ss", secs, frac)
-}
-
-func expandScaleToZeroConfig(d *schema.ResourceData) *container.ScaleToZeroConfig {
-	// scale_to_zero_config and its fields are Optional+Computed, so d.Get also returns values
-	// read back from the server (e.g. enabled = true and delay = 10800s on Autopilot). Only send
-	// the block, and each field within it, when it is explicitly set in raw config. Otherwise
-	// Autopilot configs that only set delay would send enabled = false (rejected by GKE), Standard
-	// configs that set enabled = false would send a stale delay (also rejected), and unrelated
-	// cluster_autoscaling updates on GKE versions without scale-to-zero support would fail.
-	stzPath := cty.GetAttrPath("cluster_autoscaling").IndexInt(0).GetAttr("scale_to_zero_config").IndexInt(0)
-	if val, diags := d.GetRawConfigAt(stzPath); diags.HasError() || val.IsNull() || !val.IsKnown() {
+func expandScaleToZeroConfig(configured interface{}, d *schema.ResourceData, enableAutopilot bool) *container.ScaleToZeroConfig {
+	l, ok := configured.([]interface{})
+	if !ok || len(l) == 0 || l[0] == nil {
 		return nil
 	}
+	config := l[0].(map[string]interface{})
 	stz := &container.ScaleToZeroConfig{}
-	if val, diags := d.GetRawConfigAt(stzPath.GetAttr("enabled")); !diags.HasError() && !val.IsNull() && val.IsKnown() {
-		stz.Enabled = val.True()
+
+	// scale_to_zero_config and its fields are Optional+Computed, so d.Get also
+	// returns values read back from the server. On Standard clusters, the API
+	// rejects delay when enabled = false (even though disabling preserves the
+	// prior delay on read), and on Autopilot clusters enabled = false is
+	// rejected. Only send each field when needed so omitted Computed values are
+	// not resent.
+	enabled := config["enabled"].(bool)
+	delay := config["delay"].(string)
+	if enabled || d.HasChange("cluster_autoscaling.0.scale_to_zero_config.0.enabled") || (!enableAutopilot && delay == "") {
+		stz.Enabled = enabled
 		stz.ForceSendFields = append(stz.ForceSendFields, "Enabled")
 	}
-	if val, diags := d.GetRawConfigAt(stzPath.GetAttr("delay")); !diags.HasError() && !val.IsNull() && val.IsKnown() {
-		stz.Delay = formatProtoDuration(val.AsString())
+	if delay != "" && shouldInclude(d, "cluster_autoscaling.0.scale_to_zero_config.0.delay") {
+		dur, _ := time.ParseDuration(delay)
+		stz.Delay = fmt.Sprintf("%ds", int(dur.Seconds()))
 		stz.ForceSendFields = append(stz.ForceSendFields, "Delay")
+	}
+
+	if len(stz.ForceSendFields) == 0 {
+		return nil
 	}
 	return stz
 }
