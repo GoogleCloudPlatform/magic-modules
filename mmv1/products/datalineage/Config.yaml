@@ -65,6 +65,15 @@ samples:
       - name: data_lineage_config_organization
         test_env_vars:
           organization: ORG_ID
+  - name: data_lineage_config_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    external_providers: [time]
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: data_lineage_config_update_basic
+      - name: data_lineage_config_update
 parameters:
   - name: parent
     type: String
