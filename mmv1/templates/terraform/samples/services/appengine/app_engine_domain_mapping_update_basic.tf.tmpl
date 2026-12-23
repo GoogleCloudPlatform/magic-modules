@@ -1,0 +1,7 @@
+resource "google_app_engine_domain_mapping" "{{$.PrimaryResourceId}}" {
+  domain_name = "{{index $.ResourceIdVars "domain_name"}}.gcp.tfacc.hashicorptest.com"
+
+  ssl_settings {
+    ssl_management_type = "AUTOMATIC"
+  }
+}
