@@ -224,3 +224,45 @@ properties:
     type: String
     description: "Output only. Application state. \n Possible values:\n STATE_UNSPECIFIED\nCREATING\nACTIVE\nDELETING"
     output: true
+  - name: applicationProperties
+    type: NestedObject
+    description: Properties of an underlying cloud resource that can comprise an Application.
+    output: true
+    properties:
+      - name: extendedMetadata
+        type: Array
+        description: |
+          Additional metadata specific to the App Hub application.
+          The key is a string that identifies the type of metadata and the value is
+          the metadata contents specific to that type.
+          Key format: `apphub.googleapis.com/{metadataType}`
+        output: true
+        custom_flatten: 'templates/terraform/custom_flatten/apphub_extended_metadata.go.tmpl'
+        item_type:
+          type: NestedObject
+          properties:
+            - name: key
+              type: String
+              description: The key of the extended metadata.
+              output: true
+            - name: value
+              type: NestedObject
+              description: The value of the extended metadata.
+              output: true
+              properties:
+                - name: metadataStruct
+                  type: JsonValue
+                  description: The metadata contents as a JSON string.
+                  output: true
+  - name: applicationType
+    type: NestedObject
+    description: Application type.
+    output: true
+    properties:
+      - name: type
+        type: String
+        description: |
+          The type of the application.
+          Possible values:
+          * `AI_APPLICATION`
+        output: true
