@@ -44,6 +44,19 @@ samples:
     primary_resource_id: primary
     steps:
       - name: network_connectivity_transport_basic
+  - name: network_connectivity_transport_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      hub_name: basic-hub
+      transport_name: basic-transport
+    steps:
+      - name: network_connectivity_transport_update
+        vars:
+          description: A sample transport
+      - name: network_connectivity_transport_update
+        vars:
+          description: New description
 parameters:
   - name: region
     type: String
