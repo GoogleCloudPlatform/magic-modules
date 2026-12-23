@@ -1,8 +1,15 @@
 package detector
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/GoogleCloudPlatform/magic-modules/tools/test-reader/reader"
 )
 
 // KnownUnreadableTests lists the acceptance tests in the beta provider that
@@ -67,4 +74,38 @@ func truncateError(err error) string {
 		return string(runes[:maxUnreadableTestErrorLength]) + "…"
 	}
 	return msg
+}
+
+// ReadServiceTests reads the acceptance tests in a service directory, returning
+// the names of the TestAcc functions and any errors from the test reader.
+// A service directory that does not exist (e.g., removed by a change) has no tests.
+func ReadServiceTests(serviceDir string) ([]string, map[string]error, error) {
+	files, err := os.ReadDir(serviceDir)
+	if os.IsNotExist(err) {
+		return nil, nil, nil
+	} else if err != nil {
+		return nil, nil, err
+	}
+	var testFileNames []string
+	for _, file := range files {
+		if strings.HasSuffix(file.Name(), "_test.go") {
+			testFileNames = append(testFileNames, filepath.Join(serviceDir, file.Name()))
+		}
+	}
+	var testNames []string
+	fset := token.NewFileSet()
+	for _, fileName := range testFileNames {
+		f, err := parser.ParseFile(fset, fileName, nil, 0)
+		if err != nil {
+			// The reader reports the same error, keyed by file name.
+			continue
+		}
+		for _, decl := range f.Decls {
+			if funcDecl, ok := decl.(*ast.FuncDecl); ok && strings.HasPrefix(funcDecl.Name.Name, "TestAcc") {
+				testNames = append(testNames, funcDecl.Name.Name)
+			}
+		}
+	}
+	_, errs := reader.ReadTestFiles(testFileNames)
+	return testNames, errs, nil
 }

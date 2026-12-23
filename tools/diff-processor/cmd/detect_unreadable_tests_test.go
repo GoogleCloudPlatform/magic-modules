@@ -136,7 +136,7 @@ func TestDetectUnreadableTests(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var buf bytes.Buffer
 			o := detectUnreadableTestsOptions{
-				readServiceTests: readServiceTests,
+				readServiceTests: detector.ReadServiceTests,
 				knownTests:       []string{"TestAccKnownUnreadable", "TestAccReadable", "TestAccSerial"},
 				stdout:           &buf,
 			}
@@ -161,7 +161,7 @@ func TestDetectUnreadableTestsServiceReadError(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := detectUnreadableTestsOptions{
-		readServiceTests: readServiceTests,
+		readServiceTests: detector.ReadServiceTests,
 		stdout:           &bytes.Buffer{},
 	}
 	err := o.run([]string{servicesDir, "notadir"})
@@ -193,7 +193,7 @@ func TestKnownUnreadableTestsMatchProvider(t *testing.T) {
 			continue
 		}
 		serviceCount++
-		testNames, errs, err := readServiceTests(filepath.Join(servicesDir, service.Name()))
+		testNames, errs, err := detector.ReadServiceTests(filepath.Join(servicesDir, service.Name()))
 		if err != nil {
 			t.Fatalf("failed to read tests for service %s: %v", service.Name(), err)
 		}
