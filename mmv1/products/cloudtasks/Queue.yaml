@@ -65,6 +65,72 @@ samples:
       - name: 'cloud_tasks_queue_http_target_oauth'
         resource_id_vars:
           name: 'cloud-tasks-queue-http-target-oauth'
+  - name: 'cloud_tasks_queue_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: 'cloudtasksqueuetest'
+    test_vars_overrides:
+      name: '"cloudtasksqueuetest-" + randomSuffix'
+    ignore_read_extra:
+      # API does not preserve or normalizes app_engine_routing_override fields on read without an App Engine app.
+      - 'app_engine_routing_override.0.service'
+      - 'app_engine_routing_override.0.version'
+      - 'app_engine_routing_override.0.instance'
+    steps:
+      - name: 'cloud_tasks_queue_full'
+      - name: 'cloud_tasks_queue_update'
+  - name: 'cloud_tasks_queue_update_to_basic'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: 'cloudtasksqueuetest'
+    test_vars_overrides:
+      name: '"cloudtasksqueuetest-" + randomSuffix'
+    ignore_read_extra:
+      # API does not preserve or normalizes app_engine_routing_override fields on read without an App Engine app.
+      - 'app_engine_routing_override.0.service'
+      - 'app_engine_routing_override.0.version'
+      - 'app_engine_routing_override.0.instance'
+    steps:
+      - name: 'cloud_tasks_queue_full'
+      - name: 'cloud_tasks_queue_update_basic'
+  - name: 'cloud_tasks_queue_max_retry_diff_suppress_0s'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: 'cloudtasksqueue'
+    test_vars_overrides:
+      name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'cloud_tasks_queue_max_retry_diff_suppress_0s'
+  - name: 'cloud_tasks_queue_time_unit_diff'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: 'cloudtasksqueue'
+    test_vars_overrides:
+      name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'cloud_tasks_queue_time_unit_diff'
+  - name: 'cloud_tasks_queue_paused'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: 'cloudtasksqueuetest'
+    test_vars_overrides:
+      name: '"cloudtasksqueuetest-" + randomSuffix'
+    ignore_read_extra:
+      # API does not preserve or normalizes app_engine_routing_override fields on read without an App Engine app.
+      - 'app_engine_routing_override.0.service'
+      - 'app_engine_routing_override.0.version'
+      - 'app_engine_routing_override.0.instance'
+    steps:
+      - name: 'cloud_tasks_queue_full'
+      - name: 'cloud_tasks_queue_paused'
+        ignore_read_extra:
+          # desired_state is a client-side control field not returned by the API on read.
+          - 'desired_state'
 virtual_fields:
   - name: 'desired_state'
     type: Enum
