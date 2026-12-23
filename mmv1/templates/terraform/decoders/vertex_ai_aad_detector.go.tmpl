@@ -1,0 +1,3 @@
+state, _ := res["state"].(string)
+res["enabled"] = state == "ACTIVE"
+return res, nil

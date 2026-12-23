@@ -1,0 +1,35 @@
+// An update creates a new revision without running it, so with enabled = true
+// call :enable after any PATCH, after a false -> true change, and when
+// CustomizeDiff planned a selected_revision_id update. With a true -> false
+// change, call :disable.
+enabled := d.Get("enabled").(bool)
+stateAction := ""
+if enabled && (d.HasChange("enabled") || len(updateMask) > 0 || d.HasChange("selected_revision_id")) {
+	stateAction = "enable"
+} else if !enabled && d.HasChange("enabled") {
+	stateAction = "disable"
+}
+if stateAction != "" {
+	stateUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/locations/{{"{{"}}region{{"}}"}}/detectors/{{"{{"}}detector_id{{"}}"}}:"+stateAction)
+	if err != nil {
+		return err
+	}
+	if strings.Contains(stateUrl, "{{"{{"}}region{{"}}"}}") {
+		return fmt.Errorf("failed to qualify endpoint for a resource with a regionalized endpoint %s", stateUrl)
+	}
+
+	_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "POST",
+		Project:   billingProject,
+		RawURL:    stateUrl,
+		UserAgent: userAgent,
+		Body:      map[string]interface{}{},
+		Timeout:   d.Timeout(schema.TimeoutUpdate),
+		Headers:   headers,
+	})
+	if err != nil {
+		return fmt.Errorf("Error calling :%s on AgentAnomalyDetectionDetector %q: %s", stateAction, d.Id(), err)
+	}
+	log.Printf("[DEBUG] Called :%s on AgentAnomalyDetectionDetector %q", stateAction, d.Id())
+}
