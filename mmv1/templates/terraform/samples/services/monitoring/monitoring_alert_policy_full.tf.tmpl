@@ -1,0 +1,70 @@
+resource "google_monitoring_alert_policy" "{{$.PrimaryResourceId}}" {
+  display_name = "{{index $.ResourceIdVars "alert_name"}}"
+  combiner     = "OR"
+  enabled      = true
+
+  conditions {
+    display_name = "{{index $.ResourceIdVars "condition_name_1"}}"
+
+    condition_threshold {
+      threshold_value = 50
+      filter          = "metric.type=\"compute.googleapis.com/instance/disk/write_bytes_count\" AND resource.type=\"gce_instance\""
+      duration        = "60s"
+      comparison      = "COMPARISON_GT"
+
+      aggregations {
+        alignment_period     = "60s"
+        per_series_aligner   = "ALIGN_RATE"
+        cross_series_reducer = "REDUCE_MEAN"
+
+        group_by_fields = [
+          "metric.label.device_name",
+          "project",
+          "resource.label.instance_id",
+          "resource.label.zone",
+        ]
+      }
+
+      trigger {
+        percent = 10
+      }
+    }
+  }
+
+  conditions {
+    display_name = "{{index $.ResourceIdVars "condition_name_2"}}"
+
+    condition_absent {
+      duration = "3600s"
+      filter   = "metric.type=\"compute.googleapis.com/instance/cpu/utilization\" AND resource.type=\"gce_instance\""
+
+      aggregations {
+        alignment_period     = "60s"
+        cross_series_reducer = "REDUCE_NONE"
+        per_series_aligner   = "ALIGN_MEAN"
+
+        group_by_fields = [
+          "project",
+          "resource.label.instance_id",
+          "resource.label.zone",
+        ]
+      }
+
+      trigger {
+        count = 1
+      }
+    }
+  }
+
+  severity = "WARNING"
+
+  documentation {
+    content   = "test content"
+    mime_type = "text/markdown"
+    subject   = "test subject"
+    links {
+      display_name = "link display name"
+      url          = "http://mydomain.com"
+    }
+  }
+}

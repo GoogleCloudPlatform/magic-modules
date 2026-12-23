@@ -1,0 +1,32 @@
+resource "google_monitoring_alert_policy" "{{$.PrimaryResourceId}}" {
+  display_name = "{{index $.ResourceIdVars "alert_name"}}"
+  combiner     = "OR"
+  enabled      = true
+
+  conditions {
+    display_name = "{{index $.ResourceIdVars "condition_name"}}"
+
+    condition_prometheus_query_language {
+      query    = "vector(1)"
+      duration = "60s"
+      labels = {
+        "severity" = "page"
+      }
+      alert_rule                = "AlwaysOn"
+      rule_group                = "abc"
+      disable_metric_validation = true
+    }
+  }
+
+  severity = "WARNING"
+
+  documentation {
+    content   = "test content"
+    mime_type = "text/markdown"
+    subject   = "test subject"
+    links {
+      display_name = "link display name"
+      url          = "http://mydomain.com"
+    }
+  }
+}

@@ -2193,6 +2193,18 @@ func (r Resource) FirstRunnableTestConfig() TestConfig {
 	return TestConfig{}
 }
 
+// SequentialListQuerySubtestName returns the subtest map key for this
+// resource's generated list-query test within a sequential test group.
+func (r Resource) SequentialListQuerySubtestName() string {
+	return fmt.Sprintf("%sListQuery_generated", r.Name)
+}
+
+// SequentialListQueryTestFuncName returns the unexported helper function name
+// for this resource's generated list-query test within a sequential test group.
+func (r Resource) SequentialListQueryTestFuncName() string {
+	return fmt.Sprintf("testAcc%sListQuery_generatedTest", r.ResourceName())
+}
+
 func (r Resource) SamplePrimaryResourceId() string {
 	samples := google.Reject(r.Samples, func(s *resource.Sample) bool {
 		return s.ExcludeTest

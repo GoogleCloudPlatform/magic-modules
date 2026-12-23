@@ -421,11 +421,18 @@ func (t *Terraform) GenerateOperationFile(object api.Resource, targetFilePath st
 	templateData.GenerateOperationFile(targetFilePath, object)
 }
 
-// collectSequentialTestGroups gathers active grouped sample tests across all
-// non-excluded objects in t.Product. Groups are sorted by key and members
-// within each group are sorted by SubtestName.
+// collectSequentialTestGroups gathers active grouped sample and list-query
+// tests across all non-excluded objects in t.Product. Groups are sorted by key
+// and members within each group are sorted by SubtestName.
 func (t *Terraform) collectSequentialTestGroups() []SequentialTestGroup {
 	membersByGroup := make(map[string][]SequentialTestMember)
+	addMember := func(group, subtestName, testFuncName string) {
+		membersByGroup[group] = append(membersByGroup[group], SequentialTestMember{
+			SubtestName:  subtestName,
+			TestFuncName: testFuncName,
+		})
+	}
+
 	for _, object := range t.Product.Objects {
 		if object.IsExcluded() || object.NotInVersion(t.Product.Version) {
 			continue
@@ -434,10 +441,20 @@ func (t *Terraform) collectSequentialTestGroups() []SequentialTestGroup {
 			if sample.SequentialTestGroup == "" {
 				continue
 			}
-			membersByGroup[sample.SequentialTestGroup] = append(membersByGroup[sample.SequentialTestGroup], SequentialTestMember{
-				SubtestName:  sample.SequentialSubtestName(object.Name),
-				TestFuncName: sample.SequentialTestFuncName(t.Product.Name, object.Name),
-			})
+			addMember(
+				sample.SequentialTestGroup,
+				sample.SequentialSubtestName(object.Name),
+				sample.SequentialTestFuncName(t.Product.Name, object.Name),
+			)
+		}
+		if object.GenerateListResource {
+			if cfg := object.FirstRunnableTestConfig(); cfg.Sample != nil && cfg.Sample.SequentialTestGroup != "" {
+				addMember(
+					cfg.Sample.SequentialTestGroup,
+					object.SequentialListQuerySubtestName(),
+					object.SequentialListQueryTestFuncName(),
+				)
+			}
 		}
 	}
 	if len(membersByGroup) == 0 {
