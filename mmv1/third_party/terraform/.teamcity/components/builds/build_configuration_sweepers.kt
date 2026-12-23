@@ -8,8 +8,11 @@
 package builds
 
 import ArtifactRules
+import DefaultBranchName
 import DefaultBuildTimeoutDuration
 import DefaultParallelism
+import ServiceSweeperCronName
+import ServiceSweeperManualName
 import jetbrains.buildServer.configs.kotlin.buildFeatures.GolangFeature
 import jetbrains.buildServer.configs.kotlin.BuildType
 import jetbrains.buildServer.configs.kotlin.failureConditions.BuildFailureOnText
@@ -71,6 +74,12 @@ class SweeperDetails(private val sweeperName: String, private val parentProjectN
             vcs {
                 root(vcsRoot)
                 cleanCheckout = true
+                // Only the dedicated upstream development build tests changes on custom branches.
+                branchFilter = when (sweeperName) {
+                    ServiceSweeperManualName -> "+:refs/heads/*"
+                    ServiceSweeperCronName -> "+:$DefaultBranchName"
+                    else -> "+:<default>"
+                }
             }
 
             steps {
