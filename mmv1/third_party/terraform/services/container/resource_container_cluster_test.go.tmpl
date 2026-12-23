@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -18555,77 +18556,57 @@ resource "google_container_cluster" "primary" {
 `, name, networkName, subnetworkName, config)
 }
 
-type subnetRangeInfo struct {
-	SubnetName string
-	RangeNames []string
-}
-
-func bootstrapAdditionalIpRangesNetworkConfig(t *testing.T, name string, additionalSubnetCount int, secondaryRangeCount int) (string, []subnetRangeInfo) {
-	sri := []subnetRangeInfo{}
-
-	// We create our network to ensure no range collisions.
-	networkName := tpgcompute.BootstrapSharedTestNetwork(t, fmt.Sprintf("%s-network", name))
-	mainSubnet := tpgcompute.BootstrapSubnetWithOverrides(t, fmt.Sprintf("%s-subnet-main", name), networkName, map[string]interface{}{
-		"region":      "us-east1",
-		"ipCidrRange": "10.12.0.0/24",
-		"secondaryIpRanges": []map[string]interface{}{
-			{
-				"rangeName":   "pods",
-				"ipCidrRange": "10.13.0.0/16",
-			},
-			{
-				"rangeName":   "services",
-				"ipCidrRange": "10.14.0.0/16",
-			},
-		},
-	})
-
-	si := subnetRangeInfo{
-		SubnetName: mainSubnet,
-		RangeNames: []string{"pods"},
-	}
-	sri = append(sri, si)
-
+func testAccContainerCluster_additionalIpRangesNetworkConfig(prefix string, additionalSubnetCount int, secondaryRangeCount int) string {
+	var additionalSubnets strings.Builder
 	cumulativeRangeIndex := 0
 	for subnetIndex := 0; subnetIndex < additionalSubnetCount; subnetIndex++ {
-		ranges := []map[string]interface{}{}
-		rangeNames := []string{}
+		var secondaryRanges strings.Builder
 		for rangeIndex := 0; rangeIndex < secondaryRangeCount; rangeIndex++ {
-			rangeName := fmt.Sprintf("range-%d", cumulativeRangeIndex)
-			r := map[string]interface{}{
-				"rangeName":   rangeName,
-				"ipCidrRange": fmt.Sprintf("10.10.%d.0/24", cumulativeRangeIndex),
-			}
-			rangeNames = append(rangeNames, rangeName)
-			ranges = append(ranges, r)
+			fmt.Fprintf(&secondaryRanges, `
+  secondary_ip_range {
+    range_name    = "range-%d"
+    ip_cidr_range = "10.10.%d.0/24"
+  }
+`, cumulativeRangeIndex, cumulativeRangeIndex)
 			cumulativeRangeIndex++
 		}
-
-		subnetOverrides := map[string]interface{}{
-			"region":            "us-east1",
-			"ipCidrRange":       fmt.Sprintf("10.11.%d.0/24", subnetIndex),
-			"secondaryIpRanges": ranges,
-		}
-
-		subnetName := fmt.Sprintf("%s-subnet-add-%d", name, subnetIndex)
-		tpgcompute.BootstrapSubnetWithOverrides(t, subnetName, networkName, subnetOverrides)
-
-		si := subnetRangeInfo{
-			SubnetName: subnetName,
-			RangeNames: rangeNames,
-		}
-
-		sri = append(sri, si)
+		fmt.Fprintf(&additionalSubnets, `
+resource "google_compute_subnetwork" "extra_%d" {
+  name          = "%s-subnet-add-%d"
+  network       = google_compute_network.main.id
+  region        = "us-east1"
+  ip_cidr_range = "10.11.%d.0/24"
+%s}
+`, subnetIndex, prefix, subnetIndex, subnetIndex, secondaryRanges.String())
 	}
 
-	return networkName, sri
+	return fmt.Sprintf(`
+resource "google_compute_network" "main" {
+  name                    = "%s-net"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "main" {
+  name          = "%s-subnet-main"
+  network       = google_compute_network.main.id
+  region        = "us-east1"
+  ip_cidr_range = "10.12.0.0/24"
+
+  secondary_ip_range {
+    range_name    = "pods"
+    ip_cidr_range = "10.13.0.0/16"
+  }
+
+  secondary_ip_range {
+    range_name    = "services"
+    ip_cidr_range = "10.14.0.0/16"
+  }
+}
+%s`, prefix, prefix, additionalSubnets.String())
 }
 
 func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T) {
 	t.Parallel()
-
-	testName := "gke-msc-update"
-	network, sri := bootstrapAdditionalIpRangesNetworkConfig(t, testName, 2, 2)
 
 	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
 	acctest.VcrTest(t, resource.TestCase{
@@ -18634,7 +18615,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 		CheckDestroy: testAccCheckContainerClusterDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri, false),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 2, false),
 			},
 			{
 				ResourceName:      "google_container_cluster.primary",
@@ -18644,7 +18625,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 				Check: resource.TestCheckResourceAttrSet("google_container_cluster.primary", "node_pool.0.network_config.subnetwork"),
 			},
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri[:len(sri)-1], false),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 1, false),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
@@ -18658,7 +18639,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri[:1], false),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 0, false),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
@@ -18672,7 +18653,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri, false),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 2, false),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
@@ -18686,7 +18667,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri, true),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 2, true),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
@@ -18700,7 +18681,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri, false),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 2, false),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
@@ -18714,7 +18695,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri[:1], false),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 0, false),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
@@ -18858,42 +18839,35 @@ func TestAccContainerCluster_withAnonymousAuthenticationConfig(t *testing.T) {
 	})
 }
 
-func testAccContainerCluster_additional_ip_ranges_config(clusterName string, networkName string, sri []subnetRangeInfo, draining bool) string {
-	var additionalIpRangesStr string
+func testAccContainerCluster_additional_ip_ranges_config(clusterName string, attachedSubnetCount int, draining bool) string {
+	var additionalIpRangesStr strings.Builder
 	status := "ACTIVE"
-	if draining { status = "DRAINING" }
+	if draining {
+		status = "DRAINING"
+	}
 
-	for _, si := range sri[1:] {
-		var podIpv4RangeStr string
-		for i, rn := range si.RangeNames {
-			podIpv4RangeStr += fmt.Sprintf("\"%s\"", rn)
-			if i != len(si.RangeNames) - 1 {
-				podIpv4RangeStr += ", "
-			}
-		}
-		additionalIpRangesStr += fmt.Sprintf(`
+	for subnetIndex := 0; subnetIndex < attachedSubnetCount; subnetIndex++ {
+		firstRange := subnetIndex * 2
+		fmt.Fprintf(&additionalIpRangesStr, `
 			additional_ip_ranges_config {
-				subnetwork  = "%s"
-				pod_ipv4_range_names = [%s]
-				status = "%s"
+				subnetwork           = google_compute_subnetwork.extra_%d.id
+				pod_ipv4_range_names = ["range-%d", "range-%d"]
+				status               = "%s"
 			}
-		`, si.SubnetName, podIpv4RangeStr, status)
+		`, subnetIndex, firstRange, firstRange+1, status)
 	}
 
 	return fmt.Sprintf(`
-	provider "google" {
-	  region = "us-east1"
-	}
-
+%s
 	resource "google_container_cluster" "primary" {
-	  name     = "%s"
-	  location = "us-east1-b"
-	  network    = "%s"
-	  subnetwork = "%s"
-          initial_node_count = 1
-          node_config {
-            machine_type = "n4-standard-2"
-          }
+	  name               = "%s"
+	  location           = "us-east1-b"
+	  network            = google_compute_network.main.id
+	  subnetwork         = google_compute_subnetwork.main.id
+	  initial_node_count = 1
+	  node_config {
+	    machine_type = "n4-standard-2"
+	  }
 
 	  ip_allocation_policy {
 	    cluster_secondary_range_name  = "pods"
@@ -18903,7 +18877,7 @@ func testAccContainerCluster_additional_ip_ranges_config(clusterName string, net
 
 	  deletion_protection = false
 	}
-	`, clusterName, networkName, sri[0].SubnetName, additionalIpRangesStr)
+	`, testAccContainerCluster_additionalIpRangesNetworkConfig(clusterName, 2, 2), clusterName, additionalIpRangesStr.String())
 }
 
 func testAccContainerCluster_withAnonymousAuthenticationConfig(name, networkName, subnetworkName string, mode string) string {
@@ -20159,120 +20133,96 @@ resource "google_container_cluster" "cluster" {
 func TestAccContainerCluster_custom_subnet(t *testing.T) {
 	t.Parallel()
 
-	testName := "gke-msc-custom-subnet"
-	network, sri := bootstrapAdditionalIpRangesNetworkConfig(t, testName, 2, 2)
-
-	// Ensure we received at least 3(main + 2 additional) subnet/secondary-range set after bootstrapping
-	if len(sri) < 3 {
-		t.Fatalf("bootstrapAdditionalIpRangesNetworkConfig returned empty sri slice")
-	}
-
 	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
 	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:	  func() { acctest.AccTestPreCheck(t) },
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy: testAccCheckContainerClusterDestroyProducer(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccContainerCluster_custom_subnet(clusterName, network, sri),
+				Config: testAccContainerCluster_custom_subnet(clusterName),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_container_cluster.primary", "node_pool.0.network_config.0.subnetwork"),
+					resource.TestCheckResourceAttrPair("google_container_node_pool.np", "network_config.0.subnetwork", "google_compute_subnetwork.extra_0", "id"),
+					resource.TestCheckResourceAttrPair("google_container_node_pool.np1", "network_config.0.subnetwork", "google_compute_subnetwork.extra_0", "id"),
+				),
 			},
 			{
-				ResourceName:      "google_container_cluster.primary",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttrSet("google_container_cluster.primary", "node_pool.0.network_config.subnetwork"),
-					resource.TestCheckResourceAttr("google_container_node_pool.np", "network_config.0.subnetwork", sri[1].SubnetName),
-				),
 			},
 		},
 	})
 }
 
-func testAccContainerCluster_custom_subnet(clusterName string, networkName string, sri []subnetRangeInfo) string {
-	var additionalIpRangesStr string
-
-	for _, si := range sri[1:] {
-		var podIpv4RangeStr string
-		for i, rn := range si.RangeNames {
-			podIpv4RangeStr += fmt.Sprintf("\"%s\"", rn)
-			if i != len(si.RangeNames) - 1 {
-				podIpv4RangeStr += ", "
-			}
-		}
-		additionalIpRangesStr += fmt.Sprintf(`
-			additional_ip_ranges_config {
-				subnetwork  = "%s"
-				pod_ipv4_range_names = [%s]
-			}
-		`, si.SubnetName, podIpv4RangeStr)
-	}
-
-	// capture the 1st subnet and 1st pod range into variables to use with node pool creation
-	firstSubnet := ""
-	if len(sri) > 1 {
-		firstSubnet = sri[1].SubnetName
-	}
-
+func testAccContainerCluster_custom_subnet(clusterName string) string {
 	// Create 2 node pools with a custom subnet specified. This tests that the logic
 	// to use the specified subnet works. If no subnet was specified, multi subnet cluster
 	// logic would select the subnet with least pod utilization.
 	return fmt.Sprintf(`
-	provider "google" {
-	  region = "us-east1"
-	}
-
+%s
 	resource "google_container_cluster" "primary" {
-	  name     = "%s"
-	  location = "us-east1-b"
-	  network    = "%s"
-	  subnetwork = "%s"
-          initial_node_count = 1
-          node_config {
-            machine_type = "n4-standard-2"
-          }
+	  name               = "%s"
+	  location           = "us-east1-b"
+	  network            = google_compute_network.main.id
+	  subnetwork         = google_compute_subnetwork.main.id
+	  initial_node_count = 1
+	  node_config {
+	    machine_type = "n4-standard-2"
+	  }
 
 	  ip_allocation_policy {
 	    cluster_secondary_range_name  = "pods"
 	    services_secondary_range_name = "services"
-	    %s
+
+	    additional_ip_ranges_config {
+	      subnetwork           = google_compute_subnetwork.extra_0.id
+	      pod_ipv4_range_names = ["range-0", "range-1"]
+	    }
+
+	    additional_ip_ranges_config {
+	      subnetwork           = google_compute_subnetwork.extra_1.id
+	      pod_ipv4_range_names = ["range-2", "range-3"]
+	    }
 	  }
 
 	  deletion_protection = false
 	}
-	
+
 	resource "google_container_node_pool" "np" {
-	  name     = "custom-node-pool"
-	  cluster  = google_container_cluster.primary.id
-	  location = "us-east1-b"
-	  node_count = 2
-  	  max_pods_per_node = 30
+	  name              = "custom-node-pool"
+	  cluster           = google_container_cluster.primary.id
+	  location          = "us-east1-b"
+	  node_count        = 2
+	  max_pods_per_node = 30
 	  node_config {
 	    machine_type = "n4-standard-2"
 	  }
 
 	  network_config {
-  	    subnetwork = "%s"
+	    subnetwork = google_compute_subnetwork.extra_0.id
 	  }
 	}
 
 	resource "google_container_node_pool" "np1" {
-	  name     = "custom-node-pool1"
-	  cluster  = google_container_cluster.primary.id
-	  location = "us-east1-b"
-	  node_count = 2
-  	  max_pods_per_node = 30
+	  name              = "custom-node-pool1"
+	  cluster           = google_container_cluster.primary.id
+	  location          = "us-east1-b"
+	  node_count        = 2
+	  max_pods_per_node = 30
 	  node_config {
 	    machine_type = "n4-standard-2"
 	  }
 
 	  network_config {
-  	    subnetwork = "%s"
+	    subnetwork = google_compute_subnetwork.extra_0.id
 	  }
-	}
 
-	`, clusterName, networkName, sri[0].SubnetName, additionalIpRangesStr, firstSubnet, firstSubnet)
+	  depends_on = [google_container_node_pool.np]
+	}
+	`, testAccContainerCluster_additionalIpRangesNetworkConfig(clusterName, 2, 2), clusterName)
 }
 
 func TestAccContainerCluster_withNodeCreationConfig(t *testing.T) {
