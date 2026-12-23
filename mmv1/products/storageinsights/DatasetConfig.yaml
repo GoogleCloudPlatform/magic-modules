@@ -47,10 +47,16 @@ samples:
           dataset_config_id: my_config_includes
   - name: storage_insights_dataset_config_excludes
     primary_resource_id: config_excludes
+    external_providers:
+      - time
     steps:
       - name: storage_insights_dataset_config_excludes
         resource_id_vars:
           dataset_config_id: my_config_excludes
+          project_id: si-ex
+        test_env_vars:
+          org_id: ORG_TARGET
+          billing_acct: BILLING_ACCT
   - name: storage_insights_dataset_config_object_path
     primary_resource_id: config_object_path
     resource_id_vars:
@@ -69,8 +75,14 @@ samples:
   - name: storage_insights_dataset_config_update_scope
     primary_resource_id: config
     exclude_basic_doc: true
+    external_providers:
+      - time
     resource_id_vars:
       dataset_config_id: my_config
+      project_id: si-scope
+    test_env_vars:
+      org_id: ORG_TARGET
+      billing_acct: BILLING_ACCT
     steps:
       - name: storage_insights_dataset_config_update_project
       - name: storage_insights_dataset_config_update_org
@@ -82,25 +94,33 @@ samples:
   - name: storage_insights_dataset_config_update_filters
     primary_resource_id: config
     exclude_basic_doc: true
+    external_providers:
+      - time
     resource_id_vars:
       dataset_config_id: my_config
+      project_id: si-filt
+    test_env_vars:
+      org_id: ORG_TARGET
+      billing_acct: BILLING_ACCT
     steps:
       - name: storage_insights_dataset_config_full_filters
       - name: storage_insights_dataset_config_update_filters
   - name: storage_insights_dataset_config_update_link
     primary_resource_id: config
     exclude_basic_doc: true
+    external_providers:
+      - time
     resource_id_vars:
       dataset_config_id: my_config
+      project_id: si-link
     test_env_vars:
-      project_id: PROJECT_NAME
+      org_id: ORG_TARGET
+      billing_acct: BILLING_ACCT
     ignore_read_extra:
       # link_dataset is a client-side control field not returned by the API on read.
       - link_dataset
     steps:
       - name: storage_insights_dataset_config_full_link
-        test_env_vars:
-          org_id: ORG_ID
       - name: storage_insights_dataset_config_update_unlink
 virtual_fields:
   - name: link_dataset

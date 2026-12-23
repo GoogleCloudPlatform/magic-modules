@@ -1,3 +1,28 @@
+resource "google_project" "project" {
+  project_id      = "{{index $.ResourceIdVars "project_id"}}"
+  name            = "{{index $.ResourceIdVars "project_id"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_acct"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project_service" "storageinsights" {
+  project            = google_project.project.project_id
+  service            = "storageinsights.googleapis.com"
+  disable_on_destroy = false
+}
+
+resource "google_project_service" "bigquery" {
+  project            = google_project.project.project_id
+  service            = "bigquery.googleapis.com"
+  disable_on_destroy = false
+}
+
+resource "time_sleep" "wait_60_seconds" {
+  create_duration = "60s"
+  depends_on      = [google_project_service.storageinsights, google_project_service.bigquery]
+}
+
 resource "google_storage_insights_dataset_config" "{{$.PrimaryResourceId}}" {
   location              = "us-central1"
   dataset_config_id     = "{{index $.ResourceIdVars "dataset_config_id"}}"
@@ -7,5 +32,6 @@ resource "google_storage_insights_dataset_config" "{{$.PrimaryResourceId}}" {
     type = "IDENTITY_TYPE_PER_CONFIG"
   }
   link_dataset = false
-  project      = "{{index $.TestEnvVars "project_id"}}"
+  project      = google_project.project.project_id
+  depends_on   = [time_sleep.wait_60_seconds]
 }

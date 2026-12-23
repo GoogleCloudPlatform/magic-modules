@@ -546,7 +546,7 @@ func TestAccBillingBudget_budgetFilterProjectsOrdering(t *testing.T) {
 	t.Parallel()
 
 	context := map[string]interface{}{
-		"org":                  envvar.GetTestOrgFromEnv(t),
+		"org":                  envvar.GetTestOrgTargetFromEnv(t),
 		"billing_acct":         envvar.GetTestMasterBillingAccountFromEnv(t),
 		"project_billing_acct": envvar.GetTestBillingAccountFromEnv(t),
 		"random_suffix_1":      acctest.RandString(t, 10),
@@ -691,7 +691,7 @@ func TestAccBillingBudget_spendCapUpdate(t *testing.T) {
 		// data.google_billing_account (which calls BillingAccounts.Projects.List
 		// and requires billing-account-level permissions not needed for
 		// project-scoped billing.resourcebudgets.* callers).
-		"org":           envvar.GetTestOrgFromEnv(t),
+		"org":           envvar.GetTestOrgTargetFromEnv(t),
 		"billing_acct":  envvar.GetTestBillingAccountFromEnv(t),
 		"random_suffix": acctest.RandString(t, 10),
 		"service":       "AEFD-7695-64FA",
@@ -774,7 +774,7 @@ func TestAccBillingBudget_spendCapAdd(t *testing.T) {
 
 	context := map[string]interface{}{
 		// See TestAccBillingBudget_spendCapUpdate.
-		"org":           envvar.GetTestOrgFromEnv(t),
+		"org":           envvar.GetTestOrgTargetFromEnv(t),
 		"billing_acct":  envvar.GetTestBillingAccountFromEnv(t),
 		"random_suffix": acctest.RandString(t, 10),
 		"service":       "152E-C115-5142",
