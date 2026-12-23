@@ -35,6 +35,17 @@ samples:
       - name: documentai_schema
         resource_id_vars:
           display_name: my-schema
+  - name: documentai_schema_update
+    primary_resource_id: schema
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/documentai/documentai_schema_update.tf.tmpl
+    steps:
+      - name: documentai_schema_update_basic
+        vars:
+          display_name: my-schema
+      - name: documentai_schema_update
+        vars:
+          display_name: updated-schema
 parameters:
   - name: location
     type: String
