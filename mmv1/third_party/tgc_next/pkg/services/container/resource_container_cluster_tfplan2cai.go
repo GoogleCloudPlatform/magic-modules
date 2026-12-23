@@ -848,14 +848,36 @@ func expandClusterAutoscaling(configured interface{}, d tpgresource.TerraformRes
 			Enabled: defaultCCEnabled.(bool),
 		}
 	}
+	scaleToZeroConfig := expandScaleToZeroConfig(config["scale_to_zero_config"], d)
 	return &container.ClusterAutoscaling{
 		EnableNodeAutoprovisioning:       config["enabled"].(bool),
 		ResourceLimits:                   resourceLimits,
 		DefaultComputeClassConfig:        defaultCCConfig,
+		ScaleToZeroConfig:                scaleToZeroConfig,
 		AutoscalingProfile:               config["autoscaling_profile"].(string),
 		AutoprovisioningNodePoolDefaults: expandAutoProvisioningDefaults(config["auto_provisioning_defaults"], d),
 		AutoprovisioningLocations:        tpgresource.ConvertStringArr(config["auto_provisioning_locations"].([]interface{})),
 	}
+}
+
+func expandScaleToZeroConfig(configured interface{}, d tpgresource.TerraformResourceData) *container.ScaleToZeroConfig {
+	l, ok := configured.([]interface{})
+	if !ok || len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	stz := &container.ScaleToZeroConfig{}
+	if enabled, ok := d.GetOkExists("cluster_autoscaling.0.scale_to_zero_config.0.enabled"); ok {
+		stz.Enabled = enabled.(bool)
+		stz.ForceSendFields = append(stz.ForceSendFields, "Enabled")
+	}
+	if delay, ok := d.GetOkExists("cluster_autoscaling.0.scale_to_zero_config.0.delay"); ok {
+		if delayStr, ok := delay.(string); ok && delayStr != "" {
+			dur, _ := time.ParseDuration(delayStr)
+			stz.Delay = fmt.Sprintf("%ds", int(dur.Seconds()))
+			stz.ForceSendFields = append(stz.ForceSendFields, "Delay")
+		}
+	}
+	return stz
 }
 
 func expandAutoProvisioningDefaults(configured interface{}, d tpgresource.TerraformResourceData) *container.AutoprovisioningNodePoolDefaults {

@@ -5813,6 +5813,252 @@ resource "google_container_cluster" "primary" {
 }`, clusterName, networkName, subnetworkName, enabled)
 }
 
+func TestAccContainerCluster_withScaleToZeroConfig(t *testing.T) {
+	t.Parallel()
+
+	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_withScaleToZeroConfig(map[string]interface{}{
+					"cluster_name":    clusterName,
+					"network_name":    networkName,
+					"subnetwork_name": subnetworkName,
+					"enabled":         true,
+					"delay":           "300s",
+				}),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				// "10m" exercises Go-duration to proto-duration conversion ("600s") and DurationDiffSuppress.
+				Config: testAccContainerCluster_withScaleToZeroConfig(map[string]interface{}{
+					"cluster_name":    clusterName,
+					"network_name":    networkName,
+					"subnetwork_name": subnetworkName,
+					"enabled":         true,
+					"delay":           "10m",
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.scale_to_zero_config.0.delay", "600s"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withScaleToZeroConfig(map[string]interface{}{
+					"cluster_name":    clusterName,
+					"network_name":    networkName,
+					"subnetwork_name": subnetworkName,
+					"enabled":         false,
+					"delay":           nil,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.scale_to_zero_config.0.enabled", "false"),
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.scale_to_zero_config.0.delay", "600s"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withScaleToZeroConfig(map[string]interface{}{
+					"cluster_name":    clusterName,
+					"network_name":    networkName,
+					"subnetwork_name": subnetworkName,
+					"enabled":         true,
+					"delay":           "120s",
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				// Omitting scale_to_zero_config during an unrelated cluster_autoscaling update leaves it unchanged.
+				Config: testAccContainerCluster_withScaleToZeroConfigOmitted(map[string]interface{}{
+					"cluster_name":    clusterName,
+					"network_name":    networkName,
+					"subnetwork_name": subnetworkName,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.scale_to_zero_config.0.enabled", "true"),
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.scale_to_zero_config.0.delay", "120s"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+		},
+	})
+}
+
+func TestAccContainerCluster_withAutopilotScaleToZeroConfig(t *testing.T) {
+	t.Parallel()
+
+	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_withAutopilotScaleToZeroConfig(map[string]interface{}{
+					"cluster_name":    clusterName,
+					"network_name":    networkName,
+					"subnetwork_name": subnetworkName,
+					"delay":           "600s",
+				}),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.scale_to_zero_config.0.enabled", "true"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				// "0s" exercises the minimum delay boundary and ForceSendFields for zero Duration.
+				Config: testAccContainerCluster_withAutopilotScaleToZeroConfig(map[string]interface{}{
+					"cluster_name":    clusterName,
+					"network_name":    networkName,
+					"subnetwork_name": subnetworkName,
+					"delay":           "0s",
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.scale_to_zero_config.0.enabled", "true"),
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "cluster_autoscaling.0.scale_to_zero_config.0.delay", "0s"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+		},
+	})
+}
+
+func testAccContainerCluster_withScaleToZeroConfig(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster_name}"
+  location            = "us-east1-c"
+  initial_node_count  = 0
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+  deletion_protection = false
+
+  release_channel {
+    channel = "RAPID"
+  }
+
+  cluster_autoscaling {
+    enabled = false
+    scale_to_zero_config {
+      enabled = %{enabled}
+      delay   = "%{delay}"
+    }
+  }
+}`, context)
+}
+
+func testAccContainerCluster_withScaleToZeroConfigOmitted(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster_name}"
+  location            = "us-east1-c"
+  initial_node_count  = 0
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+  deletion_protection = false
+
+  release_channel {
+    channel = "RAPID"
+  }
+
+  cluster_autoscaling {
+    enabled             = false
+    autoscaling_profile = "OPTIMIZE_UTILIZATION"
+  }
+}`, context)
+}
+
+func testAccContainerCluster_withAutopilotScaleToZeroConfig(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster_name}"
+  location            = "us-east1"
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+  deletion_protection = false
+  enable_autopilot    = true
+
+  release_channel {
+    channel = "RAPID"
+  }
+
+  cluster_autoscaling {
+    scale_to_zero_config {
+      delay = "%{delay}"
+    }
+  }
+}`, context)
+}
+
 func TestAccContainerCluster_withAutopilotClusterPolicy(t *testing.T) {
 	t.Parallel()
 

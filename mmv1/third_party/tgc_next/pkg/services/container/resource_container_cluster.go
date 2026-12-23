@@ -997,6 +997,31 @@ func ResourceContainerCluster() *schema.Resource {
 							Optional:    true,
 							Description: `Specifies whether default compute class behaviour is enabled. If enabled, cluster autoscaler will use Compute Class with name default for all the workloads, if not overriden.`,
 						},
+						"scale_to_zero_config": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							Computed:    true,
+							MaxItems:    1,
+							Description: `Configuration for cluster scale-to-zero.`,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"enabled": {
+										Type:        schema.TypeBool,
+										Optional:    true,
+										Computed:    true,
+										Description: `Specifies whether Cluster Autoscaler should scale down the cluster to 0 nodes when there are no non-system workloads running. Defaults to false on Standard clusters. On Autopilot clusters, scale-to-zero is always enabled and enabled cannot be set to false. Removing scale_to_zero_config from configuration leaves the server setting unchanged; set enabled = false to disable on Standard clusters.`,
+									},
+									"delay": {
+										Type:             schema.TypeString,
+										Optional:         true,
+										Computed:         true,
+										DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+										ValidateFunc:     verify.ValidateNonNegativeDuration(),
+										Description:      `Delay before cluster is scaled down to 0 nodes by Cluster Autoscaler, in Go duration format (e.g. "300s", "10m", "3h", "0s"). Must be between 0 seconds and 3 hours, inclusive. Default value is 3 hours (10800s). On Standard clusters, delay can only be set when enabled is true. Removing delay from configuration leaves the server setting unchanged.`,
+									},
+								},
+							},
+						},
 					},
 				},
 			},
