@@ -1,0 +1,9 @@
+data "google_project" "project" {}
+
+resource "google_parameter_manager_regional_parameter" "{{$.PrimaryResourceId}}" {
+  parameter_id = "{{index $.ResourceIdVars "parameter_id"}}"
+  location     = "us-central1"
+  format       = "JSON"
+
+  kms_key = "{{index $.Vars "kms_key"}}"
+}
