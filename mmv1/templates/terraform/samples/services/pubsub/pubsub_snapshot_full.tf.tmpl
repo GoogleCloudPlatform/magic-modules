@@ -1,0 +1,14 @@
+resource "google_pubsub_topic" "example" {
+  name = "{{index $.ResourceIdVars "topic_name"}}"
+}
+
+resource "google_pubsub_subscription" "example" {
+  name  = "{{index $.ResourceIdVars "subscription_name"}}"
+  topic = google_pubsub_topic.example.id
+}
+
+resource "google_pubsub_snapshot" "{{$.PrimaryResourceId}}" {
+  name         = "{{index $.ResourceIdVars "snapshot_name"}}"
+  subscription = google_pubsub_subscription.example.id
+  labels       = {{index $.Vars "labels"}}
+}
