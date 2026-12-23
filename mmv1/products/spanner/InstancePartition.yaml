@@ -63,6 +63,102 @@ samples:
         resource_id_vars:
           instance_name: test-instance
           partition_name: test-partition
+  - name: spanner_instance_partition_update
+    primary_resource_id: partition
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: spanner-main
+      partition_name: partition
+    test_vars_overrides:
+      instance_name: '"tf-test-spanner-main-" + randomSuffix'
+      partition_name: '"tf-test-partition-" + randomSuffix'
+    steps:
+      - vars:
+          display_name: test-spanner-partition
+          node_count: "1"
+      - vars:
+          display_name: updated-spanner-partition
+          node_count: "2"
+  - name: spanner_instance_partition_processing_units_update
+    primary_resource_id: partition
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: spanner-main
+      partition_name: partition
+    test_vars_overrides:
+      instance_name: '"tf-test-spanner-main-" + randomSuffix'
+      partition_name: '"tf-test-partition-" + randomSuffix'
+    steps:
+      - vars:
+          display_name: test-spanner-partition
+          processing_units: "1000"
+      - vars:
+          display_name: updated-spanner-partition
+          processing_units: "2000"
+  - name: spanner_instance_partition_autoscaling_update
+    primary_resource_id: partition
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: spanner-main
+      partition_name: partition
+    test_vars_overrides:
+      instance_name: '"tf-test-spanner-main-" + randomSuffix'
+      partition_name: '"tf-test-partition-" + randomSuffix'
+    steps:
+      - vars:
+          display_name: test-spanner-partition
+          max_processing_units: "2000"
+          cpu_pct: "65"
+          storage_pct: "95"
+      - vars:
+          display_name: updated-spanner-partition
+          max_processing_units: "3000"
+          cpu_pct: "70"
+          storage_pct: "90"
+  - name: spanner_instance_partition_autoscaling_nodes_update
+    primary_resource_id: partition
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: spanner-main
+      partition_name: partition
+    test_vars_overrides:
+      instance_name: '"tf-test-spanner-main-" + randomSuffix'
+      partition_name: '"tf-test-partition-" + randomSuffix'
+    steps:
+      - vars:
+          display_name: test-spanner-partition
+          max_nodes: "2"
+          cpu_pct: "65"
+          storage_pct: "95"
+      - vars:
+          display_name: updated-spanner-partition
+          max_nodes: "3"
+          cpu_pct: "70"
+          storage_pct: "90"
+  - name: spanner_instance_partition_asymmetric_autoscaling_update
+    primary_resource_id: partition
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: spanner-main
+      partition_name: partition
+    test_vars_overrides:
+      instance_name: '"tf-test-spanner-main-" + randomSuffix'
+      partition_name: '"tf-test-partition-" + randomSuffix'
+    steps:
+      - vars:
+          display_name: test-spanner-partition
+          min_processing_units: "1000"
+          max_processing_units: "3000"
+          cpu_pct: "65"
+          total_cpu_pct: "80"
+          storage_pct: "90"
+      - vars:
+          display_name: updated-spanner-partition
+          min_processing_units: "2000"
+          max_processing_units: "4000"
+          cpu_pct: "70"
+          total_cpu_pct: "85"
+          storage_pct: "95"
 virtual_fields:
   - name: deletion_policy
     type: String
