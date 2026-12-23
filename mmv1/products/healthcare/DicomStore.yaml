@@ -56,21 +56,23 @@ samples:
           pubsub_topic: dicom-notifications
   - name: healthcare_dicom_store_bq_stream
     primary_resource_id: default
-    min_version: beta
     bootstrap_iam:
       - member: serviceAccount:service-{project_number}@gcp-sa-healthcare.iam.gserviceaccount.com
         role: roles/bigquery.dataEditor
       - member: serviceAccount:service-{project_number}@gcp-sa-healthcare.iam.gserviceaccount.com
         role: roles/bigquery.jobUser
+    resource_id_vars:
+      dataset_name: example-dataset
+      dicom_store_name: example-dicom-store
+      pubsub_topic: dicom-notifications
+      bq_dataset_name: dicom_bq_ds
+      bq_table_name: dicom_bq_tb
+      bq_table_name_2: dicom_bq_tb_2
     steps:
       - name: healthcare_dicom_store_bq_stream
-        min_version: beta
-        resource_id_vars:
-          dataset_name: example-dataset
-          dicom_store_name: example-dicom-store
-          pubsub_topic: dicom-notifications
-          bq_dataset_name: dicom_bq_ds
-          bq_table_name: dicom_bq_tb
+      - name: healthcare_dicom_store_bq_stream_schema_flattened
+      - name: healthcare_dicom_store_bq_stream_schema_json
+      - name: healthcare_dicom_store_bq_stream_unset
 parameters:
   - name: dataset
     type: ResourceRef
@@ -159,7 +161,6 @@ properties:
     description: |
       To enable streaming to BigQuery, configure the streamConfigs object in your DICOM store.
       streamConfigs is an array, so you can specify multiple BigQuery destinations. You can stream metadata from a single DICOM store to up to five BigQuery tables in a BigQuery dataset.
-    min_version: beta
     required: false
     item_type:
       type: NestedObject
@@ -175,3 +176,23 @@ properties:
               description: |
                 a fully qualified BigQuery table URI where DICOM instance metadata will be streamed.
               required: true
+            - name: includeSourceStore
+              type: Boolean
+              description: |
+                If true, the source store name will be included as a column in the BigQuery schema.
+              required: false
+            - name: schemaFlattened
+              type: NestedObject
+              description: |
+                Setting this field will use flattened DICOM instances schema for the BigQuery table.
+                The flattened schema will have one column for each DICOM tag.
+              allow_empty_object: true
+              send_empty_value: true
+              properties: []
+            - name: schemaJson
+              type: NestedObject
+              description: |
+                Setting this field will store all the DICOM tags as a JSON type in a single column.
+              allow_empty_object: true
+              send_empty_value: true
+              properties: []
