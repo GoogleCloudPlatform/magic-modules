@@ -20,8 +20,7 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 			RawURL:    url,
 			UserAgent: userAgent,
 {{- if $.ResourceMetadata.ApiVersion }}
-{{- /* Expanders are also rendered into TGC, which doesn't declare <ResourceName>ApiVersion, so use the literal. */}}
-			ApiVersion: "{{ $.ResourceMetadata.ApiVersion }}",
+			ApiVersion: {{ $.ResourceMetadata.ResourceName }}ApiVersion,
 {{- end }}
 		})
 		if err != nil {
