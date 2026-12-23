@@ -784,6 +784,22 @@ exported:
 
 * `creation_timestamp` - Creation timestamp in RFC3339 text format.
 
+* `last_start_timestamp` - Last start timestamp in RFC3339 text format.
+
+* `last_stop_timestamp` - Last stop timestamp in RFC3339 text format.
+
+* `last_suspended_timestamp` - Last suspended timestamp in RFC3339 text format.
+
+* `resource_status` - Specifies values set for instance attributes as compared to the values requested by the user in the corresponding input fields. Structure is [documented below](#nested_resource_status).
+
+* `satisfies_pzi` - Reserved for future use.
+
+* `satisfies_pzs` - Reserved for future use.
+
+* `start_restricted` - Whether a VM has been restricted for start because Compute Engine has detected suspicious activity.
+
+* `status_message` - An optional, human-readable explanation of the status.
+
 * `instance_id` - The server-assigned unique identifier of this instance.
 
 * `metadata_fingerprint` - The unique fingerprint of the metadata.
@@ -890,6 +906,106 @@ This field is always inherited from its subnetwork.
 * `disk.0.disk_encryption_key_sha256` - The [RFC 4648 base64](https://tools.ietf.org/html/rfc4648#section-4)
     encoded SHA-256 hash of the [customer-supplied encryption key]
     (https://cloud.google.com/compute/docs/disks/customer-supplied-encryption) that protects this resource.
+
+<a name="nested_resource_status"></a>The `resource_status` block contains:
+
+* `effective_instance_metadata` - Effective metadata consolidating project, zonal instance settings, and instance-level predefined metadata keys to provide the overridden value for those metadata keys at the instance level. Structure is [documented below](#nested_resource_status_effective_instance_metadata).
+
+* `physical_host` - The precise location of the instance within the zone's data center, including the block, sub-block, and host, formatted as `blockId/subBlockId/hostId`.
+
+* `physical_host_topology` - A series of fields containing the global name of the Compute Engine cluster, as well as the ID of the block, sub-block, and host on which the running instance is located. Structure is [documented below](#nested_resource_status_physical_host_topology).
+
+* `reservation_consumption_info` - Reservation information that the instance is consuming from. Structure is [documented below](#nested_resource_status_reservation_consumption_info).
+
+* `scheduling` - Actual scheduling status fields set on the instance. Structure is [documented below](#nested_resource_status_scheduling).
+
+* `shutdown_details` - Details about the instance stopping state when the instance is in `PENDING_STOP` state or has a programmed stop scheduled. Structure is [documented below](#nested_resource_status_shutdown_details).
+
+* `upcoming_maintenance` - Upcoming maintenance notification information. Structure is [documented below](#nested_resource_status_upcoming_maintenance).
+
+<a name="nested_resource_status_effective_instance_metadata"></a>The `effective_instance_metadata` block contains:
+
+* `block_project_ssh_keys_metadata_value` - Effective `block-project-ssh-keys` value at the instance level.
+
+* `enable_guest_attributes_metadata_value` - Effective `enable-guest-attributes` value at the instance level.
+
+* `enable_os_inventory_metadata_value` - Effective `enable-os-inventory` value at the instance level.
+
+* `enable_osconfig_metadata_value` - Effective `enable-osconfig` value at the instance level.
+
+* `enable_oslogin_metadata_value` - Effective `enable-oslogin` value at the instance level.
+
+* `serial_port_enable_metadata_value` - Effective `serial-port-enable` value at the instance level.
+
+* `serial_port_logging_enable_metadata_value` - Effective `serial-port-logging-enable` value at the instance level.
+
+* `vm_dns_setting_metadata_value` - Effective VM DNS setting at the instance level.
+
+<a name="nested_resource_status_physical_host_topology"></a>The `physical_host_topology` block contains:
+
+* `additional_attributes` - Additional location information of the running instance. Structure is [documented below](#nested_resource_status_physical_host_topology_additional_attributes).
+
+* `block` - The ID of the block in which the running instance is located.
+
+* `cluster` - The global name of the Compute Engine cluster where the running instance is located.
+
+* `host` - The ID of the host on which the running instance is located.
+
+* `subblock` - The ID of the sub-block in which the running instance is located.
+
+<a name="nested_resource_status_physical_host_topology_additional_attributes"></a>The `additional_attributes` block contains:
+
+* `accelerator_topology_ids` - The IDs of the accelerator topologies the instance belongs to. Keys are topologies such as `"4x4"` or `"2x2x2"` and values are the location IDs of the topologies.
+
+<a name="nested_resource_status_reservation_consumption_info"></a>The `reservation_consumption_info` block contains:
+
+* `consumed_reservation` - The full resource name of the reservation that this instance is consuming from.
+
+* `consumed_reservation_block` - The full resource name of the reservation block that this instance is consuming from.
+
+* `consumed_reservation_sub_block` - The full resource name of the reservation sub-block that this instance is consuming from.
+
+<a name="nested_resource_status_scheduling"></a>The `scheduling` block contains:
+
+* `availability_domain` - The availability domain in which the instance is placed.
+
+* `graceful_shutdown_timestamp` - The timestamp when the instance will start the graceful shutdown process, in RFC3339 text format.
+
+* `termination_timestamp` - Time in the future when the instance will be terminated, in RFC3339 text format.
+
+<a name="nested_resource_status_shutdown_details"></a>The `shutdown_details` block contains:
+
+* `max_duration` - The duration for graceful shutdown. Only applicable when `stop_state` is `PENDING_STOP`. Structure is [documented below](#nested_resource_status_shutdown_details_max_duration).
+
+* `request_timestamp` - Past timestamp indicating the beginning of the current `stop_state`, in RFC3339 text format.
+
+* `stop_state` - Current stopping state of the instance. See the [Compute Engine instances REST API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/instances) for possible values.
+
+* `target_state` - Target instance state. See the [Compute Engine instances REST API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/instances) for possible values.
+
+<a name="nested_resource_status_shutdown_details_max_duration"></a>The `max_duration` block contains:
+
+* `nanos` - Span of time that is a fraction of a second at nanosecond resolution, from 0 to 999,999,999 inclusive.
+
+* `seconds` - Span of time at a resolution of a second, from 0 to 315,576,000,000 inclusive.
+
+<a name="nested_resource_status_upcoming_maintenance"></a>The `upcoming_maintenance` block contains:
+
+* `can_reschedule` - Indicates whether the maintenance can be customer triggered.
+
+* `latest_window_start_time` - The latest time for the planned maintenance window to start, in RFC3339 text format.
+
+* `maintenance_on_shutdown` - Indicates whether the upcoming maintenance will be triggered on VM shutdown.
+
+* `maintenance_reasons` - The reasons for the maintenance. See the [Compute Engine instances REST API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/instances) for possible values.
+
+* `maintenance_status` - Status of the upcoming maintenance. See the [Compute Engine instances REST API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/instances) for possible values.
+
+* `type` - Defines the type of maintenance. See the [Compute Engine instances REST API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/instances) for possible values.
+
+* `window_end_time` - The time by which the maintenance disruption will be completed, in RFC3339 text format.
+
+* `window_start_time` - The current start time of the maintenance window, in RFC3339 text format.
 
 ## Timeouts
 
