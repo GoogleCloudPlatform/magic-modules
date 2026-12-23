@@ -62,7 +62,7 @@ func testAccAccessContextManagerAccessLevel_basicTest(t *testing.T) {
 
 func testAccAccessContextManagerAccessLevel_fullTest(t *testing.T) {
   context := map[string]interface{}{
-    "org_id":           envvar.GetTestOrgTargetFromEnv(t),
+    "org_id":           envvar.GetTestOrgFromEnv(t),
     "billing_account":  envvar.GetTestBillingAccountFromEnv(t),
     "random_suffix":    acctest.RandString(t, 10),
     "policy_title":     "my policy",
@@ -122,7 +122,7 @@ func testAccCheckAccessContextManagerAccessLevelDestroyProducer(t *testing.T) fu
 }
 
 func testAccAccessContextManagerAccessLevel_customTest(t *testing.T) {
-	org := envvar.GetTestOrgTargetFromEnv(t)
+	org := envvar.GetTestOrgFromEnv(t)
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
