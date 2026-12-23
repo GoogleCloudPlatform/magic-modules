@@ -15,7 +15,7 @@ import (
 func TestAccSecurityCenterV2FolderNotificationConfig_basic(t *testing.T) {
 	t.Parallel()
 
-	orgID := envvar.GetTestOrgFromEnv(t)
+	orgID := envvar.GetTestOrgTargetFromEnv(t)
 	randomSuffix := acctest.RandString(t, 10)
 
 	context := map[string]interface{}{

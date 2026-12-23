@@ -33,7 +33,7 @@ samples:
         resource_id_vars:
           framework_name: "example-framework"
         test_env_vars:
-          org_id: "ORG_ID"
+          org_id: "ORG_TARGET"
         ignore_read_extra:
           - "cloud_control_details"
   - name: "cloudsecuritycompliance_framework_project_basic"
@@ -51,7 +51,7 @@ samples:
         resource_id_vars:
           framework_name: "example-framework"
         test_env_vars:
-          org_id: "ORG_ID"
+          org_id: "ORG_TARGET"
         ignore_read_extra:
           - "cloud_control_details"
   - name: "cloudsecuritycompliance_framework_org_backward_compatibility"
@@ -60,7 +60,7 @@ samples:
     resource_id_vars:
       framework_name: "example-framework"
     test_env_vars:
-      org_id: "ORG_ID"
+      org_id: "ORG_TARGET"
 identity_schema_version: 2
 identity_upgraders: true
 autogen_status: RnJhbWV3b3Jr

@@ -57,7 +57,7 @@ samples:
           # for backward compatible
           source_display_name: '"My Source" + randomSuffix'
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
           # resource can't be destroyed, so checkdestroy fails unnecessarily
 parameters:
   - name: organization

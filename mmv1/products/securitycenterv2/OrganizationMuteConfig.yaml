@@ -44,13 +44,13 @@ samples:
     resource_id_vars:
       mute_config_id: my-config
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
   - name: scc_v2_organization_mute_config_update
     primary_resource_id: default
     resource_id_vars:
       mute_config_id: my-config
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - vars:
           description: My custom Cloud Security Command Center Finding Organization mute Configuration

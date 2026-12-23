@@ -39,7 +39,7 @@ samples:
     primary_resource_id: example
     sequential_test_group: CustomModule
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: scc_event_threat_detection_custom_module
         resource_id_vars:

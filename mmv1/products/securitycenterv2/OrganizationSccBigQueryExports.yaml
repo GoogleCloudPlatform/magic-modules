@@ -55,7 +55,7 @@ samples:
           dataset_id: my-dataset
           name: my-export
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
 parameters:
   - name: organization
     type: String
