@@ -46,7 +46,7 @@ samples:
         resource_id_vars:
           folder_name: folder-faaf
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: folder_access_approval_active_key_version
     primary_resource_id: folder_access_approval
     exclude_test: true
@@ -55,7 +55,7 @@ samples:
         resource_id_vars:
           folder_name: folder-faak
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
   - name: update
     primary_resource_id: folder_access_approval
     sequential_test_group: Settings
@@ -65,7 +65,7 @@ samples:
     resource_id_vars:
       folder_name: folder-sfu
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: access_approval_folder_settings_full
       - name: access_approval_folder_settings_update

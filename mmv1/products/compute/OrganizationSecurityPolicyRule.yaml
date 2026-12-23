@@ -122,7 +122,7 @@ samples:
       - name: 'organization_security_policy_rule_firewall'
         min_version: 'beta'
         test_env_vars:
-          org_id: 'ORG_ID'
+          org_id: 'ORG_TARGET'
 parameters:
   - name: 'policyId'
     type: String

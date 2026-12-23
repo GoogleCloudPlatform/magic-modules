@@ -15,7 +15,7 @@ func TestAccDataSourceGoogleStorageControlOrganizationIntelligenceFindingsSummar
 	t.Parallel()
 
 	context := map[string]interface{}{
-		"org_id": envvar.GetTestOrgFromEnv(t),
+		"org_id": envvar.GetTestOrgTargetFromEnv(t),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{

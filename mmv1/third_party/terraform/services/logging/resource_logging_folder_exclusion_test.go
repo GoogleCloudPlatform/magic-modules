@@ -75,7 +75,7 @@ func TestUnitLoggingFolder_OptionalPrefixSuppress(t *testing.T) {
 }
 
 func testAccLoggingFolderExclusion_basic(t *testing.T) {
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	exclusionName := "tf-test-exclusion-" + acctest.RandString(t, 10)
 	folderName := "tf-test-folder-" + acctest.RandString(t, 10)
 	description := "Description " + acctest.RandString(t, 10)
@@ -98,7 +98,7 @@ func testAccLoggingFolderExclusion_basic(t *testing.T) {
 }
 
 func testAccLoggingFolderExclusion_folderAcceptsFullFolderPath(t *testing.T) {
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	exclusionName := "tf-test-exclusion-" + acctest.RandString(t, 10)
 	folderName := "tf-test-folder-" + acctest.RandString(t, 10)
 	description := "Description " + acctest.RandString(t, 10)
@@ -141,7 +141,7 @@ func testAccLoggingFolderExclusion_folderAcceptsFullFolderPath(t *testing.T) {
 }
 
 func testAccLoggingFolderExclusion_update(t *testing.T) {
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	exclusionName := "tf-test-exclusion-" + acctest.RandString(t, 10)
 	folderName := "tf-test-folder-" + acctest.RandString(t, 10)
 	parent := "organizations/" + org
@@ -174,7 +174,7 @@ func testAccLoggingFolderExclusion_update(t *testing.T) {
 }
 
 func testAccLoggingFolderExclusion_multiple(t *testing.T) {
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	folderName := "tf-test-folder-" + acctest.RandString(t, 10)
 	parent := "organizations/" + org
 
