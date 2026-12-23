@@ -51,7 +51,7 @@ samples:
     steps:
       - name: iam_principal_access_boundary_policy
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
         resource_id_vars:
           display_name: PAB policy for Organization
           pab_id: pab-policy-for-org
@@ -65,7 +65,7 @@ samples:
     steps:
       - name: iam_organizations_policy_binding
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
         resource_id_vars:
           pab_policy_id: my-pab-policy
           display_name: Binding for all principals in the Organization
@@ -88,7 +88,7 @@ samples:
       project_id: '"tf-test" + randomSuffix'
       rule_desc: '"PAB rule" + randomSuffix'
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
     steps:
       - name: iam_principal_access_boundary_policy
       - name: iam_principal_access_boundary_policy_update

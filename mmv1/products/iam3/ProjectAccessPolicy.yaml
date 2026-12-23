@@ -48,7 +48,7 @@ samples:
     steps:
       - name: access_policy_project_minimal
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
           billing_account: BILLING_ACCT
         resource_id_vars:
           project_name: ap-project-
@@ -56,7 +56,7 @@ samples:
           access_policy_id: my-project-policy-
       - name: access_policy_project_full
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
           billing_account: BILLING_ACCT
         resource_id_vars:
           project_name: ap-project-
@@ -73,7 +73,7 @@ samples:
           deny_condition_description: Condition excluding prod environment tag
       - name: access_policy_project_full
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
           billing_account: BILLING_ACCT
         resource_id_vars:
           project_name: ap-project-
@@ -90,7 +90,7 @@ samples:
           deny_condition_description: Updated condition excluding prod environment tag
       - name: access_policy_project_full
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
           billing_account: BILLING_ACCT
         resource_id_vars:
           project_name: ap-project-

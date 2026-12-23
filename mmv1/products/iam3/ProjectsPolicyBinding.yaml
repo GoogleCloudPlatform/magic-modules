@@ -51,8 +51,10 @@ samples:
     steps:
       - name: iam_projects_policy_binding
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
+          billing_account: BILLING_ACCT
         resource_id_vars:
+          project_id: pab-proj-
           pab_policy_id: my-pab-policy
           display_name: binding for all principals in the project
           project_binding_id: binding-for-all-project-principals
@@ -65,7 +67,7 @@ samples:
     steps:
       - name: iam_projects_policy_binding_access_policy
         test_env_vars:
-          org_id: ORG_ID
+          org_id: ORG_TARGET
           billing_account: BILLING_ACCT
         resource_id_vars:
           project_id: ap-proj-
@@ -78,13 +80,15 @@ samples:
     external_providers:
       - time
     resource_id_vars:
+      project_id: pab-proj-
       pab_id: my-pab-policy
       display_name: project-binding-display
       binding_id: project-binding
     test_vars_overrides:
       display_name: '"test project binding" + randomSuffix'
     test_env_vars:
-      org_id: ORG_ID
+      org_id: ORG_TARGET
+      billing_account: BILLING_ACCT
     steps:
       - name: iam_projects_policy_binding_update_initial
       - name: iam_projects_policy_binding_update
