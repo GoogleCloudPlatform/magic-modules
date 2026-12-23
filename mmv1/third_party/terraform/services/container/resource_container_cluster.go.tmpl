@@ -5044,7 +5044,8 @@ func resourceContainerClusterUpdate(d *schema.ResourceData, meta interface{}) er
 
 	// It's not super important that this come after updating the node pools, but it still seems like a better
 	// idea than doing it before.
-	if d.HasChange("node_version") {
+	// Updating both node_version and node_image_config is handled in nodePoolNodeConfigUpdate.
+	if d.HasChange("node_version") && !d.HasChange("node_config.0.node_image_config") {
 		foundDefault := false
 		if n, ok := d.GetOk("node_pool.#"); ok {
 			for i := 0; i < n.(int); i++ {
