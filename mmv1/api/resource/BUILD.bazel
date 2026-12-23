@@ -22,7 +22,7 @@ go_library(
         "//mmv1/api/product",
         "//mmv1/api/utils",
         "//mmv1/google",
-        "@in_gopkg_yaml_v3//:yaml_v3",
+        "@in_yaml_go_yaml_v3//:yaml",
     ],
 )
 
@@ -35,6 +35,6 @@ go_test(
     deps = [
         ":resource",
         "@com_github_google_go_cmp//cmp",
-        "@in_gopkg_yaml_v3//:yaml_v3",
+        "@in_yaml_go_yaml_v3//:yaml",
     ],
 )
