@@ -285,6 +285,17 @@ func TestMagicianLocation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to get current working directory: %v", err)
 	}
+	// Under Bazel, os.Getwd() returns the runfiles workspace root rather than
+	// the package directory, so resolve the package directory from TEST_TARGET.
+	srcdir := os.Getenv("TEST_SRCDIR")
+	ws := os.Getenv("TEST_WORKSPACE")
+	target := os.Getenv("TEST_TARGET")
+	if srcdir != "" && ws != "" && target != "" {
+		if _, after, ok := strings.Cut(target, "//"); ok {
+			pkg, _, _ := strings.Cut(after, ":")
+			pwd = filepath.Join(srcdir, ws, filepath.FromSlash(pkg))
+		}
+	}
 
 	// Walk up directories until we either:
 	// 1. Find the mmv1 directory
