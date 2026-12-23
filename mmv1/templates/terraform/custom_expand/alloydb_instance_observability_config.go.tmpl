@@ -9,6 +9,19 @@ func expandAlloydbInstanceObservabilityConfig(v interface{}, d tpgresource.Terra
 	raw := l[0]
 	original := raw.(map[string]interface{})
 	transformed := make(map[string]interface{})
+	{{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }}
+	// Inspect raw config so explicit zero values (false / 0) are sent without
+	// overriding API defaults or server-side auto-enablement when a field is omitted.
+	rd, hasRawConfig := d.(*schema.ResourceData)
+	basePath := cty.GetAttrPath("observability_config").IndexInt(0)
+	isConfigured := func(attr string) bool {
+		if !hasRawConfig {
+			return false
+		}
+		rawVal, diags := rd.GetRawConfigAt(basePath.GetAttr(attr))
+		return !diags.HasError() && !rawVal.IsNull() && rawVal.IsKnown()
+	}
+	{{- end }}
 
 	transformedEnabled, err := expandAlloydbInstanceObservabilityConfigEnabled(original["enabled"], d, config)
 	if err != nil {
@@ -27,9 +40,15 @@ func expandAlloydbInstanceObservabilityConfig(v interface{}, d tpgresource.Terra
 	transformedTrackWaitEvents, err := expandAlloydbInstanceObservabilityConfigTrackWaitEvents(original["track_wait_events"], d, config)
 	if err != nil {
 		return nil, err
-	} else if transformedTrackWaitEvents != nil {
+	{{- if contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion" }}
+	} else if val := reflect.ValueOf(transformedTrackWaitEvents); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+	{{- else }}
+	} else if val := reflect.ValueOf(transformedTrackWaitEvents); (val.IsValid() && !tpgresource.IsEmptyValue(val)) || isConfigured("track_wait_events") {
+	{{- end }}
 		transformed["trackWaitEvents"] = transformedTrackWaitEvents
 	}
+
+	// track_wait_event_types is intentionally omitted because it is output-only in the AlloyDB API.
 
 	transformedMaxQueryStringLength, err := expandAlloydbInstanceObservabilityConfigMaxQueryStringLength(original["max_query_string_length"], d, config)
 	if err != nil {
@@ -48,17 +67,26 @@ func expandAlloydbInstanceObservabilityConfig(v interface{}, d tpgresource.Terra
 	transformedQueryPlansPerMinute, err := expandAlloydbInstanceObservabilityConfigQueryPlansPerMinute(original["query_plans_per_minute"], d, config)
 	if err != nil {
 		return nil, err
+	{{- if contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion" }}
 	} else if val := reflect.ValueOf(transformedQueryPlansPerMinute); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+	{{- else }}
+	} else if val := reflect.ValueOf(transformedQueryPlansPerMinute); (val.IsValid() && !tpgresource.IsEmptyValue(val)) || isConfigured("query_plans_per_minute") {
+	{{- end }}
 		transformed["queryPlansPerMinute"] = transformedQueryPlansPerMinute
 	}
 
 	transformedTrackActiveQueries, err := expandAlloydbInstanceObservabilityConfigTrackActiveQueries(original["track_active_queries"], d, config)
 	if err != nil {
 		return nil, err
+	{{- if contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion" }}
+	{{- /* Preserve empty false value for CAI (include_empty_value_in_cai: true). */}}
 	} else if transformedTrackActiveQueries != nil {
+	{{- else }}
+	} else if val := reflect.ValueOf(transformedTrackActiveQueries); (val.IsValid() && !tpgresource.IsEmptyValue(val)) || isConfigured("track_active_queries") {
+	{{- end }}
 		transformed["trackActiveQueries"] = transformedTrackActiveQueries
 	}
-
+	{{- if ne $.ResourceMetadata.TargetVersionName "ga" }}
 	transformedTrackClientAddress, err := expandAlloydbInstanceObservabilityConfigTrackClientAddress(original["track_client_address"], d, config)
 	if err != nil {
 		return nil, err
@@ -72,7 +100,7 @@ func expandAlloydbInstanceObservabilityConfig(v interface{}, d tpgresource.Terra
 	} else if transformedAssistiveExperiencesEnabled != nil {
 		transformed["assistiveExperiencesEnabled"] = transformedAssistiveExperiencesEnabled
 	}
-  log.Printf("vkanishk: expandAlloydbInstanceObservabilityConfig transformed %v", transformed)
+	{{- end }}
 	return transformed, nil
 }
 
@@ -86,10 +114,6 @@ func expandAlloydbInstanceObservabilityConfigPreserveComments(v interface{}, d t
 }
 
 func expandAlloydbInstanceObservabilityConfigTrackWaitEvents(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
-	return v, nil
-}
-
-func expandAlloydbInstanceObservabilityConfigTrackWaitEventTypes(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
 	return v, nil
 }
 
@@ -109,6 +133,7 @@ func expandAlloydbInstanceObservabilityConfigTrackActiveQueries(v interface{}, d
 	return v, nil
 }
 
+{{- if ne $.ResourceMetadata.TargetVersionName "ga" }}
 func expandAlloydbInstanceObservabilityConfigTrackClientAddress(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
 	return v, nil
 }
@@ -116,3 +141,4 @@ func expandAlloydbInstanceObservabilityConfigTrackClientAddress(v interface{}, d
 func expandAlloydbInstanceObservabilityConfigAssistiveExperiencesEnabled(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
 	return v, nil
 }
+{{- end }}
