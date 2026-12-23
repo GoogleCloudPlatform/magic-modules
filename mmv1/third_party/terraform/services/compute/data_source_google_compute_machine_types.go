@@ -177,16 +177,17 @@ func dataSourceGoogleComputeMachineTypesRead(ctx context.Context, d *schema.Reso
 		if token != "" {
 			params.Set("pageToken", token)
 		}
-		url := fmt.Sprintf("%sprojects/%s/zones/%s/machineTypes", transport_tpg.BaseUrl(Product, config), project, zone)
+		url := fmt.Sprintf("%sprojects/%s/zones/%s/machineTypes", transport_tpg.VersionedUrl(Product, config), project, zone)
 		if len(params) > 0 {
 			url = fmt.Sprintf("%s?%s", url, params.Encode())
 		}
 		resp, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			Project:   project,
-			RawURL:    url,
-			UserAgent: userAgent,
+			Config:     config,
+			Method:     "GET",
+			Project:    project,
+			RawURL:     url,
+			UserAgent:  userAgent,
+			ApiVersion: computeDataSourceApiVersion,
 		})
 		if err != nil {
 			return diag.FromErr(fmt.Errorf("Error retrieving machine types: %w", err))

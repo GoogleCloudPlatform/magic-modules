@@ -46,13 +46,14 @@ func dataSourceGoogleComputeNetworksRead(d *schema.ResourceData, meta interface{
 		return err
 	}
 
-	url := fmt.Sprintf("%sprojects/%s/global/networks", transport_tpg.BaseUrl(Product, config), project)
+	url := fmt.Sprintf("%sprojects/%s/global/networks", transport_tpg.VersionedUrl(Product, config), project)
 	networkList, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: computeDataSourceApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Network Not Found : %s", project))

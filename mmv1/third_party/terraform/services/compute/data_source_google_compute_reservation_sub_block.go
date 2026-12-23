@@ -209,16 +209,17 @@ func dataSourceGoogleComputeReservationSubBlockRead(d *schema.ResourceData, meta
 	reservationBlock := d.Get("reservation_block").(string)
 	reservation := d.Get("reservation").(string)
 
-	url := fmt.Sprintf("%sprojects/%s/zones/%s/reservations%%2F%s%%2FreservationBlocks%%2F%s/reservationSubBlocks/%s", transport_tpg.BaseUrl(Product, config), project, zone, reservation, reservationBlock, name)
+	url := fmt.Sprintf("%sprojects/%s/zones/%s/reservations%%2F%s%%2FreservationBlocks%%2F%s/reservationSubBlocks/%s", transport_tpg.VersionedUrl(Product, config), project, zone, reservation, reservationBlock, name)
 
 	log.Printf("[DEBUG] URL  %s ", url)
 
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: computeDataSourceApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error reading ReservationSubBlock: %s", err)

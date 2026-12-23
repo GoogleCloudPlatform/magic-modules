@@ -269,7 +269,7 @@ func dataSourceGoogleComputeRoutersRead(d *schema.ResourceData, meta interface{}
 
 	d.SetId(fmt.Sprintf("projects/%s/regions/%s", project, region))
 
-	baseURL, err := tpgresource.ReplaceVars(d, config, "{{ComputeBasePath}}projects/{{project}}/regions/{{region}}/routers")
+	baseURL, err := tpgresource.ReplaceVars(d, config, transport_tpg.VersionedUrl(Product, config)+"projects/{{project}}/regions/{{region}}/routers")
 	if err != nil {
 		return err
 	}
@@ -288,11 +288,12 @@ func dataSourceGoogleComputeRoutersRead(d *schema.ResourceData, meta interface{}
 		}
 
 		res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			Project:   project,
-			RawURL:    url,
-			UserAgent: userAgent,
+			Config:     config,
+			Method:     "GET",
+			Project:    project,
+			RawURL:     url,
+			UserAgent:  userAgent,
+			ApiVersion: computeDataSourceApiVersion,
 		})
 		if err != nil {
 			return fmt.Errorf("Error retrieving list of routers: %s", err)
