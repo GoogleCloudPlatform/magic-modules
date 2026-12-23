@@ -27,7 +27,6 @@ delete_url: v1/{{name}}
 id_format: locations/global/metricsScopes/{{metrics_scope}}/projects/{{name}}
 timeouts:
   insert_minutes: 20
-  update_minutes: 20
   delete_minutes: 20
 exclude_sweeper: true
 # exluding resource_identity due to custom_import

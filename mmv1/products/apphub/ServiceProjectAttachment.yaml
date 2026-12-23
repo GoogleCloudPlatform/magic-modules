@@ -25,7 +25,6 @@ import_format:
   - projects/{{project}}/locations/global/serviceProjectAttachments/{{service_project_attachment_id}}
 timeouts:
   insert_minutes: 20
-  update_minutes: 20
   delete_minutes: 20
 async:
   type: OpAsync

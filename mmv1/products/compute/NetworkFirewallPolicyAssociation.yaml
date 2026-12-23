@@ -39,7 +39,6 @@ generate_list_resource: true
 collection_url_key: 'associations'
 timeouts:
   insert_minutes: 20
-  update_minutes: 20
   delete_minutes: 20
 async:
   actions: ['create', 'delete', 'update']
