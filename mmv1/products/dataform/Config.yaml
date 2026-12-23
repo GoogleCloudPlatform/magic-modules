@@ -45,6 +45,24 @@ samples:
     primary_resource_id: config
     steps:
       - name: dataform_config_without_kms_key
+  - name: dataform_config_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dataform/dataform_config_update.tf.tmpl
+    resource_id_vars:
+      key_ring_name: example-key-ring
+      crypto_key_1_name: example-crypto-key-name-1-
+      crypto_key_2_name: example-crypto-key-name-2-
+    steps:
+      - name: dataform_config_update_key_1
+        vars:
+          kms_key_name: google_kms_crypto_key.example_key_1.id
+      - name: dataform_config_update_key_2
+        vars:
+          kms_key_name: google_kms_crypto_key.example_key_2.id
+      - name: dataform_config_update_no_key
+        vars:
+          kms_key_name: null
 parameters:
   - name: region
     type: String
