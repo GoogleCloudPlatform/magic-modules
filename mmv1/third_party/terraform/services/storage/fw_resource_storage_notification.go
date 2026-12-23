@@ -201,7 +201,12 @@ func (r *storageNotificationResource) Create(ctx context.Context, req resource.C
 	userAgent := fwtransport.GenerateFrameworkUserAgentString(metaData, r.config.UserAgent)
 	bucket := plan.Bucket.ValueString()
 
-	res, err := NewClient(r.config, userAgent).Notifications.Insert(bucket, storageNotification).Do()
+	var res *storage.Notification
+	err := changeBucketMetadata(bucket, func() error {
+		var insertErr error
+		res, insertErr = NewClient(r.config, userAgent).Notifications.Insert(bucket, storageNotification).Do()
+		return insertErr
+	})
 	if err != nil {
 		resp.Diagnostics.AddError(fmt.Sprintf("Error creating notification config for bucket %s", bucket), err.Error())
 		return
@@ -268,15 +273,36 @@ func (r *storageNotificationResource) Delete(ctx context.Context, req resource.D
 
 	userAgent := fwtransport.GenerateFrameworkUserAgentString(metaData, r.config.UserAgent)
 
-	err = NewClient(r.config, userAgent).Notifications.Delete(bucket, notificationID).Do()
+	err = changeBucketMetadata(bucket, func() error {
+		return NewClient(r.config, userAgent).Notifications.Delete(bucket, notificationID).Do()
+	})
 	if err != nil {
-		if gerr, ok := err.(*googleapi.Error); ok && gerr.Code == 404 {
+		if transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
 			// Resource is gone. This is a successful deletion.
 			return
 		}
 		resp.Diagnostics.AddError(fmt.Sprintf("Error deleting notification configuration %s for bucket %s", notificationID, bucket), err.Error())
 		return
 	}
+}
+
+// changeBucketMetadata runs change, which adds or removes one of bucket's
+// notification configs. Cloud Storage keeps those configs in the bucket's
+// metadata and refuses a change when another change to that metadata lands
+// while it is in flight, so several notifications on one bucket, created or
+// destroyed in parallel, fail at random. The lock serializes the changes this
+// provider makes to the bucket, under the key the bucket ACL resources use;
+// the retry covers changes the lock cannot see, such as a bucket IAM policy
+// write or another client.
+func changeBucketMetadata(bucket string, change func() error) error {
+	lockName := fmt.Sprintf("storage/buckets/%s", bucket)
+	transport_tpg.MutexStore.Lock(lockName)
+	defer transport_tpg.MutexStore.Unlock(lockName)
+
+	return transport_tpg.Retry(transport_tpg.RetryOptions{
+		RetryFunc:            change,
+		ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{transport_tpg.IsStorageMetadataEditedError},
+	})
 }
 
 func (r *storageNotificationResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
