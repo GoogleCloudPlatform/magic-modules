@@ -1278,3 +1278,20 @@ properties:
                   description: |
                     The name of the schema.
                   required: true
+  - name: multiLanguageSettings
+    type: NestedObject
+    allow_empty_object: true
+    description: |
+      Multi-lingual agent settings for this flow.
+    properties:
+      - name: enableMultiLanguageDetection
+        type: Boolean
+        send_empty_value: true
+        description: |
+          Enable multi-language detection for this flow. This can be set only if agent level multi language setting is enabled.
+      - name: supportedResponseLanguageCodes
+        type: Array
+        description: |
+          Agent will respond in the detected language if the detected language code is in the supported resolved languages for this flow. This will be used only if multi-language training is enabled in the agent and multi-language detection is enabled in the flow. The supported languages must be a subset of the languages supported by the agent.
+        item_type:
+          type: String
