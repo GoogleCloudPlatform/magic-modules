@@ -345,6 +345,49 @@ func TestAccDataprocJob_Presto(t *testing.T) {
 	})
 }
 
+func TestAccDataprocJob_Trino(t *testing.T) {
+	t.Parallel()
+
+	var jobFull, jobFile, jobMinimal, jobLogging dataproc.Job
+	rnd := acctest.RandString(t, 10)
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "dataproc-cluster")
+	subnetworkName := BootstrapSubnetForDataprocBatches(t, "dataproc-cluster", networkName)
+	BootstrapFirewallForDataprocSharedNetwork(t, "dataproc-cluster", networkName)
+
+	context := map[string]interface{}{
+		"random_suffix":   rnd,
+		"subnetwork_name": subnetworkName,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocJobDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocJob_trino(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocJobExists(t, "google_dataproc_job.trino_full", &jobFull),
+					testAccCheckDataprocJobAttrMatch("google_dataproc_job.trino_full", "trino_config", &jobFull),
+					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.trino_full", &jobFull),
+
+					testAccCheckDataprocJobExists(t, "google_dataproc_job.trino_file", &jobFile),
+					testAccCheckDataprocJobAttrMatch("google_dataproc_job.trino_file", "trino_config", &jobFile),
+					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.trino_file", &jobFile),
+
+					testAccCheckDataprocJobExists(t, "google_dataproc_job.trino_minimal", &jobMinimal),
+					testAccCheckDataprocJobAttrMatch("google_dataproc_job.trino_minimal", "trino_config", &jobMinimal),
+					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.trino_minimal", &jobMinimal),
+
+					testAccCheckDataprocJobExists(t, "google_dataproc_job.trino_logging", &jobLogging),
+					testAccCheckDataprocJobAttrMatch("google_dataproc_job.trino_logging", "trino_config", &jobLogging),
+					testAccCheckDataprocJobCompletesSuccessfully(t, "google_dataproc_job.trino_logging", &jobLogging),
+				),
+			},
+		},
+	})
+}
+
 func testAccCheckDataprocJobDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
 		config := acctest.GoogleProviderConfig(t)
@@ -564,6 +607,23 @@ func testAccCheckDataprocJobAttrMatch(n, jobType string, job *dataproc.Job) reso
 			jobTests = append(jobTests, jobTestField{"presto_config.0.query_file_uri", job.PrestoJob.QueryFileUri})
 			jobTests = append(jobTests, jobTestField{"presto_config.0.properties", job.PrestoJob.Properties})
 			jobTests = append(jobTests, jobTestField{"presto_config.0.output_format", job.PrestoJob.OutputFormat})
+		}
+		if jobType == "trino_config" {
+			queries := []string{}
+			if job.TrinoJob.QueryList != nil {
+				queries = job.TrinoJob.QueryList.Queries
+			}
+			var driverLogLevels map[string]string
+			if job.TrinoJob.LoggingConfig != nil {
+				driverLogLevels = job.TrinoJob.LoggingConfig.DriverLogLevels
+			}
+			jobTests = append(jobTests, jobTestField{"trino_config.0.client_tags", job.TrinoJob.ClientTags})
+			jobTests = append(jobTests, jobTestField{"trino_config.0.continue_on_failure", job.TrinoJob.ContinueOnFailure})
+			jobTests = append(jobTests, jobTestField{"trino_config.0.query_list", queries})
+			jobTests = append(jobTests, jobTestField{"trino_config.0.query_file_uri", job.TrinoJob.QueryFileUri})
+			jobTests = append(jobTests, jobTestField{"trino_config.0.properties", job.TrinoJob.Properties})
+			jobTests = append(jobTests, jobTestField{"trino_config.0.output_format", job.TrinoJob.OutputFormat})
+			jobTests = append(jobTests, jobTestField{"trino_config.0.logging_config.0.driver_log_levels", driverLogLevels})
 		}
 
 		for _, attrs := range jobTests {
@@ -961,4 +1021,120 @@ resource "google_dataproc_job" "presto" {
 }
 `, rnd, subnetworkName)
 
+}
+
+func testAccDataprocJob_trino(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_storage_bucket" "trino_bucket" {
+  name                        = "tf-test-dproc-trino-%{random_suffix}"
+  location                    = "US"
+  force_destroy               = true
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_object" "trino_query" {
+  name    = "query.sql"
+  bucket  = google_storage_bucket.trino_bucket.name
+  content = "SELECT * FROM system.metadata.schema_properties;"
+}
+
+resource "google_dataproc_cluster" "basic" {
+  name   = "tf-test-dproc-job-%{random_suffix}"
+  region = "us-east1"
+
+  cluster_config {
+    software_config {
+      image_version = "2.3-debian12"
+      override_properties = {
+        "dataproc:dataproc.allow.zero.workers" = "true"
+      }
+      optional_components = ["TRINO"]
+    }
+
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 35
+      }
+    }
+
+    gce_cluster_config {
+      subnetwork = "%{subnetwork_name}"
+    }
+  }
+}
+
+resource "google_dataproc_job" "trino_full" {
+  region              = google_dataproc_cluster.basic.region
+  force_delete        = true
+  wait_for_completion = true
+  placement {
+    cluster_name = google_dataproc_cluster.basic.name
+  }
+
+  trino_config {
+    query_list = [
+      "SELECT * FROM system.metadata.schema_properties",
+      "SELECT 1",
+    ]
+    continue_on_failure = true
+    output_format       = "CSV_HEADER"
+    client_tags         = ["tag1", "tag2"]
+    properties = {
+      "query_max_memory" = "1GB"
+    }
+  }
+}
+
+resource "google_dataproc_job" "trino_file" {
+  region              = google_dataproc_cluster.basic.region
+  force_delete        = true
+  wait_for_completion = true
+  placement {
+    cluster_name = google_dataproc_cluster.basic.name
+  }
+
+  trino_config {
+    query_file_uri      = "gs://${google_storage_bucket.trino_bucket.name}/${google_storage_bucket_object.trino_query.name}"
+    continue_on_failure = false
+  }
+}
+
+resource "google_dataproc_job" "trino_minimal" {
+  region              = google_dataproc_cluster.basic.region
+  force_delete        = true
+  wait_for_completion = true
+  placement {
+    cluster_name = google_dataproc_cluster.basic.name
+  }
+
+  trino_config {
+    query_list = [
+      "SELECT 1",
+    ]
+  }
+}
+
+resource "google_dataproc_job" "trino_logging" {
+  region              = google_dataproc_cluster.basic.region
+  force_delete        = true
+  wait_for_completion = true
+  placement {
+    cluster_name = google_dataproc_cluster.basic.name
+  }
+
+  trino_config {
+    query_list = [
+      "SELECT 1",
+    ]
+    logging_config {
+      driver_log_levels = {
+        "root" = "DEBUG"
+      }
+    }
+  }
+}
+`, context)
 }
