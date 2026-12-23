@@ -52,6 +52,14 @@ samples:
         # The watchlist_id is an optional field. If watchlist_id is not provided, the system will generate one.
         # See AIP-133 for details: https://google.aip.dev/133#user-specified-ids
         exclude_import_test: true
+  - name: chronicle_watchlist_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    test_env_vars:
+      chronicle_id: CHRONICLE_ID
+    steps:
+      - name: chronicle_watchlist_update_basic
+      - name: chronicle_watchlist_update
 parameters:
   - name: location
     type: String

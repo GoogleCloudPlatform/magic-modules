@@ -75,6 +75,14 @@ samples:
           data_access_label_id: label-id
         test_env_vars:
           chronicle_id: 'CHRONICLE_ID'
+  - name: chronicle_dataaccessscope_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    test_env_vars:
+      chronicle_id: CHRONICLE_ID
+    steps:
+      - name: chronicle_dataaccessscope_update_basic
+      - name: chronicle_dataaccessscope_update
 parameters:
   - name: location
     type: String
