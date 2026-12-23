@@ -64,6 +64,45 @@ samples:
           privateca_ca_pool_name: my-basic-ca-pool
           privateca_certificate_authority_id: my-basic-certificate-authority
           trust_config_name: my-trust-config
+  - name: network_security_tls_inspection_policy_certificate_issuance_mode
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      ca_pool_name: cap-cim
+      ca_id: ca-cim
+      policy_name: tip-cim
+    test_vars_overrides:
+      ca_pool_name: '"tf-test-cap-cim-" + randomSuffix'
+      ca_id: '"tf-test-ca-cim-" + randomSuffix'
+      policy_name: '"tf-test-tip-cim-" + randomSuffix'
+    steps:
+      - name: network_security_tls_inspection_policy_certificate_issuance_mode
+        vars:
+          certificate_issuance_mode: LOCAL_INTERMEDIATE_CA_SIGNING
+      - name: network_security_tls_inspection_policy_certificate_issuance_mode
+        vars:
+          certificate_issuance_mode: DIRECT_LEAF_PROVISIONING
+  - name: network_security_tls_inspection_policy_update
+    primary_resource_id: default
+    min_version: beta
+    exclude_basic_doc: true
+    resource_id_vars:
+      ca_pool_name: cap
+      ca_pool_updated_name: cap-updated
+      ca_id: ca
+      trust_config_name: tc
+      trust_config_updated_name: tc-updated
+      policy_name: tip
+    test_vars_overrides:
+      ca_pool_name: '"tf-test-cap-" + randomSuffix'
+      ca_pool_updated_name: '"tf-test-cap-updated-" + randomSuffix'
+      ca_id: '"tf-test-ca-" + randomSuffix'
+      trust_config_name: '"tf-test-tc-" + randomSuffix'
+      trust_config_updated_name: '"tf-test-tc-updated-" + randomSuffix'
+      policy_name: '"tf-test-tip-" + randomSuffix'
+    steps:
+      - name: network_security_tls_inspection_policy_update_initial
+      - name: network_security_tls_inspection_policy_update
 parameters:
   - name: name
     type: String
