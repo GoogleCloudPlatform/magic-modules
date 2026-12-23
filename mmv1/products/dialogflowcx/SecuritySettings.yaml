@@ -56,6 +56,26 @@ samples:
           bucket_name: dialogflowcx-bucket
         test_env_vars:
           project: PROJECT_NAME
+  - name: dialogflowcx_security_settings_update
+    primary_resource_id: basic_security_settings
+    exclude_basic_doc: true
+    resource_id_vars:
+      settings_name: dialogflowcx-security-settings
+      inspect_template_name: dialogflowcx-inspect-template
+      deidentify_template_name: dialogflowcx-deidentify-template
+      bucket_name: dialogflowcx-bucket
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dialogflowcx_security_settings_update_initial
+        config_path: templates/terraform/samples/services/dialogflowcx/dialogflowcx_security_settings_basic.tf.tmpl
+      - name: dialogflowcx_security_settings_update
+        vars:
+          store_tts_audio: 'true'
+      - name: dialogflowcx_security_settings_update_disable_tts_audio
+        config_path: templates/terraform/samples/services/dialogflowcx/dialogflowcx_security_settings_update.tf.tmpl
+        vars:
+          store_tts_audio: 'false'
 parameters:
 properties:
   - name: name

@@ -52,6 +52,15 @@ samples:
       - name: dialogflowcx_playbook_fulfillment_unset_speech
       - name: dialogflowcx_playbook_fulfillment_unset_advanced
       - name: dialogflowcx_playbook_fulfillment_unset_handlers
+  - name: dialogflowcx_playbook_update
+    primary_resource_id: my-playbook
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent-basic
+    steps:
+      - name: dialogflowcx_playbook_update_initial
+        config_path: templates/terraform/samples/services/dialogflowcx/dialogflowcx_playbook_basic.tf.tmpl
+      - name: dialogflowcx_playbook_update
 parameters:
   - name: parent
     type: String
