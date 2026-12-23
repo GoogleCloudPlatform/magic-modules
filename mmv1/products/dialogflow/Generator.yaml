@@ -63,6 +63,19 @@ samples:
       - name: dialogflow_generator_with_tools
         resource_id_vars:
           tool_key: "generator_tool_key"
+  - name: dialogflow_generator_update
+    primary_resource_id: summarization_generator
+    exclude_basic_doc: true
+    steps:
+      - name: dialogflow_generator_update_initial
+      - name: dialogflow_generator_update
+  - name: dialogflow_generator_regional
+    primary_resource_id: summarization_generator
+    exclude_basic_doc: true
+    steps:
+      - name: dialogflow_generator_regional
+        resource_id_vars:
+          generator_id: generator
 parameters:
   - name: location
     type: String

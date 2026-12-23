@@ -59,6 +59,16 @@ samples:
       - name: network_security_url_lists_advanced
         resource_id_vars:
           resource_name: my-url-lists
+  - name: network_security_url_lists_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: url-lists
+    test_vars_overrides:
+      resource_name: '"tf-test-url-lists-" + randomSuffix'
+    steps:
+      - name: network_security_url_lists_basic
+      - name: network_security_url_lists_advanced
 parameters:
   - name: name
     type: String

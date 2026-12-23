@@ -1,0 +1,16 @@
+resource "google_network_services_edge_cache_origin" "{{$.PrimaryResourceId}}" {
+  name             = "{{index $.ResourceIdVars "origin_name"}}"
+  origin_address   = "gs://media-edge-fallback"
+  description      = "The default bucket for media edge test"
+  max_attempts     = 3
+  retry_conditions = ["FORBIDDEN"]
+  timeout {
+    connect_timeout      = "9s"
+    max_attempts_timeout = "14s"
+    response_timeout     = "29s"
+    read_timeout         = "13s"
+  }
+  flex_shielding {
+    flex_shielding_regions = ["ME_CENTRAL1"]
+  }
+}

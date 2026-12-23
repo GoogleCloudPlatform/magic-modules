@@ -84,6 +84,18 @@ samples:
           resource_name: my-address-groups
         test_env_vars:
           project: PROJECT_NAME
+  - name: network_security_address_groups_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: address-group
+    test_vars_overrides:
+      name: '"tf-test-address-group-" + randomSuffix'
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: network_security_address_groups_update_initial
+      - name: network_security_address_groups_update
 parameters:
   - name: parent
     type: String

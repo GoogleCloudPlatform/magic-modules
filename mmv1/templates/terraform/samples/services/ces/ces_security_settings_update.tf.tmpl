@@ -1,0 +1,33 @@
+resource "google_project" "project" {
+  provider        = google-beta
+  project_id      = "{{index $.ResourceIdVars "project"}}"
+  name            = "{{index $.ResourceIdVars "project"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project_service" "ces" {
+  provider = google-beta
+  project  = google_project.project.project_id
+  service  = "ces.googleapis.com"
+}
+
+resource "time_sleep" "wait_enable_service" {
+  provider        = time
+  create_duration = "120s"
+  depends_on      = [google_project_service.ces]
+}
+
+resource "google_ces_security_settings" "{{$.PrimaryResourceId}}" {
+  provider = google-beta
+  project  = google_project.project.project_id
+  location = "us"
+
+  endpoint_control_policy {
+    enforcement_scope = "VPCSC_ONLY"
+    allowed_origins   = ["https://google.com"]
+  }
+
+  depends_on = [time_sleep.wait_enable_service]
+}

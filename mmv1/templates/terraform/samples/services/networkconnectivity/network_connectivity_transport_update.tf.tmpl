@@ -1,0 +1,21 @@
+data "google_project" "project" {}
+
+resource "google_network_connectivity_hub" "primary-hub" {
+  name        = "{{index $.ResourceIdVars "hub_name"}}"
+  description = "A sample hub"
+}
+
+resource "google_network_connectivity_transport" "{{$.PrimaryResourceId}}" {
+  name              = "{{index $.ResourceIdVars "transport_name"}}"
+  region            = "us-east4"
+  description       = "{{index $.Vars "description"}}"
+  remote_profile    = "https://networkconnectivity.googleapis.com/v1/${data.google_project.project.id}/locations/us-east4/remoteTransportProfiles/aws-us-east-1"
+  bandwidth         = "BPS_1G"
+  remote_account_id = "123"
+  labels = {
+    label-one = "value-one"
+  }
+  hub                 = google_network_connectivity_hub.primary-hub.id
+  psc_routing_enabled = true
+  auto_accept         = true
+}

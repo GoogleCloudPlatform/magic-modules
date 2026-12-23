@@ -88,6 +88,18 @@ samples:
         test_vars_overrides:
           # for backward compatible
           desc: '"Example for public data exchange" + randomSuffix'
+  - name: bigquery_analyticshub_public_data_exchange_update
+    primary_resource_id: data_exchange
+    exclude_basic_doc: true
+    region_override: US
+    resource_id_vars:
+      data_exchange_id: public_data_exchange
+      desc: Example for public data exchange
+    test_vars_overrides:
+      desc: '"Example for public data exchange" + randomSuffix'
+    steps:
+      - name: bigquery_analyticshub_public_data_exchange
+      - name: bigquery_analyticshub_public_data_exchange_update
 parameters:
 properties:
   - name: name

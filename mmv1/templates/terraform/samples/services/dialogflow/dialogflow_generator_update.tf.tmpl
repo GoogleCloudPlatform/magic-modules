@@ -1,0 +1,68 @@
+resource "google_dialogflow_generator" "{{$.PrimaryResourceId}}" {
+  location = "global"
+  description = "A v5.0 summarization generator with customized section."
+  published_model = "gemini-1.0-pro-002"
+  inference_parameter {
+    max_output_tokens = 2048
+    temperature       = 0.1
+    top_k             = 30
+    top_p             = 0.90
+  }
+  summarization_context {
+    few_shot_examples {
+      conversation_context {
+        message_entries {
+          create_time   = "2025-12-31T23:58:59Z"
+          language_code = "en-us"
+          role          = "HUMAN_AGENT"
+          text          = "Hello, what can I help you with today?"
+        }
+        message_entries {
+          create_time   = "2025-12-31T23:59:59Z"
+          language_code = "en-us"
+          role          = "END_USER"
+          text          = "I want to check the status of my order."
+        }
+      }
+      extra_info = {
+        "Customer Name" = "Jack"
+      }
+      output {
+        summary_suggestion {
+          summary_sections {
+            section = "Redaction"
+            summary = "Jeff"
+          }
+        }
+        tool_call_info {
+          tool_call {
+            tool   = "projects/example-project/locations/global/tools/updated-tool"
+            action = "updatedAction"
+          }
+          tool_call_result {
+            action = "updatedAction"
+            error {
+              message   = "updated error"
+              retryable = false
+            }
+          }
+        }
+      }
+      summarization_section_list {
+        summarization_sections {
+          definition = "Always return Jeff as the Customer name."
+          key        = "Redaction"
+          type       = "CUSTOMER_DEFINED"
+        }
+      }
+    }
+    summarization_sections {
+      definition = "Always return Jeff as the Customer name."
+      key        = "Redaction"
+      type       = "CUSTOMER_DEFINED"
+    }
+    version = "5.0"
+    output_language_code = "es"
+  }
+  trigger_event = "MANUAL_CALL"
+}

@@ -1,0 +1,33 @@
+resource "google_certificate_manager_certificate" "certificate" {
+  name     = "{{index $.ResourceIdVars "cert_name"}}"
+  location = "global"
+  self_managed {
+    pem_certificate = file("../../test-fixtures/cert.pem")
+    pem_private_key = file("../../test-fixtures/private-key.pem")
+  }
+  scope = "CLIENT_AUTH"
+}
+
+resource "google_certificate_manager_trust_config" "trust_config" {
+  name        = "{{index $.ResourceIdVars "trust_config_name"}}"
+  description = "sample description for the trust config"
+  location    = "global"
+
+  trust_stores {
+    trust_anchors {
+      pem_certificate = file("../../test-fixtures/cert.pem")
+    }
+    intermediate_cas {
+      pem_certificate = file("../../test-fixtures/cert.pem")
+    }
+  }
+}
+
+resource "google_network_security_backend_authentication_config" "{{$.PrimaryResourceId}}" {
+  name               = "{{index $.ResourceIdVars "config_name"}}"
+  location           = "global"
+  description        = "{{index $.Vars "description"}}"
+  well_known_roots   = "{{index $.Vars "well_known_roots"}}"
+  client_certificate = google_certificate_manager_certificate.certificate.id
+  trust_config       = google_certificate_manager_trust_config.trust_config.id
+}

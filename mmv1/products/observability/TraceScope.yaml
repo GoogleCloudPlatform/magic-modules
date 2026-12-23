@@ -38,6 +38,16 @@ samples:
           trace_scope_id: test-scope
         test_env_vars:
           org_id: ORG_ID
+  - name: observability_trace_scope_update
+    primary_resource_id: observability_trace_scope
+    exclude_basic_doc: true
+    resource_id_vars:
+      trace_scope_id: test-scope
+    steps:
+      - name: observability_trace_scope_update_initial
+      - name: observability_trace_scope_update
+        test_env_vars:
+          org_id: ORG_ID
 parameters:
   - name: location
     type: String

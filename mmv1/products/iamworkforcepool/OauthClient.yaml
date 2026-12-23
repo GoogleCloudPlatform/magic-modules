@@ -47,6 +47,15 @@ samples:
       - name: iam_oauth_client_full
         resource_id_vars:
           oauth_client_id: example-client-id
+  - name: iam_oauth_client_full_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      oauth_client_id: example-client-id
+    steps:
+      - name: iam_oauth_client_full
+      - name: iam_oauth_client_full_update
+      - name: iam_oauth_client_clean_optional_fields
 parameters:
   - name: location
     type: String

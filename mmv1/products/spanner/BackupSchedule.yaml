@@ -72,6 +72,87 @@ samples:
           deletion_protection: "false"
         oics_vars_overrides:
           deletion_protection: "false"
+  - name: spanner_backup_schedule_update
+    primary_resource_id: backup_schedule
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: instance
+      database_name: db
+      name: schedule
+    test_vars_overrides:
+      instance_name: '"tf-test-instance-" + randomSuffix'
+      database_name: '"tf-test-db-" + randomSuffix'
+      name: '"tf-test-schedule-" + randomSuffix'
+    steps:
+      - vars:
+          retention_duration: 172800s
+          cron_text: 0 12 * * *
+      - vars:
+          retention_duration: 172900s
+          cron_text: 0 0 * * *
+  - name: spanner_backup_schedule_cmek_incremental
+    primary_resource_id: backup_schedule
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: instance
+      database_name: db
+      name: schedule
+      key_name: cmek-key
+    test_vars_overrides:
+      instance_name: '"tf-test-instance-" + randomSuffix'
+      database_name: '"tf-test-db-" + randomSuffix'
+      name: '"tf-test-schedule-" + randomSuffix'
+      key_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-spanner-key").CryptoKey.Name
+  - name: spanner_backup_schedule_cmek_full_update
+    primary_resource_id: backup_schedule
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: instance
+      database_name: db
+      name: schedule
+      key_name: cmek-key
+    test_vars_overrides:
+      instance_name: '"tf-test-instance-" + randomSuffix'
+      database_name: '"tf-test-db-" + randomSuffix'
+      name: '"tf-test-schedule-" + randomSuffix'
+      key_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-spanner-key").CryptoKey.Name
+    steps:
+      - name: spanner_backup_schedule_basic_full
+      - name: spanner_backup_schedule_cmek_full
+  - name: spanner_backup_schedule_mrcmek_incremental
+    primary_resource_id: backup_schedule
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: instance
+      database_name: db
+      name: schedule
+      key_name1: cmek-key-1
+      key_name2: cmek-key-2
+      key_name3: cmek-key-3
+    test_vars_overrides:
+      instance_name: '"tf-test-instance-" + randomSuffix'
+      database_name: '"tf-test-db-" + randomSuffix'
+      name: '"tf-test-schedule-" + randomSuffix'
+      key_name1: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-mr-cmek-test-key-us-central1").CryptoKey.Name
+      key_name2: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east1", "tf-mr-cmek-test-key-us-east1").CryptoKey.Name
+      key_name3: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east4", "tf-mr-cmek-test-key-us-east4").CryptoKey.Name
+  - name: spanner_backup_schedule_mrcmek_full
+    primary_resource_id: backup_schedule
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: instance
+      database_name: db
+      name: schedule
+      key_name1: cmek-key-1
+      key_name2: cmek-key-2
+      key_name3: cmek-key-3
+    test_vars_overrides:
+      instance_name: '"tf-test-instance-" + randomSuffix'
+      database_name: '"tf-test-db-" + randomSuffix'
+      name: '"tf-test-schedule-" + randomSuffix'
+      key_name1: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-mr-cmek-test-key-us-central1").CryptoKey.Name
+      key_name2: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east1", "tf-mr-cmek-test-key-us-east1").CryptoKey.Name
+      key_name3: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east4", "tf-mr-cmek-test-key-us-east4").CryptoKey.Name
 parameters:
   - name: instance
     type: ResourceRef

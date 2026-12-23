@@ -1,0 +1,8 @@
+resource "google_memorystore_instance" "{{$.PrimaryResourceId}}" {
+  instance_id                  = "{{index $.ResourceIdVars "instance_id"}}"
+  shard_count                  = 1
+  location                     = "northamerica-south1"
+  deletion_protection_enabled  = false
+  node_type                    = "SHARED_CORE_NANO"
+  authorization_mode           = "{{index $.Vars "authorization_mode"}}"
+}

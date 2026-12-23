@@ -1,0 +1,17 @@
+resource "google_logging_metric" "{{$.PrimaryResourceId}}" {
+  name   = "{{index $.ResourceIdVars "logging_metric_name"}}"
+  filter = "resource.type=gae_app AND severity>=ERROR"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "DISTRIBUTION"
+  }
+
+  value_extractor = "EXTRACT(jsonPayload.metrics.running_jobs)"
+
+  bucket_options {
+    explicit_buckets {
+      bounds = [0, 1, 2, 3, 4.2]
+    }
+  }
+}

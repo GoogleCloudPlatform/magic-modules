@@ -1,0 +1,18 @@
+resource "google_memorystore_instance" "{{$.PrimaryResourceId}}" {
+  instance_id                  = "{{index $.ResourceIdVars "instance_id"}}"
+  shard_count                  = 1
+  location                     = "northamerica-south1"
+  deletion_protection_enabled  = false
+  node_type                    = "SHARED_CORE_NANO"
+  
+  acl_policy                  = google_memorystore_acl_policy.acl_policy.id
+}
+
+resource "google_memorystore_acl_policy" "acl_policy" {
+  acl_policy_id = "{{index $.ResourceIdVars "acl_policy_id"}}"
+  location      = "northamerica-south1"
+  rules {
+    rule     = "on allkeys +get"
+    username = "default"
+  }
+}

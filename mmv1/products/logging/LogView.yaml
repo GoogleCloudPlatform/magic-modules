@@ -66,6 +66,16 @@ samples:
       - name: logging_log_view_long_name
         test_env_vars:
           project: PROJECT_NAME
+  - name: logging_log_view_update
+    primary_resource_id: logging_log_view
+    exclude_basic_doc: true
+    resource_id_vars:
+      log_view_name: my-view
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: logging_log_view_basic
+      - name: logging_log_view_update
 parameters:
   - name: parent
     type: String

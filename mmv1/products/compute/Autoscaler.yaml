@@ -79,6 +79,48 @@ samples:
           instance_template_name: 'my-instance-template'
           target_pool_name: 'my-target-pool'
           igm_name: 'my-igm'
+  - name: 'autoscaler_multicondition'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    # Key ordering preserves acctest.RandString call order for VCR replay.
+    resource_id_vars:
+      id_1_target_pool: 'target-pool'
+      id_2_igm: 'igm'
+      id_3_autoscaler: 'autoscaler'
+      instance_template_name: 'instance-template'
+    test_vars_overrides:
+      id_1_target_pool: '"tf-test-" + acctest.RandString(t, 10)'
+      id_2_igm: '"tf-test-" + acctest.RandString(t, 10)'
+      id_3_autoscaler: '"tf-test-" + acctest.RandString(t, 10)'
+      instance_template_name: '"tf-test-" + randomSuffix'
+  - name: 'autoscaler_scale_in_control'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    # Key ordering preserves acctest.RandString call order for VCR replay.
+    resource_id_vars:
+      id_1_target_pool: 'target-pool'
+      id_2_igm: 'igm'
+      id_3_autoscaler: 'autoscaler'
+      instance_template_name: 'instance-template'
+    test_vars_overrides:
+      id_1_target_pool: '"tf-test-" + acctest.RandString(t, 10)'
+      id_2_igm: '"tf-test-" + acctest.RandString(t, 10)'
+      id_3_autoscaler: '"tf-test-" + acctest.RandString(t, 10)'
+      instance_template_name: '"tf-test-" + randomSuffix'
+  - name: 'autoscaler_scale_in_control_fixed'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    # Key ordering preserves acctest.RandString call order for VCR replay.
+    resource_id_vars:
+      id_1_target_pool: 'target-pool'
+      id_2_igm: 'igm'
+      id_3_autoscaler: 'autoscaler'
+      instance_template_name: 'instance-template'
+    test_vars_overrides:
+      id_1_target_pool: '"tf-test-" + acctest.RandString(t, 10)'
+      id_2_igm: '"tf-test-" + acctest.RandString(t, 10)'
+      id_3_autoscaler: '"tf-test-" + acctest.RandString(t, 10)'
+      instance_template_name: '"tf-test-" + randomSuffix'
 parameters:
   - name: 'zone'
     type: ResourceRef

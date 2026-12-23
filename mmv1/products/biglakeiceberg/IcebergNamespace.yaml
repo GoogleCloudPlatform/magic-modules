@@ -49,6 +49,22 @@ samples:
       - name: biglake_iceberg_namespace
         resource_id_vars:
           bucket_name: example-bucket
+  - name: biglake_iceberg_namespace_update
+    primary_resource_id: my_iceberg_namespace
+    exclude_basic_doc: true
+    resource_id_vars:
+      bucket_name: my-bucket
+      namespace_id: my-namespace
+    test_vars_overrides:
+      bucket_name: '"my-bucket-" + randomSuffix'
+      namespace_id: '"my-namespace-" + randomSuffix'
+    steps:
+      - name: biglake_iceberg_namespace_update
+        vars:
+          key_value: initial
+      - name: biglake_iceberg_namespace_update
+        vars:
+          key_value: updated
 parameters:
   - name: catalog
     type: String

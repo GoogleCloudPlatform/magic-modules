@@ -101,6 +101,48 @@ samples:
         test_env_vars:
           project_number: PROJECT_NUMBER
           project_id: PROJECT_NAME
+  - name: dataplex_entry_update
+    primary_resource_id: test_entry_full
+    exclude_basic_doc: true
+    resource_id_vars:
+      aspect_type_one: aspect-type-one
+      aspect_type_two: aspect-type-two
+      entry_group_id: entry-group-full
+      entry_type_id: entry-type-full
+      entry_id: entry-full
+    test_vars_overrides:
+      aspect_type_one: '"tf-test-aspect-type-full" + randomSuffix + "-one"'
+      aspect_type_two: '"tf-test-aspect-type-full" + randomSuffix + "-two"'
+    test_env_vars:
+      project_number: PROJECT_NUMBER
+    # Custom flattener filters aspects against prior state, so import returns server-managed aspects not in config.
+    ignore_read_extra:
+      - aspects
+    steps:
+      - name: dataplex_entry_update_initial
+      - name: dataplex_entry_update
+  - name: dataplex_entry_bigquery_update
+    primary_resource_id: test_entry_bigquery_table
+    exclude_basic_doc: true
+    resource_id_vars:
+      aspect_type_one: aspect-type-one
+      aspect_type_two: aspect-type-two
+      dataset_id: dataset_id
+      table_id: table_id
+    test_vars_overrides:
+      aspect_type_one: '"tf-test-aspect-type-full" + randomSuffix + "-one"'
+      aspect_type_two: '"tf-test-aspect-type-full" + randomSuffix + "-two"'
+      dataset_id: '"tf_test_dataset" + randomSuffix'
+      table_id: '"tf_test_table" + randomSuffix'
+    test_env_vars:
+      project_number: PROJECT_NUMBER
+      project_id: PROJECT_NAME
+    # Custom flattener filters aspects against prior state, so import returns server-managed aspects not in config.
+    ignore_read_extra:
+      - aspects
+    steps:
+      - name: dataplex_entry_bigquery_update_initial
+      - name: dataplex_entry_bigquery_update
 parameters:
   - name: location
     type: String

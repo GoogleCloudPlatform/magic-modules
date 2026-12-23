@@ -313,6 +313,45 @@ samples:
         ignore_read_extra:
           - build_config.0.source.0.storage_source.0.object
           - build_config.0.source.0.storage_source.0.bucket
+  - name: cloudfunctions2_abiu_update
+    primary_resource_id: terraform-test2
+    exclude_basic_doc: true
+    resource_id_vars:
+      bucket_name: cloudfunctions2-function-bucket
+      function_name: test-function
+    ignore_read_extra:
+      # API rewrites storage_source bucket, object, and generation to the internal staging source on read
+      - build_config.0.source.0.storage_source.0.object
+      - build_config.0.source.0.storage_source.0.generation
+      - build_config.0.source.0.storage_source.0.bucket
+    steps:
+      - name: cloudfunctions2_abiu_basic
+      - name: cloudfunctions2_abiu_on_deploy
+      - name: cloudfunctions2_abiu_none
+  - name: cloudfunctions2_directvpc_update
+    primary_resource_id: function
+    exclude_basic_doc: true
+    resource_id_vars:
+      bucket_name: gcf-source
+      function: function-v2
+    test_env_vars:
+      project: PROJECT_NAME
+    ignore_read_extra:
+      # API rewrites storage_source bucket and object to the internal staging source on read
+      - build_config.0.source.0.storage_source.0.bucket
+      - build_config.0.source.0.storage_source.0.object
+    steps:
+      - vars:
+          tag1: tag1
+          tag2: tag2
+          direct_vpc_egress: VPC_EGRESS_ALL_TRAFFIC
+      - vars:
+          tag1: tag3
+          tag2: tag4
+          direct_vpc_egress: VPC_EGRESS_PRIVATE_RANGES_ONLY
+        ignore_read_extra:
+          # API rewrites storage_source generation to the internal staging source after update
+          - build_config.0.source.0.storage_source.0.generation
 parameters:
   - name: location
     type: String

@@ -66,11 +66,6 @@ sweeper:
     - "google_compute_region_backend_service"
     - "ComputeInstanceGroupManager"
     - "ComputeRegionInstanceGroupManager"
-tgc_tests:
-  - name: 'TestAccComputeHealthCheck_grpcWithTls_create'
-    skip: 'grpcTlsHealthCheck is not in CAI asset, but is required in this test.'
-  - name: 'TestAccComputeHealthCheck_grpcWithTls_update'
-    skip: 'grpcTlsHealthCheck is not in CAI asset, but is required in this test.'
 samples:
   - name: 'health_check_tcp'
     primary_resource_id: 'tcp-health-check'
@@ -222,6 +217,74 @@ samples:
           check_block: 'https_health_check'
           port: '443'
         exclude_import_test: true
+  - name: 'health_check_grpc_with_tls_create'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    tgc_skip_test: 'grpcTlsHealthCheck is not in CAI asset, but is required in this test.'
+    resource_id_vars:
+      health_check_name: 'health-check'
+    test_vars_overrides:
+      health_check_name: '"tf-test-" + randomSuffix'
+  - name: 'health_check_grpc_with_tls_update'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    tgc_skip_test: 'grpcTlsHealthCheck is not in CAI asset, but is required in this test.'
+    resource_id_vars:
+      health_check_name: 'health-check'
+    test_vars_overrides:
+      health_check_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'health_check_grpc_with_tls_update_start'
+        config_path: 'templates/terraform/samples/services/compute/health_check_grpc_with_tls_create.tf.tmpl'
+      - name: 'health_check_grpc_with_tls_update'
+  - name: 'health_check_https_serving_port'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      health_check_name: 'health-check'
+    test_vars_overrides:
+      health_check_name: '"tf-test-" + randomSuffix'
+  - name: 'health_check_log_config_disabled'
+    primary_resource_id: 'foobar'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    resource_id_vars:
+      health_check_name: 'health-check'
+    test_vars_overrides:
+      health_check_name: '"tf-test-" + randomSuffix'
+  - name: 'health_check_src_regions_update'
+    primary_resource_id: 'src_region'
+    exclude_basic_doc: true
+    resource_id_vars:
+      health_check_name: 'health-check'
+    test_vars_overrides:
+      health_check_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'health_check_src_regions_update'
+        vars:
+          description: 'Resource created for Terraform acceptance testing'
+          source_regions: '["us-central1", "us-east1", "asia-south1"]'
+      - name: 'health_check_src_regions_update'
+        vars:
+          description: 'Resource updated for Terraform acceptance testing'
+          source_regions: '["us-west1", "europe-north1", "asia-south1"]'
+  - name: 'health_check_ssl_port_spec'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      health_check_name: 'health-check'
+    test_vars_overrides:
+      health_check_name: '"tf-test-" + randomSuffix'
+  - name: 'health_check_tcp_update'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      health_check_name: 'health-check'
+    test_vars_overrides:
+      health_check_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'health_check_tcp_update_start'
+      - name: 'health_check_tcp_update'
 parameters:
 properties:
   - name: 'checkIntervalSec'

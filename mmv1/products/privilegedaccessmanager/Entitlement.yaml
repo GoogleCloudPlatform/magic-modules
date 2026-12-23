@@ -58,6 +58,23 @@ samples:
           entitlement_id: example-entitlement
         test_env_vars:
           project: PROJECT_NAME
+  - name: privileged_access_manager_entitlement_no_approval_workflow
+    primary_resource_id: tfentitlement
+    exclude_basic_doc: true
+    resource_id_vars:
+      entitlement_id: example-entitlement
+    test_env_vars:
+      project_name: PROJECT_NAME
+  - name: privileged_access_manager_entitlement_project_update
+    primary_resource_id: tfentitlement
+    exclude_basic_doc: true
+    resource_id_vars:
+      entitlement_id: example-entitlement
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: privileged_access_manager_entitlement_project_update_initial
+      - name: privileged_access_manager_entitlement_project_update
 parameters:
   - name: location
     type: String

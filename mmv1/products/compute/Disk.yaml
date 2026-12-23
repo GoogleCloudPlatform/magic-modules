@@ -139,6 +139,76 @@ samples:
           kms_key_name: 'projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key'
         test_vars_overrides:
           kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
+  - name: 'disk_vss_windows_default'
+    primary_resource_id: 'foobar'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk'
+    test_vars_overrides:
+      disk_name: '"tf-test-" + randomSuffix'
+  - name: 'disk_from_type_url'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk'
+    test_vars_overrides:
+      disk_name: '"tf-test-" + randomSuffix'
+    test_env_vars:
+      project: 'PROJECT_NAME'
+  - name: 'disk_multi_writer'
+    primary_resource_id: 'foobar'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: 'instance'
+      disk_name: 'disk'
+    test_vars_overrides:
+      instance_name: '"tf-test-" + randomSuffix'
+      disk_name: '"tf-test-" + acctest.RandString(t, 10)'
+  - name: 'disk_pd_extreme_implicit_provisioned_iops'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk'
+    test_vars_overrides:
+      disk_name: '"tf-test-" + randomSuffix'
+  - name: 'disk_resource_policies'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk'
+      policy_name: 'policy-'
+    test_vars_overrides:
+      disk_name: '"tf-test-" + randomSuffix'
+      policy_name: '"tf-test-policy-" + acctest.RandString(t, 10)'
+  - name: 'disk_storage_pool_specified'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk-'
+      storage_pool: 'storage-pool'
+    test_vars_overrides:
+      storage_pool: 'compute.BootstrapComputeStoragePool(t, "basic-1", "hyperdisk-throughput")'
+  - name: 'disk_storage_pool_specified_name_only'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    config_path: 'templates/terraform/samples/services/compute/disk_storage_pool_specified.tf.tmpl'
+    resource_id_vars:
+      disk_name: 'disk-'
+      storage_pool: 'storage-pool'
+    test_vars_overrides:
+      storage_pool: 'tpgresource.GetResourceNameFromSelfLink(compute.BootstrapComputeStoragePool(t, "basic-2", "hyperdisk-throughput"))'
+  - name: 'disk_update'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk'
+    test_vars_overrides:
+      disk_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'disk_update_start'
+      - name: 'disk_update'
 parameters:
   - name: 'zone'
     type: ResourceRef

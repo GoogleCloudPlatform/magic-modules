@@ -1,0 +1,30 @@
+resource "google_vmwareengine_network" "{{$.PrimaryResourceId}}" {
+  project     = google_project_service.acceptance.project
+  name        = "me-west1-default"
+  location    = "me-west1"
+  type        = "LEGACY"
+  description = "{{index $.Vars "description"}}"
+}
+
+# there can be only 1 Legacy network per region for a given project, so creating new project to isolate tests.
+resource "google_project" "acceptance" {
+  name            = "tf-test-%{random_suffix}"
+  project_id      = "tf-test-%{random_suffix}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project_service" "acceptance" {
+  project  = google_project.acceptance.project_id
+  service  = "vmwareengine.googleapis.com"
+
+  # Needed for CI tests for permissions to propagate, should not be needed for actual usage
+  depends_on = [time_sleep.wait_60_seconds]
+}
+
+resource "time_sleep" "wait_60_seconds" {
+  depends_on = [google_project.acceptance]
+
+  create_duration = "60s"
+}

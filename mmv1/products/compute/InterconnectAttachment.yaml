@@ -93,6 +93,13 @@ samples:
           interconnect_attachment_name: 'test-custom-ranges-interconnect-attachment'
           router_name: 'test-router'
           network_name: 'test-network'
+  - name: 'interconnect_attachment_l2_dedicated'
+    primary_resource_id: 'attachment'
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: 'network-'
+      interconnect_name: 'interconnect-'
+      attachment_name: 'attachment-'
 parameters:
   - name: 'region'
     type: ResourceRef

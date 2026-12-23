@@ -52,6 +52,22 @@ samples:
       - name: discoveryengine_control_interpolation_boost_unset_boost_amount
       - name: discoveryengine_control_interpolation_boost_unset_attribute_value
       - name: discoveryengine_control_interpolation_boost_unset_spec
+  - name: discoveryengine_control_basic_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      control: "control-"
+      control_id: "control-id-"
+      control_update: "control-update"
+      data_store: "data-store-"
+      data_store_id: "data-store-id-"
+      engine: "engine-"
+      engine_id: "engine-id-"
+    test_vars_overrides:
+      control_update: '"tf-test-control-" + randomSuffix + "-update"'
+    steps:
+      - name: discoveryengine_control_basic_update_basic
+      - name: discoveryengine_control_basic_update
 parameters:
   - name: location
     type: String

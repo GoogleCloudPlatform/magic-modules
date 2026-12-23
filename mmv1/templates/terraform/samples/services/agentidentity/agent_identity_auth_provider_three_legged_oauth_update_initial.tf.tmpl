@@ -1,0 +1,25 @@
+resource "google_agent_identity_auth_provider" "{{$.PrimaryResourceId}}" {
+  location         = "us-central1"
+  auth_provider_id = "tf-test-update-%{random_suffix}"
+  description      = "Initial description before PATCH"
+
+  allowed_scopes = [
+    "https://www.googleapis.com/auth/cloud-platform"
+  ]
+
+  blocked_scopes = [
+    "https://www.googleapis.com/auth/admin.directory.user",
+    "https://www.googleapis.com/auth/admin.directory.device.chromeos"
+  ]
+
+  auth_provider_type_params {
+    three_legged_oauth {
+      client_id            = "client-id-initial"
+      client_secret        = "secret-initial"
+      authorization_url    = "https://example.com/auth/v1"
+      token_url            = "https://example.com/token/v1"
+      enable_pkce          = true
+      default_continue_uri = "https://example.com/continue/v1"
+    }
+  }
+}

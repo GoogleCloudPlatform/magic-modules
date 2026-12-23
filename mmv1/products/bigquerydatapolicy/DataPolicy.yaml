@@ -66,6 +66,33 @@ samples:
         test_vars_overrides:
           # for backward compatible
           taxonomy: '"taxonomy" + randomSuffix'
+  - name: bigquery_datapolicy_data_policy_update
+    primary_resource_id: data_policy
+    exclude_basic_doc: true
+    resource_id_vars:
+      data_policy_id: data_policy
+      taxonomy: taxonomy
+    test_vars_overrides:
+      # for backward compatible
+      taxonomy: '"taxonomy" + randomSuffix'
+    steps:
+      - name: bigquery_datapolicy_data_policy_basic
+      - name: bigquery_datapolicy_data_policy_update
+        exclude_import_test: true
+  - name: bigquery_datapolicy_data_policy_routine_update
+    primary_resource_id: data_policy
+    exclude_basic_doc: true
+    resource_id_vars:
+      data_policy_id: data_policy
+      taxonomy: taxonomy
+      dataset_id: dataset_id
+    test_vars_overrides:
+      # for backward compatible
+      taxonomy: '"taxonomy" + randomSuffix'
+    steps:
+      - name: bigquery_datapolicy_data_policy_routine
+      - name: bigquery_datapolicy_data_policy_routine_update
+        exclude_import_test: true
 parameters:
 properties:
   - name: name

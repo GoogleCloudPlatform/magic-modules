@@ -109,6 +109,13 @@ samples:
       - name: spanner_instance_tags
         vars:
           display_name: Spanner Tags Updated
+  - name: spanner_instance_with_autoscaling
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: spanner-instance
+    test_vars_overrides:
+      instance_name: '"tf-test-spanner-instance-" + randomSuffix'
 virtual_fields:
   - name: force_destroy
     description: |

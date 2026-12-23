@@ -160,6 +160,164 @@ samples:
           managed_zone_name: example-zone
         test_vars_overrides:
           dns_name: '"conditions.example.com-" + acctest.RandString(t, 10) + "."'
+  - name: dns_managed_zone_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      zone_name: mzone-
+      dns_name: acctest.hashicorptest.com.
+    test_vars_overrides:
+      dns_name: '"tf-acctest-" + randomSuffix + ".hashicorptest.com."'
+    steps:
+      - name: dns_managed_zone_update
+      - name: dns_managed_zone_update_description
+  - name: dns_managed_zone_private_update
+    primary_resource_id: private
+    exclude_basic_doc: true
+    resource_id_vars:
+      zone_name: private-zone-
+      network_1_name: net-1-
+      network_2_name: net-2-
+      network_3_name: network-3-
+      cluster_1_name: cluster-1-
+    steps:
+      - name: dns_managed_zone_private_update
+        vars:
+          first_network: google_compute_network.network-1.self_link
+          second_network: google_compute_network.network-2.self_link
+      - name: dns_managed_zone_private_update_networks
+        config_path: templates/terraform/samples/services/dns/dns_managed_zone_private_update.tf.tmpl
+        vars:
+          first_network: google_compute_network.network-2.self_link
+          second_network: google_compute_network.network-3.self_link
+  - name: dns_managed_zone_dnssec_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dns/dns_managed_zone_dnssec_update.tf.tmpl
+    resource_id_vars:
+      zone_name: mzone-
+      dns_name: acctest.hashicorptest.com.
+    test_vars_overrides:
+      dns_name: '"tf-acctest-" + randomSuffix + ".hashicorptest.com."'
+    steps:
+      - name: dns_managed_zone_dnssec_on
+        vars:
+          state: "on"
+          non_existence: nsec
+      - name: dns_managed_zone_dnssec_off
+        vars:
+          state: "off"
+          non_existence: nsec3
+  - name: dns_managed_zone_dnssec_empty
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      zone_name: mzone-
+      dns_name: acctest.hashicorptest.com.
+    test_vars_overrides:
+      dns_name: '"tf-acctest-" + randomSuffix + ".hashicorptest.com."'
+  - name: dns_managed_zone_private_forwarding_update
+    primary_resource_id: private
+    exclude_basic_doc: true
+    resource_id_vars:
+      zone_name: private-zone-
+      ipv6_zone_name: private-zone-ipv6-
+      network_1_name: net-1-
+      network_2_name: net-2-
+    steps:
+      - name: dns_managed_zone_private_forwarding_update
+        vars:
+          first_forwarding_path: default
+          second_nameserver: 172.16.1.20
+          second_forwarding_path: private
+          ipv6_nameserver: 'fd20:3e9:7a70:680d:0:8::'
+          ipv6_forwarding_path: default
+      - name: dns_managed_zone_private_forwarding_update_nameservers
+        config_path: templates/terraform/samples/services/dns/dns_managed_zone_private_forwarding_update.tf.tmpl
+        vars:
+          first_forwarding_path: private
+          second_nameserver: 192.168.1.1
+          second_forwarding_path: default
+          ipv6_nameserver: 'fd20:3e9:7a70:680d:0:8::1'
+          ipv6_forwarding_path: private
+  - name: dns_managed_zone_cloud_logging_config_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      zone_name: mzone-
+      dns_name: acctest.hashicorptest.com.
+    test_vars_overrides:
+      dns_name: '"tf-acctest-" + randomSuffix + ".hashicorptest.com."'
+    steps:
+      - name: dns_managed_zone_cloud_logging_config_basic
+      - name: dns_managed_zone_cloud_logging_config_update
+        vars:
+          enable_logging: true
+      - name: dns_managed_zone_cloud_logging_config_disabled
+        config_path: templates/terraform/samples/services/dns/dns_managed_zone_cloud_logging_config_update.tf.tmpl
+        vars:
+          enable_logging: false
+  - name: dns_managed_zone_reverse_lookup
+    primary_resource_id: reverse
+    exclude_basic_doc: true
+    resource_id_vars:
+      zone_name: reverse-zone-
+      network_1_name: net-1-
+  - name: dns_managed_zone_import_with_project
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      zone_name: mzone-
+      dns_name: acctest.hashicorptest.com.
+    test_vars_overrides:
+      dns_name: '"tf-acctest-" + randomSuffix + ".hashicorptest.com."'
+    test_env_vars:
+      project: PROJECT_NAME
+  - name: dns_managed_zone_private_forwarding_domain_name_update
+    primary_resource_id: private
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dns/dns_managed_zone_private_forwarding_domain_name_update.tf.tmpl
+    resource_id_vars:
+      zone_name: private-zone-
+      network_1_name: net-1-
+    steps:
+      - name: dns_managed_zone_private_forwarding_domain_name
+        vars:
+          domain_name: dns.infra.foo.com.
+          forwarding_path: private
+      - name: dns_managed_zone_private_forwarding_domain_name_update
+        vars:
+          domain_name: dns.infra.goo.com.
+          forwarding_path: default
+  - name: dns_managed_zone_outbound_endpoints_update
+    primary_resource_id: forwarding_zone
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dns/dns_managed_zone_outbound_endpoints_update.tf.tmpl
+    resource_id_vars:
+      network_name: dns-oe-net-
+      subnetwork_name: dns-oe-subnet-
+      proxy_subnetwork_name: dns-oe-proxy-
+      endpoint_1_name: dns-oe-1-
+      endpoint_2_name: dns-oe-2-
+      zone_name: forwarding-zone-
+    steps:
+      - name: dns_managed_zone_outbound_endpoints
+        vars:
+          endpoint: google_dns_outbound_endpoint.endpoint_1.id
+      - name: dns_managed_zone_outbound_endpoints_update
+        vars:
+          endpoint: google_dns_outbound_endpoint.endpoint_2.id
+  - name: dns_managed_zone_service_directory_update
+    primary_resource_id: sd-zone
+    exclude_basic_doc: true
+    resource_id_vars:
+      zone_name: peering-zone
+      namespace_id: example
+      network_name: network
+    steps:
+      - name: dns_managed_zone_service_directory_update
+        config_path: templates/terraform/samples/services/dns/dns_managed_zone_service_directory.tf.tmpl
+      - name: dns_managed_zone_service_directory_update_networks
 virtual_fields:
   - name: force_destroy
     description: Set this true to delete all records in the zone.

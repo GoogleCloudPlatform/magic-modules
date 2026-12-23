@@ -41,6 +41,22 @@ samples:
           oauth_client_id: example-client-id
         test_env_vars:
           project_id: PROJECT_NAME
+  - name: firebase_app_check_resource_policy_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/firebaseappcheck/firebase_app_check_resource_policy_update.tf.tmpl
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: firebase_app_check_resource_policy_update_unenforced
+        vars:
+          enforcement_mode: UNENFORCED
+      - name: firebase_app_check_resource_policy_update_enforced
+        vars:
+          enforcement_mode: ENFORCED
+      - name: firebase_app_check_resource_policy_update_empty
+        vars:
+          enforcement_mode: ""
 parameters:
   - name: service_id
     type: String

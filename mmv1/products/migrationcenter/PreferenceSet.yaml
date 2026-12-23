@@ -52,6 +52,14 @@ samples:
       - name: preference_set_compute_engine_preferences_disk_type
         resource_id_vars:
           set_name: preference-set-test
+  - name: preference_set_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      set_name: preference-set-test
+    steps:
+      - name: preference_set_update_start
+      - name: preference_set_update
 parameters:
   - name: location
     type: String

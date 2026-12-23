@@ -81,6 +81,72 @@ samples:
       - name: regional_parameter_with_tags
         resource_id_vars:
           parameter_id: regional_parameter
+  - name: regional_parameter_import
+    primary_resource_id: regional-parameter-import
+    exclude_basic_doc: true
+    resource_id_vars:
+      parameter_id: parameter
+    test_vars_overrides:
+      parameter_id: '"tf_test_parameter" + randomSuffix'
+    steps:
+      - name: regional_parameter_import
+  - name: regional_parameter_labels_update
+    primary_resource_id: regional-parameter-with-labels
+    exclude_basic_doc: true
+    resource_id_vars:
+      parameter_id: parameter
+    test_vars_overrides:
+      parameter_id: '"tf_test_parameter" + randomSuffix'
+    steps:
+      - name: regional_parameter_with_format
+      - name: regional_parameter_labels_update
+      - name: regional_parameter_labels_update_other
+      - name: regional_parameter_with_format
+  - name: regional_parameter_kms_key_update
+    primary_resource_id: regional-parameter-with-kms-key
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-pm.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    resource_id_vars:
+      parameter_id: parameter
+    test_vars_overrides:
+      parameter_id: '"tf_test_parameter" + randomSuffix'
+    steps:
+      - name: regional_parameter_kms_key_update
+        vars:
+          kms_key: null
+      - name: regional_parameter_kms_key_update
+        vars:
+          kms_key: kms-key-1
+        test_vars_overrides:
+          kms_key: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-parameter-manager-managed-central-key1").CryptoKey.Name
+      - name: regional_parameter_kms_key_update
+        vars:
+          kms_key: kms-key-2
+        test_vars_overrides:
+          kms_key: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-parameter-manager-managed-central-key2").CryptoKey.Name
+      - name: regional_parameter_kms_key_update
+        vars:
+          kms_key: null
+  - name: regional_parameter_tags
+    primary_resource_id: regional-parameter-tags
+    exclude_basic_doc: true
+    resource_id_vars:
+      parameter_id: parameter
+      tagKey: tagkey
+      tagValue: tagvalue
+    test_env_vars:
+      org: ORG_ID
+    test_vars_overrides:
+      parameter_id: '"tf_test_parameter" + randomSuffix'
+      tagKey: tags.BootstrapSharedTestOrganizationTagKey(t, "parameter_manager_regional_parameter-tagkey", map[string]interface{}{})
+      tagValue: tags.BootstrapSharedTestOrganizationTagValue(t, "parameter_manager_regional_parameter-tagvalue", tags.BootstrapSharedTestOrganizationTagKey(t, "parameter_manager_regional_parameter-tagkey", map[string]interface{}{}))
+    ignore_read_extra:
+      # tags are not returned by the API on read and are ignored on import.
+      - tags
+    steps:
+      - name: regional_parameter_tags
 parameters:
   - name: location
     type: String

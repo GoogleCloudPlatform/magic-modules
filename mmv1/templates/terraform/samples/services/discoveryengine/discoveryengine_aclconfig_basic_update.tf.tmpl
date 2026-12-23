@@ -1,0 +1,6 @@
+resource "google_discovery_engine_acl_config" "{{$.PrimaryResourceId}}" {
+  location = "global"
+  idp_config {
+    idp_type = "GSUITE"
+  }
+}

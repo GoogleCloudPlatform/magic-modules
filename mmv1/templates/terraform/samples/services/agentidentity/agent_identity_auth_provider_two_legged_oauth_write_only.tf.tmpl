@@ -1,0 +1,15 @@
+resource "google_agent_identity_auth_provider" "{{$.PrimaryResourceId}}" {
+  location         = "us-central1"
+  auth_provider_id = "tf-test-2lo-wo-%{random_suffix}"
+  description      = "Test covering two-legged OAuth write-only configuration"
+  allowed_scopes   = ["https://www.googleapis.com/auth/cloud-platform"]
+
+  auth_provider_type_params {
+    two_legged_oauth {
+      client_id                = "test-client-id-wo"
+      client_secret_wo         = "test-client-secret-wo"
+      client_secret_wo_version = "1"
+      token_url                = "https://auth.example.com/token"
+    }
+  }
+}

@@ -146,6 +146,14 @@ samples:
         min_version: beta
         resource_id_vars:
           name: gce-policy
+  - name: 'resource_policy_attached'
+    primary_resource_id: 'foo'
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: 'instance'
+      policy_name: 'policy-'
+    test_vars_overrides:
+      instance_name: '"tf-test-" + randomSuffix'
 parameters:
   - name: region
     type: ResourceRef

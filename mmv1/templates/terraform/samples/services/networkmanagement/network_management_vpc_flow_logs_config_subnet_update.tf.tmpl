@@ -1,0 +1,28 @@
+data "google_project" "project" {
+}
+
+resource "google_compute_network" "network" {
+	name                    = "{{index $.ResourceIdVars "subnet_network"}}"
+	auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "subnet" {
+	name          = "{{index $.ResourceIdVars "flow_logs_subnet"}}"
+	ip_cidr_range = "10.2.0.0/16"
+	region        = "us-central1"
+	network       = google_compute_network.network.id
+}
+
+resource "google_compute_subnetwork" "subnet_update" {
+	name          = "{{index $.ResourceIdVars "flow_logs_subnet_update"}}"
+	ip_cidr_range = "10.3.0.0/16"
+	region        = "us-central1"
+	network       = google_compute_network.network.id
+}
+
+resource "google_network_management_vpc_flow_logs_config" "{{$.PrimaryResourceId}}" {
+	vpc_flow_logs_config_id = "{{index $.ResourceIdVars "subnet_id"}}"
+	location              = "global"
+	subnet                = "projects/${data.google_project.project.number}/regions/${google_compute_subnetwork.subnet_update.region}/subnetworks/${google_compute_subnetwork.subnet_update.name}"
+	state                 = "ENABLED"
+}

@@ -1,0 +1,29 @@
+resource "google_lustre_instance" "{{$.PrimaryResourceId}}" {
+  instance_id                 = "{{index $.ResourceIdVars "name"}}"
+  location                    = "us-east4-a"
+  filesystem                  = "testfs"
+  network                     = data.google_compute_network.lustre-network.id
+  gke_support_enabled         = false
+  capacity_gib                = 9000
+  per_unit_storage_throughput = 1000
+  kms_key                     = "{{index $.ResourceIdVars "kms_key"}}"
+
+  timeouts {
+    create = "120m"
+  }
+
+  depends_on = [google_kms_crypto_key_iam_member.lustre_sa_encrypter_decrypter]
+}
+
+resource "google_kms_crypto_key_iam_member" "lustre_sa_encrypter_decrypter" {
+  crypto_key_id = "{{index $.ResourceIdVars "kms_key"}}"
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = "serviceAccount:service-${data.google_project.project.number}@gcp-sa-lustre.iam.gserviceaccount.com"
+}
+
+data "google_compute_network" "lustre-network" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}
+
+data "google_project" "project" {
+}

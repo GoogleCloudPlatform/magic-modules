@@ -58,6 +58,20 @@ samples:
           instance_config_name: 'custom-nam11-config'
         test_vars_overrides:
           instance_config_name: '"custom-tf-test-nam11-config"'
+  - name: spanner_instance_config_update
+    primary_resource_id: updater
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_config_name: custom-config
+    test_vars_overrides:
+      instance_config_name: '"custom-tf-test-config-" + randomSuffix'
+    steps:
+      - name: spanner_instance_config_update
+        vars:
+          display_name: display name-dname
+      - name: spanner_instance_config_update_second
+        vars:
+          display_name: display name updated-dname
 parameters:
 properties:
   - name: name

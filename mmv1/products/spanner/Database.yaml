@@ -77,6 +77,58 @@ samples:
         ignore_read_extra:
           - 'deletion_protection'
           - 'default_time_zone'
+  - name: spanner_database_enable_drop_protection
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: instance
+      database_name: database
+    test_vars_overrides:
+      instance_name: '"tf-test-" + randomSuffix'
+      database_name: '"tfgen_" + randomSuffix'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field not returned by the API
+      - deletion_protection
+    steps:
+      - vars:
+          enable_drop_protection: "true"
+      - vars:
+          enable_drop_protection: "false"
+  - name: spanner_database_cmek
+    primary_resource_id: database
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-spanner.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    resource_id_vars:
+      instance_name: instance
+      database_name: cmek-db
+      key_name: cmek-key
+    test_vars_overrides:
+      instance_name: '"tf-test-" + randomSuffix'
+      key_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "europe-west1", "tf-test-cmek-test-key-europe-west1").CryptoKey.Name
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field not returned by the API
+      - deletion_protection
+      # kms_key_names is default_from_api and populated alongside kms_key_name on import
+      - encryption_config.0.kms_key_names
+  - name: spanner_database_mrcmek
+    primary_resource_id: database
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: instance
+      database_name: mrcmek-db
+      key_name1: cmek-key-1
+      key_name2: cmek-key-2
+      key_name3: cmek-key-3
+    test_vars_overrides:
+      instance_name: '"tf-test-" + randomSuffix'
+      key_name1: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-mr-cmek-test-key-us-central1").CryptoKey.Name
+      key_name2: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east1", "tf-mr-cmek-test-key-us-east1").CryptoKey.Name
+      key_name3: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east4", "tf-mr-cmek-test-key-us-east4").CryptoKey.Name
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field not returned by the API
+      - deletion_protection
 virtual_fields:
   - name: 'deletion_protection'
     description: |

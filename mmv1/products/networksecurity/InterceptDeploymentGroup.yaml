@@ -55,6 +55,24 @@ samples:
         resource_id_vars:
           network_name: example-network
           deployment_group_id: example-dg
+  - name: network_security_intercept_deployment_group_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: example-network
+      deployment_group_id: example-dg
+    steps:
+      - name: network_security_intercept_deployment_group_update
+        vars:
+          description: initial description
+          label_foo: bar
+      - name: network_security_intercept_deployment_group_update
+        vars:
+          description: updated description
+          label_foo: goo
+        ignore_read_extra:
+          # update_time can refresh asynchronously after PATCH before import.
+          - update_time
 parameters:
   - name: location
     type: String
