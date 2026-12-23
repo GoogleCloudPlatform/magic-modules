@@ -63,6 +63,18 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+  - name: kms_project_kaj_policy_config_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    external_providers: [time]
+    resource_id_vars:
+      project_id: my-project
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: kms_project_kaj_policy_config_basic
+      - name: kms_project_kaj_policy_config_update
 parameters:
 properties:
   - name: defaultKeyAccessJustificationPolicy
