@@ -68,14 +68,19 @@ samples:
         vars:
           cpu_util: '0.75'
           concurrency_util: '0.5'
+          client: null
+          client_version: null
         ignore_read_extra:
           - 'deletion_protection'
+      # Cloud Run applies a change to template.client only together with another template change.
       - name: 'cloudrunv2_service_scaling_controls'
         resource_id_vars:
           cloud_run_service_name: 'cloudrun-service'
         vars:
           cpu_util: '0.6'
           concurrency_util: '0.8'
+          client: 'example-client'
+          client_version: '1.0.0'
         ignore_read_extra:
           - 'deletion_protection'
       - name: 'cloudrunv2_service_scaling_controls'
@@ -84,6 +89,8 @@ samples:
         vars:
           cpu_util: '0.6'
           concurrency_util: '0'
+          client: 'example-client-updated'
+          client_version: '2.0.0'
         ignore_read_extra:
           - 'deletion_protection'
   - name: 'cloudrunv2_service_limits'
@@ -324,6 +331,28 @@ samples:
           cloud_run_service_name: 'cloudrun-service'
         ignore_read_extra:
           - 'deletion_protection'
+  - name: 'cloudrunv2_service_cmek'
+    primary_resource_id: 'default'
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@serverless-robot-prod.iam.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-service'
+      kms_key_name: 'my-key'
+    test_vars_overrides:
+      kms_key_name: 'kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-cloudrun-cmek").CryptoKey.Name'
+    ignore_read_extra:
+      - 'deletion_protection'
+    steps:
+      - vars:
+          revocation_action: 'SHUTDOWN'
+          shutdown_duration: '3600s'
+      - vars:
+          revocation_action: 'SHUTDOWN'
+          shutdown_duration: '7200s'
+      - vars:
+          revocation_action: 'PREVENT_NEW'
+          shutdown_duration: null
 virtual_fields:
   - name: 'deletion_protection'
     description: |
@@ -553,6 +582,18 @@ properties:
           All system annotations in v1 now have a corresponding field in v2 RevisionTemplate.
 
           This field follows Kubernetes annotations' namespacing, limits, and rules.
+      - name: 'client'
+        type: String
+        description: |
+          Arbitrary identifier for the API client.
+          Cloud Run applies a change to this field only together with a change to another field in `template`.
+        default_from_api: true
+      - name: 'clientVersion'
+        type: String
+        description: |
+          Arbitrary version identifier for the API client.
+          Cloud Run applies a change to this field only together with a change to another field in `template`.
+        default_from_api: true
       - name: 'scaling'
         type: NestedObject
         description: |
@@ -1270,6 +1311,20 @@ properties:
         type: String
         description: |-
           A reference to a customer managed encryption key (CMEK) to use to encrypt this container image. For more information, go to https://cloud.google.com/run/docs/securing/using-cmek
+      - name: 'encryptionKeyRevocationAction'
+        type: Enum
+        description: |-
+          The action to take if the encryption key is revoked. Requires `encryption_key`.
+        default_from_api: true
+        enum_values:
+          - 'PREVENT_NEW'
+          - 'SHUTDOWN'
+      - name: 'encryptionKeyShutdownDuration'
+        type: String
+        description: |-
+          If `encryption_key_revocation_action` is `SHUTDOWN`, the duration before shutting down all instances. The minimum increment is 1 hour.
+
+          A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.5s".
       - name: 'maxInstanceRequestConcurrency'
         type: Integer
         description: |-
