@@ -1,0 +1,34 @@
+resource "google_secret_manager_secret" "secret" {
+  secret_id = "{{index $.ResourceIdVars "secret_id"}}"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "secret_v1" {
+  secret      = google_secret_manager_secret.secret.id
+  secret_data = "my-secret-value-1"
+}
+
+resource "google_secret_manager_secret_version" "secret_v2" {
+  secret      = google_secret_manager_secret.secret.id
+  secret_data = "my-secret-value-2"
+}
+
+resource "google_datastream_connection_profile" "{{$.PrimaryResourceId}}" {
+  display_name              = "ServiceNow connection profile"
+  location                  = "us-central1"
+  connection_profile_id     = "{{index $.ResourceIdVars "connection_profile_id"}}"
+  create_without_validation = true
+
+  service_now_profile {
+    instance = "{{index $.Vars "instance"}}"
+    oauth_client_credentials {
+      client_id = "{{index $.Vars "client_id"}}"
+      client_secret {
+        raw_value      = "{{index $.Vars "raw_value"}}"
+        secret_version = {{index $.Vars "secret_version"}}
+      }
+    }
+  }
+}
