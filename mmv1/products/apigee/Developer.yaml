@@ -71,6 +71,16 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+  - name: apigee_developer_update_test
+    primary_resource_id: apigee_developer
+    exclude_basic_doc: true
+    external_providers: [time]
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: apigee_developer_basic_test
+      - name: apigee_developer_update_test
 parameters:
   - name: orgId
     type: String
