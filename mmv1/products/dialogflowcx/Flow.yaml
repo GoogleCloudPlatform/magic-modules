@@ -95,6 +95,19 @@ samples:
       - name: dialogflowcx_flow_parameter_definitions_unset_inline_items_and_schema_ref
       - name: dialogflowcx_flow_parameter_definitions_unset_inline_schema
       - name: dialogflowcx_flow_parameter_definitions_unset_all
+  - name: dialogflowcx_flow_multi_language_update
+    primary_resource_id: basic_flow
+    # Multi-step update test sample for flow multi-language settings; excluded from basic docs to keep the primary flow example concise.
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent-ml
+    steps:
+      - name: dialogflowcx_flow_multi_language_full
+      - name: dialogflowcx_flow_multi_language_update
+      - name: dialogflowcx_flow_multi_language_bool_false
+      - name: dialogflowcx_flow_multi_language_unset_langs
+      - name: dialogflowcx_flow_multi_language_unset_detection
+      - name: dialogflowcx_flow_multi_language_unset_block
 virtual_fields:
   - name: is_default_start_flow
     description: |

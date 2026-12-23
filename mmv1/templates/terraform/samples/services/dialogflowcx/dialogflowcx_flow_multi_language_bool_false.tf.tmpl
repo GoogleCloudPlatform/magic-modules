@@ -1,0 +1,25 @@
+resource "google_dialogflow_cx_agent" "agent" {
+  display_name                   = "{{index $.ResourceIdVars "agent_name"}}"
+  location                       = "global"
+  default_language_code          = "en"
+  supported_language_codes       = ["fr", "de", "es"]
+  time_zone                      = "America/New_York"
+  description                    = "Example description."
+  enable_multi_language_training = true
+}
+
+resource "google_dialogflow_cx_flow" "{{$.PrimaryResourceId}}" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "MyFlow"
+  description  = "Test Flow"
+
+  nlu_settings {
+    classification_threshold = 0.3
+    model_type               = "MODEL_TYPE_STANDARD"
+  }
+
+  multi_language_settings {
+    enable_multi_language_detection   = false
+    supported_response_language_codes = ["es"]
+  }
+}
