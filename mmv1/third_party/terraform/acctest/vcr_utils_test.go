@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/dnaeon/go-vcr/cassette"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
+	"gopkg.in/dnaeon/go-vcr.v4/pkg/cassette"
 )
 
 func TestNewVcrMatcherFunc_canDetectMatches(t *testing.T) {
@@ -128,6 +128,28 @@ func TestNewVcrMatcherFunc_canDetectMatches(t *testing.T) {
 				},
 			},
 		},
+		"matches POST multipart/related requests with differing bodies": {
+			httpRequest: requestDescription{
+				scheme: "https",
+				method: "POST",
+				host:   "storage.googleapis.com",
+				path:   "upload/storage/v1/b/my-bucket/o",
+				headers: map[string]string{
+					"Content-Type": "multipart/related; boundary=abc",
+				},
+				body: "--abc\r\ncontent-1\r\n--abc--",
+			},
+			cassetteRequest: requestDescription{
+				scheme: "https",
+				method: "POST",
+				host:   "storage.googleapis.com",
+				path:   "upload/storage/v1/b/my-bucket/o",
+				headers: map[string]string{
+					"Content-Type": "multipart/related; boundary=xyz",
+				},
+				body: "--xyz\r\ncontent-2\r\n--xyz--",
+			},
+		},
 	}
 
 	for tn, tc := range cases {
@@ -147,6 +169,72 @@ func TestNewVcrMatcherFunc_canDetectMatches(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestNewVcrMatcherFunc_nilAndNoBodyHandling(t *testing.T) {
+	ctx := context.Background()
+	matcher := acctest.NewVcrMatcherFunc(ctx)
+
+	newReq := func(body io.ReadCloser) *http.Request {
+		return &http.Request{
+			Method: http.MethodPost,
+			URL: &url.URL{
+				Scheme: "https",
+				Host:   "example.com",
+				Path:   "/foobar",
+			},
+			Header: http.Header{"Content-Type": []string{"application/json"}},
+			Body:   body,
+		}
+	}
+
+	emptyCassette := cassette.Request{
+		Method: http.MethodPost,
+		URL:    "https://example.com/foobar",
+		Body:   "",
+	}
+	nonEmptyCassette := cassette.Request{
+		Method: http.MethodPost,
+		URL:    "https://example.com/foobar",
+		Body:   `{"field":"value"}`,
+	}
+
+	t.Run("nil body matches empty cassette body", func(t *testing.T) {
+		req := newReq(nil)
+		if !matcher(req, emptyCassette) {
+			t.Fatalf("expected nil body to match empty cassette body")
+		}
+		if req.Body != nil {
+			t.Fatalf("expected req.Body to remain nil")
+		}
+	})
+
+	t.Run("nil body does not match non-empty cassette body", func(t *testing.T) {
+		req := newReq(nil)
+		if matcher(req, nonEmptyCassette) {
+			t.Fatalf("expected nil body not to match non-empty cassette body")
+		}
+	})
+
+	t.Run("http.NoBody matches empty cassette body and stays http.NoBody", func(t *testing.T) {
+		req := newReq(http.NoBody)
+		if !matcher(req, emptyCassette) {
+			t.Fatalf("expected http.NoBody to match empty cassette body")
+		}
+		if req.Body != http.NoBody {
+			t.Fatalf("expected req.Body to remain http.NoBody")
+		}
+	})
+
+	t.Run("http.NoBody does not match non-empty cassette body", func(t *testing.T) {
+		req := newReq(http.NoBody)
+		if matcher(req, nonEmptyCassette) {
+			t.Fatalf("expected http.NoBody not to match non-empty cassette body")
+		}
+		if req.Body != http.NoBody {
+			t.Fatalf("expected req.Body to remain http.NoBody")
+		}
+	})
 }
 
 func TestNewVcrMatcherFunc_canDetectMismatches(t *testing.T) {

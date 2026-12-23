@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"log"
 	"math/rand"
 	"net/http"
@@ -28,8 +28,8 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 
-	"github.com/dnaeon/go-vcr/cassette"
-	"github.com/dnaeon/go-vcr/recorder"
+	"gopkg.in/dnaeon/go-vcr.v4/pkg/cassette"
+	"gopkg.in/dnaeon/go-vcr.v4/pkg/recorder"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	fwResource "github.com/hashicorp/terraform-plugin-framework/resource"
@@ -410,19 +410,19 @@ func closeRecorder(t *testing.T) {
 	}
 }
 
-// HandleVCRConfiguration configures the recorder (github.com/dnaeon/go-vcr/recorder) used in the VCR test
+// HandleVCRConfiguration configures the recorder (gopkg.in/dnaeon/go-vcr.v4/pkg/recorder) used in the VCR test
 // This includes:
 //   - Setting the recording/replaying mode
 //   - Determining the path to the file API interactions will be recorded to/read from
-//   - Determining the logic used to match requests against recorded HTTP interactions (see rec.SetMatcher)
+//   - Determining the logic used to match requests against recorded HTTP interactions (see recorder.WithMatcher)
 func HandleVCRConfiguration(ctx context.Context, testName string, rndTripper http.RoundTripper, pollInterval time.Duration, sleepUnit time.Duration) (time.Duration, time.Duration, http.RoundTripper, fwDiags.Diagnostics) {
 	var diags fwDiags.Diagnostics
 	var vcrMode recorder.Mode
 	switch vcrEnv := os.Getenv("VCR_MODE"); vcrEnv {
 	case "RECORDING":
-		vcrMode = recorder.ModeRecording
+		vcrMode = recorder.ModeRecordOnly
 	case "REPLAYING":
-		vcrMode = recorder.ModeReplaying
+		vcrMode = recorder.ModeReplayOnly
 		// When replaying, set the poll interval and sleep unit low to speed up tests
 		sleepUnit = time.Millisecond
 		pollInterval = sleepUnit
@@ -438,13 +438,36 @@ func HandleVCRConfiguration(ctx context.Context, testName string, rndTripper htt
 	}
 	path := filepath.Join(envPath, vcrFileName(testName))
 
-	rec, err := recorder.NewAsMode(path, vcrMode, rndTripper)
+	cassetteFS := newVcrCassetteFS(
+		cassette.NewDiskFS(),
+		vcrMode == recorder.ModeReplayOnly,
+		vcrMode == recorder.ModeRecordOnly,
+	)
+
+	opts := []recorder.Option{
+		recorder.WithMode(vcrMode),
+		recorder.WithMatcher(NewVcrMatcherFunc(ctx)),
+		recorder.WithFS(cassetteFS),
+		recorder.WithSkipRequestLatency(true),
+		recorder.WithHook(func(i *cassette.Interaction) error {
+			// Zero recorded duration so un-rebased go-vcr v1 branches do not
+			// sleep on non-empty duration strings when replaying v2 cassettes.
+			i.Response.Duration = 0
+			if !i.DiscardOnSave {
+				cassetteFS.markInteractionSaved()
+			}
+			return nil
+		}, recorder.BeforeSaveHook),
+	}
+	if rndTripper != nil {
+		opts = append(opts, recorder.WithRealTransport(rndTripper))
+	}
+
+	rec, err := recorder.New(path, opts...)
 	if err != nil {
-		diags.AddError("error creating record as new mode", err.Error())
+		diags.AddError("error creating recorder", err.Error())
 		return pollInterval, sleepUnit, rndTripper, diags
 	}
-	// Defines how VCR will match requests to responses.
-	rec.SetMatcher(NewVcrMatcherFunc(ctx))
 
 	return pollInterval, sleepUnit, rec, diags
 }
@@ -464,13 +487,13 @@ func NewVcrMatcherFunc(ctx context.Context) func(r *http.Request, i cassette.Req
 		if r.Header.Get("X-Goog-Api-Version") != i.Headers.Get("X-Goog-Api-Version") {
 			return false
 		}
-		if r.Body == nil {
-			return true
-		}
 		contentType := r.Header.Get("Content-Type")
 		// If body contains media, don't try to compare
 		if strings.Contains(contentType, "multipart/related") {
 			return true
+		}
+		if r.Body == nil || r.Body == http.NoBody {
+			return i.Body == ""
 		}
 
 		var b bytes.Buffer
@@ -478,7 +501,7 @@ func NewVcrMatcherFunc(ctx context.Context) func(r *http.Request, i cassette.Req
 			tflog.Debug(ctx, fmt.Sprintf("Failed to read request body from cassette: %v", err))
 			return false
 		}
-		r.Body = ioutil.NopCloser(&b)
+		r.Body = io.NopCloser(bytes.NewReader(b.Bytes()))
 		reqBody := b.String()
 		// If body matches identically, we are done
 		if reqBody == i.Body {
