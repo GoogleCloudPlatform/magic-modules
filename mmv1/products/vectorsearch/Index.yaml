@@ -66,6 +66,15 @@ samples:
           collection_id: example-skip-wait-collection
         ignore_read_extra:
           - skip_wait
+  - name: vectorsearch_index_update
+    primary_resource_id: example-index
+    exclude_basic_doc: true
+    resource_id_vars:
+      collection_id: example-collection-id
+      index_id: example-index-id
+    steps:
+      - name: vectorsearch_index_update_basic
+      - name: vectorsearch_index_update
 custom_code:
   custom_create: templates/terraform/custom_create/vector_search_index.go.tmpl
 virtual_fields:
