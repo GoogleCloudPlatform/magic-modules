@@ -5373,6 +5373,12 @@ func nodePoolNodeConfigUpdate(d *schema.ResourceData, config *transport_tpg.Conf
 			  req.Update.DesiredImageType = "CUSTOM_CONTAINERD"
 			}
 
+			if d.HasChange(prefix + "version") {
+				req.Update.DesiredNodeVersion = d.Get(prefix + "version").(string)
+			} else if prefix == "" && d.HasChange("node_version") {
+				req.Update.DesiredNodeVersion = d.Get("node_version").(string)
+			}
+
 			updateF := func() error {
 				clusterUpdateCall := NewClient(config, userAgent).Projects.Locations.Clusters.Update(nodePoolInfo.parent(), req)
 				if config.UserProjectOverride {

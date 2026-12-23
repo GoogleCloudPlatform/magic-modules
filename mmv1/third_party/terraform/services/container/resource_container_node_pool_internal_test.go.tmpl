@@ -3,8 +3,10 @@ package container
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -952,4 +954,243 @@ func TestLinuxNodeConfigLruGenDiffSuppressPlanUnknowns(t *testing.T) {
 			t.Fatal("expected lru_gen diff suppressor to return false for unknown kernel_overrides list")
 		}
 	})
+}
+
+func TestUnitNodePoolUpdateNodeImageConfigAndVersion(t *testing.T) {
+	t.Parallel()
+
+	type recordedRequest struct {
+		path string
+		body []byte
+	}
+
+	cases := []struct {
+		name               string
+		initialAttrs       map[string]string
+		newConfig          map[string]interface{}
+		wantEndpointSuffix string
+		wantClusterUpdate  *container.ClusterUpdate
+		wantNodeVersion    string
+	}{
+		{
+			name: "version and node_image_config updated together send single Clusters.Update",
+			initialAttrs: map[string]string{
+				"name":                                            "pool-1",
+				"cluster":                                         "cluster-1",
+				"location":                                        "us-central1",
+				"version":                                         "1.36.4-gke.2377000",
+				"node_config.#":                                   "1",
+				"node_config.0.image_type":                        "CUSTOM_CONTAINERD",
+				"node_config.0.node_image_config.#":               "1",
+				"node_config.0.node_image_config.0.image":         "img-136",
+				"node_config.0.node_image_config.0.image_project": "img-proj",
+			},
+			newConfig: map[string]interface{}{
+				"name":     "pool-1",
+				"cluster":  "cluster-1",
+				"location": "us-central1",
+				"version":  "1.37.3-gke.1094000",
+				"node_config": []interface{}{
+					map[string]interface{}{
+						"image_type": "CUSTOM_CONTAINERD",
+						"node_image_config": []interface{}{
+							map[string]interface{}{
+								"image":         "img-137",
+								"image_project": "img-proj",
+							},
+						},
+					},
+				},
+			},
+			wantEndpointSuffix: "/clusters/cluster-1",
+			wantClusterUpdate: &container.ClusterUpdate{
+				DesiredNodePoolId:   "pool-1",
+				DesiredImageType:    "CUSTOM_CONTAINERD",
+				DesiredImage:        "img-137",
+				DesiredImageProject: "img-proj",
+				DesiredNodeVersion:  "1.37.3-gke.1094000",
+			},
+		},
+		{
+			name: "version, image_type, and node_image_config updated together send single Clusters.Update",
+			initialAttrs: map[string]string{
+				"name":                     "pool-1",
+				"cluster":                  "cluster-1",
+				"location":                 "us-central1",
+				"version":                  "1.36.4-gke.2377000",
+				"node_config.#":            "1",
+				"node_config.0.image_type": "UBUNTU_CONTAINERD",
+			},
+			newConfig: map[string]interface{}{
+				"name":     "pool-1",
+				"cluster":  "cluster-1",
+				"location": "us-central1",
+				"version":  "1.37.3-gke.1094000",
+				"node_config": []interface{}{
+					map[string]interface{}{
+						"image_type": "CUSTOM_CONTAINERD",
+						"node_image_config": []interface{}{
+							map[string]interface{}{
+								"image":         "img-137",
+								"image_project": "img-proj",
+							},
+						},
+					},
+				},
+			},
+			wantEndpointSuffix: "/clusters/cluster-1",
+			wantClusterUpdate: &container.ClusterUpdate{
+				DesiredNodePoolId:   "pool-1",
+				DesiredImageType:    "CUSTOM_CONTAINERD",
+				DesiredImage:        "img-137",
+				DesiredImageProject: "img-proj",
+				DesiredNodeVersion:  "1.37.3-gke.1094000",
+			},
+		},
+		{
+			name: "only version updated still calls NodePools.Update",
+			initialAttrs: map[string]string{
+				"name":                     "pool-1",
+				"cluster":                  "cluster-1",
+				"location":                 "us-central1",
+				"version":                  "1.36.4-gke.2377000",
+				"node_config.#":            "1",
+				"node_config.0.image_type": "UBUNTU_CONTAINERD",
+			},
+			newConfig: map[string]interface{}{
+				"name":     "pool-1",
+				"cluster":  "cluster-1",
+				"location": "us-central1",
+				"version":  "1.37.3-gke.1094000",
+				"node_config": []interface{}{
+					map[string]interface{}{
+						"image_type": "UBUNTU_CONTAINERD",
+					},
+				},
+			},
+			wantEndpointSuffix: "/nodePools/pool-1",
+			wantNodeVersion:    "1.37.3-gke.1094000",
+		},
+		{
+			name: "only node_image_config updated leaves DesiredNodeVersion empty",
+			initialAttrs: map[string]string{
+				"name":                                            "pool-1",
+				"cluster":                                         "cluster-1",
+				"location":                                        "us-central1",
+				"version":                                         "1.36.4-gke.2377000",
+				"node_config.#":                                   "1",
+				"node_config.0.image_type":                        "CUSTOM_CONTAINERD",
+				"node_config.0.node_image_config.#":               "1",
+				"node_config.0.node_image_config.0.image":         "img-136-v1",
+				"node_config.0.node_image_config.0.image_project": "img-proj",
+			},
+			newConfig: map[string]interface{}{
+				"name":     "pool-1",
+				"cluster":  "cluster-1",
+				"location": "us-central1",
+				"version":  "1.36.4-gke.2377000",
+				"node_config": []interface{}{
+					map[string]interface{}{
+						"image_type": "CUSTOM_CONTAINERD",
+						"node_image_config": []interface{}{
+							map[string]interface{}{
+								"image":         "img-136-v2",
+								"image_project": "img-proj",
+							},
+						},
+					},
+				},
+			},
+			wantEndpointSuffix: "/clusters/cluster-1",
+			wantClusterUpdate: &container.ClusterUpdate{
+				DesiredNodePoolId:   "pool-1",
+				DesiredImageType:    "CUSTOM_CONTAINERD",
+				DesiredImage:        "img-136-v2",
+				DesiredImageProject: "img-proj",
+				DesiredNodeVersion:  "",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var mu sync.Mutex
+			var updates []recordedRequest
+
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPut {
+					body, err := io.ReadAll(r.Body)
+					if err != nil {
+						t.Errorf("reading request body: %v", err)
+					}
+					mu.Lock()
+					updates = append(updates, recordedRequest{path: r.URL.Path, body: body})
+					mu.Unlock()
+				}
+				op := &container.Operation{Name: "op-1", Status: "DONE"}
+				if err := json.NewEncoder(w).Encode(op); err != nil {
+					t.Errorf("encoding operation response: %v", err)
+				}
+			}))
+			defer srv.Close()
+
+			config := &transport_tpg.Config{
+				Client:  srv.Client(),
+				Context: context.Background(),
+				CustomEndpoints: map[string]string{
+{{ if eq $.TargetVersionName `ga` }}
+					"container_custom_endpoint": srv.URL + "/v1/",
+{{ else }}
+					"container_custom_endpoint": srv.URL + "/v1beta1/",
+{{ end }}
+				},
+			}
+
+			r := ResourceContainerNodePool()
+			state := &terraform.InstanceState{
+				ID:         "projects/test-project/locations/us-central1/clusters/cluster-1/nodePools/pool-1",
+				Attributes: tc.initialAttrs,
+			}
+			diff, err := schema.InternalMap(r.Schema).Diff(context.Background(), state, terraform.NewResourceConfigRaw(tc.newConfig), nil, nil, false)
+			if err != nil {
+				t.Fatalf("r.Diff() error = %v", err)
+			}
+			d, err := schema.InternalMap(r.Schema).Data(state, diff)
+			if err != nil {
+				t.Fatalf("InternalMap.Data() error = %v", err)
+			}
+
+			info := &NodePoolInformation{project: "test-project", location: "us-central1", cluster: "cluster-1"}
+			if err := nodePoolUpdate(d, config, info, "", time.Minute); err != nil {
+				t.Fatalf("nodePoolUpdate() error = %v", err)
+			}
+
+			mu.Lock()
+			defer mu.Unlock()
+			if len(updates) != 1 {
+				t.Fatalf("got %d PUT update requests, want 1: %#v", len(updates), updates)
+			}
+			if !strings.HasSuffix(updates[0].path, tc.wantEndpointSuffix) {
+				t.Fatalf("PUT path = %q, want suffix %q", updates[0].path, tc.wantEndpointSuffix)
+			}
+
+			if tc.wantClusterUpdate != nil {
+				var req container.UpdateClusterRequest
+				if err := json.Unmarshal(updates[0].body, &req); err != nil {
+					t.Fatalf("unmarshaling UpdateClusterRequest: %v", err)
+				}
+				if diff := cmp.Diff(tc.wantClusterUpdate, req.Update); diff != "" {
+					t.Fatalf("UpdateClusterRequest.Update mismatch (-want +got):\n%s", diff)
+				}
+			} else {
+				var req container.UpdateNodePoolRequest
+				if err := json.Unmarshal(updates[0].body, &req); err != nil {
+					t.Fatalf("unmarshaling UpdateNodePoolRequest: %v", err)
+				}
+				if req.NodeVersion != tc.wantNodeVersion {
+					t.Fatalf("UpdateNodePoolRequest.NodeVersion = %q, want %q", req.NodeVersion, tc.wantNodeVersion)
+				}
+			}
+		})
+	}
 }

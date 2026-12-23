@@ -2010,7 +2010,8 @@ func nodePoolUpdate(d *schema.ResourceData, meta interface{}, nodePoolInfo *Node
 		log.Printf("[INFO] Updated management in Node Pool %s", name)
 	}
 
-	if d.HasChange(prefix + "version") {
+	// Updating both version and node_image_config is handled in nodePoolNodeConfigUpdate.
+	if d.HasChange(prefix+"version") && !d.HasChange(prefix+"node_config.0.node_image_config") {
 		req := &container.UpdateNodePoolRequest{
 			NodePoolId:  name,
 			NodeVersion: d.Get(prefix + "version").(string),
