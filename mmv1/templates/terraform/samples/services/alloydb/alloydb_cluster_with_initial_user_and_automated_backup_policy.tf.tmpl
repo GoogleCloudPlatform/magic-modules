@@ -1,0 +1,50 @@
+resource "google_alloydb_cluster" "{{$.PrimaryResourceId}}" {
+  cluster_id   = "{{index $.ResourceIdVars "alloydb_cluster_name"}}"
+  location     = "us-east1"
+  network_config {
+    network = "projects/${data.google_project.project.number}/global/networks/${google_compute_network.default.name}"
+  }
+
+  initial_user {
+    user     = "tf-test-alloydb-cluster%{random_suffix}"
+    password = "tf-test-alloydb-cluster%{random_suffix}"
+  }
+
+  automated_backup_policy {
+    location      = "us-east1"
+    backup_window = "1800s"
+    enabled       = true
+
+    weekly_schedule {
+      days_of_week = ["MONDAY"]
+
+      start_times {
+        hours   = 23
+        minutes = 0
+        seconds = 0
+        nanos   = 0
+      }
+    }
+
+    quantity_based_retention {
+      count = 1
+    }
+
+    labels = {
+      test = "tf-test-alloydb-cluster%{random_suffix}"
+    }
+  }
+
+  deletion_protection = false
+
+  lifecycle {
+    prevent_destroy = true
+  }  
+}
+
+data "google_project" "project" {
+}
+
+resource "google_compute_network" "default" {
+  name = "{{index $.ResourceIdVars "alloydb_cluster_name"}}"
+}
