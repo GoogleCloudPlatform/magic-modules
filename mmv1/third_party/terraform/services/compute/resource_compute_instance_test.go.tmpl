@@ -15467,3 +15467,217 @@ resource "google_compute_instance" "foobar" {
 `, context)
 }
 
+func TestAccComputeInstance_bootDiskInitializeParamsAndDiskOutputs(t *testing.T) {
+	t.Parallel()
+
+	var instance map[string]interface{}
+	suffix := acctest.RandString(t, 10)
+
+	context := map[string]interface{}{
+		"instance_name":    fmt.Sprintf("tf-test-inst-%s", suffix),
+		"disk_name":        fmt.Sprintf("tf-test-boot-%s", suffix),
+		"attached_name":    fmt.Sprintf("tf-test-att-%s", suffix),
+		"disk_description": "tf-test boot disk description",
+	}
+
+	contextUpdate := map[string]interface{}{
+		"instance_name":    fmt.Sprintf("tf-test-inst-%s", suffix),
+		"disk_name":        fmt.Sprintf("tf-test-boot2-%s", suffix),
+		"attached_name":    fmt.Sprintf("tf-test-att-%s", suffix),
+		"disk_description": "tf-test updated boot disk description",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstance_bootDiskInitializeParamsAndDiskOutputs(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, "google_compute_instance.foobar", &instance),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.description", "tf-test boot disk description"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.disk_name", context["disk_name"].(string)),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.licenses.#", "1"),
+					resource.TestCheckResourceAttrSet("google_compute_instance.foobar", "boot_disk.0.architecture"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.boot", "true"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.index", "0"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.kind", "compute#attachedDisk"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.licenses.#", "1"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.type", "PERSISTENT"),
+					resource.TestCheckResourceAttrSet("google_compute_instance.foobar", "attached_disk.0.architecture"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "attached_disk.0.boot", "false"),
+					resource.TestCheckResourceAttrSet("google_compute_instance.foobar", "attached_disk.0.index"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "attached_disk.0.kind", "compute#attachedDisk"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "attached_disk.0.licenses.#", "1"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "attached_disk.0.type", "PERSISTENT"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "scratch_disk.0.boot", "false"),
+					resource.TestCheckResourceAttrSet("google_compute_instance.foobar", "scratch_disk.0.index"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "scratch_disk.0.kind", "compute#attachedDisk"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "scratch_disk.0.type", "SCRATCH"),
+				),
+			},
+			{
+				ResourceName:      "google_compute_instance.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// current_status tracks live instance lifecycle state and can change between apply and import.
+				ImportStateVerifyIgnore: []string{"current_status"},
+			},
+			{
+				Config: testAccComputeInstance_bootDiskInitializeParamsAndDiskOutputs(contextUpdate),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, "google_compute_instance.foobar", &instance),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.description", "tf-test updated boot disk description"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.disk_name", contextUpdate["disk_name"].(string)),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.initialize_params.0.licenses.#", "1"),
+				),
+			},
+			{
+				ResourceName:      "google_compute_instance.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// current_status tracks live instance lifecycle state and can change between apply and import.
+				ImportStateVerifyIgnore: []string{"current_status"},
+			},
+		},
+	})
+}
+
+func testAccComputeInstance_bootDiskInitializeParamsAndDiskOutputs(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_disk" "attached" {
+  name  = "%{attached_name}"
+  image = data.google_compute_image.my_image.self_link
+  type  = "pd-standard"
+  zone  = "us-central1-a"
+  size  = 10
+}
+
+resource "google_compute_instance" "foobar" {
+  name         = "%{instance_name}"
+  machine_type = "n1-standard-1"
+  zone         = "us-central1-a"
+
+  boot_disk {
+    initialize_params {
+      image       = data.google_compute_image.my_image.self_link
+      description = "%{disk_description}"
+      disk_name   = "%{disk_name}"
+      licenses    = ["https://www.googleapis.com/compute/v1/projects/debian-cloud/global/licenses/debian-13-trixie"]
+    }
+  }
+
+  attached_disk {
+    source = google_compute_disk.attached.self_link
+  }
+
+  scratch_disk {
+    interface = "NVME"
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+`, context)
+}
+
+func TestAccComputeInstance_bootDiskShieldedInstanceInitialState(t *testing.T) {
+	t.Parallel()
+
+	var instance map[string]interface{}
+	suffix := acctest.RandString(t, 10)
+
+	context := map[string]interface{}{
+		"image_name":    fmt.Sprintf("tf-test-img-%s", suffix),
+		"instance_name": fmt.Sprintf("tf-test-inst-%s", suffix),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstance_bootDiskShieldedInstanceInitialState(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, "google_compute_instance.foobar", &instance),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.#", "1"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.0.pk.#", "1"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.0.pk.0.file_type", "BIN"),
+					resource.TestCheckResourceAttrSet("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.0.pk.0.content"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.0.keks.#", "1"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.0.keks.0.file_type", "BIN"),
+					resource.TestCheckResourceAttrSet("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.0.keks.0.content"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.0.dbs.#", "1"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.0.dbs.0.file_type", "BIN"),
+					resource.TestCheckResourceAttrSet("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.0.dbs.0.content"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.0.dbxs.#", "1"),
+					resource.TestCheckResourceAttr("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.0.dbxs.0.file_type", "BIN"),
+					resource.TestCheckResourceAttrSet("google_compute_instance.foobar", "boot_disk.0.shielded_instance_initial_state.0.dbxs.0.content"),
+				),
+			},
+			{
+				ResourceName:      "google_compute_instance.foobar",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// current_status tracks live instance lifecycle state and can change between apply and import.
+				ImportStateVerifyIgnore: []string{"current_status"},
+			},
+		},
+	})
+}
+
+func testAccComputeInstance_bootDiskShieldedInstanceInitialState(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_image" "foobar" {
+  name         = "%{image_name}"
+  source_image = data.google_compute_image.my_image.self_link
+  shielded_instance_initial_state {
+    pk {
+      content   = "MIIEowIBAAKCAQEA8ybZA+UQZvwK4kX1PdBkYYPGEx/SvHpCU2FaRHHs7OnmqVHI+KnANgPPpqQYHmtTwdZuGZPk0iU5/JkPJJ1PnNBXA9RlGrKVHXa+OVlgJPiJP5qDgqK5n2E9IF5kJHhylG5w4RXXspRWBHJELGALQz/Bu2qZCeiKh7FslZxHEJTs4ynDLJUxZBhRHBKKog/mL2nEcX1hx4LgCXzVJvzgxI+uDxHM+GMeNPtPQTX9Kt0zC7l0ajQpKY6Nyul5T+HvqF7a+4GaD1glXI2XUYv/WKo5Aj0KGzDhqBtXgFhSVtAEKpk9/+UvWoHMtEjRFQk+2WPdPZsqGVYo8Aw0ZLBCdQIDAQABAoIBAQDXiBXJqZDk0tC4"
+      file_type = "BIN"
+    }
+    dbs {
+      content   = "MIIEowIBAAKCAQEA8ybZA+UQZvwK4kX1PdBkYYPGEx/SvHpCU2FaRHHs7OnmqVHI+KnANgPPpqQYHmtTwdZuGZPk0iU5/JkPJJ1PnNBXA9RlGrKVHXa+OVlgJPiJP5qDgqK5n2E9IF5kJHhylG5w4RXXspRWBHJELGALQz/Bu2qZCeiKh7FslZxHEJTs4ynDLJUxZBhRHBKKog/mL2nEcX1hx4LgCXzVJvzgxI+uDxHM+GMeNPtPQTX9Kt0zC7l0ajQpKY6Nyul5T+HvqF7a+4GaD1glXI2XUYv/WKo5Aj0KGzDhqBtXgFhSVtAEKpk9/+UvWoHMtEjRFQk+2WPdPZsqGVYo8Aw0ZLBCdQIDAQABAoIBAQDXiBXJqZDk0tC4"
+      file_type = "BIN"
+    }
+    dbxs {
+      content   = "MIIEowIBAAKCAQEA8ybZA+UQZvwK4kX1PdBkYYPGEx/SvHpCU2FaRHHs7OnmqVHI+KnANgPPpqQYHmtTwdZuGZPk0iU5/JkPJJ1PnNBXA9RlGrKVHXa+OVlgJPiJP5qDgqK5n2E9IF5kJHhylG5w4RXXspRWBHJELGALQz/Bu2qZCeiKh7FslZxHEJTs4ynDLJUxZBhRHBKKog/mL2nEcX1hx4LgCXzVJvzgxI+uDxHM+GMeNPtPQTX9Kt0zC7l0ajQpKY6Nyul5T+HvqF7a+4GaD1glXI2XUYv/WKo5Aj0KGzDhqBtXgFhSVtAEKpk9/+UvWoHMtEjRFQk+2WPdPZsqGVYo8Aw0ZLBCdQIDAQABAoIBAQDXiBXJqZDk0tC4"
+      file_type = "BIN"
+    }
+    keks {
+      content   = "MIIEowIBAAKCAQEA8ybZA+UQZvwK4kX1PdBkYYPGEx/SvHpCU2FaRHHs7OnmqVHI+KnANgPPpqQYHmtTwdZuGZPk0iU5/JkPJJ1PnNBXA9RlGrKVHXa+OVlgJPiJP5qDgqK5n2E9IF5kJHhylG5w4RXXspRWBHJELGALQz/Bu2qZCeiKh7FslZxHEJTs4ynDLJUxZBhRHBKKog/mL2nEcX1hx4LgCXzVJvzgxI+uDxHM+GMeNPtPQTX9Kt0zC7l0ajQpKY6Nyul5T+HvqF7a+4GaD1glXI2XUYv/WKo5Aj0KGzDhqBtXgFhSVtAEKpk9/+UvWoHMtEjRFQk+2WPdPZsqGVYo8Aw0ZLBCdQIDAQABAoIBAQDXiBXJqZDk0tC4"
+      file_type = "BIN"
+    }
+  }
+}
+
+resource "google_compute_instance" "foobar" {
+  name         = "%{instance_name}"
+  machine_type = "e2-medium"
+  zone         = "us-central1-a"
+
+  boot_disk {
+    initialize_params {
+      image = google_compute_image.foobar.self_link
+    }
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+`, context)
+}
