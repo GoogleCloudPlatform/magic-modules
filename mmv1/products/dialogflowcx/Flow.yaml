@@ -748,6 +748,7 @@ properties:
               An object containing a list of **"key": value** pairs. Example: **{ "name": "wrench", "mass": "1.3kg", "count": "3" }**.
       - name: dtmfSettings
         type: NestedObject
+        allow_empty_object: true
         description: |
           Define behaviors for DTMF (dual tone multi frequency). DTMF settings does not override each other. DTMF settings set at different levels define DTMF detections running in parallel. Exposed at the following levels:
           * Agent level
@@ -767,6 +768,20 @@ properties:
             type: String
             description: |
               The digit that terminates a DTMF digit sequence.
+          - name: interdigitTimeoutDuration
+            type: String
+            description: |
+              Interdigit timeout setting for matching dtmf input to regex.
+              A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.500s".
+            default_from_api: true
+            diff_suppress_func: 'tpgresource.DurationDiffSuppress'
+          - name: endpointingTimeoutDuration
+            type: String
+            description: |
+              Endpoint timeout setting for matching dtmf input to regex.
+              A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.500s".
+            default_from_api: true
+            diff_suppress_func: 'tpgresource.DurationDiffSuppress'
       - name: loggingSettings
         type: NestedObject
         ignore_read: true
