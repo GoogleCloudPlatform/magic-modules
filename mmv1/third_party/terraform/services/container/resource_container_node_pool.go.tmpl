@@ -1618,14 +1618,19 @@ func flattenNodePool(d *schema.ResourceData, config *transport_tpg.Config, np *c
 				// The IGM URL is stale; don't include it
 				continue
 			}
-			targetSize, ok := igm["targetSize"].(float64)
-			if !ok {
-				return nil, fmt.Errorf("targetSize field is missing or not a number in instance group manager %q", matches[0])
+			var targetSize float64
+			if rawTargetSize, exists := igm["targetSize"]; exists && rawTargetSize != nil {
+				var ok bool
+				targetSize, ok = rawTargetSize.(float64)
+				if !ok {
+					return nil, fmt.Errorf("targetSize field is not a number in instance group manager %q", matches[0])
+				}
 			}
 			size += int(targetSize)
 			igmUrls = append(igmUrls, url)
-			instanceGroup, _ := igm["instanceGroup"].(string)
-			managedIgmUrls = append(managedIgmUrls, instanceGroup)
+			if instanceGroup, ok := igm["instanceGroup"].(string); ok && instanceGroup != "" {
+				managedIgmUrls = append(managedIgmUrls, instanceGroup)
+			}
 		}
 		if len(igmUrls) > 0 {
 			nodeCount = size / len(igmUrls)

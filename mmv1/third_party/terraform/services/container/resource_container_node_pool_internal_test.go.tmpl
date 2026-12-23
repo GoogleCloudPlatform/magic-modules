@@ -3,8 +3,10 @@ package container
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -952,4 +954,132 @@ func TestLinuxNodeConfigLruGenDiffSuppressPlanUnknowns(t *testing.T) {
 			t.Fatal("expected lru_gen diff suppressor to return false for unknown kernel_overrides list")
 		}
 	})
+}
+
+func TestUnitFlattenNodePoolIGMTargetSizeAndInstanceGroup(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name                   string
+		project                string
+		igmPayload             map[string]interface{}
+		wantErr                bool
+		wantNodeCount          int
+		wantManagedIgmUrls     []string
+	}{
+		{
+			name:    "omitted targetSize defaults to 0",
+			project: "unit-ts-omitted",
+			igmPayload: map[string]interface{}{
+				"instanceGroup": "https://www.googleapis.com/compute/v1/projects/unit-ts-omitted/zones/us-central1-a/instanceGroups/mig-1",
+			},
+			wantNodeCount: 0,
+			wantManagedIgmUrls: []string{
+				"https://www.googleapis.com/compute/v1/projects/unit-ts-omitted/zones/us-central1-a/instanceGroups/mig-1",
+			},
+		},
+		{
+			name:    "explicit nil targetSize defaults to 0",
+			project: "unit-ts-nil",
+			igmPayload: map[string]interface{}{
+				"targetSize":    nil,
+				"instanceGroup": "https://www.googleapis.com/compute/v1/projects/unit-ts-nil/zones/us-central1-a/instanceGroups/mig-1",
+			},
+			wantNodeCount: 0,
+			wantManagedIgmUrls: []string{
+				"https://www.googleapis.com/compute/v1/projects/unit-ts-nil/zones/us-central1-a/instanceGroups/mig-1",
+			},
+		},
+		{
+			name:    "non-numeric targetSize returns error",
+			project: "unit-ts-invalid",
+			igmPayload: map[string]interface{}{
+				"targetSize":    "not-a-number",
+				"instanceGroup": "https://www.googleapis.com/compute/v1/projects/unit-ts-invalid/zones/us-central1-a/instanceGroups/mig-1",
+			},
+			wantErr: true,
+		},
+		{
+			name:    "missing instanceGroup does not append empty string",
+			project: "unit-ts-no-ig",
+			igmPayload: map[string]interface{}{
+				"targetSize": float64(2),
+			},
+			wantNodeCount:      2,
+			wantManagedIgmUrls: []string{},
+		},
+		{
+			name:    "empty instanceGroup does not append empty string",
+			project: "unit-ts-empty-ig",
+			igmPayload: map[string]interface{}{
+				"targetSize":    float64(4),
+				"instanceGroup": "",
+			},
+			wantNodeCount:      4,
+			wantManagedIgmUrls: []string{},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			igmURL := fmt.Sprintf("https://www.googleapis.com/compute/v1/projects/%s/zones/us-central1-a/instanceGroupManagers/mig-1", tc.project)
+			igmKey := fmt.Sprintf("projects/%s/zones/us-central1-a/instanceGroupManagers/mig-1", tc.project)
+
+			item := map[string]interface{}{"selfLink": igmURL}
+			for k, v := range tc.igmPayload {
+				item[k] = v
+			}
+
+			t.Cleanup(func() {
+				prefix := fmt.Sprintf("projects/%s/", tc.project)
+				igmCache.mutex.Lock()
+				for k := range igmCache.instanceGroupManagers {
+					if strings.HasPrefix(k, prefix) {
+						delete(igmCache.instanceGroupManagers, k)
+					}
+				}
+				igmCache.mutex.Unlock()
+			})
+
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{
+					"items": []interface{}{item},
+				})
+			}))
+			defer srv.Close()
+
+			cfg := &transport_tpg.Config{
+				Client:          srv.Client(),
+				Context:         context.Background(),
+				CustomEndpoints: map[string]string{"compute_custom_endpoint": srv.URL + "/"},
+			}
+			d := schema.TestResourceDataRaw(t, ResourceContainerNodePool().Schema, map[string]interface{}{})
+			np := &container.NodePool{
+				Name:              "pool-1",
+				InstanceGroupUrls: []string{igmURL},
+				Locations:         []string{"us-central1-a"},
+			}
+
+			res, err := flattenNodePool(d, cfg, np, "")
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("flattenNodePool() error = nil for %q, want error", igmKey)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("flattenNodePool() error = %v", err)
+			}
+			if got := res["node_count"]; got != tc.wantNodeCount {
+				t.Errorf("node_count = %v, want %d", got, tc.wantNodeCount)
+			}
+			if diff := cmp.Diff(res["instance_group_urls"], []string{igmURL}); diff != "" {
+				t.Errorf("instance_group_urls diff (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(res["managed_instance_group_urls"], tc.wantManagedIgmUrls); diff != "" {
+				t.Errorf("managed_instance_group_urls diff (-want +got):\n%s", diff)
+			}
+		})
+	}
 }
