@@ -280,10 +280,20 @@ func TestProviderDefaultFieldsAreSynthesizedAndDeduplicated(t *testing.T) {
 // to files relative to this location will remain valid even if the repository structure
 // changes or the source is downloaded without git metadata.
 func TestMagicianLocation(t *testing.T) {
-	// Get the working directory for this package (safe under -trimpath and Bazel).
+	// `go test` and rules_go run tests from the package directory.
 	pwd, err := os.Getwd()
 	if err != nil {
 		t.Fatalf("Failed to get current working directory: %v", err)
+	}
+	// Other Bazel test runners start in the runfiles root, where this repository
+	// may be nested inside a larger workspace. Resolve the package directory
+	// from the test's label there, for example "//mmv1/api:api_test".
+	if _, label, ok := strings.Cut(os.Getenv("TEST_TARGET"), "//"); ok {
+		pkg, _, _ := strings.Cut(label, ":")
+		pkgDir := filepath.Join(pwd, pkg)
+		if info, err := os.Stat(pkgDir); err == nil && info.IsDir() {
+			pwd = pkgDir
+		}
 	}
 
 	// Walk up directories until we either:
@@ -296,14 +306,9 @@ func TestMagicianLocation(t *testing.T) {
 			break
 		}
 
-		// When running under bazel runtime paths are relative
-		if dir == "." {
-			break
-		}
-
 		parentDir := filepath.Dir(dir)
 		if parentDir == dir {
-			t.Fatal("Could not find mmv1 directory in parent directories")
+			t.Fatalf("Could not find mmv1 directory in parent directories of %s", pwd)
 		}
 		dir = parentDir
 	}
