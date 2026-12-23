@@ -94,6 +94,35 @@ samples:
         ignore_read_extra:
           - project
           - deletion_policy
+  - name: firebase_apple_app_update
+    primary_resource_id: update
+    exclude_basic_doc: true
+    resource_id_vars:
+      api_key1_name: api-key1
+      api_key2_name: api-key2
+    test_env_vars:
+      project_id: PROJECT_NAME
+    steps:
+      - name: firebase_apple_app_update
+        vars:
+          display_name: Display Name N1
+          app_store_id: '12345'
+          team_id: '1234567891'
+          api_key_label: key1
+        test_vars_overrides:
+          display_name: '"tf-test Display Name N1 " + randomSuffix'
+        # Original handwritten test did not include an import step.
+        exclude_import_test: true
+      - name: firebase_apple_app_update
+        vars:
+          display_name: Display Name N12
+          app_store_id: '67890'
+          team_id: '1234567892'
+          api_key_label: key2
+        test_vars_overrides:
+          display_name: '"tf-test Display Name N12 " + randomSuffix'
+        # Original handwritten test did not include an import step.
+        exclude_import_test: true
 parameters:
 properties:
   - name: name
