@@ -91,6 +91,18 @@ samples:
         resource_id_vars:
           runtime_template_name: 'colab-runtime-template'
           reservation_name: 'my-reservation'
+  - name: 'colab_runtime_template_update'
+    primary_resource_id: 'runtime-template'
+    exclude_basic_doc: true
+    resource_id_vars:
+      runtime_template_name: 'colab-runtime-template'
+    steps:
+      - name: 'colab_runtime_template_basic'
+      - name: 'colab_runtime_template_update'
+        resource_id_vars:
+          key_name: 'my-crypto-key'
+        test_vars_overrides:
+          key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
 parameters:
   - name: 'location'
     type: String
