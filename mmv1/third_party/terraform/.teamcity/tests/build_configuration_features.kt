@@ -87,3 +87,63 @@ class BuildConfigurationFeatureTests {
         }
     }
 }
+
+class BuildEnvironmentTests {
+    @Test
+    fun debugUploadReportsItsOwnOutcome() {
+        val root = googleCloudRootProject(testContextParameters())
+        val build = getNestedProjectFromRoot(root, gaProjectName, nightlyTestsProjectName)
+            .buildTypes.first { it.params.findRawParam("env.GOOGLE_CREDENTIALS_GCS") != null }
+        val upload = build.steps.items.filterIsInstance<jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep>()
+            .single { it.scriptContent.orEmpty().contains("gs://teamcity-logs/") }.scriptContent!!.replace("%%", "%")
+        val stubs = """
+            date() { echo 2026-01-01; }
+            gcloud() { touch authenticated; [[ -f "${'$'}CLOUDSDK_CONFIG/account.json" && "${'$'}scenario" != auth ]]; }
+            gsutil() { echo "${'$'}4"; [[ "${'$'}scenario" != copy ]]; }
+        """.trimIndent()
+        fun run(scenario: String): String {
+            val dir = kotlin.io.path.createTempDirectory("upload-test").toFile()
+            try {
+                if (scenario != "empty") dir.resolve("debug-google-abc-1-TestAccFoo.txt").createNewFile()
+                val builder = ProcessBuilder("bash", "-c", "$stubs\n$upload").directory(dir).redirectErrorStream(true)
+                builder.environment().putAll(mapOf("TC_TRIGGER_USER" to if (scenario == "nightly") "n/a" else "user",
+                    "TC_PROJECT" to "GA", "TC_BRANCH" to if (scenario == "invalid") "" else "refs/heads/topic",
+                    "BUILD_NUMBER" to "abc", "GOOGLE_CREDENTIALS_GCS" to "{}", "scenario" to scenario, "TMPDIR" to dir.path))
+                val process = builder.start()
+                val output = process.inputStream.bufferedReader().readText()
+                org.junit.Assert.assertEquals(output, scenario != "invalid", process.waitFor() == 0)
+                assertTrue(dir.listFiles()!!.none { it.isDirectory })
+                if (scenario == "invalid" || scenario == "empty") assertTrue(!dir.resolve("authenticated").exists())
+                return output
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+        assertTrue("debug-logs-not-produced" in run("empty"))
+        assertTrue("Invalid log branch" in run("invalid"))
+        assertTrue("gs://teamcity-logs/nightly/GA/2026-01-01/abc/" in run("nightly"))
+        val manual = run("manual")
+        assertTrue("gs://teamcity-logs/manual/GA/refs/heads/topic/abc/" in manual && "debug-logs-uploaded" in manual)
+        for (scenario in listOf("auth", "copy")) {
+            val output = run(scenario)
+            assertTrue("debug-logs-failed" in output && "WARNING" in output && "debug-logs-uploaded" !in output)
+        }
+    }
+
+    @Test
+    fun onlyUploadBuildsDeclareLogCredentialsAndScriptsUseEnvironmentInputs() {
+        fun checkProject(project: jetbrains.buildServer.configs.kotlin.Project) {
+            for (build in project.buildTypes) {
+                val scripts = build.steps.items.filterIsInstance<jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep>()
+                val uploads = scripts.any { it.scriptContent?.contains("gs://teamcity-logs/") == true }
+                org.junit.Assert.assertEquals(build.name, uploads, build.params.findRawParam("env.GOOGLE_CREDENTIALS_GCS") != null)
+                for (step in scripts.filter { it.scriptContent.orEmpty().contains("teamcity-logs") || it.scriptContent.orEmpty().contains("TC_") }) {
+                    val content = step.scriptContent.orEmpty().replace("%%", "")
+                    assertTrue("${build.name}: ${step.name}", !Regex("%(teamcity[.]|system[.]|env[.]BUILD_NUMBER%|PROVIDER_NAME%)").containsMatchIn(content))
+                }
+            }
+            project.subProjects.forEach { checkProject(it) }
+        }
+        checkProject(googleCloudRootProject(testContextParameters()))
+    }
+}

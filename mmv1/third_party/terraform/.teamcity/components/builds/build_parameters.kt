@@ -206,6 +206,10 @@ fun ParametrizedWithType.configureGoogleSpecificTestParameters(config: AccTestCo
 // ParametrizedWithType.acceptanceTestBuildParams sets build params that affect how commands to run
 //  acceptance tests are templated
 fun ParametrizedWithType.acceptanceTestBuildParams(parallelism: Int, prefix: String, timeout: String, releaseDiffTest: Boolean) {
+    hiddenVariable("env.TC_REVISION", "%system.build.vcs.number%", "Checked out revision")
+    hiddenVariable("env.TC_TRIGGER_USER", "%teamcity.build.triggeredBy.username%", "Trigger user")
+    hiddenVariable("env.TC_PROJECT", "%teamcity.project.id%", "Project ID")
+    hiddenVariable("env.TC_BUILD_TYPE", "%system.teamcity.buildType.id%", "Build type ID")
     hiddenVariable("env.TF_ACC", "1", "Set to a value to run the Acceptance Tests")
     hiddenVariable("env.TF_ACC_REFRESH_AFTER_APPLY", "1", "Set to a value to refresh the state after apply")
     text("PARALLELISM", "%d".format(parallelism))
@@ -268,17 +272,19 @@ fun ParametrizedWithType.vcrEnvironmentVariables(config: AccTestConfiguration, p
 
 // ParametrizedWithType.terraformLoggingParameters sets environment variables and build parameters that
 // affect which logs are shown and allows them to be saved
-fun ParametrizedWithType.terraformLoggingParameters(config: AccTestConfiguration, providerName: String) {
+val logLevels = listOf("OFF", "ERROR", "WARN", "INFO", "DEBUG", "TRACE")
+
+fun ParametrizedWithType.terraformLoggingParameters(providerName: String) {
     // Set logging levels to match old projects
-    text("env.TF_LOG", "DEBUG")
-    text("env.TF_LOG_CORE", "WARN")
-    text("env.TF_LOG_SDK_FRAMEWORK", "INFO")
+    select("env.TF_LOG", "DEBUG", options = logLevels)
+    select("env.TF_LOG_CORE", "WARN", options = logLevels)
+    select("env.TF_LOG_SDK_FRAMEWORK", "INFO", options = logLevels)
 
     // Set where logs are sent
-    text("PROVIDER_NAME", providerName)
-    text("env.TF_LOG_PATH_MASK", "%system.teamcity.build.checkoutDir%/debug-%PROVIDER_NAME%-%env.BUILD_NUMBER%-%teamcity.build.id%-%s.txt") // .txt extension used to make artifacts open in browser, instead of download
+    hiddenVariable("PROVIDER_NAME", providerName, "Provider for this configuration")
+    hiddenVariable("env.PROVIDER_NAME", "%PROVIDER_NAME%", "Provider for artifact names")
+    hiddenVariable("env.TF_LOG_PATH_MASK", "%system.teamcity.build.checkoutDir%/debug-%PROVIDER_NAME%-%env.BUILD_NUMBER%-%teamcity.build.id%-%s.txt", "Debug log destination")
 
-    hiddenPasswordVariable("env.GOOGLE_CREDENTIALS_GCS", config.credentialsGCS, "The Google credentials for copying debug logs to the GCS bucket")
 }
 
 fun ParametrizedWithType.readOnlySettings() {
