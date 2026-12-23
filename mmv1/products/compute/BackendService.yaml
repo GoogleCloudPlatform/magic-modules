@@ -50,9 +50,6 @@ iam_policy:
   parent_resource_attribute: 'name'
   iam_conditions_request_type: 'QUERY_PARAM'
 include_in_tgc_next: true
-tgc_tests:
-  - name: 'TestAccComputeBackendService_backendServiceCustomMetrics_update'
-    skip: 'Test framework problem with single vs multiple block parsing of custom_metrics'
 api_version:
   ga: '2026-11-01'
   # Keep beta+ on legacy /compute/beta/ for alpha,beta-only circuit_breakers.connect_timeout.
@@ -267,6 +264,152 @@ samples:
           connection_persistence_on_unhealthy_backends: null
           tracking_mode: 'PER_CONNECTION'
       - name: 'backend_service_connection_tracking_policy_unset'
+  - name: 'backend_service_custom_metrics_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    tgc_skip_test: 'Test framework problem with single vs multiple block parsing of custom_metrics'
+    resource_id_vars:
+      network_name: 'network'
+      neg_name: 'network-endpoint'
+      backend_service_name: 'backend-service'
+      health_check_name: 'health-check'
+    steps:
+      - name: 'backend_service_custom_metrics_update_start'
+      - name: 'backend_service_custom_metrics_update'
+  - name: 'backend_service_max_duration'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      backend_service_name: 'backend-service'
+      health_check_name: 'health-check'
+    steps:
+      - name: 'backend_service_max_duration'
+        vars:
+          seconds: '2000'
+          nanos: '10000'
+      - name: 'backend_service_max_duration'
+        vars:
+          seconds: '5000'
+          nanos: '20000'
+  - name: 'backend_service_region_neg_backend'
+    primary_resource_id: 'backend'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    resource_id_vars:
+      backend_name: 'backend'
+      neg_name: 'neg'
+      cloud_run_name: 'cr'
+  - name: 'backend_service_update_iap_enabled'
+    primary_resource_id: 'lipsum'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'backend-service'
+    test_vars_overrides:
+      service_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'backend_service_update_iap_enabled'
+        vars:
+          iap_enabled: 'true'
+      - name: 'backend_service_update_iap_enabled'
+        vars:
+          iap_enabled: 'false'
+  - name: 'backend_service_affinity_cookie_ttl_sec'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'backend-service'
+      check_name: 'health-check'
+    test_vars_overrides:
+      service_name: '"tf-test-" + randomSuffix'
+      check_name: '"tf-test-" + acctest.RandString(t, 10)'
+  - name: 'backend_service_preference_external_managed'
+    primary_resource_id: 'lipsum'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'lipsum-backend-service-tf-test-em-'
+      igm_name: 'foobar-instance-group-manager-tf-test-em-'
+      it_name: 'foobar-instance-template-tf-test-em-'
+      hc_name: 'health-check-tf-test-em-'
+    steps:
+      - name: 'backend_service_preference_external_managed'
+        vars:
+          preference: 'DEFAULT'
+          timeout_sec: '10'
+      - name: 'backend_service_preference_external_managed'
+        vars:
+          preference: 'PREFERRED'
+          timeout_sec: '20'
+  - name: 'backend_service_preference_internal_managed'
+    primary_resource_id: 'lipsum'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'lipsum-backend-service-tf-test-im-'
+      igm_name: 'foobar-instance-group-manager-tf-test-im-'
+      it_name: 'foobar-instance-template-tf-test-im-'
+      hc_name: 'health-check-tf-test-im-'
+    steps:
+      - name: 'backend_service_preference_internal_managed'
+        vars:
+          preference: 'DEFAULT'
+          timeout_sec: '10'
+      - name: 'backend_service_preference_internal_managed'
+        vars:
+          preference: 'PREFERRED'
+          timeout_sec: '20'
+  - name: 'backend_service_preference_internal_self_managed'
+    primary_resource_id: 'lipsum'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'lipsum-backend-service-tf-test-ism-'
+      igm_name: 'foobar-instance-group-manager-tf-test-ism-'
+      it_name: 'foobar-instance-template-tf-test-ism-'
+      hc_name: 'health-check-tf-test-ism-'
+    steps:
+      - name: 'backend_service_preference_internal_self_managed'
+        vars:
+          preference: 'DEFAULT'
+          timeout_sec: '10'
+      - name: 'backend_service_preference_internal_self_managed'
+        vars:
+          preference: 'PREFERRED'
+          timeout_sec: '20'
+  - name: 'backend_service_cdn_enabled'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'backend-service'
+      check_name: 'health-check'
+    test_vars_overrides:
+      service_name: '"tf-test-" + randomSuffix'
+      check_name: '"tf-test-" + acctest.RandString(t, 10)'
+  - name: 'backend_service_client_tls_policy'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      backend_service_name: 'backend-service-'
+      policy_name: 'client-tls-policy-'
+      policy2_name: 'client-tls-policy-the-second-'
+    steps:
+      - name: 'backend_service_client_tls_policy_start'
+      - name: 'backend_service_client_tls_policy'
+  - name: 'backend_service_connection_draining'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'backend-service'
+      check_name: 'health-check'
+    test_vars_overrides:
+      service_name: '"tf-test-" + randomSuffix'
+      check_name: '"tf-test-" + acctest.RandString(t, 10)'
+  - name: 'backend_service_https_health_check'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'backend-service'
+      check_name: 'health-check'
+    test_vars_overrides:
+      service_name: '"tf-test-" + randomSuffix'
+      check_name: '"tf-test-" + acctest.RandString(t, 10)'
 parameters:
 properties:
   - name: 'affinityCookieTtlSec'
