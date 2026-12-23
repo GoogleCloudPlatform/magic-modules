@@ -205,7 +205,7 @@ func execTestEAPVCR(changeNumber, genPath, kokoroArtifactsDir string, rnr ExecRu
 		return fmt.Errorf("error adding comment: %w", err)
 	}
 	if len(replayingResult.FailedTests) > 0 {
-		recordingResult, recordingErr := vt.RunParallel(vcr.RunOptions{
+		recordingResult, recordingErr := vt.Run(vcr.RunOptions{
 			Mode:     vcr.Recording,
 			Version:  provider.Private,
 			TestDirs: testDirs,
@@ -237,7 +237,7 @@ func execTestEAPVCR(changeNumber, genPath, kokoroArtifactsDir string, rnr ExecRu
 
 		replayingAfterRecordingResult := vcr.Result{}
 		if len(recordingResult.PassedTests) > 0 {
-			replayingAfterRecordingResult, _ = vt.RunParallel(vcr.RunOptions{
+			replayingAfterRecordingResult, _ = vt.Run(vcr.RunOptions{
 				Mode:     vcr.Replaying,
 				Version:  provider.Private,
 				TestDirs: testDirs,

@@ -957,7 +957,9 @@ exit 0`)
 if [ "$1" = "test" ]; then
   echo > "%s/go_test_$VCR_MODE"
   if [ "$VCR_MODE" = "REPLAYING" ]; then
-    echo "--- FAIL: TestAccComputeInstance_basic (1.00s)"
+    echo '{"Action":"output","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute","Test":"TestAccComputeInstance_basic","Output":"--- FAIL: TestAccComputeInstance_basic (1.00s)\n"}'
+    echo '{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute","Test":"TestAccComputeInstance_basic"}'
+    echo '{"Action":"fail","Package":"github.com/hashicorp/terraform-provider-google-beta/google-beta/services/compute"}'
     exit 1
   fi
 fi
@@ -1096,6 +1098,92 @@ func TestHasVCRDiffs(t *testing.T) {
 				pullRequestComments: []github.PullRequestComment{{ID: 456, Body: tc.diffCommentBody}},
 			}
 			assert.Equal(t, tc.want, hasVCRDiffs(sb.Dir, gh, sb.Runner))
+		})
+	}
+}
+
+func TestExecTestTerraformVCR_UnifiedRun(t *testing.T) {
+	for tn, diffFiles := range map[string][]string{
+		"runFullVCR":    {"google-beta/provider/provider.go"},
+		"multi-service": {"google-beta/services/compute/r.go", "google-beta/services/vertexai/r.go"},
+	} {
+		t.Run(tn, func(t *testing.T) {
+			sb := newSandbox(t)
+			sb.RequireAllowlist()
+			writeScript := func(name, script string) {
+				if err := os.WriteFile(filepath.Join(sb.Dir, name), []byte(script), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			var diffCmd strings.Builder
+			for _, f := range diffFiles {
+				fmt.Fprintf(&diffCmd, "      echo %q\n", f)
+			}
+			writeScript("git", fmt.Sprintf("#!/bin/bash\ncase \"$1\" in\n  clone) mkdir -p \"${@: -1}\" ;;\n  diff) [[ \" $* \" == *\" --name-only \"* ]] && {\n%s  } ;;\nesac\nexit 0\n", diffCmd.String()))
+
+			gcloudLog := filepath.Join(sb.Dir, "gcloud.log")
+			writeScript("gcloud", fmt.Sprintf("#!/bin/bash\necho \"$*\" >> %q\nexit 0\n", gcloudLog))
+
+			goLog := filepath.Join(sb.Dir, "go.log")
+			writeScript("go", fmt.Sprintf(`#!/bin/bash
+if [ "$1" = "list" ]; then
+  printf '%%s\n' github.com/hashicorp/terraform-provider-google-beta/google-beta/services/{compute,storage,vertexai}
+  exit 0
+fi
+if [ "$1" = "test" ]; then
+  echo "${VCR_MODE}|$*" >> %q
+  if [[ "$*" == *"-run=TestAcc "* ]]; then
+    echo '{"Action":"output","Package":"pkg/compute","Test":"TestAccCompute_basic","Output":"--- FAIL: TestAccCompute_basic\n"}'
+    echo '{"Action":"fail","Package":"pkg/compute","Test":"TestAccCompute_basic"}'
+    echo '{"Action":"fail","Package":"pkg/compute"}'
+    echo '{"Action":"fail","Package":"pkg/vertexai","Test":"TestAccVertex/step2"}'
+    echo '{"Action":"fail","Package":"pkg/vertexai","Test":"TestAccVertex"}'
+    echo '{"Action":"fail","Package":"pkg/vertexai"}'
+    exit 1
+  fi
+  echo '{"Action":"output","Package":"pkg/compute","Test":"TestAccCompute_basic","Output":"--- PASS: TestAccCompute_basic\n"}'
+  echo '{"Action":"pass","Package":"pkg/compute","Test":"TestAccCompute_basic"}'
+  echo '{"Action":"pass","Package":"pkg/compute"}'
+  echo '{"Action":"output","Package":"pkg/vertexai","Test":"TestAccVertex/step2","Output":"--- PASS: TestAccVertex/step2\n"}'
+  echo '{"Action":"pass","Package":"pkg/vertexai","Test":"TestAccVertex/step2"}'
+  echo '{"Action":"pass","Package":"pkg/vertexai","Test":"TestAccVertex"}'
+  echo '{"Action":"pass","Package":"pkg/vertexai"}'
+fi`, goLog))
+
+			sb.Runner.WriteFile("diff_comment_id.txt", "456")
+			gh := &mockGithub{
+				calledMethods:       make(map[string][][]any),
+				pullRequest:         github.PullRequest{HeadSha: "mm-sha"},
+				pullRequestComments: []github.PullRequestComment{{ID: 456, Body: "Diff report"}},
+			}
+			ctlr := source.NewController(filepath.Join(sb.Dir, "gopath"), "modular-magician", "token", sb.Runner)
+			vt, err := vcr.NewTester(map[string]string{"SA_KEY": "sa_key"}, "ci-vcr-cassettes", "ci-vcr-logs", sb.Runner.(vcr.ExecRunner), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			assert.NoError(t, execTestTerraformVCR("123", "mm-sha", "build-1", "project-1", "22", "main", sb.Dir, gh, sb.Runner, ctlr, vt, &fakeGCS{objects: map[string][]byte{}}))
+
+			rawGo, _ := os.ReadFile(goLog)
+			calls := strings.Split(strings.TrimSpace(string(rawGo)), "\n")
+			if assert.Len(t, calls, 3, "expected 1 go test invocation per phase") {
+				assert.Contains(t, calls[0], "REPLAYING|")
+				assert.Contains(t, calls[0], "-json -p 16 -parallel 32 -run=TestAcc ")
+				assert.Contains(t, calls[1], "RECORDING|")
+				assert.Contains(t, calls[1], "-json -p 4 -parallel 16 -run=^(TestAccCompute_basic|TestAccVertex)$")
+				assert.Contains(t, calls[2], "REPLAYING|")
+				assert.Contains(t, calls[2], "-json -p 16 -parallel 32 -run=^(TestAccCompute_basic|TestAccVertex)$")
+			}
+
+			rawGcloud, _ := os.ReadFile(gcloudLog)
+			assert.Contains(t, string(rawGcloud), "build-log/recording_build/")
+			assert.Contains(t, string(rawGcloud), "build-log/replaying_build_after_recording/")
+
+			if assert.Len(t, gh.calledMethods["UpdateComment"], 2) {
+				assert.Contains(t, gh.calledMethods["UpdateComment"][0][1].(string), "TestAccVertex__step2")
+				assert.Contains(t, gh.calledMethods["UpdateComment"][1][1].(string), "All tests passed!")
+			}
 		})
 	}
 }
