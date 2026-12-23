@@ -59,10 +59,6 @@ fun mmUpstream(parentProject: String, providerName: String, vcsRoot: GitVcsRoot,
         }
         buildType(serviceSweeperManualConfig)
         buildType(serviceSweeperCronConfig)
-
-        params{
-            configureGoogleSpecificTestParameters(config)
-        }
     }
 }
 
