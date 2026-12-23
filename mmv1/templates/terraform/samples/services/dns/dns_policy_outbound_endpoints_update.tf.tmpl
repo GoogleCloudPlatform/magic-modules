@@ -1,0 +1,54 @@
+resource "google_compute_network" "default" {
+  name                    = "{{index $.ResourceIdVars "network_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "default" {
+  name          = "{{index $.ResourceIdVars "subnetwork_name"}}"
+  ip_cidr_range = "10.10.0.0/16"
+  region        = "us-central1"
+  network       = google_compute_network.default.id
+}
+
+resource "google_compute_subnetwork" "proxy_subnet" {
+  name          = "{{index $.ResourceIdVars "proxy_subnetwork_name"}}"
+  ip_cidr_range = "10.20.0.0/24"
+  region        = "us-central1"
+  purpose       = "REGIONAL_MANAGED_PROXY"
+  role          = "ACTIVE"
+  network       = google_compute_network.default.id
+}
+
+resource "google_dns_outbound_endpoint" "endpoint_1" {
+  name        = "{{index $.ResourceIdVars "endpoint_1_name"}}"
+  location    = "us-central1"
+  network     = google_compute_network.default.id
+  subnetwork  = google_compute_subnetwork.default.id
+  endpoint_ip = "10.10.0.5"
+  depends_on  = [google_compute_subnetwork.proxy_subnet]
+}
+
+resource "google_dns_outbound_endpoint" "endpoint_2" {
+  name        = "{{index $.ResourceIdVars "endpoint_2_name"}}"
+  location    = "us-central1"
+  network     = google_compute_network.default.id
+  subnetwork  = google_compute_subnetwork.default.id
+  endpoint_ip = "10.10.0.6"
+  depends_on  = [google_compute_subnetwork.proxy_subnet]
+}
+
+resource "google_dns_policy" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "policy_name"}}"
+  networks {
+    network_url = google_compute_network.default.id
+  }
+  alternative_name_server_config {
+    target_name_servers {
+      ipv4_address    = "192.168.1.1"
+      forwarding_path = "private"
+    }
+    outbound_endpoints {
+      name = google_dns_outbound_endpoint.{{index $.Vars "endpoint"}}.id
+    }
+  }
+}
