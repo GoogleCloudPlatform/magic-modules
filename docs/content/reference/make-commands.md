@@ -40,6 +40,19 @@ You can clean up by running the following command in your downstream repositorie
 git checkout -- . && git clean -f google/ google-beta/ website/
 ```
 
+### `make tgc` and `make clean-tgc`
+
+Generates `terraform-google-conversion` (TGC) code into `OUTPUT_PATH`.
+
+```bash
+make clean-tgc OUTPUT_PATH="/abs/path/to/terraform-google-conversion" # optional, clears generated dirs
+make tgc OUTPUT_PATH="/abs/path/to/terraform-google-conversion"
+```
+
+- `OUTPUT_PATH`: Required. Must be an **absolute** path because `make tgc` changes into `mmv1/` before invoking the generator.
+
+See [Add TGC conversion]({{< ref "/convert/add-new-resource-tgc" >}}) for downstream build and test commands.
+
 ### Container-based environment
 
 > [!WARNING]
