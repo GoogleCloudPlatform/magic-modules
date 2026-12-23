@@ -1,0 +1,37 @@
+resource "google_compute_target_pool" "foo-tp" {
+  provider    = google-beta
+  description = "Resource created for Terraform acceptance testing"
+  instances   = ["us-central1-a/foo", "us-central1-b/bar"]
+  name        = "{{index $.ResourceIdVars "pool_name"}}-foo"
+}
+
+resource "google_compute_forwarding_rule" "{{$.PrimaryResourceId}}" {
+  provider    = google-beta
+  description = "Resource created for Terraform acceptance testing"
+  ip_protocol = "UDP"
+  name        = "{{index $.ResourceIdVars "id_1_rule_name"}}"
+  port_range  = "80-81"
+  target      = google_compute_target_pool.foo-tp.self_link
+
+  service_directory_registrations {
+    namespace = google_service_directory_namespace.examplens.namespace_id
+    service   = google_service_directory_service.examplesvc.service_id
+  }
+}
+
+resource "google_service_directory_namespace" "examplens" {
+  provider     = google-beta
+  namespace_id = "{{index $.ResourceIdVars "id_2_namespace_id"}}"
+  location     = "us-central1"
+}
+
+resource "google_service_directory_service" "examplesvc" {
+  provider   = google-beta
+  service_id = "{{index $.ResourceIdVars "id_3_service_id"}}"
+  namespace  = google_service_directory_namespace.examplens.id
+
+  metadata = {
+    stage  = "prod"
+    region = "us-central1"
+  }
+}

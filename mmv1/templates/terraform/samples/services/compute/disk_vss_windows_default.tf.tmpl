@@ -1,0 +1,7 @@
+resource "google_compute_disk" "{{$.PrimaryResourceId}}" {
+  provider = google-beta
+  name     = "{{index $.ResourceIdVars "disk_name"}}"
+  size     = 10
+  type     = "pd-ssd"
+  zone     = "us-central1-a"
+}

@@ -1,0 +1,11 @@
+resource "google_compute_health_check" "{{$.PrimaryResourceId}}" {
+  check_interval_sec  = 3
+  description         = "Resource created for Terraform acceptance testing"
+  healthy_threshold   = 3
+  name                = "{{index $.ResourceIdVars "health_check_name"}}"
+  timeout_sec         = 2
+  unhealthy_threshold = 3
+  tcp_health_check {
+    port = 443
+  }
+}

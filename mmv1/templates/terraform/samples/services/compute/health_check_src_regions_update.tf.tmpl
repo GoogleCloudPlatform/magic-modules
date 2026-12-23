@@ -1,0 +1,9 @@
+resource "google_compute_health_check" "{{$.PrimaryResourceId}}" {
+  name               = "{{index $.ResourceIdVars "health_check_name"}}"
+  description        = "{{index $.Vars "description"}}"
+  check_interval_sec = 30
+  source_regions     = {{index $.Vars "source_regions"}}
+  http_health_check {
+    port = "80"
+  }
+}

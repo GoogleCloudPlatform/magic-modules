@@ -287,6 +287,39 @@ samples:
       - name: 'region_backend_service_metadatas'
       - name: 'region_backend_service_metadatas_update'
       - name: 'region_backend_service_metadatas_unset'
+  - name: 'region_backend_service_ilb_unspecified_protocol'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'backend-service'
+      check_name: 'health-check'
+    test_vars_overrides:
+      service_name: '"tf-test-" + randomSuffix'
+      check_name: '"tf-test-" + acctest.RandString(t, 10)'
+  - name: 'region_backend_service_update_iap_enabled'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'foo-'
+    steps:
+      - name: 'region_backend_service_update_iap_enabled'
+        vars:
+          iap_enabled: 'true'
+      - name: 'region_backend_service_update_iap_enabled'
+        vars:
+          iap_enabled: 'false'
+  - name: 'region_backend_service_internal_managed_multiple_backends'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    # Key ordering preserves acctest.RandString call order for VCR replay.
+    resource_id_vars:
+      id_1_igm_name: 'igm'
+      id_2_hc_name: 'health-check'
+      service_name: 'backend-service'
+    test_vars_overrides:
+      id_1_igm_name: '"tf-test-" + acctest.RandString(t, 10)'
+      id_2_hc_name: '"tf-test-" + acctest.RandString(t, 10)'
+      service_name: '"tf-test-" + randomSuffix'
 parameters:
   - name: 'region'
     type: ResourceRef
