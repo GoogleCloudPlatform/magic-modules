@@ -1,0 +1,7 @@
+// Preserve an explicitly configured empty or all-default block on Create so
+// default_from_api + allow_empty_object does not drift on read.
+if v, ok := d.Get("natural_language_query_understanding_config").([]interface{}); ok && len(v) > 0 {
+	if _, exists := obj["naturalLanguageQueryUnderstandingConfig"]; !exists {
+		obj["naturalLanguageQueryUnderstandingConfig"] = make(map[string]interface{})
+	}
+}
