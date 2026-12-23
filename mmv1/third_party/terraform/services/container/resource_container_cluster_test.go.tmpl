@@ -21274,6 +21274,8 @@ resource "google_container_cluster" "primary" {
 }
 
 func TestAccContainerCluster_desiredEmulatedVersionAutopilot(t *testing.T) {
+	// Skip until GKE re-enables two-step rollback-safe upgrades for Autopilot clusters.
+	acctest.SkipTestUntil(t, "2027-03-01")
 	t.Parallel()
 	clusterName := fmt.Sprintf("tf-test-cluster-auto-%s", acctest.RandString(t, 10))
 	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
