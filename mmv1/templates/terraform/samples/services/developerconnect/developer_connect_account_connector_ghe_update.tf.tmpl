@@ -1,0 +1,53 @@
+resource "google_secret_manager_secret" "ghe_ac_client_id_update" {
+  secret_id = "{{index $.ResourceIdVars "client_id_upd_secret_name"}}"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "ghe_ac_client_id_upd_version" {
+  secret = google_secret_manager_secret.ghe_ac_client_id_update.name
+  secret_data = "dummy-client-id-update"
+}
+
+resource "google_secret_manager_secret" "ghe_ac_client_secret_update" {
+  secret_id = "{{index $.ResourceIdVars "client_secret_upd_secret_name"}}"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "ghe_ac_client_sec_upd_version" {
+  secret = google_secret_manager_secret.ghe_ac_client_secret_update.name
+  secret_data = "dummy-client-secret-update"
+}
+
+resource "google_developer_connect_account_connector" "{{$.PrimaryResourceId}}" {
+  location = "us-central1"
+  account_connector_id = "{{index $.ResourceIdVars "account_connector_name"}}"
+  
+  annotations = {
+    "foo": "bar"
+  }
+  
+  labels = {
+    "bar": "foo"
+  }
+  
+  custom_oauth_config {
+      auth_uri = "https://ghe.proctor-staging-test.com/login/oauth/authorize"
+      client_id = google_secret_manager_secret_version.ghe_ac_client_id_upd_version.secret_data
+      client_secret = google_secret_manager_secret_version.ghe_ac_client_sec_upd_version.secret_data
+      token_uri = "https://ghe.proctor-staging-test.com/login/oauth/access_token"
+      host_uri = "https://ghe.proctor-staging-test.com"
+      scm_provider = "GITLAB_ENTERPRISE"
+      scopes = ["repo", "user"]
+      pkce_disabled = true
+  }
+
+  lifecycle {
+    ignore_changes = [
+      custom_oauth_config[0].client_secret,
+    ]
+  }
+}
