@@ -1,0 +1,5 @@
+// Undeploying never changes the endpoint's traffic split. The API rejects the
+// request while this model still receives traffic.
+obj = map[string]interface{}{
+	"deployedModelId": d.Get("deployed_model_id").(string),
+}
