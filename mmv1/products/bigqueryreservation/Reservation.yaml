@@ -39,6 +39,52 @@ samples:
       - name: bigquery_reservation_with_disaster_recovery
         resource_id_vars:
           name: my-reservation
+  - name: bigquery_reservation_group_update
+    primary_resource_id: reservation
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: reservation
+      group_name: res-group
+    test_vars_overrides:
+      name: '"tf-test-reservation-" + randomSuffix'
+      group_name: '"tf-test-res-group-" + randomSuffix'
+    steps:
+      - vars:
+          reservation_group: google_bigquery_reservation_group.reservation_group.name
+      - vars:
+          reservation_group: null
+  - name: bigquery_reservation_disaster_recovery_update
+    primary_resource_id: reservation
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: reservation
+    test_vars_overrides:
+      name: '"tf-test-reservation-" + randomSuffix'
+    steps:
+      - vars:
+          secondary_location: us-west1
+      - vars:
+          secondary_location: null
+  - name: bigquery_reservation_scaling_mode_update
+    primary_resource_id: reservation
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: reservation
+    test_vars_overrides:
+      name: '"tf-test-reservation-" + randomSuffix'
+    steps:
+      - vars:
+          ignore_idle_slots: "true"
+          max_slots: "100"
+          scaling_mode: AUTOSCALE_ONLY
+      - vars:
+          ignore_idle_slots: "false"
+          max_slots: "50"
+          scaling_mode: ALL_SLOTS
+      - vars:
+          ignore_idle_slots: "false"
+          max_slots: null
+          scaling_mode: null
 parameters:
   - name: location
     type: String
