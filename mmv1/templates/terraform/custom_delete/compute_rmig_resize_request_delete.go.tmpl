@@ -6,7 +6,7 @@ if err != nil {
 
 // Get cancel url
 var cancelUrl string
-cancelUrl, err = tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/regions/{{"{{"}}region{{"}}"}}/instanceGroupManagers/{{"{{"}}instance_group_manager{{"}}"}}/resizeRequests/{{"{{"}}name{{"}}"}}/cancel")
+cancelUrl, err = tpgresource.ReplaceVars(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{"{{"}}project{{"}}"}}/regions/{{"{{"}}region{{"}}"}}/instanceGroupManagers/{{"{{"}}instance_group_manager{{"}}"}}/resizeRequests/{{"{{"}}name{{"}}"}}/cancel")
 
 if err != nil {
 	return err
@@ -14,7 +14,7 @@ if err != nil {
 
 // Get delete url
 var deleteUrl string
-deleteUrl, err = tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/regions/{{"{{"}}region{{"}}"}}/instanceGroupManagers/{{"{{"}}instance_group_manager{{"}}"}}/resizeRequests/{{"{{"}}name{{"}}"}}")
+deleteUrl, err = tpgresource.ReplaceVars(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{"{{"}}project{{"}}"}}/regions/{{"{{"}}region{{"}}"}}/instanceGroupManagers/{{"{{"}}instance_group_manager{{"}}"}}/resizeRequests/{{"{{"}}name{{"}}"}}")
 if err != nil {
 	return err
 }
@@ -29,6 +29,9 @@ if d.Get("state") == "CREATING" || d.Get("state") == "ACCEPTED" {
 		RawURL: cancelUrl,
 		UserAgent: userAgent,
 		Timeout: d.Timeout(schema.TimeoutDelete),
+{{- if $.ApiVersion }}
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 	})
 
 	if err != nil {
@@ -52,6 +55,9 @@ res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 	RawURL: deleteUrl,
 	UserAgent: userAgent,
 	Timeout: d.Timeout(schema.TimeoutDelete),
+{{- if $.ApiVersion }}
+	ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 })
 
 err = ComputeOperationWaitTime(

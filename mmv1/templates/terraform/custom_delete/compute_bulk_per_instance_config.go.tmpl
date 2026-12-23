@@ -30,7 +30,7 @@ if v, ok := d.GetOk("instances"); ok {
 
 if len(instanceUrls) > 0 {
 
-  	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/zones/{{"{{"}}zone{{"}}"}}/instanceGroupManagers/{{"{{"}}instance_group_manager{{"}}"}}/deleteInstances")
+  	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{"{{"}}project{{"}}"}}/zones/{{"{{"}}zone{{"}}"}}/instanceGroupManagers/{{"{{"}}instance_group_manager{{"}}"}}/deleteInstances")
   	if err != nil {
   		return err
   	}
@@ -52,6 +52,9 @@ if len(instanceUrls) > 0 {
   		Body:      obj,
   		Timeout:   d.Timeout(schema.TimeoutDelete),
   		Headers:   headers,
+{{- if $.ApiVersion }}
+  		ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
   	})
 
   	if err != nil {
@@ -66,7 +69,7 @@ if len(instanceUrls) > 0 {
   	}
 
 	// Poll listManagedInstances until deleted instances are gone
-	listUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/zones/{{"{{"}}zone{{"}}"}}/instanceGroupManagers/{{"{{"}}instance_group_manager{{"}}"}}/listManagedInstances")
+	listUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{"{{"}}project{{"}}"}}/zones/{{"{{"}}zone{{"}}"}}/instanceGroupManagers/{{"{{"}}instance_group_manager{{"}}"}}/listManagedInstances")
 	if err != nil {
 		return err
 	}
@@ -78,6 +81,9 @@ if len(instanceUrls) > 0 {
 			Project:   project,
 			RawURL:    listUrl,
 			UserAgent: userAgent,
+{{- if $.ApiVersion }}
+			ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 		})
 		if err != nil {
 			return retry.NonRetryableError(fmt.Errorf("Error listing managed instances: %s", err))

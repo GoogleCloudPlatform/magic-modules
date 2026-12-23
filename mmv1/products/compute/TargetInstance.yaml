@@ -41,6 +41,8 @@ async:
   result:
     resource_inside_response: false
 collection_url_key: 'items'
+api_version:
+  ga: '2026-11-01'
 custom_code:
   post_create: 'templates/terraform/post_create/compute_target_instance_security_policy.go.tmpl'
 # excluding identity due to zone value inconsistency
@@ -106,6 +108,7 @@ properties:
     type: String
     description: 'The URL of the network this target instance uses to forward traffic. If not specified, the traffic will be forwarded to the network that the default network interface belongs to.'
     immutable: true
+    diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
   - name: 'description'
     type: String
     description: 'An optional description of this resource.'
@@ -137,5 +140,6 @@ properties:
     type: String
     description: |
       The resource URL for the security policy associated with this target instance.
+    diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
     update_url: 'projects/{{project}}/zones/{{zone}}/targetInstances/{{name}}/setSecurityPolicy'
     update_verb: 'POST'

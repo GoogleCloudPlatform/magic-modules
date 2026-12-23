@@ -60,6 +60,6 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
   {{- if $.ResourceMetadata.ProductMetadata.IsTgcCompiler }}
   return tgcresource.GetFullUrl(config, relPath, "{{$.ResourceMetadata.CaiProductLegacyBaseUrl}}"), nil
   {{- else }}
-  return transport_tpg.BaseUrl(Product, config) + relPath, nil
+  return transport_tpg.{{ if $.ResourceMetadata.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config) + relPath, nil
   {{- end }}
 }

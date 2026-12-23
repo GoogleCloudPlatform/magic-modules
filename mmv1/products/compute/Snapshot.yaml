@@ -56,6 +56,8 @@ iam_policy:
     - 'projects/{{project}}/global/snapshots/{{name}}'
     - '{{name}}'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   tgc_decoder: 'templates/tgc_next/decoders/compute_snapshot.go.tmpl'
   decoder: 'templates/terraform/decoders/snapshot.go.tmpl'

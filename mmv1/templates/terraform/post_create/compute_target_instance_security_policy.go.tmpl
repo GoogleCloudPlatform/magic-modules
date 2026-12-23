@@ -7,7 +7,7 @@ if v, ok := d.GetOkExists("security_policy"); !tpgresource.IsEmptyValue(reflect.
   }
   obj["security_policy"] = securityPolicyProp
 
-  url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/zones/{{"{{"}}zone{{"}}"}}/targetInstances/{{"{{"}}name{{"}}"}}/setSecurityPolicy")
+  url, err := tpgresource.ReplaceVars(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{"{{"}}project{{"}}"}}/zones/{{"{{"}}zone{{"}}"}}/targetInstances/{{"{{"}}name{{"}}"}}/setSecurityPolicy")
   if err != nil {
     return err
   }
@@ -19,6 +19,9 @@ if v, ok := d.GetOkExists("security_policy"); !tpgresource.IsEmptyValue(reflect.
     RawURL:    url,
     UserAgent: userAgent,
     Body:      obj,
+{{- if $.ApiVersion }}
+    ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
   })
 
   if err != nil {

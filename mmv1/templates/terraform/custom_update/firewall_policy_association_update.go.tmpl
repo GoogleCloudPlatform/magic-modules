@@ -25,7 +25,7 @@ userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
 		obj["firewallPolicy"] = firewallPolicyProp
 	}
 
-	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"locations/global/firewallPolicies/{{"{{"}}firewall_policy{{"}}"}}/addAssociation?replaceExistingAssociation=true")
+	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"locations/global/firewallPolicies/{{"{{"}}firewall_policy{{"}}"}}/addAssociation?replaceExistingAssociation=true")
 	if err != nil {
 		return err
 	}
@@ -47,6 +47,9 @@ userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
 		Body:      obj,
 		Timeout:   d.Timeout(schema.TimeoutUpdate),
 		Headers:   headers,
+{{- if $.ApiVersion }}
+		ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 	})
 	//following section is the area of the `custom_update` function for this resource that is different
 	//`custom_update` was necessary over a `post_update"` because of the change to the error handler
