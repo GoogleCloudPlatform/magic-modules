@@ -323,6 +323,32 @@ samples:
       - name: datastream_connection_profile_oracle_asm_and_ssl_update_secret
       - name: datastream_connection_profile_oracle_asm_and_ssl_unset_ssl
       - name: datastream_connection_profile_oracle_asm_and_ssl_unset_asm
+  - name: datastream_connection_profile_dataverse
+    primary_resource_id: default
+    resource_id_vars:
+      connection_profile_id: dataverse-profile
+      secret_id: dataverse-secret
+    steps:
+      - name: datastream_connection_profile_dataverse
+        vars:
+          tenant_id: 00000000-0000-0000-0000-000000000001
+          environment_url: org1.crm.dynamics.com
+          client_id: client-id-1
+          raw_value: secret-value-1
+      - name: datastream_connection_profile_dataverse
+        vars:
+          tenant_id: 00000000-0000-0000-0000-000000000002
+          environment_url: org2.crm.dynamics.com
+          client_id: client-id-2
+          raw_value: secret-value-2
+      - name: datastream_connection_profile_dataverse_secret_manager
+      - name: datastream_connection_profile_dataverse_secret_manager_update
+      - name: datastream_connection_profile_dataverse
+        vars:
+          tenant_id: 00000000-0000-0000-0000-000000000002
+          environment_url: org2.crm.dynamics.com
+          client_id: client-id-2
+          raw_value: secret-value-3
 parameters:
   - name: connectionProfileId
     type: String

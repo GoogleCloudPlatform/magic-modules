@@ -1,0 +1,17 @@
+resource "google_datastream_connection_profile" "{{$.PrimaryResourceId}}" {
+  display_name              = "Dataverse Source"
+  location                  = "us-central1"
+  connection_profile_id     = "{{index $.ResourceIdVars "connection_profile_id"}}"
+  create_without_validation = true
+
+  dataverse_profile {
+    tenant_id       = "{{index $.Vars "tenant_id"}}"
+    environment_url = "{{index $.Vars "environment_url"}}"
+    oauth_client_credentials {
+      client_id = "{{index $.Vars "client_id"}}"
+      client_secret {
+        raw_value = "{{index $.Vars "raw_value"}}"
+      }
+    }
+  }
+}
