@@ -62,6 +62,15 @@ samples:
       - name: netapp_backup_policy_full
         resource_id_vars:
           backup_policy_full_name: test-backup-policy-full
+  - name: netapp_backup_policy_full_update
+    primary_resource_id: test_backup_policy_full
+    exclude_basic_doc: true
+    resource_id_vars:
+      backup_policy_full_name: test-backup-policy-full
+    steps:
+      - name: netapp_backup_policy_full_update_initial
+      - name: netapp_backup_policy_full_update
+      - name: netapp_backup_policy_full_update_disable
 parameters:
   - name: location
     type: String
