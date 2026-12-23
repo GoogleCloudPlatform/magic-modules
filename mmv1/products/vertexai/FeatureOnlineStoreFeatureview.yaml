@@ -85,6 +85,25 @@ samples:
         min_version: beta
         resource_id_vars:
           name: example_feature_view_vector_search
+  - name: vertex_ai_featureonlinestore_featureview_feature_registry_update
+    primary_resource_id: featureregistry_featureview
+    exclude_basic_doc: true
+    resource_id_vars:
+      store_name: featureonlinestore
+      dataset_id: dataset1_featureview
+      table_id: bq_table
+      feature_group_name: feature_group
+      name: fv
+    test_vars_overrides:
+      store_name: '"tf_test_featureonlinestore" + randomSuffix'
+      name: '"tf_test_fv" + randomSuffix'
+    steps:
+      - name: vertex_ai_featureonlinestore_featureview_feature_registry_update
+        vars:
+          feature_ref: sample_feature
+      - name: vertex_ai_featureonlinestore_featureview_feature_registry_update
+        vars:
+          feature_ref: updated_feature
 parameters:
   - name: featureOnlineStore
     type: String
