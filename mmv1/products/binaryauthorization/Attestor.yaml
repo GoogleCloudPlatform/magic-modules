@@ -52,6 +52,28 @@ samples:
           note_name: 'test-attestor-note'
           key_name: 'test-attestor-key'
           keyring_name: 'test-attestor-key-ring'
+  - name: binary_authorization_attestor_minimal
+    primary_resource_id: attestor
+    exclude_basic_doc: true
+  - name: binary_authorization_attestor_full
+    primary_resource_id: attestor
+    exclude_basic_doc: true
+  - name: binary_authorization_attestor_bootstrapped_kms
+    primary_resource_id: attestor
+    exclude_basic_doc: true
+    steps:
+      - name: binary_authorization_attestor_bootstrapped_kms
+        resource_id_vars:
+          kms_key: kms-key
+        test_vars_overrides:
+          kms_key: kms.BootstrapKMSKeyWithPurpose(t, "ASYMMETRIC_SIGN").CryptoKey.Name
+  - name: binary_authorization_attestor_update
+    primary_resource_id: attestor
+    exclude_basic_doc: true
+    steps:
+      - name: binary_authorization_attestor_minimal
+      - name: binary_authorization_attestor_full
+      - name: binary_authorization_attestor_minimal
 parameters:
 properties:
   - name: 'name'
