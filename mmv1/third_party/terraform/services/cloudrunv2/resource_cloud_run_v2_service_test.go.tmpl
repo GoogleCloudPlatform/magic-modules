@@ -1214,6 +1214,70 @@ resource "google_cloud_run_v2_service" "default" {
 }
 
 {{ if ne $.TargetVersionName `ga` -}}
+// Check computed scope values explicitly. An empty plan alone cannot detect a
+// change to an omitted Optional+Computed field.
+func TestAccCloudRunV2Service_ambientNetworkingScope(t *testing.T) {
+	t.Parallel()
+
+	const address = "google_cloud_run_v2_service.default"
+	const block = "template.0.ambient_networking.0."
+	name := "tf-test-ambient-" + acctest.RandString(t, 10)
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		CheckDestroy:             testAccCheckCloudRunV2ServiceDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccCloudRunV2ServiceAmbientScope(name, false, "", "300s"),
+				Check:  resource.TestCheckResourceAttr(address, block+"enabled", "false"),
+			},
+			{
+				Config: testAccCloudRunV2ServiceAmbientScope(name, true, "", "300s"),
+				Check:  resource.TestCheckResourceAttr(address, block+"ambient_scope", "AMBIENT_SCOPE_REGIONAL"),
+			},
+			{
+				Config: testAccCloudRunV2ServiceAmbientScope(name, true, "AMBIENT_SCOPE_GLOBAL", "300s"),
+				Check:  resource.TestCheckResourceAttr(address, block+"ambient_scope", "AMBIENT_SCOPE_GLOBAL"),
+			},
+			{
+				Config: testAccCloudRunV2ServiceAmbientScope(name, true, "", "360s"),
+				Check:  resource.TestCheckResourceAttr(address, block+"ambient_scope", "AMBIENT_SCOPE_GLOBAL"),
+			},
+		},
+	})
+}
+
+func testAccCloudRunV2ServiceAmbientScope(name string, enabled bool, scope, timeout string) string {
+	scopeConfig := ""
+	if scope != "" {
+		scopeConfig = fmt.Sprintf("ambient_scope = %q", scope)
+	}
+
+	return fmt.Sprintf(`
+resource "google_cloud_run_v2_service" "default" {
+  provider            = google-beta
+  name                = %q
+  location            = "us-central1"
+  deletion_protection = false
+
+  template {
+    execution_environment = "EXECUTION_ENVIRONMENT_GEN2"
+    timeout               = %q
+
+    ambient_networking {
+      enabled = %t
+      %s
+    }
+
+    containers {
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
+    }
+  }
+}
+`, name, timeout, enabled, scopeConfig)
+}
+
 func TestAccCloudRunV2Service_cloudrunv2ServiceMeshUpdate(t *testing.T) {
 	t.Parallel()
 

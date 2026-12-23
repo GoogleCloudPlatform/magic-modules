@@ -59,6 +59,66 @@ samples:
           cloud_run_service_name: 'cloudrun-service'
         ignore_read_extra:
           - 'deletion_protection'
+  - name: 'cloudrunv2_service_ambient_networking'
+    primary_resource_id: 'default'
+    min_version: 'beta'
+    steps:
+      - name: 'cloudrunv2_service_ambient_networking'
+        resource_id_vars:
+          cloud_run_service_name: 'ambient-client'
+        vars:
+          enabled: 'true'
+          scope: 'AMBIENT_SCOPE_GLOBAL'
+          timeout: '300s'
+        # Deletion protection is local to Terraform and cannot be imported.
+        ignore_read_extra:
+          - 'deletion_protection'
+      - name: 'cloudrunv2_service_ambient_networking'
+        resource_id_vars:
+          cloud_run_service_name: 'ambient-client'
+        vars:
+          enabled: 'true'
+          scope: 'AMBIENT_SCOPE_GLOBAL'
+          timeout: '360s'
+        # Deletion protection is local to Terraform and cannot be imported.
+        ignore_read_extra:
+          - 'deletion_protection'
+      - name: 'cloudrunv2_service_ambient_networking'
+        resource_id_vars:
+          cloud_run_service_name: 'ambient-client'
+        vars:
+          enabled: 'true'
+          scope: 'AMBIENT_SCOPE_REGIONAL'
+          timeout: '360s'
+        # Deletion protection is local to Terraform and cannot be imported.
+        ignore_read_extra:
+          - 'deletion_protection'
+      - name: 'cloudrunv2_service_ambient_networking_disabled'
+        resource_id_vars:
+          cloud_run_service_name: 'ambient-client'
+        vars:
+          timeout: '360s'
+        # Deletion protection is local to Terraform and cannot be imported.
+        ignore_read_extra:
+          - 'deletion_protection'
+      - name: 'cloudrunv2_service_ambient_networking'
+        resource_id_vars:
+          cloud_run_service_name: 'ambient-client'
+        vars:
+          enabled: 'true'
+          scope: 'AMBIENT_SCOPE_GLOBAL'
+          timeout: '300s'
+        # Deletion protection is local to Terraform and cannot be imported.
+        ignore_read_extra:
+          - 'deletion_protection'
+      - name: 'cloudrunv2_service_ambient_networking_unset'
+        resource_id_vars:
+          cloud_run_service_name: 'ambient-client'
+        vars:
+          timeout: '360s'
+        # Deletion protection is local to Terraform and cannot be imported.
+        ignore_read_extra:
+          - 'deletion_protection'
   - name: 'cloudrunv2_service_scaling_controls'
     primary_resource_id: 'default'
     steps:
@@ -578,6 +638,30 @@ properties:
             type: Double
             description: |-
               Determines a threshold for concurrency utilization before scaling begins. Accepted values are between 0.1 and 0.95 (inclusive) or 0.0 to disable concurrency utilization as threshold for scaling. CPU and concurrency scaling cannot both be disabled.
+      - name: 'ambientNetworking'
+        allow_empty_object: true
+        type: NestedObject
+        min_version: 'beta'
+        description: |-
+          Configures [ambient networking](https://cloud.google.com/run/docs/configuring/ambient-networking)
+          for this revision. Requires the second generation execution environment.
+        properties:
+          - name: 'enabled'
+            type: Boolean
+            required: true
+            send_empty_value: true
+            description: Whether to enable ambient networking.
+          - name: 'ambientScope'
+            type: Enum
+            default_from_api: true
+            description: |-
+              Routing scope for ambient networking. Cloud Run defaults to regional on creation.
+              Omitting the scope on update leaves it unmanaged. To switch back to regional,
+              explicitly set AMBIENT_SCOPE_REGIONAL.
+              Use global scope for Express links.
+            enum_values:
+              - 'AMBIENT_SCOPE_REGIONAL'
+              - 'AMBIENT_SCOPE_GLOBAL'
       - name: 'vpcAccess'
         type: NestedObject
         description: |-
