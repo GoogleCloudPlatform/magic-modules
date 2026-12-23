@@ -28,6 +28,7 @@ references:
   api: 'https://cloud.google.com/compute/docs/reference/v1/forwardingRules'
 docs:
 base_url: 'projects/{{project}}/regions/{{region}}/forwardingRules'
+read_query_params: '?view=FULL'
 has_self_link: true
 immutable: true
 timeouts:
@@ -263,6 +264,16 @@ samples:
         ignore_read_extra:
           - 'port_range'
           - 'target'
+  - name: 'forwarding_rule_internal_managed_metadata_filters'
+    primary_resource_id: 'default'
+    steps:
+      - name: 'forwarding_rule_internal_managed_metadata_filters'
+        resource_id_vars:
+          forwarding_rule_name: 'metadata-filters-forwarding-rule'
+          region_target_http_proxy_name: 'metadata-filters-proxy'
+          region_url_map_name: 'metadata-filters-url-map'
+          region_backend_service_name: 'metadata-filters-backend'
+          network_name: 'metadata-filters-net'
 virtual_fields:
   - name: 'recreate_closed_psc'
     description: This is used in PSC consumer ForwardingRule to make terraform recreate the ForwardingRule when the status is closed
@@ -711,3 +722,83 @@ properties:
       Partial URL, as in:
         * `projects/{{projectId}}/regions/region/publicDelegatedPrefixes/{{sub-pdp-name}}`
         * `regions/{{region}}/publicDelegatedPrefixes/{{sub-pdp-name}}`
+  - name: 'selfLinkWithId'
+    type: String
+    description: 'Server-defined URL with id for the resource.'
+    output: true
+  - name: 'attachedExtensions'
+    type: Array
+    description: |
+      The extensions that are attached to this forwarding rule.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: 'reference'
+          type: String
+          description: |
+            The resource name of the attached extension.
+          output: true
+  - name: 'metadataFilters'
+    type: Array
+    description: |
+      Opaque filter criteria used by Loadbalancer to restrict routing
+      configuration to a limited set xDS compliant clients. In their xDS
+      requests to Loadbalancer, xDS clients present node metadata. If a
+      match takes place, the relevant routing configuration is made available
+      to those proxies.
+
+      For each metadataFilter in this list, if its filterMatchCriteria is set
+      to MATCH_ANY, at least one of the filterLabels must match the
+      corresponding label provided in the metadata. If its filterMatchCriteria
+      is set to MATCH_ALL, then all of its filterLabels must match with
+      corresponding labels in the provided metadata.
+
+      metadataFilters specified here can be overridden by those specified in
+      the UrlMap that this ForwardingRule references.
+
+      For regional ForwardingRules, metadataFilters only applies to
+      Loadbalancers that have their loadBalancingScheme set to
+      INTERNAL_MANAGED with an HTTP or HTTPS target proxy.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: 'filterMatchCriteria'
+          type: Enum
+          description: |
+            Specifies how individual filterLabel matches within the list of
+            filterLabels contribute towards the overall metadataFilter match.
+
+            MATCH_ANY - At least one of the filterLabels must have a matching
+            label in the provided metadata.
+            MATCH_ALL - All filterLabels must have matching labels in the
+            provided metadata.
+          required: true
+          enum_values:
+            - 'MATCH_ANY'
+            - 'MATCH_ALL'
+        - name: 'filterLabels'
+          type: Array
+          description: |
+            The list of label value pairs that must match labels in the
+            provided metadata based on filterMatchCriteria
+
+            This list must not be empty and can have at the most 64 entries.
+          required: true
+          item_type:
+            type: NestedObject
+            properties:
+              - name: 'name'
+                type: String
+                description: |
+                  Name of the metadata label. The length must be between
+                  1 and 1024 characters, inclusive.
+                required: true
+              - name: 'value'
+                type: String
+                description: |
+                  The value that the label must match. The value has a maximum
+                  length of 1024 characters.
+                required: true
+          min_size: 1
+          max_size: 64
