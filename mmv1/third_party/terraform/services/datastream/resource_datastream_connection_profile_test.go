@@ -584,6 +584,27 @@ func TestAccDatastreamConnectionProfile_mongoDb(t *testing.T) {
 					"mongodb_profile.0.ssl_config.0.client_certificate",
 				},
 			},
+			{
+				Config: testAccDatastreamConnectionProfile_mongoDbBasic2UpdateExample(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_datastream_connection_profile.default2", plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:      "google_datastream_connection_profile.default2",
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"create_without_validation",
+					// The Datastream API does not return password on read.
+					"mongodb_profile.0.password",
+					"mongodb_profile.0.ssl_config.0.client_key",
+					"mongodb_profile.0.ssl_config.0.ca_certificate",
+					"mongodb_profile.0.ssl_config.0.client_certificate",
+				},
+			},
 		},
 	})
 }
@@ -748,6 +769,34 @@ resource "google_datastream_connection_profile" "default" {
     google_secret_manager_secret_version.password_secret_version,
     google_secret_manager_secret_version.client_key_secret_version,
   ]
+}
+`, context)
+}
+
+func testAccDatastreamConnectionProfile_mongoDbBasic2UpdateExample(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_project" "project" {}
+
+resource "google_datastream_connection_profile" "default2" {
+  project                   = data.google_project.project.project_id
+  display_name              = "tf-mongodb-profile-updated"
+  location                  = "us-central1"
+  connection_profile_id     = "tf-test-mongo-cp-%{random_suffix}-2"
+  create_without_validation = true // Set to true for tests to bypass actual connectivity checks.
+
+  mongodb_profile {
+    host_addresses {
+      hostname = "1.1.1.1"
+    }
+    username = "newuser"
+    password = "newpassword"
+    ssl_config {
+      client_key         = file("../../test-fixtures/private-key.pem")
+      ca_certificate     = file("../../test-fixtures/cert.pem")
+      client_certificate = file("../../test-fixtures/cert.pem")
+    }
+    srv_connection_format {}
+  }
 }
 `, context)
 }
