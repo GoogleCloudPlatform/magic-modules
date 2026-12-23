@@ -1177,11 +1177,12 @@ properties:
                     allow_empty_object: true
                     send_empty_value: true
                     properties: [] # Meant to be an empty object with no properties.
-                  # 'endInteraction', 'responseType', and 'toolCall' are runtime-only ResponseMessage fields ignored by the Page API on create/update.
+                    # 'endInteraction', 'responseType', and 'toolCall' are runtime-only ResponseMessage fields ignored by the Page API on create/update.
             - name: webhook
               type: String
               description: |
                 The webhook to call. Format: projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/webhooks/<Webhook ID>.
+                Mutually exclusive with `code_block_function`; if both are set, `code_block_function` is ignored by the API.
             - name: returnPartialResponses
               type: Boolean
               description: |
@@ -1194,7 +1195,7 @@ properties:
               type: String
               description: |
                 The name of the code block function to execute, if this is a code block fulfillment. The code block itself is implied by the fulfillment's parent, e.g. a playbook.
-                Mutually exclusive with `webhook`.
+                Mutually exclusive with `webhook`; if both are set, `code_block_function` is ignored by the API.
             - name: setParameterActions
               type: Array
               description: |
@@ -1323,11 +1324,13 @@ properties:
           description: |
             The target page to transition to.
             Format: projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/flows/<Flow ID>/pages/<Page ID>.
+            Only one of `target_page`, `target_flow`, or `target_playbook` may be set.
         - name: targetFlow
           type: String
           description: |
             The target flow to transition to.
             Format: projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/flows/<Flow ID>.
+            Only one of `target_page`, `target_flow`, or `target_playbook` may be set.
         - name: targetPlaybook
           type: String
           description: |
