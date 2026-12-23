@@ -18,7 +18,11 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
 		return []interface{}{transformed}
 	}
 	original := v.(map[string]interface{})
+{{- if eq $.ResourceMetadata.TargetVersionName "ga" }}
+	transformed["no_small_talk"] = original["noSmalltalk"]
+{{- else }}
 	transformed["no_small_talk"] = original["noSmallTalk"]
+{{- end }}
 	transformed["only_end_user"] = original["onlyEndUser"]
 	return []interface{}{transformed}
 }
