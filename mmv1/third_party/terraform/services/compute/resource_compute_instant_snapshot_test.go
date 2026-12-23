@@ -167,11 +167,11 @@ resource "google_compute_instant_snapshot" "foobar" {
 func TestAccComputeInstantSnapshot_resourceManagerTags(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	pid := envvar.GetTestProjectFromEnv()
 	suffix := acctest.RandString(t, 10)
-	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-instant-snapshots-tagkey", "organizations/"+org, make(map[string]interface{}))
+	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-instant-snapshots-tagkey", "projects/"+pid, make(map[string]interface{}))
 	sharedTagKey, _ := tagKeyResult["shared_tag_key"]
-	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-instant-snapshots-tagvalue", sharedTagKey, org)
+	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-instant-snapshots-tagvalue", sharedTagKey, pid)
 
 	context := map[string]interface{}{
 		"random_suffix": suffix,

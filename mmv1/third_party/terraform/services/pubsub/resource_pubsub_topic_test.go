@@ -392,12 +392,12 @@ func TestAccPubsubTopic_tags(t *testing.T) {
 	t.Parallel()
 
 	topic := fmt.Sprintf("tf-test-topic-%s", acctest.RandString(t, 10))
-	tagKey := tags.BootstrapSharedTestOrganizationTagKey(t, "pubsub-topic-tagkey", nil)
+	tagKey := tags.BootstrapSharedTestProjectTagKey(t, "pubsub-topic-tagkey", nil)
 	context := map[string]interface{}{
 		"topic":    topic,
-		"org":      envvar.GetTestOrgFromEnv(t),
+		"pid":      envvar.GetTestProjectFromEnv(),
 		"tagKey":   tagKey,
-		"tagValue": tags.BootstrapSharedTestOrganizationTagValue(t, "pubsub-topic-tagvalue", tagKey),
+		"tagValue": tags.BootstrapSharedTestProjectTagValue(t, "pubsub-topic-tagvalue", tagKey),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -733,7 +733,7 @@ func testAccPubsubTopic_tags(context map[string]interface{}) string {
 resource "google_pubsub_topic" "foo" {
   name = "%{topic}"
   tags = {
-    "%{org}/%{tagKey}" = "%{tagValue}"
+    "%{pid}/%{tagKey}" = "%{tagValue}"
   }
 }
 `, context)

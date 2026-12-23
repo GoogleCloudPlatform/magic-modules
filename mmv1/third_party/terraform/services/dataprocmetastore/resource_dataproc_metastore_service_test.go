@@ -71,12 +71,12 @@ resource "google_dataproc_metastore_service" "default" {
 
 func TestAccMetastoreService_tags(t *testing.T) {
 	t.Parallel()
-	tagKey := tags.BootstrapSharedTestOrganizationTagKey(t, "metastore-service-tagkey", map[string]interface{}{})
+	tagKey := tags.BootstrapSharedTestProjectTagKey(t, "metastore-service-tagkey", map[string]interface{}{})
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
-		"org":           envvar.GetTestOrgFromEnv(t),
+		"pid":           envvar.GetTestProjectFromEnv(),
 		"tagKey":        tagKey,
-		"tagValue":      tags.BootstrapSharedTestOrganizationTagValue(t, "metastore-service-tagvalue", tagKey),
+		"tagValue":      tags.BootstrapSharedTestProjectTagValue(t, "metastore-service-tagvalue", tagKey),
 	}
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -229,7 +229,7 @@ func testAccMetastoreServiceTags(context map[string]interface{}) string {
     env = "test"
   }
   tags = {
-	"%{org}/%{tagKey}" = "%{tagValue}"
+	"%{pid}/%{tagKey}" = "%{tagValue}"
   }
 }`, context)
 }

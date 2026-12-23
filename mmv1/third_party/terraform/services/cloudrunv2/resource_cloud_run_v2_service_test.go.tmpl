@@ -987,10 +987,10 @@ resource "google_project_iam_member" "logs_writer" {
 func TestAccCloudRunV2Service_cloudrunv2ServiceWithTags(t *testing.T) {
   t.Parallel()
 
-  org := envvar.GetTestOrgFromEnv(t)
-  tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "cloud-run-tagkey", "organizations/"+org, make(map[string]interface{}))
+  pid := envvar.GetTestProjectFromEnv()
+  tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "cloud-run-tagkey", "projects/"+pid, make(map[string]interface{}))
   sharedTagkey := tagKeyResult["shared_tag_key"]
-  tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "cloud-run-tagvalue", sharedTagkey, org)
+  tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "cloud-run-tagvalue", sharedTagkey, pid)
 
   context := map[string]interface{}{}
   context["random_suffix"] = acctest.RandString(t, 10)

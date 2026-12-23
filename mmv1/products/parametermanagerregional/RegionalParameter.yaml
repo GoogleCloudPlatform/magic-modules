@@ -73,9 +73,8 @@ samples:
     # Docs example only. The tag key/value IDs here are illustrative
     # placeholders, not real resources, so this sample is excluded from
     # generating a live acceptance test (which would fail against real GCP).
-    # Real coverage lives in TestAccParameterManagerRegionalRegionalParameter_tags
-    # in resource_parameter_manager_regional_parameter_test.go, which
-    # bootstraps an actual org tag key/value.
+    # Real coverage lives in the regional_parameter_tags sample below,
+    # which bootstraps an actual project tag key/value.
     exclude_test: true
     steps:
       - name: regional_parameter_with_tags
@@ -137,11 +136,11 @@ samples:
       tagKey: tagkey
       tagValue: tagvalue
     test_env_vars:
-      org: ORG_ID
+      project: PROJECT_NAME
     test_vars_overrides:
       parameter_id: '"tf_test_parameter" + randomSuffix'
-      tagKey: tags.BootstrapSharedTestOrganizationTagKey(t, "parameter_manager_regional_parameter-tagkey", map[string]interface{}{})
-      tagValue: tags.BootstrapSharedTestOrganizationTagValue(t, "parameter_manager_regional_parameter-tagvalue", tags.BootstrapSharedTestOrganizationTagKey(t, "parameter_manager_regional_parameter-tagkey", map[string]interface{}{}))
+      tagKey: tags.BootstrapSharedTestProjectTagKey(t, "parameter_manager_regional_parameter-tagkey", map[string]interface{}{})
+      tagValue: tags.BootstrapSharedTestProjectTagValue(t, "parameter_manager_regional_parameter-tagvalue", tags.BootstrapSharedTestProjectTagKey(t, "parameter_manager_regional_parameter-tagkey", map[string]interface{}{}))
     ignore_read_extra:
       # tags are not returned by the API on read and are ignored on import.
       - tags

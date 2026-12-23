@@ -45,12 +45,12 @@ func TestAccSecretManagerSecret_cmek(t *testing.T) {
 func TestAccSecretManagerSecret_tags(t *testing.T) {
 	t.Parallel()
 
-	tagKey := tags.BootstrapSharedTestOrganizationTagKey(t, "secret_manager_secret-tagkey", map[string]interface{}{})
+	tagKey := tags.BootstrapSharedTestProjectTagKey(t, "secret_manager_secret-tagkey", map[string]interface{}{})
 
 	context := map[string]interface{}{
-		"org":           envvar.GetTestOrgFromEnv(t),
+		"pid":           envvar.GetTestProjectFromEnv(),
 		"tagKey":        tagKey,
-		"tagValue":      tags.BootstrapSharedTestOrganizationTagValue(t, "secret_manager_secret-tagvalue", tagKey),
+		"tagValue":      tags.BootstrapSharedTestProjectTagValue(t, "secret_manager_secret-tagvalue", tagKey),
 		"random_suffix": acctest.RandString(t, 10),
 	}
 
@@ -132,7 +132,7 @@ resource "google_secret_manager_secret" "secret-tags" {
   }
   ttl = "3600s"
   tags = {
-	"%{org}/%{tagKey}" = "%{tagValue}"
+	"%{pid}/%{tagKey}" = "%{tagValue}"
   }
 }
 `, context)
@@ -157,7 +157,7 @@ resource "google_secret_manager_secret" "secret-tags" {
   }
   ttl = "3600s"
   tags = {
-	"%{org}/%{tagKey}" = "%{tagValue}"
+	"%{pid}/%{tagKey}" = "%{tagValue}"
   }
   deletion_protection = false
 }

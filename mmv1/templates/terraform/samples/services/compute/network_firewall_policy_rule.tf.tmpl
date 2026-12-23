@@ -48,7 +48,7 @@ resource "google_compute_network" "basic_network" {
 
 resource "google_tags_tag_key" "basic_key" {
   description = "For keyname resources."
-  parent      = "organizations/{{index $.TestEnvVars "org_id"}}"
+  parent      = "projects/{{index $.TestEnvVars "project_name"}}"
   purpose     = "GCE_FIREWALL"
   short_name  = "{{index $.ResourceIdVars "tag_key"}}"
 

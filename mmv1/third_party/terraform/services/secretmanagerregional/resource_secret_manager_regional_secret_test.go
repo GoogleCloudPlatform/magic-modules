@@ -101,12 +101,12 @@ func TestAccSecretManagerRegionalRegionalSecret_deletionprotection(t *testing.T)
 func TestAccSecretManagerRegionalRegionalSecret_tags(t *testing.T) {
 	t.Parallel()
 
-	tagKey := tags.BootstrapSharedTestOrganizationTagKey(t, "secretmanager_regional_regionalsecret-tagkey", map[string]interface{}{})
+	tagKey := tags.BootstrapSharedTestProjectTagKey(t, "secretmanager_regional_regionalsecret-tagkey", map[string]interface{}{})
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),
-		"org":           envvar.GetTestOrgFromEnv(t),
+		"pid":           envvar.GetTestProjectFromEnv(),
 		"tagKey":        tagKey,
-		"tagValue":      tags.BootstrapSharedTestOrganizationTagValue(t, "secretmanager_regional_regionalsecret-tagvalue", tagKey),
+		"tagValue":      tags.BootstrapSharedTestProjectTagValue(t, "secretmanager_regional_regionalsecret-tagvalue", tagKey),
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -246,7 +246,7 @@ resource "google_secret_manager_regional_secret" "regional-secret-basic" {
   secret_id = "tf-test-reg-secret-%{random_suffix}"
   location = "us-central1"
   tags = {
-	"%{org}/%{tagKey}" = "%{tagValue}"
+	"%{pid}/%{tagKey}" = "%{tagValue}"
   }
 }
 `, context)
@@ -258,7 +258,7 @@ resource "google_secret_manager_regional_secret" "regional-secret-basic" {
   secret_id = "tf-test-reg-secret-%{random_suffix}"
   location = "us-central1"
   tags = {
-	"%{org}/%{tagKey}" = "%{tagValue}"
+	"%{pid}/%{tagKey}" = "%{tagValue}"
   }
   deletion_protection = false  
 }
