@@ -7,7 +7,6 @@
 
 package builds
 
-import ArtifactRules
 import DefaultBuildTimeoutDuration
 import generated.DefaultServiceParallelism
 import generated.ServiceParallelism
@@ -75,7 +74,6 @@ class PackageDetails(private val packageName: String, private val displayName: S
                     runAcceptanceTests()
                 }
                 saveArtifactsToGCS()
-                archiveArtifactsIfOverLimit() // Must be after push to GCS step, as this step impacts debug log files
             }
 
             features {
@@ -99,8 +97,6 @@ class PackageDetails(private val packageName: String, private val displayName: S
                 readOnlySettings()
                 workingDirectory(path)
             }
-
-            artifactRules = ArtifactRules
 
             failureConditions {
                 errorMessage = true
