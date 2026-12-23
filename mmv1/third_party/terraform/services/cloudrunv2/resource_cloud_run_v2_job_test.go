@@ -19,19 +19,25 @@ func TestAccCloudRunV2Job_cloudrunv2JobFullUpdate(t *testing.T) {
 	t.Parallel()
 
 	context := map[string]interface{}{
-		"random_suffix":     acctest.RandString(t, 10),
-		"base_image_uri":    "us-central1-docker.pkg.dev/serverless-runtimes/google-22/runtimes/nodejs22",
-		"startup_cpu_boost": false,
+		"random_suffix":           acctest.RandString(t, 10),
+		"base_image_uri":          "us-central1-docker.pkg.dev/serverless-runtimes/google-22/runtimes/nodejs22",
+		"startup_cpu_boost":       false,
+		"template_client":         "template-client-update",
+		"template_client_version": "template-client-version-update",
 	}
 	contextUnsetBaseImageUri := map[string]interface{}{
-		"random_suffix":     context["random_suffix"],
-		"base_image_uri":    nil,
-		"startup_cpu_boost": true,
+		"random_suffix":           context["random_suffix"],
+		"base_image_uri":          nil,
+		"startup_cpu_boost":       true,
+		"template_client":         "template-client-update",
+		"template_client_version": "template-client-version-update",
 	}
 	contextUnsetStartupCpuBoost := map[string]interface{}{
-		"random_suffix":     context["random_suffix"],
-		"base_image_uri":    nil,
-		"startup_cpu_boost": nil,
+		"random_suffix":           context["random_suffix"],
+		"base_image_uri":          nil,
+		"startup_cpu_boost":       nil,
+		"template_client":         nil,
+		"template_client_version": nil,
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -119,6 +125,8 @@ func testAccCloudRunV2Job_cloudrunv2JobFull(context map[string]interface{}) stri
       parallelism = 4
       task_count = 4
       delay_execution = false
+      client = "template-client-1"
+      client_version = "template-client-version-1"
       template {
         timeout = "300s"
         service_account = google_service_account.service_account.email
@@ -196,6 +204,8 @@ resource "google_cloud_run_v2_job" "default" {
     parallelism = 2
     task_count = 8
     delay_execution = true
+    client = "%{template_client}"
+    client_version = "%{template_client_version}"
     template {
       timeout = "500s"
       service_account = google_service_account.service_account.email

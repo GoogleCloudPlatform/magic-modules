@@ -386,6 +386,14 @@ properties:
         type: Boolean
         description: |
           If true, the system will start the execution within the next 12 hours depending on available capacity.
+      - name: client
+        type: String
+        description: |
+          Arbitrary identifier for the API client.
+      - name: clientVersion
+        type: String
+        description: |
+          Arbitrary version identifier for the API client.
       - name: template
         type: NestedObject
         description: |
