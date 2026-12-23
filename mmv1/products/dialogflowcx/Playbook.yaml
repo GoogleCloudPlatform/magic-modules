@@ -61,6 +61,16 @@ samples:
       - name: dialogflowcx_playbook_update_initial
         config_path: templates/terraform/samples/services/dialogflowcx/dialogflowcx_playbook_basic.tf.tmpl
       - name: dialogflowcx_playbook_update
+  - name: dialogflowcx_playbook_parameters_and_code_block
+    primary_resource_id: my-playbook
+    resource_id_vars:
+      agent_name: dialogflowcx-agent-params
+    steps:
+      - name: dialogflowcx_playbook_parameters_and_code_block
+      - name: dialogflowcx_playbook_parameters_and_code_block_update
+      - name: dialogflowcx_playbook_parameters_and_code_block_inline_only
+      - name: dialogflowcx_playbook_parameters_and_code_block_ref_only
+      - name: dialogflowcx_playbook_parameters_and_code_block_unset_all
 parameters:
   - name: parent
     type: String
@@ -87,6 +97,128 @@ properties:
     description: |
       High level description of the goal the playbook intend to accomplish. A goal should be concise since it's visible to other playbooks that may reference this playbook.
     required: true
+  - name: inputParameterDefinitions
+    type: Array
+    description: |
+      Defined structured input parameters for this playbook.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: name
+          type: String
+          description: |
+            Name of parameter.
+          required: true
+        - name: description
+          type: String
+          description: |
+            Human-readable description of the parameter. Limited to 300 characters.
+        - name: typeSchema
+          type: NestedObject
+          description: |
+            Type schema of parameter.
+          required: true
+          properties:
+            - name: inlineSchema
+              type: NestedObject
+              description: |
+                Set if this is an inline schema definition.
+                This field is part of a union field `schema`: Exactly one of `inlineSchema` or `schemaReference` must be set.
+              properties:
+                - name: type
+                  type: Enum
+                  description: |
+                    Data type of the schema.
+                  required: true
+                  enum_values:
+                    - STRING
+                    - NUMBER
+                    - BOOLEAN
+                    - ARRAY
+                - name: items
+                  type: JsonValue
+                  description: |
+                    Schema of the elements if this is an ARRAY type.
+
+                    This field uses JSON data as a string. The value provided must be a valid JSON representation documented in [TypeSchema](https://cloud.google.com/dialogflow/cx/docs/reference/rest/v3/ParameterDefinition#typeschema).
+            - name: schemaReference
+              type: NestedObject
+              description: |
+                Set if this is a schema reference.
+                This field is part of a union field `schema`: Exactly one of `inlineSchema` or `schemaReference` must be set.
+              properties:
+                - name: tool
+                  type: String
+                  description: |
+                    The tool that contains this schema definition.
+                    Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/tools/<ToolID>`.
+                  required: true
+                - name: schema
+                  type: String
+                  description: |
+                    The name of the schema.
+                  required: true
+  - name: outputParameterDefinitions
+    type: Array
+    description: |
+      Defined structured output parameters for this playbook.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: name
+          type: String
+          description: |
+            Name of parameter.
+          required: true
+        - name: description
+          type: String
+          description: |
+            Human-readable description of the parameter. Limited to 300 characters.
+        - name: typeSchema
+          type: NestedObject
+          description: |
+            Type schema of parameter.
+          required: true
+          properties:
+            - name: inlineSchema
+              type: NestedObject
+              description: |
+                Set if this is an inline schema definition.
+                This field is part of a union field `schema`: Exactly one of `inlineSchema` or `schemaReference` must be set.
+              properties:
+                - name: type
+                  type: Enum
+                  description: |
+                    Data type of the schema.
+                  required: true
+                  enum_values:
+                    - STRING
+                    - NUMBER
+                    - BOOLEAN
+                    - ARRAY
+                - name: items
+                  type: JsonValue
+                  description: |
+                    Schema of the elements if this is an ARRAY type.
+
+                    This field uses JSON data as a string. The value provided must be a valid JSON representation documented in [TypeSchema](https://cloud.google.com/dialogflow/cx/docs/reference/rest/v3/ParameterDefinition#typeschema).
+            - name: schemaReference
+              type: NestedObject
+              description: |
+                Set if this is a schema reference.
+                This field is part of a union field `schema`: Exactly one of `inlineSchema` or `schemaReference` must be set.
+              properties:
+                - name: tool
+                  type: String
+                  description: |
+                    The tool that contains this schema definition.
+                    Format: `projects/<ProjectID>/locations/<LocationID>/agents/<AgentID>/tools/<ToolID>`.
+                  required: true
+                - name: schema
+                  type: String
+                  description: |
+                    The name of the schema.
+                  required: true
   - name: instruction
     type: NestedObject
     description: |
@@ -152,6 +284,17 @@ properties:
       The resource name of tools referenced by the current playbook in the instructions. If not provided explicitly, they are will be implied using the tool being referenced in goal and steps.
     item_type:
       type: String
+  - name: codeBlock
+    type: NestedObject
+    description: |
+      The playbook's scoped code block, which may implement handlers and actions.
+    update_mask_fields:
+      - codeBlock.code
+    properties:
+      - name: code
+        type: String
+        description: |
+          Source code of the block in Python.
   - name: llmModelSettings
     type: NestedObject
     description: |
