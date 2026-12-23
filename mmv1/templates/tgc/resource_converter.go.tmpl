@@ -53,6 +53,11 @@ import (
 {{if $.CustomCode.Constants -}} 
     {{- customTemplate $ $.CustomCode.Constants true -}}
 {{- end}}
+{{- /* iam_policy.go.tmpl declares <ResourceName>ApiVersion when TGC generates IAM files for this resource (see GenerateIamPolicy in terraform_tgc.go). */}}
+{{- if and $.ApiVersions (or (not $.IamPolicy) $.IamPolicy.Exclude $.IamPolicy.ExcludeTgc) }}
+
+const {{ $.ResourceName }}ApiVersion = "{{ $.ApiVersion }}"
+{{- end }}
 
 var (
     _ = bytes.Clone
