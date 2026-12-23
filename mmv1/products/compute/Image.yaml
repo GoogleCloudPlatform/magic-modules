@@ -64,6 +64,7 @@ api_version:
 # matches this resource's base_url. Remove once that data source uses 2026-11-01.
 exclude_api_version_test: true
 custom_code:
+  post_update: 'templates/terraform/post_update/compute_image.go.tmpl'
 samples:
   - name: 'image_basic'
     primary_resource_id: 'example'
@@ -86,8 +87,48 @@ samples:
         resource_id_vars:
           disk_name: 'example-disk'
           image_name: 'example-sl-image'
+  - name: 'image_full'
+    primary_resource_id: 'example'
+    config_path: 'templates/terraform/samples/services/compute/image_full.tf.tmpl'
+    resource_id_vars:
+      disk_name: 'example-disk'
+      image_name: 'example-full-image'
+    steps:
+      - name: 'image_full'
+        vars:
+          architecture: 'X86_64'
+      - name: 'image_full_update'
+        vars:
+          architecture: 'ARM64'
+  - name: 'image_resource_manager_tags'
+    primary_resource_id: 'image_with_resource_manager_tags'
+    exclude_basic_doc: true
+    resource_id_vars:
+      tag_key_name: 'image-tag-'
+      tag_value_1_name: 'value-one-'
+      tag_value_2_name: 'value-two-'
+      image_name: 'image-rmt'
+    test_env_vars:
+      project_id: 'PROJECT_NAME'
+  - name: 'image_with_license'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      image_name: 'image-test'
+    test_vars_overrides:
+      image_name: '"image-test-" + randomSuffix'
 parameters:
 properties:
+  - name: 'architecture'
+    type: Enum
+    description: |
+      The architecture of the image. Valid values are ARM64 or X86_64.
+    default_from_api: true
+    update_url: 'projects/{{project}}/global/images/{{name}}'
+    update_verb: 'PATCH'
+    enum_values:
+      - 'ARM64'
+      - 'X86_64'
   - name: 'archiveSizeBytes'
     type: Integer
     description: |
@@ -98,6 +139,53 @@ properties:
     type: Time
     description: 'Creation timestamp in RFC3339 text format.'
     output: true
+  - name: 'deprecated'
+    type: NestedObject
+    description: 'The deprecation status associated with this image.'
+    output: true
+    properties:
+      - name: 'deleted'
+        type: String
+        description: |
+          An optional RFC3339 timestamp on or after which the state of this
+          resource is intended to change to DELETED. This is only
+          informational and the status will not change unless the client
+          explicitly changes it.
+        output: true
+      - name: 'deprecated'
+        type: String
+        description: |
+          An optional RFC3339 timestamp on or after which the state of this
+          resource is intended to change to DEPRECATED. This is only
+          informational and the status will not change unless the client
+          explicitly changes it.
+        output: true
+      - name: 'obsolete'
+        type: String
+        description: |
+          An optional RFC3339 timestamp on or after which the state of this
+          resource is intended to change to OBSOLETE. This is only
+          informational and the status will not change unless the client
+          explicitly changes it.
+        output: true
+      - name: 'replacement'
+        type: String
+        description: |
+          The URL of the suggested replacement for a deprecated resource.
+          The suggested replacement resource must be the same kind of resource
+          as the deprecated resource.
+        output: true
+      - name: 'state'
+        type: String
+        description: |
+          The deprecation state of this resource. This can be ACTIVE,
+          DEPRECATED, OBSOLETE, or DELETED. Operations which communicate the
+          end of life date for an image, can use ACTIVE. Operations which
+          create a new resource using a DEPRECATED resource will return
+          successfully, but with a warning indicating the deprecated resource
+          and recommending its replacement. Operations which use OBSOLETE or
+          DELETED resources will be rejected and result in an error.
+        output: true
   - name: 'description'
     type: String
     description: |
@@ -119,6 +207,12 @@ properties:
     # TODO: Build family support.
     # Families use a different API
     default_from_api: true
+  - name: 'enableConfidentialCompute'
+    type: Boolean
+    description: |
+      Whether this image is created from a confidential compute mode disk.
+      This field is not set by user, but from source disk.
+    output: true
   - name: 'family'
     type: String
     description: |
@@ -241,6 +335,13 @@ properties:
       description: 'An applicable license URI'
       resource: 'License'
       imports: 'selfLink'
+  - name: 'licenseCodes'
+    type: Array
+    description: |
+      Integer license codes indicating which licenses are attached to this image.
+    default_from_api: true
+    item_type:
+      type: String
   - name: 'name'
     type: String
     description: |
@@ -283,6 +384,14 @@ properties:
           but not both.
         required: true
         is_missing_in_cai: true
+  - name: 'satisfiesPzi'
+    type: Boolean
+    description: 'Reserved for future use.'
+    output: true
+  - name: 'satisfiesPzs'
+    type: Boolean
+    description: 'Reserved for future use.'
+    output: true
   - name: 'sourceDisk'
     type: ResourceRef
     description: |
@@ -292,6 +401,13 @@ properties:
     custom_expand: 'templates/terraform/custom_expand/resourceref_with_validation.go.tmpl'
     resource: 'Disk'
     imports: 'selfLink'
+  - name: 'sourceDiskId'
+    type: String
+    description: |
+      The ID value of the disk used to create this image. This value may be used
+      to determine whether the image was taken from the current or a previous
+      instance of a given disk name.
+    output: true
   - name: 'sourceDiskEncryptionKey'
     type: NestedObject
     ignore_read: true
@@ -343,6 +459,13 @@ properties:
     custom_expand: 'templates/terraform/custom_expand/resourceref_with_validation.go.tmpl'
     resource: 'Image'
     imports: 'selfLink'
+  - name: 'sourceImageId'
+    type: String
+    description: |
+      The ID value of the image used to create this image. This value may be used
+      to determine whether the image was taken from the current or a previous
+      instance of a given image name.
+    output: true
   - name: 'sourceImageEncryptionKey'
     type: NestedObject
     ignore_read: true
@@ -396,6 +519,29 @@ properties:
     custom_expand: 'templates/terraform/custom_expand/resourceref_with_validation.go.tmpl'
     resource: 'Snapshot'
     imports: 'selfLink'
+  - name: 'sourceSnapshotId'
+    type: String
+    description: |
+      The ID value of the snapshot used to create this image. This value may be
+      used to determine whether the snapshot was taken from the current or a
+      previous instance of a given snapshot name.
+    output: true
+  - name: 'sourceType'
+    type: Enum
+    description: |
+      The type of the image used to create this disk. The default and only valid
+      value is RAW.
+    default_from_api: true
+    enum_values:
+      - 'RAW'
+  - name: 'status'
+    type: String
+    description: |
+      The status of the image. An image can be used to create other resources,
+      such as instances, only after the image has been successfully created and
+      the status is set to READY. Possible values are DELETING, FAILED, PENDING,
+      or READY.
+    output: true
   - name: 'shieldedInstanceInitialState'
     type: NestedObject
     description: Set the secure boot keys of shielded instance.

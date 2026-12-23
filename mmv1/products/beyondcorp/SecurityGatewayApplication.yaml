@@ -83,6 +83,18 @@ samples:
         resource_id_vars:
           security_gateway_name: default-sg-spa-proxy
           application_proxy_name: app-proxy
+  - name: beyondcorp_security_gateway_application_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      security_gateway_name: default-sg
+      application_name: google-sga
+    test_vars_overrides:
+      security_gateway_name: '"default-sg" + randomSuffix'
+      application_name: '"google-sga" + randomSuffix'
+    steps:
+      - name: beyondcorp_security_gateway_application_update_initial
+      - name: beyondcorp_security_gateway_application_update
 parameters:
   - name: securityGatewayId
     type: String

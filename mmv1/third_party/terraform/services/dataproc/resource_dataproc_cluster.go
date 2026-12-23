@@ -2520,6 +2520,97 @@ by Dataproc`,
 																Elem:        acceleratorsSchema(),
 																Description: `The Compute Engine accelerator (GPU) configuration for these instances. Can be specified multiple times.`,
 															},
+															"image_uri": {
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																ForceNew:    true,
+																Description: `The URI for the image to use for this auxiliary node group.`,
+															},
+															"preemptibility": {
+																Type:         schema.TypeString,
+																Optional:     true,
+																Computed:     true,
+																ForceNew:     true,
+																ValidateFunc: validation.StringInSlice([]string{"NON_PREEMPTIBLE", "PREEMPTIBLE", "SPOT"}, false),
+																Description:  `Specifies the preemptibility of the auxiliary node group instances. Possible values: ["NON_PREEMPTIBLE", "PREEMPTIBLE", "SPOT"].`,
+															},
+															"is_preemptible": {
+																Type:        schema.TypeBool,
+																Computed:    true,
+																Description: `Specifies that this instance group contains preemptible instances.`,
+															},
+															"managed_group_config": {
+																Type:        schema.TypeList,
+																Computed:    true,
+																Description: `The config for Compute Engine Instance Group Manager that manages this group.`,
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"instance_template_name": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The name of the Instance Template used for the Managed Instance Group.`,
+																		},
+																		"instance_group_manager_name": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The name of the Instance Group Manager for this group.`,
+																		},
+																		"instance_group_manager_uri": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The partial URI to the instance group manager for this group.`,
+																		},
+																	},
+																},
+															},
+															"instance_references": {
+																Type:        schema.TypeList,
+																Computed:    true,
+																Description: `List of references to Compute Engine instances.`,
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"instance_name": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The user-friendly name of the Compute Engine instance.`,
+																		},
+																		"instance_id": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The unique identifier of the Compute Engine instance.`,
+																		},
+																		"public_key": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The public RSA key used for sharing data with this instance.`,
+																		},
+																		"public_ecies_key": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The public ECIES key used for sharing data with this instance.`,
+																		},
+																	},
+																},
+															},
+															"startup_config": {
+																Type:        schema.TypeList,
+																Optional:    true,
+																ForceNew:    true,
+																MaxItems:    1,
+																Description: `Configuration to handle the startup of instances during cluster create and update process.`,
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"required_registration_fraction": {
+																			Type:         schema.TypeFloat,
+																			Optional:     true,
+																			ForceNew:     true,
+																			ValidateFunc: validation.FloatBetween(0, 1),
+																			Description:  `The config setting to enable cluster creation/updation to be successful only after required_registration_fraction of instances are up and running.`,
+																		},
+																	},
+																},
+															},
 															"instance_names": {
 																Type:        schema.TypeList,
 																Computed:    true,
@@ -3291,13 +3382,37 @@ func expandNodeGroupConfig(cfg map[string]interface{}) *dataproc.InstanceGroupCo
 	if v, ok := cfg["min_cpu_platform"]; ok {
 		icg.MinCpuPlatform = v.(string)
 	}
+	if v, ok := cfg["image_uri"]; ok {
+		icg.ImageUri = v.(string)
+	}
+	if v, ok := cfg["preemptibility"]; ok {
+		icg.Preemptibility = v.(string)
+	}
+	if v, ok := cfg["startup_config"]; ok {
+		icg.StartupConfig = expandStartupConfig(v)
+	}
 
 	if dc, ok := cfg["disk_config"]; ok {
 		icg.DiskConfig = expandDiskConfig(dc)
 	}
 
-	icg.Accelerators = expandAccelerators(cfg["accelerators"].(*schema.Set).List())
+	if v, ok := cfg["accelerators"]; ok && v != nil {
+		icg.Accelerators = expandAccelerators(v.(*schema.Set).List())
+	}
 	return icg
+}
+
+func expandStartupConfig(v interface{}) *dataproc.StartupConfig {
+	l := v.([]interface{})
+	if len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	raw := l[0].(map[string]interface{})
+	sc := &dataproc.StartupConfig{}
+	if f, ok := raw["required_registration_fraction"]; ok {
+		sc.RequiredRegistrationFraction = f.(float64)
+	}
+	return sc
 }
 
 func expandGceClusterConfig(d *schema.ResourceData, config *transport_tpg.Config) (*dataproc.GceClusterConfig, error) {
@@ -4481,14 +4596,69 @@ func flattenNodeGroupConfig(icg *dataproc.InstanceGroupConfig) []map[string]inte
 		data["num_instances"] = icg.NumInstances
 		data["machine_type"] = tpgresource.GetResourceNameFromSelfLink(icg.MachineTypeUri)
 		data["min_cpu_platform"] = icg.MinCpuPlatform
+		data["image_uri"] = icg.ImageUri
+		data["preemptibility"] = icg.Preemptibility
+		data["is_preemptible"] = icg.IsPreemptible
 		data["instance_names"] = icg.InstanceNames
 		if icg.DiskConfig != nil {
 			data["disk_config"] = flattenDiskConfig(icg.DiskConfig)
+		}
+		if icg.ManagedGroupConfig != nil {
+			data["managed_group_config"] = flattenManagedGroupConfig(icg.ManagedGroupConfig)
+		}
+		if len(icg.InstanceReferences) > 0 {
+			data["instance_references"] = flattenInstanceReferences(icg.InstanceReferences)
+		}
+		if icg.StartupConfig != nil {
+			data["startup_config"] = flattenStartupConfig(icg.StartupConfig)
 		}
 		data["accelerators"] = flattenAccelerators(icg.Accelerators)
 	}
 
 	return []map[string]interface{}{data}
+}
+
+func flattenManagedGroupConfig(mgc *dataproc.ManagedGroupConfig) []map[string]interface{} {
+	if mgc == nil {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"instance_template_name":      mgc.InstanceTemplateName,
+			"instance_group_manager_name": mgc.InstanceGroupManagerName,
+			"instance_group_manager_uri":  mgc.InstanceGroupManagerUri,
+		},
+	}
+}
+
+func flattenInstanceReferences(refs []*dataproc.InstanceReference) []map[string]interface{} {
+	if len(refs) == 0 {
+		return nil
+	}
+	res := make([]map[string]interface{}, 0, len(refs))
+	for _, ref := range refs {
+		if ref == nil {
+			continue
+		}
+		res = append(res, map[string]interface{}{
+			"instance_name":    ref.InstanceName,
+			"instance_id":      ref.InstanceId,
+			"public_key":       ref.PublicKey,
+			"public_ecies_key": ref.PublicEciesKey,
+		})
+	}
+	return res
+}
+
+func flattenStartupConfig(sc *dataproc.StartupConfig) []map[string]interface{} {
+	if sc == nil {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"required_registration_fraction": sc.RequiredRegistrationFraction,
+		},
+	}
 }
 
 func flattenGceClusterConfig(d *schema.ResourceData, gcc *dataproc.GceClusterConfig) []map[string]interface{} {

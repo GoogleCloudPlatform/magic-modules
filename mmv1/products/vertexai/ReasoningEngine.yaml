@@ -277,6 +277,37 @@ samples:
         test_vars_overrides:
           pool_name: '"tf-test-pool-" + randomSuffix'
           display_name: '"tf-test-reasoning-engine-" + randomSuffix'
+  - name: 'vertex_ai_reasoning_engine_image_spec_update'
+    primary_resource_id: 'reasoning_engine'
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: 'reasoning-engine'
+    steps:
+      - name: 'vertex_ai_reasoning_engine_image_spec'
+      - name: 'vertex_ai_reasoning_engine_image_spec_update'
+      - name: 'vertex_ai_reasoning_engine_image_spec'
+        # Handwritten test omits the final import step after reverting to the initial image spec.
+        exclude_import_test: true
+  - name: 'vertex_ai_reasoning_engine_memory_generation_trigger_update'
+    primary_resource_id: 'primary'
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: 'reasoning-engine'
+    test_vars_overrides:
+      name: '"tf-test-reasoning-engine-" + randomSuffix'
+    steps:
+      - name: 'vertex_ai_reasoning_engine_memory_generation_trigger_initial'
+      - name: 'vertex_ai_reasoning_engine_memory_generation_trigger_update'
+  - name: 'vertex_ai_reasoning_engine_customization_configs_update'
+    primary_resource_id: 'primary'
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: 'reasoning-engine'
+    test_vars_overrides:
+      name: '"tf-test-reasoning-engine-" + randomSuffix'
+    steps:
+      - name: 'vertex_ai_reasoning_engine_customization_configs_initial'
+      - name: 'vertex_ai_reasoning_engine_customization_configs_update'
 custom_code:
   constants: 'templates/terraform/constants/vertex_ai_reasoning_engine.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/reasoning_engine_deletion_policy.go.tmpl'

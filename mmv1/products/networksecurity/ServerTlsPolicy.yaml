@@ -82,6 +82,35 @@ samples:
         resource_id_vars:
           resource_name: my-server-tls-policy
           trust_config_name: my-trust-config
+  - name: network_security_server_tls_policy_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: server-tls-policy
+    test_vars_overrides:
+      name: '"tf-test-server-tls-policy-" + randomSuffix'
+    steps:
+      - name: network_security_server_tls_policy_update
+        vars:
+          description: my description
+      - name: network_security_server_tls_policy_update
+        vars:
+          description: updated description
+  - name: network_security_server_tls_policy_mtls_validation_relaxations_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: server-tls-policy
+      trust_config_1: trust-config-1
+      trust_config_2: trust-config-2
+    test_vars_overrides:
+      name: '"tf-test-server-tls-policy-" + randomSuffix'
+      trust_config_1: '"tf-test-trust-config-1-" + randomSuffix'
+      trust_config_2: '"tf-test-trust-config-2-" + randomSuffix'
+    steps:
+      - name: network_security_server_tls_policy_mtls_validation_relaxations_update_initial
+      - name: network_security_server_tls_policy_mtls_validation_relaxations_update
+      - name: network_security_server_tls_policy_mtls_validation_relaxations_update_strict
 parameters:
   - name: name
     type: String

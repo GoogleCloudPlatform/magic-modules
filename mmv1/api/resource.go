@@ -2472,15 +2472,18 @@ func (r Resource) IsExcluded() bool {
 	return r.Exclude || r.ExcludeResource
 }
 
-func (r Resource) TestSamples() []*resource.Sample {
+func (r Resource) DocSamples() []*resource.Sample {
 	return google.Reject(r.Samples, func(s *resource.Sample) bool {
-		if s.ExcludeTest {
-			return true
-		}
 		if s.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, s.MinVersion) {
 			return true
 		}
 		return len(s.TestSteps()) == 0
+	})
+}
+
+func (r Resource) TestSamples() []*resource.Sample {
+	return google.Reject(r.DocSamples(), func(s *resource.Sample) bool {
+		return s.ExcludeTest
 	})
 }
 
@@ -2507,6 +2510,7 @@ func disambiguateStepSlug(sampleName, stepName string, activeIdx int, seenCamel 
 }
 
 func (r Resource) TestSampleSetUp(sysfs fs.FS) {
+	packageName := filepath.Base(filepath.Dir(r.SourceYamlFile))
 	for _, sample := range r.Samples {
 		sample.TargetVersionName = r.TargetVersionName
 		if len(sample.Steps) == 0 {
@@ -2517,6 +2521,7 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 				st.Name = sample.Name
 			}
 		}
+		sample.CheckRedundantConfigPaths(packageName, r.Name)
 	}
 	var firstStep *resource.Step
 	var iamSampleBody string
@@ -2528,7 +2533,6 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 	}
 	seenHCLByCamelSlug := make(map[string]string)
 	slugByBaseAndHCL := make(map[string]string)
-	packageName := filepath.Base(filepath.Dir(r.SourceYamlFile))
 	for _, sample := range r.Samples {
 		sample.NewConfigFuncs = nil
 		if sample.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, sample.MinVersion) {

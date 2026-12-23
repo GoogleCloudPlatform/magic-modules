@@ -1,0 +1,16 @@
+# Enable Firebase Data Connect API
+resource "google_project_service" "fdc" {
+  project = "{{index $.TestEnvVars "project_id"}}"
+  service = "firebasedataconnect.googleapis.com"
+}
+
+# Create an FDC service
+resource "google_firebase_data_connect_service" "{{$.PrimaryResourceId}}" {
+  project         = "{{index $.TestEnvVars "project_id"}}"
+  location        = "us-central1"
+  service_id      = "{{index $.ResourceIdVars "service_id"}}"
+  display_name    = "{{index $.Vars "display_name"}}"
+  deletion_policy = "{{index $.Vars "deletion_policy"}}"
+
+  depends_on = [google_project_service.fdc]
+}

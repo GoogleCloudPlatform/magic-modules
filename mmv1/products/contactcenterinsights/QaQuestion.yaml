@@ -29,6 +29,14 @@ samples:
       - name: contact_center_insights_qa_question_basic
         resource_id_vars:
           scorecard_id: qa-scorecard
+  - name: contact_center_insights_qa_question_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      scorecard_id: "qa-scorecard"
+    steps:
+      - name: contact_center_insights_qa_question_basic
+      - name: contact_center_insights_qa_question_update
 parameters:
   - name: location
     type: String
@@ -151,6 +159,14 @@ properties:
       Possible values:
       CUSTOMIZABLE
       PREDEFINED
+  - name: satisfiesPzi
+    type: Boolean
+    description: Whether this resource is zone isolated.
+    output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: Whether this resource is zone separated.
+    output: true
   - name: tags
     type: Array
     description: |-

@@ -153,6 +153,50 @@ samples:
         ignore_read_extra:
           - 'gce_setup.0.boot_disk.0.disk_type'
           - 'update_time'
+  - name: 'workbench_instance_gpu_driver_config'
+    primary_resource_id: 'instance'
+    region_override: 'us-east1-b'
+    # Uses a CPU-only machine type and placeholder GCS path to avoid GPU quota requirements in tests.
+    exclude_basic_doc: true
+    config_path: 'templates/terraform/samples/services/workbench/workbench_instance_gpu_driver_config.tf.tmpl'
+    resource_id_vars:
+      instance_name: 'workbench-instance'
+    ignore_read_extra:
+      - 'gce_setup.0.boot_disk.0.disk_type'
+      - 'update_time'
+    steps:
+      - name: 'workbench_instance_gpu_driver_config'
+        vars:
+          enable_gpu_driver: 'true'
+          custom_gpu_driver_path: 'gs://my-bucket/driver-v1.run'
+      - name: 'workbench_instance_gpu_driver_config_update'
+        vars:
+          enable_gpu_driver: 'false'
+          custom_gpu_driver_path: 'gs://my-bucket/driver-v2.run'
+      - name: 'workbench_instance_gpu_driver_config_unset_path'
+        vars:
+          enable_gpu_driver: 'false'
+          custom_gpu_driver_path: null
+      - name: 'workbench_instance_gpu_driver_config_enable_only'
+        vars:
+          enable_gpu_driver: 'true'
+          custom_gpu_driver_path: null
+      - name: 'workbench_instance_gpu_driver_config_unset_enable'
+        vars:
+          enable_gpu_driver: null
+          custom_gpu_driver_path: null
+  - name: 'workbench_instance_internal_ip'
+    primary_resource_id: 'instance'
+    region_override: 'us-central1-a'
+    steps:
+      - name: 'workbench_instance_internal_ip'
+        resource_id_vars:
+          instance_name: 'workbench-instance'
+          network_name: 'wbi-internal-ip'
+          address_name: 'wbi-internal-ip'
+        ignore_read_extra:
+          - 'gce_setup.0.boot_disk.0.disk_type'
+          - 'update_time'
 virtual_fields:
   - name: 'desired_state'
     description: |
@@ -318,6 +362,21 @@ properties:
               Optional. Use this VM image family to find the image; the newest
               image in this family will be used.
             immutable: true
+          - name: 'imageDescription'
+            type: String
+            description: |
+              A human-readable description of the image running on the
+              instance (for example, "Debian 11, Python 3.10"), derived at read time
+              from the image release configuration (the source of truth). Set to
+              "Custom" for unrecognized boot-disk images.
+            output: true
+          - name: 'imageId'
+            type: String
+            description: |
+              The ID of the specific Compute Engine VM image the instance is
+              currently running (for example,
+              "workbench-instances-2603-20260918-2130-rc0").
+            output: true
       - name: 'containerImage'
         type: NestedObject
         description: |
@@ -497,6 +556,14 @@ properties:
                       the zone of the instance.
                     required: true
                     immutable: true
+            - name: 'internalIp'
+              type: String
+              description: |
+                An internal IP address associated with this instance. Specify an unused
+                static internal IP address available to the subnet this instance is in, or
+                leave this field undefined to use an IP from the subnet's ephemeral range.
+              immutable: true
+              default_from_api: true
       - name: 'disablePublicIp'
         type: Boolean
         description: |
@@ -519,12 +586,38 @@ properties:
           Optional. Custom metadata to apply to this instance.
         default_from_api: true
         diff_suppress_func: 'WorkbenchInstanceMetadataDiffSuppress'
+      - name: 'systemMetadata'
+        type: KeyValuePairs
+        description: |
+          Represents system-managed metadata for this instance: the
+          subset of `metadata` whose keys are recognized Workbench system keys.
+        output: true
       - name: 'enableIpForwarding'
         type: Boolean
         description: |
           Optional. Flag to enable ip forwarding or not, default false/off.
           https://cloud.google.com/vpc/docs/using-routes#canipforward
         immutable: true
+      - name: 'gpuDriverConfig'
+        type: NestedObject
+        description: |
+          Configuration for GPU drivers.
+          To clear this configuration after it has been set, specify an empty
+          `gpu_driver_config {}` block; omitting the block retains the existing values.
+        default_from_api: true
+        allow_empty_object: true
+        properties:
+          - name: 'enableGpuDriver'
+            type: Boolean
+            description: |
+              Whether the end user authorizes Google Cloud to install GPU driver
+              on this VM instance. If this field is empty or set to false, the GPU driver
+              won't be installed. Only applicable to instances with GPUs.
+          - name: 'customGpuDriverPath'
+            type: String
+            description: |
+              Specify a custom Cloud Storage path where the GPU driver is stored.
+              If not specified, we'll automatically choose from official GPU drivers.
       - name: 'confidentialInstanceConfig'
         type: NestedObject
         immutable: true
@@ -685,6 +778,21 @@ properties:
     description: |
       Optional. Labels to apply to this instance. These can be later modified
       by the UpdateInstance method.
+  - name: 'thirdPartyProxyUrl'
+    type: String
+    description: |
+      The workforce pools proxy endpoint that is used to access the Jupyter notebook.
+    output: true
+  - name: 'satisfiesPzs'
+    type: Boolean
+    description: |
+      Reserved for future use for Zone Separation.
+    output: true
+  - name: 'satisfiesPzi'
+    type: Boolean
+    description: |
+      Reserved for future use for Zone Isolation.
+    output: true
   - name: 'enableThirdPartyIdentity'
     type: Boolean
     description: |

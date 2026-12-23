@@ -1,0 +1,18 @@
+data "google_compute_network" "default" {
+  name      = "default"
+  provider  = google
+}
+
+resource "google_vmwareengine_datastore" "{{$.PrimaryResourceId}}" {
+  name        = "tf-test-thirdparty-datastore%{random_suffix}"
+  location    = "{{index $.TestEnvVars "region"}}-a"
+  description = "{{index $.Vars "description"}}"
+
+  nfs_datastore {
+    third_party_file_service {
+      file_share  = "/share1"
+      network     = data.google_compute_network.default.id
+      servers     = ["10.0.0.4"]
+    }
+  }
+}

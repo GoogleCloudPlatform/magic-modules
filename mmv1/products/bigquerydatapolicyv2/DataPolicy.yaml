@@ -80,6 +80,29 @@ samples:
       - name: bigquery_datapolicyv2_datapolicy_withgrantees_test
         resource_id_vars:
           data_policy_id: data_policy_with_grantees
+  - name: bigquery_datapolicyv2_datapolicy_update
+    primary_resource_id: basic_data_policy_update
+    exclude_basic_doc: true
+    resource_id_vars:
+      data_policy_id: basic_data_policy_update
+    steps:
+      - name: bigquery_datapolicyv2_datapolicy_update_basic
+      - name: bigquery_datapolicyv2_datapolicy_update
+  - name: bigquery_datapolicyv2_datapolicy_data_governance_tag
+    primary_resource_id: policy
+    exclude_basic_doc: true
+    steps:
+      - name: bigquery_datapolicyv2_datapolicy_data_governance_tag
+        resource_id_vars:
+          data_policy_id: dg_tag_
+          tag_key: tag-key
+          tag_value: tag-value
+        test_env_vars:
+          project: PROJECT_NAME
+        test_vars_overrides:
+          # Preserve the handwritten test's naming (and RNG call order) so names match recorded cassettes.
+          tag_key: '"tag_key_" + acctest.RandString(t, 5)'
+          tag_value: '"tag_val_" + acctest.RandString(t, 5)'
 parameters:
   - name: location
     type: String

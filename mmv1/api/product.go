@@ -23,6 +23,7 @@ import (
 	"unicode"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
 )
 
@@ -372,11 +373,18 @@ func Merge(self, otherObj reflect.Value, version string) {
 	// Skip merge if otherObj targets a higher version than what is being generated
 	for i := 0; i < otherObj.NumField(); i++ {
 		if otherObj.Type().Field(i).Name == "MinVersion" {
-			for j := slices.Index(product.ORDER, version) + 1; j < len(product.ORDER); j++ {
-				if otherObj.Field(i).String() == product.ORDER[j] {
-					return
-				}
+			otherMinVersion := otherObj.Field(i).String()
+			if otherMinVersion == "" {
+				break
 			}
+			otherIdx := slices.Index(product.ORDER, otherMinVersion)
+			if otherIdx == -1 {
+				log.Fatalf("invalid min_version %q on %s override; must be one of %v", otherMinVersion, otherObj.Type(), product.ORDER)
+			}
+			if otherIdx > slices.Index(product.ORDER, version) {
+				return
+			}
+			break
 		}
 	}
 
@@ -384,6 +392,11 @@ func Merge(self, otherObj reflect.Value, version string) {
 
 		// skip unexported fields
 		if !selfObj.Field(i).CanSet() {
+			continue
+		}
+
+		// Preserve selfObj.MinVersion; otherObj.MinVersion only gates whether the override applies.
+		if selfObj.Type().Field(i).Name == "MinVersion" {
 			continue
 		}
 
@@ -412,6 +425,11 @@ func Merge(self, otherObj reflect.Value, version string) {
 			} else {
 				selfObj.Field(i).Set(otherObj.Field(i))
 			}
+		} else if selfObj.Field(i).Type() == reflect.TypeOf(resource.CustomCode{}) {
+			// Merge custom_code key by key rather than replacing the whole block, so
+			// an override only needs to set the hooks it adds or changes, and hooks
+			// later added to the base resource are not silently dropped.
+			Merge(selfObj.Field(i), otherObj.Field(i), version)
 		} else {
 			selfObj.Field(i).Set(otherObj.Field(i))
 		}

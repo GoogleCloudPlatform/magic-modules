@@ -78,7 +78,7 @@ resource "time_sleep" "wait_120_seconds" {
 resource "google_compute_reservation" "{{$.PrimaryResourceId}}" {
   project = google_project.owner_project.project_id
   name    = "my-reservation"
-  zone    = "us-central1-a"
+  zone    = "us-west1-a"
 
   specific_reservation {
     count = 1

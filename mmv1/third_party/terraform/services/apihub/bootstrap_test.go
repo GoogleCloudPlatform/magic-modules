@@ -72,6 +72,14 @@ func BootstrapApihubInstanceProject(t *testing.T) string {
 		{"id": "example-business-unit", "displayName": "Example Business Unit", "description": "Example business unit allowed value"},
 		{"id": "example-business-unit-2", "displayName": "Example Business Unit 2", "description": "Second business unit allowed value for Terraform tests"},
 	})
+	ensureApihubSystemAttributeAllowedValues(t, config, p.ProjectId, "system-compliance", []map[string]interface{}{
+		{"id": "example-compliance", "displayName": "Example Compliance", "description": "Example compliance allowed value"},
+		{"id": "example-compliance-2", "displayName": "Example Compliance 2", "description": "Second compliance allowed value for Terraform tests"},
+	})
+	ensureApihubSystemAttributeAllowedValues(t, config, p.ProjectId, "system-accreditation", []map[string]interface{}{
+		{"id": "example-accreditation", "displayName": "Example Accreditation", "description": "Example accreditation allowed value"},
+		{"id": "example-accreditation-2", "displayName": "Example Accreditation 2", "description": "Second accreditation allowed value for Terraform tests"},
+	})
 
 	bootstrapApihubCache[bootstrapApihubProjectPrefix] = p.ProjectId
 	return p.ProjectId

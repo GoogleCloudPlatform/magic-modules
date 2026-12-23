@@ -54,6 +54,14 @@ samples:
       - name: gkehub_scope_basic
         resource_id_vars:
           resource_name: my-scope
+  - name: gkehub_scope_update
+    primary_resource_id: scope
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: scope
+    steps:
+      - name: gkehub_scope_basic
+      - name: gkehub_scope_update
 parameters:
 properties:
   - name: scopeId

@@ -108,6 +108,7 @@ func TestAccFolder_tags(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckGoogleFolderDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccFolder_tags(context),

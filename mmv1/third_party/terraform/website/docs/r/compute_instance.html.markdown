@@ -253,6 +253,10 @@ is desired, you will need to modify your state file manually using
 
 * `key_revocation_action_type` - (optional) Action to be taken when a customer's encryption key is revoked. Supports `STOP` and `NONE`, with `NONE` being the default.
 
+* `local_ssd_encryption_mode` - (Optional) Specifies which method should be used for encrypting the Local SSDs attached to the VM. Possible values include `STANDARD_ENCRYPTION` and `EPHEMERAL_KEY_ENCRYPTION`. For more information, see the [Compute Engine API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/instances).
+
+* `private_ipv6_google_access` - (Optional) The private IPv6 google access type for the VM. If not specified, uses `INHERIT_FROM_SUBNETWORK` as default. Possible values include `INHERIT_FROM_SUBNETWORK`, `ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE`, and `ENABLE_BIDIRECTIONAL_ACCESS_TO_GOOGLE`. For more information, see the [Compute Engine API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/instances).
+
 * `instance_encryption_key` - (optional) Configuration for data encryption on the instance with encryption keys. Structure is [documented below](#nested_instance_encryption_key).
 
 * `erase_windows_vss_signature` - (optional) [Beta](../guides/provider_versions.html.markdown) Specifies whether the disks restored from source snapshots or source machine image should erase Windows specific VSS signature.
@@ -705,6 +709,14 @@ specified, then this instance will have no external IPv6 Internet access. Struct
 
 * `resource_manager_tags` (Optional) - A tag is a key-value pair that can be attached to a Google Cloud resource. You can use tags to conditionally allow or deny policies based on whether a resource has a specific tag. This value is not returned by the API. In Terraform, this value cannot be updated and changing it will recreate the resource.
 
+* `request_valid_for_duration` - (Optional) Relative deadline for waiting for capacity when creating a Flex Start instance. This value is not returned by the API. Structure is [documented below](#nested_request_valid_for_duration).
+
+<a name="nested_request_valid_for_duration"></a>The `request_valid_for_duration` block supports:
+
+* `seconds` - (Required) Span of time at a resolution of a second. Must be from 0 to 315,576,000,000 inclusive.
+
+* `nanos` - (Optional) Span of time that's a fraction of a second at nanosecond resolution. Durations less than one second are represented with a 0 `seconds` field and a positive `nanos` field. Must be from 0 to 999,999,999 inclusive.
+
 <a name="nested_shielded_instance_config"></a>The `shielded_instance_config` block supports:
 
 * `enable_secure_boot` (Optional) -- Verify the digital signature of all boot components, and halt the boot process if signature verification fails. Defaults to false.
@@ -784,6 +796,8 @@ This field is always inherited from its subnetwork.
 * `current_status` - The current status of the instance. This could be one of the following values: PROVISIONING, STAGING, RUNNING, STOPPING, SUSPENDING, SUSPENDED, REPAIRING, and TERMINATED. For more information about the status of the instance, see [Instance life cycle](https://cloud.google.com/compute/docs/instances/instance-life-cycle).
 
 * `network_interface.0.name` - The name of the interface.
+
+* `network_interface.0.access_config.0.name` - The name of this access configuration.
 
 * `network_interface.0.access_config.0.security_policy` - The URL of the security policy applied to this access config. To set it, use `network_interface.security_policy`.
 

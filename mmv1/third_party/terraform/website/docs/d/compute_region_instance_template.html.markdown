@@ -113,6 +113,8 @@ The following arguments are supported:
 
 * `key_revocation_action_type` - Action to be taken when a customer's encryption key is revoked.
 
+* `private_ipv6_google_access` - The private IPv6 google access type for VMs.
+
 <a name="nested_disk"></a>The `disk` block supports:
 
 * `auto_delete` - Whether or not the disk should be auto-deleted.
@@ -177,6 +179,16 @@ The following arguments are supported:
     Instance templates do not store customer-supplied encryption keys, so you cannot use your own keys to encrypt disks in a managed instance group.
 
 * `resource_policies` (Optional) -- A list of short names of resource policies to attach to this disk for automatic snapshot creations. Currently a max of 1 resource policy is supported.
+
+* `description` - An optional description of this disk.
+
+* `enable_confidential_compute` - Whether this disk is using confidential compute mode.
+
+* `index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `licenses` - A list of publicly visible licenses.
+
+* `replica_zones` - URLs of the zones where the disk should be replicated to. Only applicable for regional disks.
 
 The `disk_encryption_key` block supports:
 

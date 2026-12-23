@@ -62,6 +62,20 @@ samples:
       - name: resource_policy_full
         resource_id_vars:
           name: gce-policy
+  - name: resource_policy_weekly_schedule
+    primary_resource_id: weekly
+    resource_id_vars:
+      name: gce-policy
+    steps:
+      - name: resource_policy_weekly_schedule
+        vars:
+          day: MONDAY
+          start_time: "04:00"
+      - name: resource_policy_weekly_schedule_update
+        config_path: templates/terraform/samples/services/compute/resource_policy_weekly_schedule.tf.tmpl
+        vars:
+          day: TUESDAY
+          start_time: "08:00"
   - name: resource_policy_placement_policy
     primary_resource_id: baz
     steps:
@@ -132,6 +146,14 @@ samples:
         min_version: beta
         resource_id_vars:
           name: gce-policy
+  - name: 'resource_policy_attached'
+    primary_resource_id: 'foo'
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: 'instance'
+      policy_name: 'policy-'
+    test_vars_overrides:
+      instance_name: '"tf-test-" + randomSuffix'
 parameters:
   - name: region
     type: ResourceRef
@@ -143,6 +165,40 @@ parameters:
     default_from_api: true
     custom_expand: templates/terraform/custom_expand/resourceref_with_validation.go.tmpl
 properties:
+  - name: creationTimestamp
+    type: String
+    output: true
+    description: |
+      Creation timestamp in RFC3339 text format.
+  - name: status
+    type: String
+    output: true
+    description: |
+      The status of resource policy creation. Possible values include `INVALID`, `CREATING`, `READY`, `DELETING`, and `EXPIRED`.
+      See the [API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/resourcePolicies) for details.
+  - name: resourceStatus
+    type: NestedObject
+    output: true
+    description: |
+      The system status of the resource policy.
+    properties:
+      - name: instanceSchedulePolicy
+        type: NestedObject
+        output: true
+        description: |
+          Specifies a set of output values referring to the instance_schedule_policy system status.
+        properties:
+          - name: lastRunStartTime
+            type: String
+            output: true
+            description: |
+              The last time the schedule successfully ran. The timestamp is an RFC3339 string.
+          - name: nextRunStartTime
+            type: String
+            output: true
+            description: |
+              The next time the schedule is planned to run. The actual time might be slightly different.
+              The timestamp is an RFC3339 string.
   - name: name
     type: String
     required: true
@@ -197,6 +253,11 @@ properties:
                 diff_suppress_func: HourlyFormatSuppressDiff
                 validation:
                   function: verify.ValidateHourlyOnly
+              - name: duration
+                type: String
+                output: true
+                description: |
+                  Duration of the time window, automatically chosen to be smallest possible in the given scenario.
           - name: dailySchedule
             type: NestedObject
             description: |
@@ -221,6 +282,11 @@ properties:
                 diff_suppress_func: HourlyFormatSuppressDiff
                 validation:
                   function: verify.ValidateHourlyOnly
+              - name: duration
+                type: String
+                output: true
+                description: |
+                  A predetermined duration for the window, automatically chosen to be the smallest possible in the given scenario.
           - name: weeklySchedule
             type: NestedObject
             description: |
@@ -260,6 +326,11 @@ properties:
                         - FRIDAY
                         - SATURDAY
                         - SUNDAY
+                    - name: duration
+                      type: String
+                      output: true
+                      description: |
+                        Duration of the time window, automatically chosen to be smallest possible in the given scenario.
       - name: retentionPolicy
         type: NestedObject
         description: |

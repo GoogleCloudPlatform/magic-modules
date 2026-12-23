@@ -128,6 +128,89 @@ samples:
           network_name: net-spoke
           hub_name: hub
           spoke_name: gateway
+  - name: network_connectivity_spoke_linked_vpc_network_long_form_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: network
+      hub_name: hub
+      spoke_name: name
+    steps:
+      - name: network_connectivity_spoke_linked_vpc_network_long_form_update
+        vars:
+          exclude_cidr: 198.51.100.0/24
+          include_cidr: 198.51.100.0/23
+      - name: network_connectivity_spoke_linked_vpc_network_long_form_update
+        vars:
+          exclude_cidr: 198.51.110.0/24
+          include_cidr: 198.51.110.0/23
+  - name: network_connectivity_spoke_router_appliance_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: network
+      subnet_name: subnet
+      instance1_name: router-instance1
+      instance2_name: router-instance2
+      hub_name: hub
+      spoke_name: name
+    test_env_vars:
+      region: REGION
+      zone: ZONE
+    steps:
+      - name: network_connectivity_spoke_router_appliance_update_initial
+      - name: network_connectivity_spoke_router_appliance_update_ranges
+      - name: network_connectivity_spoke_router_appliance_update_two_instances
+  - name: network_connectivity_spoke_router_appliance_long_form_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: network
+      subnet_name: subnet
+      instance1_name: router-instance1
+      instance2_name: router-instance2
+      hub_name: hub
+      spoke_name: name
+    test_env_vars:
+      region: REGION
+      zone: ZONE
+    steps:
+      - name: network_connectivity_spoke_router_appliance_long_form_update_initial
+      - name: network_connectivity_spoke_router_appliance_long_form_update_ranges
+      - name: network_connectivity_spoke_router_appliance_long_form_update_two_instances
+  - name: network_connectivity_spoke_vpn_tunnel_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: network
+      subnet_name: subnet
+      gw_name: gw
+      external_gw_name: external-gw
+      router_name: router
+      tunnel_name: tunnel
+      ri_name: ri
+      peer_name: peer
+      hub_name: hub
+      spoke_name: name
+    test_env_vars:
+      region: REGION
+    steps:
+      - name: network_connectivity_spoke_vpn_tunnel_update_initial
+      - name: network_connectivity_spoke_vpn_tunnel_update
+  - name: network_connectivity_spoke_interconnect_attachment_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      hub_name: hub
+      network_name: network
+      router_name: router
+      ia_name: ia
+      spoke_name: spoke-ia
+    test_env_vars:
+      region: REGION
+    steps:
+      - name: network_connectivity_spoke_interconnect_attachment_update_initial
+      - name: network_connectivity_spoke_interconnect_attachment_update
 parameters:
   - name: location
     type: String

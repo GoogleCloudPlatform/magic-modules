@@ -1,0 +1,32 @@
+resource "google_data_loss_prevention_job_trigger" "{{$.PrimaryResourceId}}" {
+	parent = "projects/{{index $.TestEnvVars "project"}}"
+	description = "An updated description"
+	display_name = "Different"
+
+	triggers {
+		schedule {
+			recurrence_period_duration = "86500s"
+		}
+	}
+
+	inspect_job {
+		inspect_template_name = "other"
+		actions {
+			save_findings {
+				output_config {
+					table {
+						project_id = "different"
+						dataset_id = "asdf"
+					}
+				}
+			}
+		}
+		storage_config {
+			cloud_storage_options {
+				file_set {
+					url = "gs://mybucket/directory/"
+				}
+			}
+		}
+	}
+}

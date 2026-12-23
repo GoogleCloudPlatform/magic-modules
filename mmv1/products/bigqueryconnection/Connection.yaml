@@ -351,6 +351,50 @@ samples:
           tls_mode: DISABLE
         ignore_read_extra:
           - configuration.0.authentication.0.username_password.0.password
+  - name: bigquery_connection_aws_update
+    primary_resource_id: connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_id: my-connection
+    steps:
+      - name: bigquery_connection_aws
+        vars:
+          iam_role_id: arn:aws:iam::999999999999:role/omnirole
+        test_vars_overrides:
+          iam_role_id: '"arn:aws:iam::999999999999:role/omnirole" + randomSuffix'
+      - name: bigquery_connection_aws
+        vars:
+          iam_role_id: arn:aws:iam::999999999999:role/omnirole-update
+        test_vars_overrides:
+          iam_role_id: '"arn:aws:iam::999999999999:role/omnirole" + randomSuffix + "update"'
+  - name: bigquery_connection_cloudspanner_databoost_parallelism
+    primary_resource_id: connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_id: my-connection
+    steps:
+      - name: bigquery_connection_cloudspanner_databoost_parallelism
+        vars:
+          database: projects/project/instances/instance/databases/database
+          max_parallelism: '10'
+          database_role: database_role
+      - name: bigquery_connection_cloudspanner_databoost_parallelism
+        vars:
+          database: projects/project/instances/instance/databases/databaseUpdate
+          max_parallelism: '20'
+          database_role: database_role_update
+  - name: bigquery_connection_cloudspanner_serverless_to_databoost
+    primary_resource_id: connection
+    exclude_basic_doc: true
+    resource_id_vars:
+      connection_id: my-connection
+    steps:
+      - name: bigquery_connection_cloudspanner_serverless_analytics
+      - name: bigquery_connection_cloudspanner_databoost_parallelism
+        vars:
+          database: projects/project/instances/instance/databases/databaseUpdate
+          max_parallelism: '20'
+          database_role: database_role_update
 parameters:
 properties:
   - name: name
@@ -386,6 +430,16 @@ properties:
   - name: description
     type: String
     description: A descriptive description for the connection
+  - name: creationTime
+    type: String
+    description: |
+      The creation timestamp of the connection, in milliseconds since the Unix epoch.
+    output: true
+  - name: lastModifiedTime
+    type: String
+    description: |
+      The last update timestamp of the connection, in milliseconds since the Unix epoch.
+    output: true
   - name: hasCredential
     type: Boolean
     description: |

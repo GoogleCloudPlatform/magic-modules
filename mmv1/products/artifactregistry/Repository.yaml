@@ -335,6 +335,18 @@ samples:
         test_vars_overrides:
           # for backward compatible
           desc: '"example docker repository with vulnerability scanning " + randomSuffix'
+  - name: artifact_registry_repository_remote_with_auth_update
+    primary_resource_id: my-repo
+    exclude_basic_doc: true
+    resource_id_vars:
+      repository_id: my-repository-
+      secret_id: example-secret-
+    ignore_read_extra:
+      # INPUT_ONLY field not returned by the Artifact Registry API on read.
+      - remote_repository_config.0.disable_upstream_validation
+    steps:
+      - name: artifact_registry_repository_remote_with_auth_basic
+      - name: artifact_registry_repository_remote_with_auth_update
 parameters:
   - name: repository_id
     type: String

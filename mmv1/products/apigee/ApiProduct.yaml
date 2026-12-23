@@ -103,6 +103,16 @@ samples:
       - name: apigee_api_product_llm_and_payload_operations_unset_leaf_test
       - name: apigee_api_product_llm_and_payload_operations_unset_nested_test
       - name: apigee_api_product_llm_and_payload_operations_unset_groups_test
+  - name: apigee_api_product_full_update_test
+    primary_resource_id: apigee_api_product
+    exclude_basic_doc: true
+    external_providers: [time]
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: apigee_api_product_full_update_start_test
+      - name: apigee_api_product_full_update_test
 parameters:
   - name: orgId
     type: String

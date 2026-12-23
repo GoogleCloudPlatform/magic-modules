@@ -69,6 +69,20 @@ samples:
           privateca_ca_tls_name: my-tls-inspection-policy
           privateca_ca_pool_name: my-basic-ca-pool
           privateca_certificate_authority_id: my-basic-certificate-authority
+  - name: network_security_gateway_security_policy_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: gateway-sp
+    test_vars_overrides:
+      name: '"tf-test-gateway-sp-" + randomSuffix'
+    steps:
+      - name: network_security_gateway_security_policy_update
+        vars:
+          description: my description
+      - name: network_security_gateway_security_policy_update
+        vars:
+          description: update description
 parameters:
   - name: name
     type: String

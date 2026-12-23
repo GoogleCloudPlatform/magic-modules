@@ -1,0 +1,68 @@
+resource "google_project" "default" {
+  provider        = google-beta
+  project_id      = "tf-test-appcheck%{random_suffix}"
+  name            = "tf-test-appcheck%{random_suffix}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  deletion_policy = "DELETE"
+  labels = {
+    "firebase" = "enabled"
+  }
+}
+
+resource "google_project_service" "firebase" {
+  provider = google-beta
+  project  = google_project.default.project_id
+  service  = "firebase.googleapis.com"
+}
+
+resource "google_project_service" "database" {
+  provider = google-beta
+  project  = google_project.default.project_id
+  service  = "firebasedatabase.googleapis.com"
+  depends_on = [
+    google_project_service.firebase,
+  ]
+}
+
+resource "google_project_service" "appcheck" {
+  provider = google-beta
+  project  = google_project.default.project_id
+  service  = "firebaseappcheck.googleapis.com"
+  depends_on = [
+    google_project_service.database,
+  ]
+}
+
+resource "google_firebase_project" "default" {
+  provider = google-beta
+  project  = google_project.default.project_id
+
+  depends_on = [
+    google_project_service.appcheck,
+  ]
+}
+
+# It takes a while for the new project to be ready for a database
+resource "time_sleep" "wait_30s" {
+  depends_on      = [google_firebase_project.default]
+  create_duration = "30s"
+}
+
+resource "google_firebase_database_instance" "default" {
+  provider    = google-beta
+  project     = google_firebase_project.default.project
+  region      = "us-central1"
+  instance_id = "tf-test-appcheck%{random_suffix}-default-rtdb"
+  type        = "DEFAULT_DATABASE"
+
+  depends_on = [time_sleep.wait_30s]
+}
+
+resource "google_firebase_app_check_service_config" "{{$.PrimaryResourceId}}" {
+  provider         = google-beta
+  project          = google_firebase_project.default.project
+  service_id       = "firebasedatabase.googleapis.com"
+  enforcement_mode = "{{index $.Vars "enforcement_mode"}}"
+
+  depends_on = [google_firebase_database_instance.default]
+}

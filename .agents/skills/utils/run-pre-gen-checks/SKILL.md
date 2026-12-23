@@ -20,14 +20,14 @@ Diff-based checks compare your committed, staged, unstaged, and untracked change
   - `disallow-legacy-apiary`: Checks tracked diffs and untracked files under `mmv1/templates/terraform/` and `mmv1/third_party/{terraform,cai2hcl,tgc*}/` for forbidden legacy Apiary Compute client imports or invocations, mirroring CI.
   - `mmv1-lint`: Runs change-scoped lint rules on modified, added, and untracked files for Magic Modules conventions (`tools/template-check/mmv1lint`), mirroring CI.
   - `check-cloud-links`: Probes added or modified `cloud.google.com` and `docs.cloud.google.com` links in tracked diffs and untracked files over HTTP(S). Makes no network requests when no matching links are added, fails only on final HTTP 404 (other statuses and network errors warn), and runs locally only (not in CI).
-- **YAML Linting Check:** Lints modified and newly added (non-deleted) product YAML files under `mmv1/products/` against `.yamllint` (if `yamllint` is installed).
+- **YAML Formatting Check:** Checks modified and newly added (non-deleted) product YAML files under `mmv1/products/` with `yamlfmt` against `.yamlfmt` (auto-fix with `make format-yaml`).
 - **MMv1 Unit Tests:** Runs core unit tests in `mmv1` (`go test ./...`).
 - **Tools & CI Unit Tests:** Diff-scoped unit tests for `tools/go-changelog`, `tools/issue-labeler`, `tools/template-check`, `tools/test-reader`, `.ci/magician`, and `.agents/scripts` (only runs suites for modified/untracked tool or CI files, or all suites when `--all` is passed).
 
 ## Prerequisites
 
 - Operating inside the `magic-modules` repository or worktree.
-- `go` (v1.26+) and `git` must be installed and configured. Optionally `yamllint` for YAML checks.
+- `go` (v1.26+) and `git` must be installed and configured.
 
 ## Execution Steps
 

@@ -1,0 +1,11 @@
+resource "google_org_policy_custom_constraint" "{{$.PrimaryResourceId}}" {
+  name         = "{{index $.ResourceIdVars "policy_name"}}"
+  parent       = "organizations/{{index $.TestEnvVars "org_id"}}"
+  display_name = "Updated"
+  description  = "Updated"
+
+  action_type    = "DENY"
+  condition      = "resource.management.autoUpgrade == true"
+  method_types   = ["CREATE"]
+  resource_types = ["container.googleapis.com/NodePool"]
+}

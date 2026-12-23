@@ -59,6 +59,14 @@ samples:
         resource_id_vars:
           resource_name: my-keyset
           secret_name: secret-name
+  - name: network_services_edge_cache_keyset_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: my-keyset
+    steps:
+      - name: network_services_edge_cache_keyset_basic
+      - name: network_services_edge_cache_keyset_update
 parameters:
   - name: name
     type: String

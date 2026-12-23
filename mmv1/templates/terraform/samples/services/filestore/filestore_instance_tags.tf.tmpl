@@ -1,0 +1,17 @@
+resource "google_filestore_instance" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "instance_name"}}"
+  zone = "us-central1-b"
+  tier = "BASIC_HDD"
+  file_shares {
+    capacity_gb = 1024
+    name        = "share1"
+  }
+  networks {
+    network           = "default"
+    modes             = ["MODE_IPV4"]
+    reserved_ip_range = "172.19.31.8/29"
+  }
+  tags = {
+    "{{index $.TestEnvVars "org"}}/{{index $.ResourceIdVars "tag_key"}}" = "{{index $.ResourceIdVars "tag_value"}}"
+  }
+}

@@ -28,6 +28,7 @@ import (
 	"strings"
 	"text/template" // NOLINT
 
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
 
 	"gopkg.in/yaml.v3"
@@ -764,5 +765,17 @@ func (s *Step) SetOiCSHCLText(sysfs fs.FS) {
 }
 
 func (s *Step) ShouldGenerateDoc(index int, sample *Sample) bool {
-	return s.IncludeStepDoc || (index == 0 && !sample.ExcludeBasicDoc)
+	if !s.IncludeStepDoc && (index != 0 || sample.ExcludeBasicDoc) {
+		return false
+	}
+	if sample.TargetVersionName != "" {
+		targetIdx := slices.Index(product.ORDER, sample.TargetVersionName)
+		if sample.MinVersion != "" && targetIdx < slices.Index(product.ORDER, sample.MinVersion) {
+			return false
+		}
+		if s.MinVersion != "" && targetIdx < slices.Index(product.ORDER, s.MinVersion) {
+			return false
+		}
+	}
+	return true
 }

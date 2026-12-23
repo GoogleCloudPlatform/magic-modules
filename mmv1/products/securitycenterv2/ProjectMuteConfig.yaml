@@ -82,6 +82,20 @@ samples:
           expiry_time: '2215-02-04T15:01:23Z'
         ignore_read_extra:
           - project
+  - name: scc_v2_project_mute_config_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      mute_config_id: config-
+    test_env_vars:
+      project_id: PROJECT_NAME
+    steps:
+      - name: scc_v2_project_mute_config_update
+        vars:
+          description: A test project mute config
+      - name: scc_v2_project_mute_config_update
+        vars:
+          description: An updated test project mute config
 parameters:
   - name: location
     type: String

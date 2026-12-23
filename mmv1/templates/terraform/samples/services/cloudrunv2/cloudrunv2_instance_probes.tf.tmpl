@@ -27,5 +27,8 @@ resource "google_cloud_run_v2_instance" "{{$.PrimaryResourceId}}" {
         }
       }
     }
+    readiness_probe {
+      http_get {}
+    }
   }
 }

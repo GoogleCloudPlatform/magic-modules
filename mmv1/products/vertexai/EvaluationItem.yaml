@@ -239,6 +239,14 @@ properties:
                 type: String
                 output: true
                 description: A developer-facing error message.
+              - name: details
+                type: Array
+                output: true
+                description: |
+                  A list of messages that carry the error details, each encoded as a JSON string.
+                  There is a common set of message types for APIs to use.
+                item_type:
+                  type: JsonValue
       - name: candidateResponses
         type: Array
         description: |
@@ -283,6 +291,14 @@ properties:
                   type: String
                   output: true
                   description: A developer-facing error message.
+                - name: details
+                  type: Array
+                  output: true
+                  description: |
+                    A list of messages that carry the error details, each encoded as a JSON string.
+                    There is a common set of message types for APIs to use.
+                  item_type:
+                    type: JsonValue
       - name: rubrics
         type: Map
         description: |
@@ -399,6 +415,14 @@ properties:
                   type: String
                   output: true
                   description: A developer-facing error message.
+                - name: details
+                  type: Array
+                  output: true
+                  description: |
+                    A list of messages that carry the error details, each encoded as a JSON string.
+                    There is a common set of message types for APIs to use.
+                  item_type:
+                    type: JsonValue
             - name: rubricVerdicts
               type: Array
               output: true
@@ -432,6 +456,14 @@ properties:
         type: String
         output: true
         description: A developer-facing error message.
+      - name: details
+        type: Array
+        output: true
+        description: |
+          A list of messages that carry the error details, each encoded as a JSON string.
+          There is a common set of message types for APIs to use.
+        item_type:
+          type: JsonValue
   - name: createTime
     type: String
     description: |

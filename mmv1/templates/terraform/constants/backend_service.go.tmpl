@@ -170,6 +170,11 @@ func resourceGoogleComputeBackendServiceBackendHash(v interface{}) int {
         buf.WriteString(fmt.Sprintf("%v-", v.(bool)))
     }
 
+	// Omit empty preference so existing backends without preference keep the same hash.
+	if v, ok := m["preference"]; ok && v != nil && v.(string) != "" {
+		buf.WriteString(fmt.Sprintf("%v-", v))
+	}
+
 	log.Printf("[DEBUG] computed hash value of %v from %v", tpgresource.Hashcode(buf.String()), buf.String())
 	return tpgresource.Hashcode(buf.String())
 }

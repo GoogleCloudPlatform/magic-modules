@@ -18,7 +18,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/dialogflow"
@@ -42,6 +41,7 @@ func TestAccDialogflowConversationProfile_update(t *testing.T) {
 		ExternalProviders: map[string]resource.ExternalProvider{
 			"time": {},
 		},
+		CheckDestroy: testAccCheckDialogflowConversationProfileDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDialogflowConversationProfile_dialogflowAgentFull1(context),
@@ -80,6 +80,7 @@ func TestAccDialogflowConversationProfile_regional(t *testing.T) {
 		ExternalProviders: map[string]resource.ExternalProvider{
 			"time": {},
 		},
+		CheckDestroy: testAccCheckDialogflowConversationProfileDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDialogflowConversationProfile_dialogflowRegional(context),
@@ -500,240 +501,5 @@ func testAccDialogflowConversationProfile_dialogflowRegional(context map[string]
 		location = "us-central1"
 		language_code = "en-US"
 	}
-`, context)
-}
-
-func TestAccDialogflowConversationProfile_sttConfig(t *testing.T) {
-	t.Parallel()
-
-	randomSuffix := acctest.RandString(t, 10)
-
-	context := map[string]interface{}{
-		"profile_name":  "tf-test-dialogflow-profile-" + randomSuffix,
-		"random_suffix": randomSuffix,
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckDialogflowConversationProfileDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccDialogflowConversationProfile_sttConfigStep1(context),
-			},
-			{
-				ResourceName:            "google_dialogflow_conversation_profile.profile",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location", "logging_config"},
-			},
-			{
-				Config: testAccDialogflowConversationProfile_sttConfigStep2(context),
-			},
-			{
-				ResourceName:            "google_dialogflow_conversation_profile.profile",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location", "logging_config"},
-			},
-			{
-				Config: testAccDialogflowConversationProfile_sttConfigStep3(context),
-			},
-			{
-				ResourceName:            "google_dialogflow_conversation_profile.profile",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"location", "logging_config"},
-			},
-		},
-	})
-}
-
-func testAccDialogflowConversationProfile_sttConfigStep1(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_dialogflow_conversation_profile" "profile" {
-  display_name  = "%{profile_name}"
-  location      = "global"
-  language_code = "en-US"
-  stt_config {
-    language_code              = "en-US"
-    alternative_language_codes = ["es-ES"]
-  }
-}
-`, context)
-}
-
-func testAccDialogflowConversationProfile_sttConfigStep2(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_dialogflow_conversation_profile" "profile" {
-  display_name  = "%{profile_name}"
-  location      = "global"
-  language_code = "en-US"
-  stt_config {
-    language_code              = "en-US"
-    alternative_language_codes = ["fr-FR", "de-DE"]
-  }
-}
-`, context)
-}
-
-func testAccDialogflowConversationProfile_sttConfigStep3(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_dialogflow_conversation_profile" "profile" {
-  display_name  = "%{profile_name}"
-  location      = "global"
-  language_code = "en-US"
-  stt_config {
-    language_code = "en-US"
-  }
-}
-`, context)
-}
-
-func TestAccDialogflowConversationProfile_sipConfig(t *testing.T) {
-	t.Parallel()
-
-	randomSuffix := acctest.RandString(t, 10)
-	profileName := "tf-test-dialogflow-profile-" + randomSuffix
-
-	contextSet := map[string]interface{}{
-		"profile_name":                    profileName,
-		"create_conversation_on_the_fly":  true,
-		"inactive_start":                  true,
-		"max_audio_recording_duration":    "300s",
-		"allow_virtual_agent_interaction": true,
-		"keep_conversation_running":       true,
-		"copy_inbound_call_leg_headers":   `["X-Header-1"]`,
-		"ignore_reinvite_media_direction": true,
-	}
-	contextUpdateFalse := map[string]interface{}{
-		"profile_name":                    profileName,
-		"create_conversation_on_the_fly":  false,
-		"inactive_start":                  false,
-		"max_audio_recording_duration":    "600s",
-		"allow_virtual_agent_interaction": false,
-		"keep_conversation_running":       false,
-		"copy_inbound_call_leg_headers":   `["X-Header-1", "X-Header-2"]`,
-		"ignore_reinvite_media_direction": false,
-	}
-	contextUpdateTrueUnsetNonBools := map[string]interface{}{
-		"profile_name":                    profileName,
-		"create_conversation_on_the_fly":  true,
-		"inactive_start":                  true,
-		"max_audio_recording_duration":    nil,
-		"allow_virtual_agent_interaction": true,
-		"keep_conversation_running":       true,
-		"copy_inbound_call_leg_headers":   nil,
-		"ignore_reinvite_media_direction": true,
-	}
-	contextUnsetBools := map[string]interface{}{
-		"profile_name":                    profileName,
-		"create_conversation_on_the_fly":  nil,
-		"inactive_start":                  nil,
-		"max_audio_recording_duration":    "600s",
-		"allow_virtual_agent_interaction": nil,
-		"keep_conversation_running":       nil,
-		"copy_inbound_call_leg_headers":   nil,
-		"ignore_reinvite_media_direction": nil,
-	}
-	contextUnsetBlock := map[string]interface{}{
-		"profile_name": profileName,
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckDialogflowConversationProfileDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccDialogflowConversationProfile_sipConfig(contextSet),
-			},
-			{
-				ResourceName:      "google_dialogflow_conversation_profile.profile",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-			{
-				Config: testAccDialogflowConversationProfile_sipConfig(contextUpdateFalse),
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_dialogflow_conversation_profile.profile", plancheck.ResourceActionUpdate),
-					},
-				},
-			},
-			{
-				ResourceName:      "google_dialogflow_conversation_profile.profile",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-			{
-				Config: testAccDialogflowConversationProfile_sipConfig(contextUpdateTrueUnsetNonBools),
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_dialogflow_conversation_profile.profile", plancheck.ResourceActionUpdate),
-					},
-				},
-			},
-			{
-				ResourceName:      "google_dialogflow_conversation_profile.profile",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-			{
-				Config: testAccDialogflowConversationProfile_sipConfig(contextUnsetBools),
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_dialogflow_conversation_profile.profile", plancheck.ResourceActionUpdate),
-					},
-				},
-			},
-			{
-				ResourceName:      "google_dialogflow_conversation_profile.profile",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-			{
-				Config: testAccDialogflowConversationProfile_sipConfigUnset(contextUnsetBlock),
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_dialogflow_conversation_profile.profile", plancheck.ResourceActionUpdate),
-					},
-				},
-			},
-			{
-				ResourceName:      "google_dialogflow_conversation_profile.profile",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
-func testAccDialogflowConversationProfile_sipConfig(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_dialogflow_conversation_profile" "profile" {
-  display_name  = "%{profile_name}"
-  location      = "europe-west1"
-  language_code = "en-US"
-  sip_config {
-    create_conversation_on_the_fly  = %{create_conversation_on_the_fly}
-    inactive_start                  = %{inactive_start}
-    max_audio_recording_duration    = "%{max_audio_recording_duration}"
-    allow_virtual_agent_interaction = %{allow_virtual_agent_interaction}
-    keep_conversation_running       = %{keep_conversation_running}
-    copy_inbound_call_leg_headers   = %{copy_inbound_call_leg_headers}
-    ignore_reinvite_media_direction = %{ignore_reinvite_media_direction}
-  }
-}
-`, context)
-}
-
-func testAccDialogflowConversationProfile_sipConfigUnset(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_dialogflow_conversation_profile" "profile" {
-  display_name  = "%{profile_name}"
-  location      = "europe-west1"
-  language_code = "en-US"
-}
 `, context)
 }

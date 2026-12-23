@@ -52,6 +52,25 @@ samples:
         resource_id_vars:
           pipeline_name: some-pipeline
           topic_name: some-topic
+  - name: eventarc_pipeline_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-eventarc.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    resource_id_vars:
+      pipeline_name: some-pipeline
+      topic_name: some-topic
+    steps:
+      - name: eventarc_pipeline_with_topic_destination
+      - name: eventarc_pipeline_update
+        resource_id_vars:
+          key2_name: some-key2
+        test_env_vars:
+          service_account: SERVICE_ACCT
+        test_vars_overrides:
+          key2_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-eventarc-pipeline-key2").CryptoKey.Name
+      - name: eventarc_pipeline_unset
   - name: eventarc_pipeline_with_http_destination
     primary_resource_id: primary
     steps:

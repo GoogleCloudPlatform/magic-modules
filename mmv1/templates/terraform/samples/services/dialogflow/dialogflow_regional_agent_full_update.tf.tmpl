@@ -1,0 +1,34 @@
+resource "google_project" "agent_project" {
+  project_id      = "{{index $.ResourceIdVars "project_id"}}"
+  name            = "{{index $.ResourceIdVars "project_id"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_acct"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project_service" "dialogflow" {
+  project = google_project.agent_project.project_id
+  service = "dialogflow.googleapis.com"
+}
+
+resource "time_sleep" "wait_enable_service_api" {
+  depends_on      = [google_project_service.dialogflow]
+  create_duration = "30s"
+}
+
+resource "google_dialogflow_regional_agent" "{{$.PrimaryResourceId}}" {
+  project                  = google_project.agent_project.project_id
+  location                 = "europe-west2"
+  display_name             = "{{index $.ResourceIdVars "agent_name"}}-updated"
+  default_language_code    = "en"
+  supported_language_codes = ["no"]
+  time_zone                = "America/New_York"
+  description              = "Updated description."
+  avatar_uri               = "https://example.com/avatar-updated.png"
+  enable_logging           = false
+  match_mode               = "MATCH_MODE_HYBRID"
+  classification_threshold = 0.7
+  api_version              = "API_VERSION_V2"
+  tier                     = "TIER_ENTERPRISE"
+  depends_on               = [time_sleep.wait_enable_service_api]
+}

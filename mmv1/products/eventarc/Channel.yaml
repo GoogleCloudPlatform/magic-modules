@@ -58,6 +58,40 @@ samples:
       - name: eventarc_channel
         resource_id_vars:
           channel_name: some-channel
+  - name: eventarc_channel_crypto_key_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-eventarc.iam.gserviceaccount.com
+        role: roles/cloudkms.cryptoKeyEncrypterDecrypter
+    resource_id_vars:
+      channel_name: name
+    test_env_vars:
+      project: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: eventarc_channel_crypto_key_update_initial
+        resource_id_vars:
+          key1: key1
+        test_vars_overrides:
+          key1: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", envvar.GetTestRegionFromEnv(), "tf-bootstrap-eventarc-channel-key1").CryptoKey.Name
+      - name: eventarc_channel_crypto_key_update
+        resource_id_vars:
+          key2: key2
+        test_vars_overrides:
+          key2: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", envvar.GetTestRegionFromEnv(), "tf-bootstrap-eventarc-channel-key2").CryptoKey.Name
+  - name: eventarc_channel_long_form
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      channel_name: name
+    test_env_vars:
+      project: PROJECT_NAME
+      region: REGION
+    # name and project are configured in long form but the API returns them in short form on read.
+    ignore_read_extra:
+      - name
+      - project
 parameters:
   - name: location
     type: String
@@ -110,3 +144,7 @@ properties:
     type: String
     diff_suppress_func: tpgresource.CompareSelfLinkOrResourceName
     description: Resource name of a KMS crypto key (managed by the user) used to encrypt/decrypt their event data. It must match the pattern `projects/*/locations/*/keyRings/*/cryptoKeys/*`.
+  - name: satisfiesPzs
+    type: Boolean
+    description: Whether the channel meets the requirements for physical zone separation.
+    output: true

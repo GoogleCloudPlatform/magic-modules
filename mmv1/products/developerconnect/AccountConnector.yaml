@@ -73,6 +73,86 @@ samples:
           account_connector_name: my-ac
           client_id_secret_name: bbdc-ac-id
           client_secret_secret_name: bbdc-ac-sec
+  - name: developer_connect_account_connector_github_update
+    primary_resource_id: my-account-connector
+    exclude_basic_doc: true
+    resource_id_vars:
+      account_connector_name: ac
+    steps:
+      - name: developer_connect_account_connector_github_update_initial
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_account_connector_github.tf.tmpl
+      - name: developer_connect_account_connector_github_update
+  - name: developer_connect_account_connector_gitlab_update
+    primary_resource_id: my-account-connector
+    exclude_basic_doc: true
+    resource_id_vars:
+      account_connector_name: ac
+    steps:
+      - name: developer_connect_account_connector_gitlab_update_initial
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_account_connector_gitlab.tf.tmpl
+      - name: developer_connect_account_connector_gitlab_update
+  - name: developer_connect_account_connector_ghe_update
+    primary_resource_id: my-account-connector
+    exclude_basic_doc: true
+    resource_id_vars:
+      account_connector_name: ac
+      client_id_secret_name: ghe-ac-id
+      client_secret_secret_name: ghe-ac-sec
+      client_id_upd_secret_name: ghe-ac-id-upd
+      client_secret_upd_secret_name: ghe-ac-sec-upd
+    test_vars_overrides:
+      client_id_secret_name: '"tf-test-ghe-ac-id-" + randomSuffix'
+      client_secret_secret_name: '"tf-test-ghe-ac-sec-" + randomSuffix'
+      client_id_upd_secret_name: '"tf-test-ghe-ac-id-upd-" + randomSuffix'
+      client_secret_upd_secret_name: '"tf-test-ghe-ac-sec-upd-" + randomSuffix'
+    steps:
+      - name: developer_connect_account_connector_ghe_update_initial
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_account_connector_ghe.tf.tmpl
+      - name: developer_connect_account_connector_ghe_update
+  - name: developer_connect_account_connector_gle_update
+    primary_resource_id: my-account-connector
+    exclude_basic_doc: true
+    resource_id_vars:
+      account_connector_name: ac
+      client_id_secret_name: gle-ac-id
+      client_secret_secret_name: gle-ac-sec
+    test_vars_overrides:
+      client_id_secret_name: '"tf-test-gle-ac-id-" + randomSuffix'
+      client_secret_secret_name: '"tf-test-gle-ac-sec-" + randomSuffix'
+    steps:
+      - name: developer_connect_account_connector_gle_update_initial
+        config_path: templates/terraform/samples/services/developerconnect/developer_connect_account_connector_gle.tf.tmpl
+      - name: developer_connect_account_connector_gle_update
+  - name: developer_connect_account_connector_ghe_priv
+    primary_resource_id: my-account-connector
+    exclude_basic_doc: true
+    resource_id_vars:
+      account_connector_name: ac
+      client_id_secret_name: ghe-ac-priv-id
+      client_secret_secret_name: ghe-ac-priv-sec
+    test_vars_overrides:
+      client_id_secret_name: '"tf-test-ghe-ac-priv-id-" + randomSuffix'
+      client_secret_secret_name: '"tf-test-ghe-ac-priv-sec-" + randomSuffix'
+  - name: developer_connect_account_connector_gle_priv
+    primary_resource_id: my-account-connector
+    exclude_basic_doc: true
+    resource_id_vars:
+      account_connector_name: ac
+      client_id_secret_name: gle-ac-priv-id
+      client_secret_secret_name: gle-ac-priv-sec
+    test_vars_overrides:
+      client_id_secret_name: '"tf-test-gle-ac-priv-id-" + randomSuffix'
+      client_secret_secret_name: '"tf-test-gle-ac-priv-sec-" + randomSuffix'
+  - name: developer_connect_account_connector_bbdc_priv
+    primary_resource_id: my-account-connector
+    exclude_basic_doc: true
+    resource_id_vars:
+      account_connector_name: ac
+      client_id_secret_name: bbdc-ac-priv-id
+      client_secret_secret_name: bbdc-ac-priv-sec
+    test_vars_overrides:
+      client_id_secret_name: '"tf-test-bbdc-ac-priv-id-" + randomSuffix'
+      client_secret_secret_name: '"tf-test-bbdc-ac-priv-sec-" + randomSuffix'
 parameters:
   - name: location
     type: String
@@ -219,6 +299,16 @@ properties:
         description: |-
           Setting this to true allows the git and http proxies to perform actions on
           behalf of the user configured under the account connector.
+      - name: httpProxyBaseUri
+        type: String
+        description: |
+          The base URI of the HTTP proxy endpoint when the proxy is enabled.
+          Has the format `https://{generatedID}-a-h-{shortRegion}.developerconnect.dev`.
+        output: true
+  - name: uid
+    type: String
+    description: A system-assigned unique identifier for the Account Connector.
+    output: true
   - name: updateTime
     type: String
     description: The timestamp when the accountConnector was updated.

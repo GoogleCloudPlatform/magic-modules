@@ -1,0 +1,10 @@
+resource "google_eventarc_channel" "{{$.PrimaryResourceId}}" {
+  location             = "{{index $.TestEnvVars "region"}}"
+  name                 = "{{index $.ResourceIdVars "channel_name"}}"
+  crypto_key_name      = "{{index $.ResourceIdVars "key1"}}"
+  third_party_provider = "projects/{{index $.TestEnvVars "project"}}/locations/{{index $.TestEnvVars "region"}}/providers/datadog"
+
+  labels = {
+    "foo" = "bar"
+  }
+}

@@ -58,6 +58,29 @@ samples:
         test_vars_overrides:
           token_ttl: '"7200s"'
           site_secret: '"6Lf9YnQpAAAAAC3-MHmdAllTbPwTZxpUw5d34YzX"'
+  - name: firebase_app_check_recaptcha_v3_config_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    min_version: beta
+    external_providers: [random, time]
+    config_path: templates/terraform/samples/services/firebaseappcheck/firebase_app_check_recaptcha_v3_config_basic.tf.tmpl
+    test_env_vars:
+      project_id: PROJECT_NAME
+    steps:
+      - name: firebase_app_check_recaptcha_v3_config_update_1
+        resource_id_vars:
+          site_secret: 6Lf9YnQpAAAAAC3-MHmdAllTbPwTZxpUw5d34YzX
+          token_ttl: 7200s
+        test_vars_overrides:
+          site_secret: '"6Lf9YnQpAAAAAC3-MHmdAllTbPwTZxpUw5d34YzX"'
+          token_ttl: '"7200s"'
+      - name: firebase_app_check_recaptcha_v3_config_update_2
+        resource_id_vars:
+          site_secret: 7Lf9YnQpAAAAAC3-MHmdAllTbPwTZxpUw5d34YzX
+          token_ttl: 3800s
+        test_vars_overrides:
+          site_secret: '"7Lf9YnQpAAAAAC3-MHmdAllTbPwTZxpUw5d34YzX"'
+          token_ttl: '"3800s"'
 parameters:
   - name: app_id
     type: String

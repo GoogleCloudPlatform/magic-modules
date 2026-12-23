@@ -72,6 +72,17 @@ samples:
           kms_key_name: crypto-name
         test_vars_overrides:
           kms_key_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-netapp-kmsconfig-key1").CryptoKey.Name
+  - name: kms_config_update
+    primary_resource_id: kmsConfig
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_name: kms-test
+      kms_key_name: crypto-name
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-east4", "tf-bootstrap-netapp-kmsconfig-key2").CryptoKey.Name
+    steps:
+      - name: kms_config_update_initial
+      - name: kms_config_update
 parameters:
   - name: location
     type: String

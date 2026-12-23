@@ -1,0 +1,84 @@
+resource "google_apihub_attribute" "enum_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "enum_attr_id"}}"
+  display_name = "Operation Enum Attribute"
+  scope        = "API_OPERATION"
+  data_type    = "ENUM"
+
+  allowed_values {
+    id           = "val-1"
+    display_name = "Value 1"
+    description  = "First enum value"
+  }
+
+  allowed_values {
+    id           = "val-2"
+    display_name = "Value 2"
+    description  = "Second enum value"
+  }
+}
+
+resource "google_apihub_attribute" "string_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "string_attr_id"}}"
+  display_name = "Operation String Attribute"
+  scope        = "API_OPERATION"
+  data_type    = "STRING"
+  cardinality  = 2
+}
+
+resource "google_apihub_attribute" "json_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "json_attr_id"}}"
+  display_name = "Operation JSON Attribute"
+  scope        = "API_OPERATION"
+  data_type    = "JSON"
+}
+
+resource "google_apihub_attribute" "uri_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "uri_attr_id"}}"
+  display_name = "Operation URI Attribute"
+  scope        = "API_OPERATION"
+  data_type    = "URI"
+}
+
+resource "google_apihub_api_operation" "{{$.PrimaryResourceId}}" {
+  project          = "{{index $.Vars "project"}}"
+  location         = "us-central1"
+  api              = "{{index $.Vars "api"}}"
+  version          = "{{index $.Vars "version"}}"
+  api_operation_id = "{{index $.ResourceIdVars "api_operation_id"}}"
+
+  deployments = [
+    "{{index $.Vars "deployment_2"}}",
+  ]
+
+  attributes {
+    attribute = google_apihub_attribute.string_attr.name
+    string_values {
+      values = ["updated-string-1"]
+    }
+  }
+
+  details {
+    description = "Updated HTTP operation description"
+    deprecated  = false
+
+    documentation {
+      external_uri = "https://example.com/docs/v2"
+    }
+
+    http_operation {
+      path {
+        path        = "/v2/{{index $.ResourceIdVars "path_segment"}}"
+        description = "Updated path description"
+      }
+      method = "POST"
+    }
+  }
+}

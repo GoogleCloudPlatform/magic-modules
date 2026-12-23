@@ -246,6 +246,91 @@ func TestTerraformOiCS_GatesOnShouldGenerateDoc(t *testing.T) {
 	}
 }
 
+func TestGenerateDocumentation_SkipsSamplesAboveTargetVersion(t *testing.T) {
+	readTemplate := func(rel string) []byte {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join("..", rel))
+		if err != nil {
+			t.Fatalf("reading %s: %v", rel, err)
+		}
+		return b
+	}
+
+	const (
+		nightlyCfg = "templates/terraform/samples/services/pubsub/topic_nightly.tf.tmpl"
+		privateCfg = "templates/terraform/samples/services/pubsub/topic_private.tf.tmpl"
+	)
+	fsys := fstest.MapFS{
+		nightlyCfg: &fstest.MapFile{Data: []byte("resource \"google_pubsub_topic\" \"nightly\" {\n  provider = google-nightly\n}\n")},
+		privateCfg: &fstest.MapFile{Data: []byte("resource \"google_pubsub_topic\" \"private\" {\n  provider = google-private\n}\n")},
+		"templates/terraform/resource.html.markdown.tmpl":                      &fstest.MapFile{Data: readTemplate("templates/terraform/resource.html.markdown.tmpl")},
+		"templates/terraform/datasource.html.markdown.tmpl":                    &fstest.MapFile{Data: readTemplate("templates/terraform/datasource.html.markdown.tmpl")},
+		"templates/terraform/property_documentation.html.markdown.tmpl":        &fstest.MapFile{Data: []byte("")},
+		"templates/terraform/nested_property_documentation.html.markdown.tmpl": &fstest.MapFile{Data: []byte("")},
+	}
+
+	res := &api.Resource{
+		Name:              "Topic",
+		Description:       "A Pub/Sub topic.",
+		BaseUrl:           "projects/{{project}}/topics",
+		TargetVersionName: "nightly",
+		Samples: []*resource.Sample{
+			{
+				Name:              "topic_private_only",
+				PrimaryResourceId: "private",
+				MinVersion:        "private",
+				Steps:             []*resource.Step{{Name: "topic_private_only", ConfigPath: privateCfg, MinVersion: "private"}},
+			},
+			{
+				Name:              "topic_nightly",
+				PrimaryResourceId: "nightly",
+				Steps: []*resource.Step{
+					{Name: "topic_nightly", ConfigPath: nightlyCfg},
+					{Name: "topic_private_step", ConfigPath: privateCfg, MinVersion: "private", IncludeStepDoc: true},
+				},
+			},
+		},
+	}
+	p := &api.Product{
+		Name:        "Pubsub",
+		DisplayName: "Cloud Pub/Sub",
+		Versions: []*product.Version{
+			{Name: "ga", BaseUrl: "https://pubsub.googleapis.com/v1/"},
+			{Name: "nightly", BaseUrl: "https://pubsub.googleapis.com/v1/"},
+			{Name: "private", BaseUrl: "https://pubsub.googleapis.com/v1/"},
+		},
+		Objects:     []*api.Resource{res},
+		PackagePath: "products/pubsub",
+	}
+	p.Version = p.Versions[1]
+	res.SetDefault(p)
+	res.TestSampleSetUp(fsys)
+
+	td := NewTemplateData("", "nightly", fsys)
+	outDir := t.TempDir()
+
+	resDocPath := filepath.Join(outDir, "topic.html.markdown")
+	td.GenerateDocumentationFile(resDocPath, *res)
+	resDocBytes, err := os.ReadFile(resDocPath)
+	if err != nil {
+		t.Fatalf("reading generated resource doc: %v", err)
+	}
+	resDoc := string(resDocBytes)
+	if !strings.Contains(resDoc, "Topic Nightly") {
+		t.Errorf("expected nightly sample heading in doc, got:\n%s", resDoc)
+	}
+	for _, forbidden := range []string{"Topic Private Only", "Topic Private Step", "```hcl\n```"} {
+		if strings.Contains(resDoc, forbidden) {
+			t.Errorf("expected doc not to contain %q, got:\n%s", forbidden, resDoc)
+		}
+	}
+
+	// Verify DocSamples skips the higher-version first sample in datasource docs too.
+	if got := res.DocSamples(); len(got) != 1 || got[0].Name != "topic_nightly" {
+		t.Fatalf("DocSamples() = %v, want only [topic_nightly]", got)
+	}
+}
+
 func TestValidateImportPathBytes(t *testing.T) {
 	cases := []struct {
 		name    string

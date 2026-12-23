@@ -74,6 +74,25 @@ samples:
           template_name: my-composite
         test_env_vars:
           project: PROJECT_NAME
+  - name: saas_runtime_saas_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@gcp-sa-saasservicemgmt.iam.gserviceaccount.com"
+        role: "roles/saasservicemgmt.serviceAgent"
+    resource_id_vars:
+      saas_name: "test-saas"
+    # The service reconciles a Saas asynchronously after Create/Update returns
+    # (provisions its blueprint repository and sets status), refreshing these output-only fields.
+    ignore_read_extra:
+      - blueprint_repo
+      - conditions
+      - etag
+      - state
+      - update_time
+    steps:
+      - name: saas_runtime_saas_basic
+      - name: saas_runtime_saas_update
 autogen_async: false
 # DeleteSaas returns before the resource is removed (no long-running operation);
 # poll until GET returns 404 so destroy completes only once the Saas is gone.
