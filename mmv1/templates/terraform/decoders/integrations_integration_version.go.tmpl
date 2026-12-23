@@ -28,4 +28,196 @@ if cld, ok := res["cloudLoggingDetails"].(map[string]interface{}); ok {
 	}
 }
 
+// The API automatically injects server-managed system variables into integrationParameters
+// on every create and update. Filter them out so user-defined parameters round-trip cleanly.
+systemIntegrationParams := map[string]bool{
+	"`ExecutionMode`":       true,
+	"`ErrorInfo`":           true,
+	"`ExecutionId`":         true,
+	"`IntegrationName`":     true,
+	"`Region`":              true,
+	"`ProjectId`":           true,
+	"`X-AppInt-Credentials`": true,
+}
+if rawParams, ok := res["integrationParameters"].([]interface{}); ok {
+	filtered := make([]interface{}, 0, len(rawParams))
+	for _, raw := range rawParams {
+		if m, ok := raw.(map[string]interface{}); ok {
+			if key, _ := m["key"].(string); systemIntegrationParams[key] {
+				continue
+			}
+		}
+		filtered = append(filtered, raw)
+	}
+	if len(filtered) == 0 {
+		delete(res, "integrationParameters")
+	} else {
+		res["integrationParameters"] = filtered
+	}
+}
+
+// Reconcile taskConfigs order to preserve prior state order keyed by task_id (appending
+// unknown/imported tasks in API order), convert taskConfigs[].parameters from API JSON
+// map<string, EventParameter> into a stable slice preserving prior state order (and sorted
+// alphabetically for new/imported keys), and preserve configured values from state when
+// masked = true (the API replaces masked values with placeholder strings on read).
+if rawTasks, ok := res["taskConfigs"].([]interface{}); ok {
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+	config := meta.(*transport_tpg.Config)
+	rawCfg := d.GetRawConfig()
+	stateTaskOrder := make([]string, 0)
+	stateOrder := make(map[string][]string)
+	stateMasked := make(map[string]map[string]map[string]interface{})
+	if stateTasks, ok := d.Get("task_configs").([]interface{}); ok {
+		for _, stRaw := range stateTasks {
+			st, ok := stRaw.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			taskID, _ := st["task_id"].(string)
+			if taskID != "" {
+				stateTaskOrder = append(stateTaskOrder, taskID)
+			}
+			if pList, ok := st["parameters"].([]interface{}); ok {
+				for _, spRaw := range pList {
+					sp, ok := spRaw.(map[string]interface{})
+					if !ok {
+						continue
+					}
+					k, _ := sp["key"].(string)
+					if k != "" {
+						stateOrder[taskID] = append(stateOrder[taskID], k)
+						if masked, _ := sp["masked"].(bool); masked {
+							if stateMasked[taskID] == nil {
+								stateMasked[taskID] = make(map[string]map[string]interface{})
+							}
+							stateMasked[taskID][k] = sp
+						}
+					}
+				}
+			}
+		}
+	}
+	if len(stateTaskOrder) > 0 {
+		apiTasksByID := make(map[string][]interface{}, len(rawTasks))
+		for _, rtRaw := range rawTasks {
+			if rt, ok := rtRaw.(map[string]interface{}); ok {
+				if tid, _ := rt["taskId"].(string); tid != "" {
+					apiTasksByID[tid] = append(apiTasksByID[tid], rtRaw)
+				}
+			}
+		}
+		orderedTasks := make([]interface{}, 0, len(rawTasks))
+		seenTaskIDs := make(map[string]bool, len(rawTasks))
+		for _, tid := range stateTaskOrder {
+			if matches, exists := apiTasksByID[tid]; exists && !seenTaskIDs[tid] {
+				orderedTasks = append(orderedTasks, matches...)
+				seenTaskIDs[tid] = true
+			}
+		}
+		for _, rtRaw := range rawTasks {
+			if rt, ok := rtRaw.(map[string]interface{}); ok {
+				if tid, _ := rt["taskId"].(string); tid != "" && seenTaskIDs[tid] {
+					continue
+				}
+			}
+			orderedTasks = append(orderedTasks, rtRaw)
+		}
+		res["taskConfigs"] = orderedTasks
+		rawTasks = orderedTasks
+	}
+{{- end }}
+
+	for _, rtRaw := range rawTasks {
+		rt, ok := rtRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+		taskID, _ := rt["taskId"].(string)
+{{- end }}
+		params, ok := rt["parameters"].(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if len(params) == 0 {
+			delete(rt, "parameters")
+			continue
+		}
+
+		orderedKeys := make([]string, 0, len(params))
+		seen := make(map[string]bool, len(params))
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+		for _, k := range stateOrder[taskID] {
+			if _, exists := params[k]; exists && !seen[k] {
+				orderedKeys = append(orderedKeys, k)
+				seen[k] = true
+			}
+		}
+{{- end }}
+		remaining := make([]string, 0, len(params)-len(orderedKeys))
+		for k := range params {
+			if !seen[k] {
+				remaining = append(remaining, k)
+			}
+		}
+		sort.Strings(remaining)
+		orderedKeys = append(orderedKeys, remaining...)
+
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+		byKey := stateMasked[taskID]
+{{- end }}
+		paramList := make([]interface{}, 0, len(orderedKeys))
+		for _, k := range orderedKeys {
+			pMap, ok := params[k].(map[string]interface{})
+			if !ok {
+				continue
+			}
+			if _, hasKey := pMap["key"]; !hasKey {
+				pMap["key"] = k
+			}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+			if masked, _ := pMap["masked"].(bool); masked && len(byKey) > 0 {
+				if sp, exists := byKey[k]; exists {
+					spValSlice, _ := sp["value"].([]interface{})
+					if len(spValSlice) == 0 {
+						delete(pMap, "value")
+					} else {
+						expandedVal, err := expandIntegrationsIntegrationVersionTaskConfigsParametersValue(sp["value"], d, config)
+						if err != nil {
+							return nil, err
+						}
+						evMap, isMap := expandedVal.(map[string]interface{})
+						if expandedVal == nil || (isMap && len(evMap) == 0) {
+							// Masked value in state may be an explicit zero value (false, 0, or "");
+							// inspect raw config first and fall back to API placeholder matching only
+							// when raw config is unavailable.
+							if zv, found := integrationsIntegrationVersionRawTaskParamZeroValue(rawCfg, taskID, k); found {
+								if zv != nil {
+									pMap["value"] = zv
+								}
+							} else if apiVal, ok := pMap["value"].(map[string]interface{}); ok {
+								maskedStr, _ := apiVal["stringValue"].(string)
+								switch {
+								case maskedStr == "Masked Boolean.":
+									pMap["value"] = map[string]interface{}{"booleanValue": false}
+								case maskedStr == "Masked Double.":
+									pMap["value"] = map[string]interface{}{"doubleValue": float64(0)}
+								case strings.HasPrefix(maskedStr, "Masked String of length "):
+									pMap["value"] = map[string]interface{}{"stringValue": ""}
+								}
+							}
+						} else {
+							pMap["value"] = expandedVal
+						}
+					}
+				}
+			}
+{{- end }}
+			paramList = append(paramList, pMap)
+		}
+		rt["parameters"] = paramList
+	}
+}
+
 return res, nil

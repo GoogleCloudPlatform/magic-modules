@@ -1,0 +1,25 @@
+resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.Vars "location"}}"
+  integration = "{{index $.ResourceIdVars "integration_name"}}"
+
+  integration_parameters {
+    key       = "my_int_only"
+    data_type = "INT_VALUE"
+    default_value {
+      int_value = "1"
+    }
+  }
+
+  integration_config_parameters {
+    parameter {
+      key       = "\u0060CONFIG_int_only\u0060"
+      data_type = "INT_VALUE"
+      default_value {
+        int_value = "1"
+      }
+    }
+    value {
+      int_value = "1"
+    }
+  }
+}
