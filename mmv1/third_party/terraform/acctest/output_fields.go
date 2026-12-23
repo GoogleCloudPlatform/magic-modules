@@ -2,8 +2,8 @@ package acctest
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -12,7 +12,6 @@ import (
 	"reflect"
 	"runtime"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -27,39 +26,56 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	tpgprovider "github.com/hashicorp/terraform-provider-google/google/provider"
 	"github.com/hashicorp/terraform-provider-google/google/registry"
+	"gopkg.in/yaml.v2"
 )
 
+//go:embed output_fields_denylist.yaml
+var embeddedOutputFieldsDenylist []byte
+
 const (
-	// EnvAssertOutputFields enables package-level runtime assertions (evaluated once
-	// at package exit in RunPackageTestMain) that listed output fields are populated
-	// in Terraform state across the union of acceptance tests run in the resource's
-	// owning package.
+	// EnvCheckOutputFields enables passive package-level output-field checking
+	// inside RunPackageTestMain. Every non-deprecated Computed-only leaf field on
+	// every resource/data source owned by the package and observed in passing
+	// acceptance tests is checked across the union of tests in the package, minus
+	// entries in output_fields_denylist.yaml.
 	//
-	// Format: semicolon- or newline-separated `<selector>:<field1>,<field2>` entries,
-	// or `@/path/to/file.json` containing a JSON object `map[string][]string`.
-	//
-	// Selectors:
-	//   - `<resource_type>` (e.g. `google_compute_storage_pool`)
-	//   - `data.<data_source_type>` (e.g. `data.google_compute_network_endpoint_group`)
-	//   - `<resource_type>.<name>` or `data.<data_source_type>.<name>` (specific address)
-	//
-	// Field paths use index-free schema dot notation (e.g. `creation_timestamp`,
-	// `used_by.reference`, `cdn_policy.signed_url_key_names`). Use `*` to expand to
-	// all Computed-only leaf fields on the resource/data source, and append `?zero`
-	// to permit SDKv2 numeric/bool zero values (`0` / `false`).
-	EnvAssertOutputFields = "TF_ACC_ASSERT_OUTPUT_FIELDS"
+	// Values:
+	//   - "1", "true", "error": fail the package if any non-denylisted output field
+	//     was never populated across the package's tests.
+	//   - "warn": print unpopulated output fields to stderr without failing.
+	//   - unset / "0" / "false": disabled (zero overhead).
+	EnvCheckOutputFields = "TF_ACC_CHECK_OUTPUT_FIELDS"
+
+	// EnvOutputFieldsDenylist optionally specifies the path to an additional YAML
+	// denylist file merged on top of the embedded output_fields_denylist.yaml.
+	EnvOutputFieldsDenylist = "TF_ACC_OUTPUT_FIELDS_DENYLIST"
 
 	// EnvOutputReportDir enables lock-free per-package JSONL reporting of observed
 	// output-field statuses into `<dir>/output-fields-<pkg>-<pid>.jsonl`. Raw
 	// attribute values are never written to the report.
 	EnvOutputReportDir = "TF_ACC_OUTPUT_REPORT_DIR"
-
-	// EnvObserveOutputFields optionally scopes TF_ACC_OUTPUT_REPORT_DIR telemetry to
-	// specific selectors and field paths (using the same format as
-	// TF_ACC_ASSERT_OUTPUT_FIELDS). When unset, all Computed-only leaf fields on all
-	// observed google_* resources and data sources are recorded.
-	EnvObserveOutputFields = "TF_ACC_OBSERVE_OUTPUT_FIELDS"
 )
+
+type outputCheckMode uint8
+
+const (
+	outputCheckOff outputCheckMode = iota
+	outputCheckWarn
+	outputCheckError
+)
+
+func parseOutputCheckMode(raw string) (outputCheckMode, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "0", "false", "off":
+		return outputCheckOff, nil
+	case "warn", "warning":
+		return outputCheckWarn, nil
+	case "1", "true", "error", "on":
+		return outputCheckError, nil
+	default:
+		return outputCheckOff, fmt.Errorf("invalid %s=%q (expected 1/true/error, warn, or 0/false)", EnvCheckOutputFields, raw)
+	}
+}
 
 // OutputFieldStatus classifies what was observed for an output field in Terraform state.
 type OutputFieldStatus string
@@ -111,10 +127,171 @@ type OutputFieldReportEntry struct {
 	Address      string            `json:"address"`
 	FieldPath    string            `json:"field_path"`
 	Status       OutputFieldStatus `json:"status"`
+	Denylisted   string            `json:"denylisted,omitempty"` // "", "ignore", or "allow_zero"
 	FirstStep    int               `json:"first_step,omitempty"`
 	Phase        string            `json:"phase,omitempty"`
 	IsSDKv2      bool              `json:"is_sdkv2"`
 	TestFailed   bool              `json:"test_failed,omitempty"`
+}
+
+type denylistAction uint8
+
+const (
+	denylistNone denylistAction = iota
+	denylistAllowZero
+	denylistIgnore
+)
+
+func (a denylistAction) String() string {
+	switch a {
+	case denylistIgnore:
+		return "ignore"
+	case denylistAllowZero:
+		return "allow_zero"
+	default:
+		return ""
+	}
+}
+
+type denylistPattern struct {
+	prefix    string // non-empty when wildcard ("*" or "block.*")
+	exact     string // non-empty for exact field path match
+	wildcard  bool
+	allowZero bool
+}
+
+func (p denylistPattern) matches(fieldPath string) bool {
+	if p.wildcard {
+		if p.prefix == "" {
+			return true
+		}
+		return fieldPath == p.prefix || strings.HasPrefix(fieldPath, p.prefix+".")
+	}
+	return fieldPath == p.exact
+}
+
+type outputFieldDenylist struct {
+	rules map[schemaLookupKey][]denylistPattern
+}
+
+func newOutputFieldDenylist() *outputFieldDenylist {
+	return &outputFieldDenylist{
+		rules: make(map[schemaLookupKey][]denylistPattern),
+	}
+}
+
+func parseOutputFieldDenylistYAML(data []byte, dest *outputFieldDenylist) error {
+	if len(strings.TrimSpace(string(data))) == 0 {
+		return nil
+	}
+	var raw map[string][]string
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	for rawKey, patterns := range raw {
+		key, err := parseDenylistResourceKey(rawKey)
+		if err != nil {
+			return err
+		}
+		for _, rawPat := range patterns {
+			pat, err := parseDenylistPattern(rawPat)
+			if err != nil {
+				return fmt.Errorf("denylist %q: %w", rawKey, err)
+			}
+			dest.rules[key] = append(dest.rules[key], pat)
+		}
+	}
+	return nil
+}
+
+func parseDenylistResourceKey(raw string) (schemaLookupKey, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return schemaLookupKey{}, fmt.Errorf("empty resource key in denylist")
+	}
+	if strings.HasPrefix(raw, "data.") {
+		dsType := strings.TrimPrefix(raw, "data.")
+		if dsType == "" || strings.Contains(dsType, ".") {
+			return schemaLookupKey{}, fmt.Errorf("invalid data source key %q in denylist (expected `data.<data_source_type>`)", raw)
+		}
+		return schemaLookupKey{Mode: tfjson.DataResourceMode, Type: dsType}, nil
+	}
+	if strings.Contains(raw, ".") {
+		return schemaLookupKey{}, fmt.Errorf("invalid resource key %q in denylist (expected `<resource_type>` or `data.<data_source_type>`)", raw)
+	}
+	return schemaLookupKey{Mode: tfjson.ManagedResourceMode, Type: raw}, nil
+}
+
+func parseDenylistPattern(raw string) (denylistPattern, error) {
+	orig := strings.TrimSpace(raw)
+	if orig == "" {
+		return denylistPattern{}, fmt.Errorf("empty field pattern")
+	}
+	var allowZero bool
+	patStr := orig
+	if q := strings.Index(orig, "?"); q >= 0 {
+		mod := orig[q+1:]
+		if mod != "zero" {
+			return denylistPattern{}, fmt.Errorf("unsupported modifier %q in %q (supported: ?zero)", mod, orig)
+		}
+		allowZero = true
+		patStr = strings.TrimSpace(orig[:q])
+		if patStr == "" {
+			return denylistPattern{}, fmt.Errorf("empty pattern before modifier in %q", orig)
+		}
+	}
+	if patStr == "*" {
+		return denylistPattern{wildcard: true, allowZero: allowZero}, nil
+	}
+	if strings.HasSuffix(patStr, ".*") {
+		prefix := strings.TrimSuffix(patStr, ".*")
+		if prefix == "" || strings.Contains(prefix, "*") {
+			return denylistPattern{}, fmt.Errorf("invalid wildcard pattern %q", orig)
+		}
+		return denylistPattern{wildcard: true, prefix: prefix, allowZero: allowZero}, nil
+	}
+	if strings.Contains(patStr, "*") {
+		return denylistPattern{}, fmt.Errorf("unsupported wildcard placement in %q (only `*` or `<prefix>.*` supported)", orig)
+	}
+	return denylistPattern{exact: patStr, allowZero: allowZero}, nil
+}
+
+func (d *outputFieldDenylist) action(mode tfjson.ResourceMode, resType, fieldPath string) denylistAction {
+	if d == nil {
+		return denylistNone
+	}
+	patterns := d.rules[schemaLookupKey{Mode: mode, Type: resType}]
+	best := denylistNone
+	for _, p := range patterns {
+		if !p.matches(fieldPath) {
+			continue
+		}
+		if !p.allowZero {
+			return denylistIgnore
+		}
+		if best < denylistAllowZero {
+			best = denylistAllowZero
+		}
+	}
+	return best
+}
+
+func loadOutputFieldDenylist(extraPath string) (*outputFieldDenylist, error) {
+	dl := newOutputFieldDenylist()
+	if err := parseOutputFieldDenylistYAML(embeddedOutputFieldsDenylist, dl); err != nil {
+		return nil, fmt.Errorf("failed to parse embedded output_fields_denylist.yaml: %w", err)
+	}
+	extraPath = strings.TrimSpace(extraPath)
+	if extraPath != "" {
+		data, err := os.ReadFile(extraPath)
+		if err != nil {
+			return nil, fmt.Errorf("%s: failed to read %q: %w", EnvOutputFieldsDenylist, extraPath, err)
+		}
+		if err := parseOutputFieldDenylistYAML(data, dl); err != nil {
+			return nil, fmt.Errorf("%s: failed to parse %q: %w", EnvOutputFieldsDenylist, extraPath, err)
+		}
+	}
+	return dl, nil
 }
 
 type outputFieldValueKind uint8
@@ -144,6 +321,7 @@ type outputSchemaNode struct {
 	IsComputed    bool
 	IsOutputOnly  bool
 	IsSensitive   bool
+	IsDeprecated  bool
 	Kind          outputFieldValueKind
 	ContainerKind outputContainerKind
 	Children      map[string]*outputSchemaNode
@@ -156,7 +334,7 @@ type resourceOutputSchema struct {
 	IsSDKv2      bool
 	Root         map[string]*outputSchemaNode
 	NodesByPath  map[string]*outputSchemaNode
-	OutputLeaves []string
+	OutputLeaves []string // sorted non-deprecated Computed-only leaf paths
 }
 
 type schemaLookupKey struct {
@@ -313,7 +491,11 @@ func buildResourceOutputSchemaFromV5(mode tfjson.ResourceMode, resType, ownerPkg
 	if sch == nil || sch.Block == nil {
 		return ros
 	}
-	walkV5Block("", sch.Block, false, false, false, ros.Root, ros.NodesByPath)
+	// Pass false for parentDeprecated at the root: top-level Block.Deprecated
+	// marks the resource/data source itself (e.g. test-only or legacy resources
+	// still under test), whereas only field-level and nested-block deprecations
+	// should exclude individual output leaves.
+	walkV5Block("", sch.Block, false, false, false, false, ros.Root, ros.NodesByPath)
 	ros.OutputLeaves = collectOutputLeaves(ros.Root)
 	return ros
 }
@@ -324,6 +506,7 @@ func walkV5Block(
 	parentComputed bool,
 	parentOutputOnly bool,
 	parentSensitive bool,
+	parentDeprecated bool,
 	dest map[string]*outputSchemaNode,
 	byPath map[string]*outputSchemaNode,
 ) {
@@ -338,8 +521,9 @@ func walkV5Block(
 		isComputed := attr.Computed || parentComputed
 		isOutputOnly := (attr.Computed && !attr.Optional && !attr.Required) || parentOutputOnly
 		isSensitive := attr.Sensitive || parentSensitive
+		isDeprecated := attr.Deprecated || parentDeprecated
 
-		node := buildNodeFromTFType(attr.Name, path, attr.Type, isComputed, isOutputOnly, isSensitive, byPath)
+		node := buildNodeFromTFType(attr.Name, path, attr.Type, isComputed, isOutputOnly, isSensitive, isDeprecated, byPath)
 		dest[attr.Name] = node
 		byPath[path] = node
 	}
@@ -348,17 +532,19 @@ func walkV5Block(
 			continue
 		}
 		path := joinSchemaPath(prefix, nb.TypeName)
+		isDeprecated := parentDeprecated || (nb.Block != nil && nb.Block.Deprecated)
 		node := &outputSchemaNode{
 			Name:          nb.TypeName,
 			Path:          path,
 			IsComputed:    parentComputed,
 			IsOutputOnly:  parentOutputOnly,
 			IsSensitive:   parentSensitive,
+			IsDeprecated:  isDeprecated,
 			Kind:          outputFieldKindObject,
 			ContainerKind: v5BlockContainerKind(nb.Nesting),
 			Children:      make(map[string]*outputSchemaNode),
 		}
-		walkV5Block(path, nb.Block, parentComputed, parentOutputOnly, parentSensitive, node.Children, byPath)
+		walkV5Block(path, nb.Block, parentComputed, parentOutputOnly, parentSensitive, isDeprecated, node.Children, byPath)
 		dest[nb.TypeName] = node
 		byPath[path] = node
 	}
@@ -387,7 +573,8 @@ func buildResourceOutputSchemaFromV6(mode tfjson.ResourceMode, resType, ownerPkg
 	if sch == nil || sch.Block == nil {
 		return ros
 	}
-	walkV6Block("", sch.Block, false, false, false, ros.Root, ros.NodesByPath)
+	// Pass false for parentDeprecated at the root (see buildResourceOutputSchemaFromV5).
+	walkV6Block("", sch.Block, false, false, false, false, ros.Root, ros.NodesByPath)
 	ros.OutputLeaves = collectOutputLeaves(ros.Root)
 	return ros
 }
@@ -398,29 +585,32 @@ func walkV6Block(
 	parentComputed bool,
 	parentOutputOnly bool,
 	parentSensitive bool,
+	parentDeprecated bool,
 	dest map[string]*outputSchemaNode,
 	byPath map[string]*outputSchemaNode,
 ) {
 	if block == nil {
 		return
 	}
-	walkV6Attributes(prefix, block.Attributes, parentComputed, parentOutputOnly, parentSensitive, dest, byPath)
+	walkV6Attributes(prefix, block.Attributes, parentComputed, parentOutputOnly, parentSensitive, parentDeprecated, dest, byPath)
 	for _, nb := range block.BlockTypes {
 		if nb == nil {
 			continue
 		}
 		path := joinSchemaPath(prefix, nb.TypeName)
+		isDeprecated := parentDeprecated || (nb.Block != nil && nb.Block.Deprecated)
 		node := &outputSchemaNode{
 			Name:          nb.TypeName,
 			Path:          path,
 			IsComputed:    parentComputed,
 			IsOutputOnly:  parentOutputOnly,
 			IsSensitive:   parentSensitive,
+			IsDeprecated:  isDeprecated,
 			Kind:          outputFieldKindObject,
 			ContainerKind: v6BlockContainerKind(nb.Nesting),
 			Children:      make(map[string]*outputSchemaNode),
 		}
-		walkV6Block(path, nb.Block, parentComputed, parentOutputOnly, parentSensitive, node.Children, byPath)
+		walkV6Block(path, nb.Block, parentComputed, parentOutputOnly, parentSensitive, isDeprecated, node.Children, byPath)
 		dest[nb.TypeName] = node
 		byPath[path] = node
 	}
@@ -432,6 +622,7 @@ func walkV6Attributes(
 	parentComputed bool,
 	parentOutputOnly bool,
 	parentSensitive bool,
+	parentDeprecated bool,
 	dest map[string]*outputSchemaNode,
 	byPath map[string]*outputSchemaNode,
 ) {
@@ -443,6 +634,7 @@ func walkV6Attributes(
 		isComputed := attr.Computed || parentComputed
 		isOutputOnly := (attr.Computed && !attr.Optional && !attr.Required) || parentOutputOnly
 		isSensitive := attr.Sensitive || parentSensitive
+		isDeprecated := attr.Deprecated || parentDeprecated
 
 		var node *outputSchemaNode
 		if attr.NestedType != nil {
@@ -452,13 +644,14 @@ func walkV6Attributes(
 				IsComputed:    isComputed,
 				IsOutputOnly:  isOutputOnly,
 				IsSensitive:   isSensitive,
+				IsDeprecated:  isDeprecated,
 				Kind:          outputFieldKindObject,
 				ContainerKind: v6ObjectContainerKind(attr.NestedType.Nesting),
 				Children:      make(map[string]*outputSchemaNode),
 			}
-			walkV6Attributes(path, attr.NestedType.Attributes, isComputed, isOutputOnly, isSensitive, node.Children, byPath)
+			walkV6Attributes(path, attr.NestedType.Attributes, isComputed, isOutputOnly, isSensitive, isDeprecated, node.Children, byPath)
 		} else {
-			node = buildNodeFromTFType(attr.Name, path, attr.Type, isComputed, isOutputOnly, isSensitive, byPath)
+			node = buildNodeFromTFType(attr.Name, path, attr.Type, isComputed, isOutputOnly, isSensitive, isDeprecated, byPath)
 		}
 		dest[attr.Name] = node
 		byPath[path] = node
@@ -494,6 +687,7 @@ func buildNodeFromTFType(
 	isComputed bool,
 	isOutputOnly bool,
 	isSensitive bool,
+	isDeprecated bool,
 	byPath map[string]*outputSchemaNode,
 ) *outputSchemaNode {
 	node := &outputSchemaNode{
@@ -502,6 +696,7 @@ func buildNodeFromTFType(
 		IsComputed:   isComputed,
 		IsOutputOnly: isOutputOnly,
 		IsSensitive:  isSensitive,
+		IsDeprecated: isDeprecated,
 	}
 	if ty == nil {
 		node.Kind = outputFieldKindUnknown
@@ -515,7 +710,7 @@ func buildNodeFromTFType(
 		node.Children = make(map[string]*outputSchemaNode, len(t.AttributeTypes))
 		for childName, childType := range t.AttributeTypes {
 			childPath := joinSchemaPath(path, childName)
-			childNode := buildNodeFromTFType(childName, childPath, childType, isComputed, isOutputOnly, isSensitive, byPath)
+			childNode := buildNodeFromTFType(childName, childPath, childType, isComputed, isOutputOnly, isSensitive, isDeprecated, byPath)
 			node.Children[childName] = childNode
 			byPath[childPath] = childNode
 		}
@@ -526,7 +721,7 @@ func buildNodeFromTFType(
 			node.Children = make(map[string]*outputSchemaNode, len(obj.AttributeTypes))
 			for childName, childType := range obj.AttributeTypes {
 				childPath := joinSchemaPath(path, childName)
-				childNode := buildNodeFromTFType(childName, childPath, childType, isComputed, isOutputOnly, isSensitive, byPath)
+				childNode := buildNodeFromTFType(childName, childPath, childType, isComputed, isOutputOnly, isSensitive, isDeprecated, byPath)
 				node.Children[childName] = childNode
 				byPath[childPath] = childNode
 			}
@@ -540,7 +735,7 @@ func buildNodeFromTFType(
 			node.Children = make(map[string]*outputSchemaNode, len(obj.AttributeTypes))
 			for childName, childType := range obj.AttributeTypes {
 				childPath := joinSchemaPath(path, childName)
-				childNode := buildNodeFromTFType(childName, childPath, childType, isComputed, isOutputOnly, isSensitive, byPath)
+				childNode := buildNodeFromTFType(childName, childPath, childType, isComputed, isOutputOnly, isSensitive, isDeprecated, byPath)
 				node.Children[childName] = childNode
 				byPath[childPath] = childNode
 			}
@@ -554,7 +749,7 @@ func buildNodeFromTFType(
 			node.Children = make(map[string]*outputSchemaNode, len(obj.AttributeTypes))
 			for childName, childType := range obj.AttributeTypes {
 				childPath := joinSchemaPath(path, childName)
-				childNode := buildNodeFromTFType(childName, childPath, childType, isComputed, isOutputOnly, isSensitive, byPath)
+				childNode := buildNodeFromTFType(childName, childPath, childType, isComputed, isOutputOnly, isSensitive, isDeprecated, byPath)
 				node.Children[childName] = childNode
 				byPath[childPath] = childNode
 			}
@@ -590,6 +785,9 @@ func collectOutputLeaves(nodes map[string]*outputSchemaNode) []string {
 	var walk func(m map[string]*outputSchemaNode)
 	walk = func(m map[string]*outputSchemaNode) {
 		for _, node := range m {
+			if node.IsDeprecated {
+				continue
+			}
 			if len(node.Children) > 0 {
 				walk(node.Children)
 				continue
@@ -814,295 +1012,6 @@ func isNumericZero(val interface{}) (isZero bool, ok bool) {
 	}
 }
 
-type outputFieldSelector struct {
-	raw     string
-	mode    tfjson.ResourceMode
-	resType string
-	address string // empty when matching any instance of resType
-}
-
-func (s outputFieldSelector) matches(res *tfjson.StateResource) bool {
-	if res == nil || res.Mode != s.mode || res.Type != s.resType {
-		return false
-	}
-	if s.address == "" {
-		return true
-	}
-	if res.Address == s.address {
-		return true
-	}
-	// If the selector omitted an instance key (e.g. "google_foo.bar"), match
-	// count/for_each instances such as "google_foo.bar[0]" or `google_foo.bar["a"]`.
-	if !strings.Contains(s.address, "[") && stripResourceInstanceIndex(res.Address) == s.address {
-		return true
-	}
-	return false
-}
-
-func stripResourceInstanceIndex(addr string) string {
-	idx := strings.LastIndex(addr, "[")
-	if idx == -1 {
-		return addr
-	}
-	// Only strip a trailing "[...]" segment on the resource name, not module keys.
-	if strings.LastIndex(addr, ".") < idx && strings.HasSuffix(addr, "]") {
-		return addr[:idx]
-	}
-	return addr
-}
-
-func parseOutputFieldSelector(raw string) (outputFieldSelector, error) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return outputFieldSelector{}, errors.New("empty resource selector")
-	}
-
-	if strings.HasPrefix(raw, "module.") {
-		parts := strings.Split(raw, ".")
-		var mode tfjson.ResourceMode
-		var resType string
-		for i := 0; i < len(parts); i++ {
-			if parts[i] == "module" {
-				i++ // skip module name
-				continue
-			}
-			if parts[i] == "data" {
-				if i+2 >= len(parts) {
-					return outputFieldSelector{}, fmt.Errorf("invalid module data source address %q", raw)
-				}
-				mode = tfjson.DataResourceMode
-				resType = parts[i+1]
-				break
-			}
-			if i+1 >= len(parts) {
-				return outputFieldSelector{}, fmt.Errorf("invalid module resource address %q", raw)
-			}
-			mode = tfjson.ManagedResourceMode
-			resType = parts[i]
-			break
-		}
-		if resType == "" {
-			return outputFieldSelector{}, fmt.Errorf("invalid module resource address %q", raw)
-		}
-		return outputFieldSelector{
-			raw:     raw,
-			mode:    mode,
-			resType: resType,
-			address: raw,
-		}, nil
-	}
-
-	if strings.HasPrefix(raw, "data.") {
-		rest := strings.TrimPrefix(raw, "data.")
-		if rest == "" {
-			return outputFieldSelector{}, fmt.Errorf("invalid data source selector %q", raw)
-		}
-		if dot := strings.Index(rest, "."); dot >= 0 {
-			resType := rest[:dot]
-			name := rest[dot+1:]
-			if resType == "" || name == "" {
-				return outputFieldSelector{}, fmt.Errorf("invalid data source address %q", raw)
-			}
-			return outputFieldSelector{
-				raw:     raw,
-				mode:    tfjson.DataResourceMode,
-				resType: resType,
-				address: raw,
-			}, nil
-		}
-		return outputFieldSelector{
-			raw:     raw,
-			mode:    tfjson.DataResourceMode,
-			resType: rest,
-		}, nil
-	}
-
-	if dot := strings.Index(raw, "."); dot >= 0 {
-		resType := raw[:dot]
-		name := raw[dot+1:]
-		if resType == "" || name == "" {
-			return outputFieldSelector{}, fmt.Errorf("invalid resource address %q", raw)
-		}
-		return outputFieldSelector{
-			raw:     raw,
-			mode:    tfjson.ManagedResourceMode,
-			resType: resType,
-			address: raw,
-		}, nil
-	}
-
-	return outputFieldSelector{
-		raw:     raw,
-		mode:    tfjson.ManagedResourceMode,
-		resType: raw,
-	}, nil
-}
-
-type outputFieldExpectation struct {
-	selector  outputFieldSelector
-	fieldPath string
-	allowZero bool
-	source    string
-}
-
-func parseOutputFieldPathSpec(raw string) (fieldPath string, allowZero bool, err error) {
-	orig := strings.TrimSpace(raw)
-	if orig == "" {
-		return "", false, errors.New("empty field path")
-	}
-	fieldPath = orig
-	if q := strings.Index(orig, "?"); q >= 0 {
-		mod := orig[q+1:]
-		if mod != "zero" {
-			return "", false, fmt.Errorf("unsupported modifier %q in field spec %q (supported: ?zero)", mod, orig)
-		}
-		allowZero = true
-		fieldPath = strings.TrimSpace(orig[:q])
-		if fieldPath == "" {
-			return "", false, fmt.Errorf("empty field path before modifier in %q", orig)
-		}
-	}
-	return fieldPath, allowZero, nil
-}
-
-func parseOutputFieldSpecEnv(rawSpec string, source string, idx *outputSchemaIndex) ([]outputFieldExpectation, error) {
-	rawSpec = strings.TrimSpace(rawSpec)
-	if rawSpec == "" {
-		return nil, nil
-	}
-
-	var entries map[string][]string
-	if strings.HasPrefix(rawSpec, "@") {
-		filePath := strings.TrimSpace(strings.TrimPrefix(rawSpec, "@"))
-		data, err := os.ReadFile(filePath)
-		if err != nil {
-			return nil, fmt.Errorf("%s: failed to read %q: %w", source, filePath, err)
-		}
-		if err := json.Unmarshal(data, &entries); err != nil {
-			return nil, fmt.Errorf("%s: failed to parse JSON from %q: %w", source, filePath, err)
-		}
-	} else {
-		entries = make(map[string][]string)
-		normalized := strings.ReplaceAll(rawSpec, "\n", ";")
-		for _, item := range strings.Split(normalized, ";") {
-			item = strings.TrimSpace(item)
-			if item == "" {
-				continue
-			}
-			colon := strings.Index(item, ":")
-			if colon <= 0 || colon == len(item)-1 {
-				return nil, fmt.Errorf("%s: invalid entry %q (expected `<selector>:<field1>,<field2>`)", source, item)
-			}
-			sel := strings.TrimSpace(item[:colon])
-			fieldsRaw := item[colon+1:]
-			for _, f := range strings.Split(fieldsRaw, ",") {
-				f = strings.TrimSpace(f)
-				if f == "" {
-					continue
-				}
-				entries[sel] = append(entries[sel], f)
-			}
-		}
-	}
-
-	selectorKeys := make([]string, 0, len(entries))
-	for k := range entries {
-		selectorKeys = append(selectorKeys, k)
-	}
-	sort.Strings(selectorKeys)
-
-	var out []outputFieldExpectation
-	for _, selRaw := range selectorKeys {
-		sel, err := parseOutputFieldSelector(selRaw)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", source, err)
-		}
-		expanded, err := expandAndValidateExpectations(sel, entries[selRaw], source, idx)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, expanded...)
-	}
-	return out, nil
-}
-
-func expandAndValidateExpectations(
-	sel outputFieldSelector,
-	fieldSpecs []string,
-	source string,
-	idx *outputSchemaIndex,
-) ([]outputFieldExpectation, error) {
-	if len(fieldSpecs) == 0 {
-		return nil, fmt.Errorf("%s: no field paths specified for %q", source, sel.raw)
-	}
-	ros, ok := idx.get(sel.mode, sel.resType)
-	if !ok {
-		kind := "resource"
-		if sel.mode == tfjson.DataResourceMode {
-			kind = "data source"
-		}
-		return nil, fmt.Errorf("%s: unknown %s type %q", source, kind, sel.resType)
-	}
-
-	var out []outputFieldExpectation
-	seen := make(map[string]bool)
-	for _, rawField := range fieldSpecs {
-		fieldPath, allowZero, err := parseOutputFieldPathSpec(rawField)
-		if err != nil {
-			return nil, fmt.Errorf("%s (%s): %w", source, sel.raw, err)
-		}
-		if fieldPath == "*" {
-			if len(ros.OutputLeaves) == 0 {
-				return nil, fmt.Errorf("%s (%s): resource has no Computed-only output fields", source, sel.raw)
-			}
-			for _, leaf := range ros.OutputLeaves {
-				if seen[leaf] {
-					continue
-				}
-				seen[leaf] = true
-				out = append(out, outputFieldExpectation{
-					selector:  sel,
-					fieldPath: leaf,
-					allowZero: allowZero,
-					source:    source,
-				})
-			}
-			continue
-		}
-
-		node, ok := ros.NodesByPath[fieldPath]
-		if !ok {
-			return nil, fmt.Errorf("%s (%s): field %q not found in schema of %q%s", source, sel.raw, fieldPath, sel.resType, fieldPathIndexHint(fieldPath))
-		}
-		if !node.IsComputed {
-			return nil, fmt.Errorf("%s (%s): field %q on %q is not Computed in schema", source, sel.raw, fieldPath, sel.resType)
-		}
-		if seen[fieldPath] {
-			continue
-		}
-		seen[fieldPath] = true
-		out = append(out, outputFieldExpectation{
-			selector:  sel,
-			fieldPath: fieldPath,
-			allowZero: allowZero,
-			source:    source,
-		})
-	}
-	return out, nil
-}
-
-func fieldPathIndexHint(fieldPath string) string {
-	for _, seg := range strings.Split(fieldPath, ".") {
-		if seg == "#" || seg == "%" {
-			return " (use index-free schema path without `.#` or `.%`)"
-		}
-		if _, err := strconv.Atoi(seg); err == nil {
-			return " (use index-free schema path without numeric indices, e.g. `block.field` instead of `block.0.field`)"
-		}
-	}
-	return ""
-}
-
 type packageObservedResourceKey struct {
 	testName string
 	mode     tfjson.ResourceMode
@@ -1125,59 +1034,33 @@ type observedFieldRecord struct {
 	isSDKv2   bool
 }
 
-// packageOutputCollector accumulates output-field observations across all
-// acctest.VcrTest runs in a Go test package process.
+// packageOutputCollector accumulates passive output-field observations across
+// all acctest.VcrTest runs in a Go test package process.
 type packageOutputCollector struct {
 	mu                sync.Mutex
 	pkgName           string
 	schemaIndex       *outputSchemaIndex
-	expectations      []outputFieldExpectation
+	denylist          *outputFieldDenylist
+	checkMode         outputCheckMode
 	reportDir         string
-	observeAll        bool
-	observeTargets    []outputFieldExpectation
 	observedResources map[packageObservedResourceKey]struct{}
 	observedFields    map[packageObservedFieldKey]observedFieldRecord
 	failedTests       map[string]bool
 	skippedTests      map[string]bool
 }
 
-func newPackageOutputCollector(pkgName string, idx *outputSchemaIndex) *packageOutputCollector {
+func newPackageOutputCollector(pkgName string, idx *outputSchemaIndex, dl *outputFieldDenylist, mode outputCheckMode, reportDir string) *packageOutputCollector {
 	return &packageOutputCollector{
 		pkgName:           pkgName,
 		schemaIndex:       idx,
+		denylist:          dl,
+		checkMode:         mode,
+		reportDir:         strings.TrimSpace(reportDir),
 		observedResources: make(map[packageObservedResourceKey]struct{}),
 		observedFields:    make(map[packageObservedFieldKey]observedFieldRecord),
 		failedTests:       make(map[string]bool),
 		skippedTests:      make(map[string]bool),
 	}
-}
-
-func (c *packageOutputCollector) configure(assertRaw, reportDir, observeRaw string, tfAcc bool) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	if tfAcc && strings.TrimSpace(assertRaw) != "" {
-		exps, err := parseOutputFieldSpecEnv(assertRaw, EnvAssertOutputFields, c.schemaIndex)
-		if err != nil {
-			return err
-		}
-		c.expectations = exps
-	}
-
-	reportDir = strings.TrimSpace(reportDir)
-	if reportDir != "" {
-		c.reportDir = reportDir
-		if strings.TrimSpace(observeRaw) == "" {
-			c.observeAll = true
-		} else {
-			obs, err := parseOutputFieldSpecEnv(observeRaw, EnvObserveOutputFields, c.schemaIndex)
-			if err != nil {
-				return err
-			}
-			c.observeTargets = obs
-		}
-	}
-	return nil
 }
 
 func (c *packageOutputCollector) observeState(testName string, state *tfjson.State, stepNum int, phase string) {
@@ -1208,7 +1091,7 @@ func (c *packageOutputCollector) observeState(testName string, state *tfjson.Sta
 			address:  res.Address,
 		}] = struct{}{}
 
-		for _, fieldPath := range c.fieldsToEvaluateLocked(res, ros) {
+		for _, fieldPath := range ros.OutputLeaves {
 			st := evaluateOutputField(res.AttributeValues, ros, fieldPath)
 			key := packageObservedFieldKey{
 				testName:  testName,
@@ -1241,35 +1124,6 @@ func (c *packageOutputCollector) markTestResult(testName string, failed, skipped
 	}
 }
 
-func (c *packageOutputCollector) fieldsToEvaluateLocked(res *tfjson.StateResource, ros *resourceOutputSchema) []string {
-	fieldSet := make(map[string]struct{})
-	if c.observeAll {
-		for _, leaf := range ros.OutputLeaves {
-			fieldSet[leaf] = struct{}{}
-		}
-	} else {
-		for _, target := range c.observeTargets {
-			if target.selector.matches(res) {
-				fieldSet[target.fieldPath] = struct{}{}
-			}
-		}
-	}
-	for _, exp := range c.expectations {
-		if exp.selector.matches(res) {
-			fieldSet[exp.fieldPath] = struct{}{}
-		}
-	}
-	if len(fieldSet) == 0 {
-		return nil
-	}
-	out := make([]string, 0, len(fieldSet))
-	for f := range fieldSet {
-		out = append(out, f)
-	}
-	sort.Strings(out)
-	return out
-}
-
 func (c *packageOutputCollector) buildReportEntriesLocked() []OutputFieldReportEntry {
 	if c.reportDir == "" || len(c.observedFields) == 0 {
 		return nil
@@ -1278,19 +1132,6 @@ func (c *packageOutputCollector) buildReportEntriesLocked() []OutputFieldReportE
 	for k := range c.observedFields {
 		if c.skippedTests[k.testName] {
 			continue
-		}
-		if !c.observeAll && len(c.observeTargets) > 0 {
-			matched := false
-			res := &tfjson.StateResource{Mode: k.mode, Type: k.resType, Address: k.address}
-			for _, target := range c.observeTargets {
-				if target.fieldPath == k.fieldPath && target.selector.matches(res) {
-					matched = true
-					break
-				}
-			}
-			if !matched {
-				continue
-			}
 		}
 		keys = append(keys, k)
 	}
@@ -1315,6 +1156,7 @@ func (c *packageOutputCollector) buildReportEntriesLocked() []OutputFieldReportE
 			Address:      k.address,
 			FieldPath:    k.fieldPath,
 			Status:       rec.status,
+			Denylisted:   c.denylist.action(k.mode, k.resType, k.fieldPath).String(),
 			FirstStep:    rec.firstStep,
 			Phase:        rec.phase,
 			IsSDKv2:      rec.isSDKv2,
@@ -1324,92 +1166,115 @@ func (c *packageOutputCollector) buildReportEntriesLocked() []OutputFieldReportE
 	return entries
 }
 
-// evaluatePackageExpectationsLocked checks every expectation applicable to
-// c.pkgName across the union of all passing tests in the package.
-func (c *packageOutputCollector) evaluatePackageExpectationsLocked() []string {
-	var failures []string
-	for _, exp := range c.expectations {
-		ros, _ := c.schemaIndex.get(exp.selector.mode, exp.selector.resType)
-		ownerPkg := ""
-		if ros != nil {
-			ownerPkg = ros.OwnerPackage
+type resourceFailureReport struct {
+	displayName string
+	tests       []string
+	fields      []string
+}
+
+// evaluatePassivePackageLocked checks every non-denylisted Computed-only leaf
+// output field on every resource/data source owned by c.pkgName that was
+// observed in at least one passing test in this package.
+func (c *packageOutputCollector) evaluatePassivePackageLocked() []resourceFailureReport {
+	if c.checkMode == outputCheckOff {
+		return nil
+	}
+
+	// Group passing observations by (mode, resType).
+	observedByType := make(map[schemaLookupKey][]packageObservedResourceKey)
+	testsByType := make(map[schemaLookupKey]map[string]struct{})
+	for resKey := range c.observedResources {
+		if c.skippedTests[resKey.testName] || c.failedTests[resKey.testName] {
+			continue
+		}
+		tk := schemaLookupKey{Mode: resKey.mode, Type: resKey.resType}
+		observedByType[tk] = append(observedByType[tk], resKey)
+		if testsByType[tk] == nil {
+			testsByType[tk] = make(map[string]struct{})
+		}
+		testsByType[tk][resKey.testName] = struct{}{}
+	}
+
+	typeKeys := make([]schemaLookupKey, 0, len(observedByType))
+	for tk := range observedByType {
+		typeKeys = append(typeKeys, tk)
+	}
+	sort.Slice(typeKeys, func(i, j int) bool {
+		if typeKeys[i].Mode != typeKeys[j].Mode {
+			return typeKeys[i].Mode < typeKeys[j].Mode
+		}
+		return typeKeys[i].Type < typeKeys[j].Type
+	})
+
+	var reports []resourceFailureReport
+	for _, tk := range typeKeys {
+		ros, ok := c.schemaIndex.get(tk.Mode, tk.Type)
+		if !ok || len(ros.OutputLeaves) == 0 {
+			continue
+		}
+		// Only enforce on resources owned by this package (ignore helper
+		// dependency resources from other packages such as google_compute_network
+		// used inside cloudrunv2 tests).
+		if c.pkgName != "" && ros.OwnerPackage != "" && ros.OwnerPackage != c.pkgName && c.schemaIndex.isKnownPackage(ros.OwnerPackage) {
+			continue
 		}
 
-		// Collect all matching (testName, address) observations across the package.
-		matchedTestsSet := make(map[string]struct{})
-		var matchedKeys []packageObservedResourceKey
-		for resKey := range c.observedResources {
-			if c.skippedTests[resKey.testName] || c.failedTests[resKey.testName] {
+		resKeys := observedByType[tk]
+		var missing []string
+		for _, leaf := range ros.OutputLeaves {
+			dlAction := c.denylist.action(tk.Mode, tk.Type, leaf)
+			if dlAction == denylistIgnore {
 				continue
 			}
-			if exp.selector.matches(&tfjson.StateResource{
-				Mode:    resKey.mode,
-				Type:    resKey.resType,
-				Address: resKey.address,
-			}) {
-				matchedTestsSet[resKey.testName] = struct{}{}
-				matchedKeys = append(matchedKeys, resKey)
+
+			var best OutputFieldStatus
+			for _, resKey := range resKeys {
+				rec, ok := c.observedFields[packageObservedFieldKey{
+					testName:  resKey.testName,
+					mode:      resKey.mode,
+					resType:   resKey.resType,
+					address:   resKey.address,
+					fieldPath: leaf,
+				}]
+				if ok {
+					best = bestOutputFieldStatus(best, rec.status)
+				}
 			}
-		}
 
-		// Skip expectations owned by a different known package so multi-package
-		// `go test ./google/services/...` runs only enforce each resource in its
-		// owning package.
-		if c.pkgName != "" && ownerPkg != "" && ownerPkg != c.pkgName && c.schemaIndex.isKnownPackage(ownerPkg) {
-			continue
-		}
-
-		if len(matchedKeys) == 0 {
-			// When this package owns the resource (or no package filter was set),
-			// failing on 0 observations catches typos or incomplete -run filters.
-			if c.pkgName == "" || ownerPkg == c.pkgName {
-				failures = append(failures, fmt.Sprintf(
-					"  - %s.%s: no test in package %q observed %q in Terraform state",
-					exp.selector.raw, exp.fieldPath, c.pkgName, exp.selector.raw,
-				))
+			if best == OutputFieldPopulated || (dlAction == denylistAllowZero && best == OutputFieldZeroOrUnset) {
+				continue
 			}
-			continue
-		}
-
-		var best OutputFieldStatus
-		for _, resKey := range matchedKeys {
-			rec, ok := c.observedFields[packageObservedFieldKey{
-				testName:  resKey.testName,
-				mode:      resKey.mode,
-				resType:   resKey.resType,
-				address:   resKey.address,
-				fieldPath: exp.fieldPath,
-			}]
-			if ok {
-				best = bestOutputFieldStatus(best, rec.status)
+			if best == "" {
+				best = OutputFieldUnset
 			}
+
+			hint := ""
+			if best == OutputFieldZeroOrUnset {
+				hint = fmt.Sprintf(" (SDKv2 0/false is ambiguous with unset; add `%s?zero` to output_fields_denylist.yaml if 0/false is expected)", leaf)
+			} else if best == OutputFieldParentAbsent {
+				hint = " (enclosing nested block was empty/absent across all tests in package)"
+			}
+			missing = append(missing, fmt.Sprintf("    - %s: %s%s", leaf, best, hint))
 		}
 
-		if best == OutputFieldPopulated || (exp.allowZero && best == OutputFieldZeroOrUnset) {
-			continue
+		if len(missing) > 0 {
+			display := tk.Type
+			if tk.Mode == tfjson.DataResourceMode {
+				display = "data." + tk.Type
+			}
+			tests := make([]string, 0, len(testsByType[tk]))
+			for tn := range testsByType[tk] {
+				tests = append(tests, tn)
+			}
+			sort.Strings(tests)
+			reports = append(reports, resourceFailureReport{
+				displayName: display,
+				tests:       tests,
+				fields:      missing,
+			})
 		}
-
-		if best == "" {
-			best = OutputFieldUnset
-		}
-		matchedTests := make([]string, 0, len(matchedTestsSet))
-		for tn := range matchedTestsSet {
-			matchedTests = append(matchedTests, tn)
-		}
-		sort.Strings(matchedTests)
-
-		hint := ""
-		if best == OutputFieldZeroOrUnset {
-			hint = " (SDKv2 numeric/bool zero value is ambiguous with unset; append `?zero` if 0/false is expected)"
-		} else if best == OutputFieldParentAbsent {
-			hint = " (enclosing nested block was empty/absent across all matching tests)"
-		}
-		failures = append(failures, fmt.Sprintf(
-			"  - %s.%s: not populated across package tests (best status: %s; observed in %d test(s): %s)%s",
-			exp.selector.raw, exp.fieldPath, best, len(matchedTests), strings.Join(matchedTests, ", "), hint,
-		))
 	}
-	return failures
+	return reports
 }
 
 func collectModuleResources(mod *tfjson.StateModule, out *[]*tfjson.StateResource) {
@@ -1475,21 +1340,28 @@ var (
 	outputReportFileLock   sync.Mutex
 )
 
-func isOutputFieldTrackingEnabled() bool {
-	if strings.TrimSpace(os.Getenv(EnvOutputReportDir)) != "" {
-		return true
+func resolveOutputTrackingConfig() (outputCheckMode, string, error) {
+	if os.Getenv("TF_ACC") == "" {
+		return outputCheckOff, "", nil
 	}
-	if os.Getenv("TF_ACC") != "" && strings.TrimSpace(os.Getenv(EnvAssertOutputFields)) != "" {
-		return true
+	reportDir := strings.TrimSpace(os.Getenv(EnvOutputReportDir))
+	mode, err := parseOutputCheckMode(os.Getenv(EnvCheckOutputFields))
+	if err != nil {
+		return outputCheckOff, reportDir, err
 	}
-	return false
+	return mode, reportDir, nil
 }
 
-// RunPackageTestMain executes a package's tests and, when TF_ACC_ASSERT_OUTPUT_FIELDS
-// or TF_ACC_OUTPUT_REPORT_DIR is set, evaluates package-wide output-field coverage
-// across the union of all acceptance tests run in pkgName.
+// RunPackageTestMain executes a package's tests and, when TF_ACC_CHECK_OUTPUT_FIELDS
+// or TF_ACC_OUTPUT_REPORT_DIR is set, passively verifies all non-denylisted
+// Computed-only output fields across the union of acceptance tests run in pkgName.
 func RunPackageTestMain(m *testing.M, pkgName string) int {
-	if !isOutputFieldTrackingEnabled() {
+	mode, reportDir, err := resolveOutputTrackingConfig()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "output-fields: %v\n", err)
+		return 1
+	}
+	if mode == outputCheckOff && reportDir == "" {
 		return m.Run()
 	}
 
@@ -1498,17 +1370,13 @@ func RunPackageTestMain(m *testing.M, pkgName string) int {
 		fmt.Fprintf(os.Stderr, "output-fields: failed to load provider schemas: %v\n", err)
 		return 1
 	}
-
-	collector := newPackageOutputCollector(pkgName, idx)
-	if err := collector.configure(
-		os.Getenv(EnvAssertOutputFields),
-		os.Getenv(EnvOutputReportDir),
-		os.Getenv(EnvObserveOutputFields),
-		os.Getenv("TF_ACC") != "",
-	); err != nil {
+	dl, err := loadOutputFieldDenylist(os.Getenv(EnvOutputFieldsDenylist))
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "output-fields: %v\n", err)
 		return 1
 	}
+
+	collector := newPackageOutputCollector(pkgName, idx, dl, mode, reportDir)
 
 	activeCollectorLock.Lock()
 	activePackageCollector = collector
@@ -1530,10 +1398,11 @@ func finalizePackageOutputCheck(collector *packageOutputCollector, exitCode int,
 	collector.mu.Lock()
 	reportDir := collector.reportDir
 	pkgName := collector.pkgName
+	checkMode := collector.checkMode
 	entries := collector.buildReportEntriesLocked()
-	var failures []string
+	var reports []resourceFailureReport
 	if exitCode == 0 {
-		failures = collector.evaluatePackageExpectationsLocked()
+		reports = collector.evaluatePassivePackageLocked()
 	}
 	collector.mu.Unlock()
 
@@ -1546,18 +1415,26 @@ func finalizePackageOutputCheck(collector *packageOutputCollector, exitCode int,
 		}
 	}
 
-	if exitCode != 0 {
+	if exitCode != 0 || len(reports) == 0 {
 		return exitCode
 	}
 
-	if len(failures) > 0 {
-		fmt.Fprintf(stderr, "FAIL: %s (package %s):\n%s\n", EnvAssertOutputFields, pkgName, strings.Join(failures, "\n"))
-		return 1
+	prefix := "FAIL"
+	if checkMode == outputCheckWarn {
+		prefix = "WARN"
 	}
-	return 0
+	fmt.Fprintf(stderr, "%s: %s (package %s):\n", prefix, EnvCheckOutputFields, pkgName)
+	for _, r := range reports {
+		fmt.Fprintf(stderr, "  %s (observed in %d test(s): %s):\n%s\n",
+			r.displayName, len(r.tests), strings.Join(r.tests, ", "), strings.Join(r.fields, "\n"))
+	}
+	if checkMode == outputCheckWarn {
+		return 0
+	}
+	return 1
 }
 
-func getOrInitCollectorForVcrTest(t *testing.T) (*packageOutputCollector, bool) {
+func getOrInitCollectorForVcrTest(t *testing.T, mode outputCheckMode, reportDir string) (*packageOutputCollector, bool) {
 	t.Helper()
 	activeCollectorLock.Lock()
 	if managedByTestMain && activePackageCollector != nil {
@@ -1573,39 +1450,38 @@ func getOrInitCollectorForVcrTest(t *testing.T) (*packageOutputCollector, bool) 
 	if err != nil {
 		t.Fatalf("failed to load provider schemas for output-field tracking: %v", err)
 	}
-	c := newPackageOutputCollector("", idx)
-	if err := c.configure(
-		os.Getenv(EnvAssertOutputFields),
-		os.Getenv(EnvOutputReportDir),
-		os.Getenv(EnvObserveOutputFields),
-		os.Getenv("TF_ACC") != "",
-	); err != nil {
+	dl, err := loadOutputFieldDenylist(os.Getenv(EnvOutputFieldsDenylist))
+	if err != nil {
 		t.Fatal(err)
 	}
-	return c, false
+	return newPackageOutputCollector("", idx, dl, mode, reportDir), false
 }
 
 // extendWithOutputFieldChecks attaches zero-overhead PlanChecks reading
-// plan.PriorState on eligible Config and RefreshState steps when package-level
-// output-field assertions or reporting are active.
+// plan.PriorState on eligible Config and RefreshState steps when passive
+// output-field checking or reporting is active.
 func extendWithOutputFieldChecks(t *testing.T, c resource.TestCase) resource.TestCase {
 	t.Helper()
-	if !isOutputFieldTrackingEnabled() {
+	mode, reportDir, err := resolveOutputTrackingConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode == outputCheckOff && reportDir == "" {
 		return c
 	}
 
-	collector, hasTestMain := getOrInitCollectorForVcrTest(t)
+	collector, hasTestMain := getOrInitCollectorForVcrTest(t, mode, reportDir)
 	testName := t.Name()
 	t.Cleanup(func() {
 		collector.markTestResult(testName, t.Failed(), t.Skipped())
 		if !hasTestMain {
 			collector.mu.Lock()
-			reportDir := collector.reportDir
+			rDir := collector.reportDir
 			entries := collector.buildReportEntriesLocked()
 			collector.mu.Unlock()
-			if reportDir != "" && len(entries) > 0 {
-				if err := writeOutputFieldReport(reportDir, "", entries); err != nil {
-					t.Errorf("failed to write output-field report to %q: %v", reportDir, err)
+			if rDir != "" && len(entries) > 0 {
+				if err := writeOutputFieldReport(rDir, "", entries); err != nil {
+					t.Errorf("failed to write output-field report to %q: %v", rDir, err)
 				}
 			}
 		}

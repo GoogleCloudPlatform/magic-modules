@@ -27,12 +27,25 @@ func syntheticOutputSchemaIndex() *outputSchemaIndex {
 				{Name: "id", Type: tftypes.String, Computed: true},
 				{Name: "name", Type: tftypes.String, Required: true},
 				{Name: "creation_timestamp", Type: tftypes.String, Computed: true},
+				{Name: "legacy_field", Type: tftypes.String, Computed: true, Deprecated: true},
 				{Name: "secret_token", Type: tftypes.String, Computed: true, Sensitive: true},
 				{Name: "size", Type: tftypes.Number, Computed: true},
 				{Name: "reconciling", Type: tftypes.Bool, Computed: true},
 				{Name: "tags", Type: tftypes.List{ElementType: tftypes.String}, Computed: true},
 				{Name: "effective_labels", Type: tftypes.Map{ElementType: tftypes.String}, Computed: true},
 				{Name: "api_defaulted", Type: tftypes.String, Optional: true, Computed: true},
+				{
+					Name:     "error",
+					Computed: true,
+					Type: tftypes.List{
+						ElementType: tftypes.Object{
+							AttributeTypes: map[string]tftypes.Type{
+								"code":    tftypes.Number,
+								"message": tftypes.String,
+							},
+						},
+					},
+				},
 				{
 					Name:     "used_by",
 					Computed: true,
@@ -78,7 +91,7 @@ func syntheticOutputSchemaIndex() *outputSchemaIndex {
 		},
 	}
 
-	v5DataSource := &tfprotov5.Schema{
+	v5Simple := &tfprotov5.Schema{
 		Block: &tfprotov5.SchemaBlock{
 			Attributes: []*tfprotov5.SchemaAttribute{
 				{Name: "name", Type: tftypes.String, Required: true},
@@ -93,6 +106,7 @@ func syntheticOutputSchemaIndex() *outputSchemaIndex {
 				{Name: "id", Type: tftypes.String, Computed: true},
 				{Name: "zero_int", Type: tftypes.Number, Computed: true},
 				{Name: "false_bool", Type: tftypes.Bool, Computed: true},
+				{Name: "old_attr", Type: tftypes.String, Computed: true, Deprecated: true},
 				{
 					Name:     "single_status",
 					Computed: true,
@@ -141,13 +155,13 @@ func syntheticOutputSchemaIndex() *outputSchemaIndex {
 				tfjson.ManagedResourceMode, "google_test_sdk_resource", "compute", v5Resource, true,
 			),
 			{Mode: tfjson.DataResourceMode, Type: "google_test_sdk_resource"}: buildResourceOutputSchemaFromV5(
-				tfjson.DataResourceMode, "google_test_sdk_resource", "compute", v5DataSource, true,
+				tfjson.DataResourceMode, "google_test_sdk_resource", "compute", v5Simple, true,
+			),
+			{Mode: tfjson.ManagedResourceMode, Type: "google_test_helper_resource"}: buildResourceOutputSchemaFromV5(
+				tfjson.ManagedResourceMode, "google_test_helper_resource", "pubsub", v5Simple, true,
 			),
 			{Mode: tfjson.ManagedResourceMode, Type: "google_test_fw_resource"}: buildResourceOutputSchemaFromV6(
 				tfjson.ManagedResourceMode, "google_test_fw_resource", "storage", v6FrameworkResource, false,
-			),
-			{Mode: tfjson.ManagedResourceMode, Type: "google_test_unmapped_owner"}: buildResourceOutputSchemaFromV5(
-				tfjson.ManagedResourceMode, "google_test_unmapped_owner", "legacy_alias", v5DataSource, true,
 			),
 		},
 	}
@@ -158,67 +172,54 @@ func TestOutputFieldSchemaDiscovery_LiveProvider(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadProviderOutputSchemas() error = %v", err)
 	}
+	if _, err := loadOutputFieldDenylist(""); err != nil {
+		t.Fatalf("loadOutputFieldDenylist(\"\") error = %v", err)
+	}
 
-	// SDKv2 resource schema and owning package.
 	neg, ok := idx.get(tfjson.ManagedResourceMode, "google_compute_network_endpoint_group")
 	if !ok {
 		t.Fatalf("expected google_compute_network_endpoint_group in SDKv2 schema index")
 	}
-	if !neg.IsSDKv2 {
-		t.Errorf("expected google_compute_network_endpoint_group IsSDKv2 = true")
-	}
-	if neg.OwnerPackage != "compute" {
-		t.Errorf("google_compute_network_endpoint_group OwnerPackage = %q, want %q", neg.OwnerPackage, "compute")
-	}
-	if node, ok := neg.NodesByPath["self_link"]; !ok || !node.IsOutputOnly {
-		t.Errorf("expected self_link to be IsOutputOnly on google_compute_network_endpoint_group, got %+v (ok=%v)", node, ok)
+	if !neg.IsSDKv2 || neg.OwnerPackage != "compute" {
+		t.Errorf("google_compute_network_endpoint_group IsSDKv2=%v OwnerPackage=%q, want true/compute", neg.IsSDKv2, neg.OwnerPackage)
 	}
 	if !slices.Contains(neg.OutputLeaves, "self_link") {
 		t.Errorf("expected OutputLeaves to include self_link, got %v", neg.OutputLeaves)
 	}
 
-	// Data source schema with distinct mode and owning package.
 	ds, ok := idx.get(tfjson.DataResourceMode, "google_compute_network_endpoint_group")
-	if !ok {
-		t.Fatalf("expected data.google_compute_network_endpoint_group in schema index")
-	}
-	if ds.OwnerPackage != "compute" {
-		t.Errorf("data.google_compute_network_endpoint_group OwnerPackage = %q, want %q", ds.OwnerPackage, "compute")
+	if !ok || ds.OwnerPackage != "compute" {
+		t.Errorf("data.google_compute_network_endpoint_group = %+v (ok=%v), want OwnerPackage=compute", ds, ok)
 	}
 
-	// Data source whose registry ProductName ("billing") differs from Go package ("cloudbilling").
+	// Handler reflection resolves cloudbilling even though registry ProductName is "billing".
 	billingDS, ok := idx.get(tfjson.DataResourceMode, "google_billing_account")
-	if !ok {
-		t.Fatalf("expected data.google_billing_account in schema index")
-	}
-	if billingDS.OwnerPackage != "cloudbilling" {
-		t.Errorf("data.google_billing_account OwnerPackage = %q, want %q", billingDS.OwnerPackage, "cloudbilling")
+	if !ok || billingDS.OwnerPackage != "cloudbilling" {
+		t.Errorf("data.google_billing_account = %+v (ok=%v), want OwnerPackage=cloudbilling", billingDS, ok)
 	}
 
-	// Plugin Framework resource with IsSDKv2 = false and owning package.
 	fw, ok := idx.get(tfjson.ManagedResourceMode, "google_storage_notification")
-	if !ok {
-		t.Fatalf("expected google_storage_notification (Plugin Framework) in schema index")
-	}
-	if fw.IsSDKv2 {
-		t.Errorf("expected google_storage_notification IsSDKv2 = false")
-	}
-	if fw.OwnerPackage != "storage" {
-		t.Errorf("google_storage_notification OwnerPackage = %q, want %q", fw.OwnerPackage, "storage")
+	if !ok || fw.IsSDKv2 || fw.OwnerPackage != "storage" {
+		t.Errorf("google_storage_notification = %+v (ok=%v), want IsSDKv2=false OwnerPackage=storage", fw, ok)
 	}
 
-	// Test-only provider config data sources.
 	sdkCfg, ok := idx.get(tfjson.DataResourceMode, "google_provider_config_sdk")
 	if !ok || sdkCfg.OwnerPackage != "provider" {
 		t.Errorf("google_provider_config_sdk = %+v (ok=%v), want OwnerPackage=provider", sdkCfg, ok)
+	}
+	if !slices.Contains(sdkCfg.OutputLeaves, "project") || !slices.Contains(sdkCfg.OutputLeaves, "request_reason") {
+		t.Errorf("google_provider_config_sdk OutputLeaves missing expected fields: %v", sdkCfg.OutputLeaves)
 	}
 	fwCfg, ok := idx.get(tfjson.DataResourceMode, "google_provider_config_plugin_framework")
 	if !ok || fwCfg.OwnerPackage != "fwprovider" || fwCfg.IsSDKv2 {
 		t.Errorf("google_provider_config_plugin_framework = %+v (ok=%v), want OwnerPackage=fwprovider IsSDKv2=false", fwCfg, ok)
 	}
+	if !slices.Contains(fwCfg.OutputLeaves, "project") || !slices.Contains(fwCfg.OutputLeaves, "user_project_override") {
+		t.Errorf("google_provider_config_plugin_framework OutputLeaves missing expected fields: %v", fwCfg.OutputLeaves)
+	}
 }
 
-func TestOutputFieldSchemaLeaves(t *testing.T) {
+func TestOutputFieldSchemaLeaves_ExcludesDeprecated(t *testing.T) {
 	idx := syntheticOutputSchemaIndex()
 
 	sdkSchema, _ := idx.get(tfjson.ManagedResourceMode, "google_test_sdk_resource")
@@ -226,6 +227,8 @@ func TestOutputFieldSchemaLeaves(t *testing.T) {
 		"cdn_policy.signed_url_key_names",
 		"creation_timestamp",
 		"effective_labels",
+		"error.code",
+		"error.message",
 		"id",
 		"reconciling",
 		"resource_status.effective_metadata.enable_oslogin",
@@ -237,6 +240,9 @@ func TestOutputFieldSchemaLeaves(t *testing.T) {
 	}
 	if !slices.Equal(sdkSchema.OutputLeaves, wantSDKLeaves) {
 		t.Errorf("SDKv2 OutputLeaves mismatch:\ngot:  %v\nwant: %v", sdkSchema.OutputLeaves, wantSDKLeaves)
+	}
+	if slices.Contains(sdkSchema.OutputLeaves, "legacy_field") {
+		t.Errorf("deprecated field legacy_field should be excluded from OutputLeaves")
 	}
 	apiDefaultNode := sdkSchema.NodesByPath["api_defaulted"]
 	if apiDefaultNode == nil || !apiDefaultNode.IsComputed || apiDefaultNode.IsOutputOnly {
@@ -255,6 +261,46 @@ func TestOutputFieldSchemaLeaves(t *testing.T) {
 	}
 	if !slices.Equal(fwSchema.OutputLeaves, wantFWLeaves) {
 		t.Errorf("Framework OutputLeaves mismatch:\ngot:  %v\nwant: %v", fwSchema.OutputLeaves, wantFWLeaves)
+	}
+
+	// Top-level Block.Deprecated (resource/data-source deprecation) must NOT
+	// suppress non-deprecated attributes; only field and nested-block deprecations do.
+	deprecatedRootV5 := buildResourceOutputSchemaFromV5(tfjson.DataResourceMode, "google_legacy_ds", "provider", &tfprotov5.Schema{
+		Block: &tfprotov5.SchemaBlock{
+			Deprecated: true,
+			Attributes: []*tfprotov5.SchemaAttribute{
+				{Name: "active_field", Type: tftypes.String, Computed: true},
+				{Name: "old_field", Type: tftypes.String, Computed: true, Deprecated: true},
+			},
+			BlockTypes: []*tfprotov5.SchemaNestedBlock{
+				{
+					TypeName: "old_block",
+					Nesting:  tfprotov5.SchemaNestedBlockNestingModeList,
+					Block: &tfprotov5.SchemaBlock{
+						Deprecated: true,
+						Attributes: []*tfprotov5.SchemaAttribute{
+							{Name: "inner", Type: tftypes.String, Computed: true},
+						},
+					},
+				},
+			},
+		},
+	}, true)
+	if !slices.Equal(deprecatedRootV5.OutputLeaves, []string{"active_field"}) {
+		t.Errorf("deprecatedRootV5 OutputLeaves = %v, want [active_field]", deprecatedRootV5.OutputLeaves)
+	}
+
+	deprecatedRootV6 := buildResourceOutputSchemaFromV6(tfjson.DataResourceMode, "google_legacy_fw_ds", "fwprovider", &tfprotov6.Schema{
+		Block: &tfprotov6.SchemaBlock{
+			Deprecated: true,
+			Attributes: []*tfprotov6.SchemaAttribute{
+				{Name: "active_field", Type: tftypes.String, Computed: true},
+				{Name: "old_field", Type: tftypes.String, Computed: true, Deprecated: true},
+			},
+		},
+	}, false)
+	if !slices.Equal(deprecatedRootV6.OutputLeaves, []string{"active_field"}) {
+		t.Errorf("deprecatedRootV6 OutputLeaves = %v, want [active_field]", deprecatedRootV6.OutputLeaves)
 	}
 }
 
@@ -317,17 +363,6 @@ func TestEvaluateOutputField_SDKv2AndFramework(t *testing.T) {
 		}
 	}
 
-	sdkNonZero := map[string]interface{}{
-		"size":        json.Number("5"),
-		"reconciling": true,
-		"tags":        []interface{}{"a"},
-	}
-	for _, f := range []string{"size", "reconciling", "tags"} {
-		if got := evaluateOutputField(sdkNonZero, sdkSchema, f); got != OutputFieldPopulated {
-			t.Errorf("SDKv2 non-zero evaluateOutputField(%q) = %s, want POPULATED", f, got)
-		}
-	}
-
 	fwAttrs := map[string]interface{}{
 		"id":         nil,
 		"zero_int":   json.Number("0"),
@@ -361,152 +396,60 @@ func TestEvaluateOutputField_SDKv2AndFramework(t *testing.T) {
 	}
 }
 
-func TestParseOutputFieldSelectorAndMatch(t *testing.T) {
-	cases := []struct {
-		raw       string
-		wantMode  tfjson.ResourceMode
-		wantType  string
-		wantAddr  string
-		match     []string
-		noMatch   []string
-		expectErr bool
-	}{
-		{
-			raw:      "google_compute_instance",
-			wantMode: tfjson.ManagedResourceMode,
-			wantType: "google_compute_instance",
-			match:    []string{"google_compute_instance.a", "google_compute_instance.b[0]"},
-		},
-		{
-			raw:      "data.google_compute_instance",
-			wantMode: tfjson.DataResourceMode,
-			wantType: "google_compute_instance",
-			match:    []string{"data.google_compute_instance.a"},
-		},
-		{
-			raw:      "google_compute_instance.primary",
-			wantMode: tfjson.ManagedResourceMode,
-			wantType: "google_compute_instance",
-			wantAddr: "google_compute_instance.primary",
-			match:    []string{"google_compute_instance.primary", "google_compute_instance.primary[0]", `google_compute_instance.primary["k"]`},
-			noMatch:  []string{"google_compute_instance.secondary"},
-		},
-		{
-			raw:      "google_compute_instance.primary[0]",
-			wantMode: tfjson.ManagedResourceMode,
-			wantType: "google_compute_instance",
-			wantAddr: "google_compute_instance.primary[0]",
-			match:    []string{"google_compute_instance.primary[0]"},
-			noMatch:  []string{"google_compute_instance.primary[1]"},
-		},
-		{
-			raw:      "data.google_compute_instance.primary",
-			wantMode: tfjson.DataResourceMode,
-			wantType: "google_compute_instance",
-			wantAddr: "data.google_compute_instance.primary",
-			match:    []string{"data.google_compute_instance.primary"},
-			noMatch:  []string{"data.google_compute_instance.other"},
-		},
-		{
-			raw:      "module.net.google_compute_instance.primary",
-			wantMode: tfjson.ManagedResourceMode,
-			wantType: "google_compute_instance",
-			wantAddr: "module.net.google_compute_instance.primary",
-			match:    []string{"module.net.google_compute_instance.primary", "module.net.google_compute_instance.primary[0]"},
-			noMatch:  []string{"google_compute_instance.primary"},
-		},
-		{raw: "", expectErr: true},
-		{raw: "data.", expectErr: true},
-		{raw: "google_foo.", expectErr: true},
-		{raw: "module.only", expectErr: true},
-	}
-
-	for _, tc := range cases {
-		sel, err := parseOutputFieldSelector(tc.raw)
-		if tc.expectErr {
-			if err == nil {
-				t.Errorf("parseOutputFieldSelector(%q) expected error, got %+v", tc.raw, sel)
-			}
-			continue
-		}
-		if err != nil {
-			t.Errorf("parseOutputFieldSelector(%q) unexpected error: %v", tc.raw, err)
-			continue
-		}
-		if sel.mode != tc.wantMode || sel.resType != tc.wantType || sel.address != tc.wantAddr {
-			t.Errorf("parseOutputFieldSelector(%q) = %+v, want mode=%s type=%s addr=%s", tc.raw, sel, tc.wantMode, tc.wantType, tc.wantAddr)
-		}
-		for _, addr := range tc.match {
-			res := &tfjson.StateResource{Mode: tc.wantMode, Type: tc.wantType, Address: addr}
-			if !sel.matches(res) {
-				t.Errorf("selector %q should match %q", tc.raw, addr)
-			}
-		}
-		for _, addr := range tc.noMatch {
-			res := &tfjson.StateResource{Mode: tc.wantMode, Type: tc.wantType, Address: addr}
-			if sel.matches(res) {
-				t.Errorf("selector %q should NOT match %q", tc.raw, addr)
-			}
-		}
-	}
-}
-
-func TestParseOutputFieldSpecEnv(t *testing.T) {
-	idx := syntheticOutputSchemaIndex()
-
-	exps, err := parseOutputFieldSpecEnv(
-		"google_test_sdk_resource:creation_timestamp,size?zero,used_by.reference; data.google_test_sdk_resource:creation_timestamp",
-		EnvAssertOutputFields, idx,
-	)
+func TestOutputFieldDenylist(t *testing.T) {
+	extraFile := filepath.Join(t.TempDir(), "denylist.yaml")
+	err := os.WriteFile(extraFile, []byte(`
+google_test_sdk_resource:
+  - error.*
+  - size?zero
+  - reconciling?zero
+  - reconciling # ignore wins over allow_zero
+data.google_test_sdk_resource:
+  - "*"
+`), 0o644)
 	if err != nil {
-		t.Fatalf("parseOutputFieldSpecEnv inline error = %v", err)
-	}
-	if len(exps) != 4 {
-		t.Fatalf("got %d expectations, want 4: %+v", len(exps), exps)
-	}
-
-	var foundZero bool
-	for _, e := range exps {
-		if e.fieldPath == "size" && e.allowZero {
-			foundZero = true
-		}
-	}
-	if !foundZero {
-		t.Errorf("expected size expectation to have allowZero=true")
-	}
-
-	specFile := filepath.Join(t.TempDir(), "spec.json")
-	if err := os.WriteFile(specFile, []byte(`{"data.google_test_sdk_resource": ["*"]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	jsonExps, err := parseOutputFieldSpecEnv("@"+specFile, EnvAssertOutputFields, idx)
+
+	dl, err := loadOutputFieldDenylist(extraFile)
 	if err != nil {
-		t.Fatalf("parseOutputFieldSpecEnv JSON error = %v", err)
-	}
-	if len(jsonExps) != 1 || jsonExps[0].fieldPath != "creation_timestamp" {
-		t.Errorf("unexpected wildcard JSON expectations: %+v", jsonExps)
+		t.Fatalf("loadOutputFieldDenylist() error = %v", err)
 	}
 
-	errCases := []struct {
-		name        string
-		spec        string
-		wantContain string
+	cases := []struct {
+		mode  tfjson.ResourceMode
+		res   string
+		field string
+		want  denylistAction
 	}{
-		{"unknown resource", "google_does_not_exist:foo", "unknown resource type"},
-		{"unknown field with index hint", "google_test_sdk_resource:used_by.0.reference", "index-free schema path"},
-		{"unknown field with count hint", "google_test_sdk_resource:used_by.#", "index-free schema path"},
-		{"non-computed field", "google_test_sdk_resource:name", "is not Computed"},
-		{"bad modifier", "google_test_sdk_resource:size?invalid", "unsupported modifier"},
-		{"missing colon", "google_test_sdk_resource", "invalid entry"},
+		{tfjson.ManagedResourceMode, "google_test_sdk_resource", "error.code", denylistIgnore},
+		{tfjson.ManagedResourceMode, "google_test_sdk_resource", "error.message", denylistIgnore},
+		{tfjson.ManagedResourceMode, "google_test_sdk_resource", "error", denylistIgnore},
+		{tfjson.ManagedResourceMode, "google_test_sdk_resource", "error_other", denylistNone},
+		{tfjson.ManagedResourceMode, "google_test_sdk_resource", "size", denylistAllowZero},
+		{tfjson.ManagedResourceMode, "google_test_sdk_resource", "reconciling", denylistIgnore},
+		{tfjson.ManagedResourceMode, "google_test_sdk_resource", "creation_timestamp", denylistNone},
+		{tfjson.DataResourceMode, "google_test_sdk_resource", "creation_timestamp", denylistIgnore},
 	}
-	for _, tc := range errCases {
+	for _, tc := range cases {
+		if got := dl.action(tc.mode, tc.res, tc.field); got != tc.want {
+			t.Errorf("denylist.action(%s, %q, %q) = %v, want %v", tc.mode, tc.res, tc.field, got, tc.want)
+		}
+	}
+
+	errYAML := []struct {
+		name string
+		yaml string
+	}{
+		{"invalid resource key with label", "google_foo.bar:\n  - a\n"},
+		{"invalid data key with label", "data.google_foo.bar:\n  - a\n"},
+		{"unsupported modifier", "google_foo:\n  - a?bad\n"},
+		{"mid-string wildcard", "google_foo:\n  - a.*.b\n"},
+	}
+	for _, tc := range errYAML {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := parseOutputFieldSpecEnv(tc.spec, EnvAssertOutputFields, idx)
-			if err == nil {
-				t.Fatalf("expected error containing %q, got nil", tc.wantContain)
-			}
-			if !strings.Contains(err.Error(), tc.wantContain) {
-				t.Errorf("error = %q, want substring %q", err.Error(), tc.wantContain)
+			if err := parseOutputFieldDenylistYAML([]byte(tc.yaml), newOutputFieldDenylist()); err == nil {
+				t.Errorf("expected parse error for %s", tc.name)
 			}
 		})
 	}
@@ -514,7 +457,7 @@ func TestParseOutputFieldSpecEnv(t *testing.T) {
 
 func TestExtendWithOutputFieldChecks_StepSelection(t *testing.T) {
 	t.Setenv("TF_ACC", "")
-	t.Setenv(EnvAssertOutputFields, "")
+	t.Setenv(EnvCheckOutputFields, "")
 	t.Setenv(EnvOutputReportDir, "")
 
 	orig := resource.TestCase{
@@ -526,15 +469,16 @@ func TestExtendWithOutputFieldChecks_StepSelection(t *testing.T) {
 	unchanged := extendWithOutputFieldChecks(t, orig)
 	if len(unchanged.Steps[0].ConfigPlanChecks.PostApplyPostRefresh) != 0 ||
 		len(unchanged.Steps[1].RefreshPlanChecks.PostRefresh) != 0 {
-		t.Fatalf("expected no checks injected when output-field tracking is disabled")
+		t.Fatalf("expected no checks injected when disabled")
 	}
 
-	// TF_ACC_ASSERT_OUTPUT_FIELDS alone without TF_ACC does not enable tracking during unit tests.
-	t.Setenv(EnvAssertOutputFields, "google_compute_network_endpoint_group:self_link")
-	stillUnchanged := extendWithOutputFieldChecks(t, orig)
-	if len(stillUnchanged.Steps[0].ConfigPlanChecks.PostApplyPostRefresh) != 0 {
+	// TF_ACC_CHECK_OUTPUT_FIELDS and TF_ACC_OUTPUT_REPORT_DIR stay off when TF_ACC is unset.
+	t.Setenv(EnvCheckOutputFields, "1")
+	t.Setenv(EnvOutputReportDir, t.TempDir())
+	if got := len(extendWithOutputFieldChecks(t, orig).Steps[0].ConfigPlanChecks.PostApplyPostRefresh); got != 0 {
 		t.Fatalf("expected no checks injected when TF_ACC is unset")
 	}
+	t.Setenv(EnvOutputReportDir, "")
 
 	// Enable TF_ACC=1 and verify exact step injection and preservation.
 	t.Setenv("TF_ACC", "1")
@@ -572,42 +516,48 @@ func TestExtendWithOutputFieldChecks_StepSelection(t *testing.T) {
 	if got := len(extended.Steps[2].RefreshPlanChecks.PostRefresh); got != 1 {
 		t.Errorf("step 2 (RefreshState) PostRefresh count = %d, want 1", got)
 	}
-	for _, idx := range []int{3, 4, 5} {
-		if len(extended.Steps[idx].ConfigPlanChecks.PostApplyPreRefresh) != 0 ||
-			len(extended.Steps[idx].ConfigPlanChecks.PostApplyPostRefresh) != 0 {
-			t.Errorf("step %d should not have output-field plan checks injected", idx)
+	for _, i := range []int{3, 4, 5} {
+		if len(extended.Steps[i].ConfigPlanChecks.PostApplyPreRefresh) != 0 ||
+			len(extended.Steps[i].ConfigPlanChecks.PostApplyPostRefresh) != 0 {
+			t.Errorf("step %d should not have output-field plan checks injected", i)
 		}
 	}
 }
 
-func TestPackageOutputCollector_SplitAcrossTwoTestsAndReport(t *testing.T) {
+func TestPackageOutputCollector_PassiveSplitAcrossTwoTestsAndDenylist(t *testing.T) {
 	idx := syntheticOutputSchemaIndex()
-	reportDir := t.TempDir()
-
-	collector := newPackageOutputCollector("compute", idx)
-	if err := collector.configure(
-		"google_test_sdk_resource:creation_timestamp,used_by.reference,cdn_policy.signed_url_key_names,size?zero",
-		reportDir,
-		"",
-		true,
-	); err != nil {
-		t.Fatalf("configure() error = %v", err)
+	dl := newOutputFieldDenylist()
+	if err := parseOutputFieldDenylistYAML([]byte(`
+google_test_sdk_resource:
+  - error.*
+  - size?zero
+  - reconciling?zero
+`), dl); err != nil {
+		t.Fatal(err)
 	}
 
-	// Test 1 ("basic"): populates creation_timestamp and size=0, leaves used_by & cdn_policy absent.
-	// Also includes a non-google resource (ignored) and a sensitive field (must never leak to report).
+	collector := newPackageOutputCollector("compute", idx, dl, outputCheckError, "")
+
+	// Test 1 ("basic"): populates id, creation_timestamp, secret_token, effective_labels, tags,
+	// size=0, reconciling=false. Leaves used_by, cdn_policy, and resource_status empty.
+	// Also includes a helper resource owned by "pubsub" with unset output (must be ignored in "compute")
+	// and a non-google resource (ignored).
 	test1Plan := &tfjson.Plan{
 		PriorState: &tfjson.State{
 			Values: &tfjson.StateValues{
 				RootModule: &tfjson.StateModule{
 					Resources: []*tfjson.StateResource{
 						{
-							Mode:    tfjson.ManagedResourceMode,
-							Type:    "time_sleep",
-							Address: "time_sleep.wait",
-							AttributeValues: map[string]interface{}{
-								"id": "123",
-							},
+							Mode:            tfjson.ManagedResourceMode,
+							Type:            "time_sleep",
+							Address:         "time_sleep.wait",
+							AttributeValues: map[string]interface{}{"id": "123"},
+						},
+						{
+							Mode:            tfjson.ManagedResourceMode,
+							Type:            "google_test_helper_resource",
+							Address:         "google_test_helper_resource.dep",
+							AttributeValues: map[string]interface{}{"creation_timestamp": ""},
 						},
 						{
 							Mode:    tfjson.ManagedResourceMode,
@@ -618,7 +568,12 @@ func TestPackageOutputCollector_SplitAcrossTwoTestsAndReport(t *testing.T) {
 								"creation_timestamp": "2026-12-23T00:00:00Z",
 								"secret_token":       "SUPER-SECRET-TOKEN-VALUE",
 								"size":               json.Number("0"),
+								"reconciling":        false,
+								"tags":               []interface{}{"t1"},
+								"effective_labels":   map[string]interface{}{"env": "test"},
+								"error":              []interface{}{},
 								"used_by":            []interface{}{},
+								"resource_status":    []interface{}{},
 								"cdn_policy":         []interface{}{},
 							},
 						},
@@ -636,20 +591,41 @@ func TestPackageOutputCollector_SplitAcrossTwoTestsAndReport(t *testing.T) {
 		phase:     "post_apply_pre_refresh",
 	}).CheckPlan(context.Background(), plancheck.CheckPlanRequest{Plan: test1Plan}, &resp)
 
-	// After only Test 1, package check should fail on used_by.reference and cdn_policy.signed_url_key_names.
+	// With only Test 1: error.* and size/reconciling are denylisted, helper pubsub resource is skipped,
+	// so ONLY the remaining unpopulated compute fields should fail.
 	var stderr bytes.Buffer
 	if code := finalizePackageOutputCheck(collector, 0, &stderr); code != 1 {
-		t.Fatalf("expected exitCode 1 with only Test 1 run, got %d (stderr=%q)", code, stderr.String())
+		t.Fatalf("expected exitCode 1 with only Test 1, got %d:\n%s", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "used_by.reference") || !strings.Contains(stderr.String(), "cdn_policy.signed_url_key_names") {
-		t.Errorf("stderr missing expected failure details:\n%s", stderr.String())
+	gotErr := stderr.String()
+	for _, want := range []string{
+		"cdn_policy.signed_url_key_names: PARENT_ABSENT",
+		"resource_status.effective_metadata.enable_oslogin: PARENT_ABSENT",
+		"resource_status.physical_host: PARENT_ABSENT",
+		"used_by.reference: PARENT_ABSENT",
+	} {
+		if !strings.Contains(gotErr, want) {
+			t.Errorf("expected %q in failure output:\n%s", want, gotErr)
+		}
 	}
-	if !strings.Contains(stderr.String(), "TestAccSynthetic_basic") {
-		t.Errorf("stderr should name observing test:\n%s", stderr.String())
+	for _, notWant := range []string{"error.code", "error.message", "size", "reconciling", "google_test_helper_resource"} {
+		if strings.Contains(gotErr, notWant) {
+			t.Errorf("unexpected %q in failure output:\n%s", notWant, gotErr)
+		}
 	}
 
-	// Test 2 ("full"): populates cdn_policy.signed_url_key_names and (via post-refresh) used_by.reference,
-	// plus a child module data source.
+	// Same state in warn mode prints WARN and returns 0.
+	collector.checkMode = outputCheckWarn
+	stderr.Reset()
+	if code := finalizePackageOutputCheck(collector, 0, &stderr); code != 0 {
+		t.Fatalf("expected exitCode 0 in warn mode, got %d", code)
+	}
+	if !strings.Contains(stderr.String(), "WARN: TF_ACC_CHECK_OUTPUT_FIELDS (package compute):") {
+		t.Errorf("expected WARN prefix in stderr:\n%s", stderr.String())
+	}
+
+	// Test 2 ("full"): populates the remaining fields on a second test in the same package.
+	collector.checkMode = outputCheckError
 	test2Plan := &tfjson.Plan{
 		PriorState: &tfjson.State{
 			Values: &tfjson.StateValues{
@@ -660,14 +636,20 @@ func TestPackageOutputCollector_SplitAcrossTwoTestsAndReport(t *testing.T) {
 							Type:    "google_test_sdk_resource",
 							Address: "google_test_sdk_resource.full",
 							AttributeValues: map[string]interface{}{
-								"id":                 "res-2",
-								"creation_timestamp": "",
+								"id": "res-2",
 								"used_by": []interface{}{
 									map[string]interface{}{"reference": "https://compute.googleapis.com/.../proxies/p1"},
 								},
+								"resource_status": []interface{}{
+									map[string]interface{}{
+										"physical_host": "host-1",
+										"effective_metadata": []interface{}{
+											map[string]interface{}{"enable_oslogin": true},
+										},
+									},
+								},
 								"cdn_policy": []interface{}{
 									map[string]interface{}{
-										"cache_mode":           "CACHE_ALL_STATIC",
 										"signed_url_key_names": []interface{}{"key-1"},
 									},
 								},
@@ -701,16 +683,15 @@ func TestPackageOutputCollector_SplitAcrossTwoTestsAndReport(t *testing.T) {
 		phase:     "post_apply_post_refresh",
 	}).CheckPlan(context.Background(), plancheck.CheckPlanRequest{Plan: test2Plan}, &resp)
 
-	// Reset reportDir so we inspect the clean final report after both tests.
-	finalReportDir := t.TempDir()
-	collector.reportDir = finalReportDir
+	reportDir := t.TempDir()
+	collector.reportDir = reportDir
 	stderr.Reset()
 	if code := finalizePackageOutputCheck(collector, 0, &stderr); code != 0 {
 		t.Fatalf("expected exitCode 0 across union of Test 1 + Test 2, got %d:\n%s", code, stderr.String())
 	}
 
-	// Verify sensitive-safe JSONL report.
-	matches, err := filepath.Glob(filepath.Join(finalReportDir, "output-fields-compute-*.jsonl"))
+	// Verify sensitive-safe JSONL report includes denylist annotations and zero secret leakage.
+	matches, err := filepath.Glob(filepath.Join(reportDir, "output-fields-compute-*.jsonl"))
 	if err != nil || len(matches) != 1 {
 		t.Fatalf("expected 1 JSONL report file, got %v (err=%v)", matches, err)
 	}
@@ -722,71 +703,33 @@ func TestPackageOutputCollector_SplitAcrossTwoTestsAndReport(t *testing.T) {
 		t.Fatalf("sensitive raw attribute value leaked into JSONL report")
 	}
 
-	var decoded []OutputFieldReportEntry
+	var foundDenylistedError, foundAllowZeroSize, foundChildDS bool
 	scanner := bufio.NewScanner(strings.NewReader(string(rawBytes)))
 	for scanner.Scan() {
 		var e OutputFieldReportEntry
 		if err := json.Unmarshal(scanner.Bytes(), &e); err != nil {
 			t.Fatalf("invalid JSONL line: %v", err)
 		}
-		decoded = append(decoded, e)
-	}
-
-	var foundUsedBy, foundChildDS bool
-	for _, e := range decoded {
-		if e.Package != "compute" {
-			t.Errorf("report entry Package = %q, want compute", e.Package)
+		if e.FieldPath == "error.code" && e.Denylisted == "ignore" {
+			foundDenylistedError = true
 		}
-		if e.TestName == "TestAccSynthetic_full" && e.FieldPath == "used_by.reference" {
-			foundUsedBy = true
-			if e.Status != OutputFieldPopulated || e.Phase != "post_apply_post_refresh" {
-				t.Errorf("used_by.reference entry = %+v, want POPULATED at post_apply_post_refresh", e)
-			}
+		if e.FieldPath == "size" && e.Denylisted == "allow_zero" {
+			foundAllowZeroSize = true
 		}
-		if e.Address == "module.child.data.google_test_sdk_resource.d" && e.FieldPath == "creation_timestamp" {
+		if e.Address == "module.child.data.google_test_sdk_resource.d" && e.Status == OutputFieldPopulated {
 			foundChildDS = true
-			if e.Status != OutputFieldPopulated || e.Mode != string(tfjson.DataResourceMode) {
-				t.Errorf("child module data source entry = %+v, want POPULATED data mode", e)
-			}
 		}
 	}
-	if !foundUsedBy || !foundChildDS {
-		t.Errorf("missing expected report entries: foundUsedBy=%v foundChildDS=%v", foundUsedBy, foundChildDS)
+	if !foundDenylistedError || !foundAllowZeroSize || !foundChildDS {
+		t.Errorf("missing expected report entries: error=%v size=%v childDS=%v", foundDenylistedError, foundAllowZeroSize, foundChildDS)
 	}
 }
 
-func TestPackageOutputCollector_PackageOwnershipAndZeroValues(t *testing.T) {
+func TestPackageOutputCollector_ZeroHintAndNonZeroExit(t *testing.T) {
 	idx := syntheticOutputSchemaIndex()
+	collector := newPackageOutputCollector("compute", idx, newOutputFieldDenylist(), outputCheckError, "")
 
-	// 1. Expectation for compute resource is skipped cleanly when running package "pubsub".
-	pubsubCollector := newPackageOutputCollector("pubsub", idx)
-	if err := pubsubCollector.configure("google_test_sdk_resource:creation_timestamp", "", "", true); err != nil {
-		t.Fatal(err)
-	}
-	var stderr bytes.Buffer
-	if code := finalizePackageOutputCheck(pubsubCollector, 0, &stderr); code != 0 {
-		t.Fatalf("expected non-owning package pubsub to pass, got %d:\n%s", code, stderr.String())
-	}
-
-	// 2. Same expectation fails in owning package "compute" when no test observed the resource.
-	computeCollector := newPackageOutputCollector("compute", idx)
-	if err := computeCollector.configure("google_test_sdk_resource:creation_timestamp", "", "", true); err != nil {
-		t.Fatal(err)
-	}
-	stderr.Reset()
-	if code := finalizePackageOutputCheck(computeCollector, 0, &stderr); code != 1 {
-		t.Fatalf("expected owning package compute to fail when 0 tests observed resource, got %d", code)
-	}
-	if !strings.Contains(stderr.String(), `no test in package "compute" observed`) {
-		t.Errorf("unexpected stderr:\n%s", stderr.String())
-	}
-
-	// 3. SDKv2 zero value fails without ?zero and reports actionable hint.
-	zeroCollector := newPackageOutputCollector("compute", idx)
-	if err := zeroCollector.configure("google_test_sdk_resource:size", "", "", true); err != nil {
-		t.Fatal(err)
-	}
-	zeroCollector.observeState("TestAccSynthetic_zero", &tfjson.State{
+	collector.observeState("TestAccSynthetic_zero", &tfjson.State{
 		Values: &tfjson.StateValues{
 			RootModule: &tfjson.StateModule{
 				Resources: []*tfjson.StateResource{
@@ -803,51 +746,20 @@ func TestPackageOutputCollector_PackageOwnershipAndZeroValues(t *testing.T) {
 		},
 	}, 1, "post_apply_post_refresh")
 
-	stderr.Reset()
-	if code := finalizePackageOutputCheck(zeroCollector, 0, &stderr); code != 1 {
-		t.Fatalf("expected ZERO_OR_UNSET failure without ?zero, got %d", code)
+	var stderr bytes.Buffer
+	if code := finalizePackageOutputCheck(collector, 0, &stderr); code != 1 {
+		t.Fatalf("expected exitCode 1, got %d", code)
 	}
-	if !strings.Contains(stderr.String(), "ZERO_OR_UNSET") || !strings.Contains(stderr.String(), "?zero") {
-		t.Errorf("expected ZERO_OR_UNSET + ?zero hint, got:\n%s", stderr.String())
+	if !strings.Contains(stderr.String(), "size: ZERO_OR_UNSET") || !strings.Contains(stderr.String(), "size?zero") {
+		t.Errorf("expected ZERO_OR_UNSET + size?zero denylist hint, got:\n%s", stderr.String())
 	}
 
-	// 4. Non-zero m.Run() exit code is preserved without piling on output-field failure noise.
+	// Preserve non-zero m.Run() exit code without adding output-field noise.
 	stderr.Reset()
-	if code := finalizePackageOutputCheck(zeroCollector, 2, &stderr); code != 2 {
+	if code := finalizePackageOutputCheck(collector, 2, &stderr); code != 2 {
 		t.Fatalf("expected exitCode 2 preserved, got %d", code)
 	}
 	if stderr.Len() != 0 {
 		t.Errorf("expected no extra stderr output when m.Run() already failed, got:\n%s", stderr.String())
-	}
-
-	// 5. Resource with unmapped owner falls back to enforcing in whichever package observes it.
-	unmappedPubsub := newPackageOutputCollector("pubsub", idx)
-	if err := unmappedPubsub.configure("google_test_unmapped_owner:creation_timestamp", "", "", true); err != nil {
-		t.Fatal(err)
-	}
-	if code := finalizePackageOutputCheck(unmappedPubsub, 0, &stderr); code != 0 {
-		t.Fatalf("expected unmapped owner not observed in pubsub to pass, got %d", code)
-	}
-	unmappedBilling := newPackageOutputCollector("cloudbilling", idx)
-	if err := unmappedBilling.configure("google_test_unmapped_owner:creation_timestamp", "", "", true); err != nil {
-		t.Fatal(err)
-	}
-	unmappedBilling.observeState("TestAccBilling_basic", &tfjson.State{
-		Values: &tfjson.StateValues{
-			RootModule: &tfjson.StateModule{
-				Resources: []*tfjson.StateResource{
-					{
-						Mode:            tfjson.ManagedResourceMode,
-						Type:            "google_test_unmapped_owner",
-						Address:         "google_test_unmapped_owner.a",
-						AttributeValues: map[string]interface{}{"creation_timestamp": ""},
-					},
-				},
-			},
-		},
-	}, 1, "post_apply_post_refresh")
-	stderr.Reset()
-	if code := finalizePackageOutputCheck(unmappedBilling, 0, &stderr); code != 1 {
-		t.Fatalf("expected unmapped owner observed unset in cloudbilling to fail, got %d", code)
 	}
 }

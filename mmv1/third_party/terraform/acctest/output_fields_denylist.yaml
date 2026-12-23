@@ -1,0 +1,21 @@
+# Output fields that are valid in the Terraform schema but legitimately absent,
+# zero-valued (SDKv2 0/false), or flaky across package acceptance tests.
+#
+# Keys are resource types (e.g. google_compute_instance) or data sources
+# prefixed with "data." (e.g. data.google_compute_instance).
+# Values are index-free schema dot paths:
+#   - "field.path"   : ignore entirely (allowed to be UNSET, PARENT_ABSENT, or ZERO_OR_UNSET)
+#   - "block.*"      : ignore all output fields under "block"
+#   - "*"            : ignore all output fields on the resource/data source
+#   - "field?zero"   : allow SDKv2 numeric/bool zero value (0 or false); still fail on UNSET/PARENT_ABSENT
+#
+# Keep entries sorted alphabetically and include a brief comment explaining why
+# each field cannot be reliably populated across the package's tests.
+#
+# Example:
+# google_compute_instance:
+#   - last_stop_timestamp # only populated after stopping a VM
+#   - satisfies_pzs?zero  # SDKv2 bool defaults to false
+# google_vertex_ai_evaluation_item:
+#   - error.*             # only populated when evaluation fails
+{}
