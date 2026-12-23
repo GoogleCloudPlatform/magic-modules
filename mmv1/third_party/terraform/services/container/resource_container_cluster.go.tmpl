@@ -38,13 +38,51 @@ func Rfc3339TimeDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
 	return false
 }
 
+// Non-standard protobuf duration guard: recurring_maintenance_window.window_duration
+// originally shipped accepting Go time.ParseDuration syntax ("4h", "1.5m", etc.).
+// Standard google.protobuf.Duration fields in services/container/ omit ValidateFunc
+// and pass duration strings straight through to the API.
+var protobufDurationRegexp = regexp.MustCompile(`^-?\d+(\.\d{1,9})?s$`)
+
+// Deprecated: Remove validateDuration and ValidateFunc from
+// recurring_maintenance_window.window_duration in the next major release once
+// Go-duration syntax support is dropped.
 func validateDuration(v interface{}, k string) (ws []string, errors []error) {
 	s := v.(string)
-	_, err := time.ParseDuration(s)
-	if err != nil {
+	if _, err := time.ParseDuration(s); err != nil {
 		errors = append(errors, fmt.Errorf("%q is not a valid duration: %s", k, err))
+		return
+	}
+	if !protobufDurationRegexp.MatchString(s) {
+		ws = append(ws, fmt.Sprintf("%q value %q uses non-protobuf duration syntax, which is deprecated and will be removed in a future major release. Use a duration in seconds with up to nine fractional digits ending with 's' (for example, \"14400s\").", k, s))
 	}
 	return
+}
+
+// Deprecated: Remove expandRecurringMaintenanceWindowDuration in the next major
+// release and pass rmw["window_duration"].(string) directly to the API like
+// other google.protobuf.Duration fields in services/container/.
+func expandRecurringMaintenanceWindowDuration(raw string) string {
+	if protobufDurationRegexp.MatchString(raw) {
+		return raw
+	}
+	duration, err := time.ParseDuration(raw)
+	if err != nil {
+		return raw
+	}
+	secs := duration / time.Second
+	nanos := duration % time.Second
+	if nanos == 0 {
+		return fmt.Sprintf("%ds", secs)
+	}
+	if nanos < 0 {
+		nanos = -nanos
+	}
+	frac := strings.TrimRight(fmt.Sprintf("%09d", nanos), "0")
+	if secs == 0 && duration < 0 {
+		return fmt.Sprintf("-0.%ss", frac)
+	}
+	return fmt.Sprintf("%d.%ss", secs, frac)
 }
 
 var (
@@ -1472,7 +1510,10 @@ func ResourceContainerCluster() *schema.Resource {
 										Required:         true,
 										Type:             schema.TypeString,
 										DiffSuppressFunc: tpgresource.DurationDiffSuppress,
-										ValidateFunc:     validateDuration,
+										// Non-standard: kept temporarily to warn on deprecated Go-duration units
+										// until the next major release; other google.protobuf.Duration fields
+										// in services/container/ omit ValidateFunc.
+										ValidateFunc: validateDuration,
 									},
 									"window_start_time": {
 										Required: true,
@@ -6559,7 +6600,6 @@ func expandMaintenancePolicy(d *schema.ResourceData, meta interface{}) *containe
 	}
 	if recurringMaintenanceWindow, ok := maintenancePolicy["recurring_maintenance_window"]; ok && len(recurringMaintenanceWindow.([]interface{})) > 0 {
 		rmw := recurringMaintenanceWindow.([]interface{})[0].(map[string]interface{})
-		duration, _ := time.ParseDuration(rmw["window_duration"].(string))
 
 		policy := &container.MaintenancePolicy{
 			Window: &container.MaintenanceWindow{
@@ -6570,7 +6610,9 @@ func expandMaintenancePolicy(d *schema.ResourceData, meta interface{}) *containe
 						Minutes: int64(rmw["window_start_time"].([]interface{})[0].(map[string]interface{})["minutes"].(int)),
 						Seconds: int64(rmw["window_start_time"].([]interface{})[0].(map[string]interface{})["seconds"].(int)),
 					},
-					WindowDuration: fmt.Sprintf("%ds", int(duration.Seconds())),
+					// Non-standard: convert legacy Go-duration values while passing
+					// protobuf Duration strings straight through until the next major release.
+					WindowDuration: expandRecurringMaintenanceWindowDuration(rmw["window_duration"].(string)),
 					Recurrence:     rmw["recurrence"].(string),
 				},
 			},
