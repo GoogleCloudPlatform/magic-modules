@@ -184,6 +184,98 @@ samples:
       - name: 'bigquery_dataset_linked_dataset_update'
         vars:
           description: 'An updated linked dataset'
+  - name: 'bigquery_dataset_access_mixed_case_user_by_email'
+    primary_resource_id: 'access_test'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'access_'
+  - name: 'bigquery_dataset_access_mixed_case_group_by_email'
+    primary_resource_id: 'access_test'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'access_'
+  - name: 'bigquery_dataset_regional_location'
+    primary_resource_id: 'test'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'example_dataset'
+    test_vars_overrides:
+      # BigQuery dataset ids only allow letters, numbers and underscores, so
+      # the sweepable tf_test prefix is set explicitly here.
+      dataset_id: '"tf_test_" + randomSuffix'
+  - name: 'bigquery_dataset_cmek_bootstrapped'
+    primary_resource_id: 'test'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'example_dataset'
+      kms_key_name: 'kms-key'
+    test_env_vars:
+      project: 'PROJECT_NAME'
+    test_vars_overrides:
+      # BigQuery dataset ids only allow letters, numbers and underscores, so
+      # the sweepable tf_test prefix is set explicitly here.
+      dataset_id: '"tf_test_" + randomSuffix'
+      kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us").CryptoKey.Name'
+  - name: 'bigquery_dataset_storage_billing_model'
+    primary_resource_id: 'test'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'example_dataset'
+    test_vars_overrides:
+      # BigQuery dataset ids only allow letters, numbers and underscores, so
+      # the sweepable tf_test prefix is set explicitly here.
+      dataset_id: '"tf_test_" + randomSuffix'
+  - name: 'bigquery_dataset_resource_tags_update'
+    primary_resource_id: 'dataset'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'dataset'
+      tag_key1: 'tag_key1'
+      tag_value1: 'tag_value1'
+      tag_key2: 'tag_key2'
+      tag_value2: 'tag_value2'
+    test_vars_overrides:
+      # BigQuery dataset ids only allow letters, numbers and underscores, so
+      # the sweepable tf_test prefix is set explicitly here.
+      dataset_id: '"tf_test_dataset" + randomSuffix'
+    steps:
+      - name: 'bigquery_dataset_resource_tags_initial'
+        config_path: 'templates/terraform/samples/services/bigquery/bigquery_dataset_resource_tags.tf.tmpl'
+      - name: 'bigquery_dataset_resource_tags_update'
+  - name: 'bigquery_dataset_external_reference_aws_glue'
+    primary_resource_id: 'dataset'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'dataset'
+    test_vars_overrides:
+      # BigQuery dataset ids only allow letters, numbers and underscores, so
+      # the sweepable tf_test prefix is set explicitly here.
+      dataset_id: '"tf_test_dataset" + randomSuffix'
+    # The API updates etag and lastModifiedTime on AWS Glue-backed external
+    # datasets shortly after creation, so later reads differ from the
+    # imported values.
+    ignore_read_extra:
+      - 'etag'
+      - 'last_modified_time'
+  - name: 'bigquery_dataset_external_catalog_dataset_options_update'
+    primary_resource_id: 'dataset'
+    exclude_basic_doc: true
+    config_path: 'templates/terraform/samples/services/bigquery/bigquery_dataset_external_catalog_dataset_options_update.tf.tmpl'
+    resource_id_vars:
+      dataset_id: 'dataset'
+    test_vars_overrides:
+      # BigQuery dataset ids only allow letters, numbers and underscores, so
+      # the sweepable tf_test prefix is set explicitly here.
+      dataset_id: '"tf_test_dataset" + randomSuffix'
+    steps:
+      - name: 'bigquery_dataset_external_catalog_dataset_options_initial'
+        vars:
+          parameter: 'dataset_owner'
+          default_storage_location_uri: 'gs://test_dataset/tables'
+      - name: 'bigquery_dataset_external_catalog_dataset_options_update'
+        vars:
+          parameter: 'new_dataset_owner'
+          default_storage_location_uri: 'gs://new_test_dataset/new_tables'
 virtual_fields:
   - name: 'delete_contents_on_destroy'
     description: |
