@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -259,6 +260,51 @@ func TestUnitFlattenNodePool(t *testing.T) {
 				t.Errorf("managed_instance_group_urls returned unexpected diff. +got, -want:\n%s", diff)
 			}
 		})
+	}
+}
+
+// Autopilot instance group managers (names starting with gk3) are never
+// returned by the zonal instance group manager list, so flattenNodePool must
+// skip them without listing the zone.
+func TestUnitFlattenNodePoolSkipsAutopilotInstanceGroupManagers(t *testing.T) {
+	t.Parallel()
+
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if err := json.NewEncoder(w).Encode(map[string]interface{}{"items": []interface{}{}}); err != nil {
+			t.Errorf("encoding response: %v", err)
+		}
+	}))
+	defer srv.Close()
+
+	config := &transport_tpg.Config{
+		Client:          srv.Client(),
+		Context:         context.Background(),
+		CustomEndpoints: map[string]string{"compute_custom_endpoint": srv.URL + "/compute/v1/"},
+	}
+	np := &container.NodePool{
+		Name: "pool-1",
+		InstanceGroupUrls: []string{
+			"https://www.googleapis.com/compute/v1/projects/ci-project/zones/us-central1-a/instanceGroupManagers/gk3-cluster-1-pool-1-0a1b2c3d-grp",
+			"https://www.googleapis.com/compute/v1/projects/ci-project/zones/us-central1-b/instanceGroupManagers/gk3-cluster-1-pool-1-4e5f6a7b-grp",
+		},
+		Locations: []string{"us-central1-a", "us-central1-b"},
+	}
+	d := schema.TestResourceDataRaw(t, ResourceContainerNodePool().Schema, map[string]interface{}{})
+
+	result, err := flattenNodePool(d, config, np, "")
+	if err != nil {
+		t.Fatalf("flattenNodePool() error = %v", err)
+	}
+	if got := requests.Load(); got != 0 {
+		t.Errorf("flattenNodePool() listed instance group managers %d times, want 0 for Autopilot instance group managers", got)
+	}
+	if diff := cmp.Diff(result["instance_group_urls"], []string{}); diff != "" {
+		t.Errorf("instance_group_urls returned unexpected diff. +got, -want:\n%s", diff)
+	}
+	if result["node_count"] != 0 {
+		t.Errorf("node_count = %v, want 0", result["node_count"])
 	}
 }
 
