@@ -1,0 +1,13 @@
+resource "google_firebase_hosting_site" "create" {
+  provider = google-beta
+  project  = "{{index $.TestEnvVars "project_id"}}"
+  site_id  = "{{index $.ResourceIdVars "site_id"}}"
+}
+
+resource "google_firebase_hosting_site" "{{$.PrimaryResourceId}}" {
+  provider = google-beta
+  project  = "{{index $.TestEnvVars "project_id"}}"
+  site_id  = "{{index $.ResourceIdVars "site_id"}}"
+
+  depends_on = [google_firebase_hosting_site.create]
+}
