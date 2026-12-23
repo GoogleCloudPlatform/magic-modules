@@ -70,6 +70,17 @@ samples:
           keyset_name: keyset-name
           origin_name: my-origin
           service_name: my-service
+  - name: network_services_edge_cache_service_dash_cookieless
+    primary_resource_id: served
+    exclude_basic_doc: true
+    resource_id_vars:
+      secret_name: secret-
+      keyset_name: keyset-
+      origin_name: origin-
+      service_name: service-
+    steps:
+      - name: network_services_edge_cache_service_dash_cookieless_start
+      - name: network_services_edge_cache_service_dash_cookieless
 parameters:
   - name: name
     type: String
