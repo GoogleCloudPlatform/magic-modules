@@ -953,3 +953,41 @@ func TestLinuxNodeConfigLruGenDiffSuppressPlanUnknowns(t *testing.T) {
 		}
 	})
 }
+
+func TestUnitFlattenNodePoolCompute404PreservesID(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"error":{"code":404,"message":"zone not found"}}`))
+	}))
+	defer srv.Close()
+
+	cfg := &transport_tpg.Config{
+		Client:          srv.Client(),
+		Context:         context.Background(),
+		CustomEndpoints: map[string]string{"compute_custom_endpoint": srv.URL + "/"},
+	}
+	const npID = "projects/unit-igm-404/locations/us-central1-a/clusters/c1/nodePools/pool-404"
+	d := schema.TestResourceDataRaw(t, ResourceContainerNodePool().Schema, map[string]interface{}{
+		"project":  "unit-igm-404",
+		"location": "us-central1-a",
+		"cluster":  "c1",
+		"name":     "pool-404",
+	})
+	d.SetId(npID)
+
+	np := &container.NodePool{
+		Name:      "pool-404",
+		Locations: []string{"us-central1-a"},
+		InstanceGroupUrls: []string{
+			"https://www.googleapis.com/compute/v1/projects/unit-igm-404/zones/us-central1-a/instanceGroupManagers/mig-404",
+		},
+	}
+
+	if _, err := flattenNodePool(d, cfg, np, ""); err == nil {
+		t.Fatal("flattenNodePool() on Compute 404 returned nil error, want error")
+	}
+	if d.Id() != npID {
+		t.Errorf("flattenNodePool() on Compute 404 mutated d.Id() to %q, want %q", d.Id(), npID)
+	}
+}

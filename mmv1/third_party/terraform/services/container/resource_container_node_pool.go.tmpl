@@ -160,7 +160,9 @@ func (instanceGroupManagerCache *instanceGroupManagerCache) refreshIfNeeded(d *s
 			UserAgent: userAgent,
 		})
 		if err != nil {
-			return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("InstanceGroupManagers for node pool %q", npName))
+			// Do not call HandleNotFoundError with d: a Compute 404 must not clear
+			// the live GKE node pool or cluster ID from Terraform state.
+			return fmt.Errorf("Error reading InstanceGroupManagers for node pool %q: %w", npName, err)
 		}
 		if err := instanceGroupManagerCache.processList(updateTime)(res); err != nil {
 			return err
