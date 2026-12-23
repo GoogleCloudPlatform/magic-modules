@@ -343,6 +343,7 @@ properties:
       The sum of job name and token length must be fewer than 63 characters.
     conflicts:
       - run_execution_token
+    custom_flatten: templates/terraform/custom_flatten/cloudrunv2_job_execution_token.go.tmpl
   - name: runExecutionToken
     type: String
     description: |-
@@ -350,6 +351,7 @@ properties:
       The sum of job name and token length must be fewer than 63 characters.
     conflicts:
       - start_execution_token
+    custom_flatten: templates/terraform/custom_flatten/cloudrunv2_job_execution_token.go.tmpl
   - name: template
     type: NestedObject
     description: |
