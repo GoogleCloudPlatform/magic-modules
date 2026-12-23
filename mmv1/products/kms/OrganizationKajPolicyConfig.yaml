@@ -59,6 +59,14 @@ samples:
         min_version: beta
         test_env_vars:
           org_id: ORG_TARGET
+  - name: kms_organization_kaj_policy_config_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    test_env_vars:
+      org_id: ORG_TARGET
+    steps:
+      - name: kms_organization_kaj_policy_config_basic
+      - name: kms_organization_kaj_policy_config_update
 parameters:
   - name: organization
     type: String
