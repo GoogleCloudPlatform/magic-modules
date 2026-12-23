@@ -65,6 +65,20 @@ samples:
           project_id: project-id
         test_env_vars:
           org_id: ORG_ID
+  - name: firestore_document_update
+    primary_resource_id: instance
+    exclude_basic_doc: true
+    external_providers: [time]
+    config_path: templates/terraform/samples/services/firestore/firestore_document_update.tf.tmpl
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: firestore_document_update_val1
+        vars:
+          val: val1
+      - name: firestore_document_update_val2
+        vars:
+          val: val2
 parameters:
   - name: database
     type: String
