@@ -150,10 +150,10 @@ samples:
       tag_value: my-tag-value
     test_vars_overrides:
       instance_name: '"tf-test-my-instance-" + randomSuffix'
-      tag_key: 'tags.BootstrapSharedTestOrganizationTagKey(t, "datafusion-instances-tagkey", nil)'
-      tag_value: 'tags.BootstrapSharedTestOrganizationTagValue(t, "datafusion-instances-tagvalue", tags.BootstrapSharedTestOrganizationTagKey(t, "datafusion-instances-tagkey", nil))'
+      tag_key: 'tags.BootstrapSharedTestProjectTagKey(t, "datafusion-instances-tagkey", nil)'
+      tag_value: 'tags.BootstrapSharedTestProjectTagValue(t, "datafusion-instances-tagvalue", tags.BootstrapSharedTestProjectTagKey(t, "datafusion-instances-tagkey", nil))'
     test_env_vars:
-      org: ORG_ID
+      project: PROJECT_NAME
 parameters:
   - name: region
     type: String

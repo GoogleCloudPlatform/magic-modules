@@ -47,12 +47,12 @@ func TestAccComputeRouter_addAndUpdateIdentifierRangeBgp(t *testing.T) {
 
 func TestAccComputeRouter_resourceManagerTags(t *testing.T) {
 	t.Parallel()
-	org := envvar.GetTestOrgFromEnv(t)
+	pid := envvar.GetTestProjectFromEnv()
 
 	suffixName := acctest.RandString(t, 10)
-	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-routers-tagkey", "organizations/"+org, make(map[string]interface{}))
+	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-routers-tagkey", "projects/"+pid, make(map[string]interface{}))
 	sharedTagkey, _ := tagKeyResult["shared_tag_key"]
-	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-routers-tagvalue", sharedTagkey, org)
+	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-routers-tagvalue", sharedTagkey, pid)
 	routerName := fmt.Sprintf("tf-test-router-resource-manager-tags-%s", suffixName)
 	networkName := fmt.Sprintf("tf-test-network-resource-manager-tags-%s-net", suffixName)
 	subnetName := fmt.Sprintf("tf-test-subnet-resource-manager-tags-%s-subnet", suffixName)

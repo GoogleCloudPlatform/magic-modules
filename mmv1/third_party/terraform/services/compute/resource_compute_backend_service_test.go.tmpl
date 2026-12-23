@@ -995,13 +995,13 @@ func TestAccComputeBackendService_withPrivateOriginAuth(t *testing.T) {
 func TestAccComputeBackendService_resourceManagerTags(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	pid := envvar.GetTestProjectFromEnv()
 
 	serviceName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
 	checkName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-bs-tagkey", "organizations/"+org, make(map[string]interface{}))
+	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-bs-tagkey", "projects/"+pid, make(map[string]interface{}))
 	sharedTagkey,_ := tagKeyResult["shared_tag_key"]
-	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-bs-tagvalue", sharedTagkey, org)
+	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-bs-tagvalue", sharedTagkey, pid)
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },

@@ -220,13 +220,13 @@ func TestAccComputeBackendBucket_withCdnCacheMode_update(t *testing.T) {
 func TestAccComputeBackendBucket_withTags(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	pid := envvar.GetTestProjectFromEnv()
 
 	backendName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
 	storageName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-bb-tagkey", "organizations/"+org, make(map[string]interface{}))
+	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-bb-tagkey", "projects/"+pid, make(map[string]interface{}))
 	sharedTagkey, _ := tagKeyResult["shared_tag_key"]
-	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-bb-tagvalue", sharedTagkey, org)
+	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-bb-tagvalue", sharedTagkey, pid)
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },

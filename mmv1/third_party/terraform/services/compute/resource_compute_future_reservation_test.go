@@ -153,11 +153,11 @@ resource "google_compute_future_reservation" "gce_future_reservation" {
 func TestAccComputeFutureReservation_resourceManagerTags(t *testing.T) {
 	t.Parallel()
 
-	org := envvar.GetTestOrgFromEnv(t)
+	pid := envvar.GetTestProjectFromEnv()
 
-	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-future-reservations-tagkey", "organizations/"+org, make(map[string]interface{}))
+	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-future-reservations-tagkey", "projects/"+pid, make(map[string]interface{}))
 	sharedTagkey, _ := tagKeyResult["shared_tag_key"]
-	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-future-reservations-tagvalue", sharedTagkey, org)
+	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-future-reservations-tagvalue", sharedTagkey, pid)
 
 	context := map[string]interface{}{
 		"random_suffix": acctest.RandString(t, 10),

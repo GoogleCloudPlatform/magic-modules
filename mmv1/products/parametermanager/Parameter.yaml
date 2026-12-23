@@ -72,7 +72,7 @@ samples:
     # placeholders, not real resources, so this sample is excluded from
     # generating a live acceptance test (which would fail against real GCP).
     # Real coverage lives in the parameter_with_tags_test sample below,
-    # which bootstraps an actual org tag key/value.
+    # which bootstraps an actual project tag key/value.
     exclude_test: true
     steps:
       - name: parameter_with_tags
@@ -88,12 +88,12 @@ samples:
           tag_key: tag-key
           tag_value: tag-value
         test_env_vars:
-          org: ORG_ID
+          project: PROJECT_NAME
         test_vars_overrides:
           # for backward compatible
           parameter_id: '"tf_test_parameter" + randomSuffix'
-          tag_key: tags.BootstrapSharedTestOrganizationTagKey(t, "parameter_manager_parameter-tagkey", map[string]interface{}{})
-          tag_value: tags.BootstrapSharedTestOrganizationTagValue(t, "parameter_manager_parameter-tagvalue", tags.BootstrapSharedTestOrganizationTagKey(t, "parameter_manager_parameter-tagkey", map[string]interface{}{}))
+          tag_key: tags.BootstrapSharedTestProjectTagKey(t, "parameter_manager_parameter-tagkey", map[string]interface{}{})
+          tag_value: tags.BootstrapSharedTestProjectTagValue(t, "parameter_manager_parameter-tagvalue", tags.BootstrapSharedTestProjectTagKey(t, "parameter_manager_parameter-tagkey", map[string]interface{}{}))
   - name: parameter_labels_update
     primary_resource_id: parameter-with-labels
     exclude_basic_doc: true

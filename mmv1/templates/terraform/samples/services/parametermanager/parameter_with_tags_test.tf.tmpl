@@ -7,6 +7,6 @@ resource "google_parameter_manager_parameter" "{{$.PrimaryResourceId}}" {
   }
 
   tags = {
-    "{{index $.TestEnvVars "org"}}/{{index $.ResourceIdVars "tag_key"}}" = "{{index $.ResourceIdVars "tag_value"}}"
+    "{{index $.TestEnvVars "project"}}/{{index $.ResourceIdVars "tag_key"}}" = "{{index $.ResourceIdVars "tag_value"}}"
   }
 }

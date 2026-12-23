@@ -68,9 +68,6 @@ samples:
           workstation_config_name: workstation-config
           key_short_name: keyname
           value_short_name: valuename
-          org_id: '123456789'
-        test_vars_overrides:
-          org_id: envvar.GetTestOrgFromEnv(t)
       - name: workstation_config_container
         include_step_doc: true
         resource_id_vars:
@@ -79,9 +76,6 @@ samples:
           workstation_config_name: workstation-config
           key_short_name: keyname
           value_short_name: valuename
-          org_id: '123456789'
-        test_vars_overrides:
-          org_id: envvar.GetTestOrgFromEnv(t)
       - name: workstation_config_allowed_ports
         include_step_doc: true
         resource_id_vars:
@@ -90,11 +84,8 @@ samples:
           workstation_config_name: workstation-config
           key_short_name: keyname
           value_short_name: valuename
-          org_id: '123456789'
         vars:
           working_dir: null
-        test_vars_overrides:
-          org_id: envvar.GetTestOrgFromEnv(t)
       - name: workstation_config_shielded_instance_config
         include_step_doc: true
         resource_id_vars:
@@ -103,15 +94,12 @@ samples:
           workstation_config_name: workstation-config
           key_short_name: keyname
           value_short_name: valuename
-          org_id: '123456789'
         vars:
           enable_audit_agent: 'true'
           enable_secure_boot: 'true'
           enable_vtpm: 'true'
           enable_integrity_monitoring: 'true'
           enable_confidential_compute: 'true'
-        test_vars_overrides:
-          org_id: envvar.GetTestOrgFromEnv(t)
       - name: workstation_config_shielded_instance_config
         resource_id_vars:
           account_id: my-account
@@ -119,15 +107,12 @@ samples:
           workstation_config_name: workstation-config
           key_short_name: keyname
           value_short_name: valuename
-          org_id: '123456789'
         vars:
           enable_audit_agent: 'false'
           enable_secure_boot: null
           enable_vtpm: null
           enable_integrity_monitoring: null
           enable_confidential_compute: null
-        test_vars_overrides:
-          org_id: envvar.GetTestOrgFromEnv(t)
   - name: workstation_config_boost
     primary_resource_id: default
     steps:
@@ -192,39 +177,30 @@ samples:
           workstation_config_name: workstation-config
           key_short_name: keyname
           value_short_name: valuename
-          org_id: '0123456789'
         vars:
           max_size_gb: '500'
           provisioned_iops: '3000'
           provisioned_throughput: '140'
-        test_vars_overrides:
-          org_id: envvar.GetTestOrgFromEnv(t)
       - name: workstation_config_hyperdisk
         resource_id_vars:
           workstation_cluster_name: workstation-cluster
           workstation_config_name: workstation-config
           key_short_name: keyname
           value_short_name: valuename
-          org_id: '0123456789'
         vars:
           max_size_gb: '1000'
           provisioned_iops: '4000'
           provisioned_throughput: '200'
-        test_vars_overrides:
-          org_id: envvar.GetTestOrgFromEnv(t)
       - name: workstation_config_hyperdisk
         resource_id_vars:
           workstation_cluster_name: workstation-cluster
           workstation_config_name: workstation-config
           key_short_name: keyname
           value_short_name: valuename
-          org_id: '0123456789'
         vars:
           max_size_gb: null
           provisioned_iops: null
           provisioned_throughput: null
-        test_vars_overrides:
-          org_id: envvar.GetTestOrgFromEnv(t)
   - name: workstation_config_encryption_key
     primary_resource_id: default
     steps:

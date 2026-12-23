@@ -106,11 +106,11 @@ resource "google_compute_interconnect" "example-interconnect" {
 
 func TestAccComputeInterconnect_resourceManagerTags(t *testing.T) {
 	t.Parallel()
-	org := envvar.GetTestOrgFromEnv(t)
+	pid := envvar.GetTestProjectFromEnv()
 
-	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-interconnects-tagkey", "organizations/"+org, make(map[string]interface{}))
+	tagKeyResult := tags.BootstrapSharedTestTagKeyDetails(t, "crm-interconnects-tagkey", "projects/"+pid, make(map[string]interface{}))
 	sharedTagkey, _ := tagKeyResult["shared_tag_key"]
-	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-interconnects-tagvalue", sharedTagkey, org)
+	tagValueResult := tags.BootstrapSharedTestTagValueDetails(t, "crm-interconnects-tagvalue", sharedTagkey, pid)
 
 	context := map[string]interface{}{
 		"tag_key_id":    tagKeyResult["name"],
