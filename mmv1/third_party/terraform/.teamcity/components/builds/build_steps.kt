@@ -97,18 +97,43 @@ fun BuildSteps.tagBuildToIndicateTriggerMethod() {
     })
 }
 
+const val coreVersionPattern = "[0-9]+[.][0-9]+[.][0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?"
+
 fun BuildSteps.downloadTerraformBinary() {
-    // https://releases.hashicorp.com/terraform/0.12.28/terraform_0.12.28_linux_amd64.zip
-    val terraformUrl = "https://releases.hashicorp.com/terraform/%env.TERRAFORM_CORE_VERSION%/terraform_%env.TERRAFORM_CORE_VERSION%_linux_amd64.zip"
     step(ScriptBuildStep {
         name = "Download Terraform"
         scriptContent = """
         #!/bin/bash
-        echo "Downloading Terraform version %env.TERRAFORM_CORE_VERSION%"
+        set -euo pipefail
+        unset GOOGLE_CREDENTIALS_GCS
+        version="${'$'}TERRAFORM_CORE_VERSION"
+        [[ "${'$'}version" =~ ^$coreVersionPattern$ ]] || { echo "Invalid Terraform version"; exit 1; }
+        [[ "${'$'}TF_ACC_TERRAFORM_PATH" == "${'$'}PWD/tools/terraform" ]] || { echo "Unexpected Terraform path"; exit 1; }
+        url="https://releases.hashicorp.com/terraform/${'$'}version"
+        archive="terraform_${'$'}{version}_linux_amd64.zip"
+        [[ ! -L tools ]] || { echo "Unexpected Terraform tools directory"; exit 1; }
         mkdir -p tools
-        wget -O tf.zip $terraformUrl
-        unzip tf.zip
-        mv terraform tools/
+        tmp=$(mktemp -d tools/core.XXXXXXXX)
+        trap 'rm -rf -- "${'$'}tmp"' EXIT
+        # Verify the manifest against the reviewed primary key, including releases signed by its subkeys.
+        signer=C874011F0AB405110D02105534365D9472D7468F
+        wget -nv -O "${'$'}tmp/sums" "${'$'}url/terraform_${'$'}{version}_SHA256SUMS"
+        wget -nv -O "${'$'}tmp/sums.sig" "${'$'}url/terraform_${'$'}{version}_SHA256SUMS.sig"
+        wget -nv -O "${'$'}tmp/release.asc" https://www.hashicorp.com/.well-known/pgp-key.txt
+        gpg=(gpg --no-options --batch --no-autostart --homedir "${'$'}tmp" --no-auto-key-retrieve)
+        "${'$'}{gpg[@]}" --import "${'$'}tmp/release.asc"
+        "${'$'}{gpg[@]}" --status-fd=1 --verify "${'$'}tmp/sums.sig" "${'$'}tmp/sums" |
+            awk -v signer="${'$'}signer" '
+                ${'$'}2 == "GOODSIG" { good++ }
+                ${'$'}2 == "VALIDSIG" && ${'$'}NF == signer { valid++ }
+                END { exit !(good == 1 && valid == 1) }
+            ' || { echo "Unverified Terraform release manifest" >&2; exit 1; }
+        expected=$(awk -v name="${'$'}archive" '${'$'}2 == name {print ${'$'}1}' "${'$'}tmp/sums")
+        [[ "${'$'}expected" =~ ^[0-9a-f]{64}$ ]] || { echo "Expected one Terraform checksum"; exit 1; }
+        wget -nv -O "${'$'}tmp/download.zip" "${'$'}url/${'$'}archive"
+        echo "${'$'}expected  ${'$'}tmp/download.zip" | sha256sum -c -
+        unzip -q "${'$'}tmp/download.zip" terraform -d "${'$'}tmp"
+        mv -fT "${'$'}tmp/terraform" tools/terraform
         """.trimIndent()
     })
 }
