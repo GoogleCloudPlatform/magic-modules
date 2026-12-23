@@ -84,6 +84,14 @@ samples:
         resource_id_vars:
           resource_name: my-regional-lb-policy
           backend_name: my-regional-lb-backend
+  - name: network_services_service_lb_policies_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      policy_name: lb-policy-
+    steps:
+      - name: network_services_service_lb_policies_update_start
+      - name: network_services_service_lb_policies_update
 parameters:
   - name: name
     type: String

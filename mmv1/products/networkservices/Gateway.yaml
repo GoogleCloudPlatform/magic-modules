@@ -111,6 +111,112 @@ samples:
           scope_2: my-default-scope2
         ignore_read_extra:
           - delete_swg_autogen_router_on_destroy
+  - name: network_services_gateway_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      gateway_name: gateway-
+    steps:
+      - name: network_services_gateway_update_start
+      - name: network_services_gateway_update
+  - name: network_services_gateway_swp_without_addresses
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      certificate_name: my-certificate-
+      network_name: my-network-
+      subnetwork_name: my-subnetwork-name-
+      proxy_only_subnetwork_name: my-proxy-only-subnetwork-
+      policy_name: my-policy-name-
+      policy_rule_name: my-policyrule-name-
+      gateway_name: my-gateway-
+      scope: my-default-scope-
+    # delete_swg_autogen_router_on_destroy is a client-side virtual field that the API never returns.
+    ignore_read_extra:
+      - delete_swg_autogen_router_on_destroy
+  - name: network_services_gateway_swp_multiple_ports
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      certificate_name: my-certificate-
+      network_name: my-network-
+      subnetwork_name: my-subnetwork-name-
+      proxy_only_subnetwork_name: my-proxy-only-subnetwork-
+      policy_name: my-policy-name-
+      policy_rule_name: my-policyrule-name-
+      gateway_name: my-gateway-
+      scope: my-default-scope-
+    # delete_swg_autogen_router_on_destroy is a client-side virtual field that the API never returns.
+    ignore_read_extra:
+      - delete_swg_autogen_router_on_destroy
+  - name: network_services_gateway_minimal_swp
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: gateway-swp-net-
+      swp_2_subnet_name: gateway-swp-subnet-
+      swp_3_proxy_only_subnet_name: gateway-swp-proxyonly-
+      swp_4_policy_name: gateway-swp-policy-
+      swp_5_rule_name: gateway-swp-rule-
+      swp_6_gateway_name: gateway-swp-
+    # Each name uses its own random string, generated in the same order as the
+    # original handwritten test (the swp_<n> keys keep that evaluation order).
+    test_vars_overrides:
+      swp_2_subnet_name: '"tf-test-gateway-swp-subnet-" + acctest.RandString(t, 10)'
+      swp_3_proxy_only_subnet_name: '"tf-test-gateway-swp-proxyonly-" + acctest.RandString(t, 10)'
+      swp_4_policy_name: '"tf-test-gateway-swp-policy-" + acctest.RandString(t, 10)'
+      swp_5_rule_name: '"tf-test-gateway-swp-rule-" + acctest.RandString(t, 10)'
+      swp_6_gateway_name: '"tf-test-gateway-swp-" + acctest.RandString(t, 10)'
+    # delete_swg_autogen_router_on_destroy is a client-side virtual field that the API never returns.
+    ignore_read_extra:
+      - delete_swg_autogen_router_on_destroy
+  - name: network_services_gateway_swp_as_next_hop
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: gateway-network-
+      proxy_subnet_name: gateway-proxysubnet-
+      subnet_name: gateway-subnet-
+      ca_pool_name: gateway-ca-pool-
+      certificate_authority_name: gateway-certificate-authority-
+      certificate_name: gateway-certificate-
+      tls_inspection_policy_name: gateway-tls-insp-policy-
+      policy_name: gateway-sec-policy-
+      policy_rule_name: gateway-sec-policy-rule-
+      gateway_name: gateway-swp-
+      route_name: gateway-route-
+      swp_route_name: gateway-policy-based-swp-route-
+      policy_based_route_name: gateway-policy-based-route-
+    # delete_swg_autogen_router_on_destroy is a client-side virtual field that the API never returns.
+    ignore_read_extra:
+      - delete_swg_autogen_router_on_destroy
+  - name: network_services_gateway_swp_listen_all_ports
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: gateway-network-
+      proxy_subnet_name: gateway-proxysubnet-
+      subnet_name: gateway-subnet-
+      ca_pool_name: gateway-ca-pool-
+      certificate_authority_name: gateway-certificate-authority-
+      certificate_name: gateway-certificate-
+      new_certificate_name: gateway-certificate-new-
+      tls_inspection_policy_name: gateway-tls-insp-policy-
+      policy_name: gateway-sec-policy-
+      new_policy_name: gateway-sec-policy-new-
+      policy_rule_name: gateway-sec-policy-rule-
+      new_policy_rule_name: gateway-sec-policy-rule-new-
+      gateway_name: gateway-swp-
+      scope: gateway-swp-scope-
+      route_name: gateway-route-
+      swp_route_name: gateway-policy-based-swp-route-
+      policy_based_route_name: gateway-policy-based-route-
+    # delete_swg_autogen_router_on_destroy is a client-side virtual field that the API never returns.
+    ignore_read_extra:
+      - delete_swg_autogen_router_on_destroy
+    steps:
+      - name: network_services_gateway_swp_listen_all_ports_start
+      - name: network_services_gateway_swp_listen_all_ports
 virtual_fields:
   - name: delete_swg_autogen_router_on_destroy
     description: |

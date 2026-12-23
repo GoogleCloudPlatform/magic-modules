@@ -1,0 +1,11 @@
+resource "google_network_services_edge_cache_keyset" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "resource_name"}}"
+  description = "T2"
+  public_key {
+    id    = "my-public-key-2"
+    value = "hzd03llxB1u5FOLKFkZ6_wCJqC7jtN0bg7xlBqS6WVM"
+  }
+  labels = {
+    a = "a"
+  }
+}
