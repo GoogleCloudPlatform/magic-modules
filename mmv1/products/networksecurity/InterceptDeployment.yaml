@@ -58,6 +58,29 @@ samples:
           forwarding_rule_name: example-fwr
           deployment_group_id: example-dg
           deployment_id: example-deployment
+  - name: network_security_intercept_deployment_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: example-network
+      subnet_name: example-subnet
+      hc_name: example-hc
+      bs_name: example-bs
+      fwr_name: example-fwr
+      deployment_group_id: example-dg
+      deployment_id: example-deployment
+    steps:
+      - name: network_security_intercept_deployment_update
+        vars:
+          description: initial description
+          label_foo: bar
+      - name: network_security_intercept_deployment_update
+        vars:
+          description: updated description
+          label_foo: goo
+        ignore_read_extra:
+          # update_time can refresh asynchronously after PATCH before import.
+          - update_time
 parameters:
   - name: location
     type: String
