@@ -198,6 +198,46 @@ samples:
           reservation_name: 'my-reservation'
         test_env_vars:
           project: 'PROJECT_NAME'
+  - name: 'bigquery_job_query_table_definitions_formats'
+    exclude_basic_doc: true
+    primary_resource_id: 'job'
+    resource_id_vars:
+      job_id: 'job_query_td_formats'
+      bucket_name: 'bq-td-fmt'
+    # Job status and etag can change between submission and import.
+    ignore_read_extra:
+      - 'etag'
+      - 'status.0.state'
+  - name: 'bigquery_job_query_table_definitions_formats_unset'
+    exclude_basic_doc: true
+    primary_resource_id: 'job'
+    resource_id_vars:
+      job_id: 'job_query_td_formats_unset'
+      bucket_name: 'bq-td-fmt-u'
+    # Job status and etag can change between submission and import.
+    ignore_read_extra:
+      - 'etag'
+      - 'status.0.state'
+  - name: 'bigquery_job_query_table_definitions_minimal'
+    exclude_basic_doc: true
+    primary_resource_id: 'job'
+    resource_id_vars:
+      job_id: 'job_query_td_minimal'
+      bucket_name: 'bq-td-min'
+    # Job status and etag can change between submission and import.
+    ignore_read_extra:
+      - 'etag'
+      - 'status.0.state'
+  - name: 'bigquery_job_query_table_definitions_formats_unset_alt'
+    exclude_basic_doc: true
+    primary_resource_id: 'job'
+    resource_id_vars:
+      job_id: 'job_query_td_formats_unset_alt'
+      bucket_name: 'bq-td-fmt-ua'
+    # Job status and etag can change between submission and import.
+    ignore_read_extra:
+      - 'etag'
+      - 'status.0.state'
 parameters:
 properties:
   - name: 'user_email'

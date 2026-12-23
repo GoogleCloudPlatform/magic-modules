@@ -1,0 +1,137 @@
+resource "google_storage_bucket" "bucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+  force_destroy               = true
+}
+
+resource "google_storage_bucket_object" "csv" {
+  name    = "data.csv"
+  bucket  = google_storage_bucket.bucket.name
+  content = "name,value\nalice,1\nbob,2\n"
+}
+
+resource "google_storage_bucket_object" "json" {
+  name    = "data.json"
+  bucket  = google_storage_bucket.bucket.name
+  content = "{\"name\":\"alice\",\"value\":1}\n"
+}
+
+resource "google_storage_bucket_object" "avro" {
+  name   = "data.avro"
+  bucket = google_storage_bucket.bucket.name
+  source = "./test-fixtures/avro-generated.avro"
+}
+
+resource "google_storage_bucket_object" "parquet" {
+  name   = "data.parquet"
+  bucket = google_storage_bucket.bucket.name
+  source = "./test-fixtures/test.parquet.gzip"
+}
+
+resource "google_storage_bucket_object" "hive" {
+  name   = "hive/dt=2024-01-01/data.parquet"
+  bucket = google_storage_bucket.bucket.name
+  source = "./test-fixtures/test.parquet.gzip"
+}
+
+resource "google_bigquery_job" "{{$.PrimaryResourceId}}" {
+  job_id = "{{index $.ResourceIdVars "job_id"}}"
+
+  query {
+    query             = "SELECT COUNT(*) FROM ext_csv"
+    use_legacy_sql    = false
+    write_disposition = "WRITE_TRUNCATE"
+
+    table_definitions {
+      table_id      = "ext_csv"
+      source_format = "CSV"
+      source_uris   = ["gs://${google_storage_bucket.bucket.name}/${google_storage_bucket_object.csv.name}"]
+      schema = jsonencode({
+        fields = [
+          { name = "name", type = "STRING" },
+          { name = "value", type = "INTEGER" },
+        ]
+      })
+
+      csv_options {
+        allow_jagged_rows                 = true
+        allow_quoted_newlines             = true
+        encoding                          = "UTF-8"
+        field_delimiter                   = ","
+        null_marker                       = "\\N"
+        preserve_ascii_control_characters = true
+        quote                             = "\""
+        skip_leading_rows                 = 1
+        source_column_match               = "NAME"
+      }
+    }
+
+    table_definitions {
+      table_id      = "ext_json"
+      source_format = "NEWLINE_DELIMITED_JSON"
+      source_uris   = ["gs://${google_storage_bucket.bucket.name}/${google_storage_bucket_object.json.name}"]
+      schema = jsonencode({
+        fields = [
+          { name = "name", type = "STRING" },
+          { name = "value", type = "INTEGER" },
+        ]
+      })
+
+      json_options {
+        encoding = "UTF-8"
+      }
+    }
+
+    table_definitions {
+      table_id      = "ext_avro"
+      source_format = "AVRO"
+      source_uris   = ["gs://${google_storage_bucket.bucket.name}/${google_storage_bucket_object.avro.name}"]
+
+      avro_options {
+        use_avro_logical_types = true
+      }
+    }
+
+    table_definitions {
+      table_id      = "ext_parquet"
+      source_format = "PARQUET"
+      source_uris   = ["gs://${google_storage_bucket.bucket.name}/${google_storage_bucket_object.parquet.name}"]
+
+      parquet_options {
+        enable_list_inference = true
+        enum_as_string        = true
+        map_target_type       = "ARRAY_OF_STRUCT"
+      }
+    }
+
+    table_definitions {
+      table_id      = "ext_hive"
+      source_format = "PARQUET"
+      source_uris   = ["gs://${google_storage_bucket.bucket.name}/hive/*"]
+
+      hive_partitioning_options {
+        mode              = "AUTO"
+        source_uri_prefix = "gs://${google_storage_bucket.bucket.name}/hive/"
+      }
+    }
+
+    table_definitions {
+      table_id      = "ext_sheets"
+      source_format = "GOOGLE_SHEETS"
+      source_uris   = ["https://docs.google.com/spreadsheets/d/1234567890abcdef"]
+      schema = jsonencode({
+        fields = [
+          { name = "name", type = "STRING" },
+        ]
+      })
+
+      google_sheets_options {
+        range             = "sheet1!A1:B20"
+        skip_leading_rows = 1
+      }
+    }
+  }
+
+  depends_on = [google_storage_bucket_object.hive]
+}
