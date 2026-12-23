@@ -229,6 +229,159 @@ func waitForApihubInstanceActive(t *testing.T, config *transport_tpg.Config, pro
 	}
 }
 
+const (
+	// Dedicated persistent project prefix for ApiHubInstance update tests.
+	// An inline google_project + google_apihub_api_hub_instance cannot be used
+	// in the test because provisioning a new API Hub instance takes 25-60+
+	// minutes (exceeding the resource's 20m create timeout and causing routine
+	// test timeouts), and instances cannot be deleted independently of their
+	// project (exclude_delete with one instance per project). A separate
+	// persistent project from bootstrapApihubProjectPrefix is required because
+	// patching agent_registry_sync_config transitions the instance into
+	// UPDATING state and would conflict with concurrent apihub tests. The
+	// derived project ID is reused as api_hub_instance_id (4-40 chars) because
+	// API Hub enforces global uniqueness across projects while keeping the ID
+	// deterministic for VCR replay.
+	bootstrapApihubInstanceProjectPrefix = "tf-boot-ah-inst-"
+)
+
+var (
+	bootstrapApihubInstanceMu      sync.Mutex
+	bootstrapApihubInstanceCache   = make(map[string]string)
+	bootstrapApihubInstanceIDCache = make(map[string]string)
+)
+
+func bootstrapApihubInstanceProjectID() string {
+	suffix := strings.Replace(envvar.GetTestProjectFromEnv(), "ci-test-project-", "", 1)
+	return bootstrapApihubInstanceProjectPrefix + suffix
+}
+
+// BootstrapApihubInstance returns a project ID and instance ID for a dedicated,
+// ACTIVE API Hub instance in bootstrapApihubLocation matching the bootstrapped
+// configuration (disable_search = true, GMEK, no description or labels).
+//
+// Used instead of an inline google_project + google_apihub_api_hub_instance
+// because instance creation takes 25-60+ minutes (exceeding the resource's 20m
+// create timeout) and API Hub instances cannot be deleted independently of
+// their project.
+func BootstrapApihubInstance(t *testing.T) (string, string) {
+	t.Helper()
+
+	if os.Getenv("VCR_MODE") == "REPLAYING" {
+		project := bootstrapApihubInstanceProjectID()
+		return project, project
+	}
+
+	config := transport_tpg.BootstrapConfig(t)
+	if config == nil {
+		return "", ""
+	}
+
+	bootstrapApihubInstanceMu.Lock()
+	defer bootstrapApihubInstanceMu.Unlock()
+
+	if project, ok := bootstrapApihubInstanceCache[bootstrapApihubInstanceProjectPrefix]; ok {
+		return project, bootstrapApihubInstanceIDCache[bootstrapApihubInstanceProjectPrefix]
+	}
+
+	p := resourcemanager.BootstrapProject(t, bootstrapApihubInstanceProjectPrefix, envvar.GetTestBillingAccountFromEnv(t), []string{"apihub.googleapis.com"})
+	if p == nil {
+		t.Fatal("Bootstrapping failed. Could not bootstrap the isolated API Hub instance update test project.")
+	}
+
+	instanceID := ensureApihubInstanceWithID(t, config, p.ProjectId, p.ProjectId)
+	bootstrapApihubInstanceCache[bootstrapApihubInstanceProjectPrefix] = p.ProjectId
+	bootstrapApihubInstanceIDCache[bootstrapApihubInstanceProjectPrefix] = instanceID
+	return p.ProjectId, instanceID
+}
+
+func ensureApihubInstanceWithID(t *testing.T, config *transport_tpg.Config, project, desiredID string) string {
+	t.Helper()
+
+	inst, err := lookupApihubInstance(config, project)
+	if err != nil {
+		t.Fatalf("Bootstrapping failed. Error looking up API Hub instance in %s: %s", project, err)
+	}
+	state, instanceID := extractApihubInstanceStateAndID(inst)
+	switch state {
+	case "ACTIVE":
+		if instanceID != "" {
+			return instanceID
+		}
+		t.Fatalf("Bootstrapping failed. ACTIVE API Hub instance in %s has empty ID.", project)
+	case "CREATING", "UPDATING":
+		waitForApihubInstanceActive(t, config, project)
+		return lookupActiveApihubInstanceID(t, config, project)
+	case "":
+		// No instance exists (or any previous instance is INACTIVE).
+	default:
+		t.Fatalf("Bootstrapping failed. API Hub instance in %s is in unexpected state %q (id %q).", project, state, instanceID)
+	}
+
+	ensureApihubHostProjectRegistration(t, config, project)
+
+	createURL := fmt.Sprintf("%sprojects/%s/locations/%s/apiHubInstances?apiHubInstanceId=%s", transport_tpg.BaseUrl(apihub.Product, config), project, bootstrapApihubLocation, desiredID)
+	log.Printf("[DEBUG] Creating bootstrapped API Hub instance %s in %s", desiredID, project)
+	op, err := apihubBootstrapRequest(config, project, "POST", createURL, map[string]interface{}{
+		"config": map[string]interface{}{
+			"disableSearch": true,
+		},
+	})
+	if err != nil {
+		if transport_tpg.IsGoogleApiErrorWithCode(err, 409) {
+			waitForApihubInstanceActive(t, config, project)
+			return lookupActiveApihubInstanceID(t, config, project)
+		}
+		t.Fatalf("Bootstrapping failed. Error creating API Hub instance %s in %s: %s", desiredID, project, err)
+	}
+
+	if err := apihub.ApihubOperationWaitTime(config, op, project, bootstrapApihubLocation, "Creating bootstrapped ApiHubInstance", config.UserAgent, bootstrapApihubInstanceWait); err != nil {
+		t.Fatalf("Bootstrapping failed. Error waiting for API Hub instance creation in %s: %s", project, err)
+	}
+	waitForApihubInstanceActive(t, config, project)
+	return lookupActiveApihubInstanceID(t, config, project)
+}
+
+func lookupActiveApihubInstanceID(t *testing.T, config *transport_tpg.Config, project string) string {
+	t.Helper()
+
+	inst, err := lookupApihubInstance(config, project)
+	if err != nil {
+		t.Fatalf("Bootstrapping failed. Error looking up API Hub instance in %s: %s", project, err)
+	}
+	state, instanceID := extractApihubInstanceStateAndID(inst)
+	if state != "ACTIVE" || instanceID == "" {
+		t.Fatalf("Bootstrapping failed. API Hub instance in %s is in unexpected state %q (id %q).", project, state, instanceID)
+	}
+	return instanceID
+}
+
+func lookupApihubInstance(config *transport_tpg.Config, project string) (map[string]interface{}, error) {
+	lookupURL := fmt.Sprintf("%sprojects/%s/locations/%s/apiHubInstances:lookup", transport_tpg.BaseUrl(apihub.Product, config), project, bootstrapApihubLocation)
+	res, err := apihubBootstrapRequest(config, project, "GET", lookupURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	inst, ok := res["apiHubInstance"].(map[string]interface{})
+	if !ok || inst == nil {
+		return nil, nil
+	}
+	return inst, nil
+}
+
+func extractApihubInstanceStateAndID(inst map[string]interface{}) (string, string) {
+	if inst == nil {
+		return "", ""
+	}
+	state, _ := inst["state"].(string)
+	name, _ := inst["name"].(string)
+	instanceID := ""
+	if parts := strings.Split(name, "/"); len(parts) > 0 {
+		instanceID = parts[len(parts)-1]
+	}
+	return state, instanceID
+}
+
 func apihubBootstrapRequest(config *transport_tpg.Config, project, method, url string, body map[string]interface{}) (map[string]interface{}, error) {
 	return transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 		Config:               config,
