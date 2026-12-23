@@ -2,11 +2,8 @@
 package vertexai
 
 import (
-	"errors"
 	"fmt"
 	"log"
-	"sync"
-	"time"
 
 	"github.com/hashicorp/terraform-provider-google/google/sweeper"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
@@ -29,15 +26,7 @@ func testSweepVertexAIModelDevelopmentClusterXmanager(_ string) error {
 		return fmt.Errorf("parent sweeper for google_vertex_ai_model_development_cluster not found")
 	}
 
-	type pendingDisable struct {
-		clusterID string
-		region    string
-		config    *transport_tpg.Config
-		opRes     map[string]interface{}
-	}
-	var pending []pendingDisable
-
-	listErr := parentSweeper.ListAndAction(func(config *transport_tpg.Config, d *tpgresource.ResourceDataMock, obj map[string]interface{}) error {
+	return parentSweeper.ListAndAction(func(config *transport_tpg.Config, d *tpgresource.ResourceDataMock, obj map[string]interface{}) error {
 		fullName, _ := obj["name"].(string)
 		clusterID := tpgresource.GetResourceNameFromSelfLink(fullName)
 		if !sweeper.IsSweepableTestResource(clusterID) {
@@ -92,8 +81,10 @@ func testSweepVertexAIModelDevelopmentClusterXmanager(_ string) error {
 			return nil
 		}
 
+		// Don't wait on the LRO: :disableXmanager moves the instance to DELETING
+		// right away, and cluster deletion only blocks while XManager is RUNNING.
 		log.Printf("[INFO][SWEEPER_LOG] Disabling XManager on cluster %s", clusterID)
-		opRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 			Config:    config,
 			Method:    "POST",
 			Project:   config.Project,
@@ -107,33 +98,7 @@ func testSweepVertexAIModelDevelopmentClusterXmanager(_ string) error {
 			return fmt.Errorf("disabling XManager on cluster %s: %w", clusterID, err)
 		}
 
-		pending = append(pending, pendingDisable{
-			clusterID: clusterID,
-			region:    sweeper.GetFieldOrDefault(d, "region", "us-central1"),
-			config:    config,
-			opRes:     opRes,
-		})
 		return nil
 	})
-
-	// Wait concurrently under a bounded budget below TeamCity's 30m sweeper timeout
-	// so disables finish before the parent cluster sweeper runs without starving other sweepers.
-	waitErrs := make([]error, len(pending))
-	var wg sync.WaitGroup
-	for i, op := range pending {
-		wg.Add(1)
-		go func(idx int, p pendingDisable) {
-			defer wg.Done()
-			if err := VertexAIOperationWaitTime(
-				p.config, p.opRes, p.config.Project, p.region, "Disabling ModelDevelopmentClusterXmanager", p.config.UserAgent,
-				15*time.Minute,
-			); err != nil {
-				waitErrs[idx] = fmt.Errorf("waiting for XManager disable on cluster %s: %w", p.clusterID, err)
-			}
-		}(i, op)
-	}
-	wg.Wait()
-
-	return errors.Join(append([]error{listErr}, waitErrs...)...)
 }
 {{- end }}
