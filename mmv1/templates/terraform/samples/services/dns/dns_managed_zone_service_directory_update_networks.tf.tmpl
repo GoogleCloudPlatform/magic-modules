@@ -1,0 +1,29 @@
+resource "google_dns_managed_zone" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "zone_name"}}"
+  dns_name    = "services.example.com."
+  description = "Example private DNS Service Directory zone"
+
+  visibility = "private"
+
+  private_visibility_config {
+    networks {
+      network_url = google_compute_network.network.self_link
+    }
+  }
+
+  service_directory_config {
+    namespace {
+      namespace_url = google_service_directory_namespace.example.id
+    }
+  }
+}
+
+resource "google_service_directory_namespace" "example" {
+  namespace_id = "{{index $.ResourceIdVars "namespace_id"}}"
+  location     = "us-central1"
+}
+
+resource "google_compute_network" "network" {
+  name                    = "{{index $.ResourceIdVars "network_name"}}"
+  auto_create_subnetworks = false
+}
