@@ -253,6 +253,9 @@ resource "google_pubsub_subscription_iam_policy" "foo" {
 
 data "google_pubsub_subscription_iam_policy" "foo" {
   subscription = google_pubsub_subscription.subscription.id
+  depends_on = [
+    google_pubsub_subscription_iam_policy.foo
+  ]
 }
 `, topic, subscription, account, role)
 }

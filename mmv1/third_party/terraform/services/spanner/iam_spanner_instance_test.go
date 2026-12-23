@@ -224,6 +224,9 @@ resource "google_spanner_instance_iam_policy" "foo" {
 data "google_spanner_instance_iam_policy" "foo" {
   project     = google_spanner_instance.instance.project
   instance    = google_spanner_instance.instance.name
+  depends_on = [
+    google_spanner_instance_iam_policy.foo
+  ]
 }
 `, account, instance, instance, roleId)
 }

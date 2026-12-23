@@ -219,6 +219,9 @@ resource "google_dataproc_cluster_iam_policy" "policy" {
 data "google_dataproc_cluster_iam_policy" "policy" {
   cluster     = google_dataproc_cluster.cluster.name
   region      = "us-east1"
+  depends_on = [
+    google_dataproc_cluster_iam_policy.policy
+  ]
 }
 
 `, cluster, subnetworkName, account, role)
