@@ -51,42 +51,38 @@ samples:
     sequential_test_group: DefaultSupportedIdpConfig
     resource_id_vars:
       client_id: apple-client
-    vars:
-      fixtures_dir: path/to
-    test_vars_overrides:
-      fixtures_dir: testAccIdentityPlatformCertManagerFixturesDir(t)
     steps:
       - name: identity_platform_default_supported_idp_config_apple
         vars:
           bundle_ids: '["com.example.app-b", "com.example.app-a"]'
           key_id: KEY1234567
-          private_key_file: private-key.pem
+          private_key_file: ../../test-fixtures/private-key.pem
           team_id: TEAM123456
       - name: identity_platform_default_supported_idp_config_apple
         vars:
           bundle_ids: '["com.example.app-updated"]'
           key_id: KEY7654321
-          private_key_file: private-key-updated.pem
+          private_key_file: ../certificatemanager/test-fixtures/private-key-updated.pem
           team_id: TEAM654321
       - name: identity_platform_default_supported_idp_config_apple_write_only
         vars:
           bundle_ids: '["com.example.app-updated"]'
           key_id: KEY7654321
-          private_key_file: private-key.pem
+          private_key_file: ../../test-fixtures/private-key.pem
           private_key_wo_version: '1'
           team_id: TEAM654321
       - name: identity_platform_default_supported_idp_config_apple_write_only
         vars:
           bundle_ids: '["com.example.app-wo"]'
           key_id: KEY7654321
-          private_key_file: private-key-updated.pem
+          private_key_file: ../certificatemanager/test-fixtures/private-key-updated.pem
           private_key_wo_version: '2'
           team_id: TEAM654321
       - name: identity_platform_default_supported_idp_config_apple
         vars:
           bundle_ids: '["com.example.app-updated"]'
           key_id: KEY7654321
-          private_key_file: private-key-updated.pem
+          private_key_file: ../certificatemanager/test-fixtures/private-key-updated.pem
           team_id: TEAM654321
       - name: identity_platform_default_supported_idp_config_apple_unset_code_flow
         vars:
@@ -95,7 +91,7 @@ samples:
         vars:
           bundle_ids: null
           key_id: KEY1112223
-          private_key_file: private-key.pem
+          private_key_file: ../../test-fixtures/private-key.pem
           team_id: TEAM111222
       - name: identity_platform_default_supported_idp_config_apple_unset
 parameters:

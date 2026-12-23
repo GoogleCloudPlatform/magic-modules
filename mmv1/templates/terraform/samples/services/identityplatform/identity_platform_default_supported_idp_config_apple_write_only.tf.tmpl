@@ -9,7 +9,7 @@ resource "google_identity_platform_default_supported_idp_config" "{{$.PrimaryRes
 
     code_flow_config {
       key_id                 = "{{index $.Vars "key_id"}}"
-      private_key_wo         = trimspace(file("{{index $.Vars "fixtures_dir"}}/{{index $.Vars "private_key_file"}}"))
+      private_key_wo         = trimspace(file("{{index $.Vars "private_key_file"}}"))
       private_key_wo_version = "{{index $.Vars "private_key_wo_version"}}"
       team_id                = "{{index $.Vars "team_id"}}"
     }
