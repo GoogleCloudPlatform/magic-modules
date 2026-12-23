@@ -168,8 +168,8 @@ var (
 		"slevenick": {
 			vacations: []Vacation{
 				{
-					startDate: newDate(2026, 11, 21),
-					endDate:   newDate(2026, 11, 29),
+					startDate: newDate(2026, 12, 22),
+					endDate:   newDate(2027, 1, 3),
 				},
 			},
 		},
