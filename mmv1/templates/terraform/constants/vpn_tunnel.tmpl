@@ -97,7 +97,8 @@ func getVpnTunnelLink(config *transport_tpg.Config, project, region, tunnel, use
 			RawURL:    url,
 			UserAgent: userAgent,
 {{- if $.ApiVersion }}
-			ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- /* Constants are also rendered into TGC, which doesn't declare <ResourceName>ApiVersion, so use the literal. */}}
+			ApiVersion: "{{ $.ApiVersion }}",
 {{- end }}
 		})
 		if err != nil {
