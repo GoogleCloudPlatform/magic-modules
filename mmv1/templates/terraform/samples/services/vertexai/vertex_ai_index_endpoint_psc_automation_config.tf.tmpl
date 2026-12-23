@@ -1,0 +1,35 @@
+resource "google_vertex_ai_index_endpoint" "{{$.PrimaryResourceId}}" {
+  display_name = "{{index $.ResourceIdVars "display_name"}}"
+  description  = "A sample vertex endpoint"
+  region       = "us-central1"
+  
+  labels = {
+    label-one = "value-one"
+  }
+
+  private_service_connect_config {
+    enable_private_service_connect = true
+    project_allowlist = [
+        data.google_project.project.name,
+    ]
+
+    psc_automation_configs {
+      project_id = data.google_project.project.id
+      network    = google_compute_network.network.id
+    }
+  }
+}
+
+resource "google_compute_subnetwork" "subnetwork" {
+  name          = "{{index $.ResourceIdVars "subnetwork_name"}}"
+  ip_cidr_range = "192.168.0.0/24"
+  region        = "us-central1"
+  network       = google_compute_network.network.id
+}
+
+resource "google_compute_network" "network" {
+  name                    = "{{index $.ResourceIdVars "network_name"}}"
+  auto_create_subnetworks = false
+}
+
+data "google_project" "project" {}
