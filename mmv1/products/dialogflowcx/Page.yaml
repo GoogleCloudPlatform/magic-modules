@@ -60,6 +60,18 @@ samples:
       - name: dialogflowcx_page_entry_fulfillment_unset_dtmf
       - name: dialogflowcx_page_entry_fulfillment_unset_speech
       - name: dialogflowcx_page_entry_fulfillment_unset_advanced
+  - name: dialogflowcx_page_update
+    primary_resource_id: my_page
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent
+      data_store_id: datastore-page-update
+    test_vars_overrides:
+      # Preserve legacy agent display name format to match recorded VCR cassette
+      agent_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: dialogflowcx_page_update_initial
+      - name: dialogflowcx_page_update
 parameters:
   - name: parent
     type: String
