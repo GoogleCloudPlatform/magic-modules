@@ -16,8 +16,8 @@ import (
 // Since each test here is acting on the same organization and only one AccessPolicy
 // can exist, they need to be run serially. See AccessPolicy for the test runner.
 func testAccAccessContextManagerServicePerimeters_basicTest(t *testing.T) {
-	org := envvar.GetTestOrgFromEnv(t)
-	orgTarget := envvar.GetTestOrgTargetFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
+	orgTarget := envvar.GetTestOrgFromEnv(t)
 	projectNumber := envvar.GetTestProjectNumberFromEnv()
 	folderSuffix := acctest.RandString(t, 10)
 
