@@ -1,0 +1,67 @@
+resource "google_cloud_run_v2_job" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "cloud_run_job_name"}}"
+  location = "us-central1"
+  launch_stage = "BETA"
+  labels = {
+    label-1 = "value-1"
+  }
+  annotations = {
+    job-annotation-1 = "job-value-1"
+  }
+  client = "client-1"
+  client_version = "client-version-1"
+
+  template {
+    labels = {
+      label-1 = "value-1"
+    }
+    annotations = {
+      temp-annotation-1 = "temp-value-1"
+    }
+    parallelism = 4
+    task_count = 4
+    delay_execution = false
+    template {
+      timeout = "300s"
+      service_account = google_service_account.service_account.email
+      execution_environment = "EXECUTION_ENVIRONMENT_GEN2"
+      containers {
+        name = "container-1"
+        image = "us-docker.pkg.dev/cloudrun/container/hello"
+        base_image_uri = "us-central1-docker.pkg.dev/serverless-runtimes/google-22-full/runtimes/nodejs22"
+        args = ["https://cloud.google.com/run", "www.google.com"]
+        command = ["/bin/echo"]
+        env {
+          name = "SOURCE"
+          value = "remote"
+        }
+        env {
+          name = "TARGET"
+          value = "home"
+        }
+        ports {
+          name = "h2c"
+          container_port = 8080
+        }
+        resources {
+          limits = {
+            cpu = "4"
+            memory = "2Gi"
+          }
+          startup_cpu_boost = true
+        }
+      }
+      max_retries = 5
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [
+      launch_stage,
+    ]
+  }
+}
+resource "google_service_account" "service_account" {
+  account_id   = "{{index $.ResourceIdVars "account_id"}}"
+  display_name = "Test Service Account"
+}
