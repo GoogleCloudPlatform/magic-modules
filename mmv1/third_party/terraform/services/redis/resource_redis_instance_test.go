@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/redis"
@@ -226,8 +227,12 @@ func TestAccRedisInstance_regionFromLocation(t *testing.T) {
 func TestAccRedisInstance_redisInstanceAuthEnabled(t *testing.T) {
 	t.Parallel()
 
-	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
+	suffix := acctest.RandString(t, 10)
+	enabled := testAccRedisInstance_auth(suffix, true, "null")
+	update := resource.ConfigPlanChecks{
+		PreApply: []plancheck.PlanCheck{
+			plancheck.ExpectResourceAction("google_redis_instance.cache", plancheck.ResourceActionUpdate),
+		},
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -236,7 +241,8 @@ func TestAccRedisInstance_redisInstanceAuthEnabled(t *testing.T) {
 		CheckDestroy:             testAccCheckRedisInstanceDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccRedisInstance_redisInstanceAuthEnabled(context),
+				Config: enabled,
+				Check:  resource.TestCheckOutput("has_auth_string", "true"),
 			},
 			{
 				ResourceName:            "google_redis_instance.cache",
@@ -245,7 +251,21 @@ func TestAccRedisInstance_redisInstanceAuthEnabled(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"region"},
 			},
 			{
-				Config: testAccRedisInstance_redisInstanceAuthDisabled(context),
+				Config:           testAccRedisInstance_auth(suffix, true, "true"),
+				ConfigPlanChecks: update,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_redis_instance.cache", "auth_enabled", "true"),
+					resource.TestCheckOutput("has_auth_string", "false"),
+				),
+			},
+			{
+				Config:           enabled,
+				ConfigPlanChecks: update,
+				Check:            resource.TestCheckOutput("has_auth_string", "true"),
+			},
+			{
+				Config: testAccRedisInstance_auth(suffix, false, "null"),
+				Check:  resource.TestCheckOutput("has_auth_string", "false"),
 			},
 			{
 				ResourceName:            "google_redis_instance.cache",
@@ -357,26 +377,21 @@ resource "google_redis_instance" "test" {
 `, name, zone)
 }
 
-func testAccRedisInstance_redisInstanceAuthEnabled(context map[string]interface{}) string {
-	return acctest.Nprintf(`
+func testAccRedisInstance_auth(suffix string, authEnabled bool, skipAuthString string) string {
+	return fmt.Sprintf(`
 resource "google_redis_instance" "cache" {
-  name           = "tf-test-memory-cache%{random_suffix}"
-  region         = "northamerica-south1"
-  memory_size_gb = 1
-  auth_enabled = true
-}
-`, context)
+  name             = "tf-test-memory-cache%s"
+  region           = "northamerica-south1"
+  memory_size_gb   = 1
+  auth_enabled     = %t
+  skip_auth_string = %s
 }
 
-func testAccRedisInstance_redisInstanceAuthDisabled(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_redis_instance" "cache" {
-  name           = "tf-test-memory-cache%{random_suffix}"
-  region         = "northamerica-south1"
-  memory_size_gb = 1
-  auth_enabled = false
+output "has_auth_string" {
+  value     = tostring(google_redis_instance.cache.auth_string != "")
+  sensitive = true
 }
-`, context)
+`, suffix, authEnabled, skipAuthString)
 }
 
 func testAccRedisInstance_redis5(name string) string {

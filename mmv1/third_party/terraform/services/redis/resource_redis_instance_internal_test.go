@@ -2,7 +2,41 @@ package redis
 
 import (
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
+
+func TestUnitRedisInstanceDecoder_clearAuthString(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name     string
+		resource *schema.Resource
+		skip     bool
+		response map[string]interface{}
+	}{
+		{"resource opts out", ResourceRedisInstance(), true, map[string]interface{}{"authEnabled": true}},
+		{"data source opts out", DataSourceGoogleRedisInstance(), true, map[string]interface{}{"authEnabled": true}},
+		{"AUTH disabled", ResourceRedisInstance(), false, map[string]interface{}{"authEnabled": false}},
+		{"AUTH omitted", ResourceRedisInstance(), false, map[string]interface{}{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := schema.TestResourceDataRaw(t, tc.resource.Schema, map[string]interface{}{"skip_auth_string": tc.skip})
+			if err := d.Set("auth_string", "previous-auth-string"); err != nil {
+				t.Fatal(err)
+			}
+
+			// A config without an HTTP client fails if the decoder tries to fetch AUTH.
+			if _, err := resourceRedisInstanceDecoder(d, &transport_tpg.Config{}, tc.response); err != nil {
+				t.Fatal(err)
+			}
+			if d.Get("auth_string") != "" {
+				t.Error("auth_string was retained in state")
+			}
+		})
+	}
+}
 
 func TestSecondaryIpDiffSuppress(t *testing.T) {
 	cases := map[string]struct {
