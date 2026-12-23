@@ -1,0 +1,54 @@
+resource "google_bigquery_dataset" "event_dataset" {
+  dataset_id    = "{{index $.ResourceIdVars "dataset_id"}}"
+  friendly_name = "foo"
+  description   = "bar"
+  location      = "US"
+}
+
+resource "google_bigquery_table" "event_table" {
+  deletion_protection = false
+
+  dataset_id = google_bigquery_dataset.event_dataset.dataset_id
+  table_id   = "{{index $.ResourceIdVars "table_id"}}"
+  schema     = <<EOF
+  [
+    { "name": "name", "type": "STRING" },
+    { "name": "x", "type": "INTEGER" }
+  ]
+  EOF
+}
+
+resource "google_pubsub_topic" "event_topic" {
+  name = "{{index $.ResourceIdVars "topic_name"}}"
+}
+
+resource "google_pubsub_subscription" "sub1" {
+  name  = "{{index $.ResourceIdVars "sub1_name"}}"
+  topic = google_pubsub_topic.event_topic.id
+}
+
+resource "google_pubsub_subscription" "sub2" {
+  name  = "{{index $.ResourceIdVars "sub2_name"}}"
+  topic = google_pubsub_topic.event_topic.id
+}
+
+resource "google_bigquery_data_transfer_config" "{{$.PrimaryResourceId}}" {
+  display_name           = "{{index $.ResourceIdVars "display_name"}}"
+  data_source_id         = "google_cloud_storage"
+  destination_dataset_id = google_bigquery_dataset.event_dataset.dataset_id
+  location               = google_bigquery_dataset.event_dataset.location
+
+  schedule_options_v2 {
+    event_driven_schedule {
+      pubsub_subscription = google_pubsub_subscription.{{index $.Vars "subscription_ref"}}.id
+    }
+  }
+
+  params = {
+    data_path_template              = "gs://{{index $.ResourceIdVars "bucket_name"}}/*.json"
+    destination_table_name_template = google_bigquery_table.event_table.table_id
+    file_format                     = "JSON"
+    max_bad_records                 = 0
+    write_disposition               = "APPEND"
+  }
+}

@@ -101,6 +101,31 @@ samples:
         resource_id_vars:
           display_name: 'my-metadata-config'
           entry_group_id: 'my-entry-group'
+  - name: 'bigquerydatatransfer_config_event_driven_schedule'
+    primary_resource_id: 'event_config'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'event_'
+      table_id: 'event_table_'
+      topic_name: 'event-topic-'
+      sub1_name: 'event-sub1-'
+      sub2_name: 'event-sub2-'
+      display_name: 'event-'
+      bucket_name: 'bq-bucket-'
+    test_vars_overrides:
+      # Preserve legacy non-tf-test prefixes to match recorded VCR cassette.
+      table_id: '"event_table_" + randomSuffix'
+      bucket_name: '"bq-bucket-" + randomSuffix'
+    ignore_read_extra:
+      # Transfer config state is server-managed and can transition between apply and import.
+      - 'state'
+    steps:
+      - name: 'bigquerydatatransfer_config_event_driven_schedule'
+        vars:
+          subscription_ref: 'sub1'
+      - name: 'bigquerydatatransfer_config_event_driven_schedule'
+        vars:
+          subscription_ref: 'sub2'
 parameters:
   - name: 'location'
     type: String
