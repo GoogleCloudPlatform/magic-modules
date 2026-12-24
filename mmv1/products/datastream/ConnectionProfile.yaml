@@ -500,7 +500,7 @@ properties:
               Indicates whether the ca_certificate field has been set for
               this Connection-Profile.
             output: true
-            custom_expand: templates/terraform/custom_expand/datastream_connection_profile_oracle_ssl_config_ca_certificate_set.go.tmpl
+            custom_expand: templates/terraform/custom_expand/datastream_connection_profile_ssl_config_set_flag.go.tmpl
           - name: serverCertificateDistinguishedName
             type: String
             description: |
@@ -574,7 +574,7 @@ properties:
                   Indicates whether the ca_certificate field has been set for
                   this Connection-Profile.
                 output: true
-                custom_expand: templates/terraform/custom_expand/datastream_connection_profile_oracle_ssl_config_ca_certificate_set.go.tmpl
+                custom_expand: templates/terraform/custom_expand/datastream_connection_profile_ssl_config_set_flag.go.tmpl
               - name: serverCertificateDistinguishedName
                 type: String
                 description: |
@@ -671,6 +671,7 @@ properties:
             description: |
               Indicates whether the clientKey field is set.
             output: true
+            custom_expand: templates/terraform/custom_expand/datastream_connection_profile_ssl_config_set_flag.go.tmpl
           - name: clientCertificate
             type: String
             description: |
@@ -687,6 +688,7 @@ properties:
             description: |
               Indicates whether the clientCertificate field is set.
             output: true
+            custom_expand: templates/terraform/custom_expand/datastream_connection_profile_ssl_config_set_flag.go.tmpl
           - name: caCertificate
             type: String
             description: |
@@ -699,8 +701,9 @@ properties:
           - name: caCertificateSet
             type: Boolean
             description: |
-              Indicates whether the clientKey field is set.
+              Indicates whether the caCertificate field is set.
             output: true
+            custom_expand: templates/terraform/custom_expand/datastream_connection_profile_ssl_config_set_flag.go.tmpl
   - name: bigqueryProfile
     type: NestedObject
     description: |
