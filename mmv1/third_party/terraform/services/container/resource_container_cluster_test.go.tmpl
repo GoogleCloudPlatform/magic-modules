@@ -14724,6 +14724,9 @@ resource "google_kms_key_ring_iam_member" "test_key_ring_iam_policy" {
 
 data "google_kms_key_ring_iam_policy" "test_key_ring_iam_policy" {
   key_ring_id = "%s"
+  depends_on = [
+    google_kms_key_ring_iam_member.test_key_ring_iam_policy
+  ]
 }
 
 resource "google_container_cluster" "primary" {

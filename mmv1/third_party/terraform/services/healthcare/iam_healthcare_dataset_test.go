@@ -260,6 +260,9 @@ resource "google_healthcare_dataset_iam_policy" "foo" {
 
 data "google_healthcare_dataset_iam_policy" "foo" {
   dataset_id  = google_healthcare_dataset.dataset.id
+  depends_on = [
+    google_healthcare_dataset_iam_policy.foo
+  ]
 }
 `, account, DEFAULT_HEALTHCARE_TEST_LOCATION, datasetName, roleId)
 }

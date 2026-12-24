@@ -128,6 +128,9 @@ resource "google_folder_iam_policy" "test" {
 
 data "google_folder_iam_policy" "test" {
   folder      = google_folder.permissiontest.name
+  depends_on = [
+    google_folder_iam_policy.test
+  ]
 }
 `, folder, parent, role, member)
 }
