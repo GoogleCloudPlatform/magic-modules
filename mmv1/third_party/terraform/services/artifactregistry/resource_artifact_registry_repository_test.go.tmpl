@@ -210,6 +210,76 @@ func TestAccArtifactRegistryRepository_preferRegionalEndpoints(t *testing.T) {
 	})
 }
 
+// A repository without dockerConfig in the API response must not show a diff against
+// a config whose docker_config block only holds default values.
+func TestAccArtifactRegistryRepository_dockerConfigImmutableTags(t *testing.T) {
+	t.Parallel()
+
+	repositoryID := fmt.Sprintf("tf-test-%d", acctest.RandInt(t))
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckArtifactRegistryRepositoryDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccArtifactRegistryRepository_dockerConfigImmutableTags(repositoryID, false),
+			},
+			{
+				ResourceName:            "google_artifact_registry_repository.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+			{
+				Config: testAccArtifactRegistryRepository_dockerConfigImmutableTags(repositoryID, true),
+				Check:  resource.TestCheckResourceAttr("google_artifact_registry_repository.test", "docker_config.0.immutable_tags", "true"),
+			},
+			{
+				// The plan check after apply fails if the change back to false is suppressed.
+				Config: testAccArtifactRegistryRepository_dockerConfigImmutableTags(repositoryID, false),
+			},
+			{
+				Config: testAccArtifactRegistryRepository_dockerConfigEmpty(repositoryID),
+			},
+			{
+				ResourceName:            "google_artifact_registry_repository.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
+			},
+		},
+	})
+}
+
+func testAccArtifactRegistryRepository_dockerConfigImmutableTags(repositoryID string, immutableTags bool) string {
+	return fmt.Sprintf(`
+resource "google_artifact_registry_repository" "test" {
+  repository_id = "%s"
+  location      = "us-central1"
+  description   = "docker config immutable tags"
+  format        = "DOCKER"
+
+  docker_config {
+    immutable_tags = %t
+  }
+}
+`, repositoryID, immutableTags)
+}
+
+func testAccArtifactRegistryRepository_dockerConfigEmpty(repositoryID string) string {
+	return fmt.Sprintf(`
+resource "google_artifact_registry_repository" "test" {
+  repository_id = "%s"
+  location      = "us-central1"
+  description   = "docker config immutable tags"
+  format        = "DOCKER"
+
+  docker_config {}
+}
+`, repositoryID)
+}
+
 func testAccArtifactRegistryRepository_cleanup(repositoryID string)string {
 	return fmt.Sprintf(`
 resource "google_artifact_registry_repository" "test" {
