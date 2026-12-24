@@ -209,7 +209,7 @@ func DetectMissingDocs(schemaDiff diff.SchemaDiff, repoPath string) (map[string]
 			// whereas mmv1/templates/terraform/resource_iam.html.markdown.tmpl only
 			// documents them when IamConditionsRequestType is set.
 			// Longer-term fix tracked at https://github.com/hashicorp/terraform-provider-google/issues/18412
-			if field == "condition" || strings.HasPrefix(field, "condition.") {
+			if isIAMResource(resource) && (field == "condition" || strings.HasPrefix(field, "condition.")) {
 				continue
 			}
 			if !fieldsInDoc[field] {
