@@ -14,9 +14,7 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 	preserveDlpDeidentifyTemplateEmptyValues(d, obj)
-{{- end }}
 	newObj := make(map[string]interface{})
 	newObj["{{camelize $.Name "lower"}}"] = obj
 	templateIdProp, ok := d.GetOk("template_id")

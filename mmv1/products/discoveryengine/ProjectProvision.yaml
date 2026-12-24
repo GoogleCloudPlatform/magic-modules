@@ -29,7 +29,6 @@ exclude_read: true
 exclude_delete: true
 exclude_import: true
 exclude_sweeper: true
-exclude_tgc: true
 exclude_identity_generation: true
 deletion_policy_exclude: true
 autogen_async: true

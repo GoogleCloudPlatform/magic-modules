@@ -43,7 +43,6 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
-exclude_tgc: true
 custom_code:
 samples:
   - name: network_security_address_groups_basic

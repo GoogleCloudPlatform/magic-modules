@@ -46,8 +46,6 @@ create_url: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{
 delete_url: projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}:disableXmanager
 # Handwritten sweeper in third_party/terraform/services/vertexai/resource_vertex_ai_model_development_cluster_xmanager_sweeper.go.tmpl.
 delete_verb: POST
-# Fine-grained :enableXmanager/:disableXmanager action resource, not a standalone CAI asset.
-exclude_tgc: true
 import_format:
   - projects/{{project}}/locations/{{region}}/modelDevelopmentClusters/{{model_development_cluster}}
 timeouts:

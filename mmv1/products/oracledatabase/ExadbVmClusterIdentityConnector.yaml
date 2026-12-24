@@ -28,7 +28,6 @@ update_url: projects/{{project}}/locations/{{location}}/exadbVmClusters/{{exadb_
 update_verb: POST
 exclude_delete: true
 deletion_policy_exclude: true
-exclude_tgc: true
 legacy_long_form_project: true
 id_format: projects/{{project}}/locations/{{location}}/exadbVmClusters/{{exadb_vm_cluster}}
 import_format:

@@ -70,8 +70,6 @@ async:
   include_project: true
 exclude_delete: true
 autogen_async: true
-# excluding tgc because of helpers in custom_code.constants
-exclude_tgc: true
 custom_code:
   constants: templates/terraform/constants/service_networking_vpc_service_controls.go.tmpl
   custom_create: templates/terraform/custom_create/service_networking_vpc_service_controls.go.tmpl

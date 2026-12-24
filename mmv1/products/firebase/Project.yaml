@@ -50,8 +50,6 @@ async:
     resource_inside_response: true
 exclude_delete: true
 autogen_async: true
-# The generated resource converter is not used. Instead, a handwritten converter is used.
-exclude_tgc: true
 custom_code:
   constants: templates/terraform/constants/firebase_project.go.tmpl
   pre_create: templates/terraform/pre_create/firebase_project.go.tmpl

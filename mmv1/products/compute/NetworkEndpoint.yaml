@@ -67,7 +67,6 @@ custom_code:
   post_create: 'templates/terraform/post_create/compute_network_endpoint.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/compute_network_endpoint.go.tmpl'
   custom_import: 'templates/terraform/custom_import/compute_network_endpoint.go.tmpl'
-exclude_tgc: true
 samples:
   - name: 'network_endpoint'
     primary_resource_id: 'default-endpoint'

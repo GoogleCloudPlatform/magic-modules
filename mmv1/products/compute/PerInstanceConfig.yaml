@@ -57,7 +57,6 @@ custom_code:
   update_encoder: 'templates/terraform/update_encoder/compute_per_instance_config.go.tmpl'
   post_update: 'templates/terraform/post_update/compute_per_instance_config.go.tmpl'
   custom_delete: 'templates/terraform/custom_delete/per_instance_config.go.tmpl'
-exclude_tgc: true
 samples:
   - name: 'stateful_igm'
     primary_resource_id: 'stateful-instance'

@@ -60,7 +60,6 @@ custom_code:
   decoder: 'templates/terraform/decoders/network_endpoint.go.tmpl'
   pre_delete: 'templates/terraform/pre_delete/compute_global_network_endpoint.go.tmpl'
   custom_import: 'templates/terraform/custom_import/compute_global_network_endpoint.go.tmpl'
-exclude_tgc: true
 samples:
   - name: 'global_network_endpoint'
     primary_resource_id: 'default-endpoint'

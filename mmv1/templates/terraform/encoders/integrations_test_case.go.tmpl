@@ -10,7 +10,6 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // default_value is a proto3 oneof, so the generated expander drops explicit
 // zero values (boolean_value = false, double_value = 0, string_value = "").
 // If nothing survived expansion, restore the zero value set in config.
@@ -36,5 +35,4 @@ if params, ok := obj["testInputParameters"].([]interface{}); ok {
 		}
 	}
 }
-{{- end }}
 return obj, nil

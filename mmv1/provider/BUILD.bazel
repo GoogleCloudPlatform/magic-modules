@@ -30,6 +30,7 @@ go_test(
         "template_data_test.go",
         "terraform_copyright_test.go",
         "terraform_tgc_next_test.go",
+        "terraform_tgc_test.go",
     ],
     data = ["//mmv1/templates"],
     embed = [":provider"],

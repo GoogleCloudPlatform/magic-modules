@@ -79,7 +79,6 @@ async:
   suppress_error: false
   target_occurrences: 1
 autogen_async: true
-exclude_tgc: true
 custom_code:
   encoder: templates/terraform/encoders/access_context_manager_access_level_condition.go.tmpl
 samples:

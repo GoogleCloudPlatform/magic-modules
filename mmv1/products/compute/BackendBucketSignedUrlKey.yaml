@@ -53,7 +53,6 @@ nested_query:
 api_version:
   ga: '2026-11-01'
 custom_code:
-exclude_tgc: true
 samples:
   - name: 'backend_bucket_signed_url_key'
     primary_resource_id: 'backend_key'
