@@ -54,6 +54,7 @@ async:
 deletion_policy_default: ABANDON
 autogen_async: true
 custom_code:
+  post_create: templates/terraform/post_create/firestore_database.go.tmpl
   pre_delete: templates/terraform/pre_delete/firestore_database.go.tmpl
 samples:
   - name: firestore_default_database
