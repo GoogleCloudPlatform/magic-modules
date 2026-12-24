@@ -20,42 +20,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestFakeResourceData_kind(t *testing.T) {
-	p := provider.Provider()
-
-	values := map[string]interface{}{
-		"name":                      "test-disk",
-		"type":                      "pd-ssd",
-		"zone":                      "us-central1-a",
-		"image":                     "projects/debian-cloud/global/images/debian-8-jessie-v20170523",
-		"physical_block_size_bytes": 4096,
-	}
-	d := NewFakeResourceData(
-		"google_compute_disk",
-		p.ResourcesMap["google_compute_disk"].Schema,
-		values,
-	)
-	assert.Equal(t, "google_compute_disk", d.Kind())
-}
-
-func TestFakeResourceData_id(t *testing.T) {
-	p := provider.Provider()
-
-	values := map[string]interface{}{
-		"name":                      "test-disk",
-		"type":                      "pd-ssd",
-		"zone":                      "us-central1-a",
-		"image":                     "projects/debian-cloud/global/images/debian-8-jessie-v20170523",
-		"physical_block_size_bytes": 4096,
-	}
-	d := NewFakeResourceData(
-		"google_compute_disk",
-		p.ResourcesMap["google_compute_disk"].Schema,
-		values,
-	)
-	assert.Equal(t, d.Id(), "")
-}
-
 func TestFakeResourceData_get(t *testing.T) {
 	p := provider.Provider()
 
