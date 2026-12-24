@@ -22,6 +22,7 @@ description: |-
   Multiple runtime projects can be attached to the host project and these attachments define the scope of API hub.
 base_url: projects/{{project}}/locations/{{location}}/hostProjectRegistrations
 immutable: true
+generate_list_resource: true
 self_link: projects/{{project}}/locations/{{location}}/hostProjectRegistrations/{{host_project_registration_id}}
 create_url: projects/{{project}}/locations/{{location}}/hostProjectRegistrations?hostProjectRegistrationId={{host_project_registration_id}}
 id_format: projects/{{project}}/locations/{{location}}/hostProjectRegistrations/{{host_project_registration_id}}

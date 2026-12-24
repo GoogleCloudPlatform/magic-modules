@@ -36,6 +36,7 @@ docs:
 base_url: projects/{{project}}/locations/{{location}}/attributes
 self_link: projects/{{project}}/locations/{{location}}/attributes/{{attribute_id}}
 create_url: projects/{{project}}/locations/{{location}}/attributes?attributeId={{attribute_id}}
+generate_list_resource: true
 update_mask: true
 update_verb: PATCH
 import_format:
