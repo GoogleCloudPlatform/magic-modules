@@ -444,3 +444,14 @@ samples:
   - name: "agent_identity_auth_provider_three_legged_oauth_write_only"
     primary_resource_id: "default"
     exclude_basic_doc: true
+  - name: "agent_identity_auth_provider_api_key_workload_ids"
+    primary_resource_id: "default"
+    exclude_basic_doc: true
+    steps:
+      - name: "agent_identity_auth_provider_api_key_workload_ids"
+        ignore_read_extra:
+          - "auth_provider_type_params"
+      # Only workload_ids changes, so the update must not send the unchanged api_key.
+      - name: "agent_identity_auth_provider_api_key_workload_ids_update"
+        ignore_read_extra:
+          - "auth_provider_type_params"
