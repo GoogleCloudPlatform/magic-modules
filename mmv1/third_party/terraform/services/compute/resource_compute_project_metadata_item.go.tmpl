@@ -85,7 +85,7 @@ func resourceComputeProjectMetadataItemCreate(d *schema.ResourceData, meta inter
 	key := d.Get("key").(string)
 	val := d.Get("value").(string)
 
-	if err = updateComputeCommonInstanceMetadata(d, config, projectID, key, userAgent, &val, d.Timeout(schema.TimeoutCreate), failIfPresent); err != nil {
+	if err = updateComputeCommonInstanceMetadata(config, projectID, key, userAgent, &val, d.Timeout(schema.TimeoutCreate), failIfPresent); err != nil {
 		return err
 	}
 
@@ -164,7 +164,7 @@ func resourceComputeProjectMetadataItemUpdate(d *schema.ResourceData, meta inter
 		_, n := d.GetChange("value")
 		new := n.(string)
 
-		if err = updateComputeCommonInstanceMetadata(d, config, projectID, key, userAgent, &new, d.Timeout(schema.TimeoutUpdate), overwritePresent); err != nil {
+		if err = updateComputeCommonInstanceMetadata(config, projectID, key, userAgent, &new, d.Timeout(schema.TimeoutUpdate), overwritePresent); err != nil {
 			return err
 		}
 	}
@@ -192,7 +192,7 @@ func resourceComputeProjectMetadataItemDelete(d *schema.ResourceData, meta inter
 
 	key := d.Get("key").(string)
 
-	if err = updateComputeCommonInstanceMetadata(d, config, projectID, key, userAgent, nil, d.Timeout(schema.TimeoutDelete), overwritePresent); err != nil {
+	if err = updateComputeCommonInstanceMetadata(config, projectID, key, userAgent, nil, d.Timeout(schema.TimeoutDelete), overwritePresent); err != nil {
 		return err
 	}
 
@@ -219,7 +219,7 @@ func resourceComputeProjectMetadataItemImportState(d *schema.ResourceData, meta 
 	return []*schema.ResourceData{d}, nil
 }
 
-func updateComputeCommonInstanceMetadata(d *schema.ResourceData, config *transport_tpg.Config, projectID, key, userAgent string, afterVal *string, timeout time.Duration, failIfPresent metadataPresentBehavior) error {
+func updateComputeCommonInstanceMetadata(config *transport_tpg.Config, projectID, key, userAgent string, afterVal *string, timeout time.Duration, failIfPresent metadataPresentBehavior) error {
 	updateMD := func() error {
 		lockName := fmt.Sprintf("projects/%s/commoninstancemetadata", projectID)
 		transport_tpg.MutexStore.Lock(lockName)

@@ -51,10 +51,11 @@ func ResourceComputeTargetPool() *schema.Resource {
 			},
 
 			"backup_pool": {
-				Type:        schema.TypeString,
-				Optional:    true,
-				ForceNew:    false,
-				Description: `URL to the backup target pool. Must also set failover_ratio.`,
+				Type:             schema.TypeString,
+				Optional:         true,
+				ForceNew:         false,
+				DiffSuppressFunc: tpgresource.CompareSelfLinkRelativePaths,
+				Description:      `URL to the backup target pool. Must also set failover_ratio.`,
 			},
 
 			"description": {
@@ -176,7 +177,7 @@ func convertHealthChecks(healthChecks []interface{}, d *schema.ResourceData, con
 
 // Instances do not need to exist yet, so we simply generate URLs.
 // Instances can be full URLS or zone/name
-func convertInstancesToUrls(d *schema.ResourceData, config *transport_tpg.Config, project string, names *schema.Set) ([]string, error) {
+func convertInstancesToUrls(config *transport_tpg.Config, project string, names *schema.Set) ([]string, error) {
 	urls := make([]string, len(names.List()))
 	for i, nameI := range names.List() {
 		name := nameI.(string)
@@ -188,13 +189,9 @@ func convertInstancesToUrls(d *schema.ResourceData, config *transport_tpg.Config
 			if len(splitName) != 2 {
 				return nil, fmt.Errorf("Invalid instance name, require URL or zone/name: %s", name)
 			} else {
-				url, err := tpgresource.ReplaceVars(d, config, fmt.Sprintf(
+				urls[i] = fmt.Sprintf(
 					"%sprojects/%s/zones/%s/instances/%s",
-					transport_tpg.VersionedUrl(Product, config), project, splitName[0], splitName[1]))
-				if err != nil {
-					return nil, err
-				}
-				urls[i] = url
+					transport_tpg.VersionedUrl(Product, config), project, splitName[0], splitName[1])
 			}
 		}
 	}
@@ -218,7 +215,7 @@ func resourceComputeTargetPoolCreate(d *schema.ResourceData, meta interface{}) e
 		return err
 	}
 
-	instanceUrls, err := convertInstancesToUrls(d, config, project, d.Get("instances").(*schema.Set))
+	instanceUrls, err := convertInstancesToUrls(config, project, d.Get("instances").(*schema.Set))
 	if err != nil {
 		return err
 	}
@@ -407,11 +404,11 @@ func resourceComputeTargetPoolUpdate(d *schema.ResourceData, meta interface{}) e
 		old := old_.(*schema.Set)
 		new := new_.(*schema.Set)
 
-		addUrls, err := convertInstancesToUrls(d, config, project, new.Difference(old))
+		addUrls, err := convertInstancesToUrls(config, project, new.Difference(old))
 		if err != nil {
 			return err
 		}
-		removeUrls, err := convertInstancesToUrls(d, config, project, old.Difference(new))
+		removeUrls, err := convertInstancesToUrls(config, project, old.Difference(new))
 		if err != nil {
 			return err
 		}

@@ -77,7 +77,7 @@ func resourceComputeProjectMetadataCreateOrUpdate(d *schema.ResourceData, meta i
 		return err
 	}
 
-	if err = resourceComputeProjectMetadataSet(d, projectID, userAgent, config, d.Get("metadata").(map[string]interface{}), d.Timeout(schema.TimeoutCreate)); err != nil {
+	if err = resourceComputeProjectMetadataSet(projectID, userAgent, config, d.Get("metadata").(map[string]interface{}), d.Timeout(schema.TimeoutCreate)); err != nil {
 		return fmt.Errorf("SetCommonInstanceMetadata failed: %s", err)
 	}
 
@@ -148,14 +148,14 @@ func resourceComputeProjectMetadataDelete(d *schema.ResourceData, meta interface
 		return err
 	}
 
-	if err = resourceComputeProjectMetadataSet(d, projectID, userAgent, config, nil, d.Timeout(schema.TimeoutDelete)); err != nil {
+	if err = resourceComputeProjectMetadataSet(projectID, userAgent, config, nil, d.Timeout(schema.TimeoutDelete)); err != nil {
 		return fmt.Errorf("SetCommonInstanceMetadata failed: %s", err)
 	}
 
 	return resourceComputeProjectMetadataRead(d, meta)
 }
 
-func resourceComputeProjectMetadataSet(d *schema.ResourceData, projectID, userAgent string, config *transport_tpg.Config, mdItems map[string]interface{}, timeout time.Duration) error {
+func resourceComputeProjectMetadataSet(projectID, userAgent string, config *transport_tpg.Config, mdItems map[string]interface{}, timeout time.Duration) error {
 	createMD := func() error {
 		log.Printf("[DEBUG] Loading project service: %s", projectID)
 		project, err := getComputeProject(config, projectID, userAgent, ComputeProjectMetadataApiVersion)

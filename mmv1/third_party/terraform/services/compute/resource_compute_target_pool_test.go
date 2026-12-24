@@ -140,6 +140,33 @@ func TestAccComputeTargetPool_withSecurityPolicy(t *testing.T) {
 	})
 }
 
+func TestAccComputeTargetPool_backupPool(t *testing.T) {
+	t.Parallel()
+
+	suffix := acctest.RandString(t, 10)
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeTargetPoolDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeTargetPool_backupPool(suffix, "google_compute_target_pool.backup.self_link"),
+			},
+			{
+				ResourceName:      "google_compute_target_pool.foo",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				// A backup pool URL with a different API version path shouldn't cause a diff
+				Config:   testAccComputeTargetPool_backupPool(suffix, `"https://www.googleapis.com/compute/beta/projects/${google_compute_target_pool.backup.project}/regions/${google_compute_target_pool.backup.region}/targetPools/${google_compute_target_pool.backup.name}"`),
+				PlanOnly: true,
+			},
+		},
+	})
+}
+
 func testAccCheckComputeTargetPoolDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
 		config := acctest.GoogleProviderConfig(t)
@@ -352,4 +379,18 @@ resource "google_compute_target_pool" "foo" {
   security_policy = %s
 }
 `, ddosPolicy, edgeSecService, pol1, pol2, tpname, polToSet)
+}
+
+func testAccComputeTargetPool_backupPool(suffix, backupPool string) string {
+	return fmt.Sprintf(`
+resource "google_compute_target_pool" "backup" {
+  name = "tf-test-tpool-backup-%s"
+}
+
+resource "google_compute_target_pool" "foo" {
+  name           = "tf-test-tpool-%s"
+  backup_pool    = %s
+  failover_ratio = 0.5
+}
+`, suffix, suffix, backupPool)
 }

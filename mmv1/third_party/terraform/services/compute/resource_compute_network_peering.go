@@ -451,7 +451,7 @@ func resourceComputeNetworkPeeringImport(d *schema.ResourceData, meta interface{
 		return nil, err
 	}
 
-	// Since the format of the network URL in the peering might be different depending on the ComputeBasePath,
+	// Since the format of the network URL in the peering might be different depending on the API endpoint,
 	// just read the network self link from the API.
 	url := fmt.Sprintf("%sprojects/%s/global/networks/%s", transport_tpg.VersionedUrl(Product, config), project, network)
 	net, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
