@@ -80,6 +80,8 @@ func TestAccComputeInstanceFromMachineImage_basic(t *testing.T) {
 					testAccCheckComputeInstanceExists(t, resourceName, &instance),
 					resource.TestCheckResourceAttr(resourceName, "can_ip_forward", "false"),
 					resource.TestCheckResourceAttr(resourceName, "scheduling.0.automatic_restart", "false"),
+					resource.TestCheckResourceAttr(resourceName, "retry_on_stockout", "true"),
+					resource.TestCheckResourceAttr(resourceName, "stockout_retry_timeout_seconds", "60"),
 				),
 			},
 		},
@@ -701,6 +703,9 @@ resource "google_compute_instance_from_machine_image" "foobar" {
   zone = "us-central1-a"
 
   source_machine_image = google_compute_machine_image.foobar.self_link
+
+  retry_on_stockout              = true
+  stockout_retry_timeout_seconds = 60
 
   // Overrides
   can_ip_forward = %{can_ip_forward}
