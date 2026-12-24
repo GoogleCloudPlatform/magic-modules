@@ -504,7 +504,10 @@ properties:
     output: true
   - name: queryInsightsConfig
     type: NestedObject
-    description: Configuration for query insights.
+    description: |
+      Configuration for query insights. Note: Standard query insights and enhanced query insights
+      (`observability_config.enabled = true`) are mutually exclusive; remove this block when
+      enabling `observability_config` to avoid configuration drift.
     default_from_api: true
     properties:
       - name: queryStringLength
@@ -523,8 +526,11 @@ properties:
         description: Number of query execution plans captured by Insights per minute for all queries combined. The default value is 5. Any integer between 0 and 20 is considered valid.
   - name: observabilityConfig
     type: NestedObject
-    description: Configuration for enhanced query insights.
-    min_version: beta
+    description: |
+      Configuration for enhanced query insights. Note: Enhanced query insights
+      (`observability_config.enabled = true`) and standard query insights (`query_insights_config`)
+      are mutually exclusive; remove the `query_insights_config` block when enabling
+      `observability_config` to avoid configuration drift.
     default_from_api: true
     custom_expand: templates/terraform/custom_expand/alloydb_instance_observability_config.go.tmpl
     properties:
@@ -542,27 +548,31 @@ properties:
         default_from_api: true
       - name: trackWaitEvents
         type: Boolean
-        description: Record wait events during query execution for an instance.
+        description: Record wait events during query execution for an instance. This flag is turned "on" by default, and tracking is enabled only when observability is enabled.
         send_empty_value: true
         default_from_api: true
       - name: trackWaitEventTypes
         type: Boolean
-        description: Record wait event types during query execution for an instance.
+        description: |
+          Record wait event types during query execution for an instance. This field is
+          output-only in the AlloyDB API; setting it in configuration has no effect and will
+          cause configuration drift.
+        deprecation_message: '`track_wait_event_types` is output-only in the API and will become read-only in a future major release. Remove it from your configuration.'
         send_empty_value: true
         default_from_api: true
       - name: maxQueryStringLength
         type: Integer
-        description: Query string length. The default value is 10240. Any integer between 1024 and 100000 is considered valid.
+        description: Query string length. The default value is 10240. Any integer between 1024 and 102400 is considered valid.
         default_from_api: true
       - name: recordApplicationTags
         type: Boolean
-        description: Record application tags for an instance. This flag is turned "on" by default.
+        description: Record application tags for an instance. This flag is turned "off" by default.
         include_empty_value_in_cai: true # Default value is false in CAI asset
         send_empty_value: true
         default_from_api: true
       - name: queryPlansPerMinute
         type: Integer
-        description: Number of query execution plans captured by Insights per minute for all queries combined. The default value is 5. Any integer between 0 and 200 is considered valid.
+        description: Number of query execution plans captured by Insights per minute for all queries combined. The default value is 20. Any integer between 0 and 200 is considered valid.
         default_from_api: true
       - name: trackActiveQueries
         type: Boolean
@@ -572,12 +582,14 @@ properties:
         default_from_api: true
       - name: trackClientAddress
         type: Boolean
+        min_version: beta
         description: Track client address for an instance. If not set, default value is "off".
         include_empty_value_in_cai: true # Default value is false in CAI asset
         send_empty_value: true
         default_from_api: true
       - name: assistiveExperiencesEnabled
         type: Boolean
+        min_version: beta
         description: Whether assistive experiences are enabled for this AlloyDB instance.
         send_empty_value: true
         default_from_api: true

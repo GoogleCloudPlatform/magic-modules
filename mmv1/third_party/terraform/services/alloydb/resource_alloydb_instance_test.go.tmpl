@@ -1557,8 +1557,6 @@ data "google_compute_network" "default" {
 `, context)
 }
 
-{{- if ne $.TargetVersionName "ga" }}
-
 func TestAccAlloydbInstance_ObservabilityConfig_Update(t *testing.T) {
 	t.Parallel()
 	random_suffix := acctest.RandString(t, 10)
@@ -1566,17 +1564,19 @@ func TestAccAlloydbInstance_ObservabilityConfig_Update(t *testing.T) {
 
 	// 1. Initial State: Everything Enabled
 	contextEnableAll := map[string]interface{}{
-		"random_suffix":                 random_suffix,
-		"network_name":                  networkName,
-		"enabled":                       true,
-		"preserve_comments":             true,
-		"track_wait_events":             true,
-		"max_query_string_length":       1024,
-		"record_application_tags":       true,
-		"query_plans_per_minute":        10,
-		"track_active_queries":          true,
+		"random_suffix":           random_suffix,
+		"network_name":            networkName,
+		"enabled":                 true,
+		"preserve_comments":       true,
+		"track_wait_events":       true,
+		"max_query_string_length": 1024,
+		"record_application_tags": true,
+		"query_plans_per_minute":  10,
+		"track_active_queries":    true,
+{{- if ne $.TargetVersionName "ga" }}
 		"track_client_address":          true,
 		"assistive_experiences_enabled": false,
+{{- end }}
 	}
 
 	contextDisable := map[string]interface{}{
@@ -1584,19 +1584,21 @@ func TestAccAlloydbInstance_ObservabilityConfig_Update(t *testing.T) {
 		"network_name":  networkName,
 	}
 
-	// 3. Re-Enable Main Toggle, but Disable Sub-features (Test Case 2)
+	// 3. Re-Enable Main Toggle, but Disable Sub-features (including query_plans_per_minute = 0)
 	contextEnabledButSubFeaturesDisabled := map[string]interface{}{
-		"random_suffix":                 random_suffix,
-		"network_name":                  networkName,
-		"enabled":                       true,
-		"preserve_comments":             false,
-		"track_wait_events":             false,
-		"max_query_string_length":       2048,
-		"record_application_tags":       false,
-		"query_plans_per_minute":        5,
-		"track_active_queries":          false,
+		"random_suffix":           random_suffix,
+		"network_name":            networkName,
+		"enabled":                 true,
+		"preserve_comments":       false,
+		"track_wait_events":       false,
+		"max_query_string_length": 2048,
+		"record_application_tags": false,
+		"query_plans_per_minute":  0,
+		"track_active_queries":    false,
+{{- if ne $.TargetVersionName "ga" }}
 		"track_client_address":          false,
 		"assistive_experiences_enabled": false,
+{{- end }}
 	}
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -1608,8 +1610,17 @@ func TestAccAlloydbInstance_ObservabilityConfig_Update(t *testing.T) {
 				Config: testAccAlloydbInstance_ObservabilityConfig(contextEnableAll),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.enabled", "true"),
-					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.max_query_string_length", "1024"),
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.preserve_comments", "true"),
 					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.track_wait_events", "true"),
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.track_wait_event_types", "true"),
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.max_query_string_length", "1024"),
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.record_application_tags", "true"),
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.query_plans_per_minute", "10"),
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.track_active_queries", "true"),
+{{- if ne $.TargetVersionName "ga" }}
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.track_client_address", "true"),
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.assistive_experiences_enabled", "false"),
+{{- end }}
 				),
 			},
 			{
@@ -1618,17 +1629,34 @@ func TestAccAlloydbInstance_ObservabilityConfig_Update(t *testing.T) {
 					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.enabled", "false"),
 					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.max_query_string_length", "10240"), // Disabled default value
 					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.query_plans_per_minute", "20"),     // default value
+{{- if ne $.TargetVersionName "ga" }}
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.assistive_experiences_enabled", "false"),
+{{- end }}
 				),
 			},
-			// Step 3: Mark enabled = true and turn all the other booleans to false
+			// Step 3: Mark enabled = true, turn all other booleans to false, and set query_plans_per_minute = 0
 			{
 				Config: testAccAlloydbInstance_ObservabilityConfig(contextEnabledButSubFeaturesDisabled),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.enabled", "true"),
 					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.preserve_comments", "false"),
 					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.track_wait_events", "false"),
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.track_wait_event_types", "true"),
 					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.max_query_string_length", "2048"),
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.record_application_tags", "false"),
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.query_plans_per_minute", "0"),
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.track_active_queries", "false"),
+{{- if ne $.TargetVersionName "ga" }}
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.track_client_address", "false"),
+					resource.TestCheckResourceAttr("google_alloydb_instance.default", "observability_config.0.assistive_experiences_enabled", "false"),
+{{- end }}
 				),
+			},
+			{
+				ResourceName:            "google_alloydb_instance.default",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"cluster", "instance_id", "reconciling", "update_time"},
 			},
 		},
 	})
@@ -1663,6 +1691,7 @@ data "google_compute_network" "default" {
 }
 `, context)
 }
+
 func testAccAlloydbInstance_ObservabilityConfig(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_alloydb_instance" "default" {
@@ -1673,15 +1702,17 @@ resource "google_alloydb_instance" "default" {
     cpu_count = 2
   }
   observability_config {
-    enabled                        = %{enabled}
-    preserve_comments              = %{preserve_comments}
-    track_wait_events              = %{track_wait_events}
-    max_query_string_length        = %{max_query_string_length}
-    record_application_tags        = %{record_application_tags}
-    query_plans_per_minute         = %{query_plans_per_minute}
-    track_active_queries           = %{track_active_queries}
-    track_client_address           = %{track_client_address}
-    assistive_experiences_enabled  = %{assistive_experiences_enabled}
+    enabled                       = %{enabled}
+    preserve_comments             = %{preserve_comments}
+    track_wait_events             = %{track_wait_events}
+    max_query_string_length       = %{max_query_string_length}
+    record_application_tags       = %{record_application_tags}
+    query_plans_per_minute        = %{query_plans_per_minute}
+    track_active_queries          = %{track_active_queries}
+{{- if ne $.TargetVersionName "ga" }}
+    track_client_address          = %{track_client_address}
+    assistive_experiences_enabled = %{assistive_experiences_enabled}
+{{- end }}
   }
 }
 resource "google_alloydb_cluster" "default" {
@@ -1700,6 +1731,7 @@ data "google_compute_network" "default" {
 }
 `, context)
 }
+{{- if ne $.TargetVersionName "ga" }}
 
 // Regression test for https://github.com/hashicorp/terraform-provider-google/issues/22197
 // Verifies no permadiff occurs when network_config is set with enable_public_ip = false (the default).
