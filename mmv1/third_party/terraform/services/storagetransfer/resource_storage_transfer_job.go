@@ -13,6 +13,7 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 	"github.com/hashicorp/terraform-provider-google/google/verify"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -410,6 +411,15 @@ func ResourceStorageTransferJob() *schema.Resource {
 							DiffSuppressFunc: diffSuppressEmptyStartTimeOfDay,
 							Description:      `The time in UTC at which the transfer will be scheduled to start in a day. Transfers may start later than this time. If not specified, recurring and one-time transfers that are scheduled to run today will run immediately; recurring transfers that are scheduled to run on a future date will start at approximately midnight UTC on that date. Note that when configuring a transfer with the Cloud Platform Console, the transfer's start time in a day is specified in your local timezone.`,
 						},
+						"end_time_of_day": {
+							Type:             schema.TypeList,
+							Optional:         true,
+							MaxItems:         1,
+							Elem:             endTimeOfDaySchema(),
+							DiffSuppressFunc: diffSuppressEmptyEndTimeOfDay,
+							RequiredWith:     []string{"schedule.0.schedule_end_date"},
+							Description:      `The time in UTC that no further transfer operations are scheduled. Combined with schedule_end_date, end_time_of_day specifies the end date and time for starting new transfer operations. Must only be specified if schedule_end_date is also specified. When schedule_end_date is set and end_time_of_day is omitted, the API defaults end_time_of_day to 23:59:59.`,
+						},
 						"repeat_interval": {
 							Type:         schema.TypeString,
 							ValidateFunc: verify.ValidateDuration(),
@@ -442,6 +452,11 @@ func ResourceStorageTransferJob() *schema.Resource {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: `When the Transfer Job was deleted.`,
+			},
+			"latest_operation_name": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `The name of the most recently started TransferOperation of this JobConfig. Present if a TransferOperation has been created for this JobConfig.`,
 			},
 			//UDP schema start
 			"deletion_policy": tpgresource.DeletionPolicySchemaEntry("DELETE"),
@@ -683,6 +698,14 @@ func timeObjectSchema() *schema.Resource {
 			},
 		},
 	}
+}
+
+func endTimeOfDaySchema() *schema.Resource {
+	res := timeObjectSchema()
+	for _, field := range res.Schema {
+		field.DiffSuppressFunc = diffSuppressEmptyEndTimeOfDay
+	}
+	return res
 }
 
 func dateObjectSchema() *schema.Resource {
@@ -993,6 +1016,50 @@ func diffSuppressEmptyStartTimeOfDay(k, old, new string, d *schema.ResourceData)
 	return k == "schedule.0.start_time_of_day.#" && old == "1" && new == "0"
 }
 
+// diffSuppressEmptyEndTimeOfDay suppresses perpetual diffs when schedule_end_date is set
+// without end_time_of_day: because schedule.repeat_interval defaults to "86400s", the API
+// treats scheduled jobs as recurring and backfills end_time_of_day to 23:59:59.0.
+func diffSuppressEmptyEndTimeOfDay(k, old, new string, d *schema.ResourceData) bool {
+	rawConfig := d.GetRawConfig()
+	if rawConfig.IsNull() || !rawConfig.IsKnown() {
+		return false
+	}
+	scheduleVal := rawConfig.GetAttr("schedule")
+	if scheduleVal.IsNull() || !scheduleVal.IsKnown() || scheduleVal.LengthInt() != 1 {
+		return false
+	}
+	scheduleElem := scheduleVal.Index(cty.NumberIntVal(0))
+	if scheduleElem.IsNull() || !scheduleElem.IsKnown() {
+		return false
+	}
+	endTimeVal := scheduleElem.GetAttr("end_time_of_day")
+	if !endTimeVal.IsNull() && (!endTimeVal.IsKnown() || endTimeVal.LengthInt() > 0) {
+		return false
+	}
+	endDateVal := scheduleElem.GetAttr("schedule_end_date")
+	if endDateVal.IsNull() || !endDateVal.IsKnown() || endDateVal.LengthInt() == 0 {
+		return false
+	}
+	oldSched, _ := d.GetChange("schedule")
+	oldSchedList, ok := oldSched.([]interface{})
+	if !ok || len(oldSchedList) != 1 || oldSchedList[0] == nil {
+		return false
+	}
+	oldSchedMap, ok := oldSchedList[0].(map[string]interface{})
+	if !ok {
+		return false
+	}
+	oldEndTimeList, ok := oldSchedMap["end_time_of_day"].([]interface{})
+	if !ok || len(oldEndTimeList) != 1 || oldEndTimeList[0] == nil {
+		return false
+	}
+	t, ok := oldEndTimeList[0].(map[string]interface{})
+	if !ok {
+		return false
+	}
+	return t["hours"] == 23 && t["minutes"] == 59 && t["seconds"] == 59 && t["nanos"] == 0
+}
+
 func resourceStorageTransferJobCreate(d *schema.ResourceData, meta interface{}) error {
 	config := meta.(*transport_tpg.Config)
 	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
@@ -1105,6 +1172,9 @@ func resourceStorageTransferJobRead(d *schema.ResourceData, meta interface{}) er
 	}
 	if err := d.Set("deletion_time", res.DeletionTime); err != nil {
 		return fmt.Errorf("Error setting deletion_time: %s", err)
+	}
+	if err := d.Set("latest_operation_name", res.LatestOperationName); err != nil {
+		return fmt.Errorf("Error setting latest_operation_name: %s", err)
 	}
 	if err := d.Set("service_account", res.ServiceAccount); err != nil {
 		return fmt.Errorf("Error setting service_account: %s", err)
@@ -1262,7 +1332,7 @@ func resourceStorageTransferJobUpdate(d *schema.ResourceData, meta interface{}) 
 	}
 
 	log.Printf("[DEBUG] Patched transfer job: %v\n\n", res.Name)
-	return nil
+	return resourceStorageTransferJobRead(d, meta)
 }
 
 func resourceStorageTransferJobDelete(d *schema.ResourceData, meta interface{}) error {
@@ -1451,6 +1521,7 @@ func expandTransferSchedules(transferSchedules []interface{}) *storagetransfer.S
 		ScheduleStartDate: expandDates(schedule["schedule_start_date"].([]interface{})),
 		ScheduleEndDate:   expandDates(schedule["schedule_end_date"].([]interface{})),
 		StartTimeOfDay:    expandTimeOfDays(schedule["start_time_of_day"].([]interface{})),
+		EndTimeOfDay:      expandTimeOfDays(schedule["end_time_of_day"].([]interface{})),
 		RepeatInterval:    schedule["repeat_interval"].(string),
 	}
 }
@@ -1470,6 +1541,10 @@ func flattenTransferSchedule(transferSchedule *storagetransfer.Schedule) []map[s
 
 	if transferSchedule.StartTimeOfDay != nil {
 		data["start_time_of_day"] = flattenTimeOfDay(transferSchedule.StartTimeOfDay)
+	}
+
+	if transferSchedule.EndTimeOfDay != nil {
+		data["end_time_of_day"] = flattenTimeOfDay(transferSchedule.EndTimeOfDay)
 	}
 
 	if transferSchedule.RepeatInterval != "" {
