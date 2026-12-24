@@ -18,6 +18,8 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/verify"
 )
 
+const ComputeNetworkPeeringApiVersion = "2026-11-01"
+
 const peerNetworkLinkRegex = "projects/(" + verify.ProjectRegex + ")/global/networks/((?:[a-z](?:[-a-z0-9]*[a-z0-9])?))$"
 
 func ResourceComputeNetworkPeering() *schema.Resource {
@@ -157,14 +159,15 @@ func resourceComputeNetworkPeeringCreate(d *schema.ResourceData, meta interface{
 		defer transport_tpg.MutexStore.Unlock(kn)
 	}
 
-	url := fmt.Sprintf("%sprojects/%s/global/networks/%s/addPeering", transport_tpg.BaseUrl(Product, config), networkFieldValue.Project, networkFieldValue.Name)
+	url := fmt.Sprintf("%sprojects/%s/global/networks/%s/addPeering", transport_tpg.VersionedUrl(Product, config), networkFieldValue.Project, networkFieldValue.Name)
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "POST",
-		Project:   networkFieldValue.Project,
-		RawURL:    url,
-		UserAgent: userAgent,
-		Body:      request,
+		Config:     config,
+		Method:     "POST",
+		Project:    networkFieldValue.Project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		Body:       request,
+		ApiVersion: ComputeNetworkPeeringApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error adding network peering: %s", err)
@@ -193,13 +196,14 @@ func resourceComputeNetworkPeeringRead(d *schema.ResourceData, meta interface{})
 		return err
 	}
 
-	url := fmt.Sprintf("%sprojects/%s/global/networks/%s", transport_tpg.BaseUrl(Product, config), networkFieldValue.Project, networkFieldValue.Name)
+	url := fmt.Sprintf("%sprojects/%s/global/networks/%s", transport_tpg.VersionedUrl(Product, config), networkFieldValue.Project, networkFieldValue.Name)
 	network, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   networkFieldValue.Project,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    networkFieldValue.Project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: ComputeNetworkPeeringApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Network %q", networkFieldValue.Name))
@@ -284,14 +288,15 @@ func resourceComputeNetworkPeeringUpdate(d *schema.ResourceData, meta interface{
 		defer transport_tpg.MutexStore.Unlock(kn)
 	}
 
-	url := fmt.Sprintf("%sprojects/%s/global/networks/%s/updatePeering", transport_tpg.BaseUrl(Product, config), networkFieldValue.Project, networkFieldValue.Name)
+	url := fmt.Sprintf("%sprojects/%s/global/networks/%s/updatePeering", transport_tpg.VersionedUrl(Product, config), networkFieldValue.Project, networkFieldValue.Name)
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "PATCH",
-		Project:   networkFieldValue.Project,
-		RawURL:    url,
-		UserAgent: userAgent,
-		Body:      request,
+		Config:     config,
+		Method:     "PATCH",
+		Project:    networkFieldValue.Project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		Body:       request,
+		ApiVersion: ComputeNetworkPeeringApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error updating network peering: %s", err)
@@ -342,14 +347,15 @@ func resourceComputeNetworkPeeringDelete(d *schema.ResourceData, meta interface{
 		defer transport_tpg.MutexStore.Unlock(kn)
 	}
 
-	url := fmt.Sprintf("%sprojects/%s/global/networks/%s/removePeering", transport_tpg.BaseUrl(Product, config), networkFieldValue.Project, networkFieldValue.Name)
+	url := fmt.Sprintf("%sprojects/%s/global/networks/%s/removePeering", transport_tpg.VersionedUrl(Product, config), networkFieldValue.Project, networkFieldValue.Name)
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "POST",
-		Project:   networkFieldValue.Project,
-		RawURL:    url,
-		UserAgent: userAgent,
-		Body:      request,
+		Config:     config,
+		Method:     "POST",
+		Project:    networkFieldValue.Project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		Body:       request,
+		ApiVersion: ComputeNetworkPeeringApiVersion,
 	})
 	if err != nil {
 		if gerr, ok := err.(*googleapi.Error); ok && gerr.Code == 404 {
@@ -445,15 +451,16 @@ func resourceComputeNetworkPeeringImport(d *schema.ResourceData, meta interface{
 		return nil, err
 	}
 
-	// Since the format of the network URL in the peering might be different depending on the ComputeBasePath,
+	// Since the format of the network URL in the peering might be different depending on the API endpoint,
 	// just read the network self link from the API.
-	url := fmt.Sprintf("%sprojects/%s/global/networks/%s", transport_tpg.BaseUrl(Product, config), project, network)
+	url := fmt.Sprintf("%sprojects/%s/global/networks/%s", transport_tpg.VersionedUrl(Product, config), project, network)
 	net, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   project,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    project,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: ComputeNetworkPeeringApiVersion,
 	})
 	if err != nil {
 		return nil, transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Network %q", splits[1]))

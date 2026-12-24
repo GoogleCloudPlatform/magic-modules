@@ -32,13 +32,14 @@ func testSweepTargetPool(region string) error {
 		return err
 	}
 
-	listUrl := fmt.Sprintf("%sprojects/%s/aggregated/targetPools", transport_tpg.BaseUrl(Product, config), config.Project)
+	listUrl := fmt.Sprintf("%sprojects/%s/aggregated/targetPools", transport_tpg.VersionedUrl(Product, config), config.Project)
 	found, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   config.Project,
-		RawURL:    listUrl,
-		UserAgent: config.UserAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    config.Project,
+		RawURL:     listUrl,
+		UserAgent:  config.UserAgent,
+		ApiVersion: ComputeTargetPoolApiVersion,
 	})
 	if err != nil {
 		log.Printf("[INFO][SWEEPER_LOG] Error in response from request: %s", err)
@@ -72,13 +73,14 @@ func testSweepTargetPool(region string) error {
 			}
 
 			// Don't wait on operations as we may have a lot to delete
-			deleteUrl := fmt.Sprintf("%sprojects/%s/regions/%s/targetPools/%s", transport_tpg.BaseUrl(Product, config), config.Project, tpgresource.GetResourceNameFromSelfLink(zone), tpName)
+			deleteUrl := fmt.Sprintf("%sprojects/%s/regions/%s/targetPools/%s", transport_tpg.VersionedUrl(Product, config), config.Project, tpgresource.GetResourceNameFromSelfLink(zone), tpName)
 			_, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-				Config:    config,
-				Method:    "DELETE",
-				Project:   config.Project,
-				RawURL:    deleteUrl,
-				UserAgent: config.UserAgent,
+				Config:     config,
+				Method:     "DELETE",
+				Project:    config.Project,
+				RawURL:     deleteUrl,
+				UserAgent:  config.UserAgent,
+				ApiVersion: ComputeTargetPoolApiVersion,
 			})
 			if err != nil {
 				log.Printf("[INFO][SWEEPER_LOG] Error deleting %s resource %s : %s", resourceName, tpName, err)

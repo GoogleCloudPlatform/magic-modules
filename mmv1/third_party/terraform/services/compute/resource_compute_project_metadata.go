@@ -13,6 +13,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
+const ComputeProjectMetadataApiVersion = "2026-11-01"
+
 func ResourceComputeProjectMetadata() *schema.Resource {
 	return &schema.Resource{
 		Create: resourceComputeProjectMetadataCreateOrUpdate,
@@ -29,7 +31,7 @@ func ResourceComputeProjectMetadata() *schema.Resource {
 		},
 
 		CustomizeDiff: customdiff.All(
-            tpgresource.DefaultProviderDeletionPolicy("DELETE"),
+			tpgresource.DefaultProviderDeletionPolicy("DELETE"),
 			tpgresource.DefaultProviderProject,
 		),
 
@@ -51,21 +53,21 @@ func ResourceComputeProjectMetadata() *schema.Resource {
 				Description: `The ID of the project in which the resource belongs. If it is not provided, the provider project is used.`,
 			},
 			//UDP schema start
-            "deletion_policy": tpgresource.DeletionPolicySchemaEntry("DELETE"),
-//UDP schema end
+			"deletion_policy": tpgresource.DeletionPolicySchemaEntry("DELETE"),
+			//UDP schema end
 		},
 		UseJSONNumber: true,
 	}
 }
 
 func resourceComputeProjectMetadataCreateOrUpdate(d *schema.ResourceData, meta interface{}) error {
-    
-    if tpgresource.DeletionPolicyPreUpdate(d, ResourceComputeProjectMetadata) {
-        return ResourceComputeProjectMetadata().Read(d, meta)
-    }
-    
+
+	if tpgresource.DeletionPolicyPreUpdate(d, ResourceComputeProjectMetadata) {
+		return ResourceComputeProjectMetadata().Read(d, meta)
+	}
+
 	config := meta.(*transport_tpg.Config)
-	userAgent, err :=  tpgresource.GenerateUserAgentString(d, config.UserAgent)
+	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
 	if err != nil {
 		return err
 	}
@@ -75,7 +77,7 @@ func resourceComputeProjectMetadataCreateOrUpdate(d *schema.ResourceData, meta i
 		return err
 	}
 
-	if err = resourceComputeProjectMetadataSet(d, projectID, userAgent, config, d.Get("metadata").(map[string]interface{}), d.Timeout(schema.TimeoutCreate)); err != nil {
+	if err = resourceComputeProjectMetadataSet(projectID, userAgent, config, d.Get("metadata").(map[string]interface{}), d.Timeout(schema.TimeoutCreate)); err != nil {
 		return fmt.Errorf("SetCommonInstanceMetadata failed: %s", err)
 	}
 
@@ -86,7 +88,7 @@ func resourceComputeProjectMetadataCreateOrUpdate(d *schema.ResourceData, meta i
 
 func resourceComputeProjectMetadataRead(d *schema.ResourceData, meta interface{}) error {
 	config := meta.(*transport_tpg.Config)
-	userAgent, err :=  tpgresource.GenerateUserAgentString(d, config.UserAgent)
+	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
 	if err != nil {
 		return err
 	}
@@ -102,7 +104,7 @@ func resourceComputeProjectMetadataRead(d *schema.ResourceData, meta interface{}
 	// but would create metadata for the provider project on a destroy/create.
 	projectId := d.Id()
 
-	project, err := getComputeProject(d, config, projectId, userAgent)
+	project, err := getComputeProject(config, projectId, userAgent, ComputeProjectMetadataApiVersion)
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Project metadata for project %q", projectId))
 	}
@@ -120,24 +122,23 @@ func resourceComputeProjectMetadataRead(d *schema.ResourceData, meta interface{}
 		return fmt.Errorf("Error setting project: %s", err)
 	}
 
-        
-    if err := tpgresource.DeletionPolicyReadDefault(d, config, "DELETE"); err != nil{
-        return err
-    }
-    
+	if err := tpgresource.DeletionPolicyReadDefault(d, config, "DELETE"); err != nil {
+		return err
+	}
+
 	return nil
 }
 
 func resourceComputeProjectMetadataDelete(d *schema.ResourceData, meta interface{}) error {
-    
-    if ok, err := tpgresource.DeletionPolicyPreDelete(d); err != nil{
-        return err
-    }else if ok{
-        return nil
-    }
-    	
-    config :=  meta.(*transport_tpg.Config)
-	userAgent, err :=  tpgresource.GenerateUserAgentString(d, config.UserAgent)
+
+	if ok, err := tpgresource.DeletionPolicyPreDelete(d); err != nil {
+		return err
+	} else if ok {
+		return nil
+	}
+
+	config := meta.(*transport_tpg.Config)
+	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
 	if err != nil {
 		return err
 	}
@@ -147,17 +148,17 @@ func resourceComputeProjectMetadataDelete(d *schema.ResourceData, meta interface
 		return err
 	}
 
-	if err = resourceComputeProjectMetadataSet(d, projectID, userAgent, config, nil, d.Timeout(schema.TimeoutDelete)); err != nil {
+	if err = resourceComputeProjectMetadataSet(projectID, userAgent, config, nil, d.Timeout(schema.TimeoutDelete)); err != nil {
 		return fmt.Errorf("SetCommonInstanceMetadata failed: %s", err)
 	}
 
 	return resourceComputeProjectMetadataRead(d, meta)
 }
 
-func resourceComputeProjectMetadataSet(d *schema.ResourceData, projectID, userAgent string, config *transport_tpg.Config, mdItems map[string]interface{}, timeout time.Duration) error {
+func resourceComputeProjectMetadataSet(projectID, userAgent string, config *transport_tpg.Config, mdItems map[string]interface{}, timeout time.Duration) error {
 	createMD := func() error {
 		log.Printf("[DEBUG] Loading project service: %s", projectID)
-		project, err := getComputeProject(d, config, projectID, userAgent)
+		project, err := getComputeProject(config, projectID, userAgent, ComputeProjectMetadataApiVersion)
 		if err != nil {
 			return fmt.Errorf("Error loading project '%s': %s", projectID, err)
 		}
@@ -172,19 +173,16 @@ func resourceComputeProjectMetadataSet(d *schema.ResourceData, projectID, userAg
 			}
 		}
 
-		url, err := tpgresource.ReplaceVars(d, config, "{{"{{"}}ComputeBasePath{{"}}"}}")
-		if err != nil {
-			return err
-		}
-		url = fmt.Sprintf("%sprojects/%s/setCommonInstanceMetadata", url, projectID)
+		url := fmt.Sprintf("%sprojects/%s/setCommonInstanceMetadata", transport_tpg.VersionedUrl(Product, config), projectID)
 		res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "POST",
-			Project:   projectID,
-			RawURL:    url,
-			UserAgent: userAgent,
-			Body:      body,
-			Timeout:   timeout,
+			Config:     config,
+			Method:     "POST",
+			Project:    projectID,
+			RawURL:     url,
+			UserAgent:  userAgent,
+			Body:       body,
+			Timeout:    timeout,
+			ApiVersion: ComputeProjectMetadataApiVersion,
 		})
 		if err != nil {
 			return fmt.Errorf("SetCommonInstanceMetadata failed: %s", err)
@@ -199,26 +197,27 @@ func resourceComputeProjectMetadataSet(d *schema.ResourceData, projectID, userAg
 	return err
 }
 
-func getComputeProject(d *schema.ResourceData, config *transport_tpg.Config, projectID, userAgent string) (map[string]interface{}, error) {
-	url, err := tpgresource.ReplaceVars(d, config, "{{"{{"}}ComputeBasePath{{"}}"}}")
-	if err != nil {
-		return nil, err
+func getComputeProject(config *transport_tpg.Config, projectID, userAgent, apiVersion string) (map[string]interface{}, error) {
+	baseURL := transport_tpg.BaseUrl(Product, config)
+	if apiVersion != "" {
+		baseURL = transport_tpg.VersionedUrl(Product, config)
 	}
-	url = fmt.Sprintf("%sprojects/%s", url, projectID)
+	url := fmt.Sprintf("%sprojects/%s", baseURL, projectID)
 	return transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   projectID,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    projectID,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: apiVersion,
 	})
 }
 
 func init() {
 	registry.Schema{
-		Name: "google_compute_project_metadata",
+		Name:        "google_compute_project_metadata",
 		ProductName: "compute",
-		Type: registry.SchemaTypeResource,
-		Schema: ResourceComputeProjectMetadata(),
+		Type:        registry.SchemaTypeResource,
+		Schema:      ResourceComputeProjectMetadata(),
 	}.Register()
 }

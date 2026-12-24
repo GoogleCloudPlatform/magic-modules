@@ -12,6 +12,8 @@ import (
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 )
 
+const ComputeSharedVpcHostProjectApiVersion = "2026-11-01"
+
 func ResourceComputeSharedVpcHostProject() *schema.Resource {
 	return &schema.Resource{
 		Create: resourceComputeSharedVpcHostProjectCreate,
@@ -54,13 +56,14 @@ func resourceComputeSharedVpcHostProjectCreate(d *schema.ResourceData, meta inte
 	}
 
 	hostProject := d.Get("project").(string)
-	url := fmt.Sprintf("%sprojects/%s/enableXpnHost", transport_tpg.BaseUrl(Product, config), hostProject)
+	url := fmt.Sprintf("%sprojects/%s/enableXpnHost", transport_tpg.VersionedUrl(Product, config), hostProject)
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "POST",
-		Project:   hostProject,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "POST",
+		Project:    hostProject,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: ComputeSharedVpcHostProjectApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error enabling Shared VPC Host %q: %s", hostProject, err)
@@ -86,13 +89,14 @@ func resourceComputeSharedVpcHostProjectRead(d *schema.ResourceData, meta interf
 
 	hostProject := d.Id()
 
-	url := fmt.Sprintf("%sprojects/%s", transport_tpg.BaseUrl(Product, config), hostProject)
+	url := fmt.Sprintf("%sprojects/%s", transport_tpg.VersionedUrl(Product, config), hostProject)
 	project, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "GET",
-		Project:   hostProject,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "GET",
+		Project:    hostProject,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: ComputeSharedVpcHostProjectApiVersion,
 	})
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("Project data for project %q", hostProject))
@@ -138,13 +142,14 @@ func resourceComputeSharedVpcHostProjectDelete(d *schema.ResourceData, meta inte
 
 	hostProject := d.Get("project").(string)
 
-	url := fmt.Sprintf("%sprojects/%s/disableXpnHost", transport_tpg.BaseUrl(Product, config), hostProject)
+	url := fmt.Sprintf("%sprojects/%s/disableXpnHost", transport_tpg.VersionedUrl(Product, config), hostProject)
 	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-		Config:    config,
-		Method:    "POST",
-		Project:   hostProject,
-		RawURL:    url,
-		UserAgent: userAgent,
+		Config:     config,
+		Method:     "POST",
+		Project:    hostProject,
+		RawURL:     url,
+		UserAgent:  userAgent,
+		ApiVersion: ComputeSharedVpcHostProjectApiVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("Error disabling Shared VPC Host %q: %s", hostProject, err)

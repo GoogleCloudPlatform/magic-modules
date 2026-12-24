@@ -8,14 +8,23 @@ import (
 )
 
 func GetInterconnectAttachmentLink(config *transport_tpg.Config, project, region, ic, userAgent string) (string, error) {
+	return getInterconnectAttachmentLink(config, project, region, ic, userAgent, "")
+}
+
+func getInterconnectAttachmentLink(config *transport_tpg.Config, project, region, ic, userAgent, apiVersion string) (string, error) {
 	if !strings.Contains(ic, "/") {
-		url := fmt.Sprintf("%sprojects/%s/regions/%s/interconnectAttachments/%s", transport_tpg.BaseUrl(Product, config), project, region, ic)
+		baseURL := transport_tpg.BaseUrl(Product, config)
+		if apiVersion != "" {
+			baseURL = transport_tpg.VersionedUrl(Product, config)
+		}
+		url := fmt.Sprintf("%sprojects/%s/regions/%s/interconnectAttachments/%s", baseURL, project, region, ic)
 		icData, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			Project:   project,
-			RawURL:    url,
-			UserAgent: userAgent,
+			Config:     config,
+			Method:     "GET",
+			Project:    project,
+			RawURL:     url,
+			UserAgent:  userAgent,
+			ApiVersion: apiVersion,
 		})
 		if err != nil {
 			return "", fmt.Errorf("Error reading interconnect attachment: %s", err)
