@@ -496,6 +496,7 @@ properties:
           - name: adminPassword
             type: String
             description: The Goldengate deployment console password in plain text.
+            sensitive: true
           - name: adminPasswordSecretVersion
             type: String
             description: Input only. The Goldengate deployment console password secret version.
