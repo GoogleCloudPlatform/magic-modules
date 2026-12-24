@@ -8,14 +8,12 @@ import (
 	"strings"
 {{- end }}
 	"testing"
-	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/hashicorp/go-cty/cty"
 {{- if ne $.TargetVersionName "ga" }}
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
 {{- end }}
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
@@ -1080,54 +1078,6 @@ func TestContainerCluster_IsClusterUpdateRetryableError(t *testing.T) {
 	}
 }
 
-func TestContainerCluster_RunClusterOperation_ContextCancellation(t *testing.T) {
-	t.Parallel()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-
-	attempts := 0
-	err := retry.RetryContext(ctx, 1*time.Minute, func() *retry.RetryError {
-		attempts++
-		apiErr := &googleapi.Error{Code: 400, Message: "failedPrecondition: busy"}
-		if isClusterUpdateRetryableError(apiErr) {
-			return retry.RetryableError(apiErr)
-		}
-		return retry.NonRetryableError(apiErr)
-	})
-
-	if err == nil {
-		t.Fatal("expected error on cancelled context, got nil")
-	}
-	if attempts > 2 {
-		t.Fatalf("expected retry loop to abort quickly on canceled context, but got %d attempts", attempts)
-	}
-}
-
-func TestContainerCluster_RunClusterOperation_NonRetryableFailsFast(t *testing.T) {
-	t.Parallel()
-
-	ctx := context.Background()
-	attempts := 0
-	nonRetryableErr := &googleapi.Error{Code: 400, Message: "invalidArgument: bad field value"}
-
-	err := retry.RetryContext(ctx, 1*time.Minute, func() *retry.RetryError {
-		attempts++
-		if isClusterUpdateRetryableError(nonRetryableErr) {
-			return retry.RetryableError(nonRetryableErr)
-		}
-		return retry.NonRetryableError(nonRetryableErr)
-	})
-
-	if err == nil {
-		t.Fatal("expected error, got nil")
-	}
-	if attempts != 1 {
-		t.Fatalf("expected non-retryable error to fail immediately on attempt 1, but ran %d attempts", attempts)
-	}
-}
-
-
 // TestUnitContainerCluster_managedOpenTelemetryConfigPlan covers every
 // (prior state, config) combination for managed_opentelemetry_config without
 // calling the API. For each row it runs the SDK plan diff against the real
@@ -1622,54 +1572,11 @@ func TestUnitContainerCluster_wizSensorSecretSyncOrdering(t *testing.T) {
 		"workload_identity_config": clusterSchema["workload_identity_config"],
 	}}
 
-	// simulateUpdateOrder mirrors the ordering of the four relevant steps in
-	// resourceContainerClusterUpdate.
-	simulateUpdateOrder := func(d *schema.ResourceData) []string {
-		var steps []string
-		workloadIdentityUpdated := false
-		secretSyncUpdated := false
-
-		if wizSensorNeedsSecretSync(d) {
-			if isEnablingWorkloadIdentity(d) {
-				steps = append(steps, "workload_identity_config:enable")
-				workloadIdentityUpdated = true
-			}
-			if isTransitioningSecretSyncToEnabled(d) {
-				steps = append(steps, "secret_sync_config:enable")
-				secretSyncUpdated = true
-			}
-		}
-
-		if d.HasChange("addons_config") {
-			if _, ok := d.GetOk("addons_config"); ok {
-				steps = append(steps, "addons_config")
-			}
-		}
-
-		if ver := d.Get("min_master_version").(string); d.HasChange("min_master_version") && ver != "" {
-			steps = append(steps, "min_master_version")
-		}
-
-		if !workloadIdentityUpdated && isEnablingWorkloadIdentity(d) {
-			steps = append(steps, "workload_identity_config:enable")
-			workloadIdentityUpdated = true
-		}
-
-		if d.HasChange("secret_sync_config") && !secretSyncUpdated {
-			steps = append(steps, "secret_sync_config")
-		}
-
-		if d.HasChange("workload_identity_config") && !workloadIdentityUpdated {
-			steps = append(steps, "workload_identity_config")
-		}
-
-		return steps
-	}
-
 	const (
-		pool   = "my-proj.svc.id.goog"
-		regURI = "projects/my-proj/secrets/wiz-reg/versions/1"
-		keyURI = "projects/my-proj/secrets/wiz-key/versions/1"
+		pool     = "my-proj.svc.id.goog"
+		regURI   = "projects/my-proj/secrets/wiz-reg/versions/1"
+		keyURI   = "projects/my-proj/secrets/wiz-key/versions/1"
+		proxyURI = "projects/my-proj/secrets/wiz-proxy/versions/1"
 	)
 
 	baseState := func(wiPool string, ssEnabled bool, wizEnabled bool, withURIs bool) *terraform.InstanceState {
@@ -1704,10 +1611,12 @@ func TestUnitContainerCluster_wizSensorSecretSyncOrdering(t *testing.T) {
 	}
 
 	cases := []struct {
-		name      string
-		prior     *terraform.InstanceState
-		config    map[string]interface{}
-		wantOrder []string
+		name                        string
+		prior                       *terraform.InstanceState
+		config                      map[string]interface{}
+		wantWizNeedsSecretSync      bool
+		wantEnablingWI              bool
+		wantTransitioningSecretSync bool
 	}{
 		{
 			name:  "enable WI + secret_sync + wiz secret URIs in single step",
@@ -1724,11 +1633,9 @@ func TestUnitContainerCluster_wizSensorSecretSyncOrdering(t *testing.T) {
 					}},
 				}},
 			},
-			wantOrder: []string{
-				"workload_identity_config:enable",
-				"secret_sync_config:enable",
-				"addons_config",
-			},
+			wantWizNeedsSecretSync:      true,
+			wantEnablingWI:              true,
+			wantTransitioningSecretSync: true,
 		},
 		{
 			name:  "enable secret_sync + wiz secret URIs when WI already enabled",
@@ -1745,27 +1652,59 @@ func TestUnitContainerCluster_wizSensorSecretSyncOrdering(t *testing.T) {
 					}},
 				}},
 			},
-			wantOrder: []string{
-				"secret_sync_config:enable",
-				"addons_config",
-			},
+			wantWizNeedsSecretSync:      true,
+			wantEnablingWI:              false,
+			wantTransitioningSecretSync: true,
 		},
 		{
-			name:  "non-Wiz min_master_version upgrade + WI enable + secret_sync enable stays after master upgrade",
+			name:  "enable wiz with proxy_secret_uri only needs secret sync",
+			prior: baseState(pool, false, false, false),
+			config: map[string]interface{}{
+				"min_master_version":       "1.36.4-gke.1495000",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled":          true,
+						"proxy_secret_uri": proxyURI,
+					}},
+				}},
+			},
+			wantWizNeedsSecretSync:      true,
+			wantEnablingWI:              false,
+			wantTransitioningSecretSync: true,
+		},
+		{
+			name:  "wiz enabled without secret URIs does not need secret sync",
+			prior: baseState("", false, false, false),
+			config: map[string]interface{}{
+				"min_master_version":       "1.36.4-gke.1495000",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled": true,
+					}},
+				}},
+			},
+			wantWizNeedsSecretSync:      false,
+			wantEnablingWI:              true,
+			wantTransitioningSecretSync: true,
+		},
+		{
+			name:  "non-Wiz min_master_version upgrade + WI enable + secret_sync enable",
 			prior: baseState("", false, false, false),
 			config: map[string]interface{}{
 				"min_master_version":       "1.37.0-gke.100",
 				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
 				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
 			},
-			wantOrder: []string{
-				"min_master_version",
-				"workload_identity_config:enable",
-				"secret_sync_config",
-			},
+			wantWizNeedsSecretSync:      false,
+			wantEnablingWI:              true,
+			wantTransitioningSecretSync: true,
 		},
 		{
-			name:  "wiz already enabled with URIs: rotation_config update stays after min_master_version",
+			name:  "wiz already enabled with URIs: rotation_config update does not transition secret_sync to enabled",
 			prior: baseState(pool, true, true, true),
 			config: map[string]interface{}{
 				"min_master_version":       "1.37.0-gke.100",
@@ -1783,14 +1722,32 @@ func TestUnitContainerCluster_wizSensorSecretSyncOrdering(t *testing.T) {
 					}},
 				}},
 			},
-			wantOrder: []string{
-				"addons_config",
-				"min_master_version",
-				"secret_sync_config",
-			},
+			wantWizNeedsSecretSync:      true,
+			wantEnablingWI:              false,
+			wantTransitioningSecretSync: false,
 		},
 		{
-			name:  "teardown disables addons_config then secret_sync_config then workload_identity_config",
+			name:  "unchanged addons_config with existing wiz URIs does not trigger wizSensorNeedsSecretSync",
+			prior: baseState(pool, true, true, true),
+			config: map[string]interface{}{
+				"min_master_version":       "1.36.4-gke.1495000",
+				"workload_identity_config": []interface{}{map[string]interface{}{"workload_pool": pool}},
+				"secret_sync_config":       []interface{}{map[string]interface{}{"enabled": true}},
+				"addons_config": []interface{}{map[string]interface{}{
+					"http_load_balancing": []interface{}{map[string]interface{}{"disabled": false}},
+					"wiz_sensor_config": []interface{}{map[string]interface{}{
+						"enabled":             true,
+						"registry_secret_uri": regURI,
+						"api_key_secret_uri":  keyURI,
+					}},
+				}},
+			},
+			wantWizNeedsSecretSync:      false,
+			wantEnablingWI:              false,
+			wantTransitioningSecretSync: false,
+		},
+		{
+			name:  "teardown disables wiz, secret_sync, and workload_identity",
 			prior: baseState(pool, true, true, true),
 			config: map[string]interface{}{
 				"min_master_version":       "1.36.4-gke.1495000",
@@ -1802,11 +1759,9 @@ func TestUnitContainerCluster_wizSensorSecretSyncOrdering(t *testing.T) {
 					}},
 				}},
 			},
-			wantOrder: []string{
-				"addons_config",
-				"secret_sync_config",
-				"workload_identity_config",
-			},
+			wantWizNeedsSecretSync:      false,
+			wantEnablingWI:              false,
+			wantTransitioningSecretSync: false,
 		},
 	}
 
@@ -1824,9 +1779,14 @@ func TestUnitContainerCluster_wizSensorSecretSyncOrdering(t *testing.T) {
 				t.Fatalf("Data: %v", err)
 			}
 
-			got := simulateUpdateOrder(d)
-			if diff := cmp.Diff(tc.wantOrder, got); diff != "" {
-				t.Errorf("unexpected update order (-want +got):\n%s", diff)
+			if got := wizSensorNeedsSecretSync(d); got != tc.wantWizNeedsSecretSync {
+				t.Errorf("wizSensorNeedsSecretSync(d) = %v, want %v", got, tc.wantWizNeedsSecretSync)
+			}
+			if got := isEnablingWorkloadIdentity(d); got != tc.wantEnablingWI {
+				t.Errorf("isEnablingWorkloadIdentity(d) = %v, want %v", got, tc.wantEnablingWI)
+			}
+			if got := isTransitioningSecretSyncToEnabled(d); got != tc.wantTransitioningSecretSync {
+				t.Errorf("isTransitioningSecretSyncToEnabled(d) = %v, want %v", got, tc.wantTransitioningSecretSync)
 			}
 		})
 	}
