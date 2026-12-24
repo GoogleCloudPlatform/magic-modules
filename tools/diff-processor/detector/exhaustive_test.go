@@ -845,6 +845,56 @@ func TestDetectExhaustiveMissingTests_NoUpdateResource(t *testing.T) {
 			t.Errorf("expected resource with only ForceNew fields and deletion_policy stub Update to have hasUpdate=false")
 		}
 
+		// 2b. Stub Update callback with only ForceNew fields + root labels (ForceNew=false)
+		// paired with effective_labels (ForceNew=true) -> hasUpdate == false
+		immutableLabelsRes := &schema.Resource{
+			Create: dummyCRUD,
+			Read:   dummyCRUD,
+			Update: dummyCRUD,
+			Delete: dummyCRUD,
+			Schema: map[string]*schema.Schema{
+				"name":             {Type: schema.TypeString, Required: true, ForceNew: true},
+				"deletion_policy":  {Type: schema.TypeString, Optional: true, Computed: true},
+				"labels":           {Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
+				"terraform_labels": {Type: schema.TypeMap, Computed: true, Elem: &schema.Schema{Type: schema.TypeString}},
+				"effective_labels": {Type: schema.TypeMap, Computed: true, ForceNew: true, Elem: &schema.Schema{Type: schema.TypeString}},
+			},
+		}
+		if hasUpdate(immutableLabelsRes, immutableLabelsRes.Schema) {
+			t.Errorf("expected immutable resource with root labels and ForceNew effective_labels stub Update to have hasUpdate=false")
+		}
+
+		// 2c. Updatable resource with mutable root labels (effective_labels ForceNew=false) -> hasUpdate == true
+		mutableLabelsRes := &schema.Resource{
+			Create: dummyCRUD,
+			Read:   dummyCRUD,
+			Update: dummyCRUD,
+			Delete: dummyCRUD,
+			Schema: map[string]*schema.Schema{
+				"name":             {Type: schema.TypeString, Required: true, ForceNew: true},
+				"labels":           {Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
+				"effective_labels": {Type: schema.TypeMap, Computed: true, Elem: &schema.Schema{Type: schema.TypeString}},
+			},
+		}
+		if !hasUpdate(mutableLabelsRes, mutableLabelsRes.Schema) {
+			t.Errorf("expected resource with mutable root labels (effective_labels ForceNew=false) to have hasUpdate=true")
+		}
+
+		// 2d. Resource with non-ForceNew root labels and no effective_labels -> hasUpdate == true
+		plainLabelsRes := &schema.Resource{
+			Create: dummyCRUD,
+			Read:   dummyCRUD,
+			Update: dummyCRUD,
+			Delete: dummyCRUD,
+			Schema: map[string]*schema.Schema{
+				"name":   {Type: schema.TypeString, Required: true, ForceNew: true},
+				"labels": {Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
+			},
+		}
+		if !hasUpdate(plainLabelsRes, plainLabelsRes.Schema) {
+			t.Errorf("expected resource with non-ForceNew labels and no effective_labels to have hasUpdate=true")
+		}
+
 		// 3. Updatable singleton with ForceNew scalar + mutable empty nested blocks (`basic {}`) -> hasUpdate == true
 		emptyBlockSingletonSchema := map[string]*schema.Schema{
 			"region": {Type: schema.TypeString, Optional: true, Computed: true, ForceNew: true},
@@ -2194,4 +2244,313 @@ func TestDetectExhaustiveMissingTests_BoolRepeatedBlocksEndToEnd(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDetectExhaustiveMissingTests_ImmutableRootLabels(t *testing.T) {
+	dummyCRUD := func(d *schema.ResourceData, meta interface{}) error { return nil }
+
+	t.Run("immutable resource adding root labels with ForceNew effective_labels", func(t *testing.T) {
+		const resName = "google_immutable_labeled"
+		resourceMap := map[string]*schema.Resource{
+			resName: {
+				Create: dummyCRUD,
+				Read:   dummyCRUD,
+				Update: dummyCRUD, // MMv1 stub Update for deletion_policy/labels/terraform_labels
+				Delete: dummyCRUD,
+			},
+		}
+		schemaDiff := diff.SchemaDiff{
+			resName: {
+				FlattenedSchema: diff.FlattenedSchemaRaw{
+					New: map[string]*schema.Schema{
+						"name":             {Type: schema.TypeString, Required: true, ForceNew: true},
+						"deletion_policy":  {Type: schema.TypeString, Optional: true, Computed: true},
+						"labels":           {Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
+						"terraform_labels": {Type: schema.TypeMap, Computed: true, Elem: &schema.Schema{Type: schema.TypeString}},
+						"effective_labels": {Type: schema.TypeMap, Computed: true, ForceNew: true, Elem: &schema.Schema{Type: schema.TypeString}},
+					},
+				},
+				Fields: map[string]diff.FieldDiff{
+					"labels":           {New: &schema.Schema{Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}}},
+					"terraform_labels": {New: &schema.Schema{Type: schema.TypeMap, Computed: true, Elem: &schema.Schema{Type: schema.TypeString}}},
+					"effective_labels": {New: &schema.Schema{Type: schema.TypeMap, Computed: true, ForceNew: true, Elem: &schema.Schema{Type: schema.TypeString}}},
+				},
+			},
+		}
+
+		// Covered by SET in _full and omission UNSET in _basic (no ResourceActionUpdate possible).
+		coveredTests := []*reader.Test{
+			{
+				Name: "TestAccImmutableLabeled_full",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							resName: {
+								"primary": {
+									"name":   `"n1"`,
+									"labels": `{"k": "v"}`,
+								},
+							},
+						},
+					},
+				},
+			},
+			{
+				Name: "TestAccImmutableLabeled_basic",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							resName: {
+								"primary": {
+									"name": `"n1"`,
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+
+		got, err := DetectExhaustiveTests(schemaDiff, resourceMap, coveredTests, ExhaustiveOptions{IncludeCovered: true})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		info := got[resName]
+		if info == nil {
+			t.Fatalf("expected resource info for %s", resName)
+		}
+		if len(info.IncompleteFields) != 0 {
+			t.Errorf("expected no incomplete fields, got %v:\n%s", info.IncompleteFields, FormatExhaustiveMarkdown(got))
+		}
+		st := info.Fields["labels"]
+		if st.Set.Status != StatusCovered {
+			t.Errorf("labels.Set = %+v, want COVERED", st.Set)
+		}
+		if st.Modify.Status != StatusExempt || st.Modify.ExemptCode != "resource_not_updatable" {
+			t.Errorf("labels.Modify = %+v, want EXEMPT (resource_not_updatable)", st.Modify)
+		}
+		if st.Unset.Status != StatusCovered || st.Unset.UnsetMode != UnsetModeOmitted {
+			t.Errorf("labels.Unset = %+v, want COVERED (omitted)", st.Unset)
+		}
+
+		// Without any test omitting labels, UNSET must still be reported MISSING.
+		missingUnset, err := DetectExhaustiveMissingTests(schemaDiff, resourceMap, coveredTests[:1], false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if missingInfo := missingUnset[resName]; missingInfo == nil ||
+			missingInfo.Fields["labels"].Unset.Status != StatusMissing ||
+			missingInfo.Fields["labels"].Modify.Status != StatusExempt {
+			t.Errorf("expected labels UNSET=MISSING and MODIFY=EXEMPT when labels is never omitted, got %+v", missingInfo)
+		}
+	})
+
+	t.Run("updatable resource with immutable root labels", func(t *testing.T) {
+		const resName = "google_updatable_immutable_labels"
+		resourceMap := map[string]*schema.Resource{
+			resName: {
+				Create: dummyCRUD,
+				Read:   dummyCRUD,
+				Update: dummyCRUD,
+				Delete: dummyCRUD,
+			},
+		}
+		schemaDiff := diff.SchemaDiff{
+			resName: {
+				FlattenedSchema: diff.FlattenedSchemaRaw{
+					New: map[string]*schema.Schema{
+						"name":             {Type: schema.TypeString, Required: true, ForceNew: true},
+						"description":      {Type: schema.TypeString, Optional: true},
+						"labels":           {Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
+						"effective_labels": {Type: schema.TypeMap, Computed: true, ForceNew: true, Elem: &schema.Schema{Type: schema.TypeString}},
+					},
+				},
+				Fields: map[string]diff.FieldDiff{
+					"description":      {New: &schema.Schema{Type: schema.TypeString, Optional: true}},
+					"labels":           {New: &schema.Schema{Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}}},
+					"effective_labels": {New: &schema.Schema{Type: schema.TypeMap, Computed: true, ForceNew: true, Elem: &schema.Schema{Type: schema.TypeString}}},
+				},
+			},
+		}
+
+		tests := []*reader.Test{
+			{
+				Name: "TestAccUpdatableImmutableLabels_update",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							resName: {
+								"primary": {
+									"name":        `"n1"`,
+									"description": `"d1"`,
+									"labels":      `{"k": "v"}`,
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							resName: {
+								"primary": {
+									"name":        `"n1"`,
+									"description": `"d2"`,
+									"labels":      `{"k": "v"}`,
+								},
+							},
+						},
+					},
+					{
+						reader.ResourceBlock: {
+							resName: {
+								"primary": {
+									"name":   `"n1"`,
+									"labels": `{"k": "v"}`,
+								},
+							},
+						},
+					},
+				},
+				PlanChecks: []reader.StepPlanChecks{
+					{},
+					{ResourceActions: map[string]string{resName + ".primary": "ResourceActionUpdate"}},
+					{ResourceActions: map[string]string{resName + ".primary": "ResourceActionUpdate"}},
+				},
+			},
+			{
+				Name: "TestAccUpdatableImmutableLabels_basic",
+				Steps: []reader.Step{
+					{
+						reader.ResourceBlock: {
+							resName: {
+								"primary": {
+									"name": `"n1"`,
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+
+		got, err := DetectExhaustiveTests(schemaDiff, resourceMap, tests, ExhaustiveOptions{IncludeCovered: true})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		info := got[resName]
+		if info == nil || len(info.IncompleteFields) != 0 {
+			t.Fatalf("expected all fields covered, got:\n%s", FormatExhaustiveMarkdown(got))
+		}
+		if st := info.Fields["labels"]; st.Modify.Status != StatusExempt || st.Modify.ExemptCode != "force_new" || st.Unset.Status != StatusCovered {
+			t.Errorf("labels = %+v, want MODIFY=EXEMPT(force_new) and UNSET=COVERED", st)
+		}
+		if st := info.Fields["description"]; st.Modify.Status != StatusCovered || st.Unset.Status != StatusCovered {
+			t.Errorf("description = %+v, want MODIFY=COVERED and UNSET=COVERED", st)
+		}
+	})
+
+	t.Run("updatable resource with mutable root labels still requires in-place MODIFY and UNSET", func(t *testing.T) {
+		const resName = "google_updatable_mutable_labels"
+		resourceMap := map[string]*schema.Resource{
+			resName: {
+				Create: dummyCRUD,
+				Read:   dummyCRUD,
+				Update: dummyCRUD,
+				Delete: dummyCRUD,
+			},
+		}
+		schemaDiff := diff.SchemaDiff{
+			resName: {
+				FlattenedSchema: diff.FlattenedSchemaRaw{
+					New: map[string]*schema.Schema{
+						"name":             {Type: schema.TypeString, Required: true, ForceNew: true},
+						"labels":           {Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
+						"effective_labels": {Type: schema.TypeMap, Computed: true, ForceNew: false, Elem: &schema.Schema{Type: schema.TypeString}},
+					},
+				},
+				Fields: map[string]diff.FieldDiff{
+					"labels":           {New: &schema.Schema{Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}}},
+					"effective_labels": {New: &schema.Schema{Type: schema.TypeMap, Computed: true, ForceNew: false, Elem: &schema.Schema{Type: schema.TypeString}}},
+				},
+			},
+		}
+		tests := []*reader.Test{
+			{
+				Name: "TestAccMutableLabels_full",
+				Steps: []reader.Step{
+					{reader.ResourceBlock: {resName: {"primary": {"name": `"n1"`, "labels": `{"k": "v"}`}}}},
+				},
+			},
+			{
+				Name: "TestAccMutableLabels_basic",
+				Steps: []reader.Step{
+					{reader.ResourceBlock: {resName: {"primary": {"name": `"n1"`}}}},
+				},
+			},
+		}
+
+		got, err := DetectExhaustiveMissingTests(schemaDiff, resourceMap, tests, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		info := got[resName]
+		if info == nil {
+			t.Fatalf("expected mutable labels without in-place MODIFY/UNSET to be flagged incomplete")
+		}
+		if st := info.Fields["labels"]; st.Set.Status != StatusCovered || st.Modify.Status != StatusMissing || st.Unset.Status != StatusMissing {
+			t.Errorf("labels = %+v, want SET=COVERED, MODIFY=MISSING, UNSET=MISSING", st)
+		}
+	})
+
+	t.Run("nested labels does not inherit root effective_labels ForceNew", func(t *testing.T) {
+		const resName = "google_nested_labels"
+		resourceMap := map[string]*schema.Resource{
+			resName: {
+				Create: dummyCRUD,
+				Read:   dummyCRUD,
+				Update: dummyCRUD,
+				Delete: dummyCRUD,
+			},
+		}
+		schemaDiff := diff.SchemaDiff{
+			resName: {
+				FlattenedSchema: diff.FlattenedSchemaRaw{
+					New: map[string]*schema.Schema{
+						"name":             {Type: schema.TypeString, Required: true, ForceNew: true},
+						"effective_labels": {Type: schema.TypeMap, Computed: true, ForceNew: true, Elem: &schema.Schema{Type: schema.TypeString}},
+						"config":           {Type: schema.TypeList, Optional: true, MaxItems: 1, Elem: &schema.Resource{}},
+						"config.labels":    {Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
+					},
+				},
+				Fields: map[string]diff.FieldDiff{
+					"config.labels": {New: &schema.Schema{Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}}},
+				},
+			},
+		}
+		tests := []*reader.Test{
+			{
+				Name: "TestAccNestedLabels_full",
+				Steps: []reader.Step{
+					{reader.ResourceBlock: {resName: {"primary": {"name": `"n1"`, "config.labels": `{"k": "v"}`}}}},
+				},
+			},
+			{
+				Name: "TestAccNestedLabels_basic",
+				Steps: []reader.Step{
+					{reader.ResourceBlock: {resName: {"primary": {"name": `"n1"`, "config": `{}`}}}},
+				},
+			},
+		}
+
+		got, err := DetectExhaustiveMissingTests(schemaDiff, resourceMap, tests, false)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		info := got[resName]
+		if info == nil {
+			t.Fatalf("expected nested config.labels without ForceNew to remain incomplete")
+		}
+		if st := info.Fields["config.labels"]; st.Modify.Status != StatusMissing || st.Unset.Status != StatusMissing {
+			t.Errorf("config.labels = %+v, want MODIFY=MISSING and UNSET=MISSING", st)
+		}
+	})
 }
