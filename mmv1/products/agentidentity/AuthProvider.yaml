@@ -28,6 +28,7 @@ custom_code:
   post_read: "templates/terraform/post_read/agent_identity_auth_provider.go.tmpl"
   decoder: "templates/terraform/decoders/agent_identity_auth_provider.go.tmpl"
   post_create: "templates/terraform/post_create/sleep.go.tmpl"
+  pre_update: "templates/terraform/pre_update/agent_identity_auth_provider.go.tmpl"
   post_update: "templates/terraform/post_create/sleep.go.tmpl"
   post_delete: "templates/terraform/post_delete/sleep.go.tmpl"
   test_check_destroy: "templates/terraform/custom_check_destroy/agent_identity_auth_provider.go.tmpl"
@@ -443,3 +444,14 @@ samples:
   - name: "agent_identity_auth_provider_three_legged_oauth_write_only"
     primary_resource_id: "default"
     exclude_basic_doc: true
+  - name: "agent_identity_auth_provider_api_key_workload_ids"
+    primary_resource_id: "default"
+    exclude_basic_doc: true
+    steps:
+      - name: "agent_identity_auth_provider_api_key_workload_ids"
+        ignore_read_extra:
+          - "auth_provider_type_params"
+      # Only workload_ids changes, so the update must not send the unchanged api_key.
+      - name: "agent_identity_auth_provider_api_key_workload_ids_update"
+        ignore_read_extra:
+          - "auth_provider_type_params"
