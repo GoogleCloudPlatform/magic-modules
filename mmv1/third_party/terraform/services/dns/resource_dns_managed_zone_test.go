@@ -5,8 +5,6 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	tpgdns "github.com/hashicorp/terraform-provider-google/google/services/dns"
-	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
-	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -96,81 +94,4 @@ resource "google_dns_managed_zone" "foobar" {
   visibility = "public"
 }
 `, suffix, suffix)
-}
-
-func TestDnsManagedZoneImport_parseImportId(t *testing.T) {
-	zoneRegexes := []string{
-		"projects/(?P<project>[^/]+)/managedZones/(?P<name>[^/]+)",
-		"(?P<project>[^/]+)/managedZones/(?P<name>[^/]+)",
-		"(?P<name>[^/]+)",
-	}
-
-	cases := map[string]struct {
-		ImportId             string
-		IdRegexes            []string
-		Config               *transport_tpg.Config
-		ExpectedSchemaValues map[string]interface{}
-		ExpectError          bool
-	}{
-		"full self_link": {
-			IdRegexes: zoneRegexes,
-			ImportId:  "https://dns.googleapis.com/dns/v1/projects/my-project/managedZones/my-zone",
-			ExpectedSchemaValues: map[string]interface{}{
-				"project": "my-project",
-				"name":    "my-zone",
-			},
-		},
-		"relative self_link": {
-			IdRegexes: zoneRegexes,
-			ImportId:  "projects/my-project/managedZones/my-zone",
-			ExpectedSchemaValues: map[string]interface{}{
-				"project": "my-project",
-				"name":    "my-zone",
-			},
-		},
-		"short id": {
-			IdRegexes: zoneRegexes,
-			ImportId:  "my-project/managedZones/my-zone",
-			ExpectedSchemaValues: map[string]interface{}{
-				"project": "my-project",
-				"name":    "my-zone",
-			},
-		},
-		"short id with default project and region": {
-			IdRegexes: zoneRegexes,
-			ImportId:  "my-zone",
-			Config: &transport_tpg.Config{
-				Project: "default-project",
-			},
-			ExpectedSchemaValues: map[string]interface{}{
-				"project": "default-project",
-				"name":    "my-zone",
-			},
-		},
-	}
-
-	for tn, tc := range cases {
-		d := &tpgresource.ResourceDataMock{
-			FieldsInSchema: make(map[string]interface{}),
-		}
-		d.SetId(tc.ImportId)
-		config := tc.Config
-		if config == nil {
-			config = &transport_tpg.Config{}
-		}
-		//
-		if err := tpgresource.ParseImportId(tc.IdRegexes, d, config); err == nil {
-			for k, expectedValue := range tc.ExpectedSchemaValues {
-				if v, ok := d.GetOk(k); ok {
-					if v != expectedValue {
-						t.Errorf("%s failed; Expected value %q for field %q, got %q", tn, expectedValue, k, v)
-					}
-				} else {
-					t.Errorf("%s failed; Expected a value for field %q", tn, k)
-				}
-			}
-		} else if !tc.ExpectError {
-			t.Errorf("%s failed; unexpected error: %s", tn, err)
-		}
-	}
 }

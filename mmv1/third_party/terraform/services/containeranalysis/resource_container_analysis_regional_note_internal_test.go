@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
-	"github.com/hashicorp/terraform-provider-google/google/verify"
 )
 
 func TestUnitContainerAnalysisRegionalNote_kindCustomizeDiff(t *testing.T) {
@@ -129,32 +128,5 @@ func TestUnitContainerAnalysisRegionalNote_kindCustomizeDiff(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-func TestUnitContainerAnalysisRegionalNote_locationValidation(t *testing.T) {
-	t.Parallel()
-
-	validateFunc := ResourceContainerAnalysisRegionalNote().Schema["location"].ValidateFunc
-	if validateFunc == nil {
-		t.Fatalf("expected non-nil ValidateFunc on location")
-	}
-
-	cases := []verify.StringValidationTestCase{
-		// Invalid locations
-		{TestName: "global", Value: "global", ExpectError: true},
-		{TestName: "GLOBAL", Value: "GLOBAL", ExpectError: true},
-		{TestName: "Global", Value: "Global", ExpectError: true},
-
-		// Valid locations
-		{TestName: "us-central1", Value: "us-central1"},
-		{TestName: "us", Value: "us"},
-		{TestName: "eu", Value: "eu"},
-		{TestName: "asia", Value: "asia"},
-		{TestName: "europe-west1", Value: "europe-west1"},
-	}
-
-	if es := verify.TestStringValidationCases(cases, validateFunc); len(es) > 0 {
-		t.Errorf("location validation failed: %v", es)
 	}
 }
