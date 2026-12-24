@@ -107,8 +107,14 @@ if enableDropProtectionOk && dropProtection {
 	})
 	if err != nil {
 		return fmt.Errorf("Error updating enableDropDatabaseProtection on Database: %s", err)
-	} else {
-		log.Printf("[DEBUG] Finished updating enableDropDatabaseProtection %q: %#v", d.Id(), res)
 	}
+
+	err = SpannerOperationWaitTime(
+		config, res, project, "Enabling drop protection on Database", userAgent,
+		d.Timeout(schema.TimeoutCreate))
+	if err != nil {
+		return fmt.Errorf("Error waiting to enable drop protection on Database: %s", err)
+	}
+	log.Printf("[DEBUG] Finished updating enableDropDatabaseProtection %q: %#v", d.Id(), res)
 }
 
