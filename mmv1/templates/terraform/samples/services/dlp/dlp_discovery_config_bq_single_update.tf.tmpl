@@ -1,0 +1,70 @@
+resource "google_data_loss_prevention_inspect_template" "basic" {
+  parent       = "projects/{{index $.TestEnvVars "project"}}"
+  description  = "Description"
+  display_name = "Display"
+
+  inspect_config {
+    info_types {
+      name = "EMAIL_ADDRESS"
+    }
+  }
+}
+
+resource "google_bigquery_dataset" "default" {
+  dataset_id                  = "{{index $.ResourceIdVars "dataset_id"}}"
+  friendly_name               = "terraform-test"
+  description                 = "Description for the dataset created by terraform"
+  location                    = "US"
+  default_table_expiration_ms = 3600000
+
+  labels = {
+    env = "default"
+  }
+}
+
+resource "google_bigquery_table" "default" {
+  dataset_id          = google_bigquery_dataset.default.dataset_id
+  table_id            = "{{index $.ResourceIdVars "table_id"}}"
+  deletion_protection = false
+
+  labels = {
+    env = "default"
+  }
+
+  schema = <<EOF
+[
+  {
+    "name": "quantity",
+    "type": "NUMERIC",
+    "mode": "NULLABLE",
+    "description": "The quantity"
+  },
+  {
+    "name": "name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Name of the object"
+  }
+]
+EOF
+}
+
+resource "google_data_loss_prevention_discovery_config" "{{$.PrimaryResourceId}}" {
+  parent       = "projects/{{index $.TestEnvVars "project"}}/locations/{{index $.TestEnvVars "location"}}"
+  location     = "{{index $.TestEnvVars "location"}}"
+  display_name = "display name"
+  status       = "RUNNING"
+
+  targets {
+    big_query_target {
+      filter {
+        table_reference {
+          project_id = "{{index $.TestEnvVars "project"}}"
+          dataset_id = google_bigquery_dataset.default.dataset_id
+          table_id   = google_bigquery_table.default.table_id
+        }
+      }
+    }
+  }
+  inspect_templates = ["projects/{{index $.TestEnvVars "project"}}/inspectTemplates/${google_data_loss_prevention_inspect_template.basic.name}"]
+}

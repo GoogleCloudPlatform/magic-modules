@@ -17,8 +17,8 @@ jobs:
     - name: Check for submodules
       run: |
         output=$(git submodule status --recursive 2>&1)
-        if [ ! -z $output ]; then
-          echo $output
+        if [ -n "$output" ]; then
+          echo "$output"
           echo "Submodules are not allowed"
           exit 1
         else

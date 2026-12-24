@@ -52,6 +52,7 @@ samples:
         include_step_doc: true
       - name: integrations_integration_version_update
       - name: integrations_integration_version_unset_nested
+      - name: integrations_integration_version_re_enable_logging
       - name: integrations_integration_version_unset
 parameters:
   - name: location

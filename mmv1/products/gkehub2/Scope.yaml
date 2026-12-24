@@ -18,7 +18,7 @@ description: |
 references:
   guides:
     Registering a Cluster: https://cloud.google.com/anthos/multicluster-management/connect/registering-a-cluster#register_cluster
-  api: https://cloud.google.com/anthos/fleet-management/docs/reference/rest/v1/projects.locations.scopes
+  api: https://docs.cloud.google.com/anthos/fleet-management/docs/reference/rest/v1/projects.locations.scopes
 docs:
 base_url: projects/{{project}}/locations/global/scopes
 self_link: projects/{{project}}/locations/global/scopes/{{scope_id}}
@@ -54,6 +54,14 @@ samples:
       - name: gkehub_scope_basic
         resource_id_vars:
           resource_name: my-scope
+  - name: gkehub_scope_update
+    primary_resource_id: scope
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: scope
+    steps:
+      - name: gkehub_scope_basic
+      - name: gkehub_scope_update
 parameters:
 properties:
   - name: scopeId

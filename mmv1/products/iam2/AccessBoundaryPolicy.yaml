@@ -42,16 +42,23 @@ custom_code:
 samples:
   - name: iam_access_boundary_policy_basic
     primary_resource_id: example
-    exclude_test: true
+    sequential_test_group: AccessBoundaryPolicy
+    resource_id_vars:
+      policy_name: my-ab-policy
+      project_id: my-project
+      access_level_title: chromeos_no_lock
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
     steps:
-      - name: iam_access_boundary_policy_basic
-        resource_id_vars:
-          policy_name: my-ab-policy
-          project_id: my-project
-          access_level_title: chromeos_no_lock
-        test_env_vars:
-          org_id: ORG_ID
-          billing_account: BILLING_ACCT
+      - vars:
+          display_name: My AB policy
+          rule_description: AB rule
+          condition_title: Access level expr
+      - vars:
+          display_name: My updated AB policy
+          rule_description: updated AB rule
+          condition_title: null
 parameters:
 properties:
   - name: name

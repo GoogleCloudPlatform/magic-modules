@@ -1,0 +1,27 @@
+resource "google_dialogflow_cx_agent" "agent" {
+  display_name          = "{{index $.ResourceIdVars "agent_name"}}"
+  location              = "global"
+  default_language_code = "en"
+  time_zone             = "America/New_York"
+  description           = "Example description."
+}
+
+resource "google_dialogflow_cx_generative_settings" "{{$.PrimaryResourceId}}" {
+  parent = google_dialogflow_cx_agent.agent.id
+
+  knowledge_connector_settings {
+    business = "updated business"
+    agent    = "updated agent"
+  }
+
+  fallback_settings {
+    selected_prompt = "example prompt"
+    prompt_templates {
+      display_name = "example prompt"
+      prompt_text  = "example prompt text"
+      frozen       = false
+    }
+  }
+
+  language_code = "en"
+}

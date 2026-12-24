@@ -17,12 +17,12 @@ resource "google_compute_organization_security_policy_rule" "{{$.PrimaryResource
 
   header_action {
     request_headers_to_adds {
-      header_name  = "X-Forwarded-For"
-      header_value = "true"
+      header_name  = "{{index $.Vars "header_name_1"}}"
+      header_value = "{{index $.Vars "header_value_1"}}"
     }
     request_headers_to_adds {
-      header_name  = "X-Custom-Header"
-      header_value = "custom-value"
+      header_name  = "{{index $.Vars "header_name_2"}}"
+      header_value = "{{index $.Vars "header_value_2"}}"
     }
   }
 

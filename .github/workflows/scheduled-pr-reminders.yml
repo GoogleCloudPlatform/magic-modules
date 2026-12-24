@@ -10,7 +10,9 @@ jobs:
   send-pr-reminders:
     if: github.repository == 'GoogleCloudPlatform/magic-modules'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
+      contents: read
       pull-requests: write
     steps:
       - name: Checkout Repository
@@ -20,10 +22,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
-          go-version: '1.26.10'
-          cache-dependency-path: |
-            .ci/magician/go.sum
-            tools/issue-labeler/go.sum
+          go-version: '1.26.12'
+          cache: false
       - name: Build magician
         run: |
           cd .ci/magician

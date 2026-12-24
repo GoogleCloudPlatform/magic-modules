@@ -25,7 +25,7 @@ description: |-
   instead.
 references:
   guides:
-    'Conversational Analytics API overview': 'https://cloud.google.com/gemini/data-agents/conversational-analytics-api/overview'
+    'Conversational Analytics API overview': 'https://docs.cloud.google.com/gemini/data-agents/conversational-analytics-api/overview'
   api: 'https://cloud.google.com/gemini/docs/conversational-analytics-api/reference/rest/v1/projects.locations.dataAgents'
 base_url: 'projects/{{project}}/locations/{{location}}/dataAgents'
 self_link: 'projects/{{project}}/locations/{{location}}/dataAgents/{{data_agent_id}}'
@@ -87,6 +87,38 @@ samples:
           kms_key_name: 'kms-key'
         test_vars_overrides:
           kms_key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
+  - name: gemini_data_analytics_data_agent_update
+    primary_resource_id: agent
+    exclude_basic_doc: true
+    resource_id_vars:
+      data_agent: "data-agent-"
+      data_agent_ds: "data_agent_ds_"
+      graph: "graph_"
+      job_pg: "job_pg_"
+      routine: "routine_"
+      sales: "sales_"
+      studio_published_ds: "studio-published-ds"
+      studio_staging_ds: "studio-staging-ds"
+    test_vars_overrides:
+      studio_published_ds: '"studio-published-ds-" + randomSuffix'
+      studio_staging_ds: '"studio-staging-ds-" + randomSuffix'
+    steps:
+      - name: gemini_data_analytics_data_agent_update_basic
+      - name: gemini_data_analytics_data_agent_update_updated
+      - name: gemini_data_analytics_data_agent_update_studio
+  - name: gemini_data_analytics_data_agent_bigquery_agent_analytics
+    primary_resource_id: agent
+    exclude_basic_doc: true
+    resource_id_vars:
+      analytics_1: "analytics_1_"
+      analytics_2: "analytics_2_"
+      bq_analytics: "bq-analytics-"
+      bq_analytics_ds: "bq_analytics_ds_"
+      sales: "sales_"
+    steps:
+      - name: gemini_data_analytics_data_agent_bigquery_agent_analytics_basic
+      - name: gemini_data_analytics_data_agent_bigquery_agent_analytics_updated
+      - name: gemini_data_analytics_data_agent_bigquery_agent_analytics_cleared
 parameters:
   - name: 'location'
     type: String

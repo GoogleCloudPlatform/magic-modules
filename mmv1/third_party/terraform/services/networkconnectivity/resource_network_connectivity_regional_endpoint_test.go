@@ -22,6 +22,7 @@ func TestAccNetworkConnectivityRegionalEndpoint_addressUri(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckNetworkConnectivityRegionalEndpointDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccNetworkConnectivityRegionalEndpoint_addressUri(context),

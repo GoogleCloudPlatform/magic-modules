@@ -1,0 +1,27 @@
+resource "google_bigquery_dataset" "test" {
+  dataset_id = "{{index $.ResourceIdVars "dataset_id"}}"
+}
+
+resource "google_bigquery_routine" "{{$.PrimaryResourceId}}" {
+  dataset_id      = google_bigquery_dataset.test.dataset_id
+  routine_id      = "{{index $.ResourceIdVars "routine_id"}}"
+  routine_type    = "TABLE_VALUED_FUNCTION"
+  language        = "SQL"
+  description     = "Gets every row from a table."
+  definition_body = "SELECT * FROM t1"
+
+  arguments {
+    name          = "t1"
+    argument_kind = "FIXED_TABLE"
+    table_type {
+      columns {
+        name = "year1"
+        type = "{\"typeKind\" :  \"INT64\"}"
+      }
+      columns {
+        name = "year2"
+        type = "{\"typeKind\" :  \"INT64\"}"
+      }
+    }
+  }
+}

@@ -1178,6 +1178,15 @@ func ResourceBigQueryTable() *schema.Resource {
 							ForceNew:    true,
 							Description: "The table format the metadata only snapshots are stored in.",
 						},
+						// MetadataExportMode: [Optional] The type of Metadata Export for BigLake Managed Tables.
+						// Possible values: "ASYNC", "MANUAL"
+						"metadata_export_mode": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Computed:    true,
+							ForceNew:    true,
+							Description: `The type of Metadata Export for BigLake Managed Tables. Possible values: ["ASYNC", "MANUAL"]. See https://cloud.google.com/bigquery/docs/reference/rest/v2/tables#BigLakeConfiguration for more details.`,
+						},
 					},
 				},
 			},
@@ -1744,6 +1753,7 @@ func ResourceBigQueryTable() *schema.Resource {
 			"external_catalog_table_options": {
 				Type:        schema.TypeList,
 				Optional:    true,
+				Computed:    true,
 				MaxItems:    1,
 				Description: `Options defining open source compatible table.`,
 				Elem: &schema.Resource{
@@ -3605,6 +3615,7 @@ func flattenBigLakeConfiguration(blc map[string]interface{}) ([]map[string]inter
 	result["storage_uri"], _ = blc["storageUri"].(string)
 	result["file_format"], _ = blc["fileFormat"].(string)
 	result["table_format"], _ = blc["tableFormat"].(string)
+	result["metadata_export_mode"], _ = blc["metadataExportMode"].(string)
 
 	return []map[string]interface{}{result}, nil
 }
@@ -3628,6 +3639,10 @@ func expandBigLakeConfiguration(cfg interface{}) (map[string]interface{}, error)
 
 	if v, ok := raw["table_format"]; ok {
 		blc["tableFormat"] = v.(string)
+	}
+
+	if v, ok := raw["metadata_export_mode"]; ok && v.(string) != "" {
+		blc["metadataExportMode"] = v.(string)
 	}
 
 	return blc, nil

@@ -33,8 +33,9 @@ timeouts:
 # Skip sweeper due to non-standard URL
 exclude_sweeper: true
 custom_code:
-  encoder: templates/terraform/encoders/wrap_object_with_template_id.go.tmpl
-  update_encoder: templates/terraform/encoders/wrap_object.go.tmpl
+  constants: templates/terraform/constants/dlp_deidentify_template.go.tmpl
+  encoder: templates/terraform/encoders/dlp_deidentify_template_create.go.tmpl
+  update_encoder: templates/terraform/encoders/dlp_deidentify_template_update.go.tmpl
   decoder: templates/terraform/decoders/dlp_template_id.go.tmpl
   custom_import: templates/terraform/custom_import/dlp_import.go.tmpl
 samples:
@@ -67,12 +68,115 @@ samples:
   - name: dlp_deidentify_template_with_template_id
     primary_resource_id: with_template_id
     exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dlp/dlp_deidentify_template_with_template_id.tf.tmpl
+    resource_id_vars:
+      name: my-template
+    test_env_vars:
+      project: PROJECT_NAME
     steps:
       - name: dlp_deidentify_template_with_template_id
-        resource_id_vars:
-          name: my-template
-        test_env_vars:
-          project: PROJECT_NAME
+        vars:
+          bucket_0_boolean_value: 'true'
+          bucket_0_string_value: null
+          bucket_1_boolean_value: 'false'
+          bucket_1_string_value: null
+      - name: dlp_deidentify_template_with_template_id_false
+        vars:
+          bucket_0_boolean_value: 'false'
+          bucket_0_string_value: null
+          bucket_1_boolean_value: null
+          bucket_1_string_value: HIGH
+      - name: dlp_deidentify_template_with_template_id_true
+        vars:
+          bucket_0_boolean_value: 'true'
+          bucket_0_string_value: null
+          bucket_1_boolean_value: null
+          bucket_1_string_value: HIGH
+      - name: dlp_deidentify_template_with_template_id_unset
+        vars:
+          bucket_0_boolean_value: null
+          bucket_0_string_value: REDACTED
+          bucket_1_boolean_value: null
+          bucket_1_string_value: HIGH
+      - name: dlp_deidentify_template_with_template_id_record
+        config_path: templates/terraform/samples/services/dlp/dlp_deidentify_template_with_template_id_record.tf.tmpl
+  - name: dlp_deidentify_template_image_transformations_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      organization: ORG_ID
+    steps:
+      - name: dlp_deidentify_template_image_transformations_basic
+      - name: dlp_deidentify_template_image_transformations_update
+  - name: dlp_deidentify_template_info_type_transformations_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_env_vars:
+      organization: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKey(t).CryptoKey.Name
+    steps:
+      - name: dlp_deidentify_template_info_type_transformations_start
+      - name: dlp_deidentify_template_info_type_transformations_update
+  - name: dlp_deidentify_template_primitive_transformations_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_env_vars:
+      organization: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKey(t).CryptoKey.Name
+    steps:
+      - name: dlp_deidentify_template_primitive_transformations_start
+      - name: dlp_deidentify_template_primitive_transformations_update
+  - name: dlp_deidentify_template_bucketing_config_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    test_env_vars:
+      organization: ORG_ID
+    steps:
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_integer_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_float_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_timestamp_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_time_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_date_value
+      - name: dlp_deidentify_template_primitive_transformations_bucketing_config_day_of_week_value
+  - name: dlp_deidentify_template_date_shift_config_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_env_vars:
+      organization: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKey(t).CryptoKey.Name
+    steps:
+      - name: dlp_deidentify_template_primitive_transformations_date_shift_config_transient
+      - name: dlp_deidentify_template_primitive_transformations_date_shift_config_unwrapped
+      - name: dlp_deidentify_template_primitive_transformations_date_shift_config_kms_wrapped
+  - name: dlp_deidentify_template_fixed_size_bucketing_config_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    test_env_vars:
+      organization: ORG_ID
+    steps:
+      - name: dlp_deidentify_template_primitive_transformations_fixed_size_bucketing_config_integer_value
+      - name: dlp_deidentify_template_primitive_transformations_fixed_size_bucketing_config_float_value
+  - name: dlp_deidentify_template_record_transformations_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      kms_key_name: kms-key
+    test_env_vars:
+      organization: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKey(t).CryptoKey.Name
+    steps:
+      - name: dlp_deidentify_template_record_transformations_start
+      - name: dlp_deidentify_template_record_transformations_update
 parameters:
   - name: parent
     type: String
@@ -304,6 +408,7 @@ properties:
                               type: NestedObject
                               description: |
                                 Represents a time of day.
+                              allow_empty_object: true
                               properties:
                                 - name: hours
                                   type: Integer
@@ -819,6 +924,7 @@ properties:
                                   - name: timeValue
                                     type: NestedObject
                                     description: Represents a time of day.
+                                    allow_empty_object: true
                                     properties:
                                       - name: hours
                                         type: Integer
@@ -879,6 +985,7 @@ properties:
                                   - name: timeValue
                                     type: NestedObject
                                     description: Represents a time of day.
+                                    allow_empty_object: true
                                     properties:
                                       - name: hours
                                         type: Integer
@@ -933,6 +1040,9 @@ properties:
                                   - name: stringValue
                                     type: String
                                     description: A string value.
+                                  - name: booleanValue
+                                    type: Boolean
+                                    description: A boolean value.
                                   - name: timestampValue
                                     type: String
                                     description: |
@@ -940,6 +1050,7 @@ properties:
                                   - name: timeValue
                                     type: NestedObject
                                     description: Represents a time of day.
+                                    allow_empty_object: true
                                     properties:
                                       - name: hours
                                         type: Integer
@@ -1168,6 +1279,7 @@ properties:
                                       - name: timeValue
                                         type: NestedObject
                                         description: Represents a time of day.
+                                        allow_empty_object: true
                                         properties:
                                           - name: hours
                                             type: Integer
@@ -1261,6 +1373,7 @@ properties:
                             - name: timeValue
                               type: NestedObject
                               description: Represents a time of day.
+                              allow_empty_object: true
                               properties:
                                 - name: hours
                                   type: Integer
@@ -1544,6 +1657,7 @@ properties:
                             - name: timeValue
                               type: NestedObject
                               description: Represents a time of day.
+                              allow_empty_object: true
                               properties:
                                 - name: hours
                                   type: Integer
@@ -1609,6 +1723,7 @@ properties:
                             - name: timeValue
                               type: NestedObject
                               description: Represents a time of day.
+                              allow_empty_object: true
                               properties:
                                 - name: hours
                                   type: Integer
@@ -1695,6 +1810,7 @@ properties:
                                   - name: timeValue
                                     type: NestedObject
                                     description: Represents a time of day.
+                                    allow_empty_object: true
                                     properties:
                                       - name: hours
                                         type: Integer
@@ -1758,6 +1874,7 @@ properties:
                                   - name: timeValue
                                     type: NestedObject
                                     description: Represents a time of day.
+                                    allow_empty_object: true
                                     properties:
                                       - name: hours
                                         type: Integer
@@ -1822,6 +1939,7 @@ properties:
                                   - name: timeValue
                                     type: NestedObject
                                     description: Represents a time of day.
+                                    allow_empty_object: true
                                     properties:
                                       - name: hours
                                         type: Integer
@@ -2216,6 +2334,7 @@ properties:
                                       - name: timeValue
                                         type: NestedObject
                                         description: Represents a time of day.
+                                        allow_empty_object: true
                                         properties:
                                           - name: hours
                                             type: Integer
@@ -2557,6 +2676,7 @@ properties:
                                             - name: timeValue
                                               type: NestedObject
                                               description: Represents a time of day.
+                                              allow_empty_object: true
                                               properties:
                                                 - name: hours
                                                   type: Integer
@@ -2617,6 +2737,7 @@ properties:
                                             - name: timeValue
                                               type: NestedObject
                                               description: Represents a time of day.
+                                              allow_empty_object: true
                                               properties:
                                                 - name: hours
                                                   type: Integer
@@ -2678,6 +2799,7 @@ properties:
                                             - name: timeValue
                                               type: NestedObject
                                               description: Represents a time of day.
+                                              allow_empty_object: true
                                               properties:
                                                 - name: hours
                                                   type: Integer
@@ -3088,6 +3210,7 @@ properties:
                                       - name: timeValue
                                         type: NestedObject
                                         description: Represents a time of day.
+                                        allow_empty_object: true
                                         properties:
                                           - name: hours
                                             type: Integer

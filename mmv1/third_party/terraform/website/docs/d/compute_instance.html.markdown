@@ -111,6 +111,10 @@ The following arguments are supported:
 
 * `key_revocation_action_type` - Action to be taken when a customer's encryption key is revoked.
 
+* `local_ssd_encryption_mode` - Specifies which method is used for encrypting the Local SSDs attached to the VM.
+
+* `private_ipv6_google_access` - The private IPv6 google access type for the VM.
+
 ---
 
 <a name="nested_boot_disk"></a>The `boot_disk` block supports:
@@ -172,6 +176,8 @@ The following arguments are supported:
 * `service_class_id` - Producer Service's Service class Id for the region of this network interface. Can only be used with `network_attachment`. It is not possible to use on its own; however, `network_attachment` can be used without `service_class_id`.
 
 <a name="nested_access_config"></a>The `access_config` block supports:
+
+* `name` - The name of this access configuration.
 
 * `nat_ip` - The IP address that is be 1:1 mapped to the instance's
     network ip.

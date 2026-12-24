@@ -1,0 +1,25 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+{{- if not $.ProductMetadata.IsTgcCompiler }}
+// IsIntegrationConnectorsEventSubscriptionTransientError retries only when
+// creating an Integration Connectors EventSubscription fails with a transient
+// internal LRO error (code 13), which frequently occurs immediately after the
+// parent connection transitions to ACTIVE while eventing infrastructure settles.
+// Narrowed to Create LRO failures so Read/Update/Delete errors are never retried.
+func IsIntegrationConnectorsEventSubscriptionTransientError(err error) (bool, string) {
+	if err != nil && strings.Contains(err.Error(), "Error waiting for Creating EventSubscription: Error code 13, message: an internal error has occurred") {
+		return true, "Waiting for Integration Connectors EventSubscription transient internal error during creation"
+	}
+	return false, ""
+}
+{{- end }}

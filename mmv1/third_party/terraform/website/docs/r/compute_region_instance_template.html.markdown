@@ -387,13 +387,15 @@ The following arguments are supported:
 * `enable_display` - (Optional, ) Enable [Virtual Displays](https://cloud.google.com/compute/docs/instances/enable-instance-virtual-display#verify_display_driver) on this instance.
 **Note**: [`allow_stopping_for_update`](#allow_stopping_for_update) must be set to true in order to update this field.
 
-* `confidential_instance_config` (Optional) - Enable [Confidential Mode](https://cloud.google.com/compute/confidential-vm/docs/about-cvm) on this VM. Structure is [documented below](#nested_confidential_instance_config)
+* `confidential_instance_config` (Optional) - Enable [Confidential Mode](https://docs.cloud.google.com/compute/confidential-vm/docs/about-cvm) on this VM. Structure is [documented below](#nested_confidential_instance_config)
 
 * `advanced_machine_features` (Optional) - Configure Nested Virtualisation and Simultaneous Hyper Threading on this VM. Structure is [documented below](#nested_advanced_machine_features)
 
 * `partner_metadata` - (optional) [Beta](../guides/provider_versions.html.markdown) key/value pair represents partner metadata assigned to instance template where key represent a defined namespace and value is a json string represent the entries associted with the namespace.
 
 * `key_revocation_action_type` - (optional) Action to be taken when a customer's encryption key is revoked. Supports `STOP` and `NONE`, with `NONE` being the default.
+
+* `private_ipv6_google_access` - (Optional) The private IPv6 google access type for VMs. If not specified, uses `INHERIT_FROM_SUBNETWORK` as default. Possible values are `INHERIT_FROM_SUBNETWORK`, `ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE`, and `ENABLE_BIDIRECTIONAL_ACCESS_TO_GOOGLE`.
 
 * `deletion_policy` - (Optional) Whether Terraform will be prevented from destroying the resource. Defaults to "DELETE".
     When a 'terraform destroy' or 'terraform apply' would delete the resource,
@@ -461,8 +463,6 @@ The following arguments are supported:
     or READ_ONLY. If you are attaching or creating a boot disk, this must
     read-write mode.
 
-* `architecture` - (Optional) The architecture of the attached disk. Valid values are `ARM64` or `x86_64`.
-
 * `source` - (Optional) The name (**not self_link**)
     of the disk (such as those managed by `google_compute_disk`) to attach.
 ~> **Note:** Either `source`, `source_image`, or `source_snapshot` is **required** in a disk block unless the disk type is `local-ssd`. Check the API [docs](https://cloud.google.com/compute/docs/reference/rest/v1/instanceTemplates/insert) for details.
@@ -473,6 +473,8 @@ The following arguments are supported:
 * `disk_size_gb` - (Optional) The size of the image in gigabytes. If not
     specified, it will inherit the size of its base image. For SCRATCH disks,
     the size must be exactly 375GB.
+
+* `architecture` - (Optional) The architecture of the attached disk. Valid values are `ARM64` or `X86_64`.
 
 * `labels` - (Optional) A set of ket/value label pairs to assign to disk created from
     this template
@@ -496,6 +498,16 @@ The following arguments are supported:
     For example:
     * `https://www.googleapis.com/compute/v1/projects/{project}/zones/{zone}/storagePools/{storagePool}`
     * `/projects/{project}/zones/{zone}/storagePools/{storagePool}`
+
+* `description` - (Optional) An optional description of this disk. Provide this property when you create the resource.
+
+* `enable_confidential_compute` - (Optional) Whether this disk is using confidential compute mode. Note: Only supported on hyperdisk skus, `disk_encryption_key` is required when setting to true.
+
+* `index` - (Computed) A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `licenses` - (Optional) A list of publicly visible licenses. Reserved for Google's use. A License represents billing and aggregate usage data for public and marketplace images.
+
+* `replica_zones` - (Optional) URLs of the zones where the disk should be replicated to. Only applicable for regional disks.
 
 
 <a name="nested_source_image_encryption_key"></a>The `source_image_encryption_key` block supports:

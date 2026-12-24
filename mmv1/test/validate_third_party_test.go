@@ -6,21 +6,33 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
-func TestTemplatesStillNeedToBeTemplates(t *testing.T) {
-	// Get the directory where this test file is located
-	_, testFilePath, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("Failed to get current test file path")
+func resolveMMv1Dir(t *testing.T) string {
+	t.Helper()
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Failed to get working directory: %v", err)
 	}
-	thirdPartyDir := filepath.Join(filepath.Dir(filepath.Dir(testFilePath)), "third_party")
+	candidates := []string{filepath.Dir(wd)}
+	if srcdir, ws := os.Getenv("TEST_SRCDIR"), os.Getenv("TEST_WORKSPACE"); srcdir != "" && ws != "" {
+		candidates = append(candidates, filepath.Join(srcdir, ws, "mmv1"))
+	}
+	for _, dir := range candidates {
+		if _, err := os.Stat(filepath.Join(dir, "third_party")); err == nil {
+			return dir
+		}
+	}
+	return candidates[0]
+}
+
+func TestTemplatesStillNeedToBeTemplates(t *testing.T) {
+	thirdPartyDir := filepath.Join(resolveMMv1Dir(t), "third_party")
 
 	// Define the third_party directory relative to the test file
 	terraformDir := filepath.Join(thirdPartyDir, "terraform")
@@ -92,11 +104,7 @@ func TestTemplatesStillNeedToBeTemplates(t *testing.T) {
 }
 
 func TestWebsiteDocsFrontmatter(t *testing.T) {
-	_, testFilePath, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("Failed to get current test file path")
-	}
-	docsDir := filepath.Join(filepath.Dir(filepath.Dir(testFilePath)), "third_party", "terraform", "website", "docs")
+	docsDir := filepath.Join(resolveMMv1Dir(t), "third_party", "terraform", "website", "docs")
 
 	err := filepath.Walk(docsDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -166,11 +174,7 @@ func TestWebsiteDocsNoInternalRefs(t *testing.T) {
 	// TODO: Remove this skip when internal Google reference validation of the
 	// third-party website docs is re-enabled.
 	t.Skip("internal Google reference validation of third-party website docs is temporarily disabled")
-	_, testFilePath, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("Failed to get current test file path")
-	}
-	docsDir := filepath.Join(filepath.Dir(filepath.Dir(testFilePath)), "third_party", "terraform", "website", "docs")
+	docsDir := filepath.Join(resolveMMv1Dir(t), "third_party", "terraform", "website", "docs")
 
 	err := filepath.Walk(docsDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {

@@ -53,6 +53,21 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+  - name: apigee_control_plane_access_update_test
+    primary_resource_id: apigee_control_plane_access
+    exclude_basic_doc: true
+    resource_id_vars:
+      project_id: my-project
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: apigee_control_plane_access_update_start_test
+        resource_id_vars:
+          account_id: my-account
+        test_vars_overrides:
+          account_id: '"sa-" + randomSuffix'
+      - name: apigee_control_plane_access_update_test
 parameters:
   - name: name
     type: String

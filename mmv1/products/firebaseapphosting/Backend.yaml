@@ -136,6 +136,11 @@ properties:
     description: |-
       The environment name of the backend, used to load environment variables
       from environment specific configuration.
+  - name: requestLogsDisabled
+    type: Boolean
+    description: |-
+      A field that, if true, indicates that incoming request logs are disabled
+      for this backend. Incoming request logs are enabled by default.
   - name: labels
     type: KeyValueLabels
     description: |-

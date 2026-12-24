@@ -37,6 +37,7 @@ custom_code:
   pre_update: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
   pre_delete: templates/terraform/pre_delete/dialogflowcx_set_location_skip_default_obj.go.tmpl
   custom_import: templates/terraform/custom_import/dialogflowcx_intent.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/dialogflow_cx_set_location.go.tmpl
 samples:
   - name: dialogflowcx_intent_full
     primary_resource_id: basic_intent
@@ -58,6 +59,27 @@ samples:
       - name: dialogflowcx_intent_default_welcome_intent
         resource_id_vars:
           agent_name: dialogflowcx-agent
+  - name: dialogflowcx_intent_update
+    primary_resource_id: my_intent
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent
+    test_vars_overrides:
+      # Preserve legacy agent display name format to match recorded VCR cassette
+      agent_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: dialogflowcx_intent_update_initial
+      - name: dialogflowcx_intent_update
+        vars:
+          dtmf_pattern: '12345'
+      - name: dialogflowcx_intent_update_dtmf_pattern
+        config_path: templates/terraform/samples/services/dialogflowcx/dialogflowcx_intent_update.tf.tmpl
+        vars:
+          dtmf_pattern: '67890'
+      - name: dialogflowcx_intent_update_unset_dtmf_pattern
+        config_path: templates/terraform/samples/services/dialogflowcx/dialogflowcx_intent_update.tf.tmpl
+        vars:
+          dtmf_pattern: null
 virtual_fields:
   - name: is_default_welcome_intent
     description: |

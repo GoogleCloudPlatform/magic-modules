@@ -308,51 +308,84 @@ resource "google_dataproc_cluster" "accelerated_cluster" {
   * `properties` (Optional) The properties to set on daemon config files. Property keys are specified in prefix:property format, 
      for example spark:spark.kubernetes.container.image.
 
-* `gke_cluster_config` (Required) The configuration for running the Dataproc cluster on GKE.
+* `gke_cluster_config` (Required) The configuration for running the Dataproc cluster on GKE. Structure is [documented below](#nested_gke_cluster_config).
 
-  * `gke_cluster_target` (Optional) A target GKE cluster to deploy to. It must be in the same project and region as the Dataproc cluster 
-     (the GKE cluster can be zonal or regional)
+- - -
 
-  * `node_pool_target` (Optional) GKE node pools where workloads will be scheduled. At least one node pool must be assigned the `DEFAULT` 
-     GkeNodePoolTarget.Role. If a GkeNodePoolTarget is not specified, Dataproc constructs a `DEFAULT` GkeNodePoolTarget. 
-     Each role can be given to only one GkeNodePoolTarget. All node pools must have the same location settings.
+<a name="nested_gke_cluster_config"></a>The `gke_cluster_config` block supports:
 
-    * `node_pool` (Required) The target GKE node pool.
+* `gke_cluster_target` (Optional) A target GKE cluster to deploy to. It must be in the same project and region as the Dataproc cluster
+   (the GKE cluster can be zonal or regional)
 
-    * `roles` (Required) The roles associated with the GKE node pool. 
-       One of `"DEFAULT"`, `"CONTROLLER"`, `"SPARK_DRIVER"` or `"SPARK_EXECUTOR"`.
+* `node_pool_target` (Optional) GKE node pools where workloads will be scheduled. At least one node pool must be assigned the `DEFAULT`
+   GkeNodePoolTarget.Role. If a GkeNodePoolTarget is not specified, Dataproc constructs a `DEFAULT` GkeNodePoolTarget.
+   Each role can be given to only one GkeNodePoolTarget. All node pools must have the same location settings. Structure is [documented below](#nested_node_pool_target).
 
-    * `node_pool_config` (Input only) The configuration for the GKE node pool. 
-       If specified, Dataproc attempts to create a node pool with the specified shape. 
-       If one with the same name already exists, it is verified against all specified fields. 
-       If a field differs, the virtual cluster creation will fail.
+- - -
 
-      * `autoscaling` (Optional) The autoscaler configuration for this node pool. 
-         The autoscaler is enabled only when a valid configuration is present.
+<a name="nested_node_pool_target"></a>The `node_pool_target` block supports:
 
-        * `min_node_count` (Optional) The minimum number of nodes in the node pool. Must be >= 0 and <= maxNodeCount.
+* `node_pool` (Required) The target GKE node pool.
 
-        * `max_node_count` (Optional) The maximum number of nodes in the node pool. Must be >= minNodeCount, and must be > 0.
+* `roles` (Required) The roles associated with the GKE node pool.
+   One of `"DEFAULT"`, `"CONTROLLER"`, `"SPARK_DRIVER"` or `"SPARK_EXECUTOR"`.
 
-      * `config` (Optional) The node pool configuration.
+* `node_pool_config` (Input only) The configuration for the GKE node pool.
+   If specified, Dataproc attempts to create a node pool with the specified shape.
+   If one with the same name already exists, it is verified against all specified fields.
+   If a field differs, the virtual cluster creation will fail. Structure is [documented below](#nested_node_pool_config).
 
-        * `machine_type` (Optional) The name of a Compute Engine machine type.
+- - -
 
-        * `local_ssd_count` (Optional) The number of local SSD disks to attach to the node, 
-           which is limited by the maximum number of disks allowable per zone.
+<a name="nested_node_pool_config"></a>The `node_pool_config` block supports:
 
-        * `preemptible` (Optional) Whether the nodes are created as preemptible VM instances. 
-           Preemptible nodes cannot be used in a node pool with the CONTROLLER role or in the DEFAULT node pool if the 
-           CONTROLLER role is not assigned (the DEFAULT node pool will assume the CONTROLLER role).
+* `autoscaling` (Optional) The autoscaler configuration for this node pool.
+   The autoscaler is enabled only when a valid configuration is present.
 
-        * `min_cpu_platform` (Optional) Minimum CPU platform to be used by this instance. 
-           The instance may be scheduled on the specified or a newer CPU platform. 
-           Specify the friendly names of CPU platforms, such as "Intel Haswell" or "Intel Sandy Bridge".
+  * `min_node_count` (Optional) The minimum number of nodes in the node pool. Must be >= 0 and <= maxNodeCount.
 
-        * `spot` (Optional) Spot flag for enabling Spot VM, which is a rebrand of the existing preemptible flag.
+  * `max_node_count` (Optional) The maximum number of nodes in the node pool. Must be >= minNodeCount, and must be > 0.
 
-      * `locations` (Optional) The list of Compute Engine zones where node pool nodes associated 
-         with a Dataproc on GKE virtual cluster will be located.
+* `config` (Optional) The node pool configuration. Structure is [documented below](#nested_gke_node_pool_config).
+
+* `locations` (Optional) The list of Compute Engine zones where node pool nodes associated
+   with a Dataproc on GKE virtual cluster will be located.
+
+- - -
+
+<a name="nested_gke_node_pool_config"></a>The `config` block supports:
+
+* `accelerators` (Optional) A list of hardware accelerators to attach to each node. Structure is [documented below](#nested_gke_node_pool_accelerators).
+
+* `boot_disk_kms_key` (Optional) The Customer Managed Encryption Key (CMEK) used to encrypt the boot disk attached to each node in the node pool. Specify the key using the following format: `projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}`.
+
+* `machine_type` (Optional) The name of a Compute Engine machine type.
+
+* `local_ssd_count` (Optional) The number of local SSD disks to attach to the node,
+   which is limited by the maximum number of disks allowable per zone.
+
+* `preemptible` (Optional) Whether the nodes are created as preemptible VM instances.
+   Preemptible nodes cannot be used in a node pool with the CONTROLLER role or in the DEFAULT node pool if the
+   CONTROLLER role is not assigned (the DEFAULT node pool will assume the CONTROLLER role).
+
+* `min_cpu_platform` (Optional) Minimum CPU platform to be used by this instance.
+   The instance may be scheduled on the specified or a newer CPU platform.
+   Specify the friendly names of CPU platforms, such as "Intel Haswell" or "Intel Sandy Bridge".
+
+* `service_account` (Optional) Specifies the service account to be used by the node pools. Specify the email address of the service account or its full resource name. Format: `projects/{project}/serviceAccounts/{service_account_email}` or `{service_account_email}`.
+
+* `spot` (Optional) Spot flag for enabling Spot VM, which is a rebrand of the existing preemptible flag.
+
+- - -
+
+<a name="nested_gke_node_pool_accelerators"></a>The `accelerators` block supports:
+
+* `accelerator_count` (Required) The number of accelerator cards exposed to an instance.
+
+* `accelerator_type` (Required) The accelerator type resource name (see GPUs on Compute Engine).
+
+* `gpu_partition_size` (Optional) Size of partitions to create on the GPU. Valid values are described in the [NVIDIA MIG user guide](https://docs.nvidia.com/datacenter/tesla/mig-user-guide/#partitioning).
+
 - - -
 
 <a name="nested_cluster_config"></a>The `cluster_config` block supports:
@@ -1138,76 +1171,137 @@ dataproc_metric_config {
 
 - - -
 
-<a name="nested_auxiliary_node_groups"></a>The `auxiliary_node_groups` block supports:
+<a name="nested_auxiliary_node_groups"></a>The `cluster_config.auxiliary_node_groups` block supports:
 
 ```hcl
 auxiliary_node_groups{
+  node_group_id="node-group-id"
   node_group {
     roles = ["DRIVER"]
     node_group_config{
       num_instances=2
       machine_type="n1-standard-2"
-      min_cpu_platform = "AMD Rome"
-      disk_config {
-        boot_disk_size_gb = 35
-        boot_disk_type = "pd-standard"
-        num_local_ssds = 1
+      min_cpu_platform="Intel Haswell"
+      disk_config{
+        boot_disk_size_gb=35
+        boot_disk_type="pd-standard"
+        num_local_ssds=1
       }
-      accelerators {
-        accelerator_count = 1
-        accelerator_type  = "nvidia-tesla-t4"
+      accelerators{
+        accelerator_type="nvidia-tesla-k80"
+        accelerator_count=1
       }
     }
   }
 }
 ```
 
+* `node_group` - (Required) Node group configuration. Structure is [documented below](#nested_auxiliary_node_groups_node_group).
 
-* `node_group` - (Required) Node group configuration.
+* `node_group_id` - (Optional, Computed) A node group ID. Generated if not specified. The ID must contain only letters (a-z, A-Z), numbers (0-9), underscores (_), and hyphens (-). Cannot begin or end with underscore or hyphen. Must consist of from 3 to 33 characters.
 
-  * `roles` - (Required) Node group roles. 
-     One of `"DRIVER"`.
+<a name="nested_auxiliary_node_groups_node_group"></a>The `node_group` block supports:
 
-  * `name` - (Optional) The Node group resource name.
+* `roles` - (Required) Node group roles. One of `"DRIVER"`.
 
-  * `node_group_config` - (Optional) The node group instance group configuration.
+* `name` - (Computed) The Node group resource name.
 
-    * `num_instances`- (Optional, Computed) Specifies the number of master nodes to create.
-       Please set a number greater than 0. Node Group must have at least 1 instance.
-   
-    * `machine_type` - (Optional, Computed) The name of a Google Compute Engine machine type
-       to create for the node group. If not specified, GCP will default to a predetermined 
-       computed value (currently `n1-standard-4`).
-       
-    * `min_cpu_platform` - (Optional, Computed) The name of a minimum generation of CPU family
-       for the node group. If not specified, GCP will default to a predetermined computed value
-       for each zone. See [the guide](https://cloud.google.com/compute/docs/instances/specify-min-cpu-platform)
-       for details about which CPU families are available (and defaulted) for each zone.
-       
-    * `disk_config` (Optional) Disk Config
-    
-      * `boot_disk_type` - (Optional) The disk type of the primary disk attached to each node.
-         One of `"pd-ssd"` or `"pd-standard"`. Defaults to `"pd-standard"`.
-      
-      * `boot_disk_size_gb` - (Optional, Computed) Size of the primary disk attached to each node, specified
-         in GB. The primary disk contains the boot volume and system libraries, and the
-         smallest allowed disk size is 10GB. GCP will default to a predetermined
-         computed value if not set (currently 500GB). Note: If SSDs are not
-         attached, it also contains the HDFS data blocks and Hadoop working directories.
-         
-      * `boot_disk_provisioned_iops` - (Optional) Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle.
+* `labels` - (Optional) Node group labels. This field is non-authoritative and only tracks labels configured directly on the node group, because Dataproc merges cluster-level and system (`goog-dataproc-*`) labels onto auxiliary node groups.
 
-      * `boot_disk_provisioned_throughput` - (Optional) Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle.
+* `node_group_config` - (Optional) The node group instance group configuration. Structure is [documented below](#nested_auxiliary_node_groups_node_group_config).
 
-      * `num_local_ssds` - (Optional) The amount of local SSD disks that will be attached to each master cluster node. 
-         Defaults to 0.
+<a name="nested_auxiliary_node_groups_node_group_config"></a>The `node_group_config` block supports:
 
-    * `accelerators` (Optional) The Compute Engine accelerator (GPU) configuration for these instances. Can be specified 
-       multiple times.
-       
-      * `accelerator_type` - (Required) The short name of the accelerator type to expose to this instance. For example, `nvidia-tesla-k80`.
-      
-      * `accelerator_count` - (Required) The number of the accelerator cards of this type exposed to this instance. Often restricted to one of `1`, `2`, `4`, or `8`.
+* `num_instances` - (Optional, Computed) Specifies the number of auxiliary nodes to create.
+   Please set a number greater than 0. Node Group must have at least 1 instance.
+
+* `machine_type` - (Optional, Computed) The name of a Google Compute Engine machine type
+   to create for the node group. If not specified, GCP will default to a predetermined
+   computed value (currently `n1-standard-4`).
+
+* `min_cpu_platform` - (Optional, Computed) The name of a minimum generation of CPU family
+   for the node group. If not specified, GCP will default to a predetermined computed value
+   for each zone. See [the guide](https://cloud.google.com/compute/docs/instances/specify-min-cpu-platform)
+   for details about which CPU families are available (and defaulted) for each zone.
+
+* `image_uri` - (Optional, Computed) The URI for the image to use for this auxiliary node group.
+
+* `preemptibility` - (Optional, Computed) Specifies the preemptibility of the auxiliary node group instances.
+   Possible values are `"NON_PREEMPTIBLE"`, `"PREEMPTIBLE"`, and `"SPOT"`.
+
+* `is_preemptible` - (Computed) Specifies that this instance group contains preemptible instances.
+
+* `instance_names` - (Computed) List of auxiliary node group instance names which have been assigned to the cluster.
+
+* `managed_group_config` - (Computed) The config for Compute Engine Instance Group Manager that manages this group. Structure is [documented below](#nested_auxiliary_node_groups_managed_group_config).
+
+* `instance_references` - (Computed) List of references to Compute Engine instances. Structure is [documented below](#nested_auxiliary_node_groups_instance_references).
+
+* `startup_config` - (Optional) Configuration to handle the startup of instances during cluster create and update process. Structure is [documented below](#nested_auxiliary_node_groups_startup_config).
+
+* `disk_config` - (Optional) Disk Config. Structure is [documented below](#nested_auxiliary_node_groups_disk_config).
+
+* `accelerators` - (Optional) The Compute Engine accelerator (GPU) configuration for these instances. Can be specified multiple times. Structure is [documented below](#nested_auxiliary_node_groups_accelerators).
+
+<a name="nested_auxiliary_node_groups_managed_group_config"></a>The `managed_group_config` block contains:
+
+* `instance_template_name` - (Computed) The name of the Instance Template used for the Managed Instance Group.
+
+* `instance_group_manager_name` - (Computed) The name of the Instance Group Manager for this group.
+
+* `instance_group_manager_uri` - (Computed) The partial URI to the instance group manager for this group.
+
+<a name="nested_auxiliary_node_groups_instance_references"></a>The `instance_references` block contains:
+
+* `instance_name` - (Computed) The user-friendly name of the Compute Engine instance.
+
+* `instance_id` - (Computed) The unique identifier of the Compute Engine instance.
+
+* `public_key` - (Computed) The public RSA key used for sharing data with this instance.
+
+* `public_ecies_key` - (Computed) The public ECIES key used for sharing data with this instance.
+
+<a name="nested_auxiliary_node_groups_startup_config"></a>The `startup_config` block supports:
+
+* `required_registration_fraction` - (Optional) The config setting to enable cluster creation/updation to be successful only after `required_registration_fraction` of instances are up and running.
+
+<a name="nested_auxiliary_node_groups_disk_config"></a>The `disk_config` block supports:
+
+* `boot_disk_type` - (Optional) The disk type of the primary disk attached to each node.
+   One of `"pd-ssd"` or `"pd-standard"`. Defaults to `"pd-standard"`.
+
+* `boot_disk_size_gb` - (Optional, Computed) Size of the primary disk attached to each node, specified
+   in GB. The primary disk contains the boot volume and system libraries, and the
+   smallest allowed disk size is 10GB. GCP will default to a predetermined
+   computed value if not set (currently 500GB). Note: If SSDs are not
+   attached, it also contains the HDFS data blocks and Hadoop working directories.
+
+* `boot_disk_provisioned_iops` - (Optional) Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle.
+
+* `boot_disk_provisioned_throughput` - (Optional) Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle.
+
+* `num_local_ssds` - (Optional) The amount of local SSD disks that will be attached to each auxiliary node.
+   Defaults to 0.
+
+* `local_ssd_interface` - (Optional) Interface type of local SSDs (default is `"scsi"`). Valid values: `"scsi"`, `"nvme"`.
+
+* `attached_disk_config` - (Optional) Attached disk configuration. Structure is [documented below](#nested_auxiliary_node_groups_attached_disk_config).
+
+<a name="nested_auxiliary_node_groups_attached_disk_config"></a>The `attached_disk_config` block supports:
+
+* `disk_size_gb` - (Required) Size of the attached disk, specified in GB.
+
+* `type` - (Required) The disk type of the attached disk. Currently only supports Hyperdisks: `"hyperdisk-balanced"`, `"hyperdisk-extreme"`, `"hyperdisk-ml"`, `"hyperdisk-throughput"`.
+
+* `provisioned_iops` - (Optional) Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle.
+
+* `provisioned_throughput` - (Optional) Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle.
+
+<a name="nested_auxiliary_node_groups_accelerators"></a>The `accelerators` block supports:
+
+* `accelerator_type` - (Required) The short name of the accelerator type to expose to this instance. For example, `nvidia-tesla-k80`.
+
+* `accelerator_count` - (Required) The number of the accelerator cards of this type exposed to this instance. Often restricted to one of `1`, `2`, `4`, or `8`.
 
 
 - - -

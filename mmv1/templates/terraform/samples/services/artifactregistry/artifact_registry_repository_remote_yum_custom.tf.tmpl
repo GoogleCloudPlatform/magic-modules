@@ -1,0 +1,15 @@
+resource "google_artifact_registry_repository" "{{$.PrimaryResourceId}}" {
+  location      = "us-central1"
+  repository_id = "{{index $.ResourceIdVars "repository_id"}}"
+  description   = "example remote custom yum repository"
+  format        = "YUM"
+  mode          = "REMOTE_REPOSITORY"
+  remote_repository_config {
+    description = "custom yum remote repository"
+    yum_repository {
+      custom_repository {
+        uri = "https://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os"
+      }
+    }
+  }
+}

@@ -13,8 +13,8 @@ When enabled, `diff-processor detect-missing-tests --exhaustive` inspects every 
 
 | Transition | Requirement | Exempt when |
 | --- | --- | --- |
-| **`SET`** | Present (non-null) in at least one applied test step. | Never exempt for configurable fields. |
-| **`MODIFY`** | Changes value across consecutive steps on the same resource instance with an in-place `PreApply` plan check (`plancheck.ResourceActionUpdate` or `acctest.ExpectNoDelete()`). Optional defaultless single-value enums and optional empty `MaxItems: 1` nested blocks satisfy `MODIFY` via an in-place `unset -> set` transition. | Resource is not updatable (`resource_not_updatable`), field is `ForceNew` / `immutable: true` (`force_new`), field is a `Required` or schema-defaulted single-value enum (`single_value_enum`), or field is a `Required` empty `MaxItems: 1` nested block (`empty_block`). |
+| **`SET`** | Present (non-null) in at least one applied test step. For `bool` fields, both explicit `true` and explicit `false` must be applied (omitting the attribute or setting `= null` never counts as `false`, and unresolved expressions do not count). | Never exempt for configurable fields. |
+| **`MODIFY`** | Changes value across consecutive steps on the same resource instance with an in-place `PreApply` plan check (`plancheck.ResourceActionUpdate` or `acctest.ExpectNoDelete()`). For `bool` fields, both explicit in-place update directions (`true -> false` and `false -> true`) are required (`unset -> bool` and `bool -> unset` do not count). Optional defaultless single-value enums and optional empty `MaxItems: 1` nested blocks satisfy `MODIFY` via an in-place `unset -> set` transition. | Resource is not updatable (`resource_not_updatable`), field is `ForceNew` / `immutable: true` (`force_new`), field is a `Required` or schema-defaulted single-value enum (`single_value_enum`), or field is a `Required` empty `MaxItems: 1` nested block (`empty_block`). |
 | **`UNSET`** | **Mutable fields/blocks:** transitions from present to absent (omitted or `= null`) in an in-place update step while its immediate parent block remains present.<br>**`ForceNew` fields or non-updatable resources:** omitted in at least one valid apply step (for example, a separate minimal test) while its parent remains present. | Top-level `Required` (`required`), nested `Required` (`required_in_parent`), or `Optional+Computed` such as `default_from_api: true` (`optional_computed`). |
 
 > **Single-child block shortcut:** If an optional, non-`Computed` ancestor block has only one configurable child lineage in the schema and that child has no schema default (`Default` / `DefaultFunc`), omitting the ancestor block (while its own parent stays present) satisfies `UNSET` for that child without writing an empty `block {}`.
@@ -44,18 +44,21 @@ Prefer MMv1 `samples` over handwritten tests whenever possible. For full attribu
 Define shared `config_path`, `resource_id_vars`, `vars`, `test_env_vars`, `test_vars_overrides`, `oics_vars_overrides`, and `ignore_read_extra` once at the `sample` level. Steps inherit those defaults and override only what changes (`ignore_read_extra` merges without duplicates).
 
 - **0-step shorthand:** Omit `steps:` on a single-step sample to generate a single step named `<sample.name>`.
-- **Unnamed steps:** Omit `step.name` when it matches `sample.name`; `config_path` inherits from the sample (or defaults to `templates/terraform/samples/services/<product>/<step_name>.tf.tmpl`).
+- **Unnamed steps & default `config_path`:** Omit `step.name` when it matches `sample.name`, and omit `config_path` when it matches the default `templates/terraform/samples/services/<product>/<step_name>.tf.tmpl` (only set `config_path` when overriding the default template file, or on a sample whose differently named steps share one template).
 - **Unused inherited var pruning:** Sample-inherited variables unused by a step's template (for example, helper resource IDs omitted in a clear/unset step) are automatically pruned from that step's generated test `context`, while sample-level validation still fails if a variable is unused across every step.
 
 ### Mutable scalars (`string`, `bool`, `int`)
 
-Use a single `.tf.tmpl` with `vars:` for `SET -> MODIFY -> UNSET`. Setting a `vars:` key to YAML `null` (or `~`) renders `nil` in test `context` (`attr = null` in tests) and omits the attribute line in docs and OiCS configs. Exercise `bool` fields across both `true` and `false` (for example, `true -> false -> null`).
+Use a single `.tf.tmpl` with `vars:` for `SET -> MODIFY -> UNSET`. Setting a `vars:` key to YAML `null` (or `~`) renders `nil` in test `context` (`attr = null` in tests) and omits the attribute line in docs and OiCS configs. Exercise mutable `bool` fields across both `true` and `false` **and both update directions**:
+
+- **Optional `bool` (no default or `Default: false`):** `true -> false -> true -> null` (ending on `true` before `null` ensures reverting to `Default: false` produces a real update diff).
+- **Optional `bool` with `Default: true`:** `false -> true -> false -> null` (ending on `false` before `null` ensures reverting to `Default: true` produces a real update diff).
+- **`Required` or `Optional+Computed` (`default_from_api: true`) mutable `bool`:** `true -> false -> true` (or `false -> true -> false`; `UNSET` is exempt).
 
 ```yaml
 samples:
   - name: example_widget_update
     primary_resource_id: default
-    config_path: templates/terraform/samples/services/example/example_widget_update.tf.tmpl
     resource_id_vars:
       widget_id: my-widget
     steps:
@@ -66,6 +69,10 @@ samples:
       - vars:
           description: updated description
           enabled: 'false'
+          max_retries: '5'
+      - vars:
+          description: updated description
+          enabled: 'true'
           max_retries: '5'
       - vars:
           description: null
@@ -113,7 +120,7 @@ Only Step 0 (unless `exclude_basic_doc: true`) and steps with `include_step_doc:
 
 ### `ForceNew` / `immutable` fields and non-updatable resources
 
-Never omit or mutate a `ForceNew` (`immutable: true`) field mid-sample—subsequent steps in an MMv1 sample assert `plancheck.ResourceActionUpdate` and fail on replacement. Instead, cover omission `UNSET` with a separate minimal sample (for example, a 0-step `_basic` sample):
+Never omit or mutate a `ForceNew` (`immutable: true`) field mid-sample—subsequent steps in an MMv1 sample assert `plancheck.ResourceActionUpdate` and fail on replacement. Instead, cover omission `UNSET` with a separate minimal sample (for example, a 0-step `_basic` sample). For `ForceNew` `bool` fields or `bool` fields on non-updatable resources, `MODIFY` is exempt, but `SET` still requires both explicit `true` and explicit `false` (for example, across two samples or two resource instances):
 
 ```yaml
 samples:

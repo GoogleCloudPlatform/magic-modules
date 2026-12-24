@@ -59,6 +59,14 @@ samples:
       - name: netapp_active_directory_full
         resource_id_vars:
           active_directory_full_name: test-active-directory-full
+  - name: netapp_active_directory_full_update
+    primary_resource_id: test_active_directory_full
+    exclude_basic_doc: true
+    resource_id_vars:
+      active_directory_full_name: test-active-directory-full
+    steps:
+      - name: netapp_active_directory_full
+      - name: netapp_active_directory_full_update
 parameters:
   - name: location
     type: String

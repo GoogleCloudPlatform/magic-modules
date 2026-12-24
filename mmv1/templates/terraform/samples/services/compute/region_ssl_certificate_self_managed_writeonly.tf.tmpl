@@ -1,0 +1,14 @@
+resource "google_compute_region_ssl_certificate" "{{$.PrimaryResourceId}}" {
+  region      = "us-central1"
+  name        = "{{index $.ResourceIdVars "cert_name"}}"
+  description = "a description"
+  self_managed {
+    certificate            = file("path/to/certificate.crt")
+    private_key_wo         = file("path/to/private.key")
+    private_key_wo_version = parseint(filesha256("path/to/private.key"), 16) % pow(2, 32)
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}

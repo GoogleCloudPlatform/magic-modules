@@ -145,6 +145,8 @@ func TestAccDataprocVirtualCluster_basic(t *testing.T) {
 					resource.TestCheckResourceAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.#", "1"),
 					resource.TestCheckResourceAttrSet("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.node_pool"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.roles.#", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.node_pool_config.0.locations.#", "0"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.virtual_cluster", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.node_pool_config.0.config.0.machine_type", "n1-standard-4"),
 					testAccCheckDataprocGkeClusterNodePoolsHaveRoles(&cluster, "DEFAULT"),
 				),
 			},
@@ -2063,6 +2065,15 @@ resource "google_dataproc_cluster" "virtual_cluster" {
 			roles = [
 			  "DEFAULT"
 			]
+			node_pool_config {
+			  autoscaling {
+				min_node_count = 1
+				max_node_count = 2
+			  }
+			  config {
+				machine_type = "n1-standard-4"
+			  }
+			}
 		  }
 		} 
 	  }
@@ -3757,21 +3768,38 @@ func TestAccDataprocCluster_withProvisionedIopsAndThroughput(t *testing.T) {
 func TestAccDataprocCluster_withProvisionedIopsAndThroughputNodePools(t *testing.T) {
 	t.Parallel()
 
-	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	context := map[string]interface{}{
+		"cluster_name": fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10)),
+	}
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccDataprocCluster_withProvisionedIopsAndThroughputNodePools(clusterName),
+				Config: testAccDataprocCluster_withProvisionedIopsAndThroughputNodePools(context),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.master_config.0.disk_config.0.boot_disk_type", "hyperdisk-balanced"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.master_config.0.disk_config.0.boot_disk_provisioned_iops", "10000"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.master_config.0.disk_config.0.boot_disk_provisioned_throughput", "140"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.labels.%", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.labels.env", "test"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.boot_disk_type", "hyperdisk-balanced"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.boot_disk_provisioned_iops", "10000"),
 					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.boot_disk_provisioned_throughput", "140"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.0.disk_size_gb", "30"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.0.type", "hyperdisk-balanced"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.0.provisioned_iops", "3000"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.0.provisioned_throughput", "140"),
+				),
+			},
+			{
+				Config: testAccDataprocCluster_withProvisionedIopsAndThroughputNodePoolsUnset(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.labels.%", "0"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.#", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.0.disk_size_gb", "30"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.disk_config.0.attached_disk_config.0.type", "hyperdisk-balanced"),
 				),
 			},
 		},
@@ -3812,25 +3840,89 @@ resource "google_dataproc_cluster" "tf_test_cluster" {
 `, clusterName)
 }
 
-func testAccDataprocCluster_withProvisionedIopsAndThroughputNodePools(clusterName string) string {
-	return fmt.Sprintf(`
+func testAccDataprocCluster_withProvisionedIopsAndThroughputNodePools(context map[string]interface{}) string {
+	return acctest.Nprintf(`
 resource "google_dataproc_cluster" "tf_test_cluster" {
-  name   = "%s"
+  name   = "%{cluster_name}"
   region = "us-east1"
 
   cluster_config {
-
     master_config {
       num_instances = 1
       machine_type  = "n4-standard-2"
       disk_config {
-        boot_disk_type = "hyperdisk-balanced"
-        boot_disk_size_gb = 500
-        boot_disk_provisioned_iops = 10000
+        boot_disk_type                   = "hyperdisk-balanced"
+        boot_disk_size_gb                = 500
+        boot_disk_provisioned_iops       = 10000
         boot_disk_provisioned_throughput = 140
       }
-    }    
+    }
 
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 500
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "node-group-id"
+      node_group {
+        roles = ["DRIVER"]
+        labels = {
+          env = "test"
+        }
+        node_group_config {
+          num_instances = 2
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type                   = "hyperdisk-balanced"
+            boot_disk_size_gb                = 500
+            boot_disk_provisioned_iops       = 10000
+            boot_disk_provisioned_throughput = 140
+            attached_disk_config {
+              disk_size_gb           = 30
+              type                   = "hyperdisk-balanced"
+              provisioned_iops       = 3000
+              provisioned_throughput = 140
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocCluster_withProvisionedIopsAndThroughputNodePoolsUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "tf_test_cluster" {
+  name   = "%{cluster_name}"
+  region = "us-east1"
+
+  cluster_config {
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type                   = "hyperdisk-balanced"
+        boot_disk_size_gb                = 500
+        boot_disk_provisioned_iops       = 10000
+        boot_disk_provisioned_throughput = 140
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 500
+      }
+    }
 
     auxiliary_node_groups {
       node_group_id = "node-group-id"
@@ -3840,17 +3932,154 @@ resource "google_dataproc_cluster" "tf_test_cluster" {
           num_instances = 2
           machine_type  = "n4-standard-2"
           disk_config {
-            boot_disk_type = "hyperdisk-balanced"
-            boot_disk_size_gb = 500
-            boot_disk_provisioned_iops = 10000
+            boot_disk_type                   = "hyperdisk-balanced"
+            boot_disk_size_gb                = 500
+            boot_disk_provisioned_iops       = 10000
             boot_disk_provisioned_throughput = 140
+            attached_disk_config {
+              disk_size_gb = 30
+              type         = "hyperdisk-balanced"
+            }
           }
         }
       }
     }
   }
 }
-`, clusterName)
+`, context)
+}
+
+func TestAccDataprocCluster_auxiliaryNodeGroupConfig(t *testing.T) {
+	t.Parallel()
+
+	imageUri := "https://www.googleapis.com/compute/v1/projects/cloud-dataproc/global/images/dataproc-2-2-deb12-20260222-035100-rc01"
+	context := map[string]interface{}{
+		"cluster_name": fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10)),
+		"image_uri":    imageUri,
+	}
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocCluster_auxiliaryNodeGroupConfig(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.image_uri", imageUri),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.preemptibility", "NON_PREEMPTIBLE"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.startup_config.0.required_registration_fraction", "0.5"),
+				),
+			},
+			{
+				Config: testAccDataprocCluster_auxiliaryNodeGroupConfigUnset(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.startup_config.#", "0"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.tf_test_cluster", "cluster_config.0.auxiliary_node_groups.0.node_group.0.node_group_config.0.preemptibility", "NON_PREEMPTIBLE"),
+				),
+			},
+		},
+	})
+}
+
+func testAccDataprocCluster_auxiliaryNodeGroupConfig(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "tf_test_cluster" {
+  name   = "%{cluster_name}"
+  region = "us-east1"
+
+  cluster_config {
+    software_config {
+      override_properties = {
+        "dataproc:dataproc.control.agent.include-identity" = "true"
+      }
+    }
+
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      image_uri     = "%{image_uri}"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 500
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      image_uri     = "%{image_uri}"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 500
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "node-group-id"
+      node_group {
+        roles = ["DRIVER"]
+        node_group_config {
+          num_instances  = 2
+          machine_type   = "n4-standard-2"
+          image_uri      = "%{image_uri}"
+          preemptibility = "NON_PREEMPTIBLE"
+          startup_config {
+            required_registration_fraction = 0.5
+          }
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 500
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocCluster_auxiliaryNodeGroupConfigUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "tf_test_cluster" {
+  name   = "%{cluster_name}"
+  region = "us-east1"
+
+  cluster_config {
+    master_config {
+      num_instances = 1
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 500
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n4-standard-2"
+      disk_config {
+        boot_disk_type    = "hyperdisk-balanced"
+        boot_disk_size_gb = 500
+      }
+    }
+
+    auxiliary_node_groups {
+      node_group_id = "node-group-id"
+      node_group {
+        roles = ["DRIVER"]
+        node_group_config {
+          num_instances = 2
+          machine_type  = "n4-standard-2"
+          disk_config {
+            boot_disk_type    = "hyperdisk-balanced"
+            boot_disk_size_gb = 500
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
 }
 
 func TestAccDataprocCluster_instanceFlexibilityDiskConfig(t *testing.T) {
@@ -4517,4 +4746,399 @@ resource "google_dataproc_cluster" "multi_zone" {
   }
 }
 `, rnd)
+}
+
+func TestAccDataprocVirtualCluster_gkeNodeConfigBasic(t *testing.T) {
+	t.Parallel()
+
+	rnd := acctest.RandString(t, 10)
+	pid := envvar.GetTestProjectFromEnv()
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := BootstrapSubnetForDataprocBatches(t, "gke-cluster", networkName)
+
+	context := map[string]interface{}{
+		"random_suffix":   rnd,
+		"project_id":      pid,
+		"network_name":    networkName,
+		"subnetwork_name": subnetworkName,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocVirtualCluster_gkeNodeConfigBasic(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_cluster.minimal", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.0.node_pool_config.0.config.0.machine_type", "n1-standard-4"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccDataprocVirtualCluster_gkeNodeConfigAccelerators(t *testing.T) {
+	t.Parallel()
+
+	rnd := acctest.RandString(t, 10)
+	pid := envvar.GetTestProjectFromEnv()
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := BootstrapSubnetForDataprocBatches(t, "gke-cluster", networkName)
+	bootstrapped := kms.BootstrapKMSKeyInLocation(t, "us-east1")
+
+	resourcemanager.BootstrapIamMembers(t, []resourcemanager.IamMember{
+		{
+			Member: "serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com",
+			Role:   "roles/cloudkms.cryptoKeyEncrypterDecrypter",
+		},
+	})
+
+	context := map[string]interface{}{
+		"random_suffix":   rnd,
+		"project_id":      pid,
+		"network_name":    networkName,
+		"subnetwork_name": subnetworkName,
+		"kms_key_name":    bootstrapped.CryptoKey.Name,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocVirtualCluster_gkeNodeConfigAccelerators(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_cluster.with_accelerators", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.1.node_pool_config.0.config.0.boot_disk_kms_key", bootstrapped.CryptoKey.Name),
+					resource.TestCheckResourceAttrSet("google_dataproc_cluster.with_accelerators", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.1.node_pool_config.0.config.0.service_account"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.with_accelerators", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.1.node_pool_config.0.config.0.accelerators.0.accelerator_type", "nvidia-tesla-t4"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.with_accelerators", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.1.node_pool_config.0.config.0.accelerators.0.accelerator_count", "1"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccDataprocVirtualCluster_gkeNodeConfigGpuPartition(t *testing.T) {
+	t.Parallel()
+
+	rnd := acctest.RandString(t, 10)
+	pid := envvar.GetTestProjectFromEnv()
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := BootstrapSubnetForDataprocBatches(t, "gke-cluster", networkName)
+
+	context := map[string]interface{}{
+		"random_suffix":   rnd,
+		"project_id":      pid,
+		"network_name":    networkName,
+		"subnetwork_name": subnetworkName,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocVirtualCluster_gkeNodeConfigGpuPartition(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_dataproc_cluster.with_gpu_partition", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.1.node_pool_config.0.config.0.accelerators.0.accelerator_type", "nvidia-tesla-a100"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.with_gpu_partition", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.1.node_pool_config.0.config.0.accelerators.0.accelerator_count", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.with_gpu_partition", "virtual_cluster_config.0.kubernetes_cluster_config.0.gke_cluster_config.0.node_pool_target.1.node_pool_config.0.config.0.accelerators.0.gpu_partition_size", "1g.5gb"),
+				),
+			},
+		},
+	})
+}
+
+func testAccDataprocVirtualCluster_gkeNodeConfigBasic(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_project" "project" {
+  project_id = "%{project_id}"
+}
+
+resource "google_container_cluster" "primary" {
+  name       = "tf-test-gke-min-%{random_suffix}"
+  location   = "us-east1-b"
+  network    = "%{network_name}"
+  subnetwork = "%{subnetwork_name}"
+
+  initial_node_count = 1
+
+  workload_identity_config {
+    workload_pool = "${data.google_project.project.project_id}.svc.id.goog"
+  }
+  deletion_protection = false
+}
+
+resource "google_project_iam_member" "workloadidentity_agent" {
+  project = "%{project_id}"
+  role    = "roles/iam.workloadIdentityUser"
+  member  = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-min-%{random_suffix}/agent]"
+}
+
+resource "google_project_iam_member" "workloadidentity_driver" {
+  depends_on = [google_project_iam_member.workloadidentity_agent]
+  project    = "%{project_id}"
+  role       = "roles/iam.workloadIdentityUser"
+  member     = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-min-%{random_suffix}/spark-driver]"
+}
+
+resource "google_project_iam_member" "workloadidentity_executor" {
+  depends_on = [google_project_iam_member.workloadidentity_driver]
+  project    = "%{project_id}"
+  role       = "roles/iam.workloadIdentityUser"
+  member     = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-min-%{random_suffix}/spark-executor]"
+}
+
+resource "google_dataproc_cluster" "minimal" {
+  depends_on = [
+    google_project_iam_member.workloadidentity_agent,
+    google_project_iam_member.workloadidentity_driver,
+    google_project_iam_member.workloadidentity_executor,
+  ]
+
+  name   = "tf-test-dp-min-%{random_suffix}"
+  region = "us-east1"
+
+  virtual_cluster_config {
+    kubernetes_cluster_config {
+      kubernetes_namespace = "tf-test-min-%{random_suffix}"
+      kubernetes_software_config {
+        component_version = {
+          "SPARK" = "3.5-dataproc-17",
+        }
+      }
+      gke_cluster_config {
+        gke_cluster_target = google_container_cluster.primary.id
+        node_pool_target {
+          node_pool = "tf-test-np-min-%{random_suffix}"
+          roles     = ["DEFAULT"]
+          node_pool_config {
+            locations = ["us-east1-b"]
+            config {
+              machine_type = "n1-standard-4"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocVirtualCluster_gkeNodeConfigAccelerators(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_project" "project" {
+  project_id = "%{project_id}"
+}
+
+resource "google_service_account" "node_sa" {
+  account_id   = "tf-test-dp-sa-%{random_suffix}"
+  display_name = "Dataproc GKE Node Pool SA"
+}
+
+resource "google_project_iam_member" "node_sa_role" {
+  project = "%{project_id}"
+  role    = "roles/container.defaultNodeServiceAccount"
+  member  = google_service_account.node_sa.member
+}
+
+resource "google_container_cluster" "primary" {
+  name       = "tf-test-gke-acc-%{random_suffix}"
+  location   = "us-east1-b"
+  network    = "%{network_name}"
+  subnetwork = "%{subnetwork_name}"
+
+  initial_node_count = 1
+
+  workload_identity_config {
+    workload_pool = "${data.google_project.project.project_id}.svc.id.goog"
+  }
+  deletion_protection = false
+}
+
+resource "google_project_iam_member" "workloadidentity_agent" {
+  depends_on = [google_project_iam_member.node_sa_role]
+  project    = "%{project_id}"
+  role       = "roles/iam.workloadIdentityUser"
+  member     = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-acc-%{random_suffix}/agent]"
+}
+
+resource "google_project_iam_member" "workloadidentity_driver" {
+  depends_on = [google_project_iam_member.workloadidentity_agent]
+  project    = "%{project_id}"
+  role       = "roles/iam.workloadIdentityUser"
+  member     = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-acc-%{random_suffix}/spark-driver]"
+}
+
+resource "google_project_iam_member" "workloadidentity_executor" {
+  depends_on = [google_project_iam_member.workloadidentity_driver]
+  project    = "%{project_id}"
+  role       = "roles/iam.workloadIdentityUser"
+  member     = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-acc-%{random_suffix}/spark-executor]"
+}
+
+resource "google_dataproc_cluster" "with_accelerators" {
+  depends_on = [
+    google_project_iam_member.workloadidentity_agent,
+    google_project_iam_member.workloadidentity_driver,
+    google_project_iam_member.workloadidentity_executor,
+    google_project_iam_member.node_sa_role,
+  ]
+
+  name   = "tf-test-dp-acc-%{random_suffix}"
+  region = "us-east1"
+
+  virtual_cluster_config {
+    kubernetes_cluster_config {
+      kubernetes_namespace = "tf-test-acc-%{random_suffix}"
+      kubernetes_software_config {
+        component_version = {
+          "SPARK" = "3.5-dataproc-17",
+        }
+      }
+      gke_cluster_config {
+        gke_cluster_target = google_container_cluster.primary.id
+        node_pool_target {
+          node_pool = "tf-test-np-acc-def-%{random_suffix}"
+          roles     = ["DEFAULT"]
+          node_pool_config {
+            locations = ["us-east1-b"]
+            autoscaling {
+              min_node_count = 1
+              max_node_count = 2
+            }
+            config {
+              machine_type = "n1-standard-4"
+            }
+          }
+        }
+        node_pool_target {
+          node_pool = "tf-test-np-acc-%{random_suffix}"
+          roles     = ["SPARK_EXECUTOR"]
+          node_pool_config {
+            locations = ["us-east1-b"]
+            autoscaling {
+              min_node_count = 0
+              max_node_count = 2
+            }
+            config {
+              machine_type      = "n1-standard-4"
+              boot_disk_kms_key = "%{kms_key_name}"
+              service_account   = google_service_account.node_sa.email
+              accelerators {
+                accelerator_type  = "nvidia-tesla-t4"
+                accelerator_count = 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccDataprocVirtualCluster_gkeNodeConfigGpuPartition(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_project" "project" {
+  project_id = "%{project_id}"
+}
+
+resource "google_container_cluster" "primary" {
+  name       = "tf-test-gke-gpu-%{random_suffix}"
+  location   = "us-east1-b"
+  network    = "%{network_name}"
+  subnetwork = "%{subnetwork_name}"
+
+  initial_node_count = 1
+
+  workload_identity_config {
+    workload_pool = "${data.google_project.project.project_id}.svc.id.goog"
+  }
+  deletion_protection = false
+}
+
+resource "google_project_iam_member" "workloadidentity_agent" {
+  project = "%{project_id}"
+  role    = "roles/iam.workloadIdentityUser"
+  member  = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-gpu-%{random_suffix}/agent]"
+}
+
+resource "google_project_iam_member" "workloadidentity_driver" {
+  depends_on = [google_project_iam_member.workloadidentity_agent]
+  project    = "%{project_id}"
+  role       = "roles/iam.workloadIdentityUser"
+  member     = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-gpu-%{random_suffix}/spark-driver]"
+}
+
+resource "google_project_iam_member" "workloadidentity_executor" {
+  depends_on = [google_project_iam_member.workloadidentity_driver]
+  project    = "%{project_id}"
+  role       = "roles/iam.workloadIdentityUser"
+  member     = "serviceAccount:${data.google_project.project.project_id}.svc.id.goog[tf-test-gpu-%{random_suffix}/spark-executor]"
+}
+
+resource "google_dataproc_cluster" "with_gpu_partition" {
+  depends_on = [
+    google_project_iam_member.workloadidentity_agent,
+    google_project_iam_member.workloadidentity_driver,
+    google_project_iam_member.workloadidentity_executor,
+  ]
+
+  name   = "tf-test-dp-gpu-%{random_suffix}"
+  region = "us-east1"
+
+  virtual_cluster_config {
+    kubernetes_cluster_config {
+      kubernetes_namespace = "tf-test-gpu-%{random_suffix}"
+      kubernetes_software_config {
+        component_version = {
+          "SPARK" = "3.5-dataproc-17",
+        }
+      }
+      gke_cluster_config {
+        gke_cluster_target = google_container_cluster.primary.id
+        node_pool_target {
+          node_pool = "tf-test-np-gpu-def-%{random_suffix}"
+          roles     = ["DEFAULT"]
+          node_pool_config {
+            locations = ["us-east1-b"]
+            autoscaling {
+              min_node_count = 1
+              max_node_count = 2
+            }
+            config {
+              machine_type = "n1-standard-4"
+            }
+          }
+        }
+        node_pool_target {
+          node_pool = "tf-test-np-gpu-%{random_suffix}"
+          roles     = ["SPARK_EXECUTOR"]
+          node_pool_config {
+            locations = ["us-east1-b"]
+            autoscaling {
+              min_node_count = 0
+              max_node_count = 2
+            }
+            config {
+              machine_type = "a2-highgpu-1g"
+              accelerators {
+                accelerator_type   = "nvidia-tesla-a100"
+                accelerator_count  = 1
+                gpu_partition_size = "1g.5gb"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`, context)
 }

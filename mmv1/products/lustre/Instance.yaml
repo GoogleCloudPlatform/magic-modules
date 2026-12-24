@@ -22,6 +22,7 @@ base_url: projects/{{project}}/locations/{{location}}/instances
 self_link: projects/{{project}}/locations/{{location}}/instances/{{instance_id}}
 create_url: projects/{{project}}/locations/{{location}}/instances?instanceId={{instance_id}}
 update_mask: true
+generate_list_resource: true
 update_verb: PATCH
 id_format: projects/{{project}}/locations/{{location}}/instances/{{instance_id}}
 import_format:
@@ -70,6 +71,78 @@ samples:
           network_name: my-network
         test_vars_overrides:
           network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "default-vpc")
+  - name: lustre_instance_update
+    primary_resource_id: instance
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: my-instance
+      network_name: my-network
+    test_vars_overrides:
+      network_name: compute.BootstrapSharedTestNetwork(t, "default-vpc")
+    # API omits default false gke_support_enabled on read.
+    ignore_read_extra:
+      - gke_support_enabled
+    steps:
+      - name: lustre_instance_update_initial
+      - name: lustre_instance_update
+        ignore_read_extra:
+          # target_version ("latest") is normalized/cleared after upgrade and is not returned verbatim on read.
+          - target_version
+  - name: lustre_instance_access_rules_options
+    primary_resource_id: instance
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: my-instance
+      network_name: my-network
+    test_vars_overrides:
+      network_name: compute.BootstrapSharedTestNetwork(t, "default-vpc")
+    # API omits default false gke_support_enabled on read.
+    ignore_read_extra:
+      - gke_support_enabled
+    steps:
+      - name: lustre_instance_access_rules_options_initial
+      - name: lustre_instance_access_rules_options
+  - name: lustre_instance_kms_key
+    primary_resource_id: instance
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: my-instance
+      network_name: my-network
+      kms_key: my-kms-key
+    test_vars_overrides:
+      network_name: compute.BootstrapSharedTestNetwork(t, "default-vpc")
+      kms_key: kms.BootstrapKMSKeyInLocation(t, "us-east4").CryptoKey.Name
+    # API omits default false gke_support_enabled and updates update_time asynchronously on read.
+    ignore_read_extra:
+      - gke_support_enabled
+      - update_time
+  - name: lustre_instance_placement_policy
+    primary_resource_id: instance
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: my-instance
+      network_name: my-network
+      policy_name: gce-policy
+    test_vars_overrides:
+      network_name: compute.BootstrapSharedTestNetwork(t, "default-vpc")
+      policy_name: '"tf-test-gce-policy-" + randomSuffix'
+    # API omits default false gke_support_enabled on read.
+    ignore_read_extra:
+      - gke_support_enabled
+  - name: lustre_instance_dynamic_tier
+    primary_resource_id: instance
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: my-instance
+      network_name: my-network
+    test_vars_overrides:
+      network_name: compute.BootstrapSharedTestNetwork(t, "default-vpc")
+    # API omits default false gke_support_enabled on read.
+    ignore_read_extra:
+      - gke_support_enabled
+    steps:
+      - name: lustre_instance_dynamic_tier_initial
+      - name: lustre_instance_dynamic_tier
 parameters:
   - name: location
     type: String

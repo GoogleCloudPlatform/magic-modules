@@ -258,6 +258,14 @@ properties:
         description: |
           Settings for ingestion from Amazon Kinesis Data Streams.
         properties:
+          - name: state
+            type: String
+            output: true
+            description: |
+              The state of the Kinesis ingestion source.
+              Possible values include `ACTIVE`, `KINESIS_PERMISSION_DENIED`,
+              `PUBLISH_PERMISSION_DENIED`, `STREAM_NOT_FOUND`, `CONSUMER_NOT_FOUND`,
+              and `CONFLICTING_REGION_CONSTRAINTS`.
           - name: streamArn
             type: String
             description: |
@@ -289,6 +297,14 @@ properties:
         type: NestedObject
         description: Settings for ingestion from Cloud Storage.
         properties:
+          - name: state
+            type: String
+            output: true
+            description: |
+              The state of the Cloud Storage ingestion source.
+              Possible values include `ACTIVE`, `CLOUD_STORAGE_PERMISSION_DENIED`,
+              `PUBLISH_PERMISSION_DENIED`, `BUCKET_NOT_FOUND`, `TOO_MANY_OBJECTS`,
+              and `CONFLICTING_REGION_CONSTRAINTS`.
           - name: bucket
             type: String
             description: |
@@ -370,6 +386,15 @@ properties:
         description: |
           Settings for ingestion from Azure Event Hubs.
         properties:
+          - name: state
+            type: String
+            output: true
+            description: |
+              The state of the Event Hubs ingestion source.
+              Possible values include `ACTIVE`, `EVENT_HUBS_PERMISSION_DENIED`,
+              `PUBLISH_PERMISSION_DENIED`, `NAMESPACE_NOT_FOUND`, `EVENT_HUB_NOT_FOUND`,
+              `SUBSCRIPTION_NOT_FOUND`, `RESOURCE_GROUP_NOT_FOUND`,
+              and `CONFLICTING_REGION_CONSTRAINTS`.
           - name: resourceGroup
             type: String
             description: |
@@ -405,6 +430,14 @@ properties:
         description: |
           Settings for ingestion from Amazon Managed Streaming for Apache Kafka.
         properties:
+          - name: state
+            type: String
+            output: true
+            description: |
+              The state of the Amazon MSK ingestion source.
+              Possible values include `ACTIVE`, `MSK_PERMISSION_DENIED`,
+              `PUBLISH_PERMISSION_DENIED`, `CLUSTER_NOT_FOUND`, `TOPIC_NOT_FOUND`,
+              and `CONFLICTING_REGION_CONSTRAINTS`.
           - name: clusterArn
             type: String
             description: |
@@ -435,6 +468,14 @@ properties:
         description: |
           Settings for ingestion from Confluent Cloud.
         properties:
+          - name: state
+            type: String
+            output: true
+            description: |
+              The state of the Confluent Cloud ingestion source.
+              Possible values include `ACTIVE`, `CONFLUENT_CLOUD_PERMISSION_DENIED`,
+              `PUBLISH_PERMISSION_DENIED`, `UNREACHABLE_BOOTSTRAP_SERVER`,
+              `CLUSTER_NOT_FOUND`, `TOPIC_NOT_FOUND`, and `CONFLICTING_REGION_CONSTRAINTS`.
           - name: bootstrapServer
             type: String
             description: |
@@ -583,3 +624,14 @@ properties:
       resource.
     immutable: true
     ignore_read: true
+  - name: satisfiesPzs
+    type: Boolean
+    output: true
+    description: |
+      Reserved for future use.
+  - name: state
+    type: String
+    output: true
+    description: |
+      The state of the topic.
+      Possible values include `ACTIVE` and `INGESTION_RESOURCE_ERROR`.

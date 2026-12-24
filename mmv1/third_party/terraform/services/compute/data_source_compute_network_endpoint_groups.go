@@ -125,6 +125,9 @@ func dataSourceComputeNetworkEndpointGroupsRead(d *schema.ResourceData, meta int
 					"subnetwork":            subnetwork,
 					"default_port":          defaultPort,
 					"size":                  size,
+					"creation_timestamp":    neg["creationTimestamp"],
+					"annotations":           neg["annotations"],
+					"effective_annotations": neg["annotations"],
 				})
 			}
 		}

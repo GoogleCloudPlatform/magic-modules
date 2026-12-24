@@ -1,0 +1,11 @@
+resource "google_data_loss_prevention_connection" "{{$.PrimaryResourceId}}" {
+  parent = "projects/{{index $.TestEnvVars "project"}}/locations/{{index $.TestEnvVars "location"}}"
+
+  cloud_sql {
+    connection_name = "{{index $.TestEnvVars "project"}}:{{index $.TestEnvVars "location"}}:{{index $.ResourceIdVars "sql_instance_name"}}"
+    max_connections = 2
+    database_engine = "DATABASE_ENGINE_POSTGRES"
+
+    cloud_sql_iam {}
+  }
+}

@@ -101,6 +101,48 @@ samples:
         test_env_vars:
           project_number: PROJECT_NUMBER
           project_id: PROJECT_NAME
+  - name: dataplex_entry_update
+    primary_resource_id: test_entry_full
+    exclude_basic_doc: true
+    resource_id_vars:
+      aspect_type_one: aspect-type-one
+      aspect_type_two: aspect-type-two
+      entry_group_id: entry-group-full
+      entry_type_id: entry-type-full
+      entry_id: entry-full
+    test_vars_overrides:
+      aspect_type_one: '"tf-test-aspect-type-full" + randomSuffix + "-one"'
+      aspect_type_two: '"tf-test-aspect-type-full" + randomSuffix + "-two"'
+    test_env_vars:
+      project_number: PROJECT_NUMBER
+    # Custom flattener filters aspects against prior state, so import returns server-managed aspects not in config.
+    ignore_read_extra:
+      - aspects
+    steps:
+      - name: dataplex_entry_update_initial
+      - name: dataplex_entry_update
+  - name: dataplex_entry_bigquery_update
+    primary_resource_id: test_entry_bigquery_table
+    exclude_basic_doc: true
+    resource_id_vars:
+      aspect_type_one: aspect-type-one
+      aspect_type_two: aspect-type-two
+      dataset_id: dataset_id
+      table_id: table_id
+    test_vars_overrides:
+      aspect_type_one: '"tf-test-aspect-type-full" + randomSuffix + "-one"'
+      aspect_type_two: '"tf-test-aspect-type-full" + randomSuffix + "-two"'
+      dataset_id: '"tf_test_dataset" + randomSuffix'
+      table_id: '"tf_test_table" + randomSuffix'
+    test_env_vars:
+      project_number: PROJECT_NUMBER
+      project_id: PROJECT_NAME
+    # Custom flattener filters aspects against prior state, so import returns server-managed aspects not in config.
+    ignore_read_extra:
+      - aspects
+    steps:
+      - name: dataplex_entry_bigquery_update_initial
+      - name: dataplex_entry_bigquery_update
 parameters:
   - name: location
     type: String
@@ -154,6 +196,7 @@ properties:
       type: NestedObject
       properties:
         - name: aspectKey
+          api_name: key
           type: String
           required: true
           validation:
@@ -164,6 +207,7 @@ properties:
             If the aspect is attached directly to the entry: {project_number}.{locationId}.{aspectTypeId}
             If the aspect is attached to an entry's path: {project_number}.{locationId}.{aspectTypeId}@{path}
         - name: aspect
+          api_name: value
           type: NestedObject
           required: true
           properties:
@@ -289,3 +333,10 @@ properties:
           Location of the resource in the source system. You can search the entry by this location.
           By default, this should match the location of the entry group containing this entry.
           A different value allows capturing the source location for data external to Google Cloud.
+  - name: entryGroupType
+    type: String
+    output: true
+    description: |
+      The type of the EntryGroup that this entry belongs to. The default value is an empty string.
+      Recognized values include:
+      * `context-set`: EntryGroup containing context set data assets.

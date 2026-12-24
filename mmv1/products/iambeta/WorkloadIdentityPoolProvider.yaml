@@ -116,6 +116,51 @@ samples:
         resource_id_vars:
           workload_identity_pool_id: example-pool
           workload_identity_pool_provider_id: example-prvdr
+  - name: iam_workload_identity_pool_provider_aws_update
+    primary_resource_id: my_provider
+    exclude_basic_doc: true
+    resource_id_vars:
+      workload_identity_pool_id: my-pool
+      workload_identity_pool_provider_id: my-provider
+    test_vars_overrides:
+      workload_identity_pool_id: '"tf-test-my-pool-" + randomSuffix'
+      workload_identity_pool_provider_id: '"tf-test-my-provider-" + randomSuffix'
+    steps:
+      - name: iam_workload_identity_pool_provider_aws_update
+        vars:
+          disabled: 'true'
+      - name: iam_workload_identity_pool_provider_aws_update
+        vars:
+          disabled: 'false'
+      - name: iam_workload_identity_pool_provider_aws_update_basic
+        config_path: templates/terraform/samples/services/iambeta/iam_workload_identity_pool_provider_aws_basic.tf.tmpl
+  - name: iam_workload_identity_pool_provider_oidc_update
+    primary_resource_id: my_provider
+    exclude_basic_doc: true
+    resource_id_vars:
+      workload_identity_pool_id: my-pool
+      workload_identity_pool_provider_id: my-provider
+      actor_1_id: actor-1
+      actor_2_id: actor-2
+    test_vars_overrides:
+      workload_identity_pool_id: '"tf-test-my-pool-" + randomSuffix'
+      workload_identity_pool_provider_id: '"tf-test-my-provider-" + randomSuffix'
+      actor_1_id: '"tf-test-actor-1-" + randomSuffix'
+      actor_2_id: '"tf-test-actor-2-" + randomSuffix'
+    steps:
+      - name: iam_workload_identity_pool_provider_oidc_update_full
+      - name: iam_workload_identity_pool_provider_oidc_update
+      - name: iam_workload_identity_pool_provider_oidc_update_basic
+  - name: iam_workload_identity_pool_provider_x509_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      workload_identity_pool_id: example-pool
+      workload_identity_pool_provider_id: example-prvdr
+    steps:
+      - name: iam_workload_identity_pool_provider_x509_update_initial
+        config_path: templates/terraform/samples/services/iambeta/iam_workload_identity_pool_provider_x509_full.tf.tmpl
+      - name: iam_workload_identity_pool_provider_x509_update
 parameters:
 properties:
   - name: workloadIdentityPoolId
@@ -412,6 +457,12 @@ properties:
                   description: |
                     PEM certificate of the PKI used for validation. Must only contain one
                     ca certificate(either root or intermediate cert).
+  - name: expireTime
+    type: String
+    description: |
+      Time after which the workload identity pool provider will be permanently purged and cannot
+      be recovered.
+    output: true
   - name: actorProviders
     type: Array
     description: |

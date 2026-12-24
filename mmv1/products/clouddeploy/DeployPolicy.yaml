@@ -57,6 +57,16 @@ samples:
         resource_id_vars:
           policy: cd-policy
           delivery_pipeline: cd-pipeline
+  - name: clouddeploy_deploy_policy_update
+    primary_resource_id: deploy_policy
+    exclude_basic_doc: true
+    resource_id_vars:
+      policy_name: cd-policy
+      pipeline_name: cd-pipeline
+    steps:
+      - name: clouddeploy_deploy_policy_update_initial
+      - name: clouddeploy_deploy_policy_update
+      - name: clouddeploy_deploy_policy_update_initial
 parameters:
   - name: location
     type: String

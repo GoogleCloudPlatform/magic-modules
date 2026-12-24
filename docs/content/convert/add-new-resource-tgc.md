@@ -36,6 +36,11 @@ Each of these is discussed in more detail below.
 
 ### 1. Adding a resource to TGC
 
+**Scope and invariants:**
+- Target TGC Next (`mmv1/third_party/tgc_next/`, `mmv1/templates/tgc_next/`), not legacy `mmv1/third_party/tgc/` or `mmv1/third_party/cai2hcl/`.
+- Do not weaken `google` or `google-beta` to fix TGC: never alter a resource's Terraform schema, add `ignore_read_extra` to a sample, or toggle `exclude_test` on a sample solely for TGC. Use `tgc_skip_test`, `tgc_tests`, or `{{- if not $.ProductMetadata.IsTgcCompiler }}` (or `$.IsTgcCompiler` / `$.ResourceMetadata.ProductMetadata.IsTgcCompiler`) when a shared template includes provider-only code.
+- All TGC YAML options are documented on `TGCResource` (`mmv1/api/resource.go`), `CustomCode` (`mmv1/api/resource/custom_code.go`), `Type` (`mmv1/api/type.go`), and `Sample` (`mmv1/api/resource/sample.go`).
+
 {{% tabs "resource" %}}
 {{< tab "MMv1" >}}
 
@@ -208,6 +213,11 @@ You will also need to add an entry to [`tgc_next/cai2hcl/resource_converters.go.
 // ...
 ```
 
+**Notes for handwritten converters:**
+- Keep a minimal YAML file with `exclude_resource: true` and `include_in_tgc_next: true` (see `mmv1/products/container/Cluster.yaml`) for test generation and `is_missing_in_cai` metadata, and refer to [`mmv1/third_party/tgc_next/pkg/services/resourcemanager/`](https://github.com/GoogleCloudPlatform/magic-modules/tree/main/mmv1/third_party/tgc_next/pkg/services/resourcemanager) for a current working example.
+- In `*_cai2hcl.go`, skip fields the standard provider only populates when already present in state/config (`d.GetOk(...)`).
+- In `*_tfplan2cai.go`, use `ForceSendFields` or empty struct pointers (for example, `&container.CostManagementConfig{}`) rather than `nil` when CAI expects explicit zero values, `{}`, or default enums on roundtrip.
+
 {{< /tab >}}
 {{% /tabs %}}
 
@@ -216,6 +226,12 @@ To generate terraform-google-conversion code locally, run the following from the
 
 ```
 make tgc OUTPUT_PATH="/path/to/your/terraform-google-conversion"
+```
+
+`OUTPUT_PATH` must be an **absolute** path because `make tgc` changes into `mmv1/` first (optionally run `make clean-tgc OUTPUT_PATH=...` beforehand to clear generated directories). After generating, tidy modules and compile from the root of `terraform-google-conversion`:
+
+```
+make mod-clean && make build
 ```
 
 ### 3. Run tests locally
@@ -236,6 +252,8 @@ To run the unit tests locally, run the following from the root of the `terraform
 make test-local
 ```
 
+Prefer `make test-local` and `make test-integration-local` over raw `go test`; they run `mod-clean` and configure `TF_CLI_CONFIG_FILE` (`tf-dev-override.tfrc`).
+
 #### Run integration tests
 
 In the following examples, the resource being tested is `google_alloydb_backup`.
@@ -249,6 +267,12 @@ To run one integration test for the added resource locally, run the following fr
 ```
 make test-integration-local TESTPATH=./test/services/alloydb  TESTARGS='-run=TestAccAlloydbBackup/TestAccAlloydbBackup_alloydbBackupBasicTestExample' > alloydbBackup.log
 ```
+
+Always keep the `./` prefix on `TESTPATH`, and run the top-level `TestAcc<Resource>` when enabling a new resource.
+
+#### Test discovery and skipping
+
+TGC populates `test/services/<product>/<resource>_generated_test.go` from explicit `tgc_tests` entries, non-`exclude_test` `samples` (honoring `tgc_skip_test`), and `func (TestAcc[^(]+)` functions in `mmv1/third_party/terraform/services/<product>/resource_<product>_<resource>_test.go(.tmpl)` (plus prefix-matched `TestAcc<Product><Resource>` functions in that directory). Handwritten `t.Run(...)` subtests and lowercase `testAcc...` helpers are not matched automatically—list their `ParentTest/<subtest>` names explicitly under `tgc_tests`, verifying exact keys in `test_meta/tests_metadata_*.json`.
 
 The core integration tests in `terraform-google-conversion` mirror the naming of the corresponding acceptance tests in the Terraform provider. This testing process uses a crucial round-trip validation method:
 
@@ -274,6 +298,8 @@ The core integration tests in `terraform-google-conversion` mirror the naming of
  | File 4 (roundtrip.json) | CAI Assets (roundtrip_assets) converted from File 3           | tfplan2cai           |
  | File 5 (roundtrip.tf)   | Final Terraform configuration (roundtrip_config) from File 4  | cai2hcl              |
 
+With `WRITE_FILES=true`, nightly GCS metadata is also cached at `test_meta/tests_metadata_YYYY-MM-DD.json` in the `terraform-google-conversion` repo root.
+
 The integration tests pass only when two conditions are met:
 1. Every field in the original `raw_config` must exist within the generated `export_config`.
 2. The `export_config` and the final `roundtrip_config` must contain the same sets of fields.
@@ -283,15 +309,15 @@ To resolve integration test failures, you need to apply the correct override con
 
 * Test Specific Overrides
 
-	These rules are applied when a specific test cannot be reliably executed or fails due to expected differences in zero values.
+	These rules are applied when a specific test cannot be reliably executed in TGC.
 
-	* Ignore Zero Values (in raw_config)
+	* Skip a Sample Test
 
-		Add `tgc_test_ignore_extra` to the resource example in Resource.yaml. This tells the test to ignore fields that have a zero value in the original Terraform configuration (raw_config) but retain a value in the exported CAI assets (export_assets).
+		Add `tgc_skip_test: 'REASON'` to the sample in Resource.yaml, providing a brief explanation or issue link for why the test is skipped in TGC.
 
-	* Skip the Entire Test
+	* Skip a Handwritten Test
 
-		Add `tgc_skip_test:REASON` to the resource example in Resource.yaml, providing a brief explanation for why the test is being skipped.
+		Add an entry with `name` and `skip` under top-level `tgc_tests` in Resource.yaml (entries listed in `tgc_tests` are not duplicated).
 
 * Resource-specific Overrides
 
@@ -299,29 +325,33 @@ To resolve integration test failures, you need to apply the correct override con
 
 	* Fix CAI Resource Kind Mismatch
 
-		If the CAI asset type differs from the Terraform API resource kind (`api_resource_type_kind`), add the correct `cai_resource_kind` to the Resource.yaml file.
+		If the CAI asset type differs from the Terraform API resource kind (`api_resource_type_kind`), add the correct `cai_resource_kind` to the Resource.yaml file. Resources sharing one CAI asset type use the same effective kind so `FindIdentityParams` routes them by URL path (or branch in `mmv1/templates/tgc_next/cai2hcl/convert_resource.go.tmpl` when only payload data differs, as with `compute.googleapis.com/SslCertificate`).
+
+	* Fix CAI Asset Name Format
+
+		If URL parameters cannot be extracted from `id_format`, set `cai_asset_name_format` (without the `//<service>/` prefix, and omitted when matching `id_format`) or `cai2hcl_name_format` (for `cai2hcl` parsing only).
 
 	* Ignore Default Terraform Encoder
 
-		If the default Terraform encoding applied during conversion is causing issues, disable it by adding `tgc_ignore_terraform_encoder: true` to the Resource.yaml file.
+		If the default Terraform encoding applied during conversion is causing issues (for example, wrapping fields differently from CAI), disable it by adding `tgc_ignore_terraform_encoder: true` under `custom_code` in Resource.yaml.
 
 	* Ignore Default Terraform Decoder
 
-		If the default Terraform decoding applied during conversion is causing issues, disable it by adding `tgc_ignore_terraform_decoder: true` to the Resource.yaml file.
+		If the default Terraform decoding applied during conversion is causing issues (for example, calling `d.Get(...)` or making API calls), disable it by adding `tgc_ignore_terraform_decoder: true` under `custom_code` in Resource.yaml.
 
 	* Custom Decoder (CAI → GET API object Mismatch)
 
 		This is used when the value of a field in a CAI asset is different from the value required in the final API object during cai2hcl.
 
-		1. Add the `tgc_decoder` file path to the field in Resource.yaml.
+		1. Add the `tgc_decoder` file path under `custom_code` in Resource.yaml.
 
-		2. Implement the custom Go code in the corresponding file under `mmv1/templates/tgc_next/decoders`.
+		2. Implement the custom Go code in the corresponding file under `mmv1/templates/tgc_next/decoders`. Because `cai2hcl` runs with an empty `schema.ResourceData` (`d`) and `tgc_decoder` runs **before** `custom_code.decoder` and property flatteners, mutate `res` rather than calling `d.Set(...)` (write `hclData` directly only for fields flatteners do not overwrite, such as `url_param_only` or `tgc_ignore_read`). When CAI omits a required string that cannot be derived from another field, `"unknown"` is the convention.
 
 	* Custom Encoder (CREATE API object -> CAI Mismatch)
 
-		This is used when the value of a field in a CAI asset is different from the value needed in the API object when the resource is first created during tfplan2cai.
+		This is used when the value of a field in a CAI asset is different from the value needed in the API object when the resource is first created during tfplan2cai (which runs with `Offline: true`).
 
-		1. Add the `tgc_encoder` file path to the field in Resource.yaml.
+		1. Add the `tgc_encoder` file path under `custom_code` in Resource.yaml.
 
 		2. Implement the custom Go code in the corresponding file under `mmv1/templates/tgc_next/encoders`.
 
@@ -331,7 +361,7 @@ To resolve integration test failures, you need to apply the correct override con
 
 	* Ignore Field Missing in CAI
 
-		If a field is present in the Terraform resource but not supported or exported by Cloud Asset Inventory (CAI), add `is_missing_in_cai: true` to that specific field's definition in the Resource.yaml file.
+		If a field is present in the Terraform resource but not supported or exported by Cloud Asset Inventory (CAI), add `is_missing_in_cai: true` to that specific field's definition in the Resource.yaml file. Confirm the field is absent from the recorded CAI JSON and `test_meta/tests_metadata_*.json` first (parent and child assets—such as `container.googleapis.com/Cluster` and `container.googleapis.com/NodePool`—do not always export the same fields), and note subtype-only omissions in an adjacent comment as temporary.
 
 	* Ignore Default Terraform Custom Flatten
 
@@ -347,6 +377,6 @@ To resolve integration test failures, you need to apply the correct override con
 
 Now that you have your code working locally, open a PR for [Magic Modules](https://github.com/GoogleCloudPlatform/magic-modules).
 
-For the Magic Modules PR, check the build results within `presubmit-generate-diffs`. Click through the build links, and find the results of `tgc-test`, `tgc-test-integration-*` - the other checks only matter if you're also making changes to the terraform provider.
+For the Magic Modules PR, check the `terraform-google-conversion` GitHub Actions unit-test workflow (`.github/workflows/unit-test-tgc.yml`, skipped on `merge_group`) and the `terraform-google-conversion-test-integration` Cloud Build status (runs when relevant Go files change) - the other checks only matter if you're also making changes to the terraform provider.
 
-If `tgc-test` fails, make sure you can run the unit tests successfully locally. If any of `tgc-test-integration-*` fails, make sure you can run the integration tests successfully locally.
+If `terraform-google-conversion` fails, make sure you can run the unit tests successfully locally (`make test-local`). If `terraform-google-conversion-test-integration` fails, make sure you can run the integration tests successfully locally (`make test-integration-local`).

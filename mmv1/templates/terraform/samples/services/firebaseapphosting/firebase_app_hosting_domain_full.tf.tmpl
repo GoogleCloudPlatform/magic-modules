@@ -3,6 +3,15 @@ resource "google_firebase_app_hosting_domain" "example" {
   location         = google_firebase_app_hosting_backend.example.location
   backend          = google_firebase_app_hosting_backend.example.backend_id
   domain_id        = "{{index $.ResourceIdVars "domain_id"}}"
+  display_name     = "My Domain"
+
+  labels = {
+    "key" = "value"
+  }
+
+  annotations = {
+    "key" = "value"
+  }
 
   serve {
     redirect {

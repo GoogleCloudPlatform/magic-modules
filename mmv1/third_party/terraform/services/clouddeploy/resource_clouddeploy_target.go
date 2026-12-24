@@ -274,6 +274,13 @@ func ClouddeployTargetAssociatedEntitiesGkeClustersSchema() *schema.Resource {
 				Description:      "Optional. Information specifying a GKE Cluster. Format is `projects/{project_id}/locations/{location_id}/clusters/{cluster_id}`.",
 			},
 
+			"dns_endpoint": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Default:     false,
+				Description: "If set, the cluster will be accessed using the DNS endpoint. Note that both `dns_endpoint` and `internal_ip` cannot be set to true.",
+			},
+
 			"internal_ip": {
 				Type:        schema.TypeBool,
 				Optional:    true,
@@ -960,9 +967,10 @@ func expandClouddeployTargetAssociatedEntitiesGkeClusters(o interface{}) *Target
 
 	obj := o.(map[string]interface{})
 	return &TargetAssociatedEntitiesGkeClusters{
-		Cluster:    dcl.String(obj["cluster"].(string)),
-		InternalIP: dcl.Bool(obj["internal_ip"].(bool)),
-		ProxyUrl:   dcl.String(obj["proxy_url"].(string)),
+		Cluster:     dcl.String(obj["cluster"].(string)),
+		DnsEndpoint: dcl.Bool(obj["dns_endpoint"].(bool)),
+		InternalIP:  dcl.Bool(obj["internal_ip"].(bool)),
+		ProxyUrl:    dcl.String(obj["proxy_url"].(string)),
 	}
 }
 
@@ -985,9 +993,10 @@ func flattenClouddeployTargetAssociatedEntitiesGkeClusters(obj *TargetAssociated
 		return nil
 	}
 	transformed := map[string]interface{}{
-		"cluster":     obj.Cluster,
-		"internal_ip": obj.InternalIP,
-		"proxy_url":   obj.ProxyUrl,
+		"cluster":      obj.Cluster,
+		"dns_endpoint": obj.DnsEndpoint,
+		"internal_ip":  obj.InternalIP,
+		"proxy_url":    obj.ProxyUrl,
 	}
 
 	return transformed

@@ -39,12 +39,15 @@ samples:
   - name: integrations_sfdc_channel_basic
     primary_resource_id: example
     resource_id_vars:
+      auth_config_name: sfdc-channel-authconfig
+      sfdc_instance_name: sfdc-channel-instance
+      service_authority: sfdc-channel-org
       display_name: test-sfdc-channel
     vars:
-      sfdc_instance: my-sfdc-instance
+      location: us-east4
       channel_topic: /data/ChangeEvents
     test_vars_overrides:
-      sfdc_instance: BootstrapIntegrationsSfdcInstance(t, "us-east4")
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
       channel_topic: '"/data/ChangeEvents" + randomSuffix'
     steps:
       - name: integrations_sfdc_channel_basic

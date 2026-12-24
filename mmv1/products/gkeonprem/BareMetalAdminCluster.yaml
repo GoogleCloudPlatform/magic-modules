@@ -58,6 +58,24 @@ samples:
       - name: gkeonprem_bare_metal_admin_cluster_full
         resource_id_vars:
           name: my-cluster
+  - name: gkeonprem_bare_metal_admin_cluster_basic_update
+    primary_resource_id: admin-cluster-basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: my-cluster
+    steps:
+      - name: gkeonprem_bare_metal_admin_cluster_basic_update_full
+      - name: gkeonprem_bare_metal_admin_cluster_basic
+  - name: gkeonprem_bare_metal_admin_cluster_full_update
+    primary_resource_id: admin-cluster-basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: my-cluster
+    steps:
+      - name: gkeonprem_bare_metal_admin_cluster_full_update_start
+      - name: gkeonprem_bare_metal_admin_cluster_full_update
+      - name: gkeonprem_bare_metal_admin_cluster_full_update_unset_eval
+      - name: gkeonprem_bare_metal_admin_cluster_full_update_unset
 parameters:
   - name: name
     type: String

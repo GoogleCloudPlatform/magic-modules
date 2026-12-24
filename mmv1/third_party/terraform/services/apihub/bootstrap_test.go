@@ -64,9 +64,71 @@ func BootstrapApihubInstanceProject(t *testing.T) string {
 	}
 
 	ensureApihubInstance(t, config, p.ProjectId)
+	ensureApihubSystemAttributeAllowedValues(t, config, p.ProjectId, "system-team", []map[string]interface{}{
+		{"id": "example-team", "displayName": "Example Team", "description": "Example team allowed value"},
+		{"id": "example-team-2", "displayName": "Example Team 2", "description": "Second team allowed value for Terraform tests"},
+	})
+	ensureApihubSystemAttributeAllowedValues(t, config, p.ProjectId, "system-business-unit", []map[string]interface{}{
+		{"id": "example-business-unit", "displayName": "Example Business Unit", "description": "Example business unit allowed value"},
+		{"id": "example-business-unit-2", "displayName": "Example Business Unit 2", "description": "Second business unit allowed value for Terraform tests"},
+	})
+	ensureApihubSystemAttributeAllowedValues(t, config, p.ProjectId, "system-compliance", []map[string]interface{}{
+		{"id": "example-compliance", "displayName": "Example Compliance", "description": "Example compliance allowed value"},
+		{"id": "example-compliance-2", "displayName": "Example Compliance 2", "description": "Second compliance allowed value for Terraform tests"},
+	})
+	ensureApihubSystemAttributeAllowedValues(t, config, p.ProjectId, "system-accreditation", []map[string]interface{}{
+		{"id": "example-accreditation", "displayName": "Example Accreditation", "description": "Example accreditation allowed value"},
+		{"id": "example-accreditation-2", "displayName": "Example Accreditation 2", "description": "Second accreditation allowed value for Terraform tests"},
+	})
 
 	bootstrapApihubCache[bootstrapApihubProjectPrefix] = p.ProjectId
 	return p.ProjectId
+}
+
+func ensureApihubSystemAttributeAllowedValues(t *testing.T, config *transport_tpg.Config, project, attributeID string, requiredValues []map[string]interface{}) {
+	t.Helper()
+
+	baseURL := transport_tpg.BaseUrl(apihub.Product, config)
+	attrURL := fmt.Sprintf("%sprojects/%s/locations/%s/attributes/%s", baseURL, project, bootstrapApihubLocation, attributeID)
+	res, err := apihubBootstrapRequest(config, project, "GET", attrURL, nil)
+	if err != nil {
+		t.Fatalf("Bootstrapping failed. Error getting API Hub system attribute %s in %s: %s", attributeID, project, err)
+	}
+
+	existingIDs := make(map[string]bool)
+	var updatedValues []interface{}
+	if rawVals, ok := res["allowedValues"].([]interface{}); ok {
+		for _, raw := range rawVals {
+			updatedValues = append(updatedValues, raw)
+			if m, ok := raw.(map[string]interface{}); ok {
+				if id, ok := m["id"].(string); ok {
+					existingIDs[id] = true
+				}
+			}
+		}
+	}
+
+	changed := false
+	for _, reqVal := range requiredValues {
+		id := reqVal["id"].(string)
+		if !existingIDs[id] {
+			updatedValues = append(updatedValues, reqVal)
+			existingIDs[id] = true
+			changed = true
+		}
+	}
+	if !changed {
+		return
+	}
+
+	patchURL := attrURL + "?updateMask=allowedValues"
+	log.Printf("[DEBUG] Updating API Hub system attribute %s in %s to ensure test allowed values", attributeID, project)
+	_, err = apihubBootstrapRequest(config, project, "PATCH", patchURL, map[string]interface{}{
+		"allowedValues": updatedValues,
+	})
+	if err != nil {
+		t.Fatalf("Bootstrapping failed. Error updating API Hub system attribute %s in %s: %s", attributeID, project, err)
+	}
 }
 
 func ensureApihubInstance(t *testing.T, config *transport_tpg.Config, project string) {
@@ -191,4 +253,194 @@ func isApihubBootstrapRetryableError(err error) (bool, string) {
 		return true, "Waiting for newly created project to propagate to API Hub resource cache"
 	}
 	return false, ""
+}
+
+const (
+	bootstrapApihubApiOpHttpApiID      = "tf-boot-api-op-http-api"
+	bootstrapApihubApiOpHttpVersionID  = "tf-boot-api-op-http-ver"
+	bootstrapApihubApiOpMcpApiID       = "tf-boot-api-op-mcp-api"
+	bootstrapApihubApiOpMcpVersionID   = "tf-boot-api-op-mcp-ver"
+	bootstrapApihubApiOpDeploymentPref = "tf-boot-api-op-dep-"
+)
+
+// BootstrapApihubApiOperationHttpApi returns a persistent non-MCP API ID in
+// the bootstrapped API Hub instance for testing HTTP ApiOperation resources.
+func BootstrapApihubApiOperationHttpApi(t *testing.T) string {
+	t.Helper()
+	return bootstrapApihubApi(t, bootstrapApihubApiOpHttpApiID, false)
+}
+
+// BootstrapApihubApiOperationHttpVersion returns a persistent spec-free Version
+// ID under the bootstrapped HTTP API for testing HTTP ApiOperation resources.
+func BootstrapApihubApiOperationHttpVersion(t *testing.T) string {
+	t.Helper()
+	return bootstrapApihubVersion(t, bootstrapApihubApiOpHttpApiID, bootstrapApihubApiOpHttpVersionID, false)
+}
+
+// BootstrapApihubApiOperationMcpApi returns a persistent MCP-styled API ID in
+// the bootstrapped API Hub instance for testing MCP Tool ApiOperation resources.
+func BootstrapApihubApiOperationMcpApi(t *testing.T) string {
+	t.Helper()
+	return bootstrapApihubApi(t, bootstrapApihubApiOpMcpApiID, true)
+}
+
+// BootstrapApihubApiOperationMcpVersion returns a persistent spec-free Version
+// ID under the bootstrapped MCP API for testing MCP Tool ApiOperation resources.
+func BootstrapApihubApiOperationMcpVersion(t *testing.T) string {
+	t.Helper()
+	return bootstrapApihubVersion(t, bootstrapApihubApiOpMcpApiID, bootstrapApihubApiOpMcpVersionID, true)
+}
+
+// BootstrapApihubApiOperationDeployment returns the full resource name of a
+// persistent Deployment in the bootstrapped API Hub instance for testing
+// ApiOperation deployment linkage.
+func BootstrapApihubApiOperationDeployment(t *testing.T, index int) string {
+	t.Helper()
+
+	deploymentID := fmt.Sprintf("%s%d", bootstrapApihubApiOpDeploymentPref, index)
+	project := BootstrapApihubInstanceProject(t)
+	fullName := fmt.Sprintf("projects/%s/locations/%s/deployments/%s", project, bootstrapApihubLocation, deploymentID)
+
+	if os.Getenv("VCR_MODE") == "REPLAYING" {
+		return fullName
+	}
+
+	config := transport_tpg.BootstrapConfig(t)
+	if config == nil {
+		return ""
+	}
+
+	cacheKey := "deployment:" + fullName
+	bootstrapApihubMu.Lock()
+	defer bootstrapApihubMu.Unlock()
+
+	if cached, ok := bootstrapApihubCache[cacheKey]; ok {
+		return cached
+	}
+
+	baseURL := transport_tpg.BaseUrl(apihub.Product, config)
+	getURL := fmt.Sprintf("%s%s", baseURL, fullName)
+	_, err := apihubBootstrapRequest(config, project, "GET", getURL, nil)
+	if err != nil {
+		if !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+			t.Fatalf("Bootstrapping failed. Error getting API Hub deployment %s: %s", fullName, err)
+		}
+		createURL := fmt.Sprintf("%sprojects/%s/locations/%s/deployments?deploymentId=%s", baseURL, project, bootstrapApihubLocation, deploymentID)
+		body := map[string]interface{}{
+			"displayName": fmt.Sprintf("Terraform Bootstrap Deployment %d", index),
+			"deploymentType": map[string]interface{}{
+				"enumValues": map[string]interface{}{
+					"values": []map[string]interface{}{
+						{"id": "apigee"},
+					},
+				},
+			},
+			"resourceUri": fmt.Sprintf("https://example.com/tf-boot-deployments/%s", deploymentID),
+			"endpoints":   []string{fmt.Sprintf("https://example.com/tf-boot-endpoints/%s", deploymentID)},
+		}
+		log.Printf("[DEBUG] Creating bootstrapped API Hub deployment %s", fullName)
+		_, err = apihubBootstrapRequest(config, project, "POST", createURL, body)
+		if err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 409) {
+			t.Fatalf("Bootstrapping failed. Error creating API Hub deployment %s: %s", fullName, err)
+		}
+	}
+
+	bootstrapApihubCache[cacheKey] = fullName
+	return fullName
+}
+
+func bootstrapApihubApi(t *testing.T, apiID string, isMCP bool) string {
+	t.Helper()
+
+	if os.Getenv("VCR_MODE") == "REPLAYING" {
+		return apiID
+	}
+
+	project := BootstrapApihubInstanceProject(t)
+	config := transport_tpg.BootstrapConfig(t)
+	if config == nil {
+		return ""
+	}
+
+	cacheKey := fmt.Sprintf("api:%s:%s", project, apiID)
+	bootstrapApihubMu.Lock()
+	defer bootstrapApihubMu.Unlock()
+
+	if cached, ok := bootstrapApihubCache[cacheKey]; ok {
+		return cached
+	}
+
+	baseURL := transport_tpg.BaseUrl(apihub.Product, config)
+	getURL := fmt.Sprintf("%sprojects/%s/locations/%s/apis/%s", baseURL, project, bootstrapApihubLocation, apiID)
+	_, err := apihubBootstrapRequest(config, project, "GET", getURL, nil)
+	if err != nil {
+		if !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+			t.Fatalf("Bootstrapping failed. Error getting API Hub API %s in %s: %s", apiID, project, err)
+		}
+		createURL := fmt.Sprintf("%sprojects/%s/locations/%s/apis?apiId=%s", baseURL, project, bootstrapApihubLocation, apiID)
+		body := map[string]interface{}{
+			"displayName": fmt.Sprintf("Terraform Bootstrap API %s", apiID),
+		}
+		if isMCP {
+			body["apiStyle"] = map[string]interface{}{
+				"enumValues": map[string]interface{}{
+					"values": []map[string]interface{}{
+						{"id": "mcp-api"},
+					},
+				},
+			}
+		}
+		log.Printf("[DEBUG] Creating bootstrapped API Hub API %s in %s", apiID, project)
+		_, err = apihubBootstrapRequest(config, project, "POST", createURL, body)
+		if err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 409) {
+			t.Fatalf("Bootstrapping failed. Error creating API Hub API %s in %s: %s", apiID, project, err)
+		}
+	}
+
+	bootstrapApihubCache[cacheKey] = apiID
+	return apiID
+}
+
+func bootstrapApihubVersion(t *testing.T, apiID, versionID string, isMCP bool) string {
+	t.Helper()
+
+	if os.Getenv("VCR_MODE") == "REPLAYING" {
+		return versionID
+	}
+
+	project := BootstrapApihubInstanceProject(t)
+	bootstrapApihubApi(t, apiID, isMCP)
+	config := transport_tpg.BootstrapConfig(t)
+	if config == nil {
+		return ""
+	}
+
+	cacheKey := fmt.Sprintf("version:%s:%s:%s", project, apiID, versionID)
+	bootstrapApihubMu.Lock()
+	defer bootstrapApihubMu.Unlock()
+
+	if cached, ok := bootstrapApihubCache[cacheKey]; ok {
+		return cached
+	}
+
+	baseURL := transport_tpg.BaseUrl(apihub.Product, config)
+	getURL := fmt.Sprintf("%sprojects/%s/locations/%s/apis/%s/versions/%s", baseURL, project, bootstrapApihubLocation, apiID, versionID)
+	_, err := apihubBootstrapRequest(config, project, "GET", getURL, nil)
+	if err != nil {
+		if !transport_tpg.IsGoogleApiErrorWithCode(err, 404) {
+			t.Fatalf("Bootstrapping failed. Error getting API Hub version %s/%s in %s: %s", apiID, versionID, project, err)
+		}
+		createURL := fmt.Sprintf("%sprojects/%s/locations/%s/apis/%s/versions?versionId=%s", baseURL, project, bootstrapApihubLocation, apiID, versionID)
+		body := map[string]interface{}{
+			"displayName": fmt.Sprintf("Terraform Bootstrap Version %s", versionID),
+		}
+		log.Printf("[DEBUG] Creating bootstrapped API Hub version %s/%s in %s", apiID, versionID, project)
+		_, err = apihubBootstrapRequest(config, project, "POST", createURL, body)
+		if err != nil && !transport_tpg.IsGoogleApiErrorWithCode(err, 409) {
+			t.Fatalf("Bootstrapping failed. Error creating API Hub version %s/%s in %s: %s", apiID, versionID, project, err)
+		}
+	}
+
+	bootstrapApihubCache[cacheKey] = versionID
+	return versionID
 }

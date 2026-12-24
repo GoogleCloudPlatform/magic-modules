@@ -1,0 +1,89 @@
+data "google_project" "project" {}
+
+resource "google_dialogflow_companion_agent" "companion_1" {
+  location           = "global"
+  companion_agent_id = "{{index $.ResourceIdVars "companion_agent_1"}}"
+  display_name       = "{{index $.ResourceIdVars "companion_agent_1"}}"
+}
+
+resource "google_dialogflow_companion_agent" "companion_2" {
+  location           = "global"
+  companion_agent_id = "{{index $.ResourceIdVars "companion_agent_2"}}"
+  display_name       = "{{index $.ResourceIdVars "companion_agent_2"}}"
+}
+
+resource "google_dialogflow_conversation_profile" "{{$.PrimaryResourceId}}" {
+  display_name  = "{{index $.ResourceIdVars "profile_name"}}"
+  location      = "global"
+  language_code = "en-US"
+
+  human_agent_assistant_config {
+    message_analysis_config {
+      enable_entity_extraction = true
+    }
+
+    human_agent_suggestion_config {
+      feature_configs {
+        suggestion_feature {
+          type = "KNOWLEDGE_ASSIST"
+        }
+        suggestion_trigger_settings {
+          only_end_user = false
+        }
+        query_config {
+          context_filter_settings {
+            drop_handoff_messages       = false
+            drop_ivr_messages           = false
+            drop_virtual_agent_messages = false
+          }
+          dialogflow_query_source {
+            agent = "projects/${data.google_project.project.project_id}/locations/global/agent"
+          }
+        }
+        conversation_model_config {
+          baseline_model_version = "2.0"
+        }
+      }
+
+      feature_configs {
+        suggestion_feature {
+          type = "CONVERSATION_SUMMARIZATION"
+        }
+        suggestion_trigger_settings {
+          only_end_user = true
+        }
+        query_config {
+          context_filter_settings {
+            drop_handoff_messages       = false
+            drop_ivr_messages           = false
+            drop_virtual_agent_messages = false
+          }
+        }
+      }
+    }
+
+    end_user_suggestion_config {
+      feature_configs {
+        suggestion_feature {
+          type = "KNOWLEDGE_ASSIST"
+        }
+        suggestion_trigger_settings {
+          only_end_user = false
+        }
+        query_config {
+          context_filter_settings {
+            drop_handoff_messages       = false
+            drop_ivr_messages           = false
+            drop_virtual_agent_messages = false
+          }
+          dialogflow_query_source {
+            agent = "projects/${data.google_project.project.project_id}/locations/global/agent"
+          }
+        }
+        conversation_model_config {
+          baseline_model_version = "2.0"
+        }
+      }
+    }
+  }
+}

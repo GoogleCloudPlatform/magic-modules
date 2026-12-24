@@ -25,6 +25,7 @@ create_url: projects/{{project}}/locations/{{zone}}/topics?topicId={{name}}
 update_url: projects/{{project}}/locations/{{zone}}/topics/{{name}}
 update_mask: true
 update_verb: PATCH
+generate_list_resource: true
 timeouts:
   insert_minutes: 20
   update_minutes: 20
@@ -40,6 +41,18 @@ samples:
         resource_id_vars:
           reservation_name: example-reservation
           topic_name: example-topic
+  - name: pubsub_lite_topic_count_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      topic_name: topic-foo-
+    steps:
+      - name: pubsub_lite_topic_count_update
+        vars:
+          count: 1
+      - name: pubsub_lite_topic_count_update
+        vars:
+          count: 2
 parameters:
   - name: region
     type: String

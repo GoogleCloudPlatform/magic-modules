@@ -68,7 +68,6 @@ parameters:
       Format: `publishers/{publisher}/models/{publisher_model}`, optionally
       with a version suffix, for example
       `publishers/google/models/paligemma@paligemma-224-float32`.
-    min_version: beta
     immutable: true
     url_param_only: true
     required: true
@@ -79,11 +78,9 @@ properties:
       Output only. The publisher endpoint that the project is enabled for.
       Format:
       `projects/{project}/locations/{location}/publishers/{publisher}/models/{publisher_model}`.
-    min_version: beta
     output: true
   - name: enablementState
     type: String
     description: |
       Output only. The result of the model enablement.
-    min_version: beta
     output: true

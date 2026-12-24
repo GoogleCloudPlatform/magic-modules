@@ -424,3 +424,23 @@ samples:
       - name: "agent_identity_auth_provider_xaa_workforce_identity_federation"
       - name: "agent_identity_auth_provider_xaa_google_account_restore"
         config_path: "templates/terraform/samples/services/agentidentity/agent_identity_auth_provider_xaa_google_account.tf.tmpl"
+  - name: "agent_identity_auth_provider_three_legged_oauth_update"
+    primary_resource_id: "default"
+    exclude_basic_doc: true
+    steps:
+      - name: "agent_identity_auth_provider_three_legged_oauth_update_initial"
+        # The handwritten test applied the update before its only import step.
+        exclude_import_test: true
+      - name: "agent_identity_auth_provider_three_legged_oauth_update"
+  - name: "agent_identity_auth_provider_two_legged_oauth"
+    primary_resource_id: "default"
+    exclude_basic_doc: true
+    steps:
+      - name: "agent_identity_auth_provider_two_legged_oauth"
+      - name: "agent_identity_auth_provider_two_legged_oauth_update"
+  - name: "agent_identity_auth_provider_two_legged_oauth_write_only"
+    primary_resource_id: "default"
+    exclude_basic_doc: true
+  - name: "agent_identity_auth_provider_three_legged_oauth_write_only"
+    primary_resource_id: "default"
+    exclude_basic_doc: true

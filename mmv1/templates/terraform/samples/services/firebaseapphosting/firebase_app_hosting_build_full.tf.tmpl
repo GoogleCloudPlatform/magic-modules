@@ -18,6 +18,52 @@ resource "google_firebase_app_hosting_build" "example" {
       image = "us-docker.pkg.dev/cloudrun/container/hello"
     }
   }
+
+  config {
+    run_config {
+      cpu           = 2
+      memory_mib    = 1024
+      concurrency   = 100
+      max_instances = 4
+      min_instances = 1
+    }
+
+    env {
+      variable     = "MY_VAR"
+      value        = "my-value"
+      availability = ["RUNTIME"]
+    }
+
+    env {
+      variable = "MY_SECRET"
+      secret   = google_secret_manager_secret_version.secret_version.name
+    }
+  }
+
+  depends_on = [
+    google_secret_manager_secret_iam_member.secret_accessor,
+  ]
+}
+
+resource "google_secret_manager_secret" "secret" {
+  project   = "{{index $.TestEnvVars "project_id"}}"
+  secret_id = "{{index $.ResourceIdVars "secret_id"}}"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "secret_version" {
+  secret      = google_secret_manager_secret.secret.id
+  secret_data = "my-secret-value"
+}
+
+resource "google_secret_manager_secret_iam_member" "secret_accessor" {
+  project   = google_secret_manager_secret.secret.project
+  secret_id = google_secret_manager_secret.secret.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.service_account.member
 }
 
 resource "google_firebase_app_hosting_backend" "example" {

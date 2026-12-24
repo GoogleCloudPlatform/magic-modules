@@ -69,6 +69,36 @@ samples:
           name: example_feature_online_store_beta_bigtable
         ignore_read_extra:
           - force_destroy
+  - name: vertex_ai_feature_online_store_update
+    primary_resource_id: feature_online_store
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: feature_online_store
+    ignore_read_extra:
+      # force_destroy is a client-side virtual field not returned by the API; matches existing samples and handwritten ImportStateVerifyIgnore.
+      - force_destroy
+    steps:
+      - name: vertex_ai_feature_online_store_update_initial
+      - name: vertex_ai_feature_online_store_update
+  - name: vertex_ai_feature_online_store_bigtable_full
+    primary_resource_id: feature_online_store
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: feature_online_store
+      kms_key_name: kms-name
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name
+    ignore_read_extra:
+      # force_destroy is a client-side virtual field not returned by the API; matches existing samples and handwritten ImportStateVerifyIgnore.
+      - force_destroy
+  - name: vertex_ai_feature_online_store_bigtable_with_zone
+    primary_resource_id: feature_online_store
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: feature_online_store
+    ignore_read_extra:
+      # force_destroy is a client-side virtual field not returned by the API; matches existing samples and handwritten ImportStateVerifyIgnore.
+      - force_destroy
 virtual_fields:
   - name: force_destroy
     description: If set to true, any FeatureViews and Features for this FeatureOnlineStore will also be deleted.

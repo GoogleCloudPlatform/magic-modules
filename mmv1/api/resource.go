@@ -477,6 +477,22 @@ type Resource struct {
 	// same URLs without that header, e.g. a parent resource that isn't using
 	// api_version yet.
 	ExcludeApiVersionTest bool `yaml:"exclude_api_version_test,omitempty"`
+
+	// Additional field entries to emit in the generated `*_generated_meta.yaml`
+	// file when normal property traversal does not capture them (for example,
+	// when the implicit `project` field is mirrored into a nested API field by
+	// a custom expander, or for fields added via `custom_code.extra_schema_entry`).
+	ExtraMetadataFields []ExtraMetadataField `yaml:"extra_metadata_fields,omitempty"`
+}
+
+// ExtraMetadataField represents an additional field entry to include in the
+// generated resource metadata file (`*_generated_meta.yaml`).
+type ExtraMetadataField struct {
+	ApiField     string `yaml:"api_field,omitempty"`
+	Field        string `yaml:"field,omitempty"`
+	ProviderOnly bool   `yaml:"provider_only,omitempty"`
+	Json         bool   `yaml:"json,omitempty"`
+	MinVersion   string `yaml:"min_version,omitempty"`
 }
 
 type TestConfig struct {
@@ -731,6 +747,43 @@ func (r *Resource) Validate() (es []error) {
 		}
 	}
 
+	es = append(es, r.validateExtraMetadataFields()...)
+
+	return es
+}
+
+func (r *Resource) validateExtraMetadataFields() (es []error) {
+	for i, f := range r.ExtraMetadataFields {
+		if f.ApiField == "" && f.Field == "" {
+			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] must set at least one of `api_field` or `field`", r.Name, i))
+		}
+		if f.ProviderOnly {
+			if f.ApiField != "" {
+				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] cannot set `api_field` when `provider_only` is true", r.Name, i))
+			}
+			if f.Field == "" {
+				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] must set `field` when `provider_only` is true", r.Name, i))
+			}
+			if f.Json {
+				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] cannot set `json` when `provider_only` is true", r.Name, i))
+			}
+		}
+		if strings.Contains(f.ApiField, "_") {
+			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] `api_field` %q cannot contain '_' characters", r.Name, i, f.ApiField))
+		}
+		if f.Field != "" && f.ApiField != "" {
+			parts := strings.Split(f.ApiField, ".")
+			for j, part := range parts {
+				parts[j] = google.Underscore(part)
+			}
+			if f.Field == strings.Join(parts, ".") {
+				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] `field` %q must be omitted because it can be inferred from `api_field`", r.Name, i, f.Field))
+			}
+		}
+		if f.MinVersion != "" && !slices.Contains(product.ORDER, f.MinVersion) {
+			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] has invalid `min_version` %q; must be one of %v", r.Name, i, f.MinVersion, product.ORDER))
+		}
+	}
 	return es
 }
 
@@ -2419,15 +2472,18 @@ func (r Resource) IsExcluded() bool {
 	return r.Exclude || r.ExcludeResource
 }
 
-func (r Resource) TestSamples() []*resource.Sample {
+func (r Resource) DocSamples() []*resource.Sample {
 	return google.Reject(r.Samples, func(s *resource.Sample) bool {
-		if s.ExcludeTest {
-			return true
-		}
 		if s.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, s.MinVersion) {
 			return true
 		}
 		return len(s.TestSteps()) == 0
+	})
+}
+
+func (r Resource) TestSamples() []*resource.Sample {
+	return google.Reject(r.DocSamples(), func(s *resource.Sample) bool {
+		return s.ExcludeTest
 	})
 }
 
@@ -2454,6 +2510,7 @@ func disambiguateStepSlug(sampleName, stepName string, activeIdx int, seenCamel 
 }
 
 func (r Resource) TestSampleSetUp(sysfs fs.FS) {
+	packageName := filepath.Base(filepath.Dir(r.SourceYamlFile))
 	for _, sample := range r.Samples {
 		sample.TargetVersionName = r.TargetVersionName
 		if len(sample.Steps) == 0 {
@@ -2464,6 +2521,7 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 				st.Name = sample.Name
 			}
 		}
+		sample.CheckRedundantConfigPaths(packageName, r.Name)
 	}
 	var firstStep *resource.Step
 	var iamSampleBody string
@@ -2475,7 +2533,6 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 	}
 	seenHCLByCamelSlug := make(map[string]string)
 	slugByBaseAndHCL := make(map[string]string)
-	packageName := filepath.Base(filepath.Dir(r.SourceYamlFile))
 	for _, sample := range r.Samples {
 		sample.NewConfigFuncs = nil
 		if sample.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, sample.MinVersion) {

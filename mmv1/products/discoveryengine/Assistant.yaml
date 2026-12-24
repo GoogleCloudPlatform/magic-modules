@@ -38,6 +38,36 @@ samples:
         resource_id_vars:
           data_store_id: example-data-store-id
           engine_id: example-engine-id
+  - name: discoveryengine_assistant_full
+    primary_resource_id: full
+    resource_id_vars:
+      data_store_id: example-data-store-id
+      engine_id: example-engine-id
+      connector1_collection_id: example-connector-1
+      connector2_collection_id: example-connector-2
+    steps:
+      - name: discoveryengine_assistant_full
+      - name: discoveryengine_assistant_full_update
+      - name: discoveryengine_assistant_full_unset_first
+      - name: discoveryengine_assistant_full_unset_second
+      - name: discoveryengine_assistant_full_unset_tool_info
+      - name: discoveryengine_assistant_full_unset_enabled_tools
+  - name: discoveryengine_assistant_basic_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      engine_id: "engine-id"
+      example_datastore: "example-datastore"
+      my_policy: "my-policy"
+      my_policy_updated: "my-policy-updated"
+    test_vars_overrides:
+      my_policy: '"my-policy" + randomSuffix'
+      my_policy_updated: '"my-policy-updated" + randomSuffix'
+    steps:
+      - name: discoveryengine_assistant_basic_update_basic
+      - name: discoveryengine_assistant_basic_update_step2
+      - name: discoveryengine_assistant_basic_update_step3
+      - name: discoveryengine_assistant_basic_update_basic
 parameters:
   - name: location
     type: String
@@ -95,6 +125,16 @@ properties:
     description: |
       Configuration for the generation of the assistant response.
     properties:
+      - name: defaultModelId
+        type: String
+        description: |
+          The default model to use for assistant.
+      - name: allowedModelIds
+        type: Array
+        description: |
+          The list of models that are allowed to be used for assistant.
+        item_type:
+          type: String
       - name: systemInstruction
         type: NestedObject
         description: |
@@ -202,3 +242,43 @@ properties:
       grounding enabled by default on UI. If true, grounding toggle will be
       disabled by default on UI. End users can still enable web grounding in
       the UI if web grounding is enabled.
+  - name: enabledTools
+    type: Map
+    description: |
+      The enabled tools on this assistant.
+      The keys are data connector resource names, in the format
+      `projects/{project}/locations/{location}/collections/{collection}/dataConnector`.
+      The values consist of admin enabled tools towards the connector instance.
+      Admin can selectively enable multiple tools on any of the connector instances
+      that they created in the project.
+    key_name: data_connector
+    value_type:
+      type: NestedObject
+      properties:
+        - name: toolInfo
+          type: Array
+          description: |
+            The list of tools with corresponding tool information.
+          item_type:
+            type: NestedObject
+            properties:
+              - name: toolName
+                type: String
+                description: |
+                  The name of the tool as defined by `DataConnectorService.QueryAvailableActions`.
+                  Note: it's using `action` in the DataConnectorService APIs, but they are
+                  the same as the `tool` here.
+              - name: toolDisplayName
+                type: String
+                description: |
+                  The display name of the tool.
+  - name: createTime
+    type: String
+    output: true
+    description: |
+      Represents the time when this Assistant was created.
+  - name: updateTime
+    type: String
+    output: true
+    description: |
+      Represents the time when this Assistant was most recently updated.

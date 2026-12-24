@@ -14,6 +14,8 @@
 ---
 name: 'NetworkFirewallPolicyAssociation'
 api_resource_type_kind: FirewallPolicy
+api_variant_patterns:
+  - 'projects/{project}/global/firewallPolicies/{firewallPolicy}'
 api_resource_field: 'associations'
 kind: 'compute#firewallPolicyAssociation'
 description: |
@@ -59,6 +61,16 @@ samples:
           network_name: 'my-network'
         test_env_vars:
           project_name: 'PROJECT_NAME'
+  - name: 'network_firewall_policy_association_priority'
+    primary_resource_id: 'association'
+    steps:
+      - name: 'network_firewall_policy_association_priority'
+        resource_id_vars:
+          policy_name: 'my-policy'
+          association_name: 'my-association'
+          network_name: 'my-network'
+        test_env_vars:
+          project_name: 'PROJECT_NAME'
 parameters:
   - name: 'firewallPolicy'
     type: ResourceRef
@@ -86,3 +98,8 @@ properties:
     description: |
       The short name of the firewall policy of the association.
     output: true
+  - name: 'priority'
+    type: Integer
+    description: |
+      An integer indicating the priority of an association.
+    default_from_api: true

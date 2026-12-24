@@ -37,6 +37,7 @@ custom_code:
   pre_read: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
   pre_update: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
   pre_delete: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/dialogflow_cx_set_location.go.tmpl
 samples:
   - name: dialogflowcx_test_case_full
     primary_resource_id: basic_test_case
@@ -44,6 +45,15 @@ samples:
       - name: dialogflowcx_test_case_full
         resource_id_vars:
           agent_name: dialogflowcx-agent
+  - name: dialogflowcx_test_case_update
+    primary_resource_id: basic_test_case
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent
+    steps:
+      - name: dialogflowcx_test_case_update_initial
+      - name: dialogflowcx_test_case_update
+        config_path: templates/terraform/samples/services/dialogflowcx/dialogflowcx_test_case_full.tf.tmpl
 parameters:
   - name: parent
     type: String

@@ -65,6 +65,15 @@ samples:
       - name: discoveryengine_schema_struct
       - name: discoveryengine_schema_struct_update
       - name: discoveryengine_schema_struct_unset
+  - name: discovery_engine_schema_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      schema: "schema"
+      schema_ds: "schema-ds"
+    steps:
+      - name: discovery_engine_schema_update_basic
+      - name: discovery_engine_schema_update
 parameters:
   - name: location
     type: String

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 const unjustifiedSkipRuleName = "unjustified-skip"
@@ -79,11 +79,18 @@ func checkUnjustifiedSkipYAML(files []ChangedFile) ([]Finding, error) {
 				File:    f.Path,
 				LineNum: e.line,
 				Line:    lineText,
-				Message: fmt.Sprintf("`%s: true` requires an adjacent `#` comment justifying the API/test constraint", e.flag),
+				Message: yamlSkipMessage(e.flag),
 			})
 		}
 	}
 	return findings, nil
+}
+
+func yamlSkipMessage(flag string) string {
+	if flag == "skip_func" {
+		return "`skip_func` requires an adjacent `#` comment justifying the API/test constraint"
+	}
+	return fmt.Sprintf("`%s: true` requires an adjacent `#` comment justifying the API/test constraint", flag)
 }
 
 func parseYAMLSkipEntries(data []byte) ([]yamlSkipEntry, error) {
@@ -122,9 +129,21 @@ func walkYAMLSkips(node *yaml.Node, path string, sampleNode *yaml.Node, out *[]y
 				childPath = path + "." + keyName
 			}
 
-			if k.Value == "skip_vcr" || k.Value == "exclude_test" {
+			switch k.Value {
+			case "skip_vcr", "exclude_test":
 				val := unwrapAlias(v)
 				if val != nil && val.Kind == yaml.ScalarNode && val.Value == "true" {
+					*out = append(*out, yamlSkipEntry{
+						path:      path,
+						flag:      k.Value,
+						line:      v.Line,
+						justified: isYAMLSkipJustified(k, v, sampleNode),
+					})
+				}
+				continue
+			case "skip_func":
+				val := unwrapAlias(v)
+				if val != nil && val.Kind == yaml.ScalarNode && val.ShortTag() != "!!null" && strings.TrimSpace(val.Value) != "" {
 					*out = append(*out, yamlSkipEntry{
 						path:      path,
 						flag:      k.Value,
@@ -169,6 +188,7 @@ func walkYAMLSkips(node *yaml.Node, path string, sampleNode *yaml.Node, out *[]y
 func isYAMLSkipJustified(keyNode, valNode, sampleNode *yaml.Node) bool {
 	if hasYAMLCommentText(keyNode.HeadComment) ||
 		hasYAMLCommentText(keyNode.LineComment) ||
+		hasYAMLCommentText(valNode.HeadComment) ||
 		hasYAMLCommentText(valNode.LineComment) {
 		return true
 	}

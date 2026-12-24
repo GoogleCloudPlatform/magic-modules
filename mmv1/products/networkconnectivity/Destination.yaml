@@ -42,6 +42,15 @@ samples:
         resource_id_vars:
           config_name: basic-config
           destination_name: basic-destination
+  - name: network_connectivity_destination_update
+    primary_resource_id: example
+    exclude_basic_doc: true
+    resource_id_vars:
+      config_name: basic-config
+      destination_name: basic-destination
+    steps:
+      - name: network_connectivity_destination_update_initial
+      - name: network_connectivity_destination_update
 parameters:
   - name: multicloudDataTransferConfig
     type: String

@@ -9,8 +9,9 @@ resource "google_service_account" "sa2" {
 }
 
 resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
-  location    = "{{index $.Vars "location"}}"
-  integration = "{{index $.ResourceIdVars "integration_name"}}"
+  location                = "{{index $.Vars "location"}}"
+  integration             = "{{index $.ResourceIdVars "integration_name"}}"
+  enable_variable_masking = true
 
   cloud_logging_details {
     enable_cloud_logging = false

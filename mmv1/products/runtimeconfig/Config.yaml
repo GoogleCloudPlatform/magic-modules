@@ -46,7 +46,6 @@ parameters:
     type: String
     description: |
       The name of the runtime config.
-    min_version: beta
     required: true
     immutable: true
 properties:
@@ -54,4 +53,3 @@ properties:
     type: String
     description: |
       The description to associate with the runtime config.
-    min_version: beta

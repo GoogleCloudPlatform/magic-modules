@@ -13,6 +13,8 @@
 
 ---
 name: 'BackendService'
+api_variant_patterns:
+  - 'projects/{project}/global/backendServices/{backendService}'
 kind: 'compute#backendService'
 description: |
   A Backend Service defines a group of virtual machines that will serve
@@ -48,9 +50,6 @@ iam_policy:
   parent_resource_attribute: 'name'
   iam_conditions_request_type: 'QUERY_PARAM'
 include_in_tgc_next: true
-tgc_tests:
-  - name: 'TestAccComputeBackendService_backendServiceCustomMetrics_update'
-    skip: 'Test framework problem with single vs multiple block parsing of custom_metrics'
 api_version:
   ga: '2026-11-01'
   # Keep beta+ on legacy /compute/beta/ for alpha,beta-only circuit_breakers.connect_timeout.
@@ -63,6 +62,13 @@ custom_code:
   post_update: 'templates/terraform/post_create/compute_backend_service_security_policy.go.tmpl'
   tgc_decoder: 'templates/tgc_next/decoders/compute_backend_service.go.tmpl'
 schema_version: 1
+sweeper:
+  dependencies:
+    - "google_compute_url_map"
+    - "google_compute_global_forwarding_rule"
+    - "google_compute_forwarding_rule"
+    - "google_compute_target_tcp_proxy"
+    - "google_compute_target_ssl_proxy"
 samples:
   - name: 'backend_service_basic'
     primary_resource_id: 'default'
@@ -71,6 +77,14 @@ samples:
         resource_id_vars:
           backend_service_name: 'backend-service'
           health_check_name: 'health-check'
+  - name: 'backend_service_metadatas'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      backend_service_name: 'backend-service-metadatas'
+    steps:
+      - name: 'backend_service_metadatas'
+      - name: 'backend_service_metadatas_update'
+      - name: 'backend_service_metadatas_unset'
   - name: 'backend_service_external_iap'
     primary_resource_id: 'default'
     steps:
@@ -232,6 +246,170 @@ samples:
         resource_id_vars:
           backend_service_name: 'backend-service'
           authentication_name: 'authentication'
+  - name: 'backend_service_connection_tracking_policy'
+    primary_resource_id: 'default'
+    resource_id_vars:
+      backend_service_name: 'backend-service'
+    steps:
+      - name: 'backend_service_connection_tracking_policy'
+        vars:
+          connection_persistence_on_unhealthy_backends: 'NEVER_PERSIST'
+          tracking_mode: 'PER_CONNECTION'
+      - name: 'backend_service_connection_tracking_policy'
+        vars:
+          connection_persistence_on_unhealthy_backends: 'ALWAYS_PERSIST'
+          tracking_mode: null
+      - name: 'backend_service_connection_tracking_policy'
+        vars:
+          connection_persistence_on_unhealthy_backends: null
+          tracking_mode: 'PER_CONNECTION'
+      - name: 'backend_service_connection_tracking_policy_unset'
+  - name: 'backend_service_custom_metrics_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    tgc_skip_test: 'Test framework problem with single vs multiple block parsing of custom_metrics'
+    resource_id_vars:
+      network_name: 'network'
+      neg_name: 'network-endpoint'
+      backend_service_name: 'backend-service'
+      health_check_name: 'health-check'
+    steps:
+      - name: 'backend_service_custom_metrics_update_start'
+      - name: 'backend_service_custom_metrics_update'
+  - name: 'backend_service_max_duration'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      backend_service_name: 'backend-service'
+      health_check_name: 'health-check'
+    steps:
+      - name: 'backend_service_max_duration'
+        vars:
+          seconds: '2000'
+          nanos: '10000'
+      - name: 'backend_service_max_duration'
+        vars:
+          seconds: '5000'
+          nanos: '20000'
+  - name: 'backend_service_region_neg_backend'
+    primary_resource_id: 'backend'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    resource_id_vars:
+      backend_name: 'backend'
+      neg_name: 'neg'
+      cloud_run_name: 'cr'
+  - name: 'backend_service_update_iap_enabled'
+    primary_resource_id: 'lipsum'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'backend-service'
+    test_vars_overrides:
+      service_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'backend_service_update_iap_enabled'
+        vars:
+          iap_enabled: 'true'
+      - name: 'backend_service_update_iap_enabled'
+        vars:
+          iap_enabled: 'false'
+  - name: 'backend_service_affinity_cookie_ttl_sec'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'backend-service'
+      check_name: 'health-check'
+    test_vars_overrides:
+      service_name: '"tf-test-" + randomSuffix'
+      check_name: '"tf-test-" + acctest.RandString(t, 10)'
+  - name: 'backend_service_preference_external_managed'
+    primary_resource_id: 'lipsum'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'lipsum-backend-service-tf-test-em-'
+      igm_name: 'foobar-instance-group-manager-tf-test-em-'
+      it_name: 'foobar-instance-template-tf-test-em-'
+      hc_name: 'health-check-tf-test-em-'
+    steps:
+      - name: 'backend_service_preference_external_managed'
+        vars:
+          preference: 'DEFAULT'
+          timeout_sec: '10'
+      - name: 'backend_service_preference_external_managed'
+        vars:
+          preference: 'PREFERRED'
+          timeout_sec: '20'
+  - name: 'backend_service_preference_internal_managed'
+    primary_resource_id: 'lipsum'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'lipsum-backend-service-tf-test-im-'
+      igm_name: 'foobar-instance-group-manager-tf-test-im-'
+      it_name: 'foobar-instance-template-tf-test-im-'
+      hc_name: 'health-check-tf-test-im-'
+    steps:
+      - name: 'backend_service_preference_internal_managed'
+        vars:
+          preference: 'DEFAULT'
+          timeout_sec: '10'
+      - name: 'backend_service_preference_internal_managed'
+        vars:
+          preference: 'PREFERRED'
+          timeout_sec: '20'
+  - name: 'backend_service_preference_internal_self_managed'
+    primary_resource_id: 'lipsum'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'lipsum-backend-service-tf-test-ism-'
+      igm_name: 'foobar-instance-group-manager-tf-test-ism-'
+      it_name: 'foobar-instance-template-tf-test-ism-'
+      hc_name: 'health-check-tf-test-ism-'
+    steps:
+      - name: 'backend_service_preference_internal_self_managed'
+        vars:
+          preference: 'DEFAULT'
+          timeout_sec: '10'
+      - name: 'backend_service_preference_internal_self_managed'
+        vars:
+          preference: 'PREFERRED'
+          timeout_sec: '20'
+  - name: 'backend_service_cdn_enabled'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'backend-service'
+      check_name: 'health-check'
+    test_vars_overrides:
+      service_name: '"tf-test-" + randomSuffix'
+      check_name: '"tf-test-" + acctest.RandString(t, 10)'
+  - name: 'backend_service_client_tls_policy'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      backend_service_name: 'backend-service-'
+      policy_name: 'client-tls-policy-'
+      policy2_name: 'client-tls-policy-the-second-'
+    steps:
+      - name: 'backend_service_client_tls_policy_start'
+      - name: 'backend_service_client_tls_policy'
+  - name: 'backend_service_connection_draining'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'backend-service'
+      check_name: 'health-check'
+    test_vars_overrides:
+      service_name: '"tf-test-" + randomSuffix'
+      check_name: '"tf-test-" + acctest.RandString(t, 10)'
+  - name: 'backend_service_https_health_check'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_name: 'backend-service'
+      check_name: 'health-check'
+    test_vars_overrides:
+      service_name: '"tf-test-" + randomSuffix'
+      check_name: '"tf-test-" + acctest.RandString(t, 10)'
 parameters:
 properties:
   - name: 'affinityCookieTtlSec'
@@ -882,6 +1060,55 @@ properties:
           connections, but still work to finish started).
         api_name: drainingTimeoutSec
         default_value: 300
+  - name: 'connectionTrackingPolicy'
+    type: NestedObject
+    description: |
+      Connection Tracking configuration for this BackendService.
+      This is available only for Global External Passthrough Network Load Balancers.
+    properties:
+      - name: 'connectionPersistenceOnUnhealthyBackends'
+        type: Enum
+        description: |
+          Specifies connection persistence when backends are unhealthy.
+
+          If set to `DEFAULT_FOR_PROTOCOL`, the existing connections persist on
+          unhealthy backends only for connection-oriented protocols (TCP and SCTP)
+          and only if the Tracking Mode is PER_CONNECTION (default tracking mode)
+          or the Session Affinity is configured for 5-tuple. They do not persist
+          for UDP.
+
+          If set to `NEVER_PERSIST`, after a backend becomes unhealthy, the existing
+          connections on the unhealthy backend are never persisted on the unhealthy
+          backend. They are always diverted to newly selected healthy backends
+          (unless all backends are unhealthy).
+
+          If set to `ALWAYS_PERSIST`, existing connections always persist on
+          unhealthy backends regardless of protocol and session affinity. It is
+          generally not recommended to use this mode overriding the default.
+        default_value: 'DEFAULT_FOR_PROTOCOL'
+        enum_values:
+          - 'DEFAULT_FOR_PROTOCOL'
+          - 'NEVER_PERSIST'
+          - 'ALWAYS_PERSIST'
+      - name: 'trackingMode'
+        type: Enum
+        description: |
+          Specifies the key used for connection tracking. For Global External Passthrough
+          Network Load Balancers, only `PER_CONNECTION` is supported.
+
+          `PER_CONNECTION`: The Connection Tracking is performed as per the
+          Connection Key (default Hash Method) for the specific protocol.
+        default_value: 'PER_CONNECTION'
+        enum_values:
+          - 'PER_CONNECTION'
+      - name: 'idleTimeoutSec'
+        type: Integer
+        description: |
+          Specifies how long to keep a Connection Tracking entry while there is
+          no matching traffic (in seconds). For Global External Passthrough
+          Network Load Balancers, this value is always 60 seconds and cannot
+          be modified.
+        output: true
   - name: 'creationTimestamp'
     type: Time
     description: |
@@ -1709,6 +1936,11 @@ properties:
     description: |
       URL to networkservices.ServiceLbPolicy resource.
       Can only be set if load balancing scheme is EXTERNAL_MANAGED, INTERNAL_MANAGED or INTERNAL_SELF_MANAGED. For a global backend service, the service lb policy must be global. For a regional backend service, the service lb policy must be regional and in the same region.
+  - name: 'metadatas'
+    type: KeyValuePairs
+    description: |
+      Deployment metadata associated with the resource.
+      Only applicable when `load_balancing_scheme` is set to `INTERNAL_SELF_MANAGED`.
   - name: 'tlsSettings'
     type: NestedObject
     description: |
@@ -1805,7 +2037,6 @@ properties:
               - 'ZONAL_AFFINITY_SPILL_CROSS_ZONE'
               - 'ZONAL_AFFINITY_STAY_WITHIN_ZONE'
             default_value: 'ZONAL_AFFINITY_DISABLED'
-            min_version: beta
           - name: 'spilloverRatio'
             type: Double
             description: |
@@ -1814,7 +2045,6 @@ properties:
               distributes new connections to all healthy endpoints in the local zone only. When the ratio of the count
               of healthy backend endpoints in a zone to the count of backend endpoints in that same zone is below this
               threshold, the load balancer distributes all new connections to all healthy endpoints across all zones.
-            min_version: beta
   - name: 'dynamicForwarding'
     type: NestedObject
     description: |
@@ -1841,14 +2071,12 @@ properties:
         properties:
           - name: 'enabled'
             type: Boolean
-            min_version: beta
             description: |
               A boolean flag enabling dynamic forwarding proxy.
             immutable: true
             required: true
           - name: 'proxyMode'
             type: Enum
-            min_version: beta
             description: |
               Determines the dynamic forwarding proxy mode
             enum_values:

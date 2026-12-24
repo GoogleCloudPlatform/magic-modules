@@ -36,7 +36,7 @@ import (
 	"github.com/GoogleCloudPlatform/magic-modules/tools/issue-labeler/labeler"
 
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 
 	_ "embed"
 )
@@ -67,10 +67,11 @@ type MissingTestInfo struct {
 // ExhaustiveTransitionResult represents coverage for a single SET/MODIFY/UNSET
 // transition returned by `diff-processor detect-missing-tests --exhaustive`.
 type ExhaustiveTransitionResult struct {
-	Status     string `json:"status"`
-	CoveredBy  string `json:"coveredBy,omitempty"`
-	UnsetMode  string `json:"unsetMode,omitempty"`
-	ExemptCode string `json:"exemptCode,omitempty"`
+	Status        string `json:"status"`
+	CoveredBy     string `json:"coveredBy,omitempty"`
+	UnsetMode     string `json:"unsetMode,omitempty"`
+	ExemptCode    string `json:"exemptCode,omitempty"`
+	MissingDetail string `json:"missingDetail,omitempty"`
 }
 
 // IsMissing reports whether the transition is neither covered nor exempt.
@@ -96,6 +97,12 @@ func (tr ExhaustiveTransitionResult) FormatCell() string {
 		}
 		return "➖ *Exempt*"
 	default:
+		if tr.MissingDetail != "" {
+			if tr.CoveredBy != "" {
+				return fmt.Sprintf("❌ **MISSING**<br><sub>%s; %s</sub>", tr.MissingDetail, tr.CoveredBy)
+			}
+			return fmt.Sprintf("❌ **MISSING**<br><sub>%s</sub>", tr.MissingDetail)
+		}
 		return "❌ **MISSING**"
 	}
 }

@@ -55,6 +55,11 @@ samples:
           destination_project: projects/24240755850
         test_vars_overrides:
           destination_project: '"projects/24240755850"'
+  - name: gkebackup_backupchannel_empty_description
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: basic-channel
 parameters:
   - name: location
     type: String
@@ -92,7 +97,7 @@ properties:
   - name: labels
     type: KeyValueLabels
     description: |
-      Description: A set of custom labels supplied by the user.
+      A set of custom labels supplied by the user.
       A list of key->value pairs.
       Example: { "name": "wrench", "mass": "1.3kg", "count": "3" }.
   - name: etag

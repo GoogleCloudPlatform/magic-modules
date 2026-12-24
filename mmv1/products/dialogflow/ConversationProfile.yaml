@@ -43,6 +43,7 @@ exclude_sweeper: true
 samples:
   - name: 'dialogflow_conversation_profile_basic'
     primary_resource_id: 'basic_profile'
+    sequential_test_group: SharedAgent
     steps:
       - name: 'dialogflow_conversation_profile_basic'
         resource_id_vars:
@@ -64,6 +65,26 @@ samples:
           prefix_padding_ms: '800'
           start_of_speech_sensitivity: 'START_SENSITIVITY_HIGH'
           end_of_speech_sensitivity: 'END_SENSITIVITY_HIGH'
+      - name: 'dialogflow_conversation_profile_basic'
+        resource_id_vars:
+          profile_name: 'dialogflow-profile'
+        vars:
+          profanity_filter: 'true'
+          use_gemini_asr: 'false'
+          silence_duration_ms: '2000'
+          prefix_padding_ms: '800'
+          start_of_speech_sensitivity: 'START_SENSITIVITY_HIGH'
+          end_of_speech_sensitivity: 'END_SENSITIVITY_HIGH'
+      - name: 'dialogflow_conversation_profile_basic'
+        resource_id_vars:
+          profile_name: 'dialogflow-profile'
+        vars:
+          profanity_filter: null
+          use_gemini_asr: 'false'
+          silence_duration_ms: '2000'
+          prefix_padding_ms: '800'
+          start_of_speech_sensitivity: 'START_SENSITIVITY_HIGH'
+          end_of_speech_sensitivity: 'END_SENSITIVITY_HIGH'
   - name: 'dialogflow_conversation_profile_recognition_result_notification'
     primary_resource_id: 'recognition_result_notification_profile'
     steps:
@@ -80,6 +101,94 @@ samples:
         resource_id_vars:
           profile_name: 'dialogflow-profile-bidi'
           app_id: 'app-id'
+  - name: 'dialogflow_conversation_profile_salesforce_live_agent'
+    primary_resource_id: 'salesforce_profile'
+    resource_id_vars:
+      profile_name: 'dialogflow-profile-salesforce'
+    steps:
+      - name: 'dialogflow_conversation_profile_salesforce_live_agent'
+        vars:
+          organization_id: '00Df1234561XY2Z'
+          deployment_id: '572f4123456XXXX'
+          button_id: '573f4123456XXXX'
+          endpoint_domain: 'd.la4-c2-phx.salesforceliveagent.com'
+      - name: 'dialogflow_conversation_profile_salesforce_live_agent'
+        vars:
+          organization_id: '00Df9876543AB1C'
+          deployment_id: '572f4987654YYYY'
+          button_id: '573f4987654YYYY'
+          endpoint_domain: 'd.la1-c1-iad.salesforceliveagent.com'
+      - name: 'dialogflow_conversation_profile_salesforce_live_agent_unset'
+  - name: 'dialogflow_conversation_profile_stt_config'
+    primary_resource_id: 'profile'
+    exclude_basic_doc: true
+    resource_id_vars:
+      profile_name: 'dialogflow-profile-'
+    steps:
+      - name: 'dialogflow_conversation_profile_stt_config'
+        vars:
+          alternative_language_codes: '["es-ES"]'
+      - name: 'dialogflow_conversation_profile_stt_config'
+        vars:
+          alternative_language_codes: '["fr-FR", "de-DE"]'
+      - name: 'dialogflow_conversation_profile_stt_config'
+        vars:
+          alternative_language_codes: null
+  - name: 'dialogflow_conversation_profile_sip_config'
+    primary_resource_id: 'profile'
+    exclude_basic_doc: true
+    resource_id_vars:
+      profile_name: 'dialogflow-profile-'
+    steps:
+      - name: 'dialogflow_conversation_profile_sip_config'
+        vars:
+          create_conversation_on_the_fly: 'true'
+          inactive_start: 'true'
+          max_audio_recording_duration: '300s'
+          allow_virtual_agent_interaction: 'true'
+          keep_conversation_running: 'true'
+          copy_inbound_call_leg_headers: '["X-Header-1"]'
+          ignore_reinvite_media_direction: 'true'
+      - name: 'dialogflow_conversation_profile_sip_config'
+        vars:
+          create_conversation_on_the_fly: 'false'
+          inactive_start: 'false'
+          max_audio_recording_duration: '600s'
+          allow_virtual_agent_interaction: 'false'
+          keep_conversation_running: 'false'
+          copy_inbound_call_leg_headers: '["X-Header-1", "X-Header-2"]'
+          ignore_reinvite_media_direction: 'false'
+      - name: 'dialogflow_conversation_profile_sip_config'
+        vars:
+          create_conversation_on_the_fly: 'true'
+          inactive_start: 'true'
+          max_audio_recording_duration: null
+          allow_virtual_agent_interaction: 'true'
+          keep_conversation_running: 'true'
+          copy_inbound_call_leg_headers: null
+          ignore_reinvite_media_direction: 'true'
+      - name: 'dialogflow_conversation_profile_sip_config'
+        vars:
+          create_conversation_on_the_fly: null
+          inactive_start: null
+          max_audio_recording_duration: '600s'
+          allow_virtual_agent_interaction: null
+          keep_conversation_running: null
+          copy_inbound_call_leg_headers: null
+          ignore_reinvite_media_direction: null
+      - name: 'dialogflow_conversation_profile_sip_config_unset'
+  - name: 'dialogflow_conversation_profile_human_agent_assistant'
+    primary_resource_id: 'assistant_profile'
+    resource_id_vars:
+      profile_name: 'dialogflow-profile-assistant'
+      companion_agent_1: 'companion-agent-1'
+      companion_agent_2: 'companion-agent-2'
+    steps:
+      - name: 'dialogflow_conversation_profile_human_agent_assistant'
+      - name: 'dialogflow_conversation_profile_human_agent_assistant_update'
+      - name: 'dialogflow_conversation_profile_human_agent_assistant_unset_rai_sensitivity'
+      - name: 'dialogflow_conversation_profile_human_agent_assistant_unset_rai_category'
+      - name: 'dialogflow_conversation_profile_human_agent_assistant_unset_rai_settings'
 parameters:
   - name: 'location'
     type: String
@@ -187,6 +296,59 @@ properties:
                   description: |
                     Enable query suggestion only.
                     This feature is only supported for types: KNOWLEDGE_ASSIST
+                - type: Boolean
+                  name: 'enableResponseDebugInfo'
+                  description: |
+                    Enable returning detailed reasons for suggestion results.
+                    For example, with this field disabled, Knowledge Search feature returns NotFound error when no answer is found for the input query. Enabling this field will change the behavior to return an OK response with detailed information indicating the lack of results.
+                    Supported features: KNOWLEDGE_SEARCH, KNOWLEDGE_ASSIST.
+                - type: NestedObject
+                  name: 'raiSettings'
+                  description: |
+                    Settings for Responsible AI checks.
+                    Supported features: KNOWLEDGE_ASSIST.
+                  properties:
+                    - type: Array
+                      name: 'raiCategoryConfigs'
+                      description: |
+                        Configuration for a set of RAI categories.
+                      item_type:
+                        type: NestedObject
+                        properties:
+                          - type: Enum
+                            name: 'category'
+                            description: |
+                              The RAI category.
+                            enum_values:
+                              - DANGEROUS_CONTENT
+                              - SEXUALLY_EXPLICIT
+                              - HARASSMENT
+                              - HATE_SPEECH
+                          - type: Enum
+                            name: 'sensitivityLevel'
+                            description: |
+                              The sensitivity level for this category.
+                            enum_values:
+                              - BLOCK_MOST
+                              - BLOCK_SOME
+                              - BLOCK_FEW
+                              - BLOCK_NONE
+                - type: Enum
+                  name: 'suggestionTriggerEvent'
+                  description: |
+                    The trigger event for suggestion.
+                    If unspecified, it will be `CUSTOMER_MESSAGE`.
+                    Supported features: KNOWLEDGE_ASSIST.
+                  enum_values:
+                    - END_OF_UTTERANCE
+                    - MANUAL_CALL
+                    - CUSTOMER_MESSAGE
+                    - AGENT_MESSAGE
+                - type: Boolean
+                  name: 'disableQuerySearchContext'
+                  description: |
+                    If true, disable appending available search context to the search query.
+                    Supported features: KNOWLEDGE_ASSIST.
                 - type: NestedObject
                   name: 'suggestionTriggerSettings'
                   description: |
@@ -194,8 +356,16 @@ properties:
                     This feature is only supported for types: ARTICLE_SUGGESTION, FAQ.
                   custom_flatten: 'templates/terraform/custom_flatten/conversation_profile_suggestion_trigger_settings.go.tmpl'
                   properties:
+                    # Dialogflow v2 uses noSmalltalk while v2beta1 uses noSmallTalk.
                     - type: Boolean
                       name: 'noSmallTalk'
+                      api_name: 'noSmalltalk'
+                      exact_version: ga
+                      description: |
+                        Do not trigger if last utterance is small talk.
+                    - type: Boolean
+                      name: 'noSmallTalk'
+                      min_version: beta
                       description: |
                         Do not trigger if last utterance is small talk.
                     - type: Boolean
@@ -259,6 +429,32 @@ properties:
                               - CUSTOMER_SATISFACTION
                               - ENTITIES
                     - type: NestedObject
+                      name: 'knowledgeBaseQuerySource'
+                      description: |
+                        Query from knowledgebase.
+                        This feature is only supported for types: ARTICLE_SUGGESTION, FAQ.
+                      properties:
+                        - type: Array
+                          name: 'knowledgeBases'
+                          required: true
+                          description: |
+                            Knowledge bases to query. Format: `projects/<Project ID>/locations/<Location ID>/knowledgeBases/<Knowledge Base ID>`.
+                          item_type:
+                            type: String
+                    - type: NestedObject
+                      name: 'documentQuerySource'
+                      description: |
+                        Query from knowledge base document.
+                        This feature is supported for types: SMART_REPLY, SMART_COMPOSE.
+                      properties:
+                        - type: Array
+                          name: 'documents'
+                          required: true
+                          description: |
+                            Knowledge documents to query from. Format: `projects/<Project ID>/locations/<Location ID>/knowledgeBases/<KnowledgeBase ID>/documents/<Document ID>`.
+                          item_type:
+                            type: String
+                    - type: NestedObject
                       name: 'dialogflowQuerySource'
                       description: |
                         Query from Dialogflow agent.
@@ -278,6 +474,11 @@ properties:
                               name: 'agent'
                               description: |
                                 The name of a dialogflow virtual agent used for intent detection and suggestion triggered by human agent. Format: projects/<Project ID>/locations/<Location ID>/agent.
+                    - type: Integer
+                      name: 'contextSize'
+                      description: |
+                        The number of recent messages to include in the context.
+                        Supported features: KNOWLEDGE_ASSIST.
                 - type: NestedObject
                   name: conversationModelConfig
                   description: |
@@ -316,6 +517,20 @@ properties:
             name: 'disableHighLatencyFeaturesSyncDelivery'
             description: |
               When disableHighLatencyFeaturesSyncDelivery is true and using the AnalyzeContent API, we will not deliver the responses from high latency features in the API response. The humanAgentAssistantConfig.notification_config must be configured and enableEventBasedSuggestion must be set to true to receive the responses from high latency features in Pub/Sub. High latency feature(s): KNOWLEDGE_ASSIST
+          - type: Boolean
+            name: 'skipEmptyEventBasedSuggestion'
+            description: |
+              Enable skipping event based suggestion if the suggestion is empty.
+              For example, with this field disabled, Knowledge Assist feature sends a Pub/Sub message when there are no suggestions. Enabling this field will change the behavior to skip the Pub/Sub message in this situation.
+          - type: Boolean
+            name: 'useUnredactedConversationData'
+            description: |
+              If true, use unredacted transcript data (Supported features: AI_COACH) and use unredacted ingested context (Supported features: All Agent Assist features).
+          - type: String
+            name: 'companionAgent'
+            description: |
+              The resource name of the companion agent to link.
+              Format: `projects/{project}/locations/{location}/companionAgents/{companion_agent}`
       - type: NestedObject
         name: 'endUserSuggestionConfig'
         description: |
@@ -362,6 +577,59 @@ properties:
                   description: |
                     Enable query suggestion only.
                     This feature is only supported for types: KNOWLEDGE_ASSIST
+                - type: Boolean
+                  name: 'enableResponseDebugInfo'
+                  description: |
+                    Enable returning detailed reasons for suggestion results.
+                    For example, with this field disabled, Knowledge Search feature returns NotFound error when no answer is found for the input query. Enabling this field will change the behavior to return an OK response with detailed information indicating the lack of results.
+                    Supported features: KNOWLEDGE_SEARCH, KNOWLEDGE_ASSIST.
+                - type: NestedObject
+                  name: 'raiSettings'
+                  description: |
+                    Settings for Responsible AI checks.
+                    Supported features: KNOWLEDGE_ASSIST.
+                  properties:
+                    - type: Array
+                      name: 'raiCategoryConfigs'
+                      description: |
+                        Configuration for a set of RAI categories.
+                      item_type:
+                        type: NestedObject
+                        properties:
+                          - type: Enum
+                            name: 'category'
+                            description: |
+                              The RAI category.
+                            enum_values:
+                              - DANGEROUS_CONTENT
+                              - SEXUALLY_EXPLICIT
+                              - HARASSMENT
+                              - HATE_SPEECH
+                          - type: Enum
+                            name: 'sensitivityLevel'
+                            description: |
+                              The sensitivity level for this category.
+                            enum_values:
+                              - BLOCK_MOST
+                              - BLOCK_SOME
+                              - BLOCK_FEW
+                              - BLOCK_NONE
+                - type: Enum
+                  name: 'suggestionTriggerEvent'
+                  description: |
+                    The trigger event for suggestion.
+                    If unspecified, it will be `CUSTOMER_MESSAGE`.
+                    Supported features: KNOWLEDGE_ASSIST.
+                  enum_values:
+                    - END_OF_UTTERANCE
+                    - MANUAL_CALL
+                    - CUSTOMER_MESSAGE
+                    - AGENT_MESSAGE
+                - type: Boolean
+                  name: 'disableQuerySearchContext'
+                  description: |
+                    If true, disable appending available search context to the search query.
+                    Supported features: KNOWLEDGE_ASSIST.
                 - type: NestedObject
                   name: 'suggestionTriggerSettings'
                   description: |
@@ -369,8 +637,16 @@ properties:
                     This feature is only supported for types: ARTICLE_SUGGESTION, FAQ.
                   custom_flatten: 'templates/terraform/custom_flatten/conversation_profile_suggestion_trigger_settings.go.tmpl'
                   properties:
+                    # Dialogflow v2 uses noSmalltalk while v2beta1 uses noSmallTalk.
                     - type: Boolean
                       name: 'noSmallTalk'
+                      api_name: 'noSmalltalk'
+                      exact_version: ga
+                      description: |
+                        Do not trigger if last utterance is small talk.
+                    - type: Boolean
+                      name: 'noSmallTalk'
+                      min_version: beta
                       description: |
                         Do not trigger if last utterance is small talk.
                     - type: Boolean
@@ -479,6 +755,11 @@ properties:
                               name: 'agent'
                               description: |
                                 The name of a dialogflow virtual agent used for intent detection and suggestion triggered by human agent. Format: projects/<Project ID>/locations/<Location ID>/agent.
+                    - type: Integer
+                      name: 'contextSize'
+                      description: |
+                        The number of recent messages to include in the context.
+                        Supported features: KNOWLEDGE_ASSIST.
                 - type: NestedObject
                   name: conversationModelConfig
                   description: |
@@ -517,6 +798,15 @@ properties:
             name: 'disableHighLatencyFeaturesSyncDelivery'
             description: |
               When disableHighLatencyFeaturesSyncDelivery is true and using the AnalyzeContent API, we will not deliver the responses from high latency features in the API response. The humanAgentAssistantConfig.notification_config must be configured and enableEventBasedSuggestion must be set to true to receive the responses from high latency features in Pub/Sub. High latency feature(s): KNOWLEDGE_ASSIST
+          - type: Boolean
+            name: 'skipEmptyEventBasedSuggestion'
+            description: |
+              Enable skipping event based suggestion if the suggestion is empty.
+              For example, with this field disabled, Knowledge Assist feature sends a Pub/Sub message when there are no suggestions. Enabling this field will change the behavior to skip the Pub/Sub message in this situation.
+          - type: Boolean
+            name: 'useUnredactedConversationData'
+            description: |
+              If true, use unredacted transcript data (Supported features: AI_COACH) and use unredacted ingested context (Supported features: All Agent Assist features).
       - type: NestedObject
         name: 'messageAnalysisConfig'
         description: |
@@ -532,6 +822,10 @@ properties:
             default_value: false
             description: |
               Enable sentiment analysis in conversation messages on agent assist stage. Sentiment analysis inspects user input and identifies the prevailing subjective opinion, especially to determine a user's attitude as positive, negative, or neutral.
+          - type: Boolean
+            name: 'enableSentimentAnalysisV3'
+            description: |
+              Enables sentiment analysis for audio input and conversation messages. If unspecified, defaults to false. If this flag is set to true, other enable_sentiment_analysis fields will be ignored.
   - type: NestedObject
     name: 'humanAgentHandoffConfig'
     description: |
@@ -540,13 +834,45 @@ properties:
       - type: NestedObject
         name: livePersonConfig
         description: |
-          Config for using LivePerson.
+          Config for using LivePerson. Mutually exclusive with `salesforce_live_agent_config`.
+        conflicts:
+          - human_agent_handoff_config.0.salesforce_live_agent_config
         properties:
           - type: String
             name: 'accountNumber'
             required: true
             description: |
               Account number of the LivePerson account to connect.
+      - type: NestedObject
+        name: 'salesforceLiveAgentConfig'
+        description: |
+          Config for using Salesforce Live Agent. Mutually exclusive with `live_person_config`.
+        conflicts:
+          - human_agent_handoff_config.0.live_person_config
+        properties:
+          - type: String
+            name: 'organizationId'
+            required: true
+            description: |
+              The organization ID of the Salesforce account.
+          - type: String
+            name: 'deploymentId'
+            required: true
+            description: |
+              Live Agent deployment ID.
+          - type: String
+            name: 'buttonId'
+            required: true
+            description: |
+              Live Agent chat button ID.
+          - type: String
+            name: 'endpointDomain'
+            required: true
+            description: |
+              Domain of the Live Agent endpoint for this agent. You can find
+              the endpoint URL in the `Live Agent settings` page. For example if the URL
+              has the form `https://d.la4-c2-phx.salesforceliveagent.com/...`,
+              you should fill in `d.la4-c2-phx.salesforceliveagent.com`.
   - type: NestedObject
     name: 'notificationConfig'
     description: |
@@ -750,7 +1076,6 @@ properties:
               - SSML_VOICE_GENDER_NEUTRAL
   - type: NestedObject
     name: 'sipConfig'
-    min_version: beta
     description: |
       Configuration for SIP.
     properties:

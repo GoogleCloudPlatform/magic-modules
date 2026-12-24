@@ -1,0 +1,36 @@
+resource "google_container_analysis_regional_note" "related" {
+  location = "us-central1"
+  note_id  = "{{index $.ResourceIdVars "related_note_id"}}"
+
+  attestation {
+    hint {
+      human_readable_name = "Related Note"
+    }
+  }
+}
+
+resource "google_container_analysis_regional_note" "related_2" {
+  location = "us-central1"
+  note_id  = "{{index $.ResourceIdVars "related_note_id_2"}}"
+
+  attestation {
+    hint {
+      human_readable_name = "Related Note 2"
+    }
+  }
+
+  depends_on = [google_container_analysis_regional_note.related]
+}
+
+resource "google_container_analysis_regional_note" "{{$.PrimaryResourceId}}" {
+  location = "us-central1"
+  note_id  = "{{index $.ResourceIdVars "note_id"}}"
+
+  attestation {
+    hint {
+      human_readable_name = "Updated Attestor Note"
+    }
+  }
+
+  depends_on = [google_container_analysis_regional_note.related_2]
+}

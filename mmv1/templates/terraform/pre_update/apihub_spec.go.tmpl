@@ -1,0 +1,37 @@
+// UpdateSpec requires specType in updateMask whenever contents or sourceUri is
+// updated, and requires contents or sourceUri in updateMask whenever specType
+// is updated.
+hasSpecTypeMask := slices.Contains(updateMask, "specType")
+hasContentsMask := slices.Contains(updateMask, "contents")
+hasSourceURIMask := slices.Contains(updateMask, "sourceUri")
+maskUpdated := false
+
+if (hasContentsMask || hasSourceURIMask) && !hasSpecTypeMask {
+	updateMask = append(updateMask, "specType")
+	maskUpdated = true
+} else if hasSpecTypeMask && !hasContentsMask && !hasSourceURIMask {
+	if srcURI, _ := d.Get("source_uri").(string); srcURI != "" {
+		updateMask = append(updateMask, "sourceUri")
+	} else {
+		updateMask = append(updateMask, "contents")
+		hasContentsMask = true
+	}
+	maskUpdated = true
+}
+
+// parsingMode is not persisted by the API; UpdateSpec reads it from the request
+// body when re-parsing updated contents (defaulting to RELAXED if omitted).
+// Because parsing_mode is immutable in the schema, generated update code omits
+// it from obj, so include it explicitly whenever contents is updated.
+if hasContentsMask {
+	if pm, ok := d.GetOk("parsing_mode"); ok {
+		obj["parsingMode"] = pm
+	}
+}
+
+if maskUpdated {
+	url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(updateMask, ",")})
+	if err != nil {
+		return err
+	}
+}

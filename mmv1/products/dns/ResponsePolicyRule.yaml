@@ -43,6 +43,18 @@ samples:
           network_1_name: network-1
           network_2_name: network-2
           response_policy_rule_name: example-rule
+  - name: dns_response_policy_rule_behavior_update
+    primary_resource_id: example-response-policy-rule-behavior
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_1_name: network-1-
+      response_policy_name: response-policy-
+      response_policy_rule_name: response-policy-rule-
+    steps:
+      - name: dns_response_policy_rule_behavior_bypass
+      - name: dns_response_policy_rule_behavior_unspecified
+      - name: dns_response_policy_rule_behavior_bypass_again
+        config_path: templates/terraform/samples/services/dns/dns_response_policy_rule_behavior_bypass.tf.tmpl
 parameters:
   - name: response_policy
     type: ResourceRef
@@ -118,7 +130,8 @@ properties:
                 type: String
   - name: behavior
     type: String
-    description: Answer this query with a behavior rather than DNS data. Acceptable values are 'behaviorUnspecified', and 'bypassResponsePolicy'
-    min_version: beta
+    description: |
+      Answer this query with a behavior rather than DNS data. Acceptable values include `bypassResponsePolicy`.
+      See the [Cloud DNS API documentation](https://cloud.google.com/dns/docs/reference/rest/v1/responsePolicyRules#Behavior) for possible values.
     conflicts:
       - local_data

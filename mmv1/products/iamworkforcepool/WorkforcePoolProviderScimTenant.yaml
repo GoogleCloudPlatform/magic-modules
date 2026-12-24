@@ -46,6 +46,17 @@ samples:
           provider_id: example-prvdr
         test_env_vars:
           org_id: ORG_ID
+  - name: iam_workforce_pool_provider_scim_tenant_update
+    primary_resource_id: scim_tenant
+    exclude_basic_doc: true
+    resource_id_vars:
+      workforce_pool_id: example-pool
+      provider_id: provider-
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: iam_workforce_pool_provider_scim_tenant_basic
+      - name: iam_workforce_pool_provider_scim_tenant_update
 parameters:
   - name: location
     type: String

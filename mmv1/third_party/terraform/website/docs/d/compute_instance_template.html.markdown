@@ -123,9 +123,11 @@ The following arguments are supported:
 * `enable_display` - Enable [Virtual Displays](https://cloud.google.com/compute/docs/instances/enable-instance-virtual-display#verify_display_driver) on this instance.
 **Note**: [`allow_stopping_for_update`](#allow_stopping_for_update) must be set to true in order to update this field.
 
-* `confidential_instance_config` - Enable [Confidential Mode](https://cloud.google.com/compute/confidential-vm/docs/about-cvm) on this VM. Structure is [documented below](#nested_confidential_instance_config)
+* `confidential_instance_config` - Enable [Confidential Mode](https://docs.cloud.google.com/compute/confidential-vm/docs/about-cvm) on this VM. Structure is [documented below](#nested_confidential_instance_config)
 
 * `key_revocation_action_type` - Action to be taken when a customer's encryption key is revoked.
+
+* `private_ipv6_google_access` - The private IPv6 google access type for VMs.
 
 <a name="nested_disk"></a>The `disk` block supports:
 
@@ -140,6 +142,16 @@ The following arguments are supported:
 
 * `disk_name` - Name of the disk. When not provided, this defaults
     to the name of the instance.
+
+* `description` - An optional description of this disk.
+
+* `enable_confidential_compute` - Whether this disk is using confidential compute mode.
+
+* `index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `licenses` - A list of publicly visible licenses. Reserved for Google's use.
+
+* `replica_zones` - A list of short names or self_links of zones in which to create a regional disk.
 
 * `provisioned_iops` - Indicates how many IOPS to provision for the disk. This
     sets the number of I/O operations per second that the disk can handle.

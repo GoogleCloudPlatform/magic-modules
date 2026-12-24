@@ -13,6 +13,8 @@
 
 ---
 name: 'UrlMap'
+api_variant_patterns:
+  - 'projects/{project}/global/urlMaps/{urlMap}'
 kind: 'compute#urlMap'
 description: |
   UrlMaps are used to route requests to a backend service based on rules
@@ -46,6 +48,11 @@ tgc_tests:
     skip: 'Index mismatch in path_matcher due to test framework limitation'
 custom_code:
   tgc_decoder: 'templates/tgc_next/decoders/compute_url_map.go.tmpl'
+sweeper:
+  dependencies:
+    - "google_compute_target_http_proxy"
+    - "google_compute_target_https_proxy"
+    - "google_compute_target_grpc_proxy"
 samples:
   - name: 'url_map_bucket_and_service'
     primary_resource_id: 'urlmap'
@@ -91,14 +98,19 @@ samples:
           health_check_name: 'health-check'
   - name: 'url_map_header_based_routing'
     primary_resource_id: 'urlmap'
+    resource_id_vars:
+      url_map_name: 'urlmap'
+      default_backend_service_name: 'default'
+      service_a_backend_service_name: 'service-a'
+      service_b_backend_service_name: 'service-b'
+      health_check_name: 'health-check'
     steps:
-      - name: 'url_map_header_based_routing'
-        resource_id_vars:
-          url_map_name: 'urlmap'
-          default_backend_service_name: 'default'
-          service_a_backend_service_name: 'service-a'
-          service_b_backend_service_name: 'service-b'
-          health_check_name: 'health-check'
+      - vars:
+          route_rule_description: 'route rule for service a'
+      - vars:
+          route_rule_description: 'updated route rule for service a'
+      - vars:
+          route_rule_description: null
   - name: 'url_map_parameter_based_routing'
     primary_resource_id: 'urlmap'
     steps:
@@ -1510,6 +1522,11 @@ properties:
                   you could add rules numbered from 6 to 8, 10 to 11, and 13 to 15 in the
                   future without any impact on existing rules.
                 required: true
+              - name: 'description'
+                type: String
+                description: |
+                  The short description conveying the intent of this routeRule.
+                  The description can have a maximum length of 1024 characters.
               - name: 'service'
                 type: ResourceRef
                 description: |

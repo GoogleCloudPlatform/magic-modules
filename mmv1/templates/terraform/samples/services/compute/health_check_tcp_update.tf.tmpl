@@ -1,0 +1,10 @@
+resource "google_compute_health_check" "{{$.PrimaryResourceId}}" {
+  check_interval_sec  = 3
+  healthy_threshold   = 10
+  name                = "{{index $.ResourceIdVars "health_check_name"}}"
+  timeout_sec         = 2
+  unhealthy_threshold = 10
+  tcp_health_check {
+    port = "8080"
+  }
+}

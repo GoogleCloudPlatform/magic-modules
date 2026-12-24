@@ -196,6 +196,69 @@ samples:
         vars:
           cpu_utilization: null
       - name: 'cloudrunv2_worker_pool_cpu_scaling_unset'
+  - name: 'cloudrunv2_worker_pool_full_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_worker_pool_name: 'cloudrun-worker-pool'
+      account_id: 'my-account'
+    steps:
+      - name: 'cloudrunv2_worker_pool_full'
+      - name: 'cloudrunv2_worker_pool_full_update'
+        ignore_read_extra:
+          # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+          - 'deletion_protection'
+          # The API rewrites launch_stage on read to reflect the preview features in use, so it can differ from the configured value
+          - 'launch_stage'
+  - name: 'cloudrunv2_worker_pool_with_direct_vpc_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_worker_pool_name: 'cloudrun-worker-pool'
+    test_env_vars:
+      project: 'PROJECT_NAME'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+      - 'deletion_protection'
+    steps:
+      - name: 'cloudrunv2_worker_pool_with_direct_vpc'
+      - name: 'cloudrunv2_worker_pool_with_direct_vpc_and_named_bin_auth_policy_update'
+  - name: 'cloudrunv2_worker_pool_with_manual_scaling'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_worker_pool_name: 'cloudrun-worker-pool'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+      - 'deletion_protection'
+      # The API rewrites launch_stage on read to reflect the preview features in use, so it can differ from the configured value
+      - 'launch_stage'
+    steps:
+      - vars:
+          manual_instance_count: 5
+      - vars:
+          manual_instance_count: 2
+  - name: 'cloudrunv2_worker_pool_with_manual_instance_count_zero'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_worker_pool_name: 'cloudrun-worker-pool'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+      - 'deletion_protection'
+      # The API rewrites launch_stage on read to reflect the preview features in use, so it can differ from the configured value
+      - 'launch_stage'
+  - name: 'cloudrunv2_worker_pool_vpc_access_basic'
+    primary_resource_id: 'primary'
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: 'crwp-vpc-'
+      subnetwork_name: 'crwp-subnet-'
+      connector_name: 'crwp-c-'
+      cloud_run_worker_pool_name: 'crwp-'
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+      - 'deletion_protection'
 virtual_fields:
   - name: 'deletion_protection'
     description: |
@@ -800,6 +863,22 @@ properties:
                       description: |-
                         Optional. Service is the name of the service to place in the gRPC HealthCheckRequest (see https://github.com/grpc/grpc/blob/master/doc/health-checking.md ). If this is not specified, the default behavior is defined by gRPC
                       type: String
+            - name: 'buildInfo'
+              type: NestedObject
+              description: |-
+                The build info of the container image.
+              output: true
+              properties:
+                - name: 'functionTarget'
+                  type: String
+                  description: |-
+                    Entry point of the function when the image is a Cloud Run function.
+                  output: true
+                - name: 'sourceLocation'
+                  type: String
+                  description: |-
+                    Source code location of the image.
+                  output: true
       - name: 'volumes'
         type: Array
         description: |-

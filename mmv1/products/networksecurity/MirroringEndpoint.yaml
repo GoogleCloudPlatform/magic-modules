@@ -26,6 +26,10 @@ update_verb: PATCH
 id_format: projects/{{project}}/locations/{{location}}/mirroringEndpoints/{{mirroring_endpoint_id}}
 import_format:
   - projects/{{project}}/locations/{{location}}/mirroringEndpoints/{{mirroring_endpoint_id}}
+sweeper:
+  url_substitutions:
+    - location: us-central1-a
+    - location: us-west2-a
 generate_list_resource: true
 
 async:
@@ -47,6 +51,24 @@ samples:
           deployment_group_id: example-dg
           endpoint_group_id: example-eg
           endpoint_id: example-endpoint
+  - name: network_security_mirroring_endpoint_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: example-network
+      deployment_group_id: example-dg
+      endpoint_group_id: example-eg
+      endpoint_id: example-endpoint
+    steps:
+      - name: network_security_mirroring_endpoint_update
+        vars:
+          label_foo: bar
+      - name: network_security_mirroring_endpoint_update
+        vars:
+          label_foo: goo
+        ignore_read_extra:
+          # update_time can refresh asynchronously after PATCH before import.
+          - update_time
 parameters:
   - name: location
     type: String

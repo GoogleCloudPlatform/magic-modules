@@ -21,7 +21,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
-          go-version: '1.26.10'
+          go-version: '1.26.12'
           cache-dependency-path: |
             repo/tools/go-changelog/go.sum
 
@@ -34,7 +34,8 @@ jobs:
         env:
           GITHUB_OWNER: GoogleCloudPlatform
           GITHUB_REPO: magic-modules
-          GITHUB_TOKEN: ${{github.token}}
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           cd repo/tools/go-changelog/cmd/changelog-pr-body-check
-          ./changelog-pr-body-check ${{github.event.pull_request.number}}
+          ./changelog-pr-body-check "${PR_NUMBER}"

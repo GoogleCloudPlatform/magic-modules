@@ -474,6 +474,42 @@ func ResourceDataprocCluster() *schema.Resource {
 																			Elem: &schema.Resource{
 																				Schema: map[string]*schema.Schema{
 
+																					"accelerators": {
+																						Type:        schema.TypeList,
+																						ForceNew:    true,
+																						Optional:    true,
+																						Description: `A list of hardware accelerators to attach to each node.`,
+																						Elem: &schema.Resource{
+																							Schema: map[string]*schema.Schema{
+																								"accelerator_count": {
+																									Type:        schema.TypeInt,
+																									Required:    true,
+																									ForceNew:    true,
+																									Description: `The number of accelerator cards exposed to an instance.`,
+																								},
+																								"accelerator_type": {
+																									Type:        schema.TypeString,
+																									Required:    true,
+																									ForceNew:    true,
+																									Description: `The accelerator type resource name (see GPUs on Compute Engine).`,
+																								},
+																								"gpu_partition_size": {
+																									Type:        schema.TypeString,
+																									Optional:    true,
+																									ForceNew:    true,
+																									Description: `Size of partitions to create on the GPU. Valid values are described in the NVIDIA MIG user guide.`,
+																								},
+																							},
+																						},
+																					},
+
+																					"boot_disk_kms_key": {
+																						Type:        schema.TypeString,
+																						ForceNew:    true,
+																						Optional:    true,
+																						Description: `The Customer Managed Encryption Key (CMEK) used to encrypt the boot disk attached to each node in the node pool. Specify the key using the following format: projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{crypto_key}.`,
+																					},
+
 																					"machine_type": {
 																						Type:        schema.TypeString,
 																						ForceNew:    true,
@@ -502,6 +538,13 @@ func ResourceDataprocCluster() *schema.Resource {
 																						Description: `Minimum CPU platform to be used by this instance. The instance may be scheduled on the specified or a newer CPU platform. Specify the friendly names of CPU platforms, such as "Intel Haswell" or "Intel Sandy Bridge".`,
 																					},
 
+																					"service_account": {
+																						Type:        schema.TypeString,
+																						ForceNew:    true,
+																						Optional:    true,
+																						Description: `Specifies the service account to be used by the node pools. Specify the email address of the service account or its full resource name. Format: projects/{project}/serviceAccounts/{service_account_email} or {service_account_email}.`,
+																					},
+
 																					"spot": {
 																						Type:        schema.TypeBool,
 																						ForceNew:    true,
@@ -516,7 +559,7 @@ func ResourceDataprocCluster() *schema.Resource {
 																			Type:        schema.TypeSet,
 																			Elem:        &schema.Schema{Type: schema.TypeString},
 																			ForceNew:    true,
-																			Required:    true,
+																			Optional:    true,
 																			Description: `The list of Compute Engine zones where node pool nodes associated with a Dataproc on GKE virtual cluster will be located.`,
 																		},
 
@@ -2332,6 +2375,13 @@ by Dataproc`,
 													Type:        schema.TypeString,
 													Computed:    true,
 												},
+												"labels": {
+													Type:        schema.TypeMap,
+													Optional:    true,
+													ForceNew:    true,
+													Elem:        &schema.Schema{Type: schema.TypeString},
+													Description: `Node group labels. This field is non-authoritative and only tracks labels configured directly on the node group, because Dataproc merges cluster-level and system (goog-dataproc-*) labels onto auxiliary node groups.`,
+												},
 												"roles": {
 													Type:        schema.TypeList,
 													Description: `Node group roles.`,
@@ -2425,6 +2475,41 @@ by Dataproc`,
 																			Description: `Interface type of local SSDs (default is "scsi"). Valid values: "scsi" (Small Computer System Interface), "nvme" (Non-Volatile Memory Express).`,
 																			ForceNew:    true,
 																		},
+
+																		"attached_disk_config": {
+																			Type:        schema.TypeList,
+																			Optional:    true,
+																			ForceNew:    true,
+																			Description: `Attached disk configuration.`,
+																			Elem: &schema.Resource{
+																				Schema: map[string]*schema.Schema{
+																					"disk_size_gb": {
+																						Type:        schema.TypeInt,
+																						Required:    true,
+																						Description: `Size of the attached disk, specified in GB.`,
+																						ForceNew:    true,
+																					},
+																					"type": {
+																						Type:        schema.TypeString,
+																						Required:    true,
+																						Description: `The disk type of the attached disk. Currently only supports Hyperdisks: "hyperdisk-balanced", "hyperdisk-extreme", "hyperdisk-ml", "hyperdisk-throughput".`,
+																						ForceNew:    true,
+																					},
+																					"provisioned_iops": {
+																						Type:        schema.TypeInt,
+																						Optional:    true,
+																						Description: `Indicates how many IOPS to provision for the disk. This sets the number of I/O operations per second that the disk can handle.`,
+																						ForceNew:    true,
+																					},
+																					"provisioned_throughput": {
+																						Type:        schema.TypeInt,
+																						Optional:    true,
+																						Description: `Indicates how much throughput to provision for the disk. This sets the number of throughput mb per second that the disk can handle.`,
+																						ForceNew:    true,
+																					},
+																				},
+																			},
+																		},
 																	},
 																},
 															},
@@ -2434,6 +2519,97 @@ by Dataproc`,
 																ForceNew:    true,
 																Elem:        acceleratorsSchema(),
 																Description: `The Compute Engine accelerator (GPU) configuration for these instances. Can be specified multiple times.`,
+															},
+															"image_uri": {
+																Type:        schema.TypeString,
+																Optional:    true,
+																Computed:    true,
+																ForceNew:    true,
+																Description: `The URI for the image to use for this auxiliary node group.`,
+															},
+															"preemptibility": {
+																Type:         schema.TypeString,
+																Optional:     true,
+																Computed:     true,
+																ForceNew:     true,
+																ValidateFunc: validation.StringInSlice([]string{"NON_PREEMPTIBLE", "PREEMPTIBLE", "SPOT"}, false),
+																Description:  `Specifies the preemptibility of the auxiliary node group instances. Possible values: ["NON_PREEMPTIBLE", "PREEMPTIBLE", "SPOT"].`,
+															},
+															"is_preemptible": {
+																Type:        schema.TypeBool,
+																Computed:    true,
+																Description: `Specifies that this instance group contains preemptible instances.`,
+															},
+															"managed_group_config": {
+																Type:        schema.TypeList,
+																Computed:    true,
+																Description: `The config for Compute Engine Instance Group Manager that manages this group.`,
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"instance_template_name": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The name of the Instance Template used for the Managed Instance Group.`,
+																		},
+																		"instance_group_manager_name": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The name of the Instance Group Manager for this group.`,
+																		},
+																		"instance_group_manager_uri": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The partial URI to the instance group manager for this group.`,
+																		},
+																	},
+																},
+															},
+															"instance_references": {
+																Type:        schema.TypeList,
+																Computed:    true,
+																Description: `List of references to Compute Engine instances.`,
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"instance_name": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The user-friendly name of the Compute Engine instance.`,
+																		},
+																		"instance_id": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The unique identifier of the Compute Engine instance.`,
+																		},
+																		"public_key": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The public RSA key used for sharing data with this instance.`,
+																		},
+																		"public_ecies_key": {
+																			Type:        schema.TypeString,
+																			Computed:    true,
+																			Description: `The public ECIES key used for sharing data with this instance.`,
+																		},
+																	},
+																},
+															},
+															"startup_config": {
+																Type:        schema.TypeList,
+																Optional:    true,
+																ForceNew:    true,
+																MaxItems:    1,
+																Description: `Configuration to handle the startup of instances during cluster create and update process.`,
+																Elem: &schema.Resource{
+																	Schema: map[string]*schema.Schema{
+																		"required_registration_fraction": {
+																			Type:         schema.TypeFloat,
+																			Optional:     true,
+																			ForceNew:     true,
+																			ValidateFunc: validation.FloatBetween(0, 1),
+																			Description:  `The config setting to enable cluster creation/updation to be successful only after required_registration_fraction of instances are up and running.`,
+																		},
+																	},
+																},
 															},
 															"instance_names": {
 																Type:        schema.TypeList,
@@ -2911,7 +3087,9 @@ func expandGkeNodePoolConfig(cfg map[string]interface{}) *dataproc.GkeNodePoolCo
 	conf := &dataproc.GkeNodePoolConfig{}
 
 	if nodecfg, ok := cfg["config"]; ok {
-		conf.Config = expandGkeNodeConfig(nodecfg.([]interface{})[0].(map[string]interface{}))
+		if raw := nodecfg.([]interface{}); len(raw) > 0 && raw[0] != nil {
+			conf.Config = expandGkeNodeConfig(raw[0].(map[string]interface{}))
+		}
 	}
 
 	if v, ok := cfg["locations"]; ok {
@@ -2919,13 +3097,23 @@ func expandGkeNodePoolConfig(cfg map[string]interface{}) *dataproc.GkeNodePoolCo
 	}
 
 	if autoscalingcfg, ok := cfg["autoscaling"]; ok {
-		conf.Autoscaling = expandGkeNodePoolAutoscalingConfig(autoscalingcfg.([]interface{})[0].(map[string]interface{}))
+		if raw := autoscalingcfg.([]interface{}); len(raw) > 0 && raw[0] != nil {
+			conf.Autoscaling = expandGkeNodePoolAutoscalingConfig(raw[0].(map[string]interface{}))
+		}
 	}
 	return conf
 }
 
 func expandGkeNodeConfig(cfg map[string]interface{}) *dataproc.GkeNodeConfig {
 	conf := &dataproc.GkeNodeConfig{}
+
+	if v, ok := cfg["accelerators"]; ok {
+		conf.Accelerators = expandGkeNodePoolAccelerators(v.([]interface{}))
+	}
+
+	if v, ok := cfg["boot_disk_kms_key"]; ok {
+		conf.BootDiskKmsKey = v.(string)
+	}
 
 	if v, ok := cfg["local_ssd_count"]; ok {
 		conf.LocalSsdCount = int64(v.(int))
@@ -2943,10 +3131,34 @@ func expandGkeNodeConfig(cfg map[string]interface{}) *dataproc.GkeNodeConfig {
 		conf.MinCpuPlatform = v.(string)
 	}
 
+	if v, ok := cfg["service_account"]; ok {
+		conf.ServiceAccount = v.(string)
+	}
+
 	if v, ok := cfg["spot"]; ok {
 		conf.Spot = v.(bool)
 	}
 	return conf
+}
+
+func expandGkeNodePoolAccelerators(configured []interface{}) []*dataproc.GkeNodePoolAcceleratorConfig {
+	if len(configured) == 0 {
+		return nil
+	}
+	accelerators := make([]*dataproc.GkeNodePoolAcceleratorConfig, 0, len(configured))
+	for _, raw := range configured {
+		data, ok := raw.(map[string]interface{})
+		if !ok || data == nil {
+			continue
+		}
+		accelerator := dataproc.GkeNodePoolAcceleratorConfig{
+			AcceleratorType:  data["accelerator_type"].(string),
+			AcceleratorCount: int64(data["accelerator_count"].(int)),
+			GpuPartitionSize: data["gpu_partition_size"].(string),
+		}
+		accelerators = append(accelerators, &accelerator)
+	}
+	return accelerators
 }
 
 func expandGkeNodePoolAutoscalingConfig(cfg map[string]interface{}) *dataproc.GkeNodePoolAutoscalingConfig {
@@ -3145,6 +3357,10 @@ func expandNodeGroup(cfg map[string]interface{}) *dataproc.NodeGroup {
 		conf.Name = v.(string)
 	}
 
+	if v, ok := cfg["labels"]; ok {
+		conf.Labels = tpgresource.ConvertStringMap(v.(map[string]interface{}))
+	}
+
 	if v, ok := cfg["node_group_config"]; ok {
 		ng := v.([]interface{})
 		if len(ng) > 0 {
@@ -3166,13 +3382,37 @@ func expandNodeGroupConfig(cfg map[string]interface{}) *dataproc.InstanceGroupCo
 	if v, ok := cfg["min_cpu_platform"]; ok {
 		icg.MinCpuPlatform = v.(string)
 	}
+	if v, ok := cfg["image_uri"]; ok {
+		icg.ImageUri = v.(string)
+	}
+	if v, ok := cfg["preemptibility"]; ok {
+		icg.Preemptibility = v.(string)
+	}
+	if v, ok := cfg["startup_config"]; ok {
+		icg.StartupConfig = expandStartupConfig(v)
+	}
 
 	if dc, ok := cfg["disk_config"]; ok {
 		icg.DiskConfig = expandDiskConfig(dc)
 	}
 
-	icg.Accelerators = expandAccelerators(cfg["accelerators"].(*schema.Set).List())
+	if v, ok := cfg["accelerators"]; ok && v != nil {
+		icg.Accelerators = expandAccelerators(v.(*schema.Set).List())
+	}
 	return icg
+}
+
+func expandStartupConfig(v interface{}) *dataproc.StartupConfig {
+	l := v.([]interface{})
+	if len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	raw := l[0].(map[string]interface{})
+	sc := &dataproc.StartupConfig{}
+	if f, ok := raw["required_registration_fraction"]; ok {
+		sc.RequiredRegistrationFraction = f.(float64)
+	}
+	return sc
 }
 
 func expandGceClusterConfig(d *schema.ResourceData, config *transport_tpg.Config) (*dataproc.GceClusterConfig, error) {
@@ -4106,7 +4346,7 @@ func flattenClusterConfig(d *schema.ResourceData, cfg *dataproc.ClusterConfig) (
 	}
 
 	if len(cfg.AuxiliaryNodeGroups) > 0 {
-		val, err := flattenAuxiliaryNodeGroups(cfg.AuxiliaryNodeGroups)
+		val, err := flattenAuxiliaryNodeGroups(d, cfg.AuxiliaryNodeGroups)
 		if err != nil {
 			return nil, err
 		}
@@ -4294,12 +4534,12 @@ func flattenInitializationActions(nia []*dataproc.NodeInitializationAction) ([]m
 
 }
 
-func flattenAuxiliaryNodeGroups(ang []*dataproc.AuxiliaryNodeGroup) ([]map[string]interface{}, error) {
+func flattenAuxiliaryNodeGroups(d *schema.ResourceData, ang []*dataproc.AuxiliaryNodeGroup) ([]map[string]interface{}, error) {
 
 	auxiliaryNodeGroups := []map[string]interface{}{}
-	for _, v := range ang {
+	for idx, v := range ang {
 		nodeGroup := map[string]interface{}{
-			"node_group": flatternNodeGroup(v.NodeGroup),
+			"node_group": flattenNodeGroup(d, idx, v.NodeGroup),
 		}
 		if len(v.NodeGroupId) > 0 {
 			nodeGroup["node_group_id"] = v.NodeGroupId
@@ -4311,13 +4551,34 @@ func flattenAuxiliaryNodeGroups(ang []*dataproc.AuxiliaryNodeGroup) ([]map[strin
 
 }
 
-func flatternNodeGroup(ng *dataproc.NodeGroup) []map[string]interface{} {
+func flattenNodeGroup(d *schema.ResourceData, idx int, ng *dataproc.NodeGroup) []map[string]interface{} {
+	if ng == nil {
+		return nil
+	}
 	nodeGroup := map[string]interface{}{
 		"roles": ng.Roles,
 	}
 
 	if ng.Name != "" {
 		nodeGroup["name"] = ng.Name
+	}
+
+	// Dataproc merges cluster-level and system labels (e.g. goog-dataproc-*)
+	// into auxiliary node group labels on create, so only track labels that are
+	// explicitly configured on the node group to avoid permanent diffs.
+	if d != nil {
+		if v, ok := d.GetOk(fmt.Sprintf("cluster_config.0.auxiliary_node_groups.%d.node_group.0.labels", idx)); ok {
+			cfgLabels := v.(map[string]interface{})
+			if len(cfgLabels) > 0 && ng.Labels != nil {
+				filteredLabels := make(map[string]string, len(cfgLabels))
+				for k := range cfgLabels {
+					if val, exists := ng.Labels[k]; exists {
+						filteredLabels[k] = val
+					}
+				}
+				nodeGroup["labels"] = filteredLabels
+			}
+		}
 	}
 
 	if ng.NodeGroupConfig != nil {
@@ -4335,14 +4596,69 @@ func flattenNodeGroupConfig(icg *dataproc.InstanceGroupConfig) []map[string]inte
 		data["num_instances"] = icg.NumInstances
 		data["machine_type"] = tpgresource.GetResourceNameFromSelfLink(icg.MachineTypeUri)
 		data["min_cpu_platform"] = icg.MinCpuPlatform
+		data["image_uri"] = icg.ImageUri
+		data["preemptibility"] = icg.Preemptibility
+		data["is_preemptible"] = icg.IsPreemptible
 		data["instance_names"] = icg.InstanceNames
 		if icg.DiskConfig != nil {
 			data["disk_config"] = flattenDiskConfig(icg.DiskConfig)
+		}
+		if icg.ManagedGroupConfig != nil {
+			data["managed_group_config"] = flattenManagedGroupConfig(icg.ManagedGroupConfig)
+		}
+		if len(icg.InstanceReferences) > 0 {
+			data["instance_references"] = flattenInstanceReferences(icg.InstanceReferences)
+		}
+		if icg.StartupConfig != nil {
+			data["startup_config"] = flattenStartupConfig(icg.StartupConfig)
 		}
 		data["accelerators"] = flattenAccelerators(icg.Accelerators)
 	}
 
 	return []map[string]interface{}{data}
+}
+
+func flattenManagedGroupConfig(mgc *dataproc.ManagedGroupConfig) []map[string]interface{} {
+	if mgc == nil {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"instance_template_name":      mgc.InstanceTemplateName,
+			"instance_group_manager_name": mgc.InstanceGroupManagerName,
+			"instance_group_manager_uri":  mgc.InstanceGroupManagerUri,
+		},
+	}
+}
+
+func flattenInstanceReferences(refs []*dataproc.InstanceReference) []map[string]interface{} {
+	if len(refs) == 0 {
+		return nil
+	}
+	res := make([]map[string]interface{}, 0, len(refs))
+	for _, ref := range refs {
+		if ref == nil {
+			continue
+		}
+		res = append(res, map[string]interface{}{
+			"instance_name":    ref.InstanceName,
+			"instance_id":      ref.InstanceId,
+			"public_key":       ref.PublicKey,
+			"public_ecies_key": ref.PublicEciesKey,
+		})
+	}
+	return res
+}
+
+func flattenStartupConfig(sc *dataproc.StartupConfig) []map[string]interface{} {
+	if sc == nil {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"required_registration_fraction": sc.RequiredRegistrationFraction,
+		},
+	}
 }
 
 func flattenGceClusterConfig(d *schema.ResourceData, gcc *dataproc.GceClusterConfig) []map[string]interface{} {
@@ -4760,7 +5076,9 @@ func flattenAttachedDiskConfig(configs []*dataproc.AttachedDiskConfig) []map[str
 		}
 		m := make(map[string]interface{})
 		m["disk_size_gb"] = c.DiskSizeGb
-		m["disk_type"] = c.DiskType
+		if c.DiskType != "" {
+			m["disk_type"] = c.DiskType
+		}
 		m["type"] = c.Type
 		if c.ProvisionedIops > 0 {
 			m["provisioned_iops"] = c.ProvisionedIops

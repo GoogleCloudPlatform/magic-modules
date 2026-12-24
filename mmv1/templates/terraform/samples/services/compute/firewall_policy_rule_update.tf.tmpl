@@ -1,0 +1,72 @@
+resource "google_service_account" "service_account" {
+  account_id = "{{index $.ResourceIdVars "sa_name"}}"
+}
+
+resource "google_service_account" "service_account2" {
+  account_id = "{{index $.ResourceIdVars "sa2_name"}}"
+}
+
+resource "google_compute_network" "network1" {
+  name                    = "{{index $.ResourceIdVars "network1_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_network" "network2" {
+  name                    = "{{index $.ResourceIdVars "network2_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_folder" "folder" {
+  display_name        = "{{index $.ResourceIdVars "folder_name"}}"
+  parent              = "organizations/{{index $.TestEnvVars "org_id"}}"
+  deletion_protection = false
+}
+
+resource "google_compute_firewall_policy" "fw_policy" {
+  parent      = google_folder.folder.name
+  short_name  = "{{index $.ResourceIdVars "policy_name"}}"
+  description = "Resource created for Terraform acceptance testing"
+}
+
+resource "google_network_security_address_group" "address_group" {
+  name        = "{{index $.ResourceIdVars "address_group_name"}}"
+  parent      = "organizations/{{index $.TestEnvVars "org_id"}}"
+  description = "Sample global networksecurity_address_group"
+  location    = "global"
+  items       = ["208.80.154.224/32"]
+  type        = "IPV4"
+  capacity    = 100
+}
+
+resource "google_compute_firewall_policy_rule" "{{$.PrimaryResourceId}}" {
+  firewall_policy = google_compute_firewall_policy.fw_policy.id
+  description     = "Resource created for Terraform acceptance testing"
+  priority        = 9000
+  enable_logging  = true
+  action          = "allow"
+  direction       = "EGRESS"
+  disabled        = false
+
+  target_service_accounts = [google_service_account.service_account.email]
+  target_resources = [
+    google_compute_network.network1.self_link,
+    google_compute_network.network2.self_link
+  ]
+
+  match {
+    layer4_configs {
+      ip_protocol = "tcp"
+      ports       = [8080]
+    }
+    layer4_configs {
+      ip_protocol = "udp"
+      ports       = [22]
+    }
+    dest_ip_ranges            = ["11.100.0.1/32", "10.0.0.0/24"]
+    dest_fqdns                = ["google.com"]
+    dest_region_codes         = ["US"]
+    dest_threat_intelligences = ["iplist-known-malicious-ips"]
+    src_address_groups        = []
+    dest_address_groups       = [google_network_security_address_group.address_group.id]
+  }
+}

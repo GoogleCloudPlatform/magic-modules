@@ -283,6 +283,46 @@ func TestAccBar(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "SkipTestUntil requires adjacent justification comment",
+			files: []ChangedFile{
+				{
+					Path: "mmv1/third_party/terraform/services/foo/resource_foo_until_test.go",
+					Before: []byte(`package foo_test
+
+import "testing"
+
+func TestAccLegacy(t *testing.T) {
+	acctest.SkipTestUntil(t, "2027-01-01")
+}
+`),
+					After: []byte(`package foo_test
+
+import "testing"
+
+func TestAccLegacy(t *testing.T) {
+	acctest.SkipTestUntil(t, "2027-01-01")
+}
+
+func TestAccNew(t *testing.T) {
+	acctest.SkipTestUntil(t, "2027-01-15")
+	// Waiting for API rollout
+	acctest.SkipTestUntil(t, "2027-01-15")
+	acctest.SkipTestUntil(t, enableDate) // waiting for API rollout
+}
+`),
+				},
+			},
+			wantFindings: []Finding{
+				{
+					Rule:    "unjustified-skip",
+					File:    "mmv1/third_party/terraform/services/foo/resource_foo_until_test.go",
+					LineNum: 10,
+					Line:    "\tacctest.SkipTestUntil(t, \"2027-01-15\")",
+					Message: "`acctest.SkipTestUntil` requires an adjacent `//` comment justifying the API/test constraint",
+				},
+			},
+		},
 	}
 
 	for _, tc := range tests {

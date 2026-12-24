@@ -29,6 +29,8 @@ description: |
 exclude_attribution_label: true
 docs:
 base_url: 'projects/{{project}}/global/forwardingRules'
+# Required so GET populates the output-only attached_extensions field.
+read_query_params: '?view=FULL'
 has_self_link: true
 immutable: true
 timeouts:
@@ -47,10 +49,17 @@ include_in_tgc_next: true
 api_version:
   ga: '2026-11-01'
 custom_code:
+  constants: 'templates/terraform/constants/compute_global_forwarding_rule.go.tmpl'
   pre_create: 'templates/terraform/pre_create/compute_global_forwarding_rule.go.tmpl'
   post_create: 'templates/terraform/post_create/labels.tmpl'
+custom_diff:
+  - 'globalForwardingRuleCustomizeDiff'
 legacy_long_form_project: true
 sweeper:
+  dependencies:
+    - "google_network_services_lb_traffic_extension"
+    - "google_network_services_lb_route_extension"
+    - "google_network_services_lb_edge_extension"
   prefixes:
     # PSC Google APIs forwarding rule names must match ^[a-z][a-z0-9]{0,19}$,
     # so neither "tf-test" nor "tf_test" is a legal prefix for them. The tests
@@ -239,9 +248,99 @@ samples:
           project: 'PROJECT_NAME'
         ignore_read_extra:
           - 'ip_address'
+  - name: 'global_forwarding_rule_external_passthrough_all_ports'
+    primary_resource_id: 'default'
+    steps:
+      - name: 'global_forwarding_rule_external_passthrough_all_ports'
+        resource_id_vars:
+          forwarding_rule_name: 'fr-allports'
+          backend_service_name: 'bs-allports'
+          address0_name: 'addr0-allports'
+          address1_name: 'addr1-allports'
+  - name: 'global_forwarding_rule_external_passthrough_ports'
+    primary_resource_id: 'default'
+    steps:
+      - name: 'global_forwarding_rule_external_passthrough_ports'
+        resource_id_vars:
+          forwarding_rule_name: 'fr-ports'
+          backend_service_name: 'bs-ports'
+          address0_name: 'addr0-ports'
+          address1_name: 'addr1-ports'
 parameters:
 properties:
+  - name: 'creationTimestamp'
+    type: Time
+    description: 'Creation timestamp in RFC3339 text format.'
+    output: true
+  - name: 'selfLinkWithId'
+    type: String
+    description: 'Server-defined URL with id for the resource.'
+    output: true
+  - name: 'attachedExtensions'
+    type: Array
+    description: |
+      The extensions that are attached to this ForwardingRule.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: 'reference'
+          type: String
+          description: |
+            The resource name of the extension.
+          output: true
+  - name: 'allPorts'
+    type: Boolean
+    description: |
+      The `ports`, `portRange`, and `allPorts` fields are mutually exclusive.
+      Only packets addressed to ports in the specified range will be forwarded
+      to the backends configured with this forwarding rule.
 
+      The `allPorts` field has the following limitations:
+      * It requires that the forwarding rule `IPProtocol` be TCP, UDP, SCTP, or
+      L3_DEFAULT.
+      * It's applicable only to the following products: internal passthrough
+      Network Load Balancers, backend service-based external passthrough Network
+      Load Balancers, and internal and external protocol forwarding.
+      * Set this field to true to allow packets addressed to any port or packets
+      lacking destination port information (for example, UDP fragments after the
+      first fragment) to be forwarded to the backends configured with this
+      forwarding rule. The L3_DEFAULT protocol requires `allPorts` be set to
+      true.
+    # Allow explicit all_ports = false alongside ports or port_range;
+    # globalForwardingRuleCustomizeDiff rejects all_ports = true when either is set.
+  - name: 'ports'
+    type: Array
+    description: |
+      The `ports`, `portRange`, and `allPorts` fields are mutually exclusive.
+      Only packets addressed to ports in the specified range will be forwarded
+      to the backends configured with this forwarding rule.
+
+      The `ports` field has the following limitations:
+      * It requires that the forwarding rule `IPProtocol` be TCP, UDP, or SCTP,
+      and
+      * It's applicable only to the following products: internal passthrough
+      Network Load Balancers, backend service-based external passthrough Network
+      Load Balancers, and internal protocol forwarding.
+      * You can specify a list of up to five ports by number, separated by
+      commas. The ports can be contiguous or discontiguous.
+
+      For external forwarding rules, two or more forwarding rules cannot use the
+      same `[IPAddress, IPProtocol]` pair if they share at least one port
+      number.
+
+      For internal forwarding rules within the same VPC network, two or more
+      forwarding rules cannot use the same `[IPAddress, IPProtocol]` pair if
+      they share at least one port number.
+
+      @pattern: \d+(?:-\d+)?
+    is_set: true
+    custom_expand: 'templates/terraform/custom_expand/set_to_list.tmpl'
+    item_type:
+      type: String
+    max_size: 5
+    conflicts:
+      - 'port_range'
   - name: 'backendService'
     type: ResourceRef
     description: |

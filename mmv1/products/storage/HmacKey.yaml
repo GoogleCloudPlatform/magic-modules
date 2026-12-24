@@ -42,6 +42,9 @@ timeouts:
   delete_minutes: 20
 generate_list_resource: true
 exclude_sweeper: true
+extra_metadata_fields:
+  - api_field: 'projectId'
+    field: 'project'
 async:
   type: PollAsync
   actions: [create]
@@ -61,6 +64,19 @@ samples:
       - name: storage_hmac_key
         resource_id_vars:
           account_id: my-svc-acc
+  - name: storage_hmac_key_update
+    primary_resource_id: key
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/storage/storage_hmac_key_update.tf.tmpl
+    resource_id_vars:
+      account_id: sa-
+    steps:
+      - name: storage_hmac_key_update_active
+        vars:
+          state: ACTIVE
+      - name: storage_hmac_key_update
+        vars:
+          state: INACTIVE
 parameters:
 properties:
   - name: serviceAccountEmail

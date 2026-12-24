@@ -78,6 +78,51 @@ samples:
           firewall_name: 'my-firewall-rule'
         test_env_vars:
           project: 'PROJECT_NAME'
+  - name: 'firewall_denied'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: 'firewall-'
+      firewall_name: 'firewall-'
+    test_vars_overrides:
+      firewall_name: '"tf-test-firewall-" + acctest.RandString(t, 10)'
+  - name: 'firewall_egress'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: 'firewall-'
+      firewall_name: 'firewall-'
+    test_vars_overrides:
+      firewall_name: '"tf-test-firewall-" + acctest.RandString(t, 10)'
+  - name: 'firewall_module_output'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: 'firewall-'
+      firewall_name: 'firewall-'
+    test_vars_overrides:
+      firewall_name: '"tf-test-firewall-" + acctest.RandString(t, 10)'
+  - name: 'firewall_priority'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: 'firewall-'
+      firewall_name: 'firewall-'
+    test_vars_overrides:
+      firewall_name: '"tf-test-firewall-" + acctest.RandString(t, 10)'
+  - name: 'firewall_service_accounts'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    # Key ordering (firewall_name < source_sa < target_sa) preserves acctest.RandString call order.
+    resource_id_vars:
+      network_name: 'firewall-'
+      firewall_name: 'firewall-'
+      source_sa: 'firewall-'
+      target_sa: 'firewall-'
+    test_vars_overrides:
+      firewall_name: '"tf-test-firewall-" + acctest.RandString(t, 10)'
+      source_sa: '"tf-test-firewall-" + acctest.RandString(t, 10)'
+      target_sa: '"tf-test-firewall-" + acctest.RandString(t, 10)'
 parameters:
 properties:
   # TODO: [nice to have] Make the format here simpler to use, in

@@ -1,0 +1,10 @@
+resource "google_dialogflow_conversation_profile" "{{$.PrimaryResourceId}}" {
+  display_name  = "{{index $.ResourceIdVars "profile_name"}}"
+  location      = "global"
+  language_code = "en-US"
+  human_agent_handoff_config {
+    live_person_config {
+      account_number = "12345"
+    }
+  }
+}

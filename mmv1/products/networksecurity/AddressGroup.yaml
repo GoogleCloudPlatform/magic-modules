@@ -15,11 +15,10 @@
 name: AddressGroup
 description: |
   AddressGroup is a resource that specifies how a collection of IP/DNS used in Firewall Policy.
-# TODO: change the url to GA once it is available.
 references:
   guides:
     Use AddressGroups: https://cloud.google.com/vpc/docs/use-address-groups-firewall-policies
-  api: https://cloud.google.com/traffic-director/docs/reference/network-security/rest/v1beta1/organizations.locations.addressGroups
+  api: https://docs.cloud.google.com/firewall/docs/reference/network-security/rest/v1/organizations.locations.addressGroups
 docs:
 base_url: '{{parent}}/locations/{{location}}/addressGroups'
 self_link: '{{parent}}/locations/{{location}}/addressGroups/{{name}}'
@@ -74,14 +73,29 @@ samples:
           project: PROJECT_NAME
   - name: network_security_address_groups_cloud_armor
     primary_resource_id: default
-    min_version: beta
     steps:
       - name: network_security_address_groups_cloud_armor
-        min_version: beta
         resource_id_vars:
           resource_name: my-address-groups
         test_env_vars:
           project: PROJECT_NAME
+      - name: network_security_address_groups_cloud_armor_update
+        resource_id_vars:
+          resource_name: my-address-groups
+        test_env_vars:
+          project: PROJECT_NAME
+  - name: network_security_address_groups_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: address-group
+    test_vars_overrides:
+      name: '"tf-test-address-group-" + randomSuffix'
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: network_security_address_groups_update_initial
+      - name: network_security_address_groups_update
 parameters:
   - name: parent
     type: String
@@ -150,7 +164,6 @@ properties:
     type: Array
     description: |
       List of supported purposes of the Address Group.
-    min_version: beta
     default_from_api: true
     item_type:
       type: Enum

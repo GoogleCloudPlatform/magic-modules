@@ -26,8 +26,10 @@ id_format: 'projects/{{project}}/locations/{{location}}/reservations/{{reservati
 base_url: 'projects/{{project}}/locations/{{location}}/reservations/{{reservation}}/assignments'
 self_link: 'projects/{{project}}/locations/{{location}}/reservations/{{reservation}}/assignments'
 create_url: 'projects/{{project}}/locations/{{location}}/reservations/{{reservation}}/assignments'
+update_url: 'projects/{{project}}/locations/{{location}}/reservations/{{reservation}}/assignments/{{name}}'
+update_verb: 'PATCH'
+update_mask: true
 delete_url: 'projects/{{project}}/locations/{{location}}/reservations/{{reservation}}/assignments/{{name}}'
-immutable: true
 import_format:
   - 'projects/{{project}}/locations/{{location}}/reservations/{{reservation}}/assignments/{{name}}'
 timeouts:
@@ -54,12 +56,32 @@ samples:
   - name: 'bigquery_reservation_assignment_full'
     primary_resource_id: 'assignment'
     exclude_basic_doc: true
+    resource_id_vars:
+      reservation_name: 'example-reservation'
+    test_env_vars:
+      project: 'PROJECT_NAME'
     steps:
+      - name: 'bigquery_reservation_assignment_condition'
+        vars:
+          precedence: '10'
+          expression: "job.labels['env'] == 'prod'"
+          title: 'prod'
+          description: 'Route prod jobs'
+      - name: 'bigquery_reservation_assignment_condition_update'
+        config_path: 'templates/terraform/samples/services/bigqueryreservation/bigquery_reservation_assignment_condition.tf.tmpl'
+        vars:
+          precedence: '20'
+          expression: "job.labels['env'] == 'staging'"
+          title: 'staging'
+          description: 'Route staging jobs'
+      - name: 'bigquery_reservation_assignment_condition_unset_optional'
+        config_path: 'templates/terraform/samples/services/bigqueryreservation/bigquery_reservation_assignment_condition.tf.tmpl'
+        vars:
+          precedence: '20'
+          expression: "job.labels['env'] == 'staging'"
+          title: null
+          description: null
       - name: 'bigquery_reservation_assignment_full'
-        resource_id_vars:
-          reservation_name: 'example-reservation'
-        test_env_vars:
-          project: 'PROJECT_NAME'
         vars:
           principal: null
   - name: 'bigquery_reservation_assignment_full_with_principal'
@@ -110,11 +132,13 @@ properties:
     type: String
     description: The resource which will use the reservation. E.g. projects/myproject, folders/123, organizations/456.
     required: true
+    immutable: true
     diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
   - name: 'jobType'
     type: String
     description: |
       Types of job, which could be specified when using the reservation. Possible values: JOB_TYPE_UNSPECIFIED, PIPELINE, QUERY, CONTINUOUS
+    immutable: true
     exactly_one_of:
       - job_type
       - scheduling_policy
@@ -126,6 +150,39 @@ properties:
       * `principal://iam.googleapis.com/projects/-/serviceAccounts/SA_EMAIL_ADDRESS` for service accounts,
       * `principal://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID/subject/SUBJECT_ID` for workload identity pool identities.
       * The special value `unknown_or_deleted_user` represents principals which cannot be read from the user info service, for example deleted users.
+    immutable: true
+  - name: 'precedence'
+    type: Integer
+    description: |
+      Specifies the priority precedence for this assignment. Used to resolve
+      ambiguity when multiple assignments match a single job.
+      Higher numerical values represent higher priority (e.g., 20 is higher than
+      10). If unspecified, it defaults to 0.
+      Multiple assignments can share the same precedence, but it is recommended
+      to use unique precedence values for assignments within the same assignee
+      scope.
+  - name: 'condition'
+    type: NestedObject
+    description: |
+      Common Expression Language (CEL) condition that defines the
+      matching criteria for this assignment.
+      The condition must resolve to a boolean value.
+    properties:
+      - name: 'expression'
+        type: String
+        description: |
+          Textual representation of an expression in Common Expression Language syntax.
+        required: true
+      - name: 'title'
+        type: String
+        description: |
+          Title for the expression, i.e. a short string describing its purpose.
+          This can be used e.g. in UIs which allow to enter the expression.
+      - name: 'description'
+        type: String
+        description: |
+          Description of the expression. This is a longer text which describes the expression,
+          e.g. when hovered over it in a UI.
   - name: 'schedulingPolicy'
     type: NestedObject
     description: |
@@ -133,6 +190,7 @@ properties:
       running under the associated reservation. The scheduling policy controls
       how the reservation's resources are distributed. This overrides the default
       scheduling policy specified on the reservation.
+    immutable: true
     exactly_one_of:
       - job_type
       - scheduling_policy
@@ -142,6 +200,7 @@ properties:
         description: |
           If present and > 0, the reservation will attempt to limit the concurrency
           of jobs running for any particular project within it to the given value.
+        immutable: true
         at_least_one_of:
           - scheduling_policy.0.concurrency
           - scheduling_policy.0.max_slots
@@ -151,6 +210,7 @@ properties:
           If present and > 0, the reservation will attempt to limit the slot
           consumption of queries running for any particular project within it to
           the given value.
+        immutable: true
         at_least_one_of:
           - scheduling_policy.0.concurrency
           - scheduling_policy.0.max_slots

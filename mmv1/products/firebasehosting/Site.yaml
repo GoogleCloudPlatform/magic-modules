@@ -69,6 +69,23 @@ samples:
         min_version: beta
         test_env_vars:
           project_id: PROJECT_NAME
+  - name: firebasehosting_site_update
+    primary_resource_id: update
+    exclude_basic_doc: true
+    resource_id_vars:
+      site_id: site-update-app
+    test_env_vars:
+      project_id: PROJECT_NAME
+    steps:
+      - name: firebasehosting_site_update_initial
+      - name: firebasehosting_site_update
+  - name: firebasehosting_site_upsert
+    primary_resource_id: create2
+    exclude_basic_doc: true
+    resource_id_vars:
+      site_id: site-upsert
+    test_env_vars:
+      project_id: PROJECT_NAME
 parameters:
   - name: site_id
     type: String
@@ -76,7 +93,6 @@ parameters:
       Required. Immutable. A globally unique identifier for the Hosting site. This identifier is
       used to construct the Firebase-provisioned subdomains for the site, so it must also be a valid
       domain name label.
-    min_version: beta
     url_param_only: true
     immutable: true
 properties:
@@ -90,18 +106,15 @@ properties:
       [`ProjectId`](https://firebase.google.com/docs/reference/firebase-management/rest/v1beta1/projects#FirebaseProject.FIELDS.project_id).
       Learn more about using project identifiers in Google's
       [AIP 2510 standard](https://google.aip.dev/cloud/2510).
-    min_version: beta
     output: true
   - name: appId
     type: String
     description: |
       Optional. The [ID of a Web App](https://firebase.google.com/docs/reference/firebase-management/rest/v1beta1/projects.webApps#WebApp.FIELDS.app_id)
       associated with the Hosting site.
-    min_version: beta
   - name: defaultUrl
     type: String
     description: The default URL for the site in the form of https://{name}.web.app
-    min_version: beta
     output: true
   - name: type
     type: String

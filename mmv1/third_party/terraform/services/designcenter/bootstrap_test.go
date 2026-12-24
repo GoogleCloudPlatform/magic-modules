@@ -134,16 +134,6 @@ func BootstrapDesignCenterSpace(t *testing.T) string {
 	})
 }
 
-// BootstrapDesignCenterDestinationSpace returns the space_id that the Share
-// test shares the bootstrapped Catalog with. That is the Catalog's own Space:
-// the Share sample stays in the same project and region, and a management
-// project allows only one Space per region.
-func BootstrapDesignCenterDestinationSpace(t *testing.T) string {
-	t.Helper()
-
-	return BootstrapDesignCenterSpace(t)
-}
-
 // BootstrapDesignCenterCatalog ensures a shared Catalog exists in the
 // bootstrapped Design Center Space and returns its catalog_id.
 func BootstrapDesignCenterCatalog(t *testing.T) string {

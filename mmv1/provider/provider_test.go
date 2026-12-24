@@ -6,9 +6,11 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -48,7 +50,7 @@ func TestTerraformVerboseLogging(t *testing.T) {
 		},
 	}
 
-	fsys := os.DirFS("..")
+	fsys := fstest.MapFS{}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			google.VerboseLogging = tc.verbose
@@ -241,6 +243,91 @@ func TestTerraformOiCS_GatesOnShouldGenerateDoc(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(outDir, wantAbsent)); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("expected OiCS dir %q NOT to be generated, stat err: %v", wantAbsent, err)
 		}
+	}
+}
+
+func TestGenerateDocumentation_SkipsSamplesAboveTargetVersion(t *testing.T) {
+	readTemplate := func(rel string) []byte {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join("..", rel))
+		if err != nil {
+			t.Fatalf("reading %s: %v", rel, err)
+		}
+		return b
+	}
+
+	const (
+		nightlyCfg = "templates/terraform/samples/services/pubsub/topic_nightly.tf.tmpl"
+		privateCfg = "templates/terraform/samples/services/pubsub/topic_private.tf.tmpl"
+	)
+	fsys := fstest.MapFS{
+		nightlyCfg: &fstest.MapFile{Data: []byte("resource \"google_pubsub_topic\" \"nightly\" {\n  provider = google-nightly\n}\n")},
+		privateCfg: &fstest.MapFile{Data: []byte("resource \"google_pubsub_topic\" \"private\" {\n  provider = google-private\n}\n")},
+		"templates/terraform/resource.html.markdown.tmpl":                      &fstest.MapFile{Data: readTemplate("templates/terraform/resource.html.markdown.tmpl")},
+		"templates/terraform/datasource.html.markdown.tmpl":                    &fstest.MapFile{Data: readTemplate("templates/terraform/datasource.html.markdown.tmpl")},
+		"templates/terraform/property_documentation.html.markdown.tmpl":        &fstest.MapFile{Data: []byte("")},
+		"templates/terraform/nested_property_documentation.html.markdown.tmpl": &fstest.MapFile{Data: []byte("")},
+	}
+
+	res := &api.Resource{
+		Name:              "Topic",
+		Description:       "A Pub/Sub topic.",
+		BaseUrl:           "projects/{{project}}/topics",
+		TargetVersionName: "nightly",
+		Samples: []*resource.Sample{
+			{
+				Name:              "topic_private_only",
+				PrimaryResourceId: "private",
+				MinVersion:        "private",
+				Steps:             []*resource.Step{{Name: "topic_private_only", ConfigPath: privateCfg, MinVersion: "private"}},
+			},
+			{
+				Name:              "topic_nightly",
+				PrimaryResourceId: "nightly",
+				Steps: []*resource.Step{
+					{Name: "topic_nightly", ConfigPath: nightlyCfg},
+					{Name: "topic_private_step", ConfigPath: privateCfg, MinVersion: "private", IncludeStepDoc: true},
+				},
+			},
+		},
+	}
+	p := &api.Product{
+		Name:        "Pubsub",
+		DisplayName: "Cloud Pub/Sub",
+		Versions: []*product.Version{
+			{Name: "ga", BaseUrl: "https://pubsub.googleapis.com/v1/"},
+			{Name: "nightly", BaseUrl: "https://pubsub.googleapis.com/v1/"},
+			{Name: "private", BaseUrl: "https://pubsub.googleapis.com/v1/"},
+		},
+		Objects:     []*api.Resource{res},
+		PackagePath: "products/pubsub",
+	}
+	p.Version = p.Versions[1]
+	res.SetDefault(p)
+	res.TestSampleSetUp(fsys)
+
+	td := NewTemplateData("", "nightly", fsys)
+	outDir := t.TempDir()
+
+	resDocPath := filepath.Join(outDir, "topic.html.markdown")
+	td.GenerateDocumentationFile(resDocPath, *res)
+	resDocBytes, err := os.ReadFile(resDocPath)
+	if err != nil {
+		t.Fatalf("reading generated resource doc: %v", err)
+	}
+	resDoc := string(resDocBytes)
+	if !strings.Contains(resDoc, "Topic Nightly") {
+		t.Errorf("expected nightly sample heading in doc, got:\n%s", resDoc)
+	}
+	for _, forbidden := range []string{"Topic Private Only", "Topic Private Step", "```hcl\n```"} {
+		if strings.Contains(resDoc, forbidden) {
+			t.Errorf("expected doc not to contain %q, got:\n%s", forbidden, resDoc)
+		}
+	}
+
+	// Verify DocSamples skips the higher-version first sample in datasource docs too.
+	if got := res.DocSamples(); len(got) != 1 || got[0].Name != "topic_nightly" {
+		t.Fatalf("DocSamples() = %v, want only [topic_nightly]", got)
 	}
 }
 
@@ -537,7 +624,33 @@ func makeCustomPrefixProduct(compiler string, res *api.Resource) *api.Product {
 	return p
 }
 
+// templateRootFS locates the mmv1 directory containing templates/ so tests
+// work under both `go test` and Bazel runfiles regardless of working directory.
+func templateRootFS(t *testing.T) fs.FS {
+	t.Helper()
+	const probe = "templates/terraform/resource.go.tmpl"
+	var candidates []string
+	if _, file, _, ok := runtime.Caller(0); ok {
+		relRoot := filepath.Dir(filepath.Dir(file))
+		candidates = append(candidates, relRoot)
+		if !filepath.IsAbs(relRoot) {
+			if srcdir, ws := os.Getenv("TEST_SRCDIR"), os.Getenv("TEST_WORKSPACE"); srcdir != "" && ws != "" {
+				candidates = append(candidates, filepath.Join(srcdir, ws, relRoot))
+			}
+		}
+	}
+	candidates = append(candidates, "..")
+	for _, dir := range candidates {
+		if _, err := os.Stat(filepath.Join(dir, probe)); err == nil {
+			return os.DirFS(dir)
+		}
+	}
+	t.Fatalf("could not locate %s (tried %v)", probe, candidates)
+	return nil
+}
+
 func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
+	fsys := templateRootFS(t)
 	t.Run("terraform_resource_sync_and_nested_types", func(t *testing.T) {
 		res := &api.Resource{
 			Name:       "Experiment",
@@ -549,7 +662,7 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		p := makeCustomPrefixProduct("terraform-codegen", res)
 
 		outFile := filepath.Join(t.TempDir(), "resource_compute_experiment.go")
-		providerObj := NewTerraform(p, "ga", time.Now(), os.DirFS(".."))
+		providerObj := NewTerraform(p, "ga", time.Now(), fsys)
 		providerObj.GenerateResourceFile(*res, outFile)
 
 		assertGeneratedPrefixCallsMatchDecls(t, outFile,
@@ -678,7 +791,7 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		p := makeCustomPrefixProduct("terraform-codegen", res)
 
 		outFile := filepath.Join(t.TempDir(), "resource_compute_async_experiment.go")
-		providerObj := NewTerraform(p, "ga", time.Now(), os.DirFS(".."))
+		providerObj := NewTerraform(p, "ga", time.Now(), fsys)
 		providerObj.GenerateResourceFile(*res, outFile)
 
 		assertGeneratedPrefixCallsMatchDecls(t, outFile,
@@ -722,7 +835,7 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		p := makeCustomPrefixProduct("terraform-codegen", res)
 
 		outFile := filepath.Join(t.TempDir(), "resource_compute_nested_item.go")
-		providerObj := NewTerraform(p, "ga", time.Now(), os.DirFS(".."))
+		providerObj := NewTerraform(p, "ga", time.Now(), fsys)
 		providerObj.GenerateResourceFile(*res, outFile)
 
 		assertGeneratedPrefixCallsMatchDecls(t, outFile,
@@ -764,7 +877,7 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		makeCustomPrefixProduct("terraformgoogleconversion-codegen", res)
 
 		outFile := filepath.Join(t.TempDir(), "compute_experiment.go")
-		NewTemplateData("", "ga", os.DirFS("..")).GenerateTGCResourceFile(
+		NewTemplateData("", "ga", fsys).GenerateTGCResourceFile(
 			"templates/tgc/resource_converter.go.tmpl",
 			outFile,
 			*res,
@@ -820,7 +933,7 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		makeCustomPrefixProduct("terraformgoogleconversionnext-codegen", res)
 
 		outFile := filepath.Join(t.TempDir(), "compute_experiment_tfplan2cai.go")
-		NewTemplateData("", "ga", os.DirFS("..")).GenerateTGCResourceFile(
+		NewTemplateData("", "ga", fsys).GenerateTGCResourceFile(
 			"templates/tgc_next/tfplan2cai/resource_converter.go.tmpl",
 			outFile,
 			*res,
@@ -876,7 +989,7 @@ func TestGenerateResourceWithCustomPropertyPrefix(t *testing.T) {
 		makeCustomPrefixProduct("terraformgoogleconversionnext-codegen", res)
 
 		outFile := filepath.Join(t.TempDir(), "compute_experiment_cai2hcl.go")
-		NewTemplateData("", "ga", os.DirFS("..")).GenerateTGCResourceFile(
+		NewTemplateData("", "ga", fsys).GenerateTGCResourceFile(
 			"templates/tgc_next/cai2hcl/resource_converter.go.tmpl",
 			outFile,
 			*res,

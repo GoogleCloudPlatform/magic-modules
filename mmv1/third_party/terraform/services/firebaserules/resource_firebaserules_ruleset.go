@@ -46,6 +46,13 @@ func ResourceFirebaserulesRuleset() *schema.Resource {
 				Elem:        FirebaserulesRulesetSourceSchema(),
 			},
 
+			"attachment_point": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "Immutable. Intended resource to which this Ruleset should be released. May be left blank to signify the resource associated with the default release. Expected format: `firestore.googleapis.com/projects/<project number>/databases/<uuid>`",
+			},
+
 			"project": {
 				Type:             schema.TypeString,
 				Computed:         true,
@@ -149,8 +156,9 @@ func resourceFirebaserulesRulesetCreate(d *schema.ResourceData, meta interface{}
 	}
 
 	obj := &Ruleset{
-		Source:  expandFirebaserulesRulesetSource(d.Get("source")),
-		Project: dcl.String(project),
+		Source:          expandFirebaserulesRulesetSource(d.Get("source")),
+		AttachmentPoint: dcl.String(d.Get("attachment_point").(string)),
+		Project:         dcl.String(project),
 	}
 
 	id, err := obj.ID()
@@ -209,9 +217,10 @@ func resourceFirebaserulesRulesetRead(d *schema.ResourceData, meta interface{}) 
 	}
 
 	obj := &Ruleset{
-		Source:  expandFirebaserulesRulesetSource(d.Get("source")),
-		Project: dcl.String(project),
-		Name:    dcl.StringOrNil(d.Get("name").(string)),
+		Source:          expandFirebaserulesRulesetSource(d.Get("source")),
+		AttachmentPoint: dcl.String(d.Get("attachment_point").(string)),
+		Project:         dcl.String(project),
+		Name:            dcl.StringOrNil(d.Get("name").(string)),
 	}
 
 	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
@@ -237,6 +246,9 @@ func resourceFirebaserulesRulesetRead(d *schema.ResourceData, meta interface{}) 
 
 	if err = d.Set("source", flattenFirebaserulesRulesetSource(res.Source)); err != nil {
 		return fmt.Errorf("error setting source in state: %s", err)
+	}
+	if err = d.Set("attachment_point", res.AttachmentPoint); err != nil {
+		return fmt.Errorf("error setting attachment_point in state: %s", err)
 	}
 	if err = d.Set("project", res.Project); err != nil {
 		return fmt.Errorf("error setting project in state: %s", err)
@@ -281,9 +293,10 @@ func resourceFirebaserulesRulesetDelete(d *schema.ResourceData, meta interface{}
 	}
 
 	obj := &Ruleset{
-		Source:  expandFirebaserulesRulesetSource(d.Get("source")),
-		Project: dcl.String(project),
-		Name:    dcl.StringOrNil(d.Get("name").(string)),
+		Source:          expandFirebaserulesRulesetSource(d.Get("source")),
+		AttachmentPoint: dcl.String(d.Get("attachment_point").(string)),
+		Project:         dcl.String(project),
+		Name:            dcl.StringOrNil(d.Get("name").(string)),
 	}
 
 	log.Printf("[DEBUG] Deleting Ruleset %q", d.Id())

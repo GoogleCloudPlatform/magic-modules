@@ -7,7 +7,7 @@ resource "google_dns_managed_zone" "{{$.PrimaryResourceId}}" {
 
   private_visibility_config {
     networks {
-      network_url = google_compute_network.network-source.id
+      network_url = google_compute_network.network-source.self_link
     }
   }
 

@@ -71,6 +71,11 @@ samples:
           network_name: default
         test_vars_overrides:
           network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "vpc-access-connector")
+  - name: vpc_access_connector_throughput
+    primary_resource_id: connector
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: vpc-con
 parameters:
   - name: region
     type: String

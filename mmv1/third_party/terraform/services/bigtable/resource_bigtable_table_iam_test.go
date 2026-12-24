@@ -215,6 +215,9 @@ resource "google_bigtable_table_iam_policy" "policy" {
 data "google_bigtable_table_iam_policy" "policy" {
   instance_name = google_bigtable_instance.instance.name
   table       	= google_bigtable_table.table.name
+  depends_on = [
+    google_bigtable_table_iam_policy.policy
+  ]
 }
 
 `, instance, cluster, cluster, account, role)

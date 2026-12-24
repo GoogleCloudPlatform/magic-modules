@@ -102,6 +102,35 @@ samples:
           sqldb_cert: my-cert
           sqldb_pass: my-password
           sqldb_user: my-username
+  - name: database_migration_service_connection_profile_postgres_ssl_flags
+    primary_resource_id: postgresprofile
+    ignore_read_extra:
+      - postgresql.0.password
+    resource_id_vars:
+      profile: my-profileid
+      sqldb_pass: my-password
+      sqldb_user: my-username
+    steps:
+      - vars:
+          ssl_hostname: example.com
+      - vars:
+          ssl_hostname: updated.example.com
+      - name: database_migration_service_connection_profile_postgres_ssl_flags_unset
+  - name: database_migration_service_connection_profile_mysql_ssl_flags
+    primary_resource_id: mysqlprofile
+    exclude_basic_doc: true
+    ignore_read_extra:
+      - mysql.0.password
+    resource_id_vars:
+      profile: my-profileid
+      sqldb_pass: my-password
+      sqldb_user: my-username
+    steps:
+      - vars:
+          ssl_hostname: example.com
+      - vars:
+          ssl_hostname: updated.example.com
+      - name: database_migration_service_connection_profile_mysql_ssl_flags_unset
   - name: database_migration_service_connection_profile_oracle
     primary_resource_id: oracleprofile
     exclude_test: true
@@ -146,6 +175,22 @@ samples:
           network_name: destination-alloydb
         test_vars_overrides:
           network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+  - name: database_migration_service_connection_profile_alloydb_shared_network
+    primary_resource_id: alloydbprofile
+    exclude_basic_doc: true
+    ignore_read_extra:
+      # password is a write-only sensitive credential not returned by the API on read
+      - alloydb.0.settings.0.initial_user.0.password
+    resource_id_vars:
+      network_name: vpc-network
+      profile: my-profileid
+      cluster_id: dbmsalloycluster
+      user: alloyuser
+      password: alloypass
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "vpc-network-1")
+      user: '"alloyuser" + randomSuffix'
+      password: '"alloypass" + randomSuffix'
 parameters:
   - name: connectionProfileId
     type: String
@@ -304,6 +349,12 @@ properties:
             immutable: true
             sensitive: true
             custom_flatten: templates/terraform/custom_flatten/database_migration_service_connection_profile_mysql_ssl_ca_certificate.go.tmpl
+          - name: sslFlags
+            type: KeyValuePairs
+            description: |
+              SSL flags used for establishing SSL connection to the source database. Only source specific flags are supported.
+              An object containing a list of "key": "value" pairs.
+              Examples: { "server_certificate_dn": "CN=server.com,OU=RDS,O=Amazon.com,C=US"} or { "server_certificate_hostname": "server.com"}.
       - name: cloudSqlId
         type: String
         description: |
@@ -395,6 +446,12 @@ properties:
             immutable: true
             sensitive: true
             custom_flatten: templates/terraform/custom_flatten/database_migration_service_connection_profile_postgresql_ssl_ca_certificate.go.tmpl
+          - name: sslFlags
+            type: KeyValuePairs
+            description: |
+              SSL flags used for establishing SSL connection to the source database. Only source specific flags are supported.
+              An object containing a list of "key": "value" pairs.
+              Examples: { "server_certificate_dn": "CN=server.com,OU=RDS,O=Amazon.com,C=US"} or { "server_certificate_hostname": "server.com"}.
       - name: cloudSqlId
         type: String
         description: |
@@ -497,6 +554,12 @@ properties:
             immutable: true
             sensitive: true
             custom_flatten: templates/terraform/custom_flatten/database_migration_service_connection_profile_oracle_ssl_ca_certificate.go.tmpl
+          - name: sslFlags
+            type: KeyValuePairs
+            description: |
+              SSL flags used for establishing SSL connection to the source database. Only source specific flags are supported.
+              An object containing a list of "key": "value" pairs.
+              Examples: { "server_certificate_dn": "CN=server.com,OU=RDS,O=Amazon.com,C=US"} or { "server_certificate_hostname": "server.com"}.
       - name: staticServiceIpConnectivity
         type: NestedObject
         description: |

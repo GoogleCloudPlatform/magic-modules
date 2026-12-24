@@ -521,6 +521,25 @@ func ResourceComposerEnvironment() *schema.Resource {
 										ValidateFunc: validation.StringInSlice([]string{"ENABLED", "DISABLED"}, false),
 										Description:  `Should be either 'ENABLED' or 'DISABLED'. Defaults to 'ENABLED'. Used in Composer 3.`,
 									},
+									"image_version_rollback_targets": {
+										Type:        schema.TypeList,
+										Computed:    true,
+										Description: `The list of image versions the environment can be rolled back to, sorted by last_active_time in descending order (most recent first). This field is supported for Cloud Composer environments in versions composer-3-airflow-*.*.*-build.* and newer.`,
+										Elem: &schema.Resource{
+											Schema: map[string]*schema.Schema{
+												"image_version": {
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: `The image version that the environment can be rolled back to.`,
+												},
+												"last_active_time": {
+													Type:        schema.TypeString,
+													Computed:    true,
+													Description: `The last time when the environment was running with this image version.`,
+												},
+											},
+										},
+									},
 								},
 							},
 						},
@@ -599,6 +618,21 @@ func ResourceComposerEnvironment() *schema.Resource {
 										ForceNew: true,
 										DiffSuppressFunc: tpgresource.CompareSelfLinkRelativePaths,
 										Description: `When specified, the environment will use Private Service Connect instead of VPC peerings to connect to Cloud SQL in the Tenant Project, and the PSC endpoint in the Customer Project will use an IP address from this subnetwork. This field is supported for Cloud Composer environments in versions composer-2.*.*-airflow-*.*.* and newer.`,
+									},
+									"master_ipv4_reserved_range": {
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: `The IP range in CIDR notation to use for the hosted master network. This range is used for assigning internal IP addresses to the GKE cluster master or set of masters and to the internal load balancer virtual IP. This range must not overlap with any other ranges in use within the cluster's network.`,
+									},
+									"web_server_ipv4_reserved_range": {
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: `The IP range reserved for the tenant project's App Engine VMs. This field is supported for Cloud Composer environments in versions composer-1.*.*-airflow-*.*.*.`,
+									},
+									"cloud_composer_network_ipv4_reserved_range": {
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: `The IP range reserved for the tenant project's Cloud Composer network. This field is supported for Cloud Composer environments in versions composer-2.*.*-airflow-*.*.* and newer.`,
 									},
 								},
 							},
@@ -1006,7 +1040,7 @@ func ResourceComposerEnvironment() *schema.Resource {
 							Computed:     true,
 							ForceNew:     false,
 							AtLeastOneOf: composerConfigKeys,
-							ValidateFunc: validation.StringInSlice([]string{"ENVIRONMENT_SIZE_SMALL", "ENVIRONMENT_SIZE_MEDIUM", "ENVIRONMENT_SIZE_LARGE", "ENVIRONMENT_SIZE_EXTRA_LARGE"}, false),
+							ValidateFunc: validation.StringInSlice([]string{"ENVIRONMENT_SIZE_SMALL", "ENVIRONMENT_SIZE_MEDIUM", "ENVIRONMENT_SIZE_LARGE", "ENVIRONMENT_SIZE_EXTRA_LARGE", "ENVIRONMENT_SIZE_X_EXTRA_LARGE"}, false),
 							Description:  `The size of the Cloud Composer environment. This field is supported for Cloud Composer environments in versions composer-2.*.*-airflow-*.*.* and newer.`,
 						},
 						"resilience_mode": {
@@ -1044,6 +1078,11 @@ func ResourceComposerEnvironment() *schema.Resource {
 							Type:        schema.TypeString,
 							Computed:    true,
 							Description: `The URI of the Apache Airflow Web UI hosted within this environment.`,
+						},
+						"airflow_byoid_uri": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `The 'bring your own identity' variant of the URI of the Apache Airflow Web UI hosted within this environment, to be accessed with external identities using workforce identity federation.`,
 						},
 						"dag_gcs_prefix": {
 							Type:        schema.TypeString,
@@ -1100,6 +1139,19 @@ func ResourceComposerEnvironment() *schema.Resource {
 					},
 				},
 			},
+			"mode": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				ForceNew:     true,
+				ValidateFunc: validation.StringInSlice([]string{"DEVELOPMENT"}, false),
+				Description:  `Selects the environment mode that determines what settings are customizable and what features are available in the environment. Possible values: ["DEVELOPMENT"]`,
+			},
+
+			"state": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `The current state of the environment.`,
+			},
 //UDP schema start
             "deletion_policy": tpgresource.DeletionPolicySchemaEntry("DELETE"),
 //UDP schema end
@@ -1135,6 +1187,7 @@ func resourceComposerEnvironmentCreate(d *schema.ResourceData, meta interface{})
 		Labels: tpgresource.ExpandEffectiveLabels(d),
 		Config: transformedConfig,
 		StorageConfig: transformedStorageConfig,
+		Mode:   d.Get("mode").(string),
 	}
 
 	// Some fields cannot be specified during create and must be updated post-creation.
@@ -1222,6 +1275,12 @@ func resourceComposerEnvironmentRead(d *schema.ResourceData, meta interface{}) e
 	}
 	if err := d.Set("storage_config", flattenComposerStorageConfig(res.StorageConfig)); err != nil {
 		return fmt.Errorf("Error setting Storage: %s", err)
+	}
+	if err := d.Set("mode", res.Mode); err != nil {
+		return fmt.Errorf("Error setting Environment: %s", err)
+	}
+	if err := d.Set("state", res.State); err != nil {
+		return fmt.Errorf("Error setting Environment: %s", err)
 	}
                 
     if err := tpgresource.DeletionPolicyReadDefault(d, config, "DELETE"); err != nil{
@@ -1751,6 +1810,7 @@ func flattenComposerEnvironmentConfig(envCfg *composer.EnvironmentConfig) interf
 	transformed["dag_gcs_prefix"] = envCfg.DagGcsPrefix
 	transformed["node_count"] = envCfg.NodeCount
 	transformed["airflow_uri"] = envCfg.AirflowUri
+	transformed["airflow_byoid_uri"] = envCfg.AirflowByoidUri
 	transformed["software_config"] = flattenComposerEnvironmentConfigSoftwareConfig(envCfg.SoftwareConfig)
 	imageVersion := envCfg.SoftwareConfig.ImageVersion
 	transformed["node_config"] = flattenComposerEnvironmentConfigNodeConfig(envCfg.NodeConfig, imageVersion)
@@ -1997,10 +2057,13 @@ func flattenComposerEnvironmentConfigPrivateEnvironmentConfig(envCfg *composer.P
 	if envCfg.PrivateClusterConfig != nil{
 		transformed["enable_private_endpoint"] = envCfg.PrivateClusterConfig.EnablePrivateEndpoint
 		transformed["master_ipv4_cidr_block"] = envCfg.PrivateClusterConfig.MasterIpv4CidrBlock
+		transformed["master_ipv4_reserved_range"] = envCfg.PrivateClusterConfig.MasterIpv4ReservedRange
 	}
 	transformed["cloud_sql_ipv4_cidr_block"] = envCfg.CloudSqlIpv4CidrBlock
 	transformed["web_server_ipv4_cidr_block"] = envCfg.WebServerIpv4CidrBlock
+	transformed["web_server_ipv4_reserved_range"] = envCfg.WebServerIpv4ReservedRange
 	transformed["cloud_composer_network_ipv4_cidr_block"] = envCfg.CloudComposerNetworkIpv4CidrBlock
+	transformed["cloud_composer_network_ipv4_reserved_range"] = envCfg.CloudComposerNetworkIpv4ReservedRange
 	transformed["enable_privately_used_public_ips"] = envCfg.EnablePrivatelyUsedPublicIps
 	transformed["cloud_composer_connection_subnetwork"] = envCfg.CloudComposerConnectionSubnetwork
 
@@ -2093,7 +2156,19 @@ func flattenComposerEnvironmentConfigSoftwareConfig(softwareCfg *composer.Softwa
 	} else {
 		transformed["web_server_plugins_mode"] = softwareCfg.WebServerPluginsMode
 	}
+	transformed["image_version_rollback_targets"] = flattenComposerEnvironmentConfigSoftwareConfigImageVersionRollbackTargets(softwareCfg.ImageVersionRollbackTargets)
 	return []interface{}{transformed}
+}
+
+func flattenComposerEnvironmentConfigSoftwareConfigImageVersionRollbackTargets(targets []*composer.ImageVersionRollbackTarget) []interface{} {
+	transformed := make([]interface{}, 0, len(targets))
+	for _, target := range targets {
+		transformed = append(transformed, map[string]interface{}{
+			"image_version":    target.ImageVersion,
+			"last_active_time": target.LastActiveTime,
+		})
+	}
+	return transformed
 }
 
 func flattenComposerEnvironmentConfigSoftwareConfigCloudDataLineageIntegration(cloudDataLineageIntegration *composer.CloudDataLineageIntegration) interface{} {

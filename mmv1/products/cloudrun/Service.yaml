@@ -64,11 +64,9 @@ error_retry_predicates:
 schema_version: 2
 state_upgrade_base_schema_version: 1
 state_upgraders: true
-sweeper:
-  url_substitutions:
-    - region: "us-central1"
-    - region: "europe-west1"
-    - region: "europe-north1"
+# Handwritten sweeper in third_party/terraform/services/cloudrun/resource_cloud_run_service_sweeper.go
+# reads resource names from Knative metadata.name instead of top-level name.
+exclude_sweeper: true
 samples:
   - name: 'cloud_run_service_basic'
     primary_resource_id: 'default'
@@ -163,12 +161,58 @@ samples:
       - name: 'cloud_run_service_iap'
         resource_id_vars:
           cloud_run_service_name: 'cloudrun-srv'
+  - name: 'cloud_run_service_iap_update'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-srv'
+    steps:
+      - name: 'cloud_run_service_iap'
+      - name: 'cloud_run_service_iap_update'
   - name: 'cloud_run_service_sandbox'
     primary_resource_id: 'default'
+    resource_id_vars:
+      cloud_run_service_name: 'cloudrun-srv'
     steps:
       - name: 'cloud_run_service_sandbox'
-        resource_id_vars:
-          cloud_run_service_name: 'cloudrun-srv'
+      - name: 'cloud_run_service_sandbox_templates'
+        vars:
+          sandbox_name: 'sandbox-1'
+          sandbox_image: 'us-docker.pkg.dev/cloudrun/container/hello'
+          command: '["/bin/sh"]'
+          args: '["-c", "echo hello"]'
+          working_dir: '/mnt/app'
+          env_name: 'ENV_VAR_1'
+          env_value: 'value1'
+          volume_name: 'empty-dir-volume'
+          mount_path: '/mnt/shared'
+          sub_path: 'sub1'
+      - name: 'cloud_run_service_sandbox_templates'
+        vars:
+          sandbox_name: 'sandbox-2'
+          sandbox_image: 'gcr.io/cloudrun/hello'
+          command: '["/bin/bash"]'
+          args: '["-c", "echo goodbye"]'
+          working_dir: '/tmp'
+          env_name: 'ENV_VAR_2'
+          env_value: 'value2'
+          volume_name: 'empty-dir-volume-2'
+          mount_path: '/mnt/shared-updated'
+          sub_path: 'sub2'
+      - name: 'cloud_run_service_sandbox_templates'
+        vars:
+          sandbox_name: 'sandbox-2'
+          sandbox_image: 'gcr.io/cloudrun/hello'
+          command: null
+          args: null
+          working_dir: null
+          env_name: 'ENV_VAR_2'
+          env_value: null
+          volume_name: 'empty-dir-volume-2'
+          mount_path: '/mnt/shared-updated'
+          sub_path: null
+      - name: 'cloud_run_service_sandbox_templates_unset_blocks'
+      - name: 'cloud_run_service_sandbox'
 virtual_fields:
   - name: 'autogenerate_revision_name'
     description: |
@@ -831,6 +875,87 @@ properties:
                                 The name of the service to place in the gRPC HealthCheckRequest
                                 (see https://github.com/grpc/grpc/blob/master/doc/health-checking.md).
                                 If this is not specified, the default behavior is defined by gRPC.
+              - name: 'sandboxes'
+                type: NestedObject
+                description: |-
+                  Sandbox configuration that can be launched through the `sandbox` CLI.
+                properties:
+                  - name: 'templates'
+                    type: Array
+                    description: |-
+                      Sandbox templates that can be launched through the `sandbox` CLI.
+                    required: true
+                    item_type:
+                      type: NestedObject
+                      properties:
+                        - name: 'name'
+                          type: String
+                          description: |-
+                            Name of the sandbox specified as a DNS_LABEL (RFC 1123).
+                          required: true
+                        - name: 'image'
+                          type: String
+                          description: |-
+                            Name of the container image in Dockerhub or Artifact Registry. If the host is not provided, Dockerhub is assumed.
+                          required: true
+                        - name: 'command'
+                          type: Array
+                          description: |-
+                            Entrypoint array. Not executed within a shell. The docker image's ENTRYPOINT is used if this is not provided.
+                          item_type:
+                            type: String
+                        - name: 'args'
+                          type: Array
+                          description: |-
+                            Arguments to the entrypoint. The docker image's CMD is used if this is not provided.
+                          item_type:
+                            type: String
+                        - name: 'env'
+                          type: Array
+                          description: |-
+                            List of environment variables to set in the sandbox.
+                          is_set: true
+                          item_type:
+                            type: NestedObject
+                            properties:
+                              - name: 'name'
+                                type: String
+                                description: |-
+                                  Name of the environment variable.
+                                required: true
+                              - name: 'value'
+                                type: String
+                                # env is a set.
+                                # The env.value has value "" in Terraform state, but it has value nil in Terraform plan,
+                                # which causes the diffs for unchanged env. default_value: "" is to suppress the diffs.
+                                default_value: ""
+                                description: |-
+                                  Value of the environment variable. Defaults to "". Variable references are not supported in Cloud Run.
+                        - name: 'volumeMounts'
+                          type: Array
+                          description: |-
+                            Volume to mount into the container's filesystem.
+                          item_type:
+                            type: NestedObject
+                            properties:
+                              - name: 'name'
+                                type: String
+                                description: |-
+                                  The name of the volume. There must be a corresponding Volume with the same name.
+                                required: true
+                              - name: 'mountPath'
+                                type: String
+                                description: |-
+                                  Path within the container at which the volume should be mounted. Must not contain ':'.
+                                required: true
+                              - name: 'subPath'
+                                type: String
+                                description: |-
+                                  Path within the volume from which the container's volume should be mounted. Defaults to "" (volume's root).
+                        - name: 'workingDir'
+                          type: String
+                          description: |-
+                            Container's working directory. If not specified, the container runtime's default will be used, which might be configured in the container image.
               - name: 'nodeSelector'
                 type: KeyValuePairs
                 description: |-

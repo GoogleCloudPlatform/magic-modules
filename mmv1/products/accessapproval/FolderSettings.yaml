@@ -30,14 +30,13 @@ legacy_name: google_folder_access_approval_settings
 import_format:
   - folders/{{folder_id}}/accessApprovalSettings
 include_in_tgc_next: true
-tgc_tests:
-  - name: TestAccAccessApprovalSettings/folder
 custom_code:
   constants: templates/terraform/constants/access_approval.go.tmpl
   pre_create: templates/terraform/update_mask.go.tmpl
   post_create: templates/terraform/post_create/sleep_5_min.go.tmpl
   post_update: templates/terraform/post_create/sleep_5_min.go.tmpl
   custom_delete: templates/terraform/custom_delete/clear_folder_access_approval_settings.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/skip_delete_during_test.go.tmpl
 samples:
   - name: folder_access_approval_full
     primary_resource_id: folder_access_approval
@@ -57,6 +56,26 @@ samples:
           folder_name: folder-faak
         test_env_vars:
           org_id: ORG_ID
+  - name: update
+    primary_resource_id: folder_access_approval
+    sequential_test_group: Settings
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      folder_name: folder-sfu
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: access_approval_folder_settings_full
+      - name: access_approval_folder_settings_update
+      - name: access_approval_folder_settings_active_key_version
+        resource_id_vars:
+          key_ring_name: key-ring
+          crypto_key_name: crypto-key
+        test_env_vars:
+          project: PROJECT_NAME
+          location: REGION
 parameters:
   - name: folder_id
     type: String

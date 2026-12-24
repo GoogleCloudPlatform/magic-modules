@@ -77,6 +77,101 @@ samples:
           api_key: updated-api-key
       - vars:
           api_key: null
+  - name: cloudbuildv2_connection_ghe_complete
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: cloudbuildv2_connection_ghe_complete
+  - name: cloudbuildv2_connection_ghe_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: cloudbuildv2_connection_ghe_minimal
+      - name: cloudbuildv2_connection_ghe_updated
+  - name: cloudbuildv2_connection_ghe_priv
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: cloudbuildv2_connection_ghe_priv
+  - name: cloudbuildv2_connection_ghe_priv_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: cloudbuildv2_connection_ghe_minimal
+      - name: cloudbuildv2_connection_ghe_priv
+  - name: cloudbuildv2_connection_github_pat_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: cloudbuildv2_connection_github_pat
+      - name: cloudbuildv2_connection_github_pat_update
+  - name: cloudbuildv2_connection_gitlab
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_gitlab
+  - name: cloudbuildv2_connection_gle_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_gle
+      - name: cloudbuildv2_connection_gle_update
+  - name: cloudbuildv2_connection_gle_priv
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_gle_priv
+  - name: cloudbuildv2_connection_gle_priv_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_gle
+      - name: cloudbuildv2_connection_gle_priv
+  - name: cloudbuildv2_connection_bbdc_priv
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_bbdc_priv
+  - name: cloudbuildv2_connection_bbdc_priv_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_bbdc
+      - name: cloudbuildv2_connection_bbdc_priv
+  - name: cloudbuildv2_connection_bbc
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_bbc
 parameters:
   - name: name
     type: String

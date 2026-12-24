@@ -71,6 +71,24 @@ samples:
           - 'desired_state'
           - 'auto_upgrade'
           - 'expiration_time'
+  - name: 'colab_runtime_update'
+    primary_resource_id: 'runtime'
+    exclude_basic_doc: true
+    region_override: 'us-central1'
+    resource_id_vars:
+      runtime_name: 'colab-runtime'
+      key_name: 'my-crypto-key'
+    test_vars_overrides:
+      key_name: 'kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name'
+    ignore_read_extra:
+      # desired_state and auto_upgrade are client-side control fields not returned on read.
+      - 'desired_state'
+      - 'auto_upgrade'
+    steps:
+      - name: 'colab_runtime_update_full'
+      - name: 'colab_runtime_update_no_state'
+      - name: 'colab_runtime_update_stopped'
+      - name: 'colab_runtime_update_full'
 virtual_fields:
   - name: 'desired_state'
     description: |

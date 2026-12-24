@@ -32,9 +32,16 @@ sweeper:
   url_substitutions:
     - region: us-central1
     - region: us-west1
+    - region: us-east1
     - region: us-east4
     - region: northamerica-south1
     - region: europe-north1
+    - region: europe-west1
+    - region: europe-west4
+    - region: asia-east1
+  ensure_value:
+    field: deletionProtectionEnabled
+    value: false
 timeouts:
   insert_minutes: 60
   update_minutes: 120
@@ -166,6 +173,58 @@ samples:
           prevent_destroy: "false"
         ignore_read_extra:
           - update_time
+  - name: memorystore_instance_automated_backup_config_update
+    primary_resource_id: test_abc
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_id: instance-abc
+      policy_name: abc-policy
+      subnet_name: abc
+      network_name: abc-net
+    test_vars_overrides:
+      instance_id: '"tf-test-instance-abc-" + randomSuffix'
+      policy_name: '"tf-test-abc-policy-" + randomSuffix'
+      subnet_name: '"tf-test-abc-" + randomSuffix'
+      network_name: '"tf-test-abc-net-" + randomSuffix'
+    steps:
+      - name: memorystore_instance_automated_backup_config_initial
+      - name: memorystore_instance_automated_backup_config_update
+  - name: memorystore_instance_deprecated_desired_psc_auto_connections
+    primary_resource_id: test_abc
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_id: instance-abc
+      policy_name: abc-policy
+      subnet_name: abc
+      network_name: abc-net
+    test_vars_overrides:
+      instance_id: '"tf-test-instance-abc-" + randomSuffix'
+      policy_name: '"tf-test-abc-policy-" + randomSuffix'
+      subnet_name: '"tf-test-abc-" + randomSuffix'
+      network_name: '"tf-test-abc-net-" + randomSuffix'
+  - name: memorystore_instance_with_acl_policy
+    primary_resource_id: test
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_id: instance
+      acl_policy_id: policy
+    test_vars_overrides:
+      instance_id: '"tf-test-instance-" + randomSuffix'
+      acl_policy_id: '"tf-test-policy-" + randomSuffix'
+  - name: memorystore_instance_with_token_auth_update
+    primary_resource_id: test
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_id: instance
+    test_vars_overrides:
+      instance_id: '"tf-test-instance-" + randomSuffix'
+    steps:
+      - name: memorystore_instance_with_token_auth_update
+        vars:
+          authorization_mode: AUTH_DISABLED
+      - name: memorystore_instance_with_token_auth_update
+        vars:
+          authorization_mode: TOKEN_AUTH
 virtual_fields:
   - name: desired_psc_auto_connections
     description: '`desired_psc_auto_connections` is deprecated  Use `desired_auto_created_endpoints` instead `terraform import` will only work with desired_auto_created_endpoints`.'

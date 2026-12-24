@@ -19,7 +19,7 @@ go_library(
         "//mmv1/api/product",
         "//mmv1/api/resource",
         "//mmv1/google",
-        "@in_gopkg_yaml_v3//:yaml_v3",
+        "@in_yaml_go_yaml_v3//:yaml",
     ],
 )
 
@@ -28,8 +28,10 @@ go_test(
     srcs = [
         "provider_test.go",
         "template_data_test.go",
+        "terraform_copyright_test.go",
         "terraform_tgc_next_test.go",
     ],
+    data = ["//mmv1/templates"],
     embed = [":provider"],
     deps = [
         "//mmv1/api",

@@ -56,6 +56,61 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+  - name: dns_policy_ipv6
+    primary_resource_id: example-policy-ipv6
+    resource_id_vars:
+      policy_name: example-policy-ipv6
+      network_1_name: network-1
+    steps:
+      - name: dns_policy_ipv6
+        vars:
+          ipv6_address: 'fd20:3e9:7a70:680d:0:8::'
+          forwarding_path: default
+      - name: dns_policy_ipv6_update
+        config_path: templates/terraform/samples/services/dns/dns_policy_ipv6.tf.tmpl
+        vars:
+          ipv6_address: 'fd20:3e9:7a70:680d:0:8::1'
+          forwarding_path: private
+      - name: dns_policy_ipv6_unset
+  - name: dns_policy_update
+    primary_resource_id: example-policy
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dns/dns_policy_update.tf.tmpl
+    resource_id_vars:
+      policy_name: example-policy-
+      network_1_name: network-1-
+      network_2_name: network-2-
+    steps:
+      - name: dns_policy_private
+        vars:
+          enable_inbound_forwarding: true
+          first_nameserver: 172.16.1.10
+          second_nameserver: 172.16.1.30
+          network: google_compute_network.network-1.self_link
+      - name: dns_policy_update
+        vars:
+          enable_inbound_forwarding: false
+          first_nameserver: 172.16.1.20
+          second_nameserver: 172.16.1.40
+          network: google_compute_network.network-2.self_link
+  - name: dns_policy_outbound_endpoints_update
+    primary_resource_id: example_policy
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/dns/dns_policy_outbound_endpoints_update.tf.tmpl
+    resource_id_vars:
+      network_name: dns-oe-net-
+      subnetwork_name: dns-oe-subnet-
+      proxy_subnetwork_name: dns-oe-proxy-
+      endpoint_1_name: dns-oe-1-
+      endpoint_2_name: dns-oe-2-
+      policy_name: outbound-policy-
+    steps:
+      - name: dns_policy_outbound_endpoints
+        vars:
+          endpoint: google_dns_outbound_endpoint.endpoint_1.id
+      - name: dns_policy_outbound_endpoints_update
+        vars:
+          endpoint: google_dns_outbound_endpoint.endpoint_2.id
 parameters:
 properties:
   - name: alternativeNameServerConfig
@@ -90,8 +145,14 @@ properties:
           properties:
             - name: ipv4Address
               type: String
-              description: IPv4 address to forward to.
-              required: true
+              description: |
+                IPv4 address to forward to.
+                Does not accept both fields (ipv4 & ipv6) being populated.
+            - name: ipv6Address
+              type: String
+              description: |
+                IPv6 address to forward to.
+                Does not accept both fields (ipv4 & ipv6) being populated.
             - name: forwardingPath
               type: Enum
               description: |
@@ -101,6 +162,11 @@ properties:
               enum_values:
                 - default
                 - private
+            - name: kind
+              type: String
+              description: |
+                Identifies what kind of resource this is. Value: the fixed string "dns#policyAlternativeNameServerConfigTargetNameServer".
+              output: true
       - name: outboundEndpoints
         type: Array
         description: |
@@ -115,6 +181,16 @@ properties:
                 This should be formatted like
                 `projects/{project}/locations/{location}/outboundEndpoints/{endpoint}`
               required: true
+            - name: kind
+              type: String
+              description: |
+                Identifies what kind of resource this is. Value: the fixed string "dns#policyAlternativeNameServerConfigOutboundEndpoint".
+              output: true
+      - name: kind
+        type: String
+        description: |
+          Identifies what kind of resource this is. Value: the fixed string "dns#policyAlternativeNameServerConfig".
+        output: true
   - name: description
     type: String
     description: |
@@ -137,6 +213,16 @@ properties:
             type: Boolean
             description: Controls whether DNS64 is enabled globally at the network level.
             send_empty_value: true
+          - name: kind
+            type: String
+            description: |
+              Identifies what kind of resource this is. Value: the fixed string "dns#policyDns64ConfigScope".
+            output: true
+      - name: kind
+        type: String
+        description: |
+          Identifies what kind of resource this is. Value: the fixed string "dns#policyDns64Config".
+        output: true
   - name: enableInboundForwarding
     type: Boolean
     description: |
@@ -188,3 +274,8 @@ properties:
           required: true
           diff_suppress_func: tpgresource.CompareSelfLinkOrResourceName
           custom_expand: templates/terraform/custom_expand/network_full_url.tmpl
+        - name: kind
+          type: String
+          description: |
+            Identifies what kind of resource this is. Value: the fixed string "dns#policyNetwork".
+          output: true

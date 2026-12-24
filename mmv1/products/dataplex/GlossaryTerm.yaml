@@ -36,6 +36,15 @@ samples:
     external_providers: [time]
     steps:
       - name: dataplex_glossary_term_full
+  - name: dataplex_glossary_term_update
+    primary_resource_id: term_test_id_full
+    exclude_basic_doc: true
+    resource_id_vars:
+      glossary_id: glossary
+      term_id: term-full
+    steps:
+      - name: dataplex_glossary_term_update_initial
+      - name: dataplex_glossary_term_update
 parameters:
   - name: location
     type: String

@@ -1,0 +1,63 @@
+resource "google_storage_bucket" "default" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+}
+
+resource "google_storage_bucket_object" "object" {
+  name   = "function-source.zip"
+  bucket = google_storage_bucket.default.name
+  source = "../../test-fixtures/function-source.zip"
+}
+
+resource "google_cloudfunctions2_function" "default2" {
+  name        = "function-v2-1"
+  location    = "us-central1"
+  description = "a new new function"
+
+  build_config {
+    runtime     = "nodejs24"
+    entry_point = "helloHttp"
+    source {
+      storage_source {
+        bucket = google_storage_bucket.default.name
+        object = google_storage_bucket_object.object.name
+      }
+    }
+  }
+
+  service_config {
+    max_instance_count = 1
+    available_memory   = "256M"
+    timeout_seconds    = 60
+  }
+}
+
+resource "google_bigquery_connection" "test2" {
+  connection_id = "{{index $.ResourceIdVars "connection2_id"}}"
+  location      = "US"
+  cloud_resource {}
+}
+
+resource "google_bigquery_dataset" "test" {
+  dataset_id = "{{index $.ResourceIdVars "dataset_id"}}"
+}
+
+resource "google_bigquery_routine" "{{$.PrimaryResourceId}}" {
+  dataset_id      = google_bigquery_dataset.test.dataset_id
+  routine_id      = "{{index $.ResourceIdVars "routine_id"}}"
+  routine_type    = "SCALAR_FUNCTION"
+  definition_body = ""
+
+  return_type = "{\"typeKind\" :  \"STRING\"}"
+
+  remote_function_options {
+    endpoint          = google_cloudfunctions2_function.default2.service_config[0].uri
+    connection        = google_bigquery_connection.test2.name
+    max_batching_rows = "5"
+    user_defined_context = {
+      "z" = "1.2",
+      "w" = "test",
+    }
+  }
+}

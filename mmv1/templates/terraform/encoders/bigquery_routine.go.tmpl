@@ -1,0 +1,24 @@
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+	// Preserve explicit `strict_mode = false` in API payloads without sending
+	// `"strictMode": false` when the attribute is omitted (the API defaults to true).
+	if val, diags := d.GetRawConfigAt(cty.GetAttrPath("strict_mode")); !diags.HasError() && !val.IsNull() && val.IsKnown() && val.Type() == cty.Bool && val.False() {
+		obj["strictMode"] = false
+	}
+
+	// Preserve explicit `is_aggregate = false` on AGGREGATE_FUNCTION arguments
+	// without sending `"isAggregate": false` when omitted or on other routine types
+	// (the API rejects `isAggregate` on non-AGGREGATE_FUNCTION routines).
+	if rawArgs, ok := obj["arguments"].([]interface{}); ok {
+		for i, rawArg := range rawArgs {
+			argMap, ok := rawArg.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			path := cty.GetAttrPath("arguments").IndexInt(i).GetAttr("is_aggregate")
+			if val, diags := d.GetRawConfigAt(path); !diags.HasError() && !val.IsNull() && val.IsKnown() && val.Type() == cty.Bool && val.False() {
+				argMap["isAggregate"] = false
+			}
+		}
+	}
+{{- end }}
+	return obj, nil

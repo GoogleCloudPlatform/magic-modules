@@ -28,9 +28,10 @@ import (
 	"strings"
 	"text/template" // NOLINT
 
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 const nullVarSentinel = "\x00NULL\x00"
@@ -49,10 +50,12 @@ var hclResourceRegexp = regexp.MustCompile(`(?:resource|data|list|ephemeral) "(?
 // Regular expressions used when rendering sample/step HCL. Compiled once at
 // init as they are applied to every step of every sample, several times each.
 var (
-	trailingBlankLineRegexp = regexp.MustCompile(`\n\n$`)
-	regionTagLineRegexp     = regexp.MustCompile(`# \[[a-zA-Z_ ]+\]\n`)
-	regionTagTrailingRegexp = regexp.MustCompile(`\n# \[[a-zA-Z_ ]+\]`)
-	testPlaceholderRegexp   = regexp.MustCompile(`%\{([^{}]+)\}`)
+	trailingBlankLineRegexp            = regexp.MustCompile(`\n\n$`)
+	regionTagLineRegexp                = regexp.MustCompile(`# \[[a-zA-Z_ ]+\]\n`)
+	regionTagTrailingRegexp            = regexp.MustCompile(`\n# \[[a-zA-Z_ ]+\]`)
+	testPlaceholderRegexp              = regexp.MustCompile(`%\{([^{}]+)\}`)
+	docPathRegexp                      = regexp.MustCompile(`"(?:(?:\./|(?:\.\./)+(?:[a-zA-Z0-9_-]+/)*)?test-fixtures/|path/to/|\.\./static/img/)([^"]+)"`)
+	unqualifiedPrimaryResourceIdRegexp = regexp.MustCompile(`\{\{-?\s*\.PrimaryResourceId\b`)
 )
 
 type Step struct {
@@ -380,6 +383,9 @@ func (s *Step) Validate(rName, sName string) (es []error) {
 		es = append(es, fmt.Errorf("missing `name` for one step in test sample %s in resource %s", sName, rName))
 	}
 	es = append(es, s.templateErrs...)
+	if s.rawTemplateContent != "" && unqualifiedPrimaryResourceIdRegexp.MatchString(s.rawTemplateContent) {
+		es = append(es, fmt.Errorf("sample template %q uses unqualified {{.PrimaryResourceId}} for step %q in sample %q of resource %q; use {{$.PrimaryResourceId}} instead", s.ConfigPath, s.Name, sName, rName))
+	}
 
 	for _, check := range []struct {
 		field string
@@ -495,6 +501,7 @@ func (s *Step) SetHCLText(sysfs fs.FS) {
 	re2 := regionTagTrailingRegexp
 	s.DocumentationHCLText = re1.ReplaceAllString(s.DocumentationHCLText, "")
 	s.DocumentationHCLText = re2.ReplaceAllString(s.DocumentationHCLText, "")
+	s.DocumentationHCLText = SubstituteDocPaths(s.DocumentationHCLText)
 
 	testResourceIdVars := make(map[string]string)
 	testVars := make(map[string]string)
@@ -688,6 +695,13 @@ func SubstituteExamplePaths(config string) string {
 	return config
 }
 
+// SubstituteDocPaths rewrites quoted local test-fixture, legacy static image,
+// and relative "path/to/..." paths in generated documentation HCL to
+// "/path/to/<file>".
+func SubstituteDocPaths(config string) string {
+	return docPathRegexp.ReplaceAllString(config, `"/path/to/$1"`)
+}
+
 func SubstituteTestPaths(config string) string {
 	config = strings.ReplaceAll(config, "../static/img/header-logo.png", "test-fixtures/header-logo.png")
 	config = strings.ReplaceAll(config, "path/to/private.key", "test-fixtures/test.key")
@@ -751,5 +765,17 @@ func (s *Step) SetOiCSHCLText(sysfs fs.FS) {
 }
 
 func (s *Step) ShouldGenerateDoc(index int, sample *Sample) bool {
-	return s.IncludeStepDoc || (index == 0 && !sample.ExcludeBasicDoc)
+	if !s.IncludeStepDoc && (index != 0 || sample.ExcludeBasicDoc) {
+		return false
+	}
+	if sample.TargetVersionName != "" {
+		targetIdx := slices.Index(product.ORDER, sample.TargetVersionName)
+		if sample.MinVersion != "" && targetIdx < slices.Index(product.ORDER, sample.MinVersion) {
+			return false
+		}
+		if s.MinVersion != "" && targetIdx < slices.Index(product.ORDER, s.MinVersion) {
+			return false
+		}
+	}
+	return true
 }

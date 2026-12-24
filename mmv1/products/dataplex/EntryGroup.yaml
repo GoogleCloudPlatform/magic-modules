@@ -65,6 +65,18 @@ samples:
           entry_group_name: entry-group-full
         test_env_vars:
           project_name: PROJECT_NAME
+  - name: dataplex_entry_group_update
+    primary_resource_id: test_entry_group
+    exclude_basic_doc: true
+    resource_id_vars:
+      entry_group_name: entry-group
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: dataplex_entry_group_basic
+      - name: dataplex_entry_group_update
+      - name: dataplex_entry_group_update_change_request
+      - name: dataplex_entry_group_basic
 parameters:
   - name: location
     type: String
@@ -124,3 +136,15 @@ properties:
       Denotes the transfer status of the Entry Group. It is unspecified
       for Entry Group created from Dataplex API.
     output: true
+  - name: changeRequestConfig
+    type: NestedObject
+    description: |
+      Specifies the configuration for requesting changes in the metadata belonging to the Entry Group.
+    properties:
+      - name: approverEmails
+        type: Array
+        description: |
+          Specifies the email addresses of users who are potential approvers and are notified when a change request is created for the metadata belonging to the Entry Group. The maximum number of emails allowed is 10.
+        required: true
+        item_type:
+          type: String

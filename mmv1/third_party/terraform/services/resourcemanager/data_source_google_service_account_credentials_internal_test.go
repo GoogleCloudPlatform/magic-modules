@@ -4,25 +4,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-provider-google/google/verify"
 )
-
-type saValidationCase struct {
-	value       string
-	expectError bool
-}
-
-func runSAValidation(t *testing.T, name string, vf schema.SchemaValidateFunc, cases []saValidationCase) {
-	t.Helper()
-	for _, c := range cases {
-		_, errs := vf(c.value, name)
-		if c.expectError && len(errs) == 0 {
-			t.Errorf("%s: %q passed validation but was expected to fail", name, c.value)
-		}
-		if !c.expectError && len(errs) > 0 {
-			t.Errorf("%s: %q failed validation but was expected to pass: %v", name, c.value, errs)
-		}
-	}
-}
 
 func elemValidateFunc(t *testing.T, s *schema.Schema) schema.SchemaValidateFunc {
 	t.Helper()
@@ -38,18 +21,18 @@ func elemValidateFunc(t *testing.T, s *schema.Schema) schema.SchemaValidateFunc 
 // validators must reject anything that is not exactly a service account
 // identifier (no traversal prefix, no extra path segments).
 func TestServiceAccountCredentialDataSources_targetValidation(t *testing.T) {
-	targetCases := []saValidationCase{
-		{value: "my-service@my-project.iam.gserviceaccount.com"},
-		{value: "123456789-compute@developer.gserviceaccount.com"},
-		{value: "my-project@appspot.gserviceaccount.com"},
-		{value: "attacker/../123456789-compute@developer.gserviceaccount.com", expectError: true},
-		{value: "123456789-compute@developer.gserviceaccount.com/../../projects/victim/serviceAccounts/svc", expectError: true},
+	targetCases := []verify.StringValidationTestCase{
+		{TestName: "created service account", Value: "my-service@my-project.iam.gserviceaccount.com"},
+		{TestName: "compute default service account", Value: "123456789-compute@developer.gserviceaccount.com"},
+		{TestName: "appspot default service account", Value: "my-project@appspot.gserviceaccount.com"},
+		{TestName: "traversal prefix", Value: "attacker/../123456789-compute@developer.gserviceaccount.com", ExpectError: true},
+		{TestName: "traversal suffix", Value: "123456789-compute@developer.gserviceaccount.com/../../projects/victim/serviceAccounts/svc", ExpectError: true},
 	}
-	delegateCases := []saValidationCase{
-		{value: "projects/-/serviceAccounts/my-service@my-project.iam.gserviceaccount.com"},
-		{value: "projects/-/serviceAccounts/123456789-compute@developer.gserviceaccount.com"},
-		{value: "evil/projects/-/serviceAccounts/my-service@my-project.iam.gserviceaccount.com", expectError: true},
-		{value: "projects/-/serviceAccounts/123456789-compute@developer.gserviceaccount.com/../../evil", expectError: true},
+	delegateCases := []verify.StringValidationTestCase{
+		{TestName: "created service account", Value: "projects/-/serviceAccounts/my-service@my-project.iam.gserviceaccount.com"},
+		{TestName: "compute default service account", Value: "projects/-/serviceAccounts/123456789-compute@developer.gserviceaccount.com"},
+		{TestName: "traversal prefix", Value: "evil/projects/-/serviceAccounts/my-service@my-project.iam.gserviceaccount.com", ExpectError: true},
+		{TestName: "traversal suffix", Value: "projects/-/serviceAccounts/123456789-compute@developer.gserviceaccount.com/../../evil", ExpectError: true},
 	}
 
 	sources := map[string]*schema.Resource{
@@ -58,17 +41,23 @@ func TestServiceAccountCredentialDataSources_targetValidation(t *testing.T) {
 		"jwt":          DataSourceGoogleServiceAccountJwt(),
 	}
 	for ds, res := range sources {
-		runSAValidation(t, ds+".target_service_account", res.Schema["target_service_account"].ValidateFunc, targetCases)
-		runSAValidation(t, ds+".delegates", elemValidateFunc(t, res.Schema["delegates"]), delegateCases)
+		if es := verify.TestStringValidationCases(targetCases, res.Schema["target_service_account"].ValidateFunc); len(es) > 0 {
+			t.Errorf("%s.target_service_account validation failed: %v", ds, es)
+		}
+		if es := verify.TestStringValidationCases(delegateCases, elemValidateFunc(t, res.Schema["delegates"])); len(es) > 0 {
+			t.Errorf("%s.delegates validation failed: %v", ds, es)
+		}
 	}
 }
 
 func TestServiceAccountKeyDataSource_nameValidation(t *testing.T) {
 	vf := DataSourceGoogleServiceAccountKey().Schema["name"].ValidateFunc
-	cases := []saValidationCase{
-		{value: "projects/my-project/serviceAccounts/svcacct@my-project.iam.gserviceaccount.com/keys/abcd1234"},
-		{value: "../../../../projects/-/serviceAccounts/x@y.iam.gserviceaccount.com/keys/1", expectError: true},
-		{value: "projects/-/serviceAccounts/x@y.iam.gserviceaccount.com/keys/1/../../otherproj/keys/2", expectError: true},
+	cases := []verify.StringValidationTestCase{
+		{TestName: "valid key name", Value: "projects/my-project/serviceAccounts/svcacct@my-project.iam.gserviceaccount.com/keys/abcd1234"},
+		{TestName: "traversal prefix", Value: "../../../../projects/-/serviceAccounts/x@y.iam.gserviceaccount.com/keys/1", ExpectError: true},
+		{TestName: "traversal suffix", Value: "projects/-/serviceAccounts/x@y.iam.gserviceaccount.com/keys/1/../../otherproj/keys/2", ExpectError: true},
 	}
-	runSAValidation(t, "name", vf, cases)
+	if es := verify.TestStringValidationCases(cases, vf); len(es) > 0 {
+		t.Errorf("name validation failed: %v", es)
+	}
 }

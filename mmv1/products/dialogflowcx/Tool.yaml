@@ -37,6 +37,7 @@ custom_code:
   pre_update: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
   pre_delete: templates/terraform/pre_delete/dialogflowcx_set_location_skip_default_obj.go.tmpl
   custom_import: templates/terraform/custom_import/dialogflowcx_tool.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/dialogflow_cx_set_location.go.tmpl
 samples:
   - name: dialogflowcx_tool_open_api
     primary_resource_id: open_api_tool
@@ -65,6 +66,23 @@ samples:
         resource_id_vars:
           agent_name: dialogflowcx-agent-connector
         min_version: beta
+  - name: dialogflowcx_tool_update
+    primary_resource_id: my_tool
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent
+      sa1_name: dfcx-sa1-
+      sa2_name: dfcx-sa2-
+    test_vars_overrides:
+      # Preserve legacy agent display name format to match recorded VCR cassette
+      agent_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: dialogflowcx_tool_update_initial
+      - name: dialogflowcx_tool_update_api_key
+      - name: dialogflowcx_tool_update_service_agent_auth
+      - name: dialogflowcx_tool_update_service_account_auth
+      - name: dialogflowcx_tool_update_service_account_auth_update
+      - name: dialogflowcx_tool_update_bearer_token
 parameters:
   - name: parent
     type: String
