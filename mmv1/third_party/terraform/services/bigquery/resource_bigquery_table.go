@@ -138,6 +138,56 @@ func valueIsInArray(value interface{}, array []interface{}) bool {
 	return false
 }
 
+func shouldIgnoreDataPolicies(ignoreSchemaChanges []interface{}) bool {
+	return slices.Contains(ignoreSchemaChanges, "dataPolicies") || slices.Contains(ignoreSchemaChanges, "dataPolicyList")
+}
+
+// bigQueryTableEffectiveDataPolicies extracts the normalized list of data policies
+// from a TableFieldSchema map, handling both the legacy "dataPolicies" array and
+// the newer "dataPolicyList" wrapper object ({"dataPolicies": [...]}).
+// Per the BigQuery API, "dataPolicyList" is the source of truth when set.
+// Empty lists/objects normalize to nil. Returns ok=false if a present field has
+// an unexpected structure so callers fall back to strict comparison.
+func bigQueryTableEffectiveDataPolicies(field map[string]interface{}) ([]interface{}, bool) {
+	if rawList, exists := field["dataPolicyList"]; exists && rawList != nil {
+		dpl, ok := rawList.(map[string]interface{})
+		if !ok {
+			return nil, false
+		}
+		if len(dpl) == 0 {
+			return nil, true
+		}
+		rawPolicies, hasPolicies := dpl["dataPolicies"]
+		if !hasPolicies || len(dpl) > 1 {
+			return nil, false
+		}
+		if rawPolicies == nil {
+			return nil, true
+		}
+		policies, ok := rawPolicies.([]interface{})
+		if !ok {
+			return nil, false
+		}
+		if len(policies) == 0 {
+			return nil, true
+		}
+		return policies, true
+	}
+
+	if rawPolicies, exists := field["dataPolicies"]; exists && rawPolicies != nil {
+		policies, ok := rawPolicies.([]interface{})
+		if !ok {
+			return nil, false
+		}
+		if len(policies) == 0 {
+			return nil, true
+		}
+		return policies, true
+	}
+
+	return nil, true
+}
+
 // If the same table column is found in both the TF config and live state,
 // and the column in the live state has data policies when the column in the TF config doesn't,
 // copy the data policies from live state into the TF config.
@@ -156,14 +206,28 @@ func mergeDataPoliciesIntoMap(old, new []interface{}) {
 		if !ok {
 			continue
 		}
-		name := newField["name"].(string)
+		name, ok := newField["name"].(string)
+		if !ok {
+			continue
+		}
 
 		if oldField, exists := oldMap[name]; exists {
-			// If config doesn't have dataPolicies, but backend does, copy them over
-			if _, specified := newField["dataPolicies"]; !specified {
+			// If config doesn't have data policies (via either dataPolicies or dataPolicyList),
+			// but backend does, copy them over so live policies are preserved.
+			oldPolicies, okOld := bigQueryTableEffectiveDataPolicies(oldField)
+			newPolicies, okNew := bigQueryTableEffectiveDataPolicies(newField)
+			if okOld && okNew && len(oldPolicies) > 0 && len(newPolicies) == 0 {
 				if dp, hasDP := oldField["dataPolicies"]; hasDP {
 					newField["dataPolicies"] = dp
 					log.Printf("[DEBUG] Added live data policy to schema: %v", dp)
+				} else {
+					delete(newField, "dataPolicies")
+				}
+				if dpl, hasDPL := oldField["dataPolicyList"]; hasDPL {
+					newField["dataPolicyList"] = dpl
+					log.Printf("[DEBUG] Added live data policy list to schema: %v", dpl)
+				} else {
+					delete(newField, "dataPolicyList")
 				}
 			}
 
@@ -178,6 +242,16 @@ func mergeDataPoliciesIntoMap(old, new []interface{}) {
 }
 
 func bigQueryTableMapKeyOverride(key string, objectA, objectB map[string]interface{}, d *schema.ResourceData) bool {
+	var ignoreSchemaChanges []interface{}
+	if d != nil {
+		if val := d.Get("ignore_schema_changes"); val != nil {
+			ignoreSchemaChanges = val.([]interface{})
+		}
+	}
+	return bigQueryTableMapKeyOverrideWithIgnore(key, objectA, objectB, ignoreSchemaChanges)
+}
+
+func bigQueryTableMapKeyOverrideWithIgnore(key string, objectA, objectB map[string]interface{}, ignoreSchemaChanges []interface{}) bool {
 	// we rely on the fallback to nil if the object does not have the key
 	valA := objectA[key]
 	valB := objectB[key]
@@ -210,32 +284,25 @@ func bigQueryTableMapKeyOverride(key string, objectA, objectB map[string]interfa
 	case "dataGovernanceTagsInfo":
 		eq := bigQueryTableNormalizeDataGovernanceTagsInfo(valA) == nil && bigQueryTableNormalizeDataGovernanceTagsInfo(valB) == nil
 		return eq
-	case "dataPolicies":
-		if d == nil {
+	case "dataPolicies", "dataPolicyList":
+		policiesA, okA := bigQueryTableEffectiveDataPolicies(objectA)
+		policiesB, okB := bigQueryTableEffectiveDataPolicies(objectB)
+		if !okA || !okB {
 			return false
 		}
-		// Access the ignore_schema_changes list from the Terraform configuration
-		var ignoreSchemaChanges []interface{}
-		if val := d.Get("ignore_schema_changes"); val != nil {
-			ignoreSchemaChanges = val.([]interface{})
-		}
 
-		// If dataPolicies is ignored...
-		if slices.Contains(ignoreSchemaChanges, "dataPolicies") {
-			// Check if the NEW value (valB) is empty or nil.
+		// If dataPolicies / dataPolicyList is ignored...
+		if shouldIgnoreDataPolicies(ignoreSchemaChanges) {
+			// Check if the NEW value has no data policies (omitted or empty).
 			// If it is empty, we suppress the diff (return true) to keep backend values.
-			if valB == nil {
+			if len(policiesB) == 0 {
 				return true
 			}
-			if s, ok := valB.([]interface{}); ok && len(s) == 0 {
-				return true
-			}
-
-			// If the user EXPLICITLY provided dataPolicies, we return false.
-			// This tells Terraform "There is a difference, and I want you to apply it."
-			return false
 		}
-		return false
+
+		// BigQuery returns both dataPolicies and dataPolicyList when policies are attached,
+		// even if only one was configured. Suppress diffs when the effective policy lists match.
+		return reflect.DeepEqual(policiesA, policiesB)
 	}
 
 	// otherwise rely on default behavior
@@ -244,6 +311,16 @@ func bigQueryTableMapKeyOverride(key string, objectA, objectB map[string]interfa
 
 // Compare the JSON strings are equal
 func bigQueryTableSchemaDiffSuppress(name, old, new string, d *schema.ResourceData) bool {
+	var ignoreSchemaChanges []interface{}
+	if d != nil {
+		if val := d.Get("ignore_schema_changes"); val != nil {
+			ignoreSchemaChanges = val.([]interface{})
+		}
+	}
+	return bigQueryTableSchemaDiffSuppressWithIgnore(name, old, new, ignoreSchemaChanges)
+}
+
+func bigQueryTableSchemaDiffSuppressWithIgnore(name, old, new string, ignoreSchemaChanges []interface{}) bool {
 	// The API can return an empty schema which gets encoded to "null" during read.
 	if old == "null" {
 		old = "[]"
@@ -256,7 +333,9 @@ func bigQueryTableSchemaDiffSuppress(name, old, new string, d *schema.ResourceDa
 		log.Printf("[DEBUG] unable to unmarshal new json - %v", err)
 	}
 
-	eq, err := jsonCompareWithMapKeyOverride(name, a, b, bigQueryTableMapKeyOverride, d)
+	eq, err := jsonCompareWithMapKeyOverride(name, a, b, func(key string, val1, val2 map[string]interface{}, _ *schema.ResourceData) bool {
+		return bigQueryTableMapKeyOverrideWithIgnore(key, val1, val2, ignoreSchemaChanges)
+	}, nil)
 	if err != nil {
 		log.Printf("[DEBUG] %v", err)
 		log.Printf("[DEBUG] Error comparing JSON: %v, %v", old, new)
@@ -541,7 +620,13 @@ func resourceBigQueryTableSchemaCustomizeDiffFunc(d tpgresource.TerraformResourc
 			ignoreSchemaChanges = val.([]interface{})
 		}
 
-		if slices.Contains(ignoreSchemaChanges, "dataPolicies") {
+		if shouldIgnoreDataPolicies(ignoreSchemaChanges) {
+			// If DiffSuppressFunc already considers old and new equivalent, skip SetNew.
+			// Calling d.SetNew("schema", ...) bypasses DiffSuppressFunc on re-diff in SDKv2,
+			// which would re-introduce diffs for server-normalized fields like dataPolicyList.
+			if bigQueryTableSchemaDiffSuppressWithIgnore("schema", oldSchemaText, newSchemaText, ignoreSchemaChanges) {
+				return nil
+			}
 			oldList, okOld := old.([]interface{})
 			newList, okNew := new.([]interface{})
 			if okOld && okNew {
@@ -571,7 +656,7 @@ func resourceBigQueryTableSchemaCustomizeDiffFunc(d tpgresource.TerraformResourc
 				if len(autogenFields) > 0 {
 					filteredOldJsonStr, err := flattenSchema(filteredOldSchema)
 					if err == nil {
-						if bigQueryTableSchemaDiffSuppress("schema", filteredOldJsonStr, newSchemaText, nil) {
+						if bigQueryTableSchemaDiffSuppressWithIgnore("schema", filteredOldJsonStr, newSchemaText, ignoreSchemaChanges) {
 							// Suppress diff by setting new to old in diff
 							if err := d.SetNew("schema", oldSchemaText); err != nil {
 								return err
@@ -2617,7 +2702,7 @@ func resourceBigQueryTableUpdate(d *schema.ResourceData, meta interface{}) error
 
 	// Logic to fetch oldTable if needed for Dropping Columns OR Merging Data Policies
 	ignoreSchemaChanges := d.Get("ignore_schema_changes").([]interface{})
-	shouldIgnoreDataPolicies := slices.Contains(ignoreSchemaChanges, "dataPolicies")
+	shouldIgnoreDataPolicies := shouldIgnoreDataPolicies(ignoreSchemaChanges)
 	shouldDropColumns := !d.Get("ignore_auto_generated_schema").(bool)
 
 	var oldTableRaw map[string]interface{}
