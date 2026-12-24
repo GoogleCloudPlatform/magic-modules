@@ -10,6 +10,20 @@ package builds
 import jetbrains.buildServer.configs.kotlin.BuildStep
 import jetbrains.buildServer.configs.kotlin.BuildSteps
 import jetbrains.buildServer.configs.kotlin.buildSteps.ScriptBuildStep
+import DefaultParallelism
+
+private val validateTestInputs = testInputChecks(DefaultParallelism)
+val vcrServicePaths = generated.ServicesListBeta.values.map { it.getValue("path") }.distinct().sorted()
+
+val validateVcr = """
+    [[ "${'$'}VCR_MODE" == RECORDING || "${'$'}VCR_MODE" == REPLAYING ]] || { echo "Invalid VCR_MODE"; exit 1; }
+    [[ "${'$'}VCR_PATH" == "${'$'}PWD/fixtures" ]] || { echo "Invalid VCR_PATH"; exit 1; }
+    [[ -z "${'$'}{TESTARGS:-}" ]] || { echo "Use TEST_PREFIX instead of TESTARGS"; exit 1; }
+    case "${'$'}TEST" in
+        ./google-beta/services/...|${vcrServicePaths.joinToString("|")}) ;;
+        *) echo "Unknown VCR package"; exit 1 ;;
+    esac
+""".trimIndent()
 
 fun BuildSteps.checkVcrEnvironmentVariables() {
     step(ScriptBuildStep {
@@ -17,28 +31,14 @@ fun BuildSteps.checkVcrEnvironmentVariables() {
         scriptContent = """
             #!/bin/bash
             echo "VCR TESTING ENVIRONMENT CHECKS - ENVs and CLI TOOLS"
-            if [ "${'$'}VCR_MODE" = "" ]; then
-                echo "VCR_MODE is not set"
-                exit 1
-            fi
-            if [ "${'$'}VCR_PATH" = "" ]; then
-                echo "VCR_PATH is not set"
-                exit 1
-            fi
+            ${validateTestInputs.prependIndent("            ").trimStart()}
+            ${validateVcr.prependIndent("            ").trimStart()}
             if [ "${'$'}GOOGLE_INFRA_PROJECT" = "" ]; then
                 echo "GOOGLE_INFRA_PROJECT is not set"
                 exit 1
             fi
             if [ "${'$'}VCR_BUCKET_NAME" = "" ]; then
                 echo "VCR_BUCKET_NAME is not set"
-                exit 1
-            fi
-            if [ "${'$'}TEST" = "" ]; then
-                echo "TEST is not set - set it to a value like ./google/..., ./google/services/... or ./google-beta/services/compute"
-                exit 1
-            fi
-            if [ "${'$'}TESTARGS" = "" ]; then
-                echo "TESTARGS is not set - set it to a value like -run=TestAccFoobar"
                 exit 1
             fi
 
@@ -74,14 +74,14 @@ fun BuildSteps.tagBuildToIndicateVcrMode() {
 }
 
 fun BuildSteps.runVcrAcceptanceTests() {
+    val target = "\"\$TEST\" -ldflags=-X=github.com/hashicorp/terraform-provider-google-beta/version.ProviderVersion=acc"
     step(ScriptBuildStep {
         name = "Run Tests"
         scriptContent =  """
-        echo "VCR Testing: Running acceptance tests"
-        echo "TESTARGS = ${'$'}TESTARGS"
-        echo "TEST = ${'$'}TEST"
-
-        go test ${'$'}TEST -v ${'$'}TESTARGS -timeout="%TIMEOUT%h" -test.parallel="%PARALLELISM%" -ldflags="-X=github.com/hashicorp/terraform-provider-google-beta/version.ProviderVersion=acc"
+        #!/bin/bash
+        ${validateTestInputs.prependIndent("        ").trimStart()}
+        ${validateVcr.prependIndent("        ").trimStart()}
+        ${directGoTest(target).prependIndent("        ").trimStart()}
         """.trimIndent()
     })
 }
