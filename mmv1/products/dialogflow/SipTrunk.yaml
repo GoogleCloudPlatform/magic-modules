@@ -36,10 +36,16 @@ custom_code:
 samples:
   - name: dialogflow_sip_trunk_basic
     primary_resource_id: basic_trunk
+    config_path: templates/terraform/samples/services/dialogflow/dialogflow_sip_trunk_basic.tf.tmpl
+    resource_id_vars:
+      trunk_name: basic-trunk
     steps:
-      - name: dialogflow_sip_trunk_basic
-        resource_id_vars:
-          trunk_name: basic-trunk
+      - vars:
+          google_root_cert_file: EXTERNAL_PRIVATE_CA
+      - vars:
+          google_root_cert_file: null
+      - vars:
+          google_root_cert_file: EXTERNAL_PRIVATE_CA
 parameters:
   - name: location
     type: String
@@ -103,4 +109,101 @@ properties:
               name: message
               description: |
                 Output only. The error message.
+              output: true
+            - type: String
+              name: certificateState
+              description: |
+                The status of the certificate authentication.
+                Possible values are: `CERTIFICATE_STATE_UNSPECIFIED`, `CERTIFICATE_VALID`, `CERTIFICATE_INVALID`, `CERTIFICATE_EXPIRED`, `CERTIFICATE_HOSTNAME_NOT_FOUND`, `CERTIFICATE_UNAUTHENTICATED`, `CERTIFICATE_TRUST_STORE_NOT_FOUND`, `CERTIFICATE_HOSTNAME_INVALID_FORMAT`, `CERTIFICATE_QUOTA_EXCEEDED`.
+                See the [API documentation](https://cloud.google.com/dialogflow/es/docs/reference/rest/v2/projects.locations.sipTrunks#CertificateState) for details.
+              output: true
+            - type: String
+              name: errorMessage
+              description: |
+                The error message provided from SIP trunking auth service.
+              output: true
+  - type: Enum
+    name: googleRootCertFile
+    description: |
+      The root certificate file to use for this SIP trunk.
+    enum_values:
+      - 'EXTERNAL_PRIVATE_CA'
+  # Although the proto annotates peer_hostnames as REQUIRED, the server always populates
+  # peer_hostnames from expected_hostname on create (duplicating entries if peer_hostnames is also
+  # sent) and overwrites peer_hostnames from expected_hostname on update. Modeled as output-only.
+  - type: Array
+    name: peerHostnames
+    description: |
+      Peer hostnames of the SIP trunk.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - type: String
+          name: peerHostname
+          description: |
+            Peer hostname name.
+          output: true
+        - type: Boolean
+          name: enabledSipPing
+          description: |
+            Peer hostname enabled for SIP ping.
+          output: true
+        - type: String
+          name: pingInterval
+          description: |
+            How often the SIP ping should occur.
+          output: true
+        - type: String
+          name: peerSocketAddress
+          description: |
+            The peer socket address of the partner SBC pinged.
+          output: true
+        - type: NestedObject
+          name: probeDetails
+          description: |
+            The details from the options probe.
+          output: true
+          properties:
+            - type: String
+              name: optionsLatency
+              description: |
+                Duration between OPTIONS send and OPTIONS 200 received.
+              output: true
+            - type: String
+              name: probeStatus
+              description: |
+                Result of the probe.
+                Possible values are: `PROBE_STATUS_UNSPECIFIED`, `PROBE_STATUS_SUCCESS`, `PROBE_STATUS_FAILED`.
+                See the [API documentation](https://cloud.google.com/dialogflow/es/docs/reference/rest/v2/projects.locations.sipTrunks#ProbeStatus) for details.
+              output: true
+            - type: String
+              name: initTime
+              description: |
+                When the options probe was started.
+              output: true
+        - type: String
+          name: connectionState
+          description: |
+            State of the connection.
+            Possible values are: `CONNECTION_STATE_UNSPECIFIED`, `CONNECTED`, `DISCONNECTED`, `AUTHENTICATION_FAILED`, `KEEPALIVE`.
+            See the [API documentation](https://cloud.google.com/dialogflow/es/docs/reference/rest/v2/projects.locations.sipTrunks#ConnectionState) for details.
+          output: true
+        - type: NestedObject
+          name: errorDetails
+          description: |
+            The error details for the connection. Only populated when authentication errors occur.
+          output: true
+          properties:
+            - type: String
+              name: certificateState
+              description: |
+                The status of the certificate authentication.
+                Possible values are: `HOSTNAME_CERTIFICATE_STATE_UNSPECIFIED`, `VALID`, `INVALID`, `EXPIRED`, `HOSTNAME_NOT_FOUND`, `UNAUTHENTICATED`, `TRUST_STORE_NOT_FOUND`, `HOSTNAME_INVALID_FORMAT`, `QUOTA_EXCEEDED`.
+                See the [API documentation](https://cloud.google.com/dialogflow/es/docs/reference/rest/v2/projects.locations.sipTrunks#HostnameCertificateState) for details.
+              output: true
+            - type: String
+              name: errorMessage
+              description: |
+                The error message provided from SIP trunking auth service.
               output: true
