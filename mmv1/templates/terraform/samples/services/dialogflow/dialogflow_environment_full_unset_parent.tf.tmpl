@@ -1,0 +1,29 @@
+resource "google_dialogflow_agent" "basic_agent" {
+  display_name          = "example_agent"
+  default_language_code = "en-us"
+  time_zone             = "America/New_York"
+}
+
+resource "google_dialogflow_version" "version" {
+  description = "Dialogflow Version"
+  parent      = "projects/${google_dialogflow_agent.basic_agent.id}/agent"
+}
+
+resource "google_dialogflow_environment" "{{$.PrimaryResourceId}}" {
+  project       = google_dialogflow_agent.basic_agent.id
+  environmentid = "{{index $.ResourceIdVars "environment_id"}}"
+  description   = "updated full environment"
+  agent_version = "projects/${google_dialogflow_agent.basic_agent.id}/locations/global/agent/versions/${google_dialogflow_version.version.name}"
+
+  text_to_speech_settings {
+    enable_text_to_speech = true
+    output_audio_encoding = "OUTPUT_AUDIO_ENCODING_LINEAR_16"
+    sample_rate_hertz     = 16000
+    synthesize_speech_configs {
+      language       = "en"
+      speaking_rate  = 1.0
+      pitch          = 0
+      volume_gain_db = 0
+    }
+  }
+}
