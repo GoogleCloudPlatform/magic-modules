@@ -33,6 +33,9 @@ func TestAccVertexAIModelGardenEnableModel_basic(t *testing.T) {
 						"google_vertex_ai_model_garden_enable_model.enable", "enablement_state"),
 					resource.TestCheckResourceAttrSet(
 						"google_vertex_ai_model_garden_enable_model.enable", "publisher_endpoint"),
+					// With no region in the config, the create records the provider region.
+					resource.TestCheckResourceAttr(
+						"google_vertex_ai_model_garden_enable_model.enable", "region", envvar.GetTestRegionFromEnv()),
 				),
 			},
 		},
@@ -44,6 +47,46 @@ func testAccVertexAIModelGardenEnableModel_basic(context map[string]interface{})
 resource "google_vertex_ai_model_garden_enable_model" "enable" {
   provider             = google-beta
   project              = "%{project_id}"
+  publisher_model_name = "publishers/google/models/paligemma@paligemma-224-float32"
+}
+`, context)
+}
+
+// Like the basic test, this only verifies the apply and the recorded
+// attributes, because the resource has no Read, Delete, or Import support.
+func TestAccVertexAIModelGardenEnableModel_region(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"project_id": envvar.GetTestProjectFromEnv(),
+		"region":     "us-central1",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccVertexAIModelGardenEnableModel_region(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(
+						"google_vertex_ai_model_garden_enable_model.enable", "region", context["region"].(string)),
+					resource.TestCheckResourceAttrSet(
+						"google_vertex_ai_model_garden_enable_model.enable", "enablement_state"),
+					resource.TestCheckResourceAttrSet(
+						"google_vertex_ai_model_garden_enable_model.enable", "publisher_endpoint"),
+				),
+			},
+		},
+	})
+}
+
+func testAccVertexAIModelGardenEnableModel_region(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_vertex_ai_model_garden_enable_model" "enable" {
+  provider             = google-beta
+  project              = "%{project_id}"
+  region               = "%{region}"
   publisher_model_name = "publishers/google/models/paligemma@paligemma-224-float32"
 }
 `, context)

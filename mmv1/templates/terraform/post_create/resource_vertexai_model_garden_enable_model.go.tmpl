@@ -26,3 +26,17 @@ if publisherEndpoint, ok := res["publisherEndpoint"].(string); ok {
 		return fmt.Errorf("Error setting publisher_endpoint: %s", err)
 	}
 }
+
+// The resource has no read, so when region is not configured, record the
+// region that the request was sent to. A custom endpoint without a region
+// placeholder does not show which region it serves, so nothing is recorded
+// for it.
+if _, ok := d.GetOk("region"); !ok && strings.Contains(transport_tpg.BaseUrl(Product, config), "{{"{{"}}region{{"}}"}}") {
+	region, err := tpgresource.GetRegion(d, config)
+	if err != nil {
+		return err
+	}
+	if err := d.Set("region", region); err != nil {
+		return fmt.Errorf("Error setting region: %s", err)
+	}
+}

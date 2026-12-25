@@ -1,0 +1,77 @@
+// Copyright 2026 Google Inc.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package vertexai
+{{- if ne $.TargetVersionName "ga" }}
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+
+	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
+)
+
+// The acceptance tests cannot show which region receives the request, because
+// they use the same region as the provider.
+func TestVertexAIModelGardenEnableModel_requestRegion(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		region string
+		want   string
+	}{
+		"region in the resource": {region: "us-east5", want: "us-east5"},
+		"provider region":        {want: "us-central1"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var gotPath string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotPath = r.URL.Path
+				fmt.Fprint(w, `{"enablementState": "ENABLEMENT_STATE_SUCCEEDED"}`)
+			}))
+			defer server.Close()
+
+			config := &transport_tpg.Config{
+				Client:  server.Client(),
+				Project: "my-project",
+				Region:  "us-central1",
+				CustomEndpoints: map[string]string{
+					Product.CustomEndpointField: server.URL + "/{{"{{"}}region{{"}}"}}/",
+				},
+			}
+			raw := map[string]interface{}{"publisher_model_name": "publishers/google/models/gemma"}
+			if tc.region != "" {
+				raw["region"] = tc.region
+			}
+			d := schema.TestResourceDataRaw(t, ResourceVertexAIModelGardenEnableModel().Schema, raw)
+
+			if err := resourceVertexAIModelGardenEnableModelCreate(d, config); err != nil {
+				t.Fatalf("create failed: %s", err)
+			}
+			if want := "/" + tc.want + "/projects/my-project/publishers/google/models/gemma:enableModel"; gotPath != want {
+				t.Errorf("request path = %q, want %q", gotPath, want)
+			}
+			if got := d.Get("region").(string); got != tc.want {
+				t.Errorf("region in state = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+{{- end }}
