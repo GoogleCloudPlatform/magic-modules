@@ -150,6 +150,43 @@ func TestAccBigtableTable_familyType(t *testing.T) {
 	})
 }
 
+func TestAccBigtableTable_familyStringType(t *testing.T) {
+	// bigtable instance does not use the shared HTTP client, this test creates an instance
+	acctest.SkipIfVcr(t)
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"instance_name": fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10)),
+		"table_name":    fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10)),
+		"family_string": fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10)),
+		"family_update": fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10)),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBigtableTableDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccBigtableTable_familyStringType_create(context),
+			},
+			{
+				ResourceName:      "google_bigtable_table.table",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: testAccBigtableTable_familyStringType_update(context),
+			},
+			{
+				ResourceName:      "google_bigtable_table.table",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 func TestAccBigtableTable_testTableWithRowKeySchema(t *testing.T) {
 	// bigtable instance does not use the shared HTTP client, this test creates an instance
 	acctest.SkipIfVcr(t)
@@ -1188,6 +1225,83 @@ EOF
   }
 }
 `, instanceName, instanceName, tableName, family, familyType)
+}
+
+func testAccBigtableTable_familyStringType_create(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_bigtable_instance" "instance" {
+  name = "%{instance_name}"
+
+  cluster {
+    cluster_id = "%{instance_name}"
+    zone       = "us-central1-b"
+  }
+
+  instance_type       = "DEVELOPMENT"
+  deletion_protection = false
+}
+
+resource "google_bigtable_table" "table" {
+  name          = "%{table_name}"
+  instance_name = google_bigtable_instance.instance.name
+
+  column_family {
+    family = "%{family_string}"
+    type   = <<EOF
+{
+  "stringType": {
+    "encoding": {
+      "utf8Bytes": {}
+    }
+  }
+}
+EOF
+  }
+
+  column_family {
+    family = "%{family_update}"
+  }
+}
+`, context)
+}
+
+func testAccBigtableTable_familyStringType_update(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_bigtable_instance" "instance" {
+  name = "%{instance_name}"
+
+  cluster {
+    cluster_id = "%{instance_name}"
+    zone       = "us-central1-b"
+  }
+
+  instance_type       = "DEVELOPMENT"
+  deletion_protection = false
+}
+
+resource "google_bigtable_table" "table" {
+  name          = "%{table_name}"
+  instance_name = google_bigtable_instance.instance.name
+
+  column_family {
+    family = "%{family_string}"
+    type   = "{\"stringType\":{\"encoding\":{\"utf8Bytes\":{}}}}"
+  }
+
+  column_family {
+    family = "%{family_update}"
+    type   = <<EOF
+{
+  "stringType": {
+    "encoding": {
+      "utf8Bytes": {}
+    }
+  }
+}
+EOF
+  }
+}
+`, context)
 }
 
 func testAccBigtableTable_rowKeySchema(instanceName, tableName, family, rowKeySchema string) string {
