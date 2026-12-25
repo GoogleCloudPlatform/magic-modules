@@ -2,6 +2,7 @@ package bigquery
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
+	"google.golang.org/api/googleapi"
 )
 
 func TestBigQueryTableSchemaDiffSuppress(t *testing.T) {
@@ -861,6 +863,34 @@ func TestMergeDataPoliciesIntoMap(t *testing.T) {
 	}
 }
 
+func TestUnitBigQueryTable_isRateLimitExceededError(t *testing.T) {
+	t.Parallel()
+
+	retryableErr := &googleapi.Error{
+		Code: 403,
+		Errors: []googleapi.ErrorItem{
+			{Reason: "rateLimitExceeded"},
+		},
+	}
+	if ok, _ := IsBigQueryRateLimitExceededError(retryableErr); !ok {
+		t.Fatalf("expected 403 rateLimitExceeded error to be retryable")
+	}
+
+	other403Err := &googleapi.Error{
+		Code: 403,
+		Errors: []googleapi.ErrorItem{
+			{Reason: "quotaExceeded"},
+		},
+	}
+	if ok, _ := IsBigQueryRateLimitExceededError(other403Err); ok {
+		t.Fatalf("expected 403 quotaExceeded error not to be retryable")
+	}
+
+	if ok, _ := IsBigQueryRateLimitExceededError(errors.New("plain error")); ok {
+		t.Fatalf("expected non-googleapi error not to be retryable")
+	}
+}
+
 func TestUnitBigQueryTable_getRetriesRateLimitExceeded(t *testing.T) {
 	t.Parallel()
 
@@ -876,9 +906,11 @@ func TestUnitBigQueryTable_getRetriesRateLimitExceeded(t *testing.T) {
 			"errors": [
 				{
 					"message": "Exceeded rate limits: too many api requests per user per method for this user_method (TableService.getTable). For more information, see https://cloud.google.com/bigquery/docs/troubleshoot-quotas",
+					"domain": "usageLimits",
 					"reason": "rateLimitExceeded"
 				}
-			]
+			],
+			"status": "PERMISSION_DENIED"
 		}
 	}`
 	const accessDeniedJSON = `{

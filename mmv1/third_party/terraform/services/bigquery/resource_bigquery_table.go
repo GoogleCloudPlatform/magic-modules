@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/structure"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"google.golang.org/api/googleapi"
 
 	"github.com/hashicorp/terraform-provider-google/google/registry"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
@@ -2184,6 +2185,21 @@ func resourceBigQueryTableCreate(d *schema.ResourceData, meta interface{}) error
 	return resourceBigQueryTableRead(d, meta)
 }
 
+// IsBigQueryRateLimitExceededError retries a 403 with reason rateLimitExceeded,
+// which BigQuery returns instead of a 429 when a caller exceeds a short-term
+// rate limit such as API requests per user per method.
+// See https://cloud.google.com/bigquery/docs/errors
+func IsBigQueryRateLimitExceededError(err error) (bool, string) {
+	if gerr, ok := err.(*googleapi.Error); ok && gerr.Code == 403 {
+		for _, e := range gerr.Errors {
+			if e.Reason == "rateLimitExceeded" {
+				return true, "Waiting for BigQuery rate limit to refresh"
+			}
+		}
+	}
+	return false, ""
+}
+
 func resourceBigQueryTableRead(d *schema.ResourceData, meta interface{}) error {
 	config := meta.(*transport_tpg.Config)
 	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
@@ -2213,7 +2229,7 @@ func resourceBigQueryTableRead(d *schema.ResourceData, meta interface{}) error {
 		Project:              project,
 		RawURL:               tableURL,
 		UserAgent:            userAgent,
-		ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{transport_tpg.IsBigqueryIAMQuotaError},
+		ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{IsBigQueryRateLimitExceededError},
 	})
 	if err != nil {
 		return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("BigQuery table %q", tableID))
@@ -2627,7 +2643,7 @@ func resourceBigQueryTableUpdate(d *schema.ResourceData, meta interface{}) error
 			Project:              project,
 			RawURL:               oldTableURL,
 			UserAgent:            userAgent,
-			ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{transport_tpg.IsBigqueryIAMQuotaError},
+			ErrorRetryPredicates: []transport_tpg.RetryErrorPredicateFunc{IsBigQueryRateLimitExceededError},
 		})
 		if err != nil {
 			return err
