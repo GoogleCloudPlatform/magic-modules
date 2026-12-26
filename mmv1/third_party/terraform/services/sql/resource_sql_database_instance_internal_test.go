@@ -2,6 +2,7 @@ package sql
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -306,6 +307,92 @@ func TestDatabaseCenterIntegrationDiffSuppress(t *testing.T) {
 			}, tc.AppData)
 			if databaseCenterIntegrationDiffSuppress("database_center_integration", tc.Old, tc.New, rd) != tc.ShouldSuppress {
 				t.Fatalf("%q => %q (AppData=%v) expect DiffSuppress to return %t", tc.Old, tc.New, tc.AppData, tc.ShouldSuppress)
+			}
+		})
+	}
+}
+
+func TestPscConfigDiffSuppress(t *testing.T) {
+	pscConfig := func(fields map[string]interface{}) []interface{} {
+		return []interface{}{fields}
+	}
+	disabled := pscConfig(map[string]interface{}{
+		"psc_enabled":                        false,
+		"psc_auto_dns_enabled":               false,
+		"psc_write_endpoint_dns_enabled":     false,
+		"psc_auto_connection_policy_enabled": false,
+	})
+
+	cases := map[string]struct {
+		State, Config []interface{}
+		ExpectDiff    bool
+	}{
+		"disabled in state, not in config": {
+			State: disabled,
+		},
+		"disabled in state and config": {
+			State:  disabled,
+			Config: pscConfig(map[string]interface{}{"psc_enabled": false}),
+		},
+		"disabled in state, enabled in config": {
+			State:      disabled,
+			Config:     pscConfig(map[string]interface{}{"psc_enabled": true}),
+			ExpectDiff: true,
+		},
+		"disabled in state, consumer project added in config": {
+			State:      disabled,
+			Config:     pscConfig(map[string]interface{}{"allowed_consumer_projects": []interface{}{"my-project"}}),
+			ExpectDiff: true,
+		},
+		"enabled in state, not in config": {
+			State:      pscConfig(map[string]interface{}{"psc_enabled": true}),
+			ExpectDiff: true,
+		},
+		"enabled in state, disabled in config": {
+			State:      pscConfig(map[string]interface{}{"psc_enabled": true}),
+			Config:     pscConfig(map[string]interface{}{"psc_enabled": false}),
+			ExpectDiff: true,
+		},
+		"disabled with a consumer project in state, not in config": {
+			State:      pscConfig(map[string]interface{}{"allowed_consumer_projects": []interface{}{"my-project"}}),
+			ExpectDiff: true,
+		},
+	}
+
+	settings := map[string]*schema.Schema{"settings": ResourceSqlDatabaseInstance().Schema["settings"]}
+	raw := func(pscConfig []interface{}) map[string]interface{} {
+		ipConfiguration := map[string]interface{}{"ipv4_enabled": true}
+		if pscConfig != nil {
+			ipConfiguration["psc_config"] = pscConfig
+		}
+		return map[string]interface{}{
+			"settings": []interface{}{map[string]interface{}{
+				"tier":             "db-f1-micro",
+				"ip_configuration": []interface{}{ipConfiguration},
+			}},
+		}
+	}
+
+	for tn, tc := range cases {
+		tc := tc
+		t.Run(tn, func(t *testing.T) {
+			t.Parallel()
+			d := schema.TestResourceDataRaw(t, settings, raw(tc.State))
+			d.SetId("instance")
+			diff, err := schema.InternalMap(settings).Diff(context.Background(), d.State(), terraform.NewResourceConfigRaw(raw(tc.Config)), nil, nil, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := map[string]string{}
+			if diff != nil {
+				for k, v := range diff.Attributes {
+					if strings.Contains(k, "psc_config") {
+						got[k] = fmt.Sprintf("%q => %q", v.Old, v.New)
+					}
+				}
+			}
+			if (len(got) > 0) != tc.ExpectDiff {
+				t.Errorf("got psc_config diff %v, want a diff: %t", got, tc.ExpectDiff)
 			}
 		})
 	}
