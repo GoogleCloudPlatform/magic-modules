@@ -15,4 +15,13 @@ if _, ok := obj["serverTlsPolicy"]; !ok {
 	obj["serverTlsPolicy"] = nil
 }
 
+// Send null for authorizationPolicy only during PATCH updates when authorization_policy changed to unset.
+// Guarding on fingerprint and d.HasChange avoids sending null during Create, custom POST updates, or
+// unrelated server_tls_policy PATCHes on EXTERNAL proxies.
+if _, hasFp := obj["fingerprint"]; hasFp {
+	if _, ok := obj["authorizationPolicy"]; !ok && d.HasChange("authorization_policy") {
+		obj["authorizationPolicy"] = nil
+	}
+}
+
 return obj, nil
