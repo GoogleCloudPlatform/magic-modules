@@ -36,6 +36,9 @@ samples:
         ignore_read_extra:
           - state
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API after
+          # Create returns PENDING when omitted.
+          - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
           job_template_id: example-job-template
@@ -46,6 +49,8 @@ samples:
         ignore_read_extra:
           - state
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
           pub_sub_topic_name: transcoder-notifications
@@ -58,6 +63,8 @@ samples:
         ignore_read_extra:
           - state
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.1.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
           secret_manager_secret_id: transcoder-encryption-key
@@ -69,6 +76,8 @@ samples:
           - state
           - start_time
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
   - name: transcoder_job_manifests
@@ -79,6 +88,8 @@ samples:
           - state
           - start_time
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
   - name: transcoder_job_h265
@@ -89,6 +100,8 @@ samples:
           - state
           - start_time
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.3.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
   - name: transcoder_job_h265_minimal
@@ -100,6 +113,8 @@ samples:
           - state
           - start_time
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.1.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
   - name: transcoder_job_vp9
@@ -110,6 +125,8 @@ samples:
           - state
           - start_time
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.2.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
   - name: transcoder_job_vp9_minimal
@@ -121,8 +138,29 @@ samples:
           - state
           - start_time
           - end_time
+          # audio_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+          - config.0.elementary_streams.1.audio_stream.0.mapping
         resource_id_vars:
           bucket_name: transcoder-job
+  - name: transcoder_job_audio_text_streams
+    primary_resource_id: default
+    ignore_read_extra:
+      - state
+      - start_time
+      - end_time
+    resource_id_vars:
+      bucket_name: transcoder-job
+  - name: transcoder_job_audio_text_streams_minimal
+    primary_resource_id: default
+    exclude_basic_doc: true
+    ignore_read_extra:
+      - state
+      - start_time
+      - end_time
+      # text_stream.mapping is asynchronously populated by the Transcoder API when omitted.
+      - config.0.elementary_streams.2.text_stream.0.mapping
+    resource_id_vars:
+      bucket_name: transcoder-job
 parameters:
   - name: location
     type: String
@@ -591,6 +629,99 @@ properties:
                   description: |
                     The audio sample rate in Hertz. The default is `48000`.
                   default_from_api: true
+                - name: mapping
+                  type: Array
+                  description: |
+                    The mapping for the `JobConfig.edit_list` atoms with audio `EditAtom.inputs`.
+                  # Asynchronously populated by the Transcoder API when omitted.
+                  default_from_api: true
+                  item_type:
+                    type: NestedObject
+                    properties:
+                      - name: atomKey
+                        type: String
+                        required: true
+                        description: |
+                          The `EditAtom.key` that references the atom with audio inputs in the `JobConfig.edit_list`.
+                      - name: inputKey
+                        type: String
+                        required: true
+                        description: |
+                          The `Input.key` that identifies the input file.
+                      - name: inputTrack
+                        type: Integer
+                        required: true
+                        description: |
+                          The zero-based index of the track in the input file.
+                      - name: inputChannel
+                        type: Integer
+                        required: true
+                        description: |
+                          The zero-based index of the channel in the input audio stream.
+                      - name: outputChannel
+                        type: Integer
+                        required: true
+                        description: |
+                          The zero-based index of the channel in the output audio stream.
+                      - name: gainDb
+                        type: Double
+                        description: |
+                          Audio volume control in dB. Negative values decrease volume, positive values increase. The default is 0.
+                - name: languageCode
+                  type: String
+                  description: |
+                    The BCP-47 language code, such as `en-US` or `sr-Latn`. For more information, see
+                    https://www.unicode.org/reports/tr35/#Unicode_locale_identifier. Not supported in MP4 files.
+                - name: displayName
+                  type: String
+                  description: |
+                    The name for this particular audio stream that will be added to the HLS/DASH manifest. Not supported in MP4 files.
+            - name: textStream
+              type: NestedObject
+              description: |
+                Encoding of a text stream. For example, closed captions or subtitles.
+              properties:
+                - name: codec
+                  type: String
+                  # Set client-side default matching the documented API default ("webvtt"):
+                  # when omitted, the API rejects an empty codec during job creation.
+                  default_value: webvtt
+                  description: |
+                    The codec for this text stream. The default is `webvtt`.
+                    Supported text codecs: `srt`, `ttml`, `cea608`, `cea708`, `webvtt`.
+                - name: languageCode
+                  type: String
+                  description: |
+                    The BCP-47 language code, such as `en-US` or `sr-Latn`. For more information, see
+                    https://www.unicode.org/reports/tr35/#Unicode_locale_identifier. Not supported in MP4 files.
+                - name: displayName
+                  type: String
+                  description: |
+                    The name for this particular text stream that will be added to the HLS/DASH manifest. Not supported in MP4 files.
+                - name: mapping
+                  type: Array
+                  description: |
+                    The mapping for the `JobConfig.edit_list` atoms with text `EditAtom.inputs`.
+                  # Asynchronously populated by the Transcoder API when omitted.
+                  default_from_api: true
+                  item_type:
+                    type: NestedObject
+                    properties:
+                      - name: atomKey
+                        type: String
+                        required: true
+                        description: |
+                          The `EditAtom.key` that references atom with text inputs in the `JobConfig.edit_list`.
+                      - name: inputKey
+                        type: String
+                        required: true
+                        description: |
+                          The `Input.key` that identifies the input file.
+                      - name: inputTrack
+                        type: Integer
+                        required: true
+                        description: |
+                          The zero-based index of the track in the input file.
       - name: muxStreams
         type: Array
         description: |
