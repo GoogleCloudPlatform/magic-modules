@@ -140,6 +140,8 @@ samples:
     exclude_basic_doc: true
     resource_id_vars:
       topic_name: topic
+      tag_key: environment_key
+      tag_value: prod_value
     test_env_vars:
       project: PROJECT_NAME
       location: REGION
@@ -151,9 +153,17 @@ samples:
     steps:
       - name: dlp_discovery_config_start
       - name: dlp_discovery_config_actions_update
-        resource_id_vars:
-          tag_key: environment_key
-          tag_value: prod_value
+        vars:
+          lower_data_risk_to_low: true
+      - name: dlp_discovery_config_actions_update
+        vars:
+          lower_data_risk_to_low: false
+      - name: dlp_discovery_config_actions_update
+        vars:
+          lower_data_risk_to_low: true
+      - name: dlp_discovery_config_actions_update
+        vars:
+          lower_data_risk_to_low: null
       - name: dlp_discovery_config_actions_sensitivity_update
   - name: conditions_cadence_update
     primary_resource_id: basic
@@ -331,6 +341,52 @@ samples:
     steps:
       - name: dlp_discovery_config_aws_s3_start
       - name: dlp_discovery_config_aws_s3_single_update
+  - name: processing_location_update
+    primary_resource_id: basic
+    sequential_test_group: DiscoveryConfig
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+      location: REGION
+    ignore_read_extra:
+      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
+      - errors
+      - last_run_time
+      - update_time
+    steps:
+      - name: dlp_discovery_config_processing_location_multi_region
+      - name: dlp_discovery_config_processing_location_global
+      - name: dlp_discovery_config_processing_location_multi_region
+      - name: dlp_discovery_config_processing_location_image_only
+      - name: dlp_discovery_config_processing_location_document_only
+      - name: dlp_discovery_config_processing_location_unset
+  - name: vertex_dataset_update
+    primary_resource_id: basic
+    sequential_test_group: DiscoveryConfig
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+      organization: ORG_ID
+      location: REGION
+    ignore_read_extra:
+      # Output-only runtime metadata mutated asynchronously by the DLP service while the config runs or updates.
+      - errors
+      - last_run_time
+      - update_time
+    steps:
+      - name: dlp_discovery_config_vertex_dataset_basic
+      - name: dlp_discovery_config_vertex_dataset_update
+      - name: dlp_discovery_config_vertex_dataset_unset_min_age
+      - name: dlp_discovery_config_vertex_dataset_unset_created_after
+      - name: dlp_discovery_config_vertex_dataset_unset_collection
+      - name: dlp_discovery_config_vertex_dataset_resource_reference
+        vars:
+          dataset_id: "123456"
+      - name: dlp_discovery_config_vertex_dataset_resource_reference
+        vars:
+          dataset_id: "654321"
+      - name: dlp_discovery_config_vertex_dataset_unset_disabled
+      - name: dlp_discovery_config_vertex_dataset_unset_target
 parameters:
   - name: parent
     type: String
@@ -534,8 +590,11 @@ properties:
           description: Publish a portion of each profile to Dataplex Universal Catalog with the aspect type Sensitive Data Protection Profile.
           send_empty_value: true
           allow_empty_object: true
-          properties: []
-          # Meant to be an empty object with no properties.
+          properties:
+            - name: lowerDataRiskToLow
+              type: Boolean
+              description: |
+                Whether creating a Dataplex Universal Catalog aspect for a profiled resource should lower the risk of the profile for that resource. This also lowers the data risk of resources at the lower levels of the resource hierarchy. For example, reducing the data risk of a table data profile also reduces the data risk of the constituent column data profiles.
         - name: publishToChronicle
           type: NestedObject
           description: Publishes generated data profiles to Google Security Operations. For more information, see [Use Sensitive Data Protection data in context-aware analytics](https://cloud.google.com/chronicle/docs/detection/usecase-dlp-high-risk-user-download).
@@ -1151,6 +1210,90 @@ properties:
               send_empty_value: true
               allow_empty_object: true
               properties: []
+        - name: vertexDatasetTarget
+          type: NestedObject
+          description: |
+            Discovery target for managed datasets in Gemini (also called managed datasets). The first target to match a dataset is the one applied. Discovery for managed datasets can incur Cloud Storage Class B operation charges for `storage.objects.get` operations and retrieval fees. Discovery for managed datasets can't scan images unless `processing_location.image_fallback_location` has `multi_region_processing` or `global_processing` configured.
+          properties:
+            - name: filter
+              type: NestedObject
+              description: The datasets the discovery cadence applies to. The first target with a matching filter will be the one to apply to a dataset.
+              required: true
+              properties:
+                - name: collection
+                  type: NestedObject
+                  description: A specific set of managed datasets for this filter to apply to.
+                  properties:
+                    - name: vertexDatasetRegexes
+                      type: NestedObject
+                      description: The regex used to filter dataset resources.
+                      properties:
+                        - name: patterns
+                          type: Array
+                          description: The group of regular expression patterns to match against one or more datasets. Maximum of 100 entries. The sum of the lengths of all regular expressions can't exceed 10 KiB.
+                          required: true
+                          item_type:
+                            type: NestedObject
+                            properties:
+                              - name: projectIdRegex
+                                type: String
+                                description: For organizations, if unset, will match all projects. Has no effect for configurations created within a project.
+                - name: vertexDatasetResourceReference
+                  type: NestedObject
+                  description: The dataset resource to scan. Targets including this can only include one target (the target with this dataset resource reference).
+                  properties:
+                    - name: datasetResourceName
+                      type: String
+                      description: |
+                        The name of the Gemini platform resource. If set within a project-level configuration, the specified resource must be within the project.
+                        Examples:
+
+                        * `projects/{project}/locations/{location}/datasets/{dataset}`
+                      required: true
+                - name: others
+                  type: NestedObject
+                  description: Catch-all. This should always be the last target in the list because anything above it will apply first. Should only appear once in a configuration. If none is specified, a default one will be added automatically.
+                  send_empty_value: true
+                  allow_empty_object: true
+                  properties: []
+            - name: conditions
+              type: NestedObject
+              description: In addition to matching the filter, these conditions must be true before a profile is generated.
+              properties:
+                - name: createdAfter
+                  type: String
+                  description: The managed dataset must have been created after this date. Used to avoid backfilling. A timestamp in RFC3339 UTC "Zulu" format with nanosecond resolution and up to nine fractional digits.
+                - name: minAge
+                  type: String
+                  description: Duration format. Minimum age a managed dataset must have. If set, the value must be 1 hour or greater.
+            - name: generationCadence
+              type: NestedObject
+              description: How often and when to update profiles. New datasets that match both the filter and conditions are scanned as quickly as possible depending on system capacity.
+              properties:
+                - name: refreshFrequency
+                  type: Enum
+                  description: If you set this field, profiles are refreshed at this frequency regardless of whether the underlying datasets have changed. Defaults to never.
+                  enum_values:
+                    - UPDATE_FREQUENCY_NEVER
+                    - UPDATE_FREQUENCY_DAILY
+                    - UPDATE_FREQUENCY_MONTHLY
+                - name: inspectTemplateModifiedCadence
+                  type: NestedObject
+                  description: Governs when to update data profiles when the inspection rules defined by the `InspectTemplate` change. If not set, changing the template will not cause a data profile to update.
+                  properties:
+                    - name: frequency
+                      type: Enum
+                      description: How frequently data profiles can be updated when the template is modified. Defaults to never.
+                      enum_values:
+                        - UPDATE_FREQUENCY_NEVER
+                        - UPDATE_FREQUENCY_DAILY
+                        - UPDATE_FREQUENCY_MONTHLY
+            - name: disabled
+              type: NestedObject
+              description: Disable profiling for datasets that match this filter.
+              send_empty_value: true
+              allow_empty_object: true
+              properties: []
   - name: errors
     type: Array
     description: Output only. A stream of errors encountered when the config was activated. Repeated errors may result in the config automatically being paused. Output only field. Will return the last 100 errors. Whenever the config is modified this list will be cleared.
@@ -1177,6 +1320,17 @@ properties:
         - name: timestamp
           type: String
           description: The times the error occurred. List includes the oldest timestamp and the last 9 timestamps.
+        - name: timestamps
+          type: Array
+          description: The times the error occurred. List includes the oldest timestamp and the last 9 timestamps.
+          output: true
+          item_type:
+            type: String
+        - name: extraInfo
+          type: String
+          description: |
+            Additional information about the error. Possible values include `IMAGE_SCAN_UNAVAILABLE_IN_REGION` and `FILE_STORE_CLUSTER_UNSUPPORTED`. See the [ErrorExtraInfo API documentation](https://cloud.google.com/sensitive-data-protection/docs/reference/rest/v2/Error#errorextrainfo) for more details.
+          output: true
   - name: createTime
     type: String
     description: Output only. The creation timestamp of a DiscoveryConfig.
@@ -1195,3 +1349,40 @@ properties:
     enum_values:
       - RUNNING
       - PAUSED
+  - name: processingLocation
+    type: NestedObject
+    description: |
+      Processing location configuration. Scanning managed datasets in Gemini will set `processing_location.image_fallback_location` to `multi_region_processing` by default.
+    properties:
+      - name: imageFallbackLocation
+        type: NestedObject
+        description: Image processing falls back using this configuration.
+        properties:
+          - name: multiRegionProcessing
+            type: NestedObject
+            description: Processing occurs in a multi-region that contains the current region if available.
+            send_empty_value: true
+            allow_empty_object: true
+            properties: []
+          - name: globalProcessing
+            type: NestedObject
+            description: Processing occurs in the global region.
+            send_empty_value: true
+            allow_empty_object: true
+            properties: []
+      - name: documentFallbackLocation
+        type: NestedObject
+        description: Document processing falls back using this configuration.
+        properties:
+          - name: multiRegionProcessing
+            type: NestedObject
+            description: Processing occurs in a multi-region that contains the current region if available.
+            send_empty_value: true
+            allow_empty_object: true
+            properties: []
+          - name: globalProcessing
+            type: NestedObject
+            description: Processing occurs in the global region.
+            send_empty_value: true
+            allow_empty_object: true
+            properties: []

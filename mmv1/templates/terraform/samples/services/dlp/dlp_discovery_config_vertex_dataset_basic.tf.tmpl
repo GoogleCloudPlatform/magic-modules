@@ -1,0 +1,56 @@
+resource "google_data_loss_prevention_inspect_template" "basic" {
+  parent       = "projects/{{index $.TestEnvVars "project"}}"
+  description  = "Description"
+  display_name = "Display"
+
+  inspect_config {
+    info_types {
+      name = "EMAIL_ADDRESS"
+    }
+  }
+}
+
+resource "google_data_loss_prevention_discovery_config" "{{$.PrimaryResourceId}}" {
+  parent   = "organizations/{{index $.TestEnvVars "organization"}}/locations/{{index $.TestEnvVars "location"}}"
+  location = "{{index $.TestEnvVars "location"}}"
+  org_config {
+    project_id = "{{index $.TestEnvVars "project"}}"
+    location {
+      organization_id = "{{index $.TestEnvVars "organization"}}"
+    }
+  }
+  status = "RUNNING"
+
+  targets {
+    vertex_dataset_target {
+      filter {
+        collection {
+          vertex_dataset_regexes {
+            patterns {
+              project_id_regex = "test-project-.*"
+            }
+          }
+        }
+      }
+      conditions {
+        created_after = "2024-01-01T00:00:00Z"
+        min_age       = "3600s"
+      }
+      generation_cadence {
+        refresh_frequency = "UPDATE_FREQUENCY_DAILY"
+        inspect_template_modified_cadence {
+          frequency = "UPDATE_FREQUENCY_DAILY"
+        }
+      }
+    }
+  }
+  targets {
+    vertex_dataset_target {
+      filter {
+        others {}
+      }
+      disabled {}
+    }
+  }
+  inspect_templates = ["projects/{{index $.TestEnvVars "project"}}/inspectTemplates/${google_data_loss_prevention_inspect_template.basic.name}"]
+}
