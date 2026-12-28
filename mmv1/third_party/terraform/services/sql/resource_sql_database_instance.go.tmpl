@@ -3871,8 +3871,8 @@ func flattenBackupConfiguration(backupConfiguration *sqladmin.BackupConfiguratio
 		"location":                       backupConfiguration.Location,
 		"point_in_time_recovery_enabled": backupConfiguration.PointInTimeRecoveryEnabled,
 		"backup_retention_settings":      flattenBackupRetentionSettings(backupConfiguration.BackupRetentionSettings),
-		"transaction_log_retention_days":  backupConfiguration.TransactionLogRetentionDays,
-		"backup_tier":                     backupConfiguration.BackupTier,
+		"transaction_log_retention_days": backupConfiguration.TransactionLogRetentionDays,
+		"backup_tier":                    backupConfiguration.BackupTier,
 		"transactional_log_storage_state": backupConfiguration.TransactionalLogStorageState,
 	}
 
@@ -4680,9 +4680,9 @@ var skipGreenComparisonFields = map[string]bool{
 	"settings.0.backup_configuration":        true, // Backups are disabled on the Green instance until switchover completes.
 	"settings.0.password_validation_policy":  true, // Password validation policy is not returned on the Green replica before switchover.
 	"settings.0.ip_configuration":            true, // IP and PSC configuration can differ between Blue and Green before switchover.
-	"settings.0.replication_lag_max_seconds":  true, // Replica-only setting populated on Green while replicating from Blue.
+	"settings.0.replication_lag_max_seconds": true, // Replica-only setting populated on Green while replicating from Blue.
 	"settings.0.database_replication_enabled": true, // Replica-only setting populated on Green while replicating from Blue.
-	"settings.0.location_preference":          true, // Primary zone preference can differ between Blue and Green instances.
+	"settings.0.location_preference":         true, // Primary zone preference can differ between Blue and Green instances.
 }
 
 func validateSwitchoverMatchesGreenInstance(d *schema.ResourceDiff, config *transport_tpg.Config, deploymentName, targetInstanceName string) error {
