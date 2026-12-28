@@ -438,3 +438,36 @@ properties:
         description: |
           The last time the password policy on the tenant was updated.
         output: true
+  - name: hashConfig
+    type: NestedObject
+    description: |
+      Hash config information of a tenant. Requires `firebaseauth.configs.getHashConfig`
+      permission on the project to be returned.
+    output: true
+    properties:
+      - name: algorithm
+        type: String
+        description: |
+          Different password hash algorithms used in Identity Toolkit.
+        output: true
+      - name: signerKey
+        type: String
+        description: |
+          Signer key in base64.
+        sensitive: true
+        output: true
+      - name: saltSeparator
+        type: String
+        description: |
+          Non-printable character to be inserted between the salt and plain text password in base64.
+        output: true
+      - name: rounds
+        type: Integer
+        description: |
+          How many rounds for hash calculation. Used by scrypt and other similar password derivation algorithms.
+        output: true
+      - name: memoryCost
+        type: Integer
+        description: |
+          Memory cost for hash calculation. Used by scrypt and other similar password derivation algorithms. See https://tools.ietf.org/html/rfc7914 for explanation of field.
+        output: true
