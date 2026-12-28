@@ -179,7 +179,6 @@ parameters:
     description: Immutable. The resource name of the connection.
     immutable: true
     url_param_only: true
-    custom_tgc_expand: templates/tgc_next/custom_expand/cloudbuildv2_repository_name.go.tmpl
   - name: location
     type: String
     required: true
