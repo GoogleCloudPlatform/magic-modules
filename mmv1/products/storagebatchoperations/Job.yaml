@@ -99,6 +99,67 @@ samples:
         resource_id_vars:
           dataset_config_id: tf_sample_dc_full
           job_id: tf-job
+  - name: storage_batch_operations_object_retention
+    primary_resource_id: tf-job
+    ignore_read_extra:
+      - delete_protection
+    resource_id_vars:
+      bucket_name: tf-sample-bucket
+      job_id: tf-job
+  - name: storage_batch_operations_clear_object_retention
+    primary_resource_id: tf-job
+    exclude_basic_doc: true
+    ignore_read_extra:
+      - delete_protection
+    resource_id_vars:
+      bucket_name: tf-sample-bucket
+      job_id: tf-job
+  - name: storage_batch_operations_set_object_acls
+    primary_resource_id: tf-job
+    ignore_read_extra:
+      - delete_protection
+    resource_id_vars:
+      bucket_name: tf-sample-bucket
+      job_id: tf-job
+  - name: storage_batch_operations_set_object_acls_remove_entities
+    primary_resource_id: tf-job
+    exclude_basic_doc: true
+    ignore_read_extra:
+      - delete_protection
+    resource_id_vars:
+      bucket_name: tf-sample-bucket
+      job_id: tf-job
+  - name: storage_batch_operations_update_object_custom_context
+    primary_resource_id: tf-job
+    ignore_read_extra:
+      - delete_protection
+    resource_id_vars:
+      bucket_name: tf-sample-bucket
+      job_id: tf-job
+  - name: storage_batch_operations_update_object_custom_context_clear_keys
+    primary_resource_id: tf-job
+    exclude_basic_doc: true
+    ignore_read_extra:
+      - delete_protection
+    resource_id_vars:
+      bucket_name: tf-sample-bucket
+      job_id: tf-job
+  - name: storage_batch_operations_update_object_custom_context_clear_all
+    primary_resource_id: tf-job
+    exclude_basic_doc: true
+    ignore_read_extra:
+      - delete_protection
+    resource_id_vars:
+      bucket_name: tf-sample-bucket
+      job_id: tf-job
+  - name: storage_batch_operations_update_object_custom_context_unset_value
+    primary_resource_id: tf-job
+    exclude_basic_doc: true
+    ignore_read_extra:
+      - delete_protection
+    resource_id_vars:
+      bucket_name: tf-sample-bucket
+      job_id: tf-job
 virtual_fields:
   - name: delete_protection
     type: Boolean
@@ -324,6 +385,8 @@ properties:
       - put_metadata
       - rewrite_object
       - put_object_hold
+      - update_object_custom_context
+      - set_object_acls
     custom_flatten: templates/terraform/custom_flatten/storage_batch_operations_job_delete_object.go.tmpl
     properties:
       - name: permanentObjectDeletionEnabled
@@ -341,6 +404,8 @@ properties:
       - put_metadata
       - rewrite_object
       - put_object_hold
+      - update_object_custom_context
+      - set_object_acls
     properties:
       - name: customTime
         type: String
@@ -354,6 +419,7 @@ properties:
           - put_metadata.0.cache_control
           - put_metadata.0.custom_metadata
           - put_metadata.0.custom_time
+          - put_metadata.0.object_retention
       - name: contentDisposition
         type: String
         description: Content-Disposition of the object data.
@@ -366,6 +432,7 @@ properties:
           - put_metadata.0.cache_control
           - put_metadata.0.custom_metadata
           - put_metadata.0.custom_time
+          - put_metadata.0.object_retention
       - name: contentEncoding
         type: String
         description: Content Encoding of the object data.
@@ -378,6 +445,7 @@ properties:
           - put_metadata.0.cache_control
           - put_metadata.0.custom_metadata
           - put_metadata.0.custom_time
+          - put_metadata.0.object_retention
       - name: contentType
         type: String
         description: Content-Type of the object data.
@@ -390,6 +458,7 @@ properties:
           - put_metadata.0.cache_control
           - put_metadata.0.custom_metadata
           - put_metadata.0.custom_time
+          - put_metadata.0.object_retention
       - name: contentLanguage
         type: String
         description: Content-Language of the object data.
@@ -402,6 +471,7 @@ properties:
           - put_metadata.0.cache_control
           - put_metadata.0.custom_metadata
           - put_metadata.0.custom_time
+          - put_metadata.0.object_retention
       - name: cacheControl
         type: String
         description: Cache-Control directive to specify caching behavior of object data. If omitted and object is accessible to all anonymous users, the default will be public, max-age=3600
@@ -414,6 +484,7 @@ properties:
           - put_metadata.0.cache_control
           - put_metadata.0.custom_metadata
           - put_metadata.0.custom_time
+          - put_metadata.0.object_retention
       - name: customMetadata
         type: KeyValuePairs
         description: User-provided metadata, in key/value pairs.
@@ -426,6 +497,51 @@ properties:
           - put_metadata.0.cache_control
           - put_metadata.0.custom_metadata
           - put_metadata.0.custom_time
+          - put_metadata.0.object_retention
+      - name: objectRetention
+        type: NestedObject
+        description: |
+          Updates objects' retention configuration. To clear an object's retention,
+          both `retention_mode` and `retain_until_time` must be left unset (omitted).
+          An object with `LOCKED` retention mode cannot have its retention cleared or
+          its `retain_until_time` reduced.
+        immutable: true
+        allow_empty_object: true
+        send_empty_value: true
+        at_least_one_of:
+          - put_metadata.0.content_disposition
+          - put_metadata.0.content_encoding
+          - put_metadata.0.content_language
+          - put_metadata.0.content_type
+          - put_metadata.0.cache_control
+          - put_metadata.0.custom_metadata
+          - put_metadata.0.custom_time
+          - put_metadata.0.object_retention
+        properties:
+          - name: retainUntilTime
+            type: String
+            description: |
+              The object's retention expiration time, during which the object is
+              protected from being deleted or overwritten. Must be specified in
+              RFC 3339 format (for example, `2026-12-31T23:59:59Z`).
+              To clear an object's retention, leave both `retention_mode` and
+              `retain_until_time` unset.
+            immutable: true
+            required_with:
+              - put_metadata.0.object_retention.0.retention_mode
+          - name: retentionMode
+            type: Enum
+            description: |
+              The retention mode of the object.
+              When the retention mode is `LOCKED`, `retain_until_time` cannot be removed or reduced.
+              When the retention mode is `UNLOCKED`, `retain_until_time` can be removed or modified.
+              To clear an object's retention, leave both `retention_mode` and `retain_until_time` unset.
+            immutable: true
+            required_with:
+              - put_metadata.0.object_retention.0.retain_until_time
+            enum_values:
+              - LOCKED
+              - UNLOCKED
   - name: rewriteObject
     type: NestedObject
     description: allows to update encryption key for objects in bucket.
@@ -435,6 +551,8 @@ properties:
       - put_metadata
       - rewrite_object
       - put_object_hold
+      - update_object_custom_context
+      - set_object_acls
     properties:
       - name: kmsKey
         type: String
@@ -467,6 +585,8 @@ properties:
       - put_metadata
       - rewrite_object
       - put_object_hold
+      - update_object_custom_context
+      - set_object_acls
     properties:
       - name: eventBasedHold
         type: String
@@ -480,6 +600,119 @@ properties:
         immutable: true
         validation:
           function: validation.StringInSlice([]string{"SET", "UNSET"}, false)
+  - name: updateObjectCustomContext
+    type: NestedObject
+    description: |
+      Updates object custom contexts.
+    immutable: true
+    exactly_one_of:
+      - delete_object
+      - put_metadata
+      - rewrite_object
+      - put_object_hold
+      - update_object_custom_context
+      - set_object_acls
+    properties:
+      - name: customContextUpdates
+        type: NestedObject
+        description: |
+          A collection of updates to apply to specific custom contexts.
+          Use this to add, update, or delete individual contexts by key.
+          Cannot be set when `clear_all` is `true`.
+        immutable: true
+        properties:
+          - name: updates
+            type: Map
+            description: |
+              Insert or update the existing custom contexts.
+              A key cannot be present in both `updates` and `keys_to_clear`.
+            immutable: true
+            key_name: key
+            value_type:
+              type: NestedObject
+              properties:
+                - name: value
+                  type: String
+                  description: |
+                    The value of the object custom context.
+                    If set, `value` cannot be an empty string.
+                    If unset, `value` is ignored and no changes are made to the `value` field of the custom context payload.
+                  immutable: true
+          - name: keysToClear
+            type: Array
+            description: |
+              Custom contexts to clear by key.
+              A key cannot be present in both `updates` and `keys_to_clear`.
+            immutable: true
+            item_type:
+              type: String
+      - name: clearAll
+        type: Boolean
+        description: |
+          If set to `true`, all existing object custom contexts are deleted.
+          Cannot be set to `true` together with `custom_context_updates`.
+        immutable: true
+  - name: setObjectAcls
+    type: NestedObject
+    description: |
+      Updates object ACLs. Only supported on buckets with uniform bucket-level access disabled.
+    immutable: true
+    exactly_one_of:
+      - delete_object
+      - put_metadata
+      - rewrite_object
+      - put_object_hold
+      - update_object_custom_context
+      - set_object_acls
+    properties:
+      - name: accessControlsUpdates
+        type: NestedObject
+        description: |
+          Add, update, or remove grants from the object's existing ACLs.
+        required: true
+        immutable: true
+        properties:
+          - name: grants
+            type: Array
+            description: |
+              Grants to add or update. If a grant for the same entity exists, its role is updated.
+              An entity cannot be in both `grants` and `remove_entities`.
+            immutable: true
+            at_least_one_of:
+              - set_object_acls.0.access_controls_updates.0.grants
+              - set_object_acls.0.access_controls_updates.0.remove_entities
+            item_type:
+              type: NestedObject
+              properties:
+                - name: entity
+                  type: String
+                  description: |
+                    The entity holding the permission.
+                    Possible values include `allUsers` and `allAuthenticatedUsers`.
+                    See [ObjectAccessControl](https://cloud.google.com/storage/docs/storagebatchoperations/reference/rest/v1/SetObjectAcls#ObjectAccessControl) for allowed values.
+                  required: true
+                  immutable: true
+                - name: role
+                  type: String
+                  description: |
+                    The role to grant.
+                    Possible values include `READER` and `OWNER`.
+                    See [ObjectAccessControl](https://cloud.google.com/storage/docs/storagebatchoperations/reference/rest/v1/SetObjectAcls#ObjectAccessControl) for allowed values.
+                  required: true
+                  immutable: true
+          - name: removeEntities
+            type: Array
+            description: |
+              Entities for which all grants should be removed.
+              Possible values include `allUsers` and `allAuthenticatedUsers`.
+              An entity cannot be in both `grants` and `remove_entities`.
+              See [AccessControlsUpdates](https://cloud.google.com/storage/docs/storagebatchoperations/reference/rest/v1/SetObjectAcls#AccessControlsUpdates) for allowed values.
+            immutable: true
+            at_least_one_of:
+              - set_object_acls.0.access_controls_updates.0.grants
+              - set_object_acls.0.access_controls_updates.0.remove_entities
+            item_type:
+              type: String
   - name: description
     type: String
     description: A description provided by the user for the job. Its max length is 1024 bytes when Unicode-encoded.

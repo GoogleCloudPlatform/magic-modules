@@ -1,0 +1,29 @@
+resource "google_storage_bucket" "bucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "us-central1"
+  uniform_bucket_level_access = true
+  force_destroy               = true
+}
+
+resource "google_storage_batch_operations_job" "{{$.PrimaryResourceId}}" {
+  job_id = "{{index $.ResourceIdVars "job_id"}}"
+  bucket_list {
+    buckets {
+      bucket = google_storage_bucket.bucket.name
+      prefix_list {
+        included_object_prefixes = [
+          "bkt"
+        ]
+      }
+    }
+  }
+  update_object_custom_context {
+    clear_all = false
+    custom_context_updates {
+      keys_to_clear = [
+        "context-key"
+      ]
+    }
+  }
+  delete_protection = false
+}
