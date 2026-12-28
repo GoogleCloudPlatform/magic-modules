@@ -2,11 +2,9 @@ package acctest
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
-	"math"
 	"os"
 	"reflect"
 	"runtime"
@@ -32,14 +30,11 @@ import (
 const EnvCheckOutputFields = "TF_ACC_CHECK_OUTPUT_FIELDS"
 
 // globalOutputFieldExclusions holds cross-provider patterns applied to every
-// managed resource. Patterns support "field.path", "block.*", "*", and
-// "field?zero" (allows SDKv2 0/false).
+// managed resource ("field.path", "block.*", or "*").
 //
 // Prefer marking MMv1 fields with `ignore_output_check: true` or calling
 // ExcludeOutputFields from a service's *_test.go init() so diffs stay product-scoped.
-var globalOutputFieldExclusions = []string{
-	"satisfies_pzs?zero", // SDKv2 bool defaults to false unless PZS is enforced
-}
+var globalOutputFieldExclusions []string
 
 var (
 	registeredExclusionsMu sync.Mutex
@@ -55,21 +50,10 @@ func ExcludeOutputFields(resourceType string, patterns ...string) {
 	registeredExclusionsMu.Unlock()
 }
 
-type fieldStatus uint8
-
-const (
-	statusUnset fieldStatus = iota
-	statusZeroOrUnset
-	statusPopulated
-)
-
-func (s fieldStatus) String() string {
-	return [...]string{"UNSET", "ZERO_OR_UNSET", "POPULATED"}[s]
-}
-
 func mergeOutputFieldExclusions(productExclusions map[string][]string) map[string][]string {
-	exclusions := map[string][]string{
-		"*": slices.Clone(globalOutputFieldExclusions),
+	exclusions := map[string][]string{}
+	if len(globalOutputFieldExclusions) > 0 {
+		exclusions["*"] = slices.Clone(globalOutputFieldExclusions)
 	}
 	for k, pats := range productExclusions {
 		exclusions[k] = append(exclusions[k], pats...)
@@ -82,27 +66,24 @@ func mergeOutputFieldExclusions(productExclusions map[string][]string) map[strin
 	return exclusions
 }
 
-// exclusionMatch returns (ignore, allowZero) for field on managed resource resType,
-// checking both global/package-wide "*" entries and resource-specific entries.
-func exclusionMatch(exclusions map[string][]string, resType, field string) (ignore, allowZero bool) {
+func isOutputFieldExcluded(exclusions map[string][]string, resType, field string) bool {
 	for _, key := range []string{"*", resType} {
 		for _, raw := range exclusions[key] {
-			pat, zero := strings.CutSuffix(strings.TrimSpace(raw), "?zero")
-			prefix, isPrefix := strings.CutSuffix(pat, ".*")
-			if pat != "*" && pat != field && (!isPrefix || prefix == "" || (field != prefix && !strings.HasPrefix(field, prefix+"."))) {
-				continue
+			pat := strings.TrimSpace(raw)
+			if pat == "*" || pat == field {
+				return true
 			}
-			if !zero {
-				return true, false
+			if prefix, ok := strings.CutSuffix(pat, ".*"); ok && prefix != "" {
+				if field == prefix || strings.HasPrefix(field, prefix+".") {
+					return true
+				}
 			}
-			allowZero = true
 		}
 	}
-	return false, allowZero
+	return false
 }
 
 type resourceOutputSchema struct {
-	isSDKv2     bool
 	leaves      map[string]struct{}
 	mapObjPaths map[string]struct{}
 }
@@ -149,7 +130,7 @@ func resolveSDKOwnerPackage(res *schema.Resource, fallback string) string {
 }
 
 func buildSDKOutputSchema(res *schema.Resource) *resourceOutputSchema {
-	ros := &resourceOutputSchema{isSDKv2: true, leaves: map[string]struct{}{}, mapObjPaths: map[string]struct{}{}}
+	ros := &resourceOutputSchema{leaves: map[string]struct{}{}, mapObjPaths: map[string]struct{}{}}
 	if res == nil {
 		return ros
 	}
@@ -170,6 +151,11 @@ func buildSDKOutputSchema(res *schema.Resource) *resourceOutputSchema {
 				}
 				walk(path, r.Schema, isOut)
 			} else if isOut {
+				// Skip booleans and numbers: SDKv2/proto3 zero values (false/0) cannot
+				// be distinguished reliably from unset fields.
+				if s.Type == schema.TypeBool || s.Type == schema.TypeInt || s.Type == schema.TypeFloat {
+					continue
+				}
 				ros.leaves[path] = struct{}{}
 			}
 		}
@@ -203,6 +189,9 @@ func buildV6OutputSchema(sch *tfprotov6.Schema) *resourceOutputSchema {
 			for k, ct := range obj.AttributeTypes {
 				walkType(joinSchemaPath(path, k), ct)
 			}
+			return
+		}
+		if ty != nil && (ty.Is(tftypes.Bool) || ty.Is(tftypes.Number)) {
 			return
 		}
 		ros.leaves[path] = struct{}{}
@@ -252,12 +241,14 @@ func joinSchemaPath(prefix, name string) string {
 	return prefix + "." + name
 }
 
-func observeAttrValues(prefix string, val interface{}, ros *resourceOutputSchema, record func(string, fieldStatus)) {
+func observeAttrValues(prefix string, val interface{}, ros *resourceOutputSchema, record func(string)) {
 	if val == nil {
 		return
 	}
 	if _, isLeaf := ros.leaves[prefix]; isLeaf {
-		record(prefix, classifyLeafValue(val, ros.isSDKv2))
+		if isPopulated(val) {
+			record(prefix)
+		}
 		return
 	}
 	switch v := val.(type) {
@@ -282,38 +273,19 @@ func observeAttrValues(prefix string, val interface{}, ros *resourceOutputSchema
 	}
 }
 
-func classifyLeafValue(val interface{}, isSDKv2 bool) fieldStatus {
+func isPopulated(val interface{}) bool {
 	switch v := val.(type) {
 	case nil:
-		return statusUnset
+		return false
 	case string:
-		if v != "" {
-			return statusPopulated
-		}
-	case bool:
-		if v || !isSDKv2 {
-			return statusPopulated
-		}
-		return statusZeroOrUnset
-	case json.Number:
-		if f, err := v.Float64(); err == nil && !math.IsNaN(f) {
-			if f != 0 || !isSDKv2 {
-				return statusPopulated
-			}
-			return statusZeroOrUnset
-		}
+		return v != ""
 	case []interface{}:
-		if len(v) > 0 {
-			return statusPopulated
-		}
+		return len(v) > 0
 	case map[string]interface{}:
-		if len(v) > 0 {
-			return statusPopulated
-		}
+		return len(v) > 0
 	default:
-		return statusPopulated
+		return true
 	}
-	return statusUnset
 }
 
 type packageOutputCollector struct {
@@ -322,7 +294,7 @@ type packageOutputCollector struct {
 	schemas    map[string]*resourceOutputSchema
 	exclusions map[string][]string
 	warnOnly   bool
-	observed   map[string]map[string]fieldStatus // resType -> fieldPath -> best status
+	observed   map[string]map[string]bool // resType -> fieldPath -> populated
 }
 
 func (c *packageOutputCollector) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, _ *plancheck.CheckPlanResponse) {
@@ -353,13 +325,11 @@ func (c *packageOutputCollector) CheckPlan(_ context.Context, req plancheck.Chec
 		}
 		fields := c.observed[res.Type]
 		if fields == nil {
-			fields = map[string]fieldStatus{}
+			fields = map[string]bool{}
 			c.observed[res.Type] = fields
 		}
-		observeAttrValues("", res.AttributeValues, ros, func(path string, st fieldStatus) {
-			if st > fields[path] {
-				fields[path] = st
-			}
+		observeAttrValues("", res.AttributeValues, ros, func(path string) {
+			fields[path] = true
 		})
 	}
 }
@@ -373,19 +343,13 @@ func (c *packageOutputCollector) finalize(exitCode int, stderr io.Writer) int {
 
 	var buf strings.Builder
 	for _, resType := range slices.Sorted(maps.Keys(c.observed)) {
-		best := c.observed[resType]
+		populated := c.observed[resType]
 		var missing []string
 		for _, leaf := range slices.Sorted(maps.Keys(c.schemas[resType].leaves)) {
-			ignore, allowZero := exclusionMatch(c.exclusions, resType, leaf)
-			st := best[leaf]
-			if ignore || st == statusPopulated || (allowZero && st == statusZeroOrUnset) {
+			if populated[leaf] || isOutputFieldExcluded(c.exclusions, resType, leaf) {
 				continue
 			}
-			hint := ""
-			if st == statusZeroOrUnset {
-				hint = fmt.Sprintf(" (SDKv2 0/false; set ignore_output_check: true in MMv1 YAML or register `%s?zero` via ExcludeOutputFields if expected)", leaf)
-			}
-			missing = append(missing, fmt.Sprintf("    - %s: %s%s", leaf, st, hint))
+			missing = append(missing, fmt.Sprintf("    - %s: UNSET", leaf))
 		}
 		if len(missing) > 0 {
 			fmt.Fprintf(&buf, "  %s:\n%s\n", resType, strings.Join(missing, "\n"))
@@ -437,7 +401,7 @@ func RunPackageTestMain(m *testing.M, pkgName string, productExclusions map[stri
 		schemas:    schemas,
 		exclusions: mergeOutputFieldExclusions(productExclusions),
 		warnOnly:   warnOnly,
-		observed:   map[string]map[string]fieldStatus{},
+		observed:   map[string]map[string]bool{},
 	}
 	activePackageCollector.Store(c)
 	defer activePackageCollector.Store(nil)

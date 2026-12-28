@@ -3,7 +3,6 @@ package acctest
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"maps"
 	"regexp"
 	"slices"
@@ -27,11 +26,11 @@ func syntheticOutputSchemas() map[string]*resourceOutputSchema {
 			"legacy_field":       {Type: schema.TypeString, Computed: true, Deprecated: "old"},
 			"satisfies_pzs":      {Type: schema.TypeBool, Computed: true},
 			"size":               {Type: schema.TypeInt, Computed: true},
-			"reconciling":        {Type: schema.TypeBool, Computed: true},
+			"ratio":              {Type: schema.TypeFloat, Computed: true},
 			"tags":               {Type: schema.TypeList, Computed: true, Elem: &schema.Schema{Type: schema.TypeString}},
 			"effective_labels":   {Type: schema.TypeMap, Computed: true, Elem: &schema.Schema{Type: schema.TypeString}},
 			"api_defaulted":      {Type: schema.TypeString, Optional: true, Computed: true},
-			"error":              {Type: schema.TypeList, Computed: true, Elem: &schema.Resource{Schema: map[string]*schema.Schema{"code": {Type: schema.TypeInt, Computed: true}}}},
+			"error":              {Type: schema.TypeList, Computed: true, Elem: &schema.Resource{Schema: map[string]*schema.Schema{"message": {Type: schema.TypeString, Computed: true}}}},
 			"used_by":            {Type: schema.TypeList, Computed: true, Elem: &schema.Resource{Schema: map[string]*schema.Schema{"reference": {Type: schema.TypeString, Computed: true}}}},
 			"cdn_policy":         {Type: schema.TypeList, Optional: true, Elem: &schema.Resource{Schema: map[string]*schema.Schema{"signed_url_key_names": {Type: schema.TypeList, Computed: true, Elem: &schema.Schema{Type: schema.TypeString}}}}},
 		},
@@ -65,11 +64,6 @@ func syntheticOutputSchemas() map[string]*resourceOutputSchema {
 }
 
 func TestOutputFieldSchemaDiscovery_LiveProvider(t *testing.T) {
-	exclusions := mergeOutputFieldExclusions(nil)
-	if ig, z := exclusionMatch(exclusions, "google_any_resource", "satisfies_pzs"); ig || !z {
-		t.Errorf("expected global wildcard satisfies_pzs?zero, got ignore=%v allowZero=%v", ig, z)
-	}
-
 	compute, err := loadPackageOutputSchemas("compute")
 	if err != nil || compute["google_compute_network_endpoint_group"] == nil || compute["google_storage_bucket"] != nil {
 		t.Fatalf("unexpected compute schemas (err=%v)", err)
@@ -77,42 +71,36 @@ func TestOutputFieldSchemaDiscovery_LiveProvider(t *testing.T) {
 	if _, ok := compute["google_compute_network_endpoint_group"].leaves["self_link"]; !ok {
 		t.Errorf("expected self_link leaf on google_compute_network_endpoint_group")
 	}
-	if storage, err := loadPackageOutputSchemas("storage"); err != nil || storage["google_storage_notification"] == nil || storage["google_storage_notification"].isSDKv2 {
+	if storage, err := loadPackageOutputSchemas("storage"); err != nil || storage["google_storage_notification"] == nil {
 		t.Errorf("storage should own Framework resource google_storage_notification (err=%v)", err)
 	}
 }
 
 func TestOutputFieldObservationAndExclusionMerge(t *testing.T) {
 	schemas := syntheticOutputSchemas()
+	// Booleans, ints, floats, deprecated fields, and optional+computed fields are omitted.
 	wantSDK := []string{
 		"cdn_policy.signed_url_key_names", "creation_timestamp", "effective_labels",
-		"error.code", "id", "reconciling", "satisfies_pzs", "size", "tags", "used_by.reference",
+		"error.message", "id", "tags", "used_by.reference",
 	}
 	if got := slices.Sorted(maps.Keys(schemas["google_test_sdk_resource"].leaves)); !slices.Equal(got, wantSDK) {
 		t.Fatalf("SDKv2 leaves = %v, want %v", got, wantSDK)
 	}
-	wantFW := []string{"false_bool", "id", "named_endpoints.uri", "single_status.enabled", "single_status.state", "zero_int"}
+	wantFW := []string{"id", "named_endpoints.uri", "single_status.state"}
 	if got := slices.Sorted(maps.Keys(schemas["google_test_fw_resource"].leaves)); !slices.Equal(got, wantFW) {
 		t.Fatalf("Framework leaves = %v, want %v", got, wantFW)
 	}
 
-	fwGot := map[string]fieldStatus{}
+	fwGot := map[string]bool{}
 	observeAttrValues("", map[string]interface{}{
-		"id": nil, "zero_int": json.Number("0"), "false_bool": false,
-		"single_status":   map[string]interface{}{"state": "ACTIVE", "enabled": false},
+		"id":              nil,
+		"single_status":   map[string]interface{}{"state": "ACTIVE"},
 		"named_endpoints": map[string]interface{}{"primary": map[string]interface{}{"uri": "https://example.com"}},
-	}, schemas["google_test_fw_resource"], func(p string, st fieldStatus) {
-		if st > fwGot[p] {
-			fwGot[p] = st
-		}
+	}, schemas["google_test_fw_resource"], func(p string) {
+		fwGot[p] = true
 	})
-	for f, want := range map[string]fieldStatus{
-		"id": statusUnset, "zero_int": statusPopulated, "false_bool": statusPopulated,
-		"single_status.state": statusPopulated, "single_status.enabled": statusPopulated, "named_endpoints.uri": statusPopulated,
-	} {
-		if fwGot[f] != want {
-			t.Errorf("Framework %q = %s, want %s", f, fwGot[f], want)
-		}
+	if fwGot["id"] || !fwGot["single_status.state"] || !fwGot["named_endpoints.uri"] {
+		t.Errorf("unexpected Framework observations: %v", fwGot)
 	}
 
 	t.Cleanup(func() {
@@ -121,18 +109,16 @@ func TestOutputFieldObservationAndExclusionMerge(t *testing.T) {
 		registeredExclusionsMu.Unlock()
 	})
 	ExcludeOutputFields("*", "package_wide_field")
-	ExcludeOutputFields("google_test_sdk_resource", "size?zero", "reconciling")
+	ExcludeOutputFields("google_test_sdk_resource", "tags")
 
 	exclusions := mergeOutputFieldExclusions(map[string][]string{
-		"google_test_sdk_resource": {"error.*", "reconciling?zero"},
+		"google_test_sdk_resource": {"error.*"},
 	})
-	igPZS, zPZS := exclusionMatch(exclusions, "google_test_sdk_resource", "satisfies_pzs")
-	igPkg, _ := exclusionMatch(exclusions, "google_test_sdk_resource", "package_wide_field")
-	igErr, _ := exclusionMatch(exclusions, "google_test_sdk_resource", "error.code")
-	igSize, zSize := exclusionMatch(exclusions, "google_test_sdk_resource", "size")
-	igRec, _ := exclusionMatch(exclusions, "google_test_sdk_resource", "reconciling")
-	if igPZS || !zPZS || !igPkg || !igErr || igSize || !zSize || !igRec {
-		t.Errorf("unexpected merged exclusion matches: pzs=(%v,%v) pkg=%v err=%v size=(%v,%v) rec=%v", igPZS, zPZS, igPkg, igErr, igSize, zSize, igRec)
+	if !isOutputFieldExcluded(exclusions, "google_test_sdk_resource", "package_wide_field") ||
+		!isOutputFieldExcluded(exclusions, "google_test_sdk_resource", "error.message") ||
+		!isOutputFieldExcluded(exclusions, "google_test_sdk_resource", "tags") ||
+		isOutputFieldExcluded(exclusions, "google_test_sdk_resource", "creation_timestamp") {
+		t.Errorf("unexpected merged exclusion matches: %v", exclusions)
 	}
 }
 
@@ -151,7 +137,7 @@ func TestExtendWithOutputFieldChecks_StepSelection(t *testing.T) {
 		t.Fatalf("expected no checks injected when collector is inactive")
 	}
 
-	activePackageCollector.Store(&packageOutputCollector{pkgName: "compute", schemas: syntheticOutputSchemas(), observed: map[string]map[string]fieldStatus{}})
+	activePackageCollector.Store(&packageOutputCollector{pkgName: "compute", schemas: syntheticOutputSchemas(), observed: map[string]map[string]bool{}})
 	t.Cleanup(func() { activePackageCollector.Store(nil) })
 
 	ext := extendWithOutputFieldChecks(tc)
@@ -169,9 +155,9 @@ func TestPackageOutputCollector_ManagedOnlySplitAndExclusions(t *testing.T) {
 		pkgName: "compute",
 		schemas: syntheticOutputSchemas(),
 		exclusions: mergeOutputFieldExclusions(map[string][]string{
-			"google_test_sdk_resource": {"error.*", "reconciling?zero"},
+			"google_test_sdk_resource": {"error.*"},
 		}),
-		observed: map[string]map[string]fieldStatus{},
+		observed: map[string]map[string]bool{},
 	}
 	var resp plancheck.CheckPlanResponse
 	c.CheckPlan(context.Background(), plancheck.CheckPlanRequest{
@@ -181,8 +167,8 @@ func TestPackageOutputCollector_ManagedOnlySplitAndExclusions(t *testing.T) {
 				{Mode: tfjson.DataResourceMode, Type: "google_test_fw_resource", AttributeValues: map[string]interface{}{}},
 				{Mode: tfjson.ManagedResourceMode, Type: "google_other_pkg_helper", AttributeValues: map[string]interface{}{"id": ""}},
 				{Mode: tfjson.ManagedResourceMode, Type: "google_test_sdk_resource", AttributeValues: map[string]interface{}{
-					"id": "1", "creation_timestamp": "2026-12-23", "satisfies_pzs": false, "size": json.Number("0"),
-					"reconciling": false, "tags": []interface{}{"a"}, "effective_labels": map[string]interface{}{"k": "v"},
+					"id": "1", "creation_timestamp": "2026-12-23",
+					"tags": []interface{}{"a"}, "effective_labels": map[string]interface{}{"k": "v"},
 				}},
 			},
 		}}}},
@@ -192,12 +178,12 @@ func TestPackageOutputCollector_ManagedOnlySplitAndExclusions(t *testing.T) {
 	if code := c.finalize(0, &stderr); code != 1 {
 		t.Fatalf("expected exitCode 1, got %d", code)
 	}
-	for _, want := range []string{"size: ZERO_OR_UNSET", "size?zero", "used_by.reference: UNSET", "cdn_policy.signed_url_key_names: UNSET"} {
+	for _, want := range []string{"used_by.reference: UNSET", "cdn_policy.signed_url_key_names: UNSET"} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("expected %q in stderr:\n%s", want, stderr.String())
 		}
 	}
-	for _, notWant := range []string{"error.code", "reconciling", "satisfies_pzs", "google_other_pkg_helper", "google_test_fw_resource"} {
+	for _, notWant := range []string{"error.message", "satisfies_pzs", "size", "google_other_pkg_helper", "google_test_fw_resource"} {
 		if strings.Contains(stderr.String(), notWant) {
 			t.Errorf("unexpected %q in stderr:\n%s", notWant, stderr.String())
 		}
@@ -220,7 +206,7 @@ func TestPackageOutputCollector_ManagedOnlySplitAndExclusions(t *testing.T) {
 				Resources: []*tfjson.StateResource{{
 					Mode: tfjson.ManagedResourceMode, Type: "google_test_sdk_resource",
 					AttributeValues: map[string]interface{}{
-						"size": json.Number("5"), "used_by": []interface{}{map[string]interface{}{"reference": "r1"}},
+						"used_by":    []interface{}{map[string]interface{}{"reference": "r1"}},
 						"cdn_policy": []interface{}{map[string]interface{}{"signed_url_key_names": []interface{}{"k1"}}},
 					},
 				}},

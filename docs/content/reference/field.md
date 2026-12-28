@@ -198,9 +198,8 @@ ignore_read: true
 ### `ignore_output_check`
 If true, excludes this `output: true` field (or nested output block and all of
 its descendants) from passive `TF_ACC_CHECK_OUTPUT_FIELDS` verification. Use
-only for output fields that legitimately remain unset, SDKv2 zero-valued
-(`0`/`false`), or flaky across a service package's acceptance tests, with an
-adjacent YAML comment explaining why.
+only for output fields that legitimately remain unset or flaky across a service
+package's acceptance tests, with an adjacent YAML comment explaining why.
 
 Example:
 
