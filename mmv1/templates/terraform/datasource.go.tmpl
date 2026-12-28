@@ -97,14 +97,14 @@ func DataSource{{ .ResourceName -}}() *schema.Resource {
 	{{ $path }}.Sensitive = true
 	{{- end }}
 
-	return &schema.Resource{
+  return &schema.Resource{
 		Read:   dataSource{{ $.ResourceName -}}Read,
 		Schema: dsSchema,
 	}
 }
 
 func dataSource{{ $.ResourceName -}}Read(d *schema.ResourceData, meta interface{}) error {
-	config := meta.(*transport_tpg.Config)
+  config := meta.(*transport_tpg.Config)
 
 	{{- if $.DatasourceHasOptionalLocation }}
 	{{- $loc := $.DatasourceLocationProperty }}
@@ -130,14 +130,14 @@ func dataSource{{ $.ResourceName -}}Read(d *schema.ResourceData, meta interface{
 	{{ customTemplate $ $.Datasource.PreRead false -}}
 	{{- end }}
 
-	id, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, "{{ $.IdFormat -}}")
-	if err != nil {
+  id, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(d, config, "{{ $.IdFormat -}}")
+  if err != nil {
 		return fmt.Errorf("Error constructing id: %s", err)
-	}
+  }
 
-	d.SetId(id)
+  d.SetId(id)
 
-	err = resource{{ $.ResourceName -}}Read(d, meta)
+  err = resource{{ $.ResourceName -}}Read(d, meta)
 	if err != nil {
 		return err
 	}
@@ -168,5 +168,5 @@ func dataSource{{ $.ResourceName -}}Read(d *schema.ResourceData, meta interface{
 	{{ customTemplate $ $.Datasource.PostRead false -}}
 	{{- end }}
 
-	return nil
+  return nil
 }

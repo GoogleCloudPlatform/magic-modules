@@ -90,7 +90,7 @@ func TestAccDataSource{{ $.Res.ResourceName }}_basic(t *testing.T) {
 							},
 						),
 					{{- else }}
-						acctest.CheckDataSourceStateMatchesResourceState("data.{{ $sample.ResourceType $.Res.TerraformName }}.default", "{{ $sample.ResourceType $.Res.TerraformName }}.{{ $sample.PrimaryResourceId }}"),
+										acctest.CheckDataSourceStateMatchesResourceState("data.{{ $sample.ResourceType $.Res.TerraformName }}.default", "{{ $sample.ResourceType $.Res.TerraformName }}.{{ $sample.PrimaryResourceId }}"),
 					{{- end }}
 					),
 			},
