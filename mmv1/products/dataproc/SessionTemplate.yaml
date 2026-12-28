@@ -342,10 +342,7 @@ properties:
         description: |
           Display name, shown in the Jupyter kernelspec card.
   - name: sparkConnectSession
-    type: NestedObject
+    type: EmptyObject
     description: |
       Spark connect configuration for an interactive session.
     diff_suppress_func: tpgresource.EmptyOrUnsetBlockDiffSuppress
-    allow_empty_object: true
-    send_empty_value: true
-    properties: [] # Meant to be an empty object with no properties.

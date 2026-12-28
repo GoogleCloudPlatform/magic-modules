@@ -285,19 +285,16 @@ properties:
               - 'schedule_options_v2.0.time_based_schedule.0.start_time'
               - 'schedule_options_v2.0.time_based_schedule.0.end_time'
       - name: 'manualSchedule'
-        type: NestedObject
+        type: EmptyObject
         description: |
           Manual transfer schedule. If set, the transfer run will not be
           auto-scheduled by the system, unless the client invokes
           StartManualTransferRuns. This is equivalent to
           disable_auto_scheduling = true.
-        allow_empty_object: true
-        send_empty_value: true
         exactly_one_of:
           - 'schedule_options_v2.0.time_based_schedule'
           - 'schedule_options_v2.0.manual_schedule'
           - 'schedule_options_v2.0.event_driven_schedule'
-        properties: []
       - name: 'eventDrivenSchedule'
         type: NestedObject
         description: |

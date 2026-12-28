@@ -1603,15 +1603,12 @@ properties:
                     Required. Specifies percent of the traffic to this Runtime Revision.
                   required: true
       - name: 'trafficSplitAlwaysLatest'
-        type: NestedObject
+        type: EmptyObject
         conflicts:
           - 'traffic_config.0.traffic_split_manual'
         description: |-
           Optional. Traffic distribution configuration, where all traffic is sent to the
           latest Runtime Revision.
-        properties: []
-        send_empty_value: true
-        allow_empty_object: true
   - name: 'url'
     type: String
     min_version: 'beta'

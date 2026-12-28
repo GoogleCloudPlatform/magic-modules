@@ -2708,14 +2708,12 @@ properties:
                             `service-<PROJECT-NUMBER>@gcp-sa-ces.iam.gserviceaccount.com`.
                           output: true
                     - name: serviceAgentIdTokenAuthConfig
-                      type: NestedObject
+                      type: EmptyObject
                       description: |-
                         Configurations for authentication with [ID
                         token](https://cloud.google.com/docs/authentication/token-types#id) generated
                         from service agent.
-                      allow_empty_object: true
                       output: true
-                      properties: [] # Explicitly show no properties
                 - name: description
                   type: String
                   description: |-

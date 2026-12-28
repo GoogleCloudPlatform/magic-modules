@@ -578,23 +578,14 @@ properties:
                               Specifies the required spatial relationship between the bounding boxes of the target finding and the context infoType findings.
                             properties:
                               - name: encloses
-                                type: NestedObject
+                                type: EmptyObject
                                 description: Defines a condition where one bounding box encloses another.
-                                send_empty_value: true
-                                allow_empty_object: true
-                                properties: []
                               - name: fullyInside
-                                type: NestedObject
+                                type: EmptyObject
                                 description: Defines a condition where one bounding box is fully inside another.
-                                send_empty_value: true
-                                allow_empty_object: true
-                                properties: []
                               - name: overlaps
-                                type: NestedObject
+                                type: EmptyObject
                                 description: Defines a condition for overlapping bounding boxes.
-                                send_empty_value: true
-                                allow_empty_object: true
-                                properties: []
       - name: customInfoTypes
         type: Array
         description: |
@@ -711,13 +702,10 @@ properties:
                         A url representing a file or path (no wildcards) in Cloud Storage. Example: `gs://[BUCKET_NAME]/dictionary.txt`
                       required: true
             - name: surrogateType
-              type: NestedObject
+              type: EmptyObject
               description: |
                 Message for detecting output from deidentification transformations that support reversing.
               immutable: true
-              send_empty_value: true
-              allow_empty_object: true
-              properties: []
             - name: storedType
               type: NestedObject
               description: A reference to a StoredInfoType to use with scanning.

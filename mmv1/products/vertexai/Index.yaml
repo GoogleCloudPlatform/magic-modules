@@ -193,13 +193,10 @@ properties:
                     immutable: true
                     default_from_api: true
               - name: bruteForceConfig
-                type: NestedObject
+                type: EmptyObject
                 description: |-
                   Configuration options for using brute force search, which simply implements the
                   standard linear search in the database for each query.
-                send_empty_value: true
-                allow_empty_object: true
-                properties: []
   - name: metadataSchemaUri
     type: String
     description: Points to a YAML file stored on Google Cloud Storage describing additional information about the Index, that is specific to it. Unset if the Index does not have any additional information.

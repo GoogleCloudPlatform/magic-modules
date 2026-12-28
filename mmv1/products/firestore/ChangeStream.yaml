@@ -88,15 +88,12 @@ properties:
       A duration in seconds with up to nine fractional digits, ending with 's'. Example: "86400s".
     required: true
   - name: databaseScope
-    type: NestedObject
+    type: EmptyObject
     description: |
       Tracks changes across all collections in the database.
-    send_empty_value: true
-    allow_empty_object: true
     exactly_one_of:
       - database_scope
       - collection_group_scope
-    properties: []
   - name: collectionGroupScope
     type: NestedObject
     description: |

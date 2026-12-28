@@ -316,13 +316,10 @@ properties:
                 The document processing mode for the data store connection. Should only be set for PUBLIC_WEB and UNSTRUCTURED data stores. If not set it is considered as DOCUMENTS, as this is the legacy mode.
                 See [DocumentProcessingMode](https://cloud.google.com/dialogflow/cx/docs/reference/rest/v3/DataStoreConnection#documentprocessingmode) for valid values.
       - name: fallbackPrompt
-        type: NestedObject
+        type: EmptyObject
         description: |
           Fallback prompt configurations to use.
         required: true
-        allow_empty_object: true
-        send_empty_value: true
-        properties: [] # Meant to be an empty object with no properties.
   - name: functionSpec
     type: NestedObject
     description: |
