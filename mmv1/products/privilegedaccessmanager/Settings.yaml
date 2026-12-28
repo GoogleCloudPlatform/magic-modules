@@ -271,10 +271,19 @@ properties:
                   - NOTIFICATION_MODE_UNSPECIFIED
                   - ENABLED
                   - DISABLED
+              - name: grantActivationScheduled
+                type: Enum
+                description: |
+                  Notification mode for grant activation scheduled.
+                default_from_api: true
+                enum_values:
+                  - NOTIFICATION_MODE_UNSPECIFIED
+                  - ENABLED
+                  - DISABLED
           - name: adminNotifications
             type: NestedObject
             description: |
-              Email notifications specific to Requesters.
+              Email notifications specific to Admins.
             properties:
               - name: grantActivated
                 type: Enum
@@ -307,6 +316,15 @@ properties:
                 type: Enum
                 description: |
                   Notification mode for grant activation failed.
+                default_from_api: true
+                enum_values:
+                  - NOTIFICATION_MODE_UNSPECIFIED
+                  - ENABLED
+                  - DISABLED
+              - name: grantActivationScheduled
+                type: Enum
+                description: |
+                  Notification mode for grant activation scheduled.
                 default_from_api: true
                 enum_values:
                   - NOTIFICATION_MODE_UNSPECIFIED
