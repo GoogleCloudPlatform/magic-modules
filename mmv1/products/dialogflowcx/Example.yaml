@@ -120,6 +120,9 @@ properties:
     item_type:
       type: NestedObject
       properties:
+        # Output-only displayName is omitted from toolUse, playbookInvocation,
+        # flowInvocation, playbookTransition, and flowTransition because the
+        # Dialogflow CX API does not return it on GET.
         - name: userUtterance
           type: NestedObject
           description: |
@@ -154,11 +157,6 @@ properties:
                 The tool that should be used.
                 Format: `projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/tools/<Tool ID>`.
               required: true
-            - name: displayName
-              type: String
-              description: |
-                The display name of the tool.
-              output: true
             - name: action
               type: String
               description: |
@@ -184,11 +182,6 @@ properties:
                 The unique identifier of the playbook.
                 Format: `projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/playbooks/<Playbook ID>`.
               required: true
-            - name: displayName
-              type: String
-              description: |
-                The display name of the playbook.
-              output: true
             - name: playbookInput
               type: NestedObject
               description: |
@@ -230,11 +223,6 @@ properties:
                 The unique identifier of the flow.
                 Format: `projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/flows/<Flow ID>`.
               required: true
-            - name: displayName
-              type: String
-              description: |
-                The display name of the flow.
-              output: true
             - name: flowState
               type: Enum
               description: |
@@ -258,11 +246,6 @@ properties:
                 The unique identifier of the playbook.
                 Format: `projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/playbooks/<Playbook ID>`.
               required: true
-            - name: displayName
-              type: String
-              description: |
-                The display name of the playbook.
-              output: true
         - name: flowTransition
           type: NestedObject
           description: |
@@ -275,30 +258,13 @@ properties:
                 The unique identifier of the flow.
                 Format: `projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/flows/<Flow ID>`.
               required: true
-            - name: displayName
-              type: String
-              description: |
-                The display name of the flow.
-              output: true
   - name: tokenCount
     type: String
     description: |
       Estimated number of tokens current example takes when sent to the LLM.
     output: true
-  - name: createTime
-    type: Time
-    description: |
-      The timestamp of initial example creation.
-
-      Uses RFC 3339, where generated output will always be Z-normalized and uses 0, 3, 6 or 9 fractional digits. Offsets other than "Z" are also accepted. Examples: "2014-10-02T15:01:23Z", "2014-10-02T15:01:23.045123456Z" or "2014-10-02T15:01:23+05:30".
-    output: true
-  - name: updateTime
-    type: Time
-    description: |
-      Last time the example was updated.
-
-      Uses RFC 3339, where generated output will always be Z-normalized and uses 0, 3, 6 or 9 fractional digits. Offsets other than "Z" are also accepted. Examples: "2014-10-02T15:01:23Z", "2014-10-02T15:01:23.045123456Z" or "2014-10-02T15:01:23+05:30".
-    output: true
+  # Output-only createTime and updateTime are omitted because the Dialogflow CX
+  # API does not return them on GET.
   - name: conversationState
     type: Enum
     description: |
