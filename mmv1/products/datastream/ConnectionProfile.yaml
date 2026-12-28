@@ -902,6 +902,29 @@ properties:
             description: |
               A reference to a Secret Manager resource name storing the user's security token.
       - name: oauth2ClientCredentials
+        min_version: beta
+        type: NestedObject
+        allow_empty_object: true
+        description: |
+          OAuth credentials to use for Salesforce authentication.
+        properties:
+          - name: clientId
+            type: String
+            description: |
+              Client ID to use for authentication.
+          - name: clientSecret
+            type: String
+            description: |
+              Client secret to use for authentication.
+            sensitive: true
+            is_missing_in_cai: true
+            # The Datastream API redacts clientSecret to empty string on read.
+            ignore_read: true
+          - name: secretManagerStoredClientSecret
+            type: String
+            description: |
+              A reference to a Secret Manager resource name storing the client secret.
+      - name: oauth2ClientCredentials
         exact_version: ga
         type: NestedObject
         description: |
@@ -931,29 +954,6 @@ properties:
             exactly_one_of:
               - salesforce_profile.0.oauth2_client_credentials.0.client_secret
               - salesforce_profile.0.oauth2_client_credentials.0.secret_manager_stored_client_secret
-      - name: oauth2ClientCredentials
-        min_version: beta
-        type: NestedObject
-        allow_empty_object: true
-        description: |
-          OAuth credentials to use for Salesforce authentication.
-        properties:
-          - name: clientId
-            type: String
-            description: |
-              Client ID to use for authentication.
-          - name: clientSecret
-            type: String
-            description: |
-              Client secret to use for authentication.
-            sensitive: true
-            is_missing_in_cai: true
-            # The Datastream API redacts clientSecret to empty string on read.
-            ignore_read: true
-          - name: secretManagerStoredClientSecret
-            type: String
-            description: |
-              A reference to a Secret Manager resource name storing the client secret.
   - name: spannerProfile
     min_version: beta
     type: NestedObject
