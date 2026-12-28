@@ -3811,8 +3811,8 @@ func flattenBackupConfiguration(backupConfiguration *sqladmin.BackupConfiguratio
 		"location":                       backupConfiguration.Location,
 		"point_in_time_recovery_enabled": backupConfiguration.PointInTimeRecoveryEnabled,
 		"backup_retention_settings":      flattenBackupRetentionSettings(backupConfiguration.BackupRetentionSettings),
-		"transaction_log_retention_days":  backupConfiguration.TransactionLogRetentionDays,
-		"backup_tier":                     backupConfiguration.BackupTier,
+		"transaction_log_retention_days": backupConfiguration.TransactionLogRetentionDays,
+		"backup_tier":                    backupConfiguration.BackupTier,
 		"transactional_log_storage_state": backupConfiguration.TransactionalLogStorageState,
 	}
 
