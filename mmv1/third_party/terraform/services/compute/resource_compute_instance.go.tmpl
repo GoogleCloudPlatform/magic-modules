@@ -3191,10 +3191,8 @@ func populateComputeInstanceResourceData(d *schema.ResourceData, instance map[st
 	}
 	if wicMap, ok := instance["workloadIdentityConfig"].(map[string]interface{}); ok && len(wicMap) > 0 {
 		flattenedWic := flattenInstanceWorkloadIdentityConfig(wicMap)
-		// Shared with instance_from_template and instance_from_machine_image, which omit identity_type from their schemas until follow-up PRs land.
-		_, isFromTemplate := d.GetOk("source_instance_template")
-		_, isFromMachineImage := d.GetOk("source_machine_image")
-		if isFromTemplate || isFromMachineImage {
+		// Shared with instance_from_template, which omits identity_type from its schema until its follow-up PR lands.
+		if _, isFromTemplate := d.GetOk("source_instance_template"); isFromTemplate {
 			flattenedWic = flattenWorkloadIdentityConfig(wicMap)
 		}
 		if err := d.Set("workload_identity_config", flattenedWic); err != nil {
