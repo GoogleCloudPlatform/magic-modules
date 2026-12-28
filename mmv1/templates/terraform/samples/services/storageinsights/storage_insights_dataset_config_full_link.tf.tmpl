@@ -16,11 +16,12 @@ resource "google_project_service" "bigquery" {
   project            = google_project.project.project_id
   service            = "bigquery.googleapis.com"
   disable_on_destroy = false
+  depends_on         = [google_project_service.storageinsights]
 }
 
 resource "time_sleep" "wait_60_seconds" {
   create_duration = "60s"
-  depends_on      = [google_project_service.storageinsights, google_project_service.bigquery]
+  depends_on      = [google_project_service.bigquery]
 }
 
 resource "google_storage_insights_dataset_config" "{{$.PrimaryResourceId}}" {
