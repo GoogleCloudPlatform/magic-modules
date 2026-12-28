@@ -15,7 +15,6 @@ resource "google_discovery_engine_search_engine" "{{$.PrimaryResourceId}}" {
   location       = google_discovery_engine_data_store.kms_key_name.location
   display_name   = "Example Display Name"
   data_store_ids = [google_discovery_engine_data_store.kms_key_name.data_store_id]
-  kms_key_name   = "{{index $.ResourceIdVars "kms_key_name"}}"
   search_engine_config {
   }
 }
