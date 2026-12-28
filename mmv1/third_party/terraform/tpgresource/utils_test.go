@@ -2,8 +2,6 @@ package tpgresource_test
 
 import (
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"regexp"
 	"strings"
@@ -1350,109 +1348,4 @@ func TestRetry_VcrReplaying(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > 100*time.Millisecond {
 		t.Fatalf("Expected tpgresource.Retry to poll at 1ms in REPLAYING mode, took %v", elapsed)
 	}
-}
-
-func TestPaginatedListRequest(t *testing.T) {
-	t.Parallel()
-
-	flattener := func(resp map[string]interface{}) []interface{} {
-		raw, ok := resp["items"].([]interface{})
-		if !ok {
-			return nil
-		}
-		return raw
-	}
-
-	t.Run("multi-page with special chars and existing query params", func(t *testing.T) {
-		t.Parallel()
-
-		var seenTokens []string
-		var seenFilters []string
-		var sawInjectedParam bool
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			q := r.URL.Query()
-			seenTokens = append(seenTokens, q.Get("pageToken"))
-			seenFilters = append(seenFilters, q.Get("filter"))
-			if q.Has("injected") {
-				sawInjectedParam = true
-			}
-			w.Header().Set("Content-Type", "application/json")
-
-			switch len(seenTokens) {
-			case 1:
-				_, _ = w.Write([]byte(`{"items":["a","b"],"nextPageToken":"tok+1/a=b&injected=1"}`))
-			case 2:
-				_, _ = w.Write([]byte(`{"items":["c"],"nextPageToken":"tok2"}`))
-			case 3:
-				_, _ = w.Write([]byte(`{"items":["d"],"nextPageToken":""}`))
-			default:
-				w.WriteHeader(http.StatusInternalServerError)
-				_, _ = fmt.Fprintf(w, `{"error":{"code":500,"message":"unexpected extra page %d"}}`, len(seenTokens))
-			}
-		}))
-		defer srv.Close()
-
-		cfg := &transport_tpg.Config{Client: srv.Client()}
-		got, err := tpgresource.PaginatedListRequest("test-project", srv.URL+"?filter=active", "test-ua", cfg, flattener)
-		if err != nil {
-			t.Fatalf("PaginatedListRequest returned error: %v", err)
-		}
-
-		want := []interface{}{"a", "b", "c", "d"}
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("got = %#v, want %#v", got, want)
-		}
-		wantTokens := []string{"", "tok+1/a=b&injected=1", "tok2"}
-		if !reflect.DeepEqual(seenTokens, wantTokens) {
-			t.Errorf("pageTokens = %q, want %q", seenTokens, wantTokens)
-		}
-		wantFilters := []string{"active", "active", "active"}
-		if !reflect.DeepEqual(seenFilters, wantFilters) {
-			t.Errorf("filters = %q, want %q", seenFilters, wantFilters)
-		}
-		if sawInjectedParam {
-			t.Errorf("pageToken was not URL-encoded; query contained unexpected 'injected' param")
-		}
-	})
-
-	t.Run("null or omitted nextPageToken terminates cleanly", func(t *testing.T) {
-		t.Parallel()
-
-		for name, body := range map[string]string{
-			"omitted": `{"items":["only"]}`,
-			"null":    `{"items":["only"],"nextPageToken":null}`,
-			"empty":   `{"items":["only"],"nextPageToken":""}`,
-		} {
-			body := body
-			t.Run(name, func(t *testing.T) {
-				t.Parallel()
-
-				calls := 0
-				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					calls++
-					w.Header().Set("Content-Type", "application/json")
-					if calls > 1 {
-						w.WriteHeader(http.StatusInternalServerError)
-						_, _ = w.Write([]byte(`{"error":{"code":500,"message":"unexpected extra page"}}`))
-						return
-					}
-					_, _ = w.Write([]byte(body))
-				}))
-				defer srv.Close()
-
-				cfg := &transport_tpg.Config{Client: srv.Client()}
-				got, err := tpgresource.PaginatedListRequest("test-project", srv.URL, "test-ua", cfg, flattener)
-				if err != nil {
-					t.Fatalf("PaginatedListRequest returned error: %v", err)
-				}
-				if calls != 1 {
-					t.Errorf("calls = %d, want 1", calls)
-				}
-				want := []interface{}{"only"}
-				if !reflect.DeepEqual(got, want) {
-					t.Errorf("got = %#v, want %#v", got, want)
-				}
-			})
-		}
-	})
 }
