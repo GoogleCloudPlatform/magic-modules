@@ -17,11 +17,19 @@ import (
 	"github.com/google/go-cmp/cmp"
 	provider "github.com/hashicorp/terraform-provider-google-beta/google-beta/provider"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest"
 	crmv1 "google.golang.org/api/cloudresourcemanager/v1"
 	crmv3 "google.golang.org/api/cloudresourcemanager/v3"
 	"google.golang.org/api/option"
 	"google.golang.org/api/storage/v1"
 )
+
+func newTestLogger(t *testing.T) *zap.Logger {
+	if testing.Verbose() {
+		return zaptest.NewLogger(t)
+	}
+	return zaptest.NewLogger(t, zaptest.Level(zap.ErrorLevel))
+}
 
 func TestGetAncestors(t *testing.T) {
 	ownerProject := "foo"
@@ -549,7 +557,7 @@ func TestGetAncestors(t *testing.T) {
 					c.cfg = &transport_tpg.Config{}
 				}
 				ancestryManager := &manager{
-					errorLogger:   zap.NewExample(),
+					errorLogger:   newTestLogger(t),
 					ancestorCache: make(map[string][]string),
 				}
 				if !offline {
@@ -813,7 +821,7 @@ func TestGetAncestors_Folder(t *testing.T) {
 				Project: "foo",
 			}
 			ancestryManager := &manager{
-				errorLogger:       zap.NewExample(),
+				errorLogger:       newTestLogger(t),
 				ancestorCache:     make(map[string][]string),
 				resourceManagerV3: mockV3Client,
 				resourceManagerV1: mockV1Client,
@@ -939,7 +947,7 @@ func TestGetAncestorsWithCache(t *testing.T) {
 				t.Fatal(err)
 			}
 			m := &manager{
-				errorLogger:       zap.NewExample(),
+				errorLogger:       newTestLogger(t),
 				ancestorCache:     test.cache,
 				resourceManagerV3: mockV3Client,
 				resourceManagerV1: mockV1Client,
@@ -991,7 +999,7 @@ func TestGetAncestorsWithCache_Fail(t *testing.T) {
 				t.Fatal(err)
 			}
 			m := &manager{
-				errorLogger:       zap.NewExample(),
+				errorLogger:       newTestLogger(t),
 				ancestorCache:     test.cache,
 				resourceManagerV3: mockV3Client,
 				resourceManagerV1: mockV1Client,
@@ -1343,7 +1351,7 @@ func TestUnknownProject(t *testing.T) {
 
 			cfg := &transport_tpg.Config{}
 			ancestryManager := &manager{
-				errorLogger:       zap.NewExample(),
+				errorLogger:       newTestLogger(t),
 				ancestorCache:     make(map[string][]string),
 				resourceManagerV3: mockV3Client,
 				resourceManagerV1: mockV1Client,
@@ -1467,7 +1475,7 @@ func TestGetProjectFromResource(t *testing.T) {
 			}
 
 			ancestryManager := &manager{
-				errorLogger:   zap.NewExample(),
+				errorLogger:   newTestLogger(t),
 				storageClient: mockClient,
 			}
 			got, err := ancestryManager.getProjectFromResource(c.d, c.config, c.asset)
@@ -1554,7 +1562,7 @@ func TestGetAncestorsRetry(t *testing.T) {
 				t.Fatal(err)
 			}
 			m := &manager{
-				errorLogger:       zap.NewExample(),
+				errorLogger:       newTestLogger(t),
 				ancestorCache:     make(map[string][]string),
 				resourceManagerV3: mockV3Client,
 				resourceManagerV1: mockV1Client,

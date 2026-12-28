@@ -1,0 +1,7 @@
+// Exclude apiProducts and scopes from the app PUT body so Apigee does not mint
+// a new credential; they are reconciled in place via the keys API in post_update.
+delete(obj, "apiProducts")
+delete(obj, "scopes")
+delete(obj, "appGroup")
+delete(obj, "keyExpiresIn")
+return obj, nil

@@ -47,47 +47,81 @@ custom_code:
 samples:
   - name: 'organization_security_policy_rule_basic'
     primary_resource_id: 'policy'
+    sequential_test_group: 'OrganizationSecurityPolicyRule'
+    test_env_vars:
+      org_id: 'ORG_TARGET'
     steps:
       - name: 'organization_security_policy_rule_basic'
-        test_env_vars:
-          org_id: 'ORG_TARGET'
+        vars:
+          description: null
+          src_ip_range: '192.168.0.0/16'
+      - name: 'organization_security_policy_rule_basic'
+        vars:
+          description: 'Updated description'
+          src_ip_range: '172.16.0.0/12'
   - name: 'organization_security_policy_rule_expression'
     primary_resource_id: 'policy'
-    exclude_test: true
+    sequential_test_group: 'OrganizationSecurityPolicyRule'
+    test_env_vars:
+      org_id: 'ORG_TARGET'
     steps:
       - name: 'organization_security_policy_rule_expression'
-        test_env_vars:
-          org_id: 'ORG_TARGET'
+        vars:
+          expression: "request.path.contains('/folder/test/')"
+      - name: 'organization_security_policy_rule_expression'
+        vars:
+          expression: "request.path.contains('/folder/')"
   - name: 'organization_security_policy_rule_with_preconfigured_waf_config'
     primary_resource_id: 'policy'
-    exclude_test: true
+    sequential_test_group: 'OrganizationSecurityPolicyRule'
+    test_env_vars:
+      org_id: 'ORG_TARGET'
     steps:
       - name: 'organization_security_policy_rule_with_preconfigured_waf_config'
-        test_env_vars:
-          org_id: 'ORG_TARGET'
+      - name: 'organization_security_policy_rule_preconfigured_waf_config_update'
+      - name: 'organization_security_policy_rule_preconfigured_waf_config_clear'
   - name: 'organization_security_policy_rule_with_header_action'
     primary_resource_id: 'policy'
-    exclude_test: true
+    sequential_test_group: 'OrganizationSecurityPolicyRule'
+    test_env_vars:
+      org_id: 'ORG_TARGET'
     steps:
       - name: 'organization_security_policy_rule_with_header_action'
-        test_env_vars:
-          org_id: 'ORG_TARGET'
+        vars:
+          header_name_1: 'X-Forwarded-For'
+          header_value_1: 'true'
+          header_name_2: 'X-Custom-Header'
+          header_value_2: 'custom-value'
+      - name: 'organization_security_policy_rule_with_header_action'
+        vars:
+          header_name_1: 'X-Custom-Header'
+          header_value_1: 'updated-value'
+          header_name_2: 'X-Extra-Header'
+          header_value_2: 'extra'
   - name: 'organization_security_policy_rule_with_redirect'
     primary_resource_id: 'policy'
-    exclude_test: true
+    sequential_test_group: 'OrganizationSecurityPolicyRule'
+    test_env_vars:
+      org_id: 'ORG_TARGET'
     steps:
       - name: 'organization_security_policy_rule_with_redirect'
-        test_env_vars:
-          org_id: 'ORG_TARGET'
+        vars:
+          src_ip_range: '10.0.1.0/24'
+          target: 'https://www.example.com/blocked'
+      - name: 'organization_security_policy_rule_with_redirect'
+        vars:
+          src_ip_range: '172.16.1.0/24'
+          target: 'https://www.example.com/new-blocked'
   - name: 'organization_security_policy_rule_firewall'
     min_version: 'beta'
     primary_resource_id: 'policy'
+    # FIREWALL type on organizationSecurityPolicies is deprecated and disabled
+    # on the API in favor of firewallPolicies (google_compute_firewall_policy).
     exclude_test: true
     steps:
       - name: 'organization_security_policy_rule_firewall'
         min_version: 'beta'
         test_env_vars:
-          # FIREWALL type organization security policies are an allowlisted feature only enabled on ORG_ID.
           org_id: 'ORG_ID'
 parameters:
   - name: 'policyId'

@@ -1,0 +1,30 @@
+resource "google_data_loss_prevention_deidentify_template" "{{$.PrimaryResourceId}}" {
+  parent = "organizations/{{index $.TestEnvVars "organization"}}"
+  description = "Description"
+  display_name = "Displayname"
+
+  deidentify_config {
+    info_type_transformations {
+      transformations {
+        info_types {
+          name = "DATE_SHIFT_EXAMPLE"
+        }
+
+        primitive_transformation {
+          date_shift_config {
+            upper_bound_days = 30
+            lower_bound_days = -30
+            context {
+              name = "some-context-field"
+            }
+            crypto_key {
+              unwrapped {
+                key = "0836c61118ac590243bdadb25f0bb08e"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -132,6 +132,257 @@ samples:
         ignore_read_extra:
           - reconciling
           - update_time
+  - name: alloydb_instance_connectivity_test
+    primary_resource_id: default
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/alloydb/alloydb_instance_connectivity_test.tf.tmpl
+    resource_id_vars:
+      alloydb_cluster_name: alloydb-cluster
+      alloydb_instance_name: alloydb-instance
+      network_name: alloydb-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      - reconciling
+      - update_time
+    steps:
+      - name: alloydb_instance_connectivity_test
+        vars:
+          ssl_mode: ENCRYPTED_ONLY
+          ca_source: CA_SOURCE_MANAGED
+          pool_enabled: 'true'
+          pooler_scaling_type: POOLER_MACHINE_SIZED
+          authproxy_pooler_scaling_type: POOLER_MACHINE_SIZED
+          data_api_access: ENABLED
+      - name: alloydb_instance_connectivity_test_update
+        vars:
+          ssl_mode: ALLOW_UNENCRYPTED_AND_ENCRYPTED
+          ca_source: null
+          pool_enabled: 'true'
+          pooler_scaling_type: POOLER_MACHINE_SIZED
+          authproxy_pooler_scaling_type: POOLER_NONE
+          data_api_access: DISABLED
+      - name: alloydb_instance_connectivity_test_unset
+        vars:
+          ssl_mode: ENCRYPTED_ONLY
+          ca_source: null
+          pool_enabled: 'false'
+          pooler_scaling_type: POOLER_NONE
+          authproxy_pooler_scaling_type: POOLER_NONE
+          data_api_access: null
+  - name: alloydb_instance_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      alloydb_cluster_name: alloydb-cluster
+      alloydb_instance_name: alloydb-instance
+      network_name: alloydb-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      - reconciling
+      - update_time
+    steps:
+      - name: alloydb_instance_update_initial
+      - name: alloydb_instance_update
+  - name: alloydb_instance_mandatory_fields
+    primary_resource_id: default
+    exclude_basic_doc: true
+    steps:
+      - name: alloydb_instance_mandatory_fields
+        resource_id_vars:
+          alloydb_cluster_name: alloydb-cluster
+          alloydb_instance_name: alloydb-instance
+          network_name: alloydb-network
+        test_vars_overrides:
+          network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+        exclude_import_test: true
+  - name: alloydb_instance_primary_and_read_pool
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    steps:
+      - name: alloydb_instance_primary_and_read_pool
+        resource_id_vars:
+          alloydb_cluster_name: alloydb-cluster
+          alloydb_instance_name: alloydb-instance
+          network_name: alloydb-network
+        test_vars_overrides:
+          network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+        exclude_import_test: true
+  - name: alloydb_instance_network_config_allocated_ip_range
+    primary_resource_id: default
+    exclude_basic_doc: true
+    steps:
+      - name: alloydb_instance_network_config_allocated_ip_range
+        resource_id_vars:
+          alloydb_cluster_name: alloydb-cluster
+          alloydb_instance_name: alloydb-instance
+          network_name: alloydb-network
+          address_name: alloydb-address
+        test_vars_overrides:
+          network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+          address_name: compute.BootstrapSharedTestGlobalAddress(t, "alloydb-1")
+        exclude_import_test: true
+  - name: alloydb_instance_psc_config_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      alloydb_cluster_name: alloydb-cluster
+      alloydb_instance_name: alloydb-instance
+    steps:
+      - name: alloydb_instance_psc_config
+        exclude_import_test: true
+      - name: alloydb_instance_psc_config_update
+        exclude_import_test: true
+  - name: alloydb_instance_psc_interface_configs
+    primary_resource_id: default
+    exclude_basic_doc: true
+    steps:
+      - name: alloydb_instance_psc_interface_configs
+        resource_id_vars:
+          alloydb_cluster_name: alloydb-cluster
+          alloydb_instance_name: alloydb-instance
+          network_attachment_name: alloydb-na
+        test_vars_overrides:
+          network_attachment_name: 'compute.BootstrapNetworkAttachmentInRegion(t, "tf-test-alloydb-create-na", compute.BootstrapSubnetInRegion(t, "tf-test-alloydb-subnetwork-east1", compute.BootstrapSharedTestNetwork(t, "tf-test-alloydb-network"), "us-east1", "10.79.0.0/20"), "us-east1")'
+        exclude_import_test: true
+  - name: alloydb_instance_psc_interface_configs_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      alloydb_cluster_name: alloydb-cluster
+      alloydb_instance_name: alloydb-instance
+    steps:
+      - name: alloydb_instance_psc_config
+        exclude_import_test: true
+      - name: alloydb_instance_psc_interface_configs
+        resource_id_vars:
+          network_attachment_name: alloydb-na
+        test_vars_overrides:
+          network_attachment_name: 'compute.BootstrapNetworkAttachmentInRegion(t, "tf-test-alloydb-update-na", compute.BootstrapSubnetInRegion(t, "tf-test-alloydb-subnetwork-east1", compute.BootstrapSharedTestNetwork(t, "tf-test-alloydb-network"), "us-east1", "10.79.0.0/20"), "us-east1")'
+        exclude_import_test: true
+  - name: alloydb_instance_read_pool_allocated_ip_range_override
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    steps:
+      - name: alloydb_instance_read_pool_allocated_ip_range_override
+        resource_id_vars:
+          alloydb_cluster_name: alloydb-cluster
+          alloydb_instance_name: alloydb-instance
+          network_name: alloydb-network
+          address_name: alloydb-address
+        test_vars_overrides:
+          network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+          address_name: compute.BootstrapSharedTestGlobalAddress(t, "alloydb-1")
+        exclude_import_test: true
+  - name: alloydb_secondary_instance_update_machine_config
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      alloydb_primary_cluster_name: alloydb-primary-cluster
+      alloydb_primary_instance_name: alloydb-primary-instance
+      alloydb_secondary_cluster_name: alloydb-secondary-cluster
+      alloydb_secondary_instance_name: alloydb-secondary-instance
+      alloydb_cluster_pass: alloydb-cluster
+      network_name: alloydb-secondary-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      - reconciling
+      - update_time
+    steps:
+      - name: alloydb_secondary_instance_initial
+      - name: alloydb_secondary_instance_update_machine_config
+  - name: alloydb_secondary_instance_read_pool
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    steps:
+      - name: alloydb_secondary_instance_read_pool
+        resource_id_vars:
+          alloydb_primary_cluster_name: alloydb-primary-cluster
+          alloydb_primary_instance_name: alloydb-primary-instance
+          alloydb_secondary_cluster_name: alloydb-secondary-cluster
+          alloydb_secondary_instance_name: alloydb-secondary-instance
+          alloydb_read_instance_name: alloydb-read-instance
+          alloydb_cluster_pass: alloydb-cluster
+          network_name: alloydb-secondary-network
+        test_vars_overrides:
+          network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+        ignore_read_extra:
+          - reconciling
+          - update_time
+  - name: alloydb_secondary_instance_network_config_allocated_ip_range
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    steps:
+      - name: alloydb_secondary_instance_network_config_allocated_ip_range
+        resource_id_vars:
+          alloydb_primary_cluster_name: alloydb-primary-cluster
+          alloydb_primary_instance_name: alloydb-primary-instance
+          alloydb_secondary_cluster_name: alloydb-secondary-cluster
+          alloydb_secondary_instance_name: alloydb-secondary-instance
+          alloydb_cluster_pass: alloydb-cluster
+          network_name: alloydb-secondary-network
+          address_name: alloydb-address
+        test_vars_overrides:
+          network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+          address_name: compute.BootstrapSharedTestGlobalAddress(t, "alloydb-1")
+        ignore_read_extra:
+          - reconciling
+          - update_time
+  - name: alloydb_secondary_instance_update_database_flag
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      alloydb_primary_cluster_name: alloydb-primary-cluster
+      alloydb_primary_instance_name: alloydb-primary-instance
+      alloydb_secondary_cluster_name: alloydb-secondary-cluster
+      alloydb_secondary_instance_name: alloydb-secondary-instance
+      alloydb_cluster_pass: alloydb-cluster
+      network_name: alloydb-secondary-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      - reconciling
+      - update_time
+    steps:
+      - name: alloydb_secondary_instance_initial
+      - name: alloydb_secondary_instance_update_database_flag
+  - name: alloydb_secondary_instance_update_query_insight_config
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    resource_id_vars:
+      alloydb_primary_cluster_name: alloydb-primary-cluster
+      alloydb_primary_instance_name: alloydb-primary-instance
+      alloydb_secondary_cluster_name: alloydb-secondary-cluster
+      alloydb_secondary_instance_name: alloydb-secondary-instance
+      alloydb_cluster_pass: alloydb-cluster
+      network_name: alloydb-secondary-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+    ignore_read_extra:
+      - reconciling
+      - update_time
+    steps:
+      - name: alloydb_secondary_instance_initial
+      - name: alloydb_secondary_instance_update_query_insight_config
+  - name: alloydb_secondary_instance_maximum_fields
+    primary_resource_id: secondary
+    exclude_basic_doc: true
+    steps:
+      - name: alloydb_secondary_instance_maximum_fields
+        resource_id_vars:
+          alloydb_primary_cluster_name: alloydb-primary-cluster
+          alloydb_primary_instance_name: alloydb-primary-instance
+          alloydb_secondary_cluster_name: alloydb-secondary-cluster
+          alloydb_secondary_instance_name: alloydb-secondary-instance
+          alloydb_cluster_pass: alloydb-cluster
+          network_name: alloydb-secondary-network
+        test_vars_overrides:
+          network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+        ignore_read_extra:
+          - reconciling
+          - update_time
 parameters:
   - name: cluster
     type: ResourceRef
@@ -337,6 +588,95 @@ properties:
       - name: nodeCount
         type: Integer
         description: Read capacity, i.e. number of nodes in a read pool instance.
+      - name: autoScalingConfig
+        type: NestedObject
+        description: |
+          Autoscaling configuration for the read pool instance. If not set, the
+          read pool instance will not be autoscaled.
+        properties:
+          - name: policy
+            type: NestedObject
+            description: |
+              Policy for the MIG autoscaler.
+            properties:
+              - name: enabled
+                type: Boolean
+                description: |
+                  If true, autoscaling is enabled for the instance. If not set, the
+                  default value is false.
+                send_empty_value: true
+              - name: maxNodeCount
+                type: Integer
+                description: |
+                  Maximum number of nodes for the autoscaler.
+              - name: coolDownPeriodSec
+                type: Integer
+                description: |
+                  The period of time in seconds after a new node is created before the
+                  autoscaler will incorporate its resource usage (e.g. CPU utilization)
+                  into the autoscaling recommendation algorithm.
+                default_from_api: true
+              - name: cpuUtilization
+                type: NestedObject
+                description: |
+                  CPU utilization policy for the autoscaler.
+                properties:
+                  - name: utilizationTarget
+                    type: Double
+                    description: |
+                      Target CPU utilization as a float between 0 and 1.
+              - name: connectionsCount
+                type: NestedObject
+                description: |
+                  Connections count policy for the autoscaler. If not set, the
+                  autoscaler will not use connection count for scaling.
+                properties:
+                  - name: targetCount
+                    type: Integer
+                    description: |
+                      The target number of connections for the autoscaler to scale the
+                      instance to.
+          - name: schedules
+            type: Array
+            description: |
+              Optional list of schedules for the MIG autoscaler. If not set, no
+              schedules are created.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: name
+                  type: String
+                  description: |
+                    Name of the schedule.
+                - name: cronExpression
+                  type: String
+                  description: |
+                    Cron expression for the triggering the schedule. See
+                    https://cloud.google.com/compute/docs/autoscaler/scaling-schedules#cron_expressions
+                    for the syntax.
+                - name: durationSec
+                  type: Integer
+                  description: |
+                    Duration of the schedule.
+                - name: minNodeCount
+                  type: Integer
+                  description: |
+                    Minimum number of nodes in while the schedule is active.
+                - name: timeZone
+                  type: String
+                  description: |
+                    The location-based IANA time zone for interpreting the schedule's start
+                    time. If no time zone is provided, UTC is used by default.
+                  default_from_api: true
+                - name: disabled
+                  type: Boolean
+                  description: |
+                    If true, the schedule is disabled.
+                  send_empty_value: true
+                - name: description
+                  type: String
+                  description: |
+                    Description of the schedule.
   - name: machineConfig
     type: NestedObject
     description: Configurations for the machines that host the underlying database engine.
@@ -379,6 +719,14 @@ properties:
             enum_values:
               - ENCRYPTED_ONLY
               - ALLOW_UNENCRYPTED_AND_ENCRYPTED
+          - name: caSource
+            type: Enum
+            description: |
+              Certificate Authority (CA) source. Only CA_SOURCE_MANAGED is supported currently, and is the default value.
+            default_value: CA_SOURCE_MANAGED
+            custom_flatten: templates/terraform/custom_flatten/default_if_empty.tmpl
+            enum_values:
+              - CA_SOURCE_MANAGED
   - name: pscInstanceConfig
     type: NestedObject
     description: |
@@ -605,6 +953,35 @@ properties:
         output: true
         description: |
           The number of running poolers per instance.
+      - name: authproxyPoolerCount
+        type: Integer
+        output: true
+        description: |
+          The number of running AuthProxy poolers per instance.
+      - name: poolerScalingType
+        type: Enum
+        default_from_api: true
+        description: |
+          The scaling type of the regular pooler.
+          If set to `POOLER_MACHINE_SIZED`, the number of poolers will be automatically determined by the service based on the VM size.
+          `POOLER_NONE` is disallowed for regular connection pool when connection pooling is enabled.
+          `POOLER_MANUAL_OVERRIDE` keeps the pooler count unchanged no matter the machine size; this value can only be set manually by an internal user.
+        enum_values:
+          - POOLER_NONE
+          - POOLER_MACHINE_SIZED
+          - POOLER_MANUAL_OVERRIDE
+      - name: authproxyPoolerScalingType
+        type: Enum
+        default_from_api: true
+        description: |
+          The scaling type of the AuthProxy pooler.
+          If set to `POOLER_MACHINE_SIZED`, the number of poolers will be automatically determined by the service based on the VM size.
+          `POOLER_NONE` can be used to disable AuthProxy pooler.
+          `POOLER_MANUAL_OVERRIDE` keeps the pooler count unchanged no matter the machine size; this value can only be set manually by an internal user.
+        enum_values:
+          - POOLER_NONE
+          - POOLER_MACHINE_SIZED
+          - POOLER_MANUAL_OVERRIDE
       - name: flags
         type: KeyValuePairs
         description: |
@@ -617,3 +994,19 @@ properties:
           in Terraform, please remove the "connection-pooling-" prefix and use
           underscores instead of dashes in the name. For example,
           "connection-pooling-pool-mode" would be "pool_mode".
+  - name: dataApiAccess
+    type: Enum
+    description: |
+      Controls whether the Data API is enabled for this instance.
+      When enabled, this allows authorized users to connect to the instance
+      from the public internet using the `executeSql` API, even for private IP
+      instances.
+      If this is not specified, the data API is enabled by default for Google
+      internal services like AlloyDB Studio. Disable it explicitly to disallow
+      Google internal services as well.
+    default_value: DEFAULT_DATA_API_ENABLED_FOR_GOOGLE_CLOUD_SERVICES
+    custom_flatten: templates/terraform/custom_flatten/default_if_empty.tmpl
+    enum_values:
+      - DEFAULT_DATA_API_ENABLED_FOR_GOOGLE_CLOUD_SERVICES
+      - DISABLED
+      - ENABLED

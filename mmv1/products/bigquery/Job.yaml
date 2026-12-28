@@ -48,6 +48,9 @@ custom_code:
   encoder: 'templates/terraform/encoders/bigquery_job.go.tmpl'
 # exluding resource_identity due to dataset_id field
 exclude_identity_generation: true
+extra_metadata_fields:
+  - api_field: 'jobReference.projectId'
+    field: 'project'
 schema_version: 1
 state_upgraders: true
 samples:

@@ -12,7 +12,7 @@ go_library(
         "//mmv1/api/resource",
         "//mmv1/google",
         "@com_github_getkin_kin_openapi//openapi3",
-        "@in_gopkg_yaml_v3//:yaml_v3",
+        "@in_yaml_go_yaml_v3//:yaml",
     ],
 )
 

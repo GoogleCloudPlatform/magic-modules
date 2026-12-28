@@ -259,6 +259,82 @@ samples:
           deletion_protection_enabled: "false"
         oics_vars_overrides:
           deletion_protection_enabled: "false"
+  - name: redis_cluster_automated_backup_config
+    primary_resource_id: cluster-abc
+    resource_id_vars:
+      cluster_name: abc-cluster
+    vars:
+      deletion_protection_enabled: "true"
+    test_vars_overrides:
+      deletion_protection_enabled: "false"
+    oics_vars_overrides:
+      deletion_protection_enabled: "false"
+    steps:
+      - name: redis_cluster_automated_backup_config
+        vars:
+          automated_backup_mode: ENABLED
+          start_time_hours: "20"
+      - name: redis_cluster_automated_backup_config_disabled
+        # API returns automatedBackupMode=DISABLED identically whether automated_backup_config was omitted or set to DISABLED, so import flattens to omitted.
+        exclude_import_test: true
+      - name: redis_cluster_automated_backup_config
+        vars:
+          automated_backup_mode: null
+          start_time_hours: "22"
+      - name: redis_cluster_automated_backup_config_without
+  - name: redis_cluster_cluster_endpoints
+    primary_resource_id: cluster-endpoints
+    resource_id_vars:
+      cluster_name: endpoints-cluster
+      policy_name: endpoints-policy
+      subnet_name: endpoints-subnet
+      network_name: endpoints-network
+    vars:
+      deletion_protection_enabled: "true"
+    test_vars_overrides:
+      deletion_protection_enabled: "false"
+    oics_vars_overrides:
+      deletion_protection_enabled: "false"
+    steps:
+      - name: redis_cluster_cluster_endpoints
+  - name: redis_cluster_automated_backup_config_update
+    primary_resource_id: cluster_abc
+    exclude_basic_doc: true
+    resource_id_vars:
+      redis_abc: "redis-abc-"
+    steps:
+      - name: redis_cluster_automated_backup_config_update_basic
+      - name: redis_cluster_automated_backup_config_update
+  - name: redis_cluster_with_acl_policy
+    primary_resource_id: test
+    exclude_basic_doc: true
+    resource_id_vars:
+      policy: "policy-"
+      redis: "redis-"
+  - name: redis_cluster_with_token_auth
+    primary_resource_id: test
+    exclude_basic_doc: true
+    resource_id_vars:
+      redis: "redis-"
+    steps:
+      - name: redis_cluster_with_token_auth_basic
+      - name: redis_cluster_with_token_auth
+  - name: redis_cluster_ha_with_labels_update
+    primary_resource_id: cluster-ha-with-labels
+    exclude_basic_doc: true
+    resource_id_vars:
+      cluster_name: ha-cluster
+      deletion_protection_enabled: "true"
+      network_name: my-network
+      policy_name: my-policy
+      subnet_name: my-subnet
+    test_vars_overrides:
+      deletion_protection_enabled: "false"
+    oics_vars_overrides:
+      deletion_protection_enabled: "false"
+    steps:
+      - name: redis_cluster_ha_with_labels
+      - name: redis_cluster_ha_with_labels_update
 parameters:
   - name: name
     type: String
@@ -343,10 +419,17 @@ properties:
     custom_flatten: templates/terraform/custom_flatten/redis_cluster_automated_backup_config.go.tmpl
     custom_expand: templates/terraform/custom_expand/redis_cluster_automated_backup_config.go.tmpl
     properties:
+      - name: automatedBackupMode
+        type: Enum
+        description: |
+          The automated backup mode. If the mode is disabled, the other fields will be ignored.
+        default_value: ENABLED
+        enum_values:
+          - DISABLED
+          - ENABLED
       - name: fixedFrequencySchedule
         type: NestedObject
         description: Trigger automated backups at a fixed frequency.
-        required: true
         properties:
           - name: startTime
             type: NestedObject
@@ -367,7 +450,7 @@ properties:
           How long to keep automated backups before the backups are deleted.
           The value should be between 1 day and 365 days. If not specified, the default value is 35 days.
           A duration in seconds with up to nine fractional digits, ending with 's'. Example: "3.5s".
-        required: true
+        default_from_api: true
   - name: authorizationMode
     type: Enum
     description: |
@@ -458,6 +541,8 @@ properties:
       Currently, only one PscConfig is supported.
     ignore_read: true
     is_missing_in_cai: true
+    conflicts:
+      - clusterEndpoints
     item_type:
       type: NestedObject
       properties:
@@ -934,3 +1019,50 @@ properties:
       The resource name of the server CA pool for an instance with SERVER_CA_MODE_CUSTOMER_MANAGED_CAS_CA
       as the server_ca_mode.
       Format: projects/{project}/locations/{region}/caPools/{caPoolId}
+  - name: clusterEndpoints
+    type: Array
+    description: |
+      A list of cluster endpoints for configuring auto-created Private Service Connect (PSC)
+      connections during cluster creation. Mutually exclusive with `psc_configs`.
+      For user-registered PSC connections, use the `google_redis_cluster_user_created_connections` resource.
+      This field is non-authoritative on read: only auto-created (`psc_auto_connection`) endpoints are
+      read (user-created `psc_connection` entries are ignored), API-expanded duplicate connection pairs
+      (discovery and port-mapping) are deduplicated per `(network, project_id)`, and when configured,
+      only the configured endpoints are tracked in state.
+    immutable: true
+    default_from_api: true
+    conflicts:
+      - pscConfigs
+    custom_flatten: templates/terraform/custom_flatten/redis_cluster_cluster_endpoints.go.tmpl
+    item_type:
+      type: NestedObject
+      properties:
+        - name: connections
+          type: Array
+          description: |
+            A group of PSC connections. They are created in the same VPC network, one for each service attachment in the cluster.
+          required: true
+          immutable: true
+          item_type:
+            type: NestedObject
+            properties:
+              - name: pscAutoConnection
+                type: NestedObject
+                description: |
+                  Detailed information of a PSC connection that is created through service connectivity automation.
+                required: true
+                immutable: true
+                properties:
+                  - name: network
+                    type: String
+                    description: |
+                      The consumer network where the IP address resides, in the form of
+                      projects/{project_id}/global/networks/{network_id}.
+                    required: true
+                    immutable: true
+                  - name: projectId
+                    type: String
+                    description: |
+                      The consumer project_id where the forwarding rule is created from.
+                    required: true
+                    immutable: true

@@ -9,6 +9,7 @@ import (
 	"github.com/GoogleCloudPlatform/terraform-google-conversion/v7/cai2hcl"
 	"github.com/GoogleCloudPlatform/terraform-google-conversion/v7/caiasset"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest"
 
 	"github.com/google/go-cmp/cmp"
 )
@@ -31,7 +32,7 @@ func AssertTestFiles(t *testing.T, folder string, fileNames []string) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := assertTestData(c)
+			err := assertTestData(t, c)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -39,7 +40,7 @@ func AssertTestFiles(t *testing.T, folder string, fileNames []string) {
 	}
 }
 
-func assertTestData(testCase _TestCase) (err error) {
+func assertTestData(t *testing.T, testCase _TestCase) (err error) {
 	fileName := testCase.name
 	folder := testCase.sourceFolder
 
@@ -59,9 +60,11 @@ func assertTestData(testCase _TestCase) (err error) {
 		return fmt.Errorf("cannot unmarshal: %s", err)
 	}
 
-	logger, err := zap.NewDevelopment()
-	if err != nil {
-		return err
+	var logger *zap.Logger
+	if testing.Verbose() {
+		logger = zaptest.NewLogger(t)
+	} else {
+		logger = zaptest.NewLogger(t, zaptest.Level(zap.ErrorLevel))
 	}
 
 	got, err := cai2hcl.Convert(assets, &cai2hcl.Options{

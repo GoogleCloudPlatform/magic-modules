@@ -170,7 +170,6 @@ func computeInstanceCreateUpdateWhileStoppedCall(d *schema.ResourceData, config 
 	}
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
 func computeInstanceAddSecurityPolicy(d *schema.ResourceData, config *transport_tpg.Config, securityPolicyWithNics map[string][]string, project, zone, userAgent, instanceName string) error {
 	for sp, nics := range securityPolicyWithNics {
 		sBody := map[string]interface{}{
@@ -258,5 +257,3 @@ func validateSecurityPolicy(rawNetworkInterface map[string]interface{}) error {
 
 	return nil
 }
-
-{{ end }}

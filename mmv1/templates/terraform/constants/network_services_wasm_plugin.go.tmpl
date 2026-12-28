@@ -1,0 +1,23 @@
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+func isWasmPluginKmsKeyAddedOrRemoved(_ context.Context, d *schema.ResourceDiff, _ interface{}) bool {
+	if d.Id() == "" {
+		return false
+	}
+	oldVal, newVal := d.GetChange("kms_key_name")
+	oldStr, _ := oldVal.(string)
+	newStr, _ := newVal.(string)
+	return isWasmPluginKmsKeyAddedOrRemovedFunc(oldStr, newStr, d.NewValueKnown("kms_key_name"))
+}
+
+func isWasmPluginKmsKeyAddedOrRemovedFunc(oldKey, newKey string, newKeyKnown bool) bool {
+	// WasmPlugin supports rotating between two KMS keys in place,
+	// but adding or removing CMEK after creation is rejected by the API.
+	if !newKeyKnown {
+		// When the new key is unknown at plan time (e.g., referencing a newly created
+		// google_kms_crypto_key.id), adding CMEK to a non-CMEK plugin still requires
+		// replacement, while rotating an existing CMEK plugin plans in place.
+		return oldKey == ""
+	}
+	return (oldKey == "" && newKey != "") || (oldKey != "" && newKey == "")
+}
+{{- end }}

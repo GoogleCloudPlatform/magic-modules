@@ -229,6 +229,14 @@ func (p *FrameworkProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
                     transport_tpg.CustomEndpointValidator(),
                 },
             },
+            {{- if $product.VersionedUrl }}
+            "{{ underscore $product.Name }}_versioned_custom_endpoint": &schema.StringAttribute{
+                Optional:     true,
+                Validators: []validator.String{
+                    transport_tpg.CustomEndpointValidator(),
+                },
+            },
+            {{- end }}
             {{- end }}
         },
         Blocks: map[string]schema.Block{

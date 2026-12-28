@@ -1171,6 +1171,68 @@ func TestAccComposerEnvironmentComposer3_trafficRoutingConfig(t *testing.T) {
 	})
 }
 
+// Checks Composer 3 environment creation in development mode.
+func TestAccComposerEnvironmentComposer3_developmentMode(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccComposerEnvironmentDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComposerEnvironmentComposer3_developmentMode(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_composer_environment.test", "mode", "DEVELOPMENT"),
+					resource.TestCheckResourceAttr("google_composer_environment.test", "state", "RUNNING"),
+					resource.TestCheckResourceAttrSet("google_composer_environment.test", "config.0.airflow_byoid_uri"),
+				),
+			},
+			{
+				ResourceName:      "google_composer_environment.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccComposerEnvironmentComposer3_developmentMode(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_project" "project" {}
+
+resource "google_service_account" "test" {
+  account_id   = "tf-test-%{random_suffix}"
+  display_name = "Test Service Account for Composer Environment"
+}
+
+resource "google_project_iam_member" "composer-worker" {
+  project = data.google_project.project.project_id
+  role    = "roles/composer.worker"
+  member  = "serviceAccount:${google_service_account.test.email}"
+}
+
+resource "google_composer_environment" "test" {
+  name   = "tf-test-composer-env-%{random_suffix}"
+  region = "us-central1"
+  mode   = "DEVELOPMENT"
+  config {
+    software_config {
+      image_version = "composer-3-airflow-2"
+    }
+    node_config {
+      service_account = google_service_account.test.name
+    }
+  }
+  depends_on = [google_project_iam_member.composer-worker]
+}
+`, context)
+}
+
 func testAccComposerEnvironment_customBucket(bucketName, envName, network, subnetwork, serviceAccount string) string {
 	return fmt.Sprintf(`
 data "google_project" "project" {}

@@ -1,0 +1,56 @@
+resource "google_project" "project" {
+  project_id      = "{{index $.ResourceIdVars "project_id"}}"
+  name            = "{{index $.ResourceIdVars "project_id"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_acct"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project_service" "dialogflow" {
+  project = google_project.project.project_id
+  service = "dialogflow.googleapis.com"
+}
+
+resource "time_sleep" "wait_enable_service_api" {
+  depends_on      = [google_project_service.dialogflow]
+  create_duration = "30s"
+}
+
+resource "google_dialogflow_agent" "basic_agent" {
+  project               = google_project.project.project_id
+  display_name          = "{{index $.ResourceIdVars "agent_name"}}"
+  default_language_code = "en"
+  time_zone             = "America/New_York"
+  depends_on            = [time_sleep.wait_enable_service_api]
+}
+
+resource "google_dialogflow_intent" "{{$.PrimaryResourceId}}" {
+  depends_on   = [google_dialogflow_agent.basic_agent]
+  project      = google_project.project.project_id
+  display_name = "{{index $.ResourceIdVars "intent_name"}}"
+
+  parameters {
+    name                     = "550e8400-e29b-41d4-a716-446655440001"
+    display_name             = "destination"
+    value                    = "$destination"
+    default_value            = "San Francisco"
+    entity_type_display_name = "@sys.any"
+    mandatory                = {{index $.Vars "mandatory"}}
+    prompts                  = ["What is your destination?"]
+    is_list                  = {{index $.Vars "is_list"}}
+  }
+
+  training_phrases {
+    type              = "EXAMPLE"
+    times_added_count = 2
+    parts {
+      text = "Fly me to "
+    }
+    parts {
+      text         = "San Francisco"
+      entity_type  = "@sys.any"
+      alias        = "destination"
+      user_defined = {{index $.Vars "user_defined"}}
+    }
+  }
+}

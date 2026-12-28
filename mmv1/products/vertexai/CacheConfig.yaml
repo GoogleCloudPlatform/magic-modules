@@ -39,13 +39,21 @@ exclude_delete: true
 samples:
   - name: vertex_ai_cache_config
     primary_resource_id: cache_config
-    # Tested in resource_vertex_ai_cache_config_test.go alongside regional
-    # updates because CacheConfig is a project-level singleton.
-    exclude_test: true
+    sequential_test_group: CacheConfig
+    test_env_vars:
+      project: PROJECT_NAME
     steps:
-      - name: vertex_ai_cache_config
-        test_env_vars:
-          project: PROJECT_NAME
+      - vars:
+          region: null
+          disable_cache: true
+      - vars:
+          region: europe-west4
+          disable_cache: false
+      # Changing the region only changes the API endpoint, so it is an
+      # in-place update rather than a replacement.
+      - vars:
+          region: asia-northeast1
+          disable_cache: true
 parameters:
   - name: region
     type: String

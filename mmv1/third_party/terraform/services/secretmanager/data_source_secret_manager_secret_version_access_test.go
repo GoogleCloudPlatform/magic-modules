@@ -56,7 +56,7 @@ func TestAccDatasourceSecretManagerSecretVersionAccess_withBase64SecretData(t *t
 	t.Parallel()
 
 	randomString := acctest.RandString(t, 10)
-	data := "./test-fixtures/binary-file.pfx"
+	data := "../../test-fixtures/binary-file.pfx"
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },

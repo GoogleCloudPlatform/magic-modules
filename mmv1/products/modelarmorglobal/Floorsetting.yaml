@@ -36,28 +36,42 @@ custom_code:
   post_update: templates/terraform/post_create/modelarmor_floorsetting_sleep.go.tmpl
   custom_import: templates/terraform/custom_import/modelarmorglobal_floorsetting.go.tmpl
 samples:
-  # Excluding tests as they modify a singleton resource and hence will result in race conditions
+  # All samples mutate the singleton project FloorSetting and run sequentially
+  # against an isolated bootstrapped project so they do not conflict with each
+  # other or with parallel TestAccModelArmor* tests on the primary CI project.
   - name: modelarmor_floorsetting_basic
     primary_resource_id: floorsetting-basic
-    exclude_test: true
-    steps:
-      - name: modelarmor_floorsetting_basic
-        test_env_vars:
-          project_id: PROJECT_NAME
+    sequential_test_group: Floorsetting
+    vars:
+      project_id: my-project-name
+    test_vars_overrides:
+      project_id: 'resourcemanager.BootstrapProject(t, "tf-boot-magf-", envvar.GetTestBillingAccountFromEnv(t), []string{"modelarmor.googleapis.com"}).ProjectId'
   - name: modelarmor_floorsetting_filter_config
     primary_resource_id: floorsetting-filter-config
-    exclude_test: true
-    steps:
-      - name: modelarmor_floorsetting_filter_config
-        test_env_vars:
-          project_id: PROJECT_NAME
+    sequential_test_group: Floorsetting
+    vars:
+      project_id: my-project-name
+    test_vars_overrides:
+      project_id: 'resourcemanager.BootstrapProject(t, "tf-boot-magf-", envvar.GetTestBillingAccountFromEnv(t), []string{"modelarmor.googleapis.com"}).ProjectId'
   - name: modelarmor_floorsetting_ai_platform_metadata
     primary_resource_id: floorsetting-integrated-metadata
-    exclude_test: true
+    sequential_test_group: Floorsetting
+    vars:
+      project_id: my-project-name
+    test_vars_overrides:
+      project_id: 'resourcemanager.BootstrapProject(t, "tf-boot-magf-", envvar.GetTestBillingAccountFromEnv(t), []string{"modelarmor.googleapis.com"}).ProjectId'
+  - name: modelarmor_floorsetting_update
+    primary_resource_id: floorsetting-update
+    sequential_test_group: Floorsetting
+    exclude_basic_doc: true
+    vars:
+      project_id: my-project-name
+    test_vars_overrides:
+      project_id: 'resourcemanager.BootstrapProject(t, "tf-boot-magf-", envvar.GetTestBillingAccountFromEnv(t), []string{"modelarmor.googleapis.com"}).ProjectId'
     steps:
-      - name: modelarmor_floorsetting_ai_platform_metadata
-        test_env_vars:
-          project_id: PROJECT_NAME
+      - name: modelarmor_floorsetting_update_initial
+      - name: modelarmor_floorsetting_update_inspect_and_block
+      - name: modelarmor_floorsetting_update
 parameters:
   - name: location
     type: String

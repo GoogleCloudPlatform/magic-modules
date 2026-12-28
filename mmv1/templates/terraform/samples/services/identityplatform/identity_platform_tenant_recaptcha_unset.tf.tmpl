@@ -1,0 +1,14 @@
+resource "google_recaptcha_enterprise_key" "web" {
+  display_name = "{{index $.ResourceIdVars "web_key_name"}}"
+
+  web_settings {
+    integration_type  = "SCORE"
+    allow_all_domains = true
+  }
+}
+
+resource "google_identity_platform_tenant" "{{$.PrimaryResourceId}}" {
+  project               = "{{index $.Vars "project"}}"
+  display_name          = "{{index $.Vars "display_name"}}"
+  allow_password_signup = true
+}

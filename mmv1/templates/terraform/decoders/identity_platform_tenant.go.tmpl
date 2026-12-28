@@ -1,0 +1,85 @@
+{{/*
+	The license inside this block applies to this file.
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+if res == nil {
+	return res, nil
+}
+recaptchaConfig, ok := res["recaptchaConfig"].(map[string]interface{})
+if !ok || recaptchaConfig == nil {
+	return res, nil
+}
+
+// Strip unspecified enum defaults returned by the API for unset providers.
+for _, field := range []string{
+	"emailPasswordEnforcementState",
+	"phoneEnforcementState",
+} {
+	if recaptchaConfig[field] == "RECAPTCHA_PROVIDER_ENFORCEMENT_STATE_UNSPECIFIED" {
+		delete(recaptchaConfig, field)
+	}
+}
+
+// Drop platform key placeholders returned without a populated key resource name.
+if rawKeys, ok := recaptchaConfig["recaptchaKeys"].([]interface{}); ok {
+	filteredKeys := make([]interface{}, 0, len(rawKeys))
+	for _, rawKey := range rawKeys {
+		keyMap, ok := rawKey.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		if keyVal, ok := keyMap["key"].(string); ok && keyVal != "" {
+			filteredKeys = append(filteredKeys, keyMap)
+		}
+	}
+	if len(filteredKeys) == 0 {
+		delete(recaptchaConfig, "recaptchaKeys")
+	} else {
+		recaptchaConfig["recaptchaKeys"] = filteredKeys
+	}
+}
+
+// Keep recaptchaConfig if any provider state, rule, or key remains populated.
+for _, field := range []string{
+	"emailPasswordEnforcementState",
+	"phoneEnforcementState",
+	"managedRules",
+	"tollFraudManagedRules",
+	"recaptchaKeys",
+} {
+	val, exists := recaptchaConfig[field]
+	if !exists || val == nil {
+		continue
+	}
+	if s, ok := val.(string); ok && s == "" {
+		continue
+	}
+	if slice, ok := val.([]interface{}); ok && len(slice) == 0 {
+		continue
+	}
+	return res, nil
+}
+
+// Keep recaptchaConfig if any boolean toggle is explicitly enabled.
+for _, field := range []string{
+	"useAccountDefender",
+	"useSmsBotScore",
+	"useSmsTollFraudProtection",
+} {
+	if b, ok := recaptchaConfig[field].(bool); ok && b {
+		return res, nil
+	}
+}
+
+// After clearing recaptchaConfig, the API still returns default false booleans;
+// drop the empty config object to avoid perpetual diff.
+delete(res, "recaptchaConfig")
+return res, nil

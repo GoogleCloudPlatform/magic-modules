@@ -72,7 +72,7 @@ func dataSourceGoogleComputeInstanceRead(d *schema.ResourceData, meta interface{
 	// Set the networks
 	// Use the first external IP found for the default connection info.
 	networkInterfacesRaw, _ := instance["networkInterfaces"].([]interface{})
-	networkInterfaces, _, internalIP, externalIP, err := flattenNetworkInterfaces(d, config, networkInterfacesRaw)
+	networkInterfaces, _, internalIP, externalIP, err := flattenInstanceNetworkInterfaces(d, config, networkInterfacesRaw)
 	if err != nil {
 		return err
 	}
@@ -145,9 +145,17 @@ func dataSourceGoogleComputeInstanceRead(d *schema.ResourceData, meta interface{
 		} else {
 			diskSource, _ := disk["source"].(string)
 			di := map[string]interface{}{
-				"source":      tpgresource.ConvertSelfLinkToV1(diskSource),
-				"device_name": disk["deviceName"],
-				"mode":        disk["mode"],
+				"source":                          tpgresource.ConvertSelfLinkToV1(diskSource),
+				"device_name":                     disk["deviceName"],
+				"mode":                            disk["mode"],
+				"architecture":                    disk["architecture"],
+				"boot":                            disk["boot"],
+				"index":                           getInt(disk["index"]),
+				"kind":                            disk["kind"],
+				"licenses":                        flattenComputeInstanceDiskLicenses(disk["licenses"]),
+				"saved_state":                     disk["savedState"],
+				"shielded_instance_initial_state": flattenComputeInstanceDiskShieldedInstanceInitialState(disk["shieldedInstanceInitialState"]),
+				"type":                            disk["type"],
 			}
 			if key, ok := disk["diskEncryptionKey"].(map[string]interface{}); ok {
 				di["disk_encryption_key_sha256"] = key["sha256"]
@@ -235,6 +243,12 @@ func dataSourceGoogleComputeInstanceRead(d *schema.ResourceData, meta interface{
 	}
 	if err := d.Set("key_revocation_action_type", instance["keyRevocationActionType"]); err != nil {
 		return fmt.Errorf("Error setting key_revocation_action_type: %s", err)
+	}
+	if err := d.Set("local_ssd_encryption_mode", instance["localSsdEncryptionMode"]); err != nil {
+		return fmt.Errorf("Error setting local_ssd_encryption_mode: %s", err)
+	}
+	if err := d.Set("private_ipv6_google_access", instance["privateIpv6GoogleAccess"]); err != nil {
+		return fmt.Errorf("Error setting private_ipv6_google_access: %s", err)
 	}
 	if err := d.Set("creation_timestamp", instance["creationTimestamp"]); err != nil {
 		return fmt.Errorf("Error setting creation_timestamp: %s", err)

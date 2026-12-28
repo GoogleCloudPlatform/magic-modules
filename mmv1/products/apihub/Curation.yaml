@@ -22,6 +22,8 @@ update_verb: PATCH
 id_format: projects/{{project}}/locations/{{location}}/curations/{{curation_id}}
 import_format:
   - projects/{{project}}/locations/{{location}}/curations/{{curation_id}}
+# Skipping the sweeper because API Hub requires an API Hub instance (not enabled in the default test project) and curation tests are excluded.
+exclude_sweeper: true
 autogen_status: Q3VyYXRpb24=
 autogen_async: true
 samples:

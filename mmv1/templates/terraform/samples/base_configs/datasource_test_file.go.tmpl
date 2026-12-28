@@ -25,6 +25,9 @@ import (
 
 	"{{ $.ImportPath }}/acctest"
 	"{{ $.ImportPath }}/envvar"
+{{- if and $.Res.TestSamples $.Res.ApiVersionTestEnabled }}
+	"{{ $.ImportPath }}/services/{{ lower $.Res.ProductMetadata.Name }}"
+{{- end }}
 	"{{ $.ImportPath }}/tpgresource"
 )
 
@@ -50,6 +53,10 @@ func TestAccDataSource{{ $.Res.ResourceName }}_basic(t *testing.T) {
 	{{- end }}
 		"random_suffix": randomSuffix,
 	}
+	{{- if $.Res.ApiVersionTestEnabled }}
+
+	acctest.AssertRequestApiVersion(t, "{{ $.Res.BaseUrl }}", {{ lower $.Res.ProductMetadata.Name }}.{{ $.Res.ResourceName }}ApiVersion)
+	{{- end }}
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -96,6 +103,9 @@ func testAcc{{ $step.TestStepSlug $.Res.ProductMetadata.Name $.Res.Name }}DataSo
 {{ $step.TestHCLText }}
 
 data "{{ $.Res.TerraformName }}" "default" {
+{{- if $.Res.VersionedProvider $sample.MinVersion }}
+  provider = google-beta
+{{- end }}
 {{- range $fieldName := $.Res.DatasourceRequiredFields }}
   {{ $fieldName }} = {{ $sample.ResourceType $.Res.TerraformName }}.{{ $sample.PrimaryResourceId }}.{{ $fieldName }}
 {{- end }}

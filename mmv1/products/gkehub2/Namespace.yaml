@@ -18,7 +18,7 @@ description: |
 references:
   guides:
     Registering a Cluster: https://cloud.google.com/anthos/multicluster-management/connect/registering-a-cluster#register_cluster
-  api: https://cloud.google.com/anthos/fleet-management/docs/reference/rest/v1/projects.locations.scopes.namespaces
+  api: https://docs.cloud.google.com/anthos/fleet-management/docs/reference/rest/v1/projects.locations.scopes.namespaces
 docs:
 base_url: projects/{{project}}/locations/global/scopes/{{scope_id}}/namespaces
 self_link: projects/{{project}}/locations/global/scopes/{{scope_id}}/namespaces/{{scope_namespace_id}}
@@ -51,6 +51,16 @@ samples:
       - name: gkehub_namespace_basic
         ignore_read_extra:
           - scope
+  - name: gkehub_namespace_update
+    primary_resource_id: namespace
+    exclude_basic_doc: true
+    ignore_read_extra:
+      # The API returns scope with the project number while config uses the project
+      # ID (see ProjectNumberDiffSuppress), so the imported value differs.
+      - scope
+    steps:
+      - name: gkehub_namespace_update_basic
+      - name: gkehub_namespace_update
 parameters:
   - name: scope_id
     type: String

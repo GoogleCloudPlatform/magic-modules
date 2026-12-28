@@ -1,0 +1,35 @@
+resource "google_compute_reservation" "reservation" {
+  name                          = "{{index $.ResourceIdVars "reservation_name"}}"
+  zone                          = "us-central1-a"
+  specific_reservation_required = true
+
+  specific_reservation {
+    count = 1
+    instance_properties {
+      machine_type = "n1-standard-4"
+    }
+  }
+}
+
+resource "google_vertex_ai_deployment_resource_pool" "{{$.PrimaryResourceId}}" {
+  region = "us-central1"
+  name   = "{{index $.ResourceIdVars "deployment_resource_pool_id"}}"
+
+  dedicated_resources {
+    machine_spec {
+      machine_type = "n1-standard-4"
+
+      reservation_affinity {
+        reservation_affinity_type = "SPECIFIC_RESERVATION"
+        key                       = "compute.googleapis.com/reservation-name"
+        values                    = [google_compute_reservation.reservation.id]
+      }
+    }
+
+    min_replica_count = 1
+    max_replica_count = 1
+    spot              = false
+  }
+
+  disable_container_logging = false
+}

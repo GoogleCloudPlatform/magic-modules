@@ -10,7 +10,7 @@ resource "google_compute_organization_security_policy_rule" "{{$.PrimaryResource
 
   match {
     expr {
-      expression = "request.path.contains('/folder/test/')"
+      expression = "{{index $.Vars "expression"}}"
     }
 		versioned_expr = ""
   }

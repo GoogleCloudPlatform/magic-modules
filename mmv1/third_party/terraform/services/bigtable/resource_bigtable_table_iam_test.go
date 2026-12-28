@@ -17,7 +17,7 @@ func TestAccBigtableTableIamBinding(t *testing.T) {
 	t.Parallel()
 
 	instance := "tf-test-bt-iam-" + acctest.RandString(t, 10)
-	cluster := "c-" + acctest.RandString(t, 10)
+	cluster := "tf-test-c-" + acctest.RandString(t, 10)
 	account := "tf-test-bt-iam-" + acctest.RandString(t, 10)
 	role := "roles/bigtable.user"
 
@@ -62,7 +62,7 @@ func TestAccBigtableTableIamMember(t *testing.T) {
 	t.Parallel()
 
 	instance := "tf-test-bt-iam-" + acctest.RandString(t, 10)
-	cluster := "c-" + acctest.RandString(t, 10)
+	cluster := "tf-test-c-" + acctest.RandString(t, 10)
 	account := "tf-test-bt-iam-" + acctest.RandString(t, 10)
 	role := "roles/bigtable.user"
 
@@ -103,7 +103,7 @@ func TestAccBigtableTableIamPolicy(t *testing.T) {
 	t.Parallel()
 
 	instance := "tf-test-bt-iam-" + acctest.RandString(t, 10)
-	cluster := "c-" + acctest.RandString(t, 10)
+	cluster := "tf-test-c-" + acctest.RandString(t, 10)
 	account := "tf-test-bt-iam-" + acctest.RandString(t, 10)
 	role := "roles/bigtable.user"
 
@@ -215,6 +215,9 @@ resource "google_bigtable_table_iam_policy" "policy" {
 data "google_bigtable_table_iam_policy" "policy" {
   instance_name = google_bigtable_instance.instance.name
   table       	= google_bigtable_table.table.name
+  depends_on = [
+    google_bigtable_table_iam_policy.policy
+  ]
 }
 
 `, instance, cluster, cluster, account, role)

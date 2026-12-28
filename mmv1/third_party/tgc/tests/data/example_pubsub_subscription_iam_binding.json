@@ -18,6 +18,7 @@
         },
         "messageRetentionDuration": "604800s",
         "pushConfig": {
+          "pubsubWrapper": null,
           "pushEndpoint": "https://example.com/push"
         },
         "retryPolicy": null,

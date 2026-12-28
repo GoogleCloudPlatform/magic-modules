@@ -14,7 +14,6 @@ import (
 	_ "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	"github.com/hashicorp/terraform-provider-google/google/services/filestore"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/networkconnectivityv1"
-	"github.com/hashicorp/terraform-provider-google/google/services/tags"
 )
 
 func testResourceFilestoreInstanceStateDataV0() map[string]interface{} {
@@ -410,57 +409,6 @@ resource "google_filestore_instance" "instance" {
 `, name, location, tier)
 }
 
-func TestAccFilestoreInstance_tags(t *testing.T) {
-	t.Parallel()
-
-	tagKey := tags.BootstrapSharedTestOrganizationTagKey(t, "filestore-instances-tagkey", nil)
-	context := map[string]interface{}{
-		"org":           envvar.GetTestOrgFromEnv(t),
-		"tagKey":        tagKey,
-		"tagValue":      tags.BootstrapSharedTestOrganizationTagValue(t, "filestore-instances-tagvalue", tagKey),
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckFilestoreInstanceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccFileInstanceTags(context),
-			},
-			{
-				ResourceName:            "google_filestore_instance.instance",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"zone", "location", "networks.0.reserved_ip_range", "tags"},
-			},
-		},
-	})
-}
-
-func testAccFileInstanceTags(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_filestore_instance" "instance" {
-  name = "tf-test-instance-%{random_suffix}"
-  zone = "us-central1-b"
-  tier = "BASIC_HDD"
-  file_shares {
-    capacity_gb = 1024
-    name        = "share1"
-  }
-  networks {
-    network           = "default"
-    modes             = ["MODE_IPV4"]
-    reserved_ip_range = "172.19.31.8/29"
-  }
-  tags = {
-    "%{org}/%{tagKey}" = "%{tagValue}"
-  }
-}
-`, context)
-}
-
 func TestAccFilestoreInstance_replication(t *testing.T) {
 	t.Parallel()
 
@@ -780,94 +728,6 @@ resource "google_filestore_instance" "instance" {
   }
 }
 `, name, location, tier, domain)
-}
-
-func TestAccFilestoreInstance_psc(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"name":     fmt.Sprintf("tf-test-%d", acctest.RandInt(t)),
-		"location": "us-central1",
-		"tier":     "REGIONAL",
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckFilestoreInstanceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccFilestoreInstance_psc(context),
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttr("google_filestore_instance.instance", "networks.0.connect_mode", "PRIVATE_SERVICE_CONNECT"),
-				),
-			},
-			{
-				ResourceName:            "google_filestore_instance.instance",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"zone"},
-			},
-		},
-	})
-}
-
-func testAccFilestoreInstance_psc(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-data "google_client_config" "current" {}
-
-resource "google_compute_network" "psc_network" {
-  name                    = "%{name}"
-  auto_create_subnetworks = false
-}
-
-resource "google_compute_subnetwork" "psc_subnet" {
-  name          = "%{name}"
-  ip_cidr_range = "10.2.0.0/16"
-  region        = "%{location}"
-  network       = google_compute_network.psc_network.id
-}
-
-resource "google_network_connectivity_service_connection_policy" "default" {
-  name          = "%{name}"
-  location      = "%{location}"
-  service_class = "google-cloud-filestore"
-  network       = google_compute_network.psc_network.id
-  psc_config {
-    subnetworks = [google_compute_subnetwork.psc_subnet.id]
-  }
-}
-
-resource "google_filestore_instance" "instance" {
-  depends_on = [
-    google_network_connectivity_service_connection_policy.default
-  ]
-  name        = "%{name}"
-  location    = "%{location}"
-  tier        = "%{tier}"
-  description = "An instance created during testing."
-  protocol    = "NFS_V4_1"
-
-  file_shares {
-    capacity_gb = 1024
-    name        = "share"
-
-    nfs_export_options {
-      ip_ranges = ["70.0.0.1/24"]
-      network   = google_compute_network.psc_network.name
-    }
-  }
-
-  networks {
-    network      = google_compute_network.psc_network.name
-    modes        = ["MODE_IPV4"]
-    connect_mode = "PRIVATE_SERVICE_CONNECT"
-    psc_config {
-      endpoint_project = data.google_client_config.current.project
-    }
-  }
-}
-`, context)
 }
 
 func TestAccFilestoreInstance_nfsExportOptionsNetwork_update(t *testing.T) {

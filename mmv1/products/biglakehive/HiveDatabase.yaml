@@ -13,7 +13,7 @@
 
 ---
 name: 'HiveDatabase'
-api_resource_type_kind: Database
+api_resource_type_kind: Namespace
 api_variant_patterns:
   - projects/{project}/catalogs/{catalog}/databases/{database}
 description: |

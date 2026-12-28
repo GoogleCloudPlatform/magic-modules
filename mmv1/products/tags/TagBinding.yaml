@@ -37,6 +37,9 @@ mutex: tagBindings/{{parent}}
 # needs to. Bindings are reclaimed when either end goes away: the resource they
 # are attached to, or the TagValue once it is unbound.
 exclude_sweeper: true
+extra_metadata_fields:
+  - api_field: 'tagValueNamespacedName'
+    field: 'tag_value'
 async:
   type: OpAsync
   operation:

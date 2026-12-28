@@ -1,4 +1,4 @@
-resource "google_compute_rollout_plan" "{{ .PrimaryResourceId }}" {
+resource "google_compute_rollout_plan" "{{$.PrimaryResourceId}}" {
   name           = "tf-test-rollout-plan-%{random_suffix}"
   description    = "A test rollout plan"
   location_scope = "ZONAL"

@@ -1,0 +1,13 @@
+resource "google_compute_organization_security_policy" "{{$.PrimaryResourceId}}" {
+  short_name = "{{index $.ResourceIdVars "short_name"}}"
+  parent     = "organizations/{{index $.TestEnvVars "org_id"}}"
+  type       = "CLOUD_ARMOR"
+
+  advanced_options_config {
+    json_parsing = "STANDARD"
+    log_level    = "NORMAL"
+
+    user_ip_request_headers      = ["X-Forwarded-For"]
+    request_body_inspection_size = "8KB"
+  }
+}

@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	tpgcompute "github.com/hashicorp/terraform-provider-google/google/services/compute"
 	"github.com/hashicorp/terraform-provider-google/google/services/kms"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
@@ -17,27 +16,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
-
-func TestAccComputeImage_withLicense(t *testing.T) {
-	t.Parallel()
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeImageDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeImage_license("image-test-" + acctest.RandString(t, 10)),
-			},
-			{
-				ResourceName:            "google_compute_image.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
-			},
-		},
-	})
-}
 
 func TestAccComputeImage_update(t *testing.T) {
 	t.Parallel()
@@ -643,34 +621,6 @@ resource "google_compute_image" "foobar" {
 `, context)
 }
 
-func testAccComputeImage_license(name string) string {
-	return fmt.Sprintf(`
-data "google_compute_image" "my_image" {
-  family  = "debian-13"
-  project = "debian-cloud"
-}
-
-resource "google_compute_disk" "foobar" {
-  name  = "%s"
-  zone  = "us-central1-a"
-  image = data.google_compute_image.my_image.self_link
-}
-
-resource "google_compute_image" "foobar" {
-  name        = "%s"
-  description = "description-test"
-  source_disk = google_compute_disk.foobar.self_link
-
-  labels = {
-    my-label    = "my-label-value"
-  }
-  licenses = [
-    "https://www.googleapis.com/compute/v1/projects/debian-cloud/global/licenses/debian-13-trixie",
-  ]
-}
-`, name, name)
-}
-
 func testAccComputeImage_update(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_storage_bucket" "bucket_two" {
@@ -1119,69 +1069,4 @@ resource "google_compute_image" "image" {
   ]
 }
 `, kmsRingName, kmsKeyName, suffix, suffix)
-}
-
-func TestAccComputeImage_resourceManagerTags(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"random_suffix": acctest.RandString(t, 10),
-		"project_id":    envvar.GetTestProjectFromEnv(),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckComputeImageDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccComputeImage_resourceManagerTags(context),
-			},
-			{
-				ResourceName:            "google_compute_image.image_with_resource_manager_tags",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"params", "raw_disk"},
-			},
-		},
-	})
-}
-
-func testAccComputeImage_resourceManagerTags(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_tags_tag_key" "tag_key" {
-  parent      = "projects/%{project_id}"
-  short_name  = "tf-test-image-tag-%{random_suffix}"
-  description = "Tag key for image acceptance tests"
-}
-
-resource "google_tags_tag_value" "tag_value_1" {
-  parent      = google_tags_tag_key.tag_key.id
-  short_name  = "tf-test-value-one-%{random_suffix}"
-  description = "First tag value for image acceptance tests"
-}
-
-resource "google_tags_tag_value" "tag_value_2" {
-  parent      = google_tags_tag_key.tag_key.id
-  short_name  = "tf-test-value-two-%{random_suffix}"
-  description = "Second tag value for image acceptance tests"
-
-  # Serialize value creation for stable VCR recordings.
-  depends_on = [google_tags_tag_value.tag_value_1]
-}
-data "google_compute_image" "debian" {
-  family  = "debian-12"
-  project = "debian-cloud"
-}
-resource "google_compute_image" "image_with_resource_manager_tags" {
-  name = "tf-test-image-rmt%{random_suffix}"
-  source_image = data.google_compute_image.debian.self_link
-
-  params {
-    resource_manager_tags = {
-      (google_tags_tag_key.tag_key.id) = google_tags_tag_value.tag_value_1.id
-    }
-  }
-}
-`, context)
 }

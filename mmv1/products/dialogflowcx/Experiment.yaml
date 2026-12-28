@@ -1,0 +1,382 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Experiment
+description: |
+  Represents an experiment in an environment.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/dialogflow/cx/docs
+  api: https://cloud.google.com/dialogflow/cx/docs/reference/rest/v3/projects.locations.agents.environments.experiments
+base_url: '{{parent}}/experiments'
+update_mask: true
+update_verb: PATCH
+id_format: '{{parent}}/experiments/{{name}}'
+import_format:
+  - '{{%parent}}/experiments/{{name}}'
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+exclude_sweeper: true
+custom_code:
+  decoder: templates/terraform/decoders/dialogflow_cx_experiment.go.tmpl
+  pre_create: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  pre_read: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  pre_update: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  pre_delete: templates/terraform/pre_create/dialogflow_set_location.go.tmpl
+  test_check_destroy: templates/terraform/custom_check_destroy/dialogflow_cx_set_location.go.tmpl
+samples:
+  - name: dialogflowcx_experiment_basic
+    primary_resource_id: experiment
+    resource_id_vars:
+      agent_name: dialogflowcx-agent-exp-basic
+    steps:
+      - name: dialogflowcx_experiment_basic
+  - name: dialogflowcx_experiment_full
+    primary_resource_id: experiment
+    resource_id_vars:
+      agent_name: dialogflowcx-agent-exp-full
+    steps:
+      - name: dialogflowcx_experiment_full
+      - name: dialogflowcx_experiment_update
+      - name: dialogflowcx_experiment_unset_children
+      - name: dialogflowcx_experiment_unset_variants
+      - name: dialogflowcx_experiment_unset_definition
+  - name: dialogflowcx_experiment_rollout
+    primary_resource_id: experiment
+    resource_id_vars:
+      agent_name: dialogflowcx-agent-exp-rollout
+    steps:
+      - name: dialogflowcx_experiment_rollout
+  - name: dialogflowcx_experiment_rollout_minimal
+    primary_resource_id: experiment
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent_name: dialogflowcx-agent-exp-rollout-min
+    steps:
+      - name: dialogflowcx_experiment_rollout_minimal
+parameters:
+  - name: parent
+    type: String
+    description: |
+      The Environment to create an Experiment for.
+      Format: projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/environments/<Environment ID>.
+    url_param_only: true
+    immutable: true
+    required: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The unique identifier of the experiment.
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+  - name: displayName
+    type: String
+    description: |
+      The human-readable name of the experiment (unique in an environment).
+    required: true
+  - name: description
+    type: String
+    description: |
+      The human-readable description of the experiment.
+  - name: state
+    type: String
+    description: |
+      The current state of the experiment.
+      Possible values are `STATE_UNSPECIFIED`, `DRAFT`, `RUNNING`, `DONE`, and `ROLLOUT_FAILED`.
+      See the [State enum reference](https://cloud.google.com/dialogflow/cx/docs/reference/rest/v3/projects.locations.agents.environments.experiments#State).
+    output: true
+  - name: definition
+    type: NestedObject
+    description: |
+      The definition of the experiment.
+    properties:
+      - name: condition
+        type: String
+        description: |
+          The condition defines which subset of sessions are selected for this experiment.
+          If not specified, all sessions are eligible. E.g. `query_input.language_code=en`.
+          See the [conditions reference](https://cloud.google.com/dialogflow/cx/docs/reference/condition).
+      - name: versionVariants
+        type: NestedObject
+        description: |
+          The flow versions as the variants of this experiment.
+        properties:
+          - name: variants
+            type: Array
+            description: |
+              A list of flow version variants.
+            required: true
+            item_type:
+              type: NestedObject
+              properties:
+                - name: version
+                  type: String
+                  description: |
+                    The name of the flow version.
+                    Format: projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/flows/<Flow ID>/versions/<Version ID>.
+                  required: true
+                - name: trafficAllocation
+                  type: Double
+                  description: |
+                    Percentage of the traffic which should be routed to this version of flow.
+                    Traffic allocation for a single flow must sum up to 1.0.
+                - name: isControlGroup
+                  type: Boolean
+                  description: |
+                    Whether the variant is for the control group.
+  - name: rolloutConfig
+    type: NestedObject
+    description: |
+      The configuration for auto rollout. If set, there should be exactly two variants in the experiment
+      (control variant being the default version of the flow), the traffic allocation for the non-control
+      variant will gradually increase to 100% when conditions are met, and eventually replace the control
+      variant to become the default version of the flow.
+    # UpdateExperiment validates rollout_config unconditionally whenever rollout_config is in update_mask,
+    # rejecting requests that attempt to clear rollout_config.
+    immutable: true
+    properties:
+      - name: rolloutSteps
+        type: Array
+        description: |
+          Steps to roll out a flow version. Steps should be sorted by percentage in ascending order.
+        required: true
+        immutable: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: displayName
+              type: String
+              description: |
+                The name of the rollout step.
+              required: true
+              immutable: true
+            - name: trafficPercent
+              type: Integer
+              description: |
+                The percentage of traffic allocated to the flow version of this rollout step. (0%, 100%].
+              required: true
+              immutable: true
+            - name: minDuration
+              type: String
+              description: |
+                The minimum time that this step should last. Should be longer than 1 hour.
+                If not set, the default minimum duration for each step will be 1 hour.
+                A duration in seconds with up to nine fractional digits, ending with `s`. Example: `"3600s"`.
+              immutable: true
+      - name: rolloutCondition
+        type: String
+        description: |
+          The conditions that are used to evaluate the success of a rollout step.
+          If not specified, all rollout steps will proceed to the next one unless failure conditions are met.
+          E.g. `$metric_type.CONTAINED_SESSION_NO_CALLBACK_RATE > 50%`.
+          See the [conditions reference](https://cloud.google.com/dialogflow/cx/docs/reference/condition).
+        immutable: true
+      - name: failureCondition
+        type: String
+        description: |
+          The conditions that are used to evaluate the failure of a rollout step.
+          If not specified, no rollout steps will fail.
+          E.g. `$count_type.AVERAGE_TURN_COUNT < 3`.
+          See the [conditions reference](https://cloud.google.com/dialogflow/cx/docs/reference/condition).
+        immutable: true
+  - name: rolloutState
+    type: NestedObject
+    description: |
+      State of the auto rollout process.
+    output: true
+    properties:
+      - name: step
+        type: String
+        description: |
+          Display name of the current auto rollout step.
+        output: true
+      - name: stepIndex
+        type: Integer
+        description: |
+          Index of the current step in the auto rollout steps list.
+        output: true
+      - name: startTime
+        type: Time
+        description: |
+          Start time of the current step.
+        output: true
+  - name: rolloutFailureReason
+    type: String
+    description: |
+      The reason why rollout has failed. Should only be set when state is `ROLLOUT_FAILED`.
+    output: true
+  - name: result
+    type: NestedObject
+    description: |
+      Inference result of the experiment.
+    output: true
+    properties:
+      - name: versionMetrics
+        type: Array
+        description: |
+          Version variants and metrics.
+        output: true
+        item_type:
+          type: NestedObject
+          properties:
+            - name: version
+              type: String
+              description: |
+                The name of the flow Version.
+                Format: projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/flows/<Flow ID>/versions/<Version ID>.
+              output: true
+            - name: metrics
+              type: Array
+              description: |
+                The metrics and corresponding confidence intervals in the inference result.
+              output: true
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: type
+                    type: String
+                    description: |
+                      Ratio-based metric type. Only one of type or count_type is specified in each Metric.
+                      Possible values are `METRIC_UNSPECIFIED`, `CONTAINED_SESSION_NO_CALLBACK_RATE`,
+                      `LIVE_AGENT_HANDOFF_RATE`, `CALLBACK_SESSION_RATE`, `ABANDONED_SESSION_RATE`,
+                      and `SESSION_END_RATE`.
+                      See the [MetricType enum reference](https://cloud.google.com/dialogflow/cx/docs/reference/rest/v3/projects.locations.agents.environments.experiments#MetricType).
+                    output: true
+                  - name: countType
+                    type: String
+                    description: |
+                      Count-based metric type. Only one of type or count_type is specified in each Metric.
+                      Possible values are `COUNT_TYPE_UNSPECIFIED`, `TOTAL_NO_MATCH_COUNT`,
+                      `TOTAL_TURN_COUNT`, and `AVERAGE_TURN_COUNT`.
+                      See the [CountType enum reference](https://cloud.google.com/dialogflow/cx/docs/reference/rest/v3/projects.locations.agents.environments.experiments#CountType).
+                    output: true
+                  - name: ratio
+                    type: Double
+                    description: |
+                      Ratio value of a metric.
+                    output: true
+                  - name: count
+                    type: Double
+                    description: |
+                      Count value of a metric.
+                    output: true
+                  - name: confidenceInterval
+                    type: NestedObject
+                    description: |
+                      The probability that the treatment is better than all other treatments in the experiment.
+                    output: true
+                    properties:
+                      - name: confidenceLevel
+                        type: Double
+                        description: |
+                          The confidence level used to construct the interval, i.e. there is X% chance that the true value is within this interval.
+                        output: true
+                      - name: ratio
+                        type: Double
+                        description: |
+                          The percent change between an experiment metric's value and the value for its control.
+                        output: true
+                      - name: lowerBound
+                        type: Double
+                        description: |
+                          Lower bound of the interval.
+                        output: true
+                      - name: upperBound
+                        type: Double
+                        description: |
+                          Upper bound of the interval.
+                        output: true
+            - name: sessionCount
+              type: Integer
+              description: |
+                Number of sessions that were allocated to this version.
+              output: true
+      - name: lastUpdateTime
+        type: Time
+        description: |
+          The last time the experiment's stats data was updated. Will have default value if stats have never been computed for this experiment.
+        output: true
+  - name: createTime
+    type: Time
+    description: |
+      Creation time of this experiment.
+    output: true
+  - name: startTime
+    type: Time
+    description: |
+      Start time of this experiment.
+    output: true
+  - name: endTime
+    type: Time
+    description: |
+      End time of this experiment.
+    output: true
+  - name: lastUpdateTime
+    type: Time
+    description: |
+      Last update time of this experiment.
+    output: true
+  - name: experimentLength
+    type: String
+    description: |
+      Maximum number of days to run the experiment/rollout. If auto-rollout is not enabled, default value and maximum will be 30 days.
+      If auto-rollout is enabled, default value and maximum will be 6 days.
+      A duration in seconds with up to nine fractional digits, ending with `s`. Example: `"86400s"`.
+  - name: variantsHistory
+    type: Array
+    description: |
+      The history of updates to the experiment variants.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: versionVariants
+          type: NestedObject
+          description: |
+            The flow versions as the variants.
+          output: true
+          properties:
+            - name: variants
+              type: Array
+              description: |
+                A list of flow version variants.
+              output: true
+              item_type:
+                type: NestedObject
+                properties:
+                  - name: version
+                    type: String
+                    description: |
+                      The name of the flow version.
+                      Format: projects/<Project ID>/locations/<Location ID>/agents/<Agent ID>/flows/<Flow ID>/versions/<Version ID>.
+                    output: true
+                  - name: trafficAllocation
+                    type: Double
+                    description: |
+                      Percentage of the traffic which should be routed to this version of flow.
+                      Traffic allocation for a single flow must sum up to 1.0.
+                    output: true
+                  - name: isControlGroup
+                    type: Boolean
+                    description: |
+                      Whether the variant is for the control group.
+                    output: true
+        - name: updateTime
+          type: Time
+          description: |
+            Update time of the variants.
+          output: true

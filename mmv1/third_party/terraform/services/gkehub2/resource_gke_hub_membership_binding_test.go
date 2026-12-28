@@ -29,6 +29,7 @@ func TestAccGKEHub2MembershipBinding_gkehubMembershipBindingBasicExample_update(
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckGKEHub2MembershipBindingDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccGKEHub2MembershipBinding_gkehubMembershipBindingBasicExample_basic(context),

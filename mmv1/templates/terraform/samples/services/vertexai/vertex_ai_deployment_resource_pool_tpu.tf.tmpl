@@ -1,0 +1,14 @@
+resource "google_vertex_ai_deployment_resource_pool" "{{$.PrimaryResourceId}}" {
+  region = "us-central1"
+  name   = "{{index $.ResourceIdVars "deployment_resource_pool_id"}}"
+
+  dedicated_resources {
+    machine_spec {
+      machine_type = "ct5lp-hightpu-4t"
+      tpu_topology = "2x2"
+    }
+
+    min_replica_count = 1
+    max_replica_count = 1
+  }
+}

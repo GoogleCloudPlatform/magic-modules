@@ -25,6 +25,9 @@ update_mask: true
 update_verb: PATCH
 import_format:
   - projects/{{project}}/locations/{{location}}/gibqObservabilitySettings/{{gibq_observability_setting_id}}
+sweeper:
+  url_substitutions:
+    - region: global
 autogen_status: R2licU9ic2VydmFiaWxpdHlTZXR0aW5nQXV0b2dlblYyQWdlbnQ=
 autogen_async: false
 samples:

@@ -1,0 +1,37 @@
+resource "google_datastream_connection_profile" "{{$.PrimaryResourceId}}" {
+  display_name              = "Oracle Source With ASM And SSL"
+  location                  = "us-central1"
+  connection_profile_id     = "{{index $.ResourceIdVars "connection_profile_id"}}"
+  create_without_validation = true
+
+  oracle_profile {
+    hostname         = "10.0.0.1"
+    port             = 1521
+    username         = "oracle-user"
+    password         = "oracle-password"
+    database_service = "ORCL"
+
+    oracle_ssl_config {
+      ca_certificate                        = file("test-fixtures/ca-cert-2.pem")
+      server_certificate_distinguished_name = "CN=db2.example.com,OU=IT,O=Example,C=US"
+    }
+
+    oracle_asm_config {
+      hostname    = "10.0.0.3"
+      port        = 1523
+      username    = "asm-user-updated"
+      password    = "asm-password-updated"
+      asm_service = "+ASM2"
+
+      connection_attributes = {
+        attr1 = "val2"
+        attr2 = "val3"
+      }
+
+      oracle_ssl_config {
+        ca_certificate                        = file("test-fixtures/ca-cert-2.pem")
+        server_certificate_distinguished_name = "CN=asm2.example.com,OU=IT,O=Example,C=US"
+      }
+    }
+  }
+}

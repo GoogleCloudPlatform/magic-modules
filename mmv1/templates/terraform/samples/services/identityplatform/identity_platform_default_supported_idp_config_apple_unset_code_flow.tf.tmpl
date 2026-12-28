@@ -1,0 +1,10 @@
+resource "google_identity_platform_default_supported_idp_config" "{{$.PrimaryResourceId}}" {
+  enabled       = true
+  idp_id        = "apple.com"
+  client_id     = "{{index $.ResourceIdVars "client_id"}}"
+  client_secret = "secret"
+
+  apple_sign_in_config {
+    bundle_ids = {{index $.Vars "bundle_ids"}}
+  }
+}

@@ -1,0 +1,32 @@
+resource "google_colab_runtime_template" "{{$.PrimaryResourceId}}" {
+  name                  = "{{index $.ResourceIdVars "runtime_template_name"}}"
+  display_name          = "{{index $.Vars "display_name"}}"
+  location              = "us-central1"
+  notebook_runtime_type = "USER_DEFINED"
+
+  machine_spec {
+    machine_type       = "a2-highgpu-1g"
+    accelerator_type   = "NVIDIA_TESLA_A100"
+    accelerator_count  = 1
+    gpu_partition_size = "1g.5gb"
+  }
+
+  network_spec {
+    enable_internet_access = true
+  }
+
+  idle_shutdown_config {
+    idle_timeout           = "1800s"
+    idle_shutdown_disabled = false
+  }
+
+  reservation_affinity {
+    consume_reservation_type = "RESERVATION_ANY"
+  }
+
+  software_config {
+    colab_image {
+      release_name = "{{index $.Vars "release_name"}}"
+    }
+  }
+}

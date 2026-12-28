@@ -57,6 +57,30 @@ samples:
           bucket_name: my-bucket
         ignore_read_extra:
           - force_destroy
+  - name: storage_managed_folder_rapid_cache_config
+    primary_resource_id: folder
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/storage/storage_managed_folder_rapid_cache_config.tf.tmpl
+    resource_id_vars:
+      bucket_name: my-bucket
+      folder_name: datasets
+      rapid_cache_id: us-east1-b
+    test_vars_overrides:
+      bucket_name: storage.BootstrapSharedTestAnywhereCache(t, "managed-folder", "US-EAST1", "us-east1-b").Bucket
+      folder_name: '"datasets-" + randomSuffix + "/"'
+      rapid_cache_id: storage.BootstrapSharedTestAnywhereCache(t, "managed-folder", "US-EAST1", "us-east1-b").AnywhereCacheID
+    # force_destroy is a client-side virtual field that the API never returns.
+    ignore_read_extra:
+      - force_destroy
+    steps:
+      - name: storage_managed_folder_rapid_cache_config
+        vars:
+          ingest_on_write: enabled
+      - name: storage_managed_folder_rapid_cache_config_unspecified
+        vars:
+          ingest_on_write: unspecified
+      - name: storage_managed_folder_rapid_cache_config_cleared
+        config_path: templates/terraform/samples/services/storage/storage_managed_folder_rapid_cache_config_cleared.tf.tmpl
 virtual_fields:
   - name: force_destroy
     description: |
@@ -108,24 +132,22 @@ properties:
       Configuration options for the rapid cache of a managed folder.
     properties:
       - name: policies
-        type: Array
+        type: Map
         description: |
           A map of rapid cache IDs to the corresponding RapidCachePolicy
-          configurations for a managed folder.
-        is_set: true
+          configurations for a managed folder. Each entry is keyed by the
+          unique identifier of the rapid cache (`rapid_cache_id`).
         required: true
+        key_name: rapid_cache_id
+        value_key_api_name: rapidCacheId
         # Custom expand and flatten are needed to convert between Terraform's TypeSet of policies
-        # blocks and the GCS JSON v1 API's map<string, RapidCachePolicy> keyed by rapidCacheId.
+        # blocks and the GCS JSON v1 API's map<string, RapidCachePolicy> keyed by rapidCacheId,
+        # where RapidCachePolicy.rapidCacheId must also equal the map key.
         custom_expand: 'templates/terraform/custom_expand/storage_managed_folder_rapid_cache_policies.go.tmpl'
         custom_flatten: 'templates/terraform/custom_flatten/storage_managed_folder_rapid_cache_policies.go.tmpl'
-        item_type:
+        value_type:
           type: NestedObject
           properties:
-            - name: rapidCacheId
-              type: String
-              description: |
-                The unique identifier of the rapid cache.
-              required: true
             - name: ingestOnWrite
               type: String
               description: |

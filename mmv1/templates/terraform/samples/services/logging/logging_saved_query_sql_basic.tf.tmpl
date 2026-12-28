@@ -1,4 +1,4 @@
-resource "google_logging_saved_query" "{{.PrimaryResourceId}}" {
+resource "google_logging_saved_query" "{{$.PrimaryResourceId}}" {
   name         = "{{index $.ResourceIdVars "logging_saved_query_name"}}"
   display_name = "My Saved Query"
   parent       = "projects/{{index $.TestEnvVars "project"}}"

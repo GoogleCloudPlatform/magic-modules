@@ -1,0 +1,10 @@
+resource "google_container_analysis_regional_note" "{{$.PrimaryResourceId}}" {
+  location = "us-central1"
+  note_id  = "{{index $.ResourceIdVars "note_id"}}"
+
+  attestation {
+    hint {
+      human_readable_name = "Attestor Note"
+    }
+  }
+}

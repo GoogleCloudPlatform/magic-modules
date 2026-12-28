@@ -42,6 +42,7 @@ For more information about types of resources and the generation process overall
     cd $GOPATH/src/github.com/hashicorp/terraform-provider-google-beta
     git checkout main && git clean -f . && git checkout -- . && git pull
     ```
+1. If you are adding a resource for a Google Cloud API not yet enabled in CI, see [Enable new APIs in CI]({{< ref "/test/test#enable-apis" >}}) before opening your PR.
 
 ## Add a resource
 

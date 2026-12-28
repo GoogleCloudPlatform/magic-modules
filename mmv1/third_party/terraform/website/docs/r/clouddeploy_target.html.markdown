@@ -146,6 +146,7 @@ Please refer to the field `effective_annotations` for all of the annotations pre
 * `associated_entities` -
   (Optional)
   Optional. Map of entity IDs to their associated entities. Associated entities allows specifying places other than the deployment target for specific features. For example, the Gateway API canary can be configured to deploy the HTTPRoute to a different cluster(s) than the deployment cluster using associated entities. An entity ID must consist of lower-case letters, numbers, and hyphens, start with a letter and end with a letter or a number, and have a max length of 63 characters. In other words, it must match the following regex: `^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`.
+  Structure is [documented below](#nested_associated_entities).
   
 * `custom_target` -
   (Optional)
@@ -204,11 +205,12 @@ The `anthos_cluster` block supports:
   (Optional)
   Membership of the GKE Hub-registered cluster to which to apply the Skaffold configuration. Format is `projects/{project}/locations/{location}/memberships/{membership_name}`.
     
-The `associated_entities` block supports:
+<a name="nested_associated_entities"></a>The `associated_entities` block supports:
     
 * `anthos_clusters` -
   (Optional)
   Optional. Information specifying Anthos clusters as associated entities.
+  Structure is [documented below](#nested_anthos_clusters).
     
 * `entity_id` -
   (Required)
@@ -217,18 +219,23 @@ The `associated_entities` block supports:
 * `gke_clusters` -
   (Optional)
   Optional. Information specifying GKE clusters as associated entities.
+  Structure is [documented below](#nested_gke_clusters).
     
-The `anthos_clusters` block supports:
+<a name="nested_anthos_clusters"></a>The `anthos_clusters` block supports:
     
 * `membership` -
   (Optional)
   Optional. Membership of the GKE Hub-registered cluster to which to apply the Skaffold configuration. Format is `projects/{project}/locations/{location}/memberships/{membership_name}`.
     
-The `gke_clusters` block supports:
+<a name="nested_gke_clusters"></a>The `gke_clusters` block supports:
     
 * `cluster` -
   (Optional)
   Optional. Information specifying a GKE Cluster. Format is `projects/{project_id}/locations/{location_id}/clusters/{cluster_id}`.
+    
+* `dns_endpoint` -
+  (Optional)
+  If set, the cluster will be accessed using the DNS endpoint. Note that both `dns_endpoint` and `internal_ip` cannot be set to true.
     
 * `internal_ip` -
   (Optional)
@@ -238,7 +245,7 @@ The `gke_clusters` block supports:
   (Optional)
   Optional. If set, used to configure a [proxy](https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/#proxy) to the Kubernetes server.
     
-The `custom_target` block supports:
+<a name="nested_custom_target"></a>The `custom_target` block supports:
     
 * `custom_target_type` -
   (Required)

@@ -4,6 +4,7 @@ api_service_name: 'firebaserules.googleapis.com'
 api_version: 'v1'
 api_resource_type_kind: 'Ruleset'
 fields:
+  - api_field: 'attachmentPoint'
   - api_field: 'createTime'
   - api_field: 'metadata.services'
   - api_field: 'name'

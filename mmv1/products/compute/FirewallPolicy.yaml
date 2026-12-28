@@ -36,6 +36,8 @@ import_format:
   - 'locations/global/firewallPolicies/{{name}}'
   - '{{name}}'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   post_create: 'templates/terraform/post_create/compute_firewall_policy.go.tmpl'
   post_delete: 'templates/terraform/constants/compute_firewall_policy_operation.go.tmpl'

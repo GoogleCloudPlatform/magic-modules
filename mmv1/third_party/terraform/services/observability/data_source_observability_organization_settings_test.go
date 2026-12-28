@@ -1,6 +1,7 @@
 package observability_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -12,24 +13,25 @@ import (
 func TestAccObservabilityOrganizationSettings_datasource(t *testing.T) {
 	t.Parallel()
 
-	orgId := envvar.GetTestOrgFromEnv(t)
+	orgId := envvar.GetTestOrgTargetFromEnv(t)
 
 	context := map[string]interface{}{
-		"org_id":   orgId,
-		"location": "us",
+		"org_id": orgId,
 	}
 	dataResourceName := "data.google_observability_organization_settings.settings"
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		ExternalProviders: map[string]resource.ExternalProvider{
-			"time": {},
-		},
 		Steps: []resource.TestStep{
 			{
 				Config: testAccObservabilityOrganizationSettings_datasource(context),
-				Check:  acctest.CheckDataSourceStateMatchesResourceState(dataResourceName, "google_observability_organization_settings.settings"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(dataResourceName, "organization", orgId),
+					resource.TestCheckResourceAttr(dataResourceName, "location", "global"),
+					resource.TestCheckResourceAttr(dataResourceName, "name", fmt.Sprintf("organizations/%s/locations/global/settings", orgId)),
+					resource.TestCheckResourceAttrSet(dataResourceName, "service_account_id"),
+				),
 			},
 		},
 	})
@@ -37,21 +39,9 @@ func TestAccObservabilityOrganizationSettings_datasource(t *testing.T) {
 
 func testAccObservabilityOrganizationSettings_datasource(context map[string]interface{}) string {
 	return acctest.Nprintf(`
-	resource "time_sleep" "wait_for_org" {
-		create_duration = "60s"
-	}
-
-	resource "google_observability_organization_settings" "settings" {
-		organization 	  						= "%{org_id}"
-		location 	           				= "global"
-		default_storage_location    = "%{location}"
-		depends_on 	    						= [time_sleep.wait_for_org]
-	}
-
-	data "google_observability_organization_settings" "settings" {
-		organization 	  = "%{org_id}"
-		location 	      = "global"
-		depends_on 	    = [google_observability_organization_settings.settings]
-	}
+data "google_observability_organization_settings" "settings" {
+  organization = "%{org_id}"
+  location     = "global"
+}
 `, context)
 }

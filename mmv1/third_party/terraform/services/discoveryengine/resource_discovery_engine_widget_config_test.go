@@ -23,6 +23,7 @@ func TestAccDiscoveryEngineWidgetConfig_discoveryengineWidgetconfigBasicExample_
 			{
 				Config: testAccDiscoveryEngineWidgetConfig_discoveryengineWidgetconfigBasicExample_basic(context),
 				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_discovery_engine_widget_config.basic", "display_name"),
 					resource.TestCheckResourceAttr("google_discovery_engine_widget_config.basic", "ui_settings.0.search_addon_spec.0.semantic_add_on_disabled", "true"),
 					resource.TestCheckResourceAttr("google_discovery_engine_widget_config.basic", "ui_settings.0.search_addon_spec.0.kpi_personalization_add_on_disabled", "false"),
 					resource.TestCheckResourceAttr("google_discovery_engine_widget_config.basic", "ui_settings.0.search_addon_spec.0.generative_answer_add_on_disabled", "true"),
@@ -352,6 +353,68 @@ resource "google_discovery_engine_widget_config" "basic" {
       title           = "Name"
     }
   }
+}
+`, context)
+}
+
+func TestAccDiscoveryEngineWidgetConfig_recommendationEngine(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDiscoveryEngineWidgetConfig_recommendationEngine(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_discovery_engine_widget_config.basic", "display_name", "tf-test-rec-widget-config"),
+					resource.TestCheckResourceAttr("google_discovery_engine_widget_config.basic", "solution_type", "SOLUTION_TYPE_RECOMMENDATION"),
+				),
+			},
+			{
+				ResourceName:            "google_discovery_engine_widget_config.basic",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"collection_id", "engine_id", "location", "widget_config_id"},
+			},
+		},
+	})
+}
+
+func testAccDiscoveryEngineWidgetConfig_recommendationEngine(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_discovery_engine_data_store" "generic" {
+  location                     = "global"
+  data_store_id                = "tf-test-rec-ds-id%{random_suffix}"
+  display_name                 = "tf-test-structured-datastore"
+  industry_vertical            = "GENERIC"
+  content_config               = "NO_CONTENT"
+  solution_types               = ["SOLUTION_TYPE_RECOMMENDATION"]
+  create_advanced_site_search  = false
+  skip_default_schema_creation = false
+}
+
+resource "google_discovery_engine_recommendation_engine" "generic" {
+  engine_id         = "tf-test-rec-eng-id%{random_suffix}"
+  location          = google_discovery_engine_data_store.generic.location
+  display_name      = "Example Recommendation Engine"
+  data_store_ids    = [google_discovery_engine_data_store.generic.data_store_id]
+  industry_vertical = "GENERIC"
+  common_config {
+    company_name = "test-company"
+  }
+}
+
+resource "google_discovery_engine_widget_config" "basic" {
+  location         = google_discovery_engine_recommendation_engine.generic.location
+  collection_id    = "default_collection"
+  engine_id        = google_discovery_engine_recommendation_engine.generic.engine_id
+  widget_config_id = google_discovery_engine_recommendation_engine.generic.engine_id
+  display_name     = "tf-test-rec-widget-config"
 }
 `, context)
 }

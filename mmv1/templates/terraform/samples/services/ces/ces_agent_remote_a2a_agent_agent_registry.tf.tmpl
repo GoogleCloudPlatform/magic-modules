@@ -1,0 +1,37 @@
+resource "google_ces_app" "ces_app_for_agent" {
+  app_id = "{{index $.ResourceIdVars "app_id"}}"
+  location = "us"
+  description = "App used as parent for CES Agent example"
+  display_name = "{{index $.ResourceIdVars "my_app"}}"
+
+  language_settings {
+    default_language_code    = "en-US"
+    supported_language_codes = ["es-ES", "fr-FR"]
+    enable_multilingual_support = true
+    fallback_action          = "escalate"
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+}
+
+resource "google_ces_agent" "{{$.PrimaryResourceId}}" {
+  agent_id = "{{index $.ResourceIdVars "agent_id"}}"
+  location = "us"
+  app      = google_ces_app.ces_app_for_agent.app_id
+  display_name = "{{index $.ResourceIdVars "my_agent"}}"
+
+  remote_a2a_agent {
+    a2a_config {
+      agent_registry = "projects/example/locations/us/agents/example-agent-updated"
+      api_authentication {
+        api_key_config {
+          key_name = "X-Api-Key-Updated"
+          api_key_secret_version = "projects/example/secrets/my-secret/versions/2"
+          request_location = "QUERY_STRING"
+        }
+      }
+    }
+  }
+}

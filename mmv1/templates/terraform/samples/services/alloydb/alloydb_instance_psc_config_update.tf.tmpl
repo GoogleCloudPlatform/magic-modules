@@ -1,0 +1,26 @@
+resource "google_alloydb_instance" "{{$.PrimaryResourceId}}" {
+  cluster       = google_alloydb_cluster.default.name
+  instance_id   = "{{index $.ResourceIdVars "alloydb_instance_name"}}"
+  instance_type = "PRIMARY"
+  machine_config {
+    cpu_count = 2
+  }
+  psc_instance_config {
+    allowed_consumer_projects = ["${data.google_project.project.number}", "1044355742748"]
+  }
+}
+
+resource "google_alloydb_cluster" "default" {
+  cluster_id = "{{index $.ResourceIdVars "alloydb_cluster_name"}}"
+  location   = "us-east1"
+  psc_config {
+    psc_enabled = true
+  }
+  initial_user {
+    password = "{{index $.ResourceIdVars "alloydb_cluster_name"}}"
+  }
+
+  deletion_protection = false
+}
+
+data "google_project" "project" {}

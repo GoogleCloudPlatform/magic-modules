@@ -1,0 +1,29 @@
+resource "google_cloudbuild_trigger" "{{$.PrimaryResourceId}}" {
+  name       = "{{index $.ResourceIdVars "cloudbuild_trigger_name"}}"
+  location   = "global"
+  event_type = "MANUAL"
+
+  build {
+    step {
+      name                  = "ubuntu"
+      script                = "echo hello"
+      automap_substitutions = {{index $.Vars "step_automap_substitutions"}}
+      results {
+        name                = "{{index $.Vars "result_name"}}"
+        attestation_content = "{{index $.Vars "attestation_content"}}"
+        attestation_type    = "{{index $.Vars "attestation_type"}}"
+      }
+    }
+
+    options {
+      machine_type                 = "N1_HIGHCPU_8"
+      automap_substitutions        = {{index $.Vars "options_automap_substitutions"}}
+      default_logs_bucket_behavior = "{{index $.Vars "default_logs_bucket_behavior"}}"
+      enable_structured_logging    = {{index $.Vars "enable_structured_logging"}}
+      pubsub_topic                 = "{{index $.Vars "pubsub_topic"}}"
+      pool {
+        name = "{{index $.Vars "pool_name"}}"
+      }
+    }
+  }
+}

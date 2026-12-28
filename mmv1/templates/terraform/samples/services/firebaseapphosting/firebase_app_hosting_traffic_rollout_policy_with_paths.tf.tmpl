@@ -3,6 +3,14 @@ resource "google_firebase_app_hosting_traffic" "example" {
   location = google_firebase_app_hosting_backend.example.location
   backend  = google_firebase_app_hosting_backend.example.backend_id
 
+  annotations = {
+    "key" = "value"
+  }
+
+  labels = {
+    "key" = "value"
+  }
+
   rollout_policy {
     codebase_branch = "main"
     required_paths {

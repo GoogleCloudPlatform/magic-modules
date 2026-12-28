@@ -27,6 +27,7 @@ func TestAccOSConfigV2PolicyOrchestratorForFolder_basic(t *testing.T) {
 		ExternalProviders: map[string]resource.ExternalProvider{
 			"time": {},
 		},
+		CheckDestroy: testAccCheckOSConfigV2PolicyOrchestratorForFolderDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccOSConfigV2PolicyOrchestratorForFolder_basic(context),

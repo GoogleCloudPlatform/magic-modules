@@ -1,0 +1,68 @@
+resource "google_discovery_engine_data_store" "media" {
+  location                     = "global"
+  data_store_id                = "{{index $.ResourceIdVars "data_store_id"}}"
+  display_name                 = "Example media data store"
+  industry_vertical            = "MEDIA"
+  content_config               = "NO_CONTENT"
+  solution_types               = ["SOLUTION_TYPE_RECOMMENDATION"]
+  create_advanced_site_search  = false
+  skip_default_schema_creation = false
+}
+
+resource "google_discovery_engine_recommendation_engine" "media_1" {
+  engine_id         = "{{index $.ResourceIdVars "engine_1_id"}}"
+  location          = google_discovery_engine_data_store.media.location
+  display_name      = "Example media engine 1"
+  data_store_ids    = [google_discovery_engine_data_store.media.data_store_id]
+  industry_vertical = "MEDIA"
+  media_recommendation_engine_config {
+    type                   = "recommended-for-you"
+    optimization_objective = "ctr"
+    training_state         = "PAUSED"
+    engine_features_config {
+      recommended_for_you_config {
+        context_event_type = "generic"
+      }
+    }
+  }
+}
+
+resource "google_discovery_engine_recommendation_engine" "media_2" {
+  engine_id         = "{{index $.ResourceIdVars "engine_2_id"}}"
+  location          = google_discovery_engine_data_store.media.location
+  display_name      = "Example media engine 2"
+  data_store_ids    = [google_discovery_engine_data_store.media.data_store_id]
+  industry_vertical = "MEDIA"
+  media_recommendation_engine_config {
+    type                   = "recommended-for-you"
+    optimization_objective = "ctr"
+    training_state         = "PAUSED"
+    engine_features_config {
+      recommended_for_you_config {
+        context_event_type = "generic"
+      }
+    }
+  }
+}
+
+resource "google_discovery_engine_data_store_serving_config" "{{$.PrimaryResourceId}}" {
+  location          = google_discovery_engine_data_store.media.location
+  data_store_id     = google_discovery_engine_data_store.media.data_store_id
+  serving_config_id = "{{index $.ResourceIdVars "serving_config_id"}}"
+  display_name      = "Example media serving config updated"
+  solution_type     = "SOLUTION_TYPE_RECOMMENDATION"
+  model_id          = google_discovery_engine_recommendation_engine.media_2.engine_id
+  diversity_level   = "medium-diversity"
+
+  media_config {
+    demotion_event_type                  = "media-complete"
+    content_watched_percentage_threshold = 0.75
+    demote_content_watched_past_days     = 45
+    content_freshness_cutoff_days        = 21
+  }
+
+  depends_on = [
+    google_discovery_engine_recommendation_engine.media_1,
+    google_discovery_engine_recommendation_engine.media_2,
+  ]
+}

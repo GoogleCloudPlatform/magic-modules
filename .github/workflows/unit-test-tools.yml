@@ -13,7 +13,7 @@ on:
 
 jobs:
   diff-processor:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -28,7 +28,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
-          go-version: '1.26.10'
+          go-version: '1.26.12'
           cache-dependency-path: |
             tools/diff-processor/go.sum
             mmv1/third_party/terraform/go.sum
@@ -51,7 +51,7 @@ jobs:
           SERVICES_DIR: ${{ matrix.repo == 'terraform-provider-google-beta' && format('{0}/tools/diff-processor/new/google/services', github.workspace) || '' }}
 
   go-changelog:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -60,7 +60,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
-          go-version: '1.26.10'
+          go-version: '1.26.12'
           cache-dependency-path: |
             tools/go-changelog/go.sum
 
@@ -70,7 +70,7 @@ jobs:
           go test ./...
 
   issue-labeler:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -79,7 +79,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
-          go-version: '1.26.10'
+          go-version: '1.26.12'
           cache-dependency-path: |
             tools/issue-labeler/go.sum
 
@@ -89,7 +89,7 @@ jobs:
           go test ./...
 
   template-check:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -98,7 +98,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
-          go-version: '1.26.10'
+          go-version: '1.26.12'
           cache-dependency-path: |
             tools/template-check/go.sum
 
@@ -108,7 +108,7 @@ jobs:
           go test ./...
 
   test-reader:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -117,7 +117,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
         with:
-          go-version: '1.26.10'
+          go-version: '1.26.12'
           cache-dependency-path: |
             tools/test-reader/go.sum
 

@@ -91,6 +91,24 @@ resource "google_vertex_ai_reasoning_engine" "{{$.PrimaryResourceId}}" {
                     }
                   }
                 }
+                parts {
+                  tool_call {
+                    id        = "tc-1"
+                    tool_type = "GOOGLE_SEARCH_WEB"
+                    args = jsonencode({
+                      query = "pepperoni pizza"
+                    })
+                  }
+                }
+                parts {
+                  tool_response {
+                    id        = "tc-1"
+                    tool_type = "GOOGLE_SEARCH_WEB"
+                    response = jsonencode({
+                      result = "found pizza"
+                    })
+                  }
+                }
               }
             }
           }

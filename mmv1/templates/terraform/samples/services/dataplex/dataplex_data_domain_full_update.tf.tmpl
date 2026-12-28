@@ -1,0 +1,39 @@
+resource "google_dataplex_data_domain" "parent" {
+  location       = "us-central1"
+  data_domain_id = "{{index $.ResourceIdVars "parent_data_domain_id"}}"
+  display_name   = "Parent Data Domain"
+
+  contacts {
+    identities {
+      contact_name = "Parent Owner"
+      contact_role = "owner"
+      contact_id   = "parent-owner@example.com"
+    }
+  }
+}
+
+resource "google_dataplex_data_domain" "{{$.PrimaryResourceId}}" {
+  location           = "us-central1"
+  data_domain_id     = "{{index $.ResourceIdVars "data_domain_id"}}"
+  display_name       = "Child Data Domain Updated"
+  description        = "Updated child data domain description"
+  parent_data_domain = google_dataplex_data_domain.parent.name
+
+  labels = {
+    env = "staging"
+  }
+
+  contacts {
+    identities {
+      contact_name = "Child Owner Updated"
+      contact_role = "owner"
+      contact_id   = "child-owner-updated@example.com"
+    }
+    identities {
+      contact_name = "Child Producer"
+      # The API lowercases contact_role; mixed case exercises the case-insensitive diff suppression.
+      contact_role = "Producer"
+      contact_id   = "child-producer@example.com"
+    }
+  }
+}

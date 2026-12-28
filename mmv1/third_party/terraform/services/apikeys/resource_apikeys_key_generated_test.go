@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
@@ -258,6 +259,81 @@ func TestAccApikeysKey_DeletionPolicyForce(t *testing.T) {
 	})
 }
 
+func TestAccApikeysKey_Annotations(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckApikeysKeyDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccApikeysKey_Annotations(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_apikeys_key.primary", "annotations.%", "2"),
+					resource.TestCheckResourceAttr("google_apikeys_key.primary", "annotations.key1", "val1"),
+					resource.TestCheckResourceAttr("google_apikeys_key.primary", "annotations.key2", "val2"),
+					resource.TestCheckResourceAttr("google_apikeys_key.primary", "effective_annotations.key1", "val1"),
+					resource.TestCheckResourceAttr("google_apikeys_key.primary", "effective_annotations.key2", "val2"),
+				),
+			},
+			{
+				ResourceName:      "google_apikeys_key.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// annotations is non-authoritative and not populated on import; all annotations are verified via effective_annotations.
+				ImportStateVerifyIgnore: []string{"annotations"},
+			},
+			{
+				Config: testAccApikeysKey_AnnotationsUpdate(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_apikeys_key.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_apikeys_key.primary", "annotations.%", "2"),
+					resource.TestCheckResourceAttr("google_apikeys_key.primary", "annotations.key1", "val1-updated"),
+					resource.TestCheckResourceAttr("google_apikeys_key.primary", "annotations.key3", "val3"),
+					resource.TestCheckResourceAttr("google_apikeys_key.primary", "effective_annotations.key1", "val1-updated"),
+					resource.TestCheckResourceAttr("google_apikeys_key.primary", "effective_annotations.key3", "val3"),
+					resource.TestCheckNoResourceAttr("google_apikeys_key.primary", "effective_annotations.key2"),
+				),
+			},
+			{
+				ResourceName:      "google_apikeys_key.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// annotations is non-authoritative and not populated on import; all annotations are verified via effective_annotations.
+				ImportStateVerifyIgnore: []string{"annotations"},
+			},
+			{
+				Config: testAccApikeysKey_AnnotationsUnset(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_apikeys_key.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_apikeys_key.primary", "annotations.%", "0"),
+					resource.TestCheckResourceAttr("google_apikeys_key.primary", "effective_annotations.%", "0"),
+				),
+			},
+			{
+				ResourceName:      "google_apikeys_key.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// annotations is non-authoritative and not populated on import; all annotations are verified via effective_annotations.
+				ImportStateVerifyIgnore: []string{"annotations"},
+			},
+		},
+	})
+}
+
 func testAccApikeysKey_AndroidKey(context map[string]interface{}) string {
 	return acctest.Nprintf(`
 resource "google_apikeys_key" "primary" {
@@ -500,6 +576,43 @@ resource "google_apikeys_key" "primary" {
   name            = "tf-test-key%{random_suffix}"
   display_name    = "sample-key"
   deletion_policy = "FORCE"
+}
+`, context)
+}
+
+func testAccApikeysKey_Annotations(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_apikeys_key" "primary" {
+  name         = "tf-test-key%{random_suffix}"
+  display_name = "sample-key"
+
+  annotations = {
+    key1 = "val1"
+    key2 = "val2"
+  }
+}
+`, context)
+}
+
+func testAccApikeysKey_AnnotationsUpdate(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_apikeys_key" "primary" {
+  name         = "tf-test-key%{random_suffix}"
+  display_name = "sample-key"
+
+  annotations = {
+    key1 = "val1-updated"
+    key3 = "val3"
+  }
+}
+`, context)
+}
+
+func testAccApikeysKey_AnnotationsUnset(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_apikeys_key" "primary" {
+  name         = "tf-test-key%{random_suffix}"
+  display_name = "sample-key"
 }
 `, context)
 }

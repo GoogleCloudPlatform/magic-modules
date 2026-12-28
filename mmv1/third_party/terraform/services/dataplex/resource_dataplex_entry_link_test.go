@@ -2,14 +2,10 @@ package dataplex_test
 
 import (
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/hashicorp/terraform-plugin-testing/plancheck"
-	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
-	_ "github.com/hashicorp/terraform-provider-google/google/services/bigquery"
 	dataplex "github.com/hashicorp/terraform-provider-google/google/services/dataplex"
 )
 
@@ -194,8 +190,8 @@ func TestInverseTransformEntryLinkAspects(t *testing.T) {
 		{"aspects key is absent", map[string]interface{}{"otherKey": "value"}, nil, true, false, ""},
 		{"aspects value is nil", map[string]interface{}{"aspects": nil}, nil, true, false, ""},
 		{"aspects is empty map", map[string]interface{}{"aspects": map[string]interface{}{}}, []interface{}{}, false, false, ""},
-		{"aspects with one entry", map[string]interface{}{"aspects": map[string]interface{}{"key1": map[string]interface{}{"data": "value1"}}}, []interface{}{map[string]interface{}{"aspectKey": "key1", "aspect": map[string]interface{}{"data": "value1"}}}, false, false, ""},
-		{"aspects with multiple entries", map[string]interface{}{"aspects": map[string]interface{}{"key2": map[string]interface{}{"data": "value2"}, "key1": map[string]interface{}{"data": "value1"}}}, []interface{}{map[string]interface{}{"aspectKey": "key1", "aspect": map[string]interface{}{"data": "value1"}}, map[string]interface{}{"aspectKey": "key2", "aspect": map[string]interface{}{"data": "value2"}}}, false, false, ""},
+		{"aspects with one entry", map[string]interface{}{"aspects": map[string]interface{}{"key1": map[string]interface{}{"data": "value1"}}}, []interface{}{map[string]interface{}{"key": "key1", "value": map[string]interface{}{"data": "value1"}}}, false, false, ""},
+		{"aspects with multiple entries", map[string]interface{}{"aspects": map[string]interface{}{"key2": map[string]interface{}{"data": "value2"}, "key1": map[string]interface{}{"data": "value1"}}}, []interface{}{map[string]interface{}{"key": "key1", "value": map[string]interface{}{"data": "value1"}}, map[string]interface{}{"key": "key2", "value": map[string]interface{}{"data": "value2"}}}, false, false, ""},
 		{"aspects is wrong type (not map)", map[string]interface{}{"aspects": "not a map"}, nil, false, true, "InverseTransformEntryLinkAspects: 'aspects' field is not a map[string]interface{}, got string"},
 		{"aspect value is not a map", map[string]interface{}{"aspects": map[string]interface{}{"key1": "not a map value"}}, nil, false, true, "InverseTransformEntryLinkAspects: value for key 'key1' is not a map[string]interface{}, got string"},
 	}
@@ -248,10 +244,10 @@ func TestInverseTransformEntryLinkAspects(t *testing.T) {
 			}
 
 			if actualAspectsSlice != nil {
-				sortAspectSlice(actualAspectsSlice)
+				sortEntryLinkAspectSlice(actualAspectsSlice)
 			}
 			if tc.expectedAspects != nil {
-				sortAspectSlice(tc.expectedAspects)
+				sortEntryLinkAspectSlice(tc.expectedAspects)
 			}
 
 			if !reflect.DeepEqual(actualAspectsSlice, tc.expectedAspects) {
@@ -273,15 +269,15 @@ func TestTransformEntryLinkAspects(t *testing.T) {
 		{"aspects key is absent", map[string]interface{}{"otherKey": "value"}, nil, true, false, ""},
 		{"aspects value is nil", map[string]interface{}{"aspects": nil}, nil, true, false, ""},
 		{"aspects is empty slice", map[string]interface{}{"aspects": []interface{}{}}, map[string]interface{}{}, false, false, ""},
-		{"aspects with one item", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"aspectKey": "key1", "aspect": map[string]interface{}{"data": "value1"}}}}, map[string]interface{}{"key1": map[string]interface{}{"data": "value1"}}, false, false, ""},
-		{"aspects with one item that has no aspect", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"aspectKey": "key1"}}}, map[string]interface{}{"key1": map[string]interface{}{"data": map[string]interface{}{}}}, false, false, ""},
-		{"aspects with multiple items", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"aspectKey": "key1", "aspect": map[string]interface{}{"data": "value1"}}, map[string]interface{}{"aspectKey": "key2", "aspect": map[string]interface{}{"data": "value2"}}}}, map[string]interface{}{"key1": map[string]interface{}{"data": "value1"}, "key2": map[string]interface{}{"data": "value2"}}, false, false, ""},
-		{"aspects with duplicate aspectKey", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"aspectKey": "key1", "aspect": map[string]interface{}{"data": "value_first"}}, map[string]interface{}{"aspectKey": "key2", "aspect": map[string]interface{}{"data": "value2"}}, map[string]interface{}{"aspectKey": "key1", "aspect": map[string]interface{}{"data": "value_last"}}}}, map[string]interface{}{"key1": map[string]interface{}{"data": "value_last"}, "key2": map[string]interface{}{"data": "value2"}}, false, false, ""},
+		{"aspects with one item", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"key": "key1", "value": map[string]interface{}{"data": "value1"}}}}, map[string]interface{}{"key1": map[string]interface{}{"data": "value1"}}, false, false, ""},
+		{"aspects with one item that has no aspect", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"key": "key1"}}}, map[string]interface{}{"key1": map[string]interface{}{"data": map[string]interface{}{}}}, false, false, ""},
+		{"aspects with multiple items", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"key": "key1", "value": map[string]interface{}{"data": "value1"}}, map[string]interface{}{"key": "key2", "value": map[string]interface{}{"data": "value2"}}}}, map[string]interface{}{"key1": map[string]interface{}{"data": "value1"}, "key2": map[string]interface{}{"data": "value2"}}, false, false, ""},
+		{"aspects with duplicate key", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"key": "key1", "value": map[string]interface{}{"data": "value_first"}}, map[string]interface{}{"key": "key2", "value": map[string]interface{}{"data": "value2"}}, map[string]interface{}{"key": "key1", "value": map[string]interface{}{"data": "value_last"}}}}, map[string]interface{}{"key1": map[string]interface{}{"data": "value_last"}, "key2": map[string]interface{}{"data": "value2"}}, false, false, ""},
 		{"aspects is wrong type (not slice)", map[string]interface{}{"aspects": "not a slice"}, nil, false, true, "TransformEntryLinkAspects: 'aspects' field is not a []interface{}, got string"},
 		{"item in slice is not a map", map[string]interface{}{"aspects": []interface{}{"not a map"}}, nil, false, true, "TransformEntryLinkAspects: item in 'aspects' slice at index 0 is not a map[string]interface{}, got string"},
-		{"item map missing aspectKey", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"wrongKey": "k1", "aspect": map[string]interface{}{}}}}, nil, false, true, "TransformEntryLinkAspects: 'aspectKey' not found in aspect item at index 0"},
-		{"aspectKey is not a string", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"aspectKey": 123, "aspect": map[string]interface{}{}}}}, nil, false, true, "TransformEntryLinkAspects: 'aspectKey' in item at index 0 is not a string, got int"},
-		{"aspect is present but wrong type", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"aspectKey": "key1", "aspect": "not a map"}}}, map[string]interface{}{"key1": map[string]interface{}{"data": map[string]interface{}{}}}, false, false, ""},
+		{"item map missing key", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"wrongKey": "k1", "value": map[string]interface{}{}}}}, nil, false, true, "TransformEntryLinkAspects: 'key' not found in aspect item at index 0"},
+		{"key is not a string", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"key": 123, "value": map[string]interface{}{}}}}, nil, false, true, "TransformEntryLinkAspects: 'key' in item at index 0 is not a string, got int"},
+		{"value is present but wrong type", map[string]interface{}{"aspects": []interface{}{map[string]interface{}{"key": "key1", "value": "not a map"}}}, map[string]interface{}{"key1": map[string]interface{}{"data": map[string]interface{}{}}}, false, false, ""},
 	}
 
 	for _, tc := range testCases {
@@ -338,194 +334,29 @@ func TestTransformEntryLinkAspects(t *testing.T) {
 	}
 }
 
-func TestAccDataplexEntryLink_update(t *testing.T) {
-	t.Parallel()
-
-	context := map[string]interface{}{
-		"project_number": envvar.GetTestProjectNumberFromEnv(),
-		"project_id":     envvar.GetTestProjectFromEnv(),
-		"random_suffix":  acctest.RandString(t, 10),
+func sortEntryLinkAspectSlice(slice []interface{}) {
+	if slice == nil {
+		return
 	}
+	sort.SliceStable(slice, func(i, j int) bool {
+		mapI, okI := slice[i].(map[string]interface{})
+		mapJ, okJ := slice[j].(map[string]interface{})
+		if !okI || !okJ {
+			return false
+		}
 
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckDataplexEntryLinkDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccDataplexEntryLink_updatePrepare(context),
-			},
-			{
-				ResourceName:            "google_dataplex_entry_link.full_entry_link_with_aspect",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"aspects", "dataset_id", "table_id", "entry_link_id", "location"},
-			},
+		keyIRaw, keyIExists := mapI["key"]
+		keyJRaw, keyJExists := mapJ["key"]
 
-			{
-				Config: testAccDataplexEntryLink_update(context),
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("google_dataplex_entry_link.full_entry_link_with_aspect", plancheck.ResourceActionUpdate),
-					},
-				},
-			},
-			{
-				ResourceName:            "google_dataplex_entry_link.full_entry_link_with_aspect",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"aspects", "dataset_id", "table_id", "entry_link_id", "location"},
-			},
-		},
+		if !keyIExists || !keyJExists {
+			return false
+		}
+
+		keyI, okI := keyIRaw.(string)
+		keyJ, okJ := keyJRaw.(string)
+		if !okI || !okJ {
+			return false
+		}
+		return keyI < keyJ
 	})
-}
-
-func testAccDataplexEntryLink_updatePrepare(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-
-resource "google_bigquery_dataset" "bq_dataset" {
-  dataset_id = "tf_test_dataset_%{random_suffix}"
-  project    = "%{project_number}"
-  location   = "us-central1"
-}
-
-resource "google_bigquery_table" "tf_test_table1" {
-  deletion_protection = false
-  dataset_id = google_bigquery_dataset.bq_dataset.dataset_id
-  table_id   = "tf_test_table1_%{random_suffix}"
-  project    = "%{project_number}"
-  schema     = <<EOF
-[
-  {
-    "name": "col1",
-    "type": "STRING",
-    "mode": "NULLABLE",
-    "description": "Column 1"
-  }
-]
-EOF
-}
-
-resource "google_bigquery_table" "tf_test_table2" {
-  deletion_protection = false
-  dataset_id = google_bigquery_dataset.bq_dataset.dataset_id
-  table_id   = "tf_test_table2_%{random_suffix}"
-  project    = "%{project_number}"
-  schema     = <<EOF
-[
-  {
-    "name": "colA",
-    "type": "STRING",
-    "mode": "NULLABLE",
-    "description": "Column A"
-  }
-]
-EOF
-}
-
-resource "google_dataplex_entry_link" "full_entry_link_with_aspect" {
-  project = "%{project_number}"
-  location = "us-central1"
-  entry_group_id = "@bigquery"
-  entry_link_id = "tf-test-full-entry-link%{random_suffix}"
-  entry_link_type = "projects/655216118709/locations/global/entryLinkTypes/schema-join"
-  entry_references {
-    name = "projects/%{project_number}/locations/us-central1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/%{project_id}/datasets/${google_bigquery_dataset.bq_dataset.dataset_id}/tables/${google_bigquery_table.tf_test_table1.table_id}"
-    type = ""
-  }
-  entry_references {
-    name = "projects/%{project_number}/locations/us-central1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/%{project_id}/datasets/${google_bigquery_dataset.bq_dataset.dataset_id}/tables/${google_bigquery_table.tf_test_table2.table_id}"
-    type = ""
-  }
-  aspects {
-    aspect_key = "655216118709.global.schema-join"
-	aspect {
-		data = jsonencode({
-			joins       = []
-			userManaged = true
-		})
-		aspect_source {
-			create_time  = "2024-01-01T00:00:00Z"
-			update_time  = "2024-01-01T00:00:00Z"
-			data_version = "1.0.0"
-		}
-	}
-  }
-}
-`, context)
-}
-
-func testAccDataplexEntryLink_update(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-
-resource "google_bigquery_dataset" "bq_dataset" {
-  dataset_id = "tf_test_dataset_%{random_suffix}"
-  project    = "%{project_number}"
-  location   = "us-central1"
-}
-
-resource "google_bigquery_table" "tf_test_table1" {
-  deletion_protection = false
-  dataset_id = google_bigquery_dataset.bq_dataset.dataset_id
-  table_id   = "tf_test_table1_%{random_suffix}"
-  project    = "%{project_number}"
-  schema     = <<EOF
-[
-  {
-    "name": "col1",
-    "type": "STRING",
-    "mode": "NULLABLE",
-    "description": "Column 1"
-  }
-]
-EOF
-}
-
-resource "google_bigquery_table" "tf_test_table2" {
-  deletion_protection = false
-  dataset_id = google_bigquery_dataset.bq_dataset.dataset_id
-  table_id   = "tf_test_table2_%{random_suffix}"
-  project    = "%{project_number}"
-  schema     = <<EOF
-[
-  {
-    "name": "colA",
-    "type": "STRING",
-    "mode": "NULLABLE",
-    "description": "Column A"
-  }
-]
-EOF
-}
-
-resource "google_dataplex_entry_link" "full_entry_link_with_aspect" {
-  project = "%{project_number}"
-  location = "us-central1"
-  entry_group_id = "@bigquery"
-  entry_link_id = "tf-test-full-entry-link%{random_suffix}"
-  entry_link_type = "projects/655216118709/locations/global/entryLinkTypes/schema-join"
-  entry_references {
-    name = "projects/%{project_number}/locations/us-central1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/%{project_id}/datasets/${google_bigquery_dataset.bq_dataset.dataset_id}/tables/${google_bigquery_table.tf_test_table1.table_id}"
-    type = ""
-  }
-  entry_references {
-    name = "projects/%{project_number}/locations/us-central1/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/%{project_id}/datasets/${google_bigquery_dataset.bq_dataset.dataset_id}/tables/${google_bigquery_table.tf_test_table2.table_id}"
-    type = ""
-  }
-  aspects {
-    aspect_key = "655216118709.global.schema-join"
-	aspect {
-		data = jsonencode({
-			joins       = []
-			userManaged = false
-		})
-		aspect_source {
-			create_time  = "2024-01-01T12:00:00Z"
-			update_time  = "2024-01-02T00:00:00Z"
-			data_version = "2.0.0"
-		}
-	}
-  }
-}
-`, context)
 }

@@ -42,9 +42,14 @@ async:
     resource_inside_response: false
 collection_url_key: 'items'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
 schema_version: 1
 state_upgraders: true
+sweeper:
+  dependencies:
+    - "google_compute_vpn_tunnel"
 samples:
   - name: 'ha_vpn_gateway_basic'
     primary_resource_id: 'ha_gateway1'

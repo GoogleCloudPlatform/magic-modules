@@ -84,6 +84,14 @@ samples:
         resource_id_vars:
           resource_name: my-regional-lb-policy
           backend_name: my-regional-lb-backend
+  - name: network_services_service_lb_policies_update
+    primary_resource_id: foobar
+    exclude_basic_doc: true
+    resource_id_vars:
+      policy_name: lb-policy-
+    steps:
+      - name: network_services_service_lb_policies_update_start
+      - name: network_services_service_lb_policies_update
 parameters:
   - name: name
     type: String
@@ -152,7 +160,6 @@ properties:
         type: Enum
         description: |
           The isolation granularity of the load balancer.
-        min_version: beta
         enum_values:
           - ISOLATION_GRANULARITY_UNSPECIFIED
           - REGION
@@ -160,7 +167,6 @@ properties:
         type: Enum
         description: |
           The isolation mode of the load balancer.
-        min_version: beta
         enum_values:
           - ISOLATION_MODE_UNSPECIFIED
           - NEAREST

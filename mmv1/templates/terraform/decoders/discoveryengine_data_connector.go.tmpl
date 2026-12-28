@@ -13,6 +13,22 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
+if res == nil {
+	return nil, nil
+}
+
+// GET returns connector and action parameters under "params" and "actionConfig.actionParams",
+// even when configured via "json_params" or "action_config.json_action_params".
+// Mirror them when nil so the JSON-string custom flatteners receive the API parameter maps.
+if res["jsonParams"] == nil && res["params"] != nil {
+	res["jsonParams"] = res["params"]
+}
+if actionConfig, ok := res["actionConfig"].(map[string]interface{}); ok {
+	if actionConfig["jsonActionParams"] == nil && actionConfig["actionParams"] != nil {
+		actionConfig["jsonActionParams"] = actionConfig["actionParams"]
+	}
+}
+
 entitiesRaw, ok := res["entities"].([]interface{})
 if !ok || len(entitiesRaw) == 0 {
 	return res, nil

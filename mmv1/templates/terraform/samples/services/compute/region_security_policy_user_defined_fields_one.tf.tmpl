@@ -1,0 +1,12 @@
+resource "google_compute_region_security_policy" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "sec_policy_name"}}"
+  description = "basic update region security policy"
+  type        = "CLOUD_ARMOR_NETWORK"
+  user_defined_fields {
+    name   = "SIG1_AT_0"
+    base   = "TCP"
+    offset = 8
+    size   = 2
+    mask   = "0x8F00"
+  }
+}

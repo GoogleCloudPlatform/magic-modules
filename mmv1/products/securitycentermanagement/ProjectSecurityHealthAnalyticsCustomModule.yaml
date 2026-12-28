@@ -55,6 +55,18 @@ samples:
       - name: scc_management_organization_project_security_health_analytics_custom_module_full
         resource_id_vars:
           display_name: full_custom_module
+  - name: update
+    primary_resource_id: example
+    sequential_test_group: CustomModule
+    # Beta-only due to concurrent modification issues (Error 409); see b/358692342.
+    min_version: beta
+    exclude_basic_doc: true
+    resource_id_vars:
+      display_name: custom_module
+    steps:
+      - name: scc_management_project_security_health_analytics_custom_module_basic_beta
+      - name: scc_management_project_security_health_analytics_custom_module_full_beta
+      - name: scc_management_project_security_health_analytics_custom_module_update_beta
 parameters:
   - name: location
     type: String

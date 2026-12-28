@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
 	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	"github.com/hashicorp/terraform-provider-google/google/services/logging"
+	_ "github.com/hashicorp/terraform-provider-google/google/services/resourcemanager"
 )
 
 // Logging exclusions don't always work when making parallel requests, so run tests serially
@@ -35,6 +36,9 @@ func TestAccLoggingProjectExclusion(t *testing.T) {
 }
 
 func testAccLoggingProjectExclusion_basic(t *testing.T) {
+	projectId := "tf-test-" + acctest.RandString(t, 10)
+	orgId := envvar.GetTestOrgFromEnv(t)
+	billingAccount := envvar.GetTestBillingAccountFromEnv(t)
 	exclusionName := "tf-test-exclusion-" + acctest.RandString(t, 10)
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -43,7 +47,7 @@ func testAccLoggingProjectExclusion_basic(t *testing.T) {
 		CheckDestroy:             testAccCheckLoggingProjectExclusionDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccLoggingProjectExclusion_basicCfg(exclusionName),
+				Config: testAccLoggingProjectExclusion_basicCfg(projectId, orgId, billingAccount, exclusionName),
 			},
 			{
 				ResourceName:      "google_logging_project_exclusion.basic",
@@ -55,6 +59,9 @@ func testAccLoggingProjectExclusion_basic(t *testing.T) {
 }
 
 func testAccLoggingProjectExclusion_disablePreservesFilter(t *testing.T) {
+	projectId := "tf-test-" + acctest.RandString(t, 10)
+	orgId := envvar.GetTestOrgFromEnv(t)
+	billingAccount := envvar.GetTestBillingAccountFromEnv(t)
 	exclusionName := "tf-test-exclusion-" + acctest.RandString(t, 10)
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -63,7 +70,7 @@ func testAccLoggingProjectExclusion_disablePreservesFilter(t *testing.T) {
 		CheckDestroy:             testAccCheckLoggingProjectExclusionDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccLoggingProjectExclusion_basicCfg(exclusionName),
+				Config: testAccLoggingProjectExclusion_basicCfg(projectId, orgId, billingAccount, exclusionName),
 			},
 			{
 				ResourceName:      "google_logging_project_exclusion.basic",
@@ -71,7 +78,7 @@ func testAccLoggingProjectExclusion_disablePreservesFilter(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
-				Config: testAccLoggingProjectExclusion_basicDisabled(exclusionName),
+				Config: testAccLoggingProjectExclusion_basicDisabled(projectId, orgId, billingAccount, exclusionName),
 			},
 			{
 				ResourceName:      "google_logging_project_exclusion.basic",
@@ -83,6 +90,9 @@ func testAccLoggingProjectExclusion_disablePreservesFilter(t *testing.T) {
 }
 
 func testAccLoggingProjectExclusion_update(t *testing.T) {
+	projectId := "tf-test-" + acctest.RandString(t, 10)
+	orgId := envvar.GetTestOrgFromEnv(t)
+	billingAccount := envvar.GetTestBillingAccountFromEnv(t)
 	exclusionName := "tf-test-exclusion-" + acctest.RandString(t, 10)
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -91,7 +101,7 @@ func testAccLoggingProjectExclusion_update(t *testing.T) {
 		CheckDestroy:             testAccCheckLoggingProjectExclusionDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccLoggingProjectExclusion_basicCfg(exclusionName),
+				Config: testAccLoggingProjectExclusion_basicCfg(projectId, orgId, billingAccount, exclusionName),
 			},
 			{
 				ResourceName:      "google_logging_project_exclusion.basic",
@@ -99,7 +109,7 @@ func testAccLoggingProjectExclusion_update(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
-				Config: testAccLoggingProjectExclusion_basicUpdated(exclusionName),
+				Config: testAccLoggingProjectExclusion_basicUpdated(projectId, orgId, billingAccount, exclusionName),
 			},
 			{
 				ResourceName:      "google_logging_project_exclusion.basic",
@@ -111,13 +121,17 @@ func testAccLoggingProjectExclusion_update(t *testing.T) {
 }
 
 func testAccLoggingProjectExclusion_multiple(t *testing.T) {
+	projectId := "tf-test-" + acctest.RandString(t, 10)
+	orgId := envvar.GetTestOrgFromEnv(t)
+	billingAccount := envvar.GetTestBillingAccountFromEnv(t)
+
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		CheckDestroy:             testAccCheckLoggingProjectExclusionDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccLoggingProjectExclusion_multipleCfg("tf-test-exclusion-" + acctest.RandString(t, 10)),
+				Config: testAccLoggingProjectExclusion_multipleCfg(projectId, orgId, billingAccount, "tf-test-exclusion-"+acctest.RandString(t, 10)),
 			},
 			{
 				ResourceName:      "google_logging_project_exclusion.basic0",
@@ -159,62 +173,78 @@ func testAccCheckLoggingProjectExclusionDestroyProducer(t *testing.T) func(s *te
 	}
 }
 
-func testAccLoggingProjectExclusion_basicCfg(name string) string {
+func testAccLoggingProjectExclusion_projectPrefix(projectId, orgId, billingAccount string) string {
 	return fmt.Sprintf(`
-resource "google_logging_project_exclusion" "basic" {
-  name        = "%s"
-  description = "Basic Project Logging Exclusion"
-  filter      = "logName=\"projects/%s/logs/compute.googleapis.com%%2Factivity_log\" AND severity>=ERROR"
-}
-`, name, envvar.GetTestProjectFromEnv())
+resource "google_project" "project" {
+  project_id      = "%s"
+  name            = "%s"
+  org_id          = "%s"
+  billing_account = "%s"
+  deletion_policy = "DELETE"
 }
 
-func testAccLoggingProjectExclusion_basicUpdated(name string) string {
-	return fmt.Sprintf(`
-resource "google_logging_project_exclusion" "basic" {
-  name        = "%s"
-  description = "Basic Project Logging Exclusion"
-  filter      = "logName=\"projects/%s/logs/compute.googleapis.com%%2Factivity_log\" AND severity>=INFO"
+resource "google_project_service" "logging_service" {
+  project = google_project.project.project_id
+  service = "logging.googleapis.com"
 }
-`, name, envvar.GetTestProjectFromEnv())
+`, projectId, projectId, orgId, billingAccount)
 }
 
-func testAccLoggingProjectExclusion_basicDisabled(name string) string {
-	return fmt.Sprintf(`
+func testAccLoggingProjectExclusion_basicCfg(projectId, orgId, billingAccount, name string) string {
+	return testAccLoggingProjectExclusion_projectPrefix(projectId, orgId, billingAccount) + fmt.Sprintf(`
 resource "google_logging_project_exclusion" "basic" {
   name        = "%s"
+  project     = google_project_service.logging_service.project
+  description = "Basic Project Logging Exclusion"
+  filter      = "logName=\"projects/${google_project.project.project_id}/logs/compute.googleapis.com%%2Factivity_log\" AND severity>=ERROR"
+}
+`, name)
+}
+
+func testAccLoggingProjectExclusion_basicUpdated(projectId, orgId, billingAccount, name string) string {
+	return testAccLoggingProjectExclusion_projectPrefix(projectId, orgId, billingAccount) + fmt.Sprintf(`
+resource "google_logging_project_exclusion" "basic" {
+  name        = "%s"
+  project     = google_project_service.logging_service.project
+  description = "Basic Project Logging Exclusion"
+  filter      = "logName=\"projects/${google_project.project.project_id}/logs/compute.googleapis.com%%2Factivity_log\" AND severity>=INFO"
+}
+`, name)
+}
+
+func testAccLoggingProjectExclusion_basicDisabled(projectId, orgId, billingAccount, name string) string {
+	return testAccLoggingProjectExclusion_projectPrefix(projectId, orgId, billingAccount) + fmt.Sprintf(`
+resource "google_logging_project_exclusion" "basic" {
+  name        = "%s"
+  project     = google_project_service.logging_service.project
   description = ""
-  filter      = "logName=\"projects/%s/logs/compute.googleapis.com%%2Factivity_log\" AND severity>=ERROR"
+  filter      = "logName=\"projects/${google_project.project.project_id}/logs/compute.googleapis.com%%2Factivity_log\" AND severity>=ERROR"
   disabled    = true
 }
-`, name, envvar.GetTestProjectFromEnv())
+`, name)
 }
 
-func testAccLoggingProjectExclusion_multipleCfg(exclusionName string) string {
-	return fmt.Sprintf(`
+func testAccLoggingProjectExclusion_multipleCfg(projectId, orgId, billingAccount, exclusionName string) string {
+	return testAccLoggingProjectExclusion_projectPrefix(projectId, orgId, billingAccount) + fmt.Sprintf(`
 resource "google_logging_project_exclusion" "basic0" {
-	name = "%s0"
+	name        = "%s0"
+	project     = google_project_service.logging_service.project
 	description = "Basic Project Logging Exclusion"
-	filter = "logName=\"projects/%s/logs/compute.googleapis.com%%2Factivity_log\" AND severity>=ERROR"
+	filter      = "logName=\"projects/${google_project.project.project_id}/logs/compute.googleapis.com%%2Factivity_log\" AND severity>=ERROR"
 }
 
 resource "google_logging_project_exclusion" "basic1" {
-	name = "%s1"
+	name        = "%s1"
+	project     = google_project_service.logging_service.project
 	description = "Basic Project Logging Exclusion"
-	filter = "logName=\"projects/%s/logs/compute.googleapis.com%%2Factivity_log\" AND severity>=ERROR"
+	filter      = "logName=\"projects/${google_project.project.project_id}/logs/compute.googleapis.com%%2Factivity_log\" AND severity>=ERROR"
 }
 
 resource "google_logging_project_exclusion" "basic2" {
-	name = "%s2"
+	name        = "%s2"
+	project     = google_project_service.logging_service.project
 	description = "Basic Project Logging Exclusion"
-	filter = "logName=\"projects/%s/logs/compute.googleapis.com%%2Factivity_log\" AND severity>=ERROR"
+	filter      = "logName=\"projects/${google_project.project.project_id}/logs/compute.googleapis.com%%2Factivity_log\" AND severity>=ERROR"
 }
-`,
-		exclusionName,
-		envvar.GetTestProjectFromEnv(),
-		exclusionName,
-		envvar.GetTestProjectFromEnv(),
-		exclusionName,
-		envvar.GetTestProjectFromEnv(),
-	)
+`, exclusionName, exclusionName, exclusionName)
 }

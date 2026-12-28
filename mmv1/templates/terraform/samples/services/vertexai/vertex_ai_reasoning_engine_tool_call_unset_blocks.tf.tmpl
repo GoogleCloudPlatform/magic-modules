@@ -1,0 +1,28 @@
+resource "google_vertex_ai_reasoning_engine" "{{$.PrimaryResourceId}}" {
+  display_name = "{{index $.ResourceIdVars "name"}}"
+  description  = "Reasoning engine with tool call and tool response parts"
+  region       = "us-central1"
+
+  context_spec {
+    memory_bank_config {
+      customization_configs {
+        scope_keys = ["user_id"]
+        generate_memories_examples {
+          conversation_source {
+            events {
+              content {
+                role = "user"
+                parts {
+                  text = "Search for pepperoni pizza"
+                }
+              }
+            }
+          }
+          generated_memories {
+            fact = "User likes pepperoni pizza."
+          }
+        }
+      }
+    }
+  }
+}

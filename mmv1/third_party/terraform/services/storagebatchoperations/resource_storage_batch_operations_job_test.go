@@ -19,6 +19,7 @@ func TestAccStorageBatchOperationsJobs_createJobWithPrefix(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckStorageBatchOperationsJobDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageBatchOperationsCreateJobWithPrefix(bucketName, jobID),
@@ -50,6 +51,7 @@ func TestAccStorageBatchOperationsJobs_jobWithPrefixDeleteObjectAllVersions(t *t
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckStorageBatchOperationsJobDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageBatchOperationsJobWithPrefixDeleteObjectAllVersions(bucketName, jobID),
@@ -80,6 +82,7 @@ func TestAccStorageBatchOperationsJobs_jobWithPrefixObjectHold(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckStorageBatchOperationsJobDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageBatchOperationsJobWithPrefixObjectHold(bucketName, jobID),
@@ -101,6 +104,7 @@ func TestAccStorageBatchOperationsJobs_jobWithPrefixObjectTemporaryHold(t *testi
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckStorageBatchOperationsJobDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageBatchOperationsJobWithPrefixObjectTemporaryHold(bucketName, jobID),
@@ -122,6 +126,7 @@ func TestAccStorageBatchOperationsJobs_createJobWithManifest(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckStorageBatchOperationsJobDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageBatchOperationsCreateJobWithManifest(bucketName, jobID),
@@ -148,6 +153,7 @@ func TestAccStorageBatchOperationsJobs_batchOperationJobKmsKey(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckStorageBatchOperationsJobDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccStorageBatchOperationsJobs_storageBatchOerationsJobKmsKey(context),

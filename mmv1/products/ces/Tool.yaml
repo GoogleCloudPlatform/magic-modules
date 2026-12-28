@@ -87,13 +87,119 @@ samples:
           app_id: 'app-id'
   - name: "ces_tool_widget_basic"
     primary_resource_id: "ces_tool_widget_basic"
+    resource_id_vars:
+      tool_display_name: 'ces_tool_widget_basic'
+      app_display_name: 'my-app'
+      tool_id: 'ces_tool_basic7'
+      app_id: 'app-id'
     steps:
       - name: "ces_tool_widget_basic"
-        resource_id_vars:
-          tool_display_name: 'ces_tool_widget_basic'
-          app_display_name: 'my-app'
-          tool_id: 'ces_tool_basic7'
-          app_id: 'app-id'
+      - name: "ces_tool_widget_service_directory"
+        vars:
+          service_directory_service: "projects/example/locations/us/namespaces/namespace/services/service"
+      - name: "ces_tool_widget_service_directory_update"
+        config_path: "templates/terraform/samples/services/ces/ces_tool_widget_service_directory.tf.tmpl"
+        vars:
+          service_directory_service: "projects/example/locations/us/namespaces/namespace/services/service-updated"
+      - name: "ces_tool_widget_service_directory_unset"
+  - name: ces_tool_agent_tool_basic_update
+    primary_resource_id: ces_tool_agent_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      agent: "agent-"
+      app_id: "app-id"
+      example_agent_tool: "example-agent-tool"
+      my_app: "my-app"
+      target_agent: "target-agent-"
+    test_vars_overrides:
+      example_agent_tool: '"example-agent-tool" + randomSuffix'
+    steps:
+      - name: ces_tool_agent_tool_basic_update_basic
+      - name: ces_tool_agent_tool_basic_update
+  - name: ces_tool_client_function_basic_update
+    primary_resource_id: ces_tool_client_function_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      tool_id: "ces_tool_basic1"
+      tool_display_name: "ces_tool_client_function_basic"
+      app_display_name: "my-app"
+    steps:
+      - name: ces_tool_client_function_basic
+      - name: ces_tool_client_function_basic_update
+  - name: ces_tool_data_store_source_basic_update
+    primary_resource_id: ces_tool_datastore_source
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      ds: "ds-"
+      example_ds_tool: "example-ds-tool"
+      my_app: "my-app"
+      tool_ds_id: "tool_ds_id"
+    test_vars_overrides:
+      example_ds_tool: '"example-ds-tool" + randomSuffix'
+    steps:
+      - name: ces_tool_data_store_source_basic_update_basic
+      - name: ces_tool_data_store_source_basic_update
+  - name: ces_tool_data_store_tool_engine_source_basic_update
+    primary_resource_id: ces_tool_data_store_tool_engine_source_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      tool_id: "ces_tool_basic2"
+      app_display_name: "my-app"
+      data_store_id: "tool_data_store_id"
+      engine_id: "tool_engine_id"
+    steps:
+      - name: ces_tool_data_store_tool_engine_source_basic
+      - name: ces_tool_data_store_tool_engine_source_basic_update
+  - name: ces_tool_file_search_tool_basic_update
+    primary_resource_id: ces_tool_file_search_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      corpus: "corpus-"
+      example_file_search_tool: "example-file-search-tool"
+      filesearch: "filesearch-"
+      my_app: "my-app"
+    test_vars_overrides:
+      example_file_search_tool: '"example-file-search-tool" + randomSuffix'
+    steps:
+      - name: ces_tool_file_search_tool_basic_update_basic
+      - name: ces_tool_file_search_tool_basic_update
+  - name: ces_tool_google_search_tool_basic_update
+    primary_resource_id: ces_tool_google_search_tool_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      ces_tool_basic4: "ces_tool_basic4"
+      my_app: "my-app"
+    steps:
+      - name: ces_tool_google_search_tool_basic_update_basic
+      - name: ces_tool_google_search_tool_basic_update
+  - name: ces_tool_python_function_basic_update
+    primary_resource_id: ces_tool_python_function_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      ces_tool_basic5: "ces_tool_basic5"
+      my_app: "my-app"
+    steps:
+      - name: ces_tool_python_function_basic_update_basic
+      - name: ces_tool_python_function_basic_update
+  - name: ces_tool_widget_tool_basic_update
+    primary_resource_id: ces_tool_widget_basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      example_widget_tool: "example-widget-tool"
+      my_app: "my-app"
+      widget: "widget-"
+    test_vars_overrides:
+      example_widget_tool: '"example-widget-tool" + randomSuffix'
+    steps:
+      - name: ces_tool_widget_tool_basic_update_basic
+      - name: ces_tool_widget_tool_basic_update
 autogen_status: VG9vbA==
 parameters:
   - name: location
@@ -1374,6 +1480,12 @@ properties:
               The name of Service Directory service.
               Format: projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}
             required: true
+  - name: readOnly
+    type: Boolean
+    description: |-
+      Indicates whether the tool is read-only. If true, the tool cannot be
+      modified by the user.
+    output: true
   - name: updateTime
     type: String
     description: Timestamp when the tool was last updated.
@@ -1717,6 +1829,17 @@ properties:
                   The description of the Python function, parsed from the python code's
                   docstring.
                 output: true
+              - name: serviceDirectoryConfig
+                type: NestedObject
+                description: Optional. Service Directory configuration for the tool.
+                properties:
+                  - name: service
+                    type: String
+                    description: |-
+                      The name of [Service Directory](https://cloud.google.com/service-directory) service.
+                      Format: `projects/{project}/locations/{location}/namespaces/{namespace}/services/{service}`.
+                      Location of the service directory must be the same as the location of the app.
+                    required: true
           - name: mode
             type: Enum
             description: Optional. The mode of the data mapping.

@@ -59,6 +59,27 @@ samples:
         test_env_vars:
           project_number: PROJECT_NUMBER
           project_id: PROJECT_NAME
+  - name: dataplex_entry_link_update
+    primary_resource_id: full_entry_link_with_aspect
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: dataset_id
+      table1_id: table1_id
+      table2_id: table2_id
+      entry_link_id: full-entry-link
+    test_vars_overrides:
+      dataset_id: '"tf_test_dataset_" + randomSuffix'
+      table1_id: '"tf_test_table1_" + randomSuffix'
+      table2_id: '"tf_test_table2_" + randomSuffix'
+    test_env_vars:
+      project_number: PROJECT_NUMBER
+      project_id: PROJECT_NAME
+    # Custom flattener filters aspects against prior state, so import returns server-managed aspects not in config.
+    ignore_read_extra:
+      - aspects
+    steps:
+      - name: dataplex_entry_link_update_initial
+      - name: dataplex_entry_link_update
 parameters:
   - name: entryGroupId
     type: String
@@ -144,6 +165,7 @@ properties:
       type: NestedObject
       properties:
         - name: aspectKey
+          api_name: key
           type: String
           immutable: true
           required: true
@@ -151,6 +173,7 @@ properties:
             The map keys of the Aspects which the service should modify.
             It should be the aspect type reference in the format `{project_number}.{location_id}.{aspect_type_id}`.
         - name: aspect
+          api_name: value
           type: NestedObject
           required: true
           properties:

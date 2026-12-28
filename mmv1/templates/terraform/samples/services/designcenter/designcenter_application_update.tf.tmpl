@@ -1,13 +1,14 @@
 resource "google_design_center_application" "example" {
-  project            = "{{index $.Vars "project"}}"
-  location           = "us-central1"
-  space              = "{{index $.Vars "space"}}"
-  application_id     = "{{index $.ResourceIdVars "application_id"}}"
-  display_name       = "Updated Example Application"
-  description        = "Updated Managed by Terraform"
-  deployment_region  = "us-central1"
-  deployment_project = "{{index $.Vars "project"}}"
-  service_account    = "{{index $.Vars "service_account"}}"
+  project                   = "{{index $.Vars "project"}}"
+  location                  = "us-central1"
+  space                     = "{{index $.Vars "space"}}"
+  application_id            = "{{index $.ResourceIdVars "application_id"}}"
+  display_name              = "Updated Example Application"
+  description               = "Updated Managed by Terraform"
+  deployment_region         = "us-central1"
+  deployment_project        = "{{index $.Vars "project"}}"
+  service_account           = "{{index $.Vars "service_account"}}"
+  import_existing_resources = true
 
   source {
     application_template_revision = "{{index $.Vars "application_template_revision_uri"}}"
@@ -15,6 +16,11 @@ resource "google_design_center_application" "example" {
 
   scope {
     type = "REGIONAL"
+  }
+
+  iac_engine_config {
+    engine             = "TERRAFORM"
+    version_constraint = "1.6.6"
   }
 
   app_parameters {
@@ -39,6 +45,28 @@ resource "google_design_center_application" "example" {
     developer_owners {
       display_name = "Updated Example Developer"
       email        = "updated-developer@example.com"
+
+      channel {
+        uri = "https://example.com/channels/dev-updated"
+      }
+    }
+
+    operator_owners {
+      display_name = "Updated Example Operator"
+      email        = "updated-operator@example.com"
+
+      channel {
+        uri = "https://example.com/channels/ops-updated"
+      }
+    }
+
+    business_owners {
+      display_name = "Updated Example Business Owner"
+      email        = "updated-business@example.com"
+
+      channel {
+        uri = "https://example.com/channels/biz-updated"
+      }
     }
   }
 

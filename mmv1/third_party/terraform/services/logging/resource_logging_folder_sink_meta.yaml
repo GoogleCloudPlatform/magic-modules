@@ -7,6 +7,8 @@ api_variant_patterns:
   - 'folders/{folder}/sinks/{sink}'
 fields:
   - api_field: 'bigqueryOptions.usePartitionedTables'
+  - api_field: 'bigqueryOptions.usesTimestampColumnPartitioning'
+  - api_field: 'createTime'
   - api_field: 'description'
   - api_field: 'destination'
   - api_field: 'disabled'
@@ -19,6 +21,8 @@ fields:
   - api_field: 'includeChildren'
   - api_field: 'interceptChildren'
   - api_field: 'name'
+  - api_field: 'resourceName'
+  - api_field: 'updateTime'
   - api_field: 'writerIdentity'
   - field: 'deletion_policy'
     provider_only: true

@@ -35,6 +35,8 @@ async:
   operation:
     base_url: '{{op_id}}'
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   constants: templates/terraform/constants/compute_node_group.go.tmpl
   pre_create: templates/terraform/pre_create/compute_node_group_url_replace.go.tmpl
@@ -48,10 +50,8 @@ samples:
           template_name: soletenant-tmpl
   - name: node_group_maintenance_interval
     primary_resource_id: nodes
-    min_version: beta
     steps:
       - name: node_group_maintenance_interval
-        min_version: beta
         resource_id_vars:
           group_name: soletenant-group
           template_name: soletenant-tmpl
@@ -133,6 +133,22 @@ properties:
         required: true
         description: |
           instances.start time of the window. This must be in UTC format that resolves to one of 00:00, 04:00, 08:00, 12:00, 16:00, or 20:00. For example, both 13:00-5 and 08:00 are valid.
+      - name: maintenanceDuration
+        type: NestedObject
+        description: |
+          A predetermined duration for the window, automatically chosen to be the smallest possible in the given scenario.
+        output: true
+        properties:
+          - name: seconds
+            type: String
+            description: |
+              Span of time at a resolution of a second. Must be from 0 to 315,576,000,000 inclusive.
+            output: true
+          - name: nanos
+            type: Integer
+            description: |
+              Span of time that's a fraction of a second at nanosecond resolution. Durations less than one second are represented with a 0 `seconds` field and a positive `nanos` field. Must be from 0 to 999,999,999 inclusive.
+            output: true
   - name: autoscalingPolicy
     type: NestedObject
     description: |
@@ -202,8 +218,13 @@ properties:
       Specifies the frequency of planned maintenance events. Set to one of the following:
         - AS_NEEDED: Hosts are eligible to receive infrastructure and hypervisor updates as they become available.
         - RECURRENT: Hosts receive planned infrastructure and hypervisor updates on a periodic basis, but not more frequently than every 28 days. This minimizes the number of planned maintenance operations on individual hosts and reduces the frequency of disruptions, both live migrations and terminations, on individual VMs.
-    min_version: beta
     enum_values:
       - AS_NEEDED
       - RECURRENT
     default_from_api: true
+  - name: status
+    type: String
+    description: |
+      The status of the node group. Possible values include `CREATING`, `DELETING`, `INVALID`, and `READY`.
+      For more information, see the [API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/nodeGroups).
+    output: true

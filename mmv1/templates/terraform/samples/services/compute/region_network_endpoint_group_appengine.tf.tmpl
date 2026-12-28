@@ -71,5 +71,5 @@ resource "google_storage_bucket" "{{$.PrimaryResourceId}}" {
 resource "google_storage_bucket_object" "{{$.PrimaryResourceId}}" {
   name   = "hello-world.zip"
   bucket = google_storage_bucket.{{$.PrimaryResourceId}}.name
-  source = "./test-fixtures/hello-world.zip"
+  source = "../../test-fixtures/hello-world.zip"
 }

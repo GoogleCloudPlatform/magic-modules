@@ -1,0 +1,70 @@
+resource "google_healthcare_fhir_store" "{{$.PrimaryResourceId}}" {
+  name    = "{{index $.ResourceIdVars "fhir_store_name"}}"
+  dataset = google_healthcare_dataset.dataset.id
+  version = "R4"
+
+  stream_configs {
+    resource_types = ["Patient"]
+    deidentified_store_destination {
+      store = google_healthcare_fhir_store.destination.id
+      config {
+        fhir {
+          default_keep_extensions = true
+          field_metadata_list {
+            paths  = ["Patient.name"]
+            action = "INSPECT_AND_TRANSFORM"
+          }
+        }
+        text {
+          transformations {
+            info_types = ["EMAIL_ADDRESS", "PHONE_NUMBER"]
+            character_mask_config {
+              masking_character = "X"
+            }
+          }
+          transformations {
+            info_types = ["PERSON_NAME", "STREET_ADDRESS"]
+            crypto_hash_config {
+              kms_wrapped {
+                crypto_key  = data.google_kms_crypto_key.cryptokey_updated.id
+                wrapped_key = "OTg3NjU0MzIxMDk4NzY1NDMyMTA5ODc2NTQzMjEwOTg="
+              }
+            }
+          }
+          transformations {
+            info_types = ["DATE", "DATE_OF_BIRTH"]
+            date_shift_config {
+              kms_wrapped {
+                crypto_key  = data.google_kms_crypto_key.cryptokey_updated.id
+                wrapped_key = "enhjdXZibG5tcXdlcnR5dWlvcGFzZGZnaGprbDEyMzQ="
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+resource "google_healthcare_fhir_store" "destination" {
+  name                          = "{{index $.ResourceIdVars "dest_fhir_store_name"}}"
+  dataset                       = google_healthcare_dataset.dataset.id
+  version                       = "R4"
+  enable_update_create          = true
+  disable_referential_integrity = true
+}
+
+resource "google_healthcare_dataset" "dataset" {
+  name     = "{{index $.ResourceIdVars "dataset_name"}}"
+  location = "us-central1"
+}
+
+data "google_kms_key_ring" "keyring" {
+  name     = "{{index $.Vars "key_ring_name"}}"
+  location = "us-central1"
+}
+
+data "google_kms_crypto_key" "cryptokey_updated" {
+  name     = "{{index $.Vars "crypto_key_name_updated"}}"
+  key_ring = data.google_kms_key_ring.keyring.id
+}

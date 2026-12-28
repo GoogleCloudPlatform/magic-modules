@@ -110,6 +110,34 @@ properties:
               required: true
               custom_expand: templates/terraform/custom_expand/config_input_value.go.tmpl
               custom_flatten: templates/terraform/custom_flatten/config_input_value.go.tmpl
+      - name: externalValues
+        type: Map
+        description: |
+          Map of input variable names in this blueprint to configurations
+          for importing values from external sources.
+        key_name: variable_name
+        value_type:
+          type: NestedObject
+          properties:
+            - name: deploymentSource
+              type: NestedObject
+              description: |
+                A source from a Deployment.
+              required: true
+              properties:
+                - name: deployment
+                  type: String
+                  description: |
+                    The resource name of the source Deployment to import the output from.
+                    Format: `projects/{project}/locations/{location}/deployments/{deployment}`
+                    The source deployment must be in the same project and location.
+                  required: true
+                - name: outputName
+                  type: String
+                  description: |
+                    The name of the output variable in the source deployment's latest
+                    successfully applied revision.
+                  required: true
   - name: labels
     type: KeyValueLabels
     description: Optional. User-defined metadata for the deployment.

@@ -1,0 +1,6 @@
+if config.CustomEndpoints[Product.CustomEndpointField] == "" {
+	location := d.Get("location").(string)
+	if location != "" && location != "global" && strings.HasPrefix(url, "https://speech.") {
+		url = strings.Replace(url, "https://speech.", fmt.Sprintf("https://%s-speech.", location), 1)
+	}
+}

@@ -41,13 +41,51 @@ func Rfc3339TimeDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
 	return false
 }
 
+// Non-standard protobuf duration guard: recurring_maintenance_window.window_duration
+// originally shipped accepting Go time.ParseDuration syntax ("4h", "1.5m", etc.).
+// Standard google.protobuf.Duration fields in services/container/ omit ValidateFunc
+// and pass duration strings straight through.
+var protobufDurationRegexp = regexp.MustCompile(`^-?\d+(\.\d{1,9})?s$`)
+
+// Deprecated: Remove validateDuration and ValidateFunc from
+// recurring_maintenance_window.window_duration in the next major release once
+// Go-duration syntax support is dropped.
 func validateDuration(v interface{}, k string) (ws []string, errors []error) {
 	s := v.(string)
-	_, err := time.ParseDuration(s)
-	if err != nil {
+	if _, err := time.ParseDuration(s); err != nil {
 		errors = append(errors, fmt.Errorf("%q is not a valid duration: %s", k, err))
+		return
+	}
+	if !protobufDurationRegexp.MatchString(s) {
+		ws = append(ws, fmt.Sprintf("%q value %q uses non-protobuf duration syntax, which is deprecated and will be removed in a future major release. Use a duration in seconds with up to nine fractional digits ending with 's' (for example, \"14400s\").", k, s))
 	}
 	return
+}
+
+// Deprecated: Remove expandRecurringMaintenanceWindowDuration in the next major
+// release and pass rmw["window_duration"].(string) directly like other
+// google.protobuf.Duration fields in services/container/.
+func expandRecurringMaintenanceWindowDuration(raw string) string {
+	if protobufDurationRegexp.MatchString(raw) {
+		return raw
+	}
+	duration, err := time.ParseDuration(raw)
+	if err != nil {
+		return raw
+	}
+	secs := duration / time.Second
+	nanos := duration % time.Second
+	if nanos == 0 {
+		return fmt.Sprintf("%ds", secs)
+	}
+	if nanos < 0 {
+		nanos = -nanos
+	}
+	frac := strings.TrimRight(fmt.Sprintf("%09d", nanos), "0")
+	if secs == 0 && duration < 0 {
+		return fmt.Sprintf("-0.%ss", frac)
+	}
+	return fmt.Sprintf("%d.%ss", secs, frac)
 }
 
 var (
@@ -1207,6 +1245,22 @@ func ResourceContainerCluster() *schema.Resource {
 				Description:   `The logging service that the cluster should write logs to. Available options include logging.googleapis.com(Legacy Stackdriver), logging.googleapis.com/kubernetes(Stackdriver Kubernetes Engine Logging), and none. Defaults to logging.googleapis.com/kubernetes.`,
 			},
 
+			"rollback_safe_upgrade": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				MaxItems:    1,
+				Description: `Configuration for rollback-safe (two-step) upgrades.`,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"control_plane_soak_duration": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: `A user-defined period that the cluster remains in the rollbackable state. A duration in seconds with up to nine fractional digits, ending with 's'.`,
+						},
+					},
+				},
+			},
+
 			"maintenance_policy": {
 				Type:        schema.TypeList,
 				Optional:    true,
@@ -1306,7 +1360,10 @@ func ResourceContainerCluster() *schema.Resource {
 										Required:         true,
 										Type:             schema.TypeString,
 										DiffSuppressFunc: tpgresource.DurationDiffSuppress,
-										ValidateFunc:     validateDuration,
+										// Non-standard: kept temporarily to warn on deprecated Go-duration units
+										// until the next major release; other google.protobuf.Duration fields
+										// in services/container/ omit ValidateFunc.
+										ValidateFunc: validateDuration,
 									},
 									"window_start_time": {
 										Required: true,
@@ -2782,6 +2839,24 @@ func ResourceContainerCluster() *schema.Resource {
 					},
 				},
 			},
+			"schedule_upgrade_config": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				Computed:    true,
+				ForceNew:    true,
+				MaxItems:    1,
+				Description: `Configuration for scheduled upgrades on the cluster.`,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"enabled": {
+							Type:        schema.TypeBool,
+							Required:    true,
+							ForceNew:    true,
+							Description: `Whether scheduled upgrades are enabled.`,
+						},
+					},
+				},
+			},
 			"enterprise_config": {
 				Type:        schema.TypeList,
 				Optional:    true,
@@ -2866,6 +2941,26 @@ func ResourceContainerCluster() *schema.Resource {
  Accepted values are:
 * VIA_KUBELET: Kubelet registers itself.
 * VIA_CONTROL_PLANE: gcp-controller-manager automatically creates the node object after CSR approval.`,
+						},
+					},
+				},
+			},
+			"control_plane_egress": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				MaxItems:    1,
+				Computed:    true,
+				Description: `Configuration for restricting egress traffic from the cluster's control plane.`,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"mode": {
+							Type:         schema.TypeString,
+							Required:     true,
+							ValidateFunc: validation.StringInSlice([]string{"VIA_CONTROL_PLANE", "NONE"}, false),
+							Description: `The level of restriction for egress traffic from the control plane.
+ Accepted values are:
+* VIA_CONTROL_PLANE: The control plane VM instances keep their external IP addresses, and egress traffic from the API server is not restricted.
+* NONE: The control plane VM instances have no external IP addresses, and direct egress traffic from the API server is blocked.`,
 						},
 					},
 				},

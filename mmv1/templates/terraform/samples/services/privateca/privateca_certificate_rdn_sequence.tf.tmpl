@@ -1,0 +1,105 @@
+resource "google_privateca_ca_pool" "default" {
+  location = "us-central1"
+  name     = "{{index $.ResourceIdVars "ca_pool_id"}}"
+  tier     = "ENTERPRISE"
+}
+
+resource "google_privateca_certificate_authority" "default" {
+  location                 = "us-central1"
+  pool                     = google_privateca_ca_pool.default.name
+  certificate_authority_id = "my-authority"
+  config {
+    subject_config {
+      subject {
+        organization = "HashiCorp"
+        common_name  = "my-certificate-authority"
+      }
+      subject_alt_name {
+        dns_names = ["hashicorp.com"]
+      }
+    }
+    x509_config {
+      ca_options {
+        is_ca = true
+      }
+      key_usage {
+        base_key_usage {
+          cert_sign = true
+          crl_sign  = true
+        }
+        extended_key_usage {
+          server_auth = true
+        }
+      }
+    }
+  }
+  key_spec {
+    algorithm = "RSA_PKCS1_4096_SHA256"
+  }
+
+  // Disable CA deletion related safe checks for easier cleanup.
+  deletion_protection                    = false
+  skip_grace_period                      = true
+  ignore_active_certificates_on_deletion = true
+}
+
+resource "google_privateca_certificate" "{{$.PrimaryResourceId}}" {
+  location              = "us-central1"
+  pool                  = google_privateca_ca_pool.default.name
+  certificate_authority = google_privateca_certificate_authority.default.certificate_authority_id
+  lifetime              = "86000s"
+  name                  = "{{index $.ResourceIdVars "certificate_name"}}"
+  subject_mode          = "RDN_SEQUENCE"
+  config {
+    subject_config {
+      subject {
+        rdn_sequence {
+          attributes {
+            type  = "COMMON_NAME"
+            value = "san1.example.com"
+          }
+        }
+        rdn_sequence {
+          attributes {
+            type  = "ORGANIZATION"
+            value = "Google"
+          }
+        }
+      }
+      subject_alt_name {
+        custom_sans {
+          object_id {
+            object_id_path = [1, 7]
+          }
+          critical = false
+          value    = "DAp0ZXN0LXZhbHVl"
+        }
+        custom_sans {
+          object_id {
+            object_id_path = [1, 9]
+          }
+          critical = true
+          value    = "DAp0ZXN0LXZhbHVl"
+        }
+      }
+    }
+    x509_config {
+      ca_options {
+        is_ca = false
+      }
+      key_usage {
+        base_key_usage {
+          crl_sign      = false
+          decipher_only = false
+        }
+        extended_key_usage {
+          server_auth = false
+        }
+      }
+    }
+    public_key {
+      format = "PEM"
+      key    = filebase64("test-fixtures/rsa_public.pem")
+    }
+  }
+}

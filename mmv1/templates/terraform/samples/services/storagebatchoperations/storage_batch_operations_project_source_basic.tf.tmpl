@@ -1,0 +1,28 @@
+data "google_project" "project" {}
+
+resource "google_storage_insights_dataset_config" "dataset_config" {
+  location              = "us-central1"
+  dataset_config_id     = "{{index $.ResourceIdVars "dataset_config_id"}}"
+  retention_period_days = 1
+  source_projects {
+    project_numbers = [data.google_project.project.number]
+  }
+  identity {
+    type = "IDENTITY_TYPE_PER_CONFIG"
+  }
+}
+
+resource "google_storage_batch_operations_job" "{{$.PrimaryResourceId}}" {
+  job_id  = "{{index $.ResourceIdVars "job_id"}}"
+  dry_run = true
+  project_source {
+    project                 = "projects/${data.google_project.project.project_id}"
+    insights_dataset_config = google_storage_insights_dataset_config.dataset_config.name
+  }
+  put_metadata {
+    custom_metadata = {
+      "key" = "value"
+    }
+  }
+  delete_protection = false
+}

@@ -61,7 +61,6 @@ parameters:
     type: ResourceRef
     required: true
     immutable: true
-    url_param_only: true
     resource: Bucket
     imports: name
 properties:

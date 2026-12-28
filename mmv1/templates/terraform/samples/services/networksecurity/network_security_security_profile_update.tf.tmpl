@@ -1,0 +1,23 @@
+resource "google_network_security_security_profile" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "resource_name"}}"
+  parent      = "organizations/{{index $.TestEnvVars "org_id"}}"
+  location    = "global"
+  description = "My security profile. Update"
+  type        = "THREAT_PREVENTION"
+
+  labels = {
+    foo = "foo"
+  }
+
+  threat_prevention_profile {
+    severity_overrides {
+      action   = "ALLOW"
+      severity = "INFORMATIONAL"
+    }
+
+    severity_overrides {
+      action   = "DENY"
+      severity = "HIGH"
+    }
+  }
+}

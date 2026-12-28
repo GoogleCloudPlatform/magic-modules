@@ -5,7 +5,7 @@ resource "google_oracle_database_odb_dns_zone" "{{$.PrimaryResourceId}}"{
   odbnetwork = "{{index $.ResourceIdVars "odb_network_id"}}"
   domain = "{{index $.ResourceIdVars "domain"}}"
   labels = {
-    terraform_created = "true"
+    terraform_created = "{{index $.Vars "label_value"}}"
   }
   deletion_protection = "{{index $.ResourceIdVars "deletion_protection"}}"
 }

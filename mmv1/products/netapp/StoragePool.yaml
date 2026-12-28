@@ -106,6 +106,144 @@ samples:
           pool_name: test-pool
           network_name: test-network
           global_name: test-address
+  - name: storage_pool_create_update
+    primary_resource_id: test_pool
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/netapp/storage_pool_create_update.tf.tmpl
+    resource_id_vars:
+      pool_name: pool
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: storage_pool_create_update
+        vars:
+          capacity_gib: 2048
+          description: this is a test description
+      - name: storage_pool_create_update_updated
+        vars:
+          capacity_gib: 4096
+          description: this is test
+  - name: auto_tiered_storage_pool_create_update
+    primary_resource_id: test_pool
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/netapp/auto_tiered_storage_pool_create_update.tf.tmpl
+    resource_id_vars:
+      pool_name: pool
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: auto_tiered_storage_pool_create_update
+        vars:
+          allow_auto_tiering: false
+      - name: auto_tiered_storage_pool_create_update_updated
+        vars:
+          allow_auto_tiering: true
+  - name: flex_auto_tier_storage_pool_create_update
+    primary_resource_id: test_pool
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/netapp/flex_auto_tier_storage_pool_create_update.tf.tmpl
+    resource_id_vars:
+      pool_name: pool
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-2", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: flex_auto_tier_storage_pool_create_update
+        vars:
+          hot_tier_size_gib: 1024
+          enable_hot_tier_auto_resize: false
+      - name: flex_auto_tier_storage_pool_create_update_updated
+        vars:
+          hot_tier_size_gib: 1500
+          enable_hot_tier_auto_resize: true
+      - name: flex_auto_tier_storage_pool_create_update_unset_auto_resize
+        vars:
+          hot_tier_size_gib: 1500
+          enable_hot_tier_auto_resize: null
+  - name: flex_regional_storage_pool_no_zone
+    primary_resource_id: test_pool
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      pool_name: pool
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+  - name: custom_performance_storage_pool_create_update
+    primary_resource_id: test_pool
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/netapp/custom_performance_storage_pool_create_update.tf.tmpl
+    resource_id_vars:
+      pool_name: pool
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: custom_performance_storage_pool_create_update
+        vars:
+          description: this is a test description
+          total_throughput_mibps: 64
+          total_iops: 1024
+      - name: custom_performance_storage_pool_create_update_updated
+        vars:
+          description: this is updated test description
+          total_throughput_mibps: 200
+          total_iops: 3200
+  - name: custom_performance_enabled_storage_pool_create_update
+    primary_resource_id: test_pool
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/netapp/custom_performance_enabled_storage_pool_create_update.tf.tmpl
+    resource_id_vars:
+      pool_name: pool
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-2", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: custom_performance_enabled_storage_pool_create_update
+        vars:
+          description: this is a test description
+          total_iops: null
+      - name: custom_performance_enabled_storage_pool_create_update_updated
+        vars:
+          description: this is updated test description
+          total_iops: 3500
+  - name: unified_storage_pool_create
+    primary_resource_id: test_pool
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/netapp/unified_storage_pool_create.tf.tmpl
+    resource_id_vars:
+      pool_name: pool
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: unified_storage_pool_create
+        vars:
+          total_throughput_mibps: null
+      - name: unified_storage_pool_create_updated
+        vars:
+          total_throughput_mibps: 200
+  - name: storage_pool_ontap_mode
+    primary_resource_id: test_pool
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/netapp/storage_pool_ontap_mode.tf.tmpl
+    resource_id_vars:
+      pool_name: pool
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: storage_pool_ontap_mode
+        vars:
+          description: testing ontap mode
+          total_throughput_mibps: null
+      - name: storage_pool_ontap_mode_updated
+        vars:
+          description: updated description
+          total_throughput_mibps: 200
 parameters:
   - name: location
     type: String

@@ -62,11 +62,32 @@ samples:
           evaluator_name: online-evaluator
           engine_name: reasoning-engine
           metric_name: eval-metric
+  - name: vertex_ai_online_evaluator_update
+    primary_resource_id: evaluator
+    exclude_basic_doc: true
+    resource_id_vars:
+      engine_name: reasoning-engine
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: vertex_ai_online_evaluator_update
+        vars:
+          display_name: online-evaluator
+          max_samples: '100'
+          percentage: '10'
+        test_vars_overrides:
+          display_name: '"tf-test-online-evaluator" + randomSuffix'
+      - name: vertex_ai_online_evaluator_update
+        vars:
+          display_name: online-evaluator-updated
+          max_samples: '200'
+          percentage: '25'
+        test_vars_overrides:
+          display_name: '"tf-test-online-evaluator-updated" + randomSuffix'
 parameters:
   - name: region
     type: String
-    description: The region of the OnlineEvaluator (e.g. us-central1). If
-      unset, the provider's region is used.
+    description: The region of the OnlineEvaluator (e.g. us-central1). If unset, the provider's region is used.
     url_param_only: true
     immutable: true
 properties:

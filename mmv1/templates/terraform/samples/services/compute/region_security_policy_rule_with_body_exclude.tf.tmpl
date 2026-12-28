@@ -77,7 +77,7 @@ resource "google_compute_region_backend_service" "default" {
   security_policy = google_compute_region_security_policy.default.id
 }
 
-resource "google_compute_region_security_policy_rule" "{{.PrimaryResourceId}}" {
+resource "google_compute_region_security_policy_rule" "{{$.PrimaryResourceId}}" {
   security_policy = google_compute_region_security_policy.default.name
   description     = "waf body rule"
   region          = "us-west2"

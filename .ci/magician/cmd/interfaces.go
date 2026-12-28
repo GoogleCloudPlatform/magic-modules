@@ -40,7 +40,6 @@ type GithubClient interface {
 	RemovePullRequestReviewers(prNumber string, reviewers []string) error
 	AddLabels(prNumber string, labels []string) error
 	RemoveLabel(prNumber, label string) error
-	CreateWorkflowDispatchEvent(workflowFileName string, inputs map[string]any) error
 }
 
 type CloudbuildClient interface {

@@ -1,0 +1,3 @@
+// GetCertificate uses a 60-second bounded-staleness Spanner read, so wait past the
+// staleness window before returning so subsequent Reads observe the committed write.
+time.Sleep(65 * config.SleepUnit)

@@ -1,0 +1,114 @@
+resource "google_data_loss_prevention_inspect_template" "basic" {
+  parent       = "projects/{{index $.TestEnvVars "project"}}"
+  description  = "Description"
+  display_name = "Display"
+
+  inspect_config {
+    info_types {
+      name = "EMAIL_ADDRESS"
+    }
+  }
+}
+
+resource "google_project_iam_member" "tag_role" {
+  project = "{{index $.TestEnvVars "project"}}"
+  role    = "roles/resourcemanager.tagViewer"
+  member  = "serviceAccount:service-${data.google_project.project.number}@dlp-api.iam.gserviceaccount.com"
+}
+
+data "google_project" "project" {
+  project_id = "{{index $.TestEnvVars "project"}}"
+}
+
+resource "google_tags_tag_key" "tag_key" {
+  parent     = "projects/${data.google_project.project.number}"
+  short_name = "{{index $.ResourceIdVars "tag_key"}}"
+}
+
+resource "google_tags_tag_value" "tag_value" {
+  parent     = "tagKeys/${google_tags_tag_key.tag_key.name}"
+  short_name = "{{index $.ResourceIdVars "tag_value"}}"
+}
+
+resource "google_data_loss_prevention_discovery_config" "{{$.PrimaryResourceId}}" {
+  parent   = "projects/{{index $.TestEnvVars "project"}}/locations/{{index $.TestEnvVars "location"}}"
+  location = "{{index $.TestEnvVars "location"}}"
+  status   = "RUNNING"
+
+  targets {
+    cloud_storage_target {
+      filter {
+        collection {
+          include_regexes {
+            patterns {
+              cloud_storage_regex {
+                project_id_regex  = "foo-project"
+                bucket_name_regex = "bucket"
+              }
+            }
+          }
+          include_tags {
+            tag_filters {
+              namespaced_tag_key = "{{index $.TestEnvVars "project"}}/{{index $.ResourceIdVars "tag_key"}}"
+            }
+          }
+        }
+      }
+      conditions {
+        created_after = "2023-10-02T15:01:23Z"
+        min_age       = "10800s"
+        cloud_storage_conditions {
+          included_object_attributes = ["ALL_SUPPORTED_OBJECTS"]
+          included_bucket_attributes = ["ALL_SUPPORTED_BUCKETS"]
+        }
+      }
+      generation_cadence {
+        inspect_template_modified_cadence {
+          frequency = "UPDATE_FREQUENCY_DAILY"
+        }
+        refresh_frequency = "UPDATE_FREQUENCY_MONTHLY"
+      }
+    }
+  }
+  targets {
+    cloud_storage_target {
+      filter {
+        collection {
+          include_regexes {
+            patterns {
+              cloud_storage_regex {
+                project_id_regex  = "foo-project"
+                bucket_name_regex = "do-not-scan"
+              }
+            }
+          }
+          include_tags {
+            tag_filters {
+              namespaced_tag_value = "{{index $.TestEnvVars "project"}}/{{index $.ResourceIdVars "tag_key"}}/{{index $.ResourceIdVars "tag_value"}}"
+            }
+          }
+        }
+      }
+      disabled {}
+    }
+  }
+  targets {
+    cloud_storage_target {
+      filter {
+        others {}
+      }
+      generation_cadence {
+        inspect_template_modified_cadence {
+          frequency = "UPDATE_FREQUENCY_MONTHLY"
+        }
+        refresh_frequency = "UPDATE_FREQUENCY_MONTHLY"
+      }
+    }
+  }
+  inspect_templates = ["projects/{{index $.TestEnvVars "project"}}/inspectTemplates/${google_data_loss_prevention_inspect_template.basic.name}"]
+  depends_on = [
+    google_project_iam_member.tag_role,
+    google_tags_tag_key.tag_key,
+    google_tags_tag_value.tag_value,
+  ]
+}

@@ -1,0 +1,128 @@
+resource "google_project" "project" {
+  project_id      = "tf-test%{random_suffix}"
+  name            = "tf-test%{random_suffix}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "time_sleep" "wait_60_seconds" {
+  create_duration = "60s"
+  depends_on      = [google_project.project]
+}
+
+resource "google_project_service" "apigee" {
+  project    = google_project.project.project_id
+  service    = "apigee.googleapis.com"
+  depends_on = [time_sleep.wait_60_seconds]
+}
+
+resource "google_apigee_organization" "apigee_org" {
+  analytics_region    = "us-central1"
+  project_id          = google_project.project.project_id
+  billing_type        = "EVALUATION"
+  disable_vpc_peering = true
+  depends_on          = [google_project_service.apigee]
+}
+
+resource "google_apigee_instance" "apigee_instance" {
+  name     = "tf-test%{random_suffix}"
+  location = "us-central1"
+  org_id   = google_apigee_organization.apigee_org.id
+}
+
+resource "google_apigee_addons_config" "apigee_org_addons" {
+  org = google_apigee_organization.apigee_org.name
+
+  addons_config {
+    monetization_config {
+      enabled = true
+    }
+  }
+
+  depends_on = [
+    google_apigee_instance.apigee_instance,
+  ]
+}
+
+resource "google_apigee_api_product" "api_product" {
+  org_id        = google_apigee_organization.apigee_org.id
+  name          = "{{index $.ResourceIdVars "product_name"}}"
+  display_name  = "My Rate Plan API Product"
+  approval_type = "auto"
+
+  depends_on = [
+    google_apigee_instance.apigee_instance,
+  ]
+}
+
+resource "google_apigee_rate_plan" "{{$.PrimaryResourceId}}" {
+  org_id              = google_apigee_organization.apigee_org.id
+  apiproduct          = google_apigee_api_product.api_product.name
+  display_name        = "Updated Rate Plan"
+  description         = "Updated rate plan description"
+  billing_period      = "MONTHLY"
+  currency_code       = "EUR"
+  fixed_fee_frequency = 2
+  state               = "PUBLISHED"
+  start_time          = "1924992000000"
+  end_time            = "1988150400000"
+
+  setup_fee {
+    currency_code = "EUR"
+    units         = "20"
+    nanos         = 750000000
+  }
+
+  fixed_recurring_fee {
+    currency_code = "EUR"
+    units         = "50"
+    nanos         = 500000000
+  }
+
+  consumption_pricing_type = "TIERED"
+  consumption_pricing_rates {
+    end = "150"
+    fee {
+      currency_code = "EUR"
+      units         = "3"
+      nanos         = 750000000
+    }
+  }
+  consumption_pricing_rates {
+    start = "151"
+    end   = "300"
+    fee {
+      currency_code = "EUR"
+      units         = "2"
+      nanos         = 750000000
+    }
+  }
+  consumption_pricing_rates {
+    start = "301"
+    fee {
+      currency_code = "EUR"
+      units         = "2"
+      nanos         = 500000000
+    }
+  }
+
+  revenue_share_type = "VOLUME_BANDED"
+  revenue_share_rates {
+    end              = "150"
+    share_percentage = 15.25
+  }
+  revenue_share_rates {
+    start            = "151"
+    end              = "300"
+    share_percentage = 18.5
+  }
+  revenue_share_rates {
+    start            = "301"
+    share_percentage = 20.0
+  }
+
+  depends_on = [
+    google_apigee_addons_config.apigee_org_addons,
+  ]
+}

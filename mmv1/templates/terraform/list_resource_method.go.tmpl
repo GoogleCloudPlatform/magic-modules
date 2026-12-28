@@ -32,7 +32,7 @@ func List{{ $.ResourceName }}s(config *transport_tpg.Config,
 	}{{- end }}
 {{- end }}
 
-	url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(resourceData, config, transport_tpg.BaseUrl(Product, config)+"{{$.BaseUrl}}")
+	url, err := tpgresource.ReplaceVars{{if $.LegacyLongFormProject -}}ForId{{ end -}}(resourceData, config, transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"{{$.BaseUrl}}")
 	if err != nil {
 		return err
 	}
@@ -59,6 +59,9 @@ func List{{ $.ResourceName }}s(config *transport_tpg.Config,
 		ListURL:        url,
 		BillingProject: billingProject,
 		UserAgent:      userAgent,
+		{{- if $.ApiVersion }}
+		ApiVersion:     {{ $.ResourceName }}ApiVersion,
+		{{- end }}
 {{- else }}
 	return transport_tpg.ListPages(transport_tpg.ListPagesOptions{
 		Config:         config,
@@ -67,6 +70,9 @@ func List{{ $.ResourceName }}s(config *transport_tpg.Config,
 		ListURL:        url,
 		BillingProject: billingProject,
 		UserAgent:      userAgent,
+		{{- if $.ApiVersion }}
+		ApiVersion:     {{ $.ResourceName }}ApiVersion,
+		{{- end }}
 		ItemName:       "{{ $.CollectionUrlKey }}",
 		{{- if $.ListFilter }}
 		Filter:         "{{ $.ListFilter }}",

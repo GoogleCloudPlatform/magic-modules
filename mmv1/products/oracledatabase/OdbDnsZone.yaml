@@ -26,17 +26,20 @@ import_format:
   - projects/{{project}}/locations/{{location}}/odbNetworks/{{odbnetwork}}/odbDnsZones/{{odb_dns_zone_id}}
 timeouts:
   insert_minutes: 20
+  update_minutes: 20
   delete_minutes: 20
 async:
   type: OpAsync
   operation:
     timeouts:
       insert_minutes: 20
+      update_minutes: 20
       delete_minutes: 20
     base_url: '{{op_id}}'
   actions:
     - create
     - delete
+    - update
   result:
     resource_inside_response: true
   include_project: false
@@ -48,7 +51,10 @@ samples:
   - name: oracledatabase_odbdnszone_basic
     primary_resource_id: my-odbdnszone
     steps:
+      # Step 1 -> create test
       - name: oracledatabase_odbdnszone_basic
+        vars:
+          label_value: "true"
         resource_id_vars:
           domain: example.com
           project: my-project
@@ -61,8 +67,42 @@ samples:
           deletion_protection: "false"
           project: '"oasis-terraform-testing-prod"'
           odb_network_id: '"tf-test-permanent-odbnetwork"'
-          odb_dns_zone_id: fmt.Sprintf("tf-test-odbdnszone-%s", acctest.RandString(t, 10))
-          domain: fmt.Sprintf("tftest%s.example.com", acctest.RandString(t, 10))
+          odb_dns_zone_id: fmt.Sprintf("tf-test-odbdnszone-%s", randomSuffix)
+          domain: fmt.Sprintf("tftest%s.example.com", randomSuffix)
+      # Step 2 -> update test (in-place update of labels)
+      - name: oracledatabase_odbdnszone_basic
+        vars:
+          label_value: updated
+        resource_id_vars:
+          domain: example.com
+          project: my-project
+          odb_network_id: my-odbnetwork
+          odb_dns_zone_id: my-odbdnszone
+          deletion_protection: "true"
+        ignore_read_extra:
+          - deletion_protection
+        test_vars_overrides:
+          deletion_protection: "false"
+          project: '"oasis-terraform-testing-prod"'
+          odb_network_id: '"tf-test-permanent-odbnetwork"'
+          odb_dns_zone_id: fmt.Sprintf("tf-test-odbdnszone-%s", randomSuffix)
+          domain: fmt.Sprintf("tftest%s.example.com", randomSuffix)
+      # Step 3 -> update test (in-place removal of all labels)
+      - name: oracledatabase_odbdnszone_clear_labels
+        resource_id_vars:
+          domain: example.com
+          project: my-project
+          odb_network_id: my-odbnetwork
+          odb_dns_zone_id: my-odbdnszone
+          deletion_protection: "true"
+        ignore_read_extra:
+          - deletion_protection
+        test_vars_overrides:
+          deletion_protection: "false"
+          project: '"oasis-terraform-testing-prod"'
+          odb_network_id: '"tf-test-permanent-odbnetwork"'
+          odb_dns_zone_id: fmt.Sprintf("tf-test-odbdnszone-%s", randomSuffix)
+          domain: fmt.Sprintf("tftest%s.example.com", randomSuffix)
 virtual_fields:
   - name: deletion_protection
     type: Boolean
@@ -101,6 +141,8 @@ properties:
     required: true
   - name: labels
     type: KeyValueLabels
+    update_url: 'projects/{{project}}/locations/{{location}}/odbNetworks/{{odbnetwork}}/odbDnsZones/{{odb_dns_zone_id}}?updateMask=labels'
+    update_verb: 'PATCH'
     description: Labels or tags associated with the resource.
   - name: name
     type: String

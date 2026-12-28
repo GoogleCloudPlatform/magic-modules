@@ -82,8 +82,7 @@ def query_teamcity(sha_short, token):
     
     context = ssl.create_default_context()
     try:
-        ctx = ssl._create_unverified_context()
-        with urllib.request.urlopen(req, context=ctx) as response:
+        with urllib.request.urlopen(req, context=context) as response:
             body = response.read().decode("utf-8")
             data = json.loads(body)
     except urllib.error.HTTPError as e:

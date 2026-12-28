@@ -22,7 +22,10 @@ if err != nil {
 	return err
 }
 
-// empty enforcementMode is equivalent to absence.
+// empty enforcementMode and replayProtection are equivalent to absence.
 if v := res["enforcementMode"]; v != nil {
+	return fmt.Errorf("FirebaseAppCheckServiceConfig still exists at %s", url)
+}
+if v := res["replayProtection"]; v != nil {
 	return fmt.Errorf("FirebaseAppCheckServiceConfig still exists at %s", url)
 }

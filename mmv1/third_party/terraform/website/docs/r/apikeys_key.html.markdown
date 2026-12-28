@@ -140,6 +140,13 @@ The following arguments are supported:
 
 - - -
 
+* `annotations` -
+  (Optional)
+  Annotations is an unstructured key-value map stored with a policy that may be set by external tools to store and retrieve arbitrary metadata. They are not queryable and should be preserved when modifying objects.
+
+  **Note**: This field is non-authoritative, and will only manage the annotations present in your configuration.
+  Please refer to the field `effective_annotations` for all of the annotations present on the resource.
+
 * `display_name` -
   (Optional)
   Human-readable display name of this API key. Modifiable by user.
@@ -241,6 +248,9 @@ The following arguments are supported:
 In addition to the arguments listed above, the following computed attributes are exported:
 
 * `id` - an identifier for the resource with format `projects/{{project}}/locations/global/keys/{{name}}`
+
+* `effective_annotations` -
+  All of annotations (key/value pairs) present on the resource in GCP, including the annotations configured through Terraform, other clients and services.
 
 * `key_string` -
   Output only. An encrypted and signed value held by this key. This field can be accessed only through the `GetKeyString` method.

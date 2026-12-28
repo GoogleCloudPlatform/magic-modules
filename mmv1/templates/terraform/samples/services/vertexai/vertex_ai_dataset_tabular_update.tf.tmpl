@@ -1,0 +1,31 @@
+resource "google_storage_bucket" "bucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US-CENTRAL1"
+  uniform_bucket_level_access = true
+  force_destroy               = true
+}
+
+resource "google_storage_bucket_object" "data_1" {
+  name    = "data1.csv"
+  bucket  = google_storage_bucket.bucket.name
+  content = "col1,col2\n1,2\n"
+}
+
+resource "google_storage_bucket_object" "data_2" {
+  name    = "data2.csv"
+  bucket  = google_storage_bucket.bucket.name
+  content = "col1,col2\n3,4\n"
+}
+
+resource "google_vertex_ai_dataset" "{{$.PrimaryResourceId}}" {
+  display_name        = "{{index $.ResourceIdVars "display_name"}}"
+  metadata_schema_uri = "gs://google-cloud-aiplatform/schema/dataset/metadata/tabular_1.0.0.yaml"
+  region              = "us-central1"
+  metadata = jsonencode({
+    inputConfig = {
+      gcsSource = {
+        uri = ["gs://${google_storage_bucket.bucket.name}/${google_storage_bucket_object.data_2.name}"]
+      }
+    }
+  })
+}

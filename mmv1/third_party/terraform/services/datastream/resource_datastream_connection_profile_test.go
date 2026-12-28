@@ -616,7 +616,7 @@ resource "google_secret_manager_secret" "client_key_secret" {
 
 resource "google_secret_manager_secret_version" "client_key_secret_version" {
   secret      = google_secret_manager_secret.client_key_secret.id
-  secret_data = file("text-fixtures/private-key.pem") 
+  secret_data = file("../../test-fixtures/private-key.pem") 
 }
 
 
@@ -636,8 +636,8 @@ resource "google_datastream_connection_profile" "default" {
     username                  = "user"
     secret_manager_stored_password = google_secret_manager_secret_version.password_secret_version.id
     ssl_config {
-      ca_certificate               = file("text-fixtures/ca-cert.pem")
-      client_certificate           = file("text-fixtures/cert.pem")
+      ca_certificate               = file("../../test-fixtures/cert.pem")
+      client_certificate           = file("../../test-fixtures/cert.pem")
       secret_manager_stored_client_key = google_secret_manager_secret_version.client_key_secret_version.id
     }
 	additional_options = {
@@ -674,9 +674,9 @@ resource "google_datastream_connection_profile" "default2" {
 		username               = "user"
 		password               = "password"
 		ssl_config {
-      client_key                       = file("text-fixtures/private-key.pem")
-			ca_certificate                   = file("text-fixtures/ca-cert.pem")
-			client_certificate               = file("text-fixtures/cert.pem")
+      client_key                       = file("../../test-fixtures/private-key.pem")
+			ca_certificate                   = file("../../test-fixtures/cert.pem")
+			client_certificate               = file("../../test-fixtures/cert.pem")
 		}
 		srv_connection_format {}
 	}
@@ -711,7 +711,7 @@ resource "google_secret_manager_secret" "client_key_secret" {
 
 resource "google_secret_manager_secret_version" "client_key_secret_version" {
   secret      = google_secret_manager_secret.client_key_secret.id
-  secret_data = file("text-fixtures/private-key.pem") 
+  secret_data = file("../../test-fixtures/private-key.pem") 
 }
 
 
@@ -731,8 +731,8 @@ resource "google_datastream_connection_profile" "default" {
     username                  = "newuser"  // <-- Changed
     secret_manager_stored_password = google_secret_manager_secret_version.password_secret_version.id
     ssl_config {
-      ca_certificate               = file("text-fixtures/ca-cert.pem")
-      client_certificate           = file("text-fixtures/cert.pem")
+      ca_certificate               = file("../../test-fixtures/cert.pem")
+      client_certificate           = file("../../test-fixtures/cert.pem")
       secret_manager_stored_client_key = google_secret_manager_secret_version.client_key_secret_version.id
     }
 	additional_options = {

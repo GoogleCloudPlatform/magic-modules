@@ -1,0 +1,44 @@
+# Create a Cloud SQL PostgreSQL instance
+resource "google_sql_database_instance" "instance_a" {
+  project             = "{{index $.TestEnvVars "project_id"}}"
+  name                = "{{index $.ResourceIdVars "instance_a"}}"
+  database_version    = "POSTGRES_15"
+  region              = "us-east1"
+  deletion_protection = false
+
+  settings {
+    tier = "db-f1-micro"
+    database_flags {
+      name  = "cloudsql.iam_authentication"
+      value = "on"
+    }
+  }
+}
+
+# Create a PostgreSQL database
+resource "google_sql_database" "database_a" {
+  project  = "{{index $.TestEnvVars "project_id"}}"
+  name     = "{{index $.ResourceIdVars "database_a"}}"
+  instance = google_sql_database_instance.instance_a.name
+}
+
+# Create a Firebase Data Connect service with a schema datasource
+resource "google_firebase_data_connect_service" "{{$.PrimaryResourceId}}" {
+  project         = "{{index $.TestEnvVars "project_id"}}"
+  location        = "us-east1"
+  service_id      = "{{index $.ResourceIdVars "service_id"}}"
+  deletion_policy = "FORCE"
+
+  schemas {
+    datasources {
+      postgresql {
+        database         = google_sql_database.database_a.name
+        schema           = "public"
+        schema_migration = "MIGRATE_COMPATIBLE"
+        cloud_sql {
+          instance = "projects/{{index $.TestEnvVars "project_id"}}/locations/us-east1/instances/${google_sql_database_instance.instance_a.name}"
+        }
+      }
+    }
+  }
+}

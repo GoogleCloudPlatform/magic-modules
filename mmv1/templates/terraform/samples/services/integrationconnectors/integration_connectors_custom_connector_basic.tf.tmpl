@@ -1,0 +1,8 @@
+resource "google_integration_connectors_custom_connector" "{{$.PrimaryResourceId}}" {
+  name                  = "{{index $.ResourceIdVars "custom_connector_name"}}"
+  custom_connector_type = "{{index $.Vars "custom_connector_type"}}"
+  display_name          = "{{index $.Vars "display_name"}}"
+  description           = "{{index $.Vars "description"}}"
+  logo                  = "{{index $.Vars "logo"}}"
+  labels                = {{index $.Vars "labels"}}
+}

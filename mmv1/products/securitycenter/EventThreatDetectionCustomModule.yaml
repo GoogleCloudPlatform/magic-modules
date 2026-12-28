@@ -35,17 +35,18 @@ timeouts:
 mutex: organizations/{{organization}}/eventThreatDetectionSettings/customModules
 custom_code:
 samples:
-  - name: scc_event_threat_detection_custom_module
+  - name: update
     primary_resource_id: example
-    # Has a handwritten update test
-    exclude_test: true
+    sequential_test_group: CustomModule
+    test_env_vars:
+      org_id: ORG_ID
     steps:
       - name: scc_event_threat_detection_custom_module
         resource_id_vars:
           display_name: basic_custom_module
-          type: CONFIGURABLE_BAD_IP
-        test_env_vars:
-          org_id: ORG_ID
+      - name: scc_event_threat_detection_custom_module_update
+        resource_id_vars:
+          display_name: updated_custom_module
 parameters:
   - name: organization
     type: String

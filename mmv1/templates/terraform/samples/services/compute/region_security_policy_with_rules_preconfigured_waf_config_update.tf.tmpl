@@ -1,0 +1,59 @@
+resource "google_compute_region_security_policy" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "sec_policy_name"}}"
+  type = "CLOUD_ARMOR"
+
+  rules {
+    action   = "deny(403)"
+    priority = "1000"
+    match {
+      expr {
+        expression = "evaluatePreconfiguredWaf('rce-stable') || evaluatePreconfiguredWaf('xss-stable')"
+      }
+    }
+    preconfigured_waf_config {
+      exclusion {
+        request_uri {
+          operator = "STARTS_WITH"
+          value    = "/admin"
+        }
+        request_cookie {
+          operator = "EQUALS"
+          value    = "Referer"
+        }
+        target_rule_set = "rce-stable"
+      }
+      exclusion {
+        request_query_param {
+          operator = "CONTAINS"
+          value    = "password"
+        }
+        request_query_param {
+          operator = "STARTS_WITH"
+          value    = "freeform"
+        }
+        request_query_param {
+          operator = "EQUALS"
+          value    = "description"
+        }
+        target_rule_set = "xss-stable"
+        target_rule_ids = [
+          "owasp-crs-v030001-id941330-xss",
+          "owasp-crs-v030001-id941340-xss",
+        ]
+      }
+    }
+    preview = false
+  }
+
+  rules {
+    action   = "allow"
+    priority = "2147483647"
+    match {
+      versioned_expr = "SRC_IPS_V1"
+      config {
+        src_ip_ranges = ["*"]
+      }
+    }
+    description = "default rule"
+  }
+}

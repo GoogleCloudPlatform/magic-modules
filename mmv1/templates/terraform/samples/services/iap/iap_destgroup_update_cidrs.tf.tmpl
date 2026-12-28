@@ -1,0 +1,7 @@
+resource "google_iap_tunnel_dest_group" "{{$.PrimaryResourceId}}" {
+  region = "us-central1"
+  group_name = "{{index $.ResourceIdVars "group_name"}}"
+  cidrs = [
+    "10.1.0.0/16",
+  ]
+}

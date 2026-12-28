@@ -1,0 +1,17 @@
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+// cesDeploymentChannelTypeForceNewIfGoogleTelephonyConfig forces replacement
+// when channel_profile.channel_type changes on a deployment with
+// google_telephony_config, which the CES API rejects on in-place update.
+func cesDeploymentChannelTypeForceNewIfGoogleTelephonyConfig(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	if !diff.HasChange("channel_profile.0.channel_type") {
+		return nil
+	}
+	oldCount, newCount := diff.GetChange("channel_profile.0.google_telephony_config.#")
+	oldN, _ := oldCount.(int)
+	newN, _ := newCount.(int)
+	if oldN > 0 || newN > 0 {
+		return diff.ForceNew("channel_profile.0.channel_type")
+	}
+	return nil
+}
+{{- end }}

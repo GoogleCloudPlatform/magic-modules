@@ -1,0 +1,11 @@
+resource "google_eventarc_message_bus" "{{$.PrimaryResourceId}}" {
+  location       = "{{index $.TestEnvVars "region"}}"
+  message_bus_id = "{{index $.ResourceIdVars "message_bus_id"}}"
+  display_name   = "basic bus"
+  labels = {
+    test_label = "test-eventarc-label"
+  }
+  annotations = {
+    test_annotation = "test-eventarc-annotation"
+  }
+}

@@ -28,9 +28,10 @@ import (
 	"strings"
 	"text/template" // NOLINT
 
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 const nullVarSentinel = "\x00NULL\x00"
@@ -49,10 +50,12 @@ var hclResourceRegexp = regexp.MustCompile(`(?:resource|data|list|ephemeral) "(?
 // Regular expressions used when rendering sample/step HCL. Compiled once at
 // init as they are applied to every step of every sample, several times each.
 var (
-	trailingBlankLineRegexp = regexp.MustCompile(`\n\n$`)
-	regionTagLineRegexp     = regexp.MustCompile(`# \[[a-zA-Z_ ]+\]\n`)
-	regionTagTrailingRegexp = regexp.MustCompile(`\n# \[[a-zA-Z_ ]+\]`)
-	testPlaceholderRegexp   = regexp.MustCompile(`%\{([^{}]+)\}`)
+	trailingBlankLineRegexp            = regexp.MustCompile(`\n\n$`)
+	regionTagLineRegexp                = regexp.MustCompile(`# \[[a-zA-Z_ ]+\]\n`)
+	regionTagTrailingRegexp            = regexp.MustCompile(`\n# \[[a-zA-Z_ ]+\]`)
+	testPlaceholderRegexp              = regexp.MustCompile(`%\{([^{}]+)\}`)
+	docPathRegexp                      = regexp.MustCompile(`"(?:(?:\./|(?:\.\./)+(?:[a-zA-Z0-9_-]+/)*)?test-fixtures/|path/to/|\.\./static/img/)([^"]+)"`)
+	unqualifiedPrimaryResourceIdRegexp = regexp.MustCompile(`\{\{-?\s*\.PrimaryResourceId\b`)
 )
 
 type Step struct {
@@ -147,8 +150,15 @@ type Step struct {
 	PrimaryResourceId    string            `yaml:"-"`
 	TestContextVars      map[string]string `yaml:"-"`
 	StepSlug             string            `yaml:"-"`
-	templateErrs         []error           `yaml:"-"`
-	hclLoaded            bool
+
+	inheritedVars              map[string]bool `yaml:"-"`
+	inheritedResourceIdVars    map[string]bool `yaml:"-"`
+	inheritedTestEnvVars       map[string]bool `yaml:"-"`
+	inheritedTestVarsOverrides map[string]bool `yaml:"-"`
+	inheritedOicsVarsOverrides map[string]bool `yaml:"-"`
+	rawTemplateContent         string          `yaml:"-"`
+	templateErrs               []error         `yaml:"-"`
+	hclLoaded                  bool
 }
 
 // StepVars is a map of template variable names to string values that preserves
@@ -232,14 +242,22 @@ func (s *Step) TestDependencies(resourcePrefixPkgMap map[string]string) map[stri
 	return deps
 }
 
-func mergeStringMap(sampleMap, stepMap map[string]string) map[string]string {
+func mergeStringMapWithInherited(sampleMap, stepMap map[string]string) (map[string]string, map[string]bool) {
 	if len(sampleMap) == 0 {
-		return stepMap
+		return stepMap, nil
 	}
 	merged := make(map[string]string, len(sampleMap)+len(stepMap))
-	maps.Copy(merged, sampleMap)
-	maps.Copy(merged, stepMap)
-	return merged
+	inherited := make(map[string]bool)
+	for k, v := range sampleMap {
+		merged[k] = v
+		if _, inStep := stepMap[k]; !inStep {
+			inherited[k] = true
+		}
+	}
+	for k, v := range stepMap {
+		merged[k] = v
+	}
+	return merged, inherited
 }
 
 // InheritFromSample merges sample-level defaults into s without overwriting
@@ -248,16 +266,25 @@ func (s *Step) InheritFromSample(sample *Sample) {
 	if s.ConfigPath == "" && sample.ConfigPath != "" {
 		s.ConfigPath = sample.ConfigPath
 	}
-	s.ResourceIdVars = mergeStringMap(sample.ResourceIdVars, s.ResourceIdVars)
+	s.ResourceIdVars, s.inheritedResourceIdVars = mergeStringMapWithInherited(sample.ResourceIdVars, s.ResourceIdVars)
 	if len(sample.Vars) > 0 {
 		merged := make(StepVars, len(sample.Vars)+len(s.Vars))
-		maps.Copy(merged, sample.Vars)
-		maps.Copy(merged, s.Vars)
+		inherited := make(map[string]bool)
+		for k, v := range sample.Vars {
+			merged[k] = v
+			if _, inStep := s.Vars[k]; !inStep {
+				inherited[k] = true
+			}
+		}
+		for k, v := range s.Vars {
+			merged[k] = v
+		}
 		s.Vars = merged
+		s.inheritedVars = inherited
 	}
-	s.TestEnvVars = mergeStringMap(sample.TestEnvVars, s.TestEnvVars)
-	s.TestVarsOverrides = mergeStringMap(sample.TestVarsOverrides, s.TestVarsOverrides)
-	s.OicsVarsOverrides = mergeStringMap(sample.OicsVarsOverrides, s.OicsVarsOverrides)
+	s.TestEnvVars, s.inheritedTestEnvVars = mergeStringMapWithInherited(sample.TestEnvVars, s.TestEnvVars)
+	s.TestVarsOverrides, s.inheritedTestVarsOverrides = mergeStringMapWithInherited(sample.TestVarsOverrides, s.TestVarsOverrides)
+	s.OicsVarsOverrides, s.inheritedOicsVarsOverrides = mergeStringMapWithInherited(sample.OicsVarsOverrides, s.OicsVarsOverrides)
 	if len(sample.IgnoreReadExtra) > 0 {
 		combined := make([]string, 0, len(sample.IgnoreReadExtra)+len(s.IgnoreReadExtra))
 		for _, item := range sample.IgnoreReadExtra {
@@ -272,6 +299,42 @@ func (s *Step) InheritFromSample(sample *Sample) {
 		}
 		s.IgnoreReadExtra = combined
 	}
+}
+
+// PruneUnusedInheritedVars drops sample-inherited variables that did not
+// survive into s.TestHCLText or s.IamHCLText from s.TestContextVars so steps
+// with omitted branches do not emit dead context entries.
+func (s *Step) PruneUnusedInheritedVars() {
+	if !s.hclLoaded {
+		return
+	}
+	used := s.usedPlaceholders()
+	for k := range s.inheritedVars {
+		if !used[k] && !s.inheritedTestVarsOverrides[k] {
+			if _, explicitOverride := s.TestVarsOverrides[k]; !explicitOverride {
+				delete(s.TestContextVars, k)
+			}
+		}
+	}
+	for k := range s.inheritedResourceIdVars {
+		if !used[k] && !s.inheritedTestVarsOverrides[k] {
+			if _, explicitOverride := s.TestVarsOverrides[k]; !explicitOverride {
+				delete(s.TestContextVars, k)
+			}
+		}
+	}
+	for k := range s.inheritedTestVarsOverrides {
+		if !used[k] {
+			delete(s.TestContextVars, k)
+		}
+	}
+}
+
+func (s *Step) templateRefsVarKey(k string) bool {
+	if s.rawTemplateContent == "" {
+		return false
+	}
+	return strings.Contains(s.rawTemplateContent, `"`+k+`"`) || strings.Contains(s.rawTemplateContent, `.`+k)
 }
 
 func (s *Step) usedPlaceholders() map[string]bool {
@@ -320,6 +383,9 @@ func (s *Step) Validate(rName, sName string) (es []error) {
 		es = append(es, fmt.Errorf("missing `name` for one step in test sample %s in resource %s", sName, rName))
 	}
 	es = append(es, s.templateErrs...)
+	if s.rawTemplateContent != "" && unqualifiedPrimaryResourceIdRegexp.MatchString(s.rawTemplateContent) {
+		es = append(es, fmt.Errorf("sample template %q uses unqualified {{.PrimaryResourceId}} for step %q in sample %q of resource %q; use {{$.PrimaryResourceId}} instead", s.ConfigPath, s.Name, sName, rName))
+	}
 
 	for _, check := range []struct {
 		field string
@@ -349,29 +415,29 @@ func (s *Step) Validate(rName, sName string) (es []error) {
 	if s.hclLoaded {
 		used := s.usedPlaceholders()
 		for _, k := range slices.Sorted(maps.Keys(s.Vars)) {
-			if !used[k] {
+			if !used[k] && !s.inheritedVars[k] {
 				es = append(es, fmt.Errorf("unused variable %q in 'vars' for step %q in sample %q of resource %q", k, s.Name, sName, rName))
 			}
 		}
 		for _, k := range slices.Sorted(maps.Keys(s.ResourceIdVars)) {
-			if !used[k] {
+			if !used[k] && !s.inheritedResourceIdVars[k] {
 				es = append(es, fmt.Errorf("unused variable %q in 'resource_id_vars' for step %q in sample %q of resource %q", k, s.Name, sName, rName))
 			}
 		}
 		for _, k := range slices.Sorted(maps.Keys(s.TestEnvVars)) {
-			if !used[k] {
+			if !used[k] && !s.inheritedTestEnvVars[k] {
 				es = append(es, fmt.Errorf("unused variable %q in 'test_env_vars' for step %q in sample %q of resource %q", k, s.Name, sName, rName))
 			}
 		}
 		for _, k := range slices.Sorted(maps.Keys(s.TestVarsOverrides)) {
-			if !used[k] {
+			if !used[k] && !s.inheritedTestVarsOverrides[k] {
 				es = append(es, fmt.Errorf("unused variable %q in 'test_vars_overrides' for step %q in sample %q of resource %q", k, s.Name, sName, rName))
 			}
 		}
 		for _, k := range slices.Sorted(maps.Keys(s.OicsVarsOverrides)) {
 			_, inVars := s.Vars[k]
 			_, inResourceIdVars := s.ResourceIdVars[k]
-			if (inVars || inResourceIdVars) && !used[k] {
+			if (inVars || inResourceIdVars) && !used[k] && !s.inheritedOicsVarsOverrides[k] {
 				es = append(es, fmt.Errorf("unused variable %q in 'oics_vars_overrides' for step %q in sample %q of resource %q", k, s.Name, sName, rName))
 			}
 		}
@@ -435,6 +501,7 @@ func (s *Step) SetHCLText(sysfs fs.FS) {
 	re2 := regionTagTrailingRegexp
 	s.DocumentationHCLText = re1.ReplaceAllString(s.DocumentationHCLText, "")
 	s.DocumentationHCLText = re2.ReplaceAllString(s.DocumentationHCLText, "")
+	s.DocumentationHCLText = SubstituteDocPaths(s.DocumentationHCLText)
 
 	testResourceIdVars := make(map[string]string)
 	testVars := make(map[string]string)
@@ -578,6 +645,7 @@ func (s *Step) ExecuteTemplate(sysfs fs.FS) (string, error) {
 	}
 
 	fileContentString := string(templateContent)
+	s.rawTemplateContent = fileContentString
 	templateFileName := filepath.Base(s.ConfigPath)
 
 	funcs := google.TemplateFunctions(sysfs)
@@ -625,6 +693,13 @@ func SubstituteExamplePaths(config string) string {
 	config = strings.ReplaceAll(config, "path/to/id_rsa.pub", "../static/ssh_rsa.pub")
 	config = strings.ReplaceAll(config, "path/to/certificate.crt", "../static/ssl_cert/test.crt")
 	return config
+}
+
+// SubstituteDocPaths rewrites quoted local test-fixture, legacy static image,
+// and relative "path/to/..." paths in generated documentation HCL to
+// "/path/to/<file>".
+func SubstituteDocPaths(config string) string {
+	return docPathRegexp.ReplaceAllString(config, `"/path/to/$1"`)
 }
 
 func SubstituteTestPaths(config string) string {
@@ -690,5 +765,17 @@ func (s *Step) SetOiCSHCLText(sysfs fs.FS) {
 }
 
 func (s *Step) ShouldGenerateDoc(index int, sample *Sample) bool {
-	return s.IncludeStepDoc || (index == 0 && !sample.ExcludeBasicDoc)
+	if !s.IncludeStepDoc && (index != 0 || sample.ExcludeBasicDoc) {
+		return false
+	}
+	if sample.TargetVersionName != "" {
+		targetIdx := slices.Index(product.ORDER, sample.TargetVersionName)
+		if sample.MinVersion != "" && targetIdx < slices.Index(product.ORDER, sample.MinVersion) {
+			return false
+		}
+		if s.MinVersion != "" && targetIdx < slices.Index(product.ORDER, s.MinVersion) {
+			return false
+		}
+	}
+	return true
 }

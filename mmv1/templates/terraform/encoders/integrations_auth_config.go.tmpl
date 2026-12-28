@@ -1,0 +1,62 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google Inc.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+// literal_value is a proto3 oneof, so the generated expander drops explicit
+// zero values (boolean_value = false, double_value = 0, string_value = "").
+// If nothing survived expansion for an entry's key or value, restore the zero
+// value explicitly set in config.
+if dc, ok := obj["decryptedCredential"].(map[string]interface{}); ok {
+	if oauth, ok := dc["oauth2AuthorizationCode"].(map[string]interface{}); ok {
+		if tp, ok := oauth["tokenParams"].(map[string]interface{}); ok {
+			if entries, ok := tp["entries"].([]interface{}); ok {
+				for i, raw := range entries {
+					entry, ok := raw.(map[string]interface{})
+					if !ok {
+						continue
+					}
+					for _, side := range []string{"key", "value"} {
+						field, _ := entry[side].(map[string]interface{})
+						if field != nil && (field["literalValue"] != nil || field["referenceKey"] != nil) {
+							continue
+						}
+						lvPath := cty.GetAttrPath("decrypted_credential").IndexInt(0).
+							GetAttr("oauth2_authorization_code").IndexInt(0).
+							GetAttr("token_params").IndexInt(0).
+							GetAttr("entries").IndexInt(i).
+							GetAttr(side).IndexInt(0).
+							GetAttr("literal_value").IndexInt(0)
+						for _, zero := range []struct {
+							attr, apiName string
+							value         interface{}
+						}{
+							{"boolean_value", "booleanValue", false},
+							{"double_value", "doubleValue", float64(0)},
+							{"string_value", "stringValue", ""},
+						} {
+							if val, diags := d.GetRawConfigAt(lvPath.GetAttr(zero.attr)); !diags.HasError() && val.IsKnown() && !val.IsNull() {
+								if field == nil {
+									field = map[string]interface{}{}
+									entry[side] = field
+								}
+								field["literalValue"] = map[string]interface{}{zero.apiName: zero.value}
+								break
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+{{- end }}
+return obj, nil

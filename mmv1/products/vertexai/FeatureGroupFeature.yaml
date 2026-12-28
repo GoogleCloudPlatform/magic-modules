@@ -41,6 +41,7 @@ async:
   result:
     resource_inside_response: true
 custom_code:
+  decoder: templates/terraform/decoders/vertex_ai_feature_group_feature.go.tmpl
 samples:
   - name: vertex_ai_feature_group_feature
     primary_resource_id: feature_group_feature
@@ -59,6 +60,46 @@ samples:
           job_id: job_load
           name: example_feature
           feature_group_name: example_feature_group
+  - name: vertex_ai_feature_group_feature_point_of_contact
+    primary_resource_id: feature_group_feature
+    exclude_basic_doc: true
+    steps:
+      - name: vertex_ai_feature_group_feature_point_of_contact
+        resource_id_vars:
+          job_id: job_load
+          name: example_feature
+          feature_group_name: example_feature_group
+        vars:
+          point_of_contact: test@example.com
+      - name: vertex_ai_feature_group_feature_point_of_contact
+        resource_id_vars:
+          job_id: job_load
+          name: example_feature
+          feature_group_name: example_feature_group
+        vars:
+          point_of_contact: updated@example.com
+      - name: vertex_ai_feature_group_feature_point_of_contact
+        resource_id_vars:
+          job_id: job_load
+          name: example_feature
+          feature_group_name: example_feature_group
+        vars:
+          point_of_contact: null
+  - name: vertex_ai_feature_group_feature_update
+    primary_resource_id: feature_group_feature
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: example_feature
+      feature_group_name: example_feature_group
+      job_id: job_load
+      version_v1: example_feature_v1
+      version_v2: example_feature_v2
+    test_vars_overrides:
+      version_v1: '"tf_test_example_feature_v1_" + randomSuffix'
+      version_v2: '"tf_test_example_feature_v2_" + randomSuffix'
+    steps:
+      - name: vertex_ai_feature_group_feature_update_initial
+      - name: vertex_ai_feature_group_feature_update
 parameters:
   - name: featureGroup
     type: String
@@ -97,3 +138,6 @@ properties:
     type: String
     description: The name of the BigQuery Table/View column hosting data for this version. If no value is provided, will use featureId.
     default_from_api: true
+  - name: pointOfContact
+    type: String
+    description: Entity responsible for maintaining this feature. Can be comma separated list of email addresses or URIs.

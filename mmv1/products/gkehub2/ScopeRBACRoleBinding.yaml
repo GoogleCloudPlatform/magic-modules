@@ -19,7 +19,7 @@ description: |
 references:
   guides:
     Registering a Cluster: https://cloud.google.com/anthos/multicluster-management/connect/registering-a-cluster#register_cluster
-  api: https://cloud.google.com/anthos/fleet-management/docs/reference/rest/v1/projects.locations.scopes.rbacrolebindings
+  api: https://docs.cloud.google.com/anthos/fleet-management/docs/reference/rest/v1/projects.locations.scopes.rbacrolebindings
 docs:
 base_url: projects/{{project}}/locations/global/scopes/{{scope_id}}/rbacrolebindings
 self_link: projects/{{project}}/locations/global/scopes/{{scope_id}}/rbacrolebindings/{{scope_rbac_role_binding_id}}
@@ -55,6 +55,12 @@ samples:
     exclude_test: true
     steps:
       - name: gkehub_scope_rbac_custom_role_binding_basic
+  - name: gkehub_scope_rbac_role_binding_update
+    primary_resource_id: scoperbacrolebinding
+    exclude_basic_doc: true
+    steps:
+      - name: gkehub_scope_rbac_role_binding_update_basic
+      - name: gkehub_scope_rbac_role_binding_update
 parameters:
   - name: scope_id
     type: String

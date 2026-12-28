@@ -1,0 +1,4 @@
+resource "google_integrations_integration_version" "{{$.PrimaryResourceId}}" {
+  location    = "{{index $.Vars "location"}}"
+  integration = "{{index $.ResourceIdVars "integration_name"}}"
+}

@@ -45,6 +45,11 @@ func TestAccNetworkSecurityFirewallEndpointAssociations_basic(t *testing.T) {
 			},
 			{
 				Config: testAccNetworkSecurityFirewallEndpointAssociation_update(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_network_security_firewall_endpoint.foobar", "associations.#", "1"),
+					resource.TestCheckResourceAttrSet("google_network_security_firewall_endpoint.foobar", "associations.0.name"),
+					resource.TestCheckResourceAttrSet("google_network_security_firewall_endpoint.foobar", "associations.0.network"),
+				),
 			},
 			{
 				ResourceName:            testResourceName,

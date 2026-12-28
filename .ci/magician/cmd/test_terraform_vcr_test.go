@@ -51,6 +51,12 @@ func TestModifiedPackagesFromDiffs(t *testing.T) {
 			all:      true,
 		},
 		{
+			name:     "all-packages-shared-test-fixture",
+			diffs:    []string{"google-beta/test-fixtures/cert.pem"},
+			packages: map[string]struct{}{},
+			all:      true,
+		},
+		{
 			name:     "all-packages-go-mod",
 			diffs:    []string{"scripts/go.mod"},
 			packages: map[string]struct{}{},

@@ -31,7 +31,8 @@ failures otherwise first show up in the nightly tests after merge.
   versions hardcoded outside `product.yaml`, such as a resource `base_url` or URLs in custom code.
 - Run every acceptance test that covers the promoted surface against GA and against beta
   ([`run-acctests`](../../utils/run-acctests/SKILL.md) with `VERSION=ga|beta`). Every promoted field must
-  be exercised by at least one test that runs in GA.
+  be exercised by at least one test that runs in GA (prefer MMv1 `samples` over handwritten tests for MMv1
+  resources).
 - If a test can't run, tell the user and say so in the PR.
 
 ## PR

@@ -1,0 +1,14 @@
+resource "google_vertex_ai_persistent_resource" "{{$.PrimaryResourceId}}" {
+  name         = "{{index $.ResourceIdVars "persistent_resource_id"}}"
+  location     = "us-central1"
+  display_name = "TPU persistent resource"
+
+  resource_pools {
+    machine_spec {
+      machine_type = "ct5lp-hightpu-1t"
+      tpu_topology = "1x1"
+    }
+
+    replica_count = "1"
+  }
+}

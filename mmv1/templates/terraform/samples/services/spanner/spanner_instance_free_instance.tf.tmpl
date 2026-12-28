@@ -1,0 +1,30 @@
+resource "google_project" "project" {
+  project_id      = "{{index $.ResourceIdVars "project_id"}}"
+  name            = "{{index $.ResourceIdVars "project_id"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_account"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "time_sleep" "wait_60_seconds" {
+  create_duration = "60s"
+  depends_on      = [google_project.project]
+}
+
+resource "google_project_service" "spanner" {
+  project    = google_project.project.project_id
+  service    = "spanner.googleapis.com"
+  depends_on = [time_sleep.wait_60_seconds]
+}
+
+resource "google_spanner_instance" "{{$.PrimaryResourceId}}" {
+  project       = google_project.project.project_id
+  name          = "{{index $.ResourceIdVars "instance_name"}}"
+  config        = "regional-us-central1"
+  display_name  = "{{index $.ResourceIdVars "instance_name"}}"
+  instance_type = "FREE_INSTANCE"
+  free_instance_metadata {
+    expire_behavior = "{{index $.Vars "expire_behavior"}}"
+  }
+  depends_on = [google_project_service.spanner]
+}

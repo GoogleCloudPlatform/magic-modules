@@ -1,0 +1,42 @@
+resource "google_project" "project" {
+  project_id      = "{{index $.ResourceIdVars "project_id"}}"
+  name            = "{{index $.ResourceIdVars "project_id"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_acct"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project_service" "dialogflow" {
+  project = google_project.project.project_id
+  service = "dialogflow.googleapis.com"
+}
+
+resource "time_sleep" "wait_enable_service_api" {
+  depends_on      = [google_project_service.dialogflow]
+  create_duration = "30s"
+}
+
+resource "google_dialogflow_agent" "basic_agent" {
+  project               = google_project.project.project_id
+  display_name          = "{{index $.ResourceIdVars "agent_name"}}"
+  default_language_code = "en"
+  time_zone             = "America/New_York"
+  depends_on            = [time_sleep.wait_enable_service_api]
+}
+
+resource "google_dialogflow_intent" "{{$.PrimaryResourceId}}" {
+  depends_on   = [google_dialogflow_agent.basic_agent]
+  project      = google_project.project.project_id
+  display_name = "{{index $.ResourceIdVars "intent_name"}}"
+
+  parameters {
+    display_name = "destination"
+  }
+
+  training_phrases {
+    type = "TEMPLATE"
+    parts {
+      text = "Hello world"
+    }
+  }
+}

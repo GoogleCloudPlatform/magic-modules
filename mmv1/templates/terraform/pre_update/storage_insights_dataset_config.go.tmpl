@@ -65,6 +65,17 @@ if d.HasChange("organization_scope") {
 	}
 }
 
+if d.HasChange("cloud_storage_object_path") {
+	_, new_cloud_storage_object_path := d.GetChange("cloud_storage_object_path")
+	if v, ok := new_cloud_storage_object_path.(string); ok && v != "" {
+		updateMask = append(updateMask, "cloudStorageObjectPath")
+	} else {
+		delete(obj, "cloudStorageObjectPath")
+	}
+} else {
+	delete(obj, "cloudStorageObjectPath")
+}
+
 
 // Link or Unlink a dataset if required
 if d.HasChange("link_dataset") {

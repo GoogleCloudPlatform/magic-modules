@@ -208,7 +208,7 @@ properties:
         required: true
   - name: notificationConfig
     type: NestedObject
-    exact_version: beta
+    min_version: beta
     required: false
     deprecation_message: '`notification_config` is deprecated and will be removed in a future major release. Use `notification_configs` instead.'
     properties:

@@ -1,0 +1,23 @@
+// Use providerConfig instead of config so it does not shadow the imported config package (config.Product).
+providerConfig := acctest.GoogleProviderConfig(t)
+url, err := tpgresource.ReplaceVarsForTest(providerConfig, rs, transport_tpg.BaseUrl(config.Product, providerConfig)+"{{$.SelfLinkUri}}")
+if err != nil {
+	return err
+}
+
+billingProject := ""
+
+if providerConfig.BillingProject != "" {
+	billingProject = providerConfig.BillingProject
+}
+
+_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+	Config:    providerConfig,
+	Method:    "GET",
+	Project:   billingProject,
+	RawURL:    url,
+	UserAgent: providerConfig.UserAgent,
+})
+if err == nil {
+	return fmt.Errorf("ConfigDeploymentGroup still exists at %s", url)
+}

@@ -38,20 +38,25 @@ timeouts:
 mutex: projects/{{project}}/securityHealthAnalyticsSettings/customModules
 custom_code:
 samples:
-  - name: scc_project_custom_module_basic
+  - name: basic
     primary_resource_id: example
-    exclude_test: true
+    sequential_test_group: CustomModule
     steps:
       - name: scc_project_custom_module_basic
         resource_id_vars:
           display_name: basic_custom_module
-  - name: scc_project_custom_module_full
+        oics_vars_overrides:
+          display_name: basic_custom_module
+  - name: update
     primary_resource_id: example
-    exclude_test: true
+    sequential_test_group: CustomModule
+    resource_id_vars:
+      display_name: full_custom_module
+    oics_vars_overrides:
+      display_name: full_custom_module
     steps:
       - name: scc_project_custom_module_full
-        resource_id_vars:
-          display_name: full_custom_module
+      - name: scc_project_custom_module_update
 parameters:
 properties:
   - name: name

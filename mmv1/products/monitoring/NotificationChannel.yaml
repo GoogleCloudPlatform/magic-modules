@@ -169,3 +169,37 @@ properties:
     description: Whether notifications are forwarded to the described channel. This makes it possible to disable delivery of notifications to a particular channel without removing the channel from all alerting policies that reference the channel. This is a more convenient approach when the change is temporary and you want to receive notifications from the same set of alerting policies on the channel at some point in the future.
     send_empty_value: true
     default_value: true
+  - name: creationRecord
+    type: NestedObject
+    description: |
+      Record of the creation of this channel.
+    output: true
+    properties:
+      - name: mutateTime
+        type: String
+        description: |
+          When the change occurred.
+        output: true
+      - name: mutatedBy
+        type: String
+        description: |
+          The email address of the user making the change.
+        output: true
+  - name: mutationRecords
+    type: Array
+    description: |
+      Records of the modification of this channel.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: mutateTime
+          type: String
+          description: |
+            When the change occurred.
+          output: true
+        - name: mutatedBy
+          type: String
+          description: |
+            The email address of the user making the change.
+          output: true

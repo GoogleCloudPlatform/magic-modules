@@ -386,6 +386,17 @@ properties:
       Server-computed checksum based on other values; may be sent
       on update or delete to ensure operation is done on expected resource.
     output: true
+  - name: displayName
+    type: String
+    description: |-
+      Mutable human-readable name for the domain. 63 character limit. e.g.
+      `prod domain`.
+  - name: labels
+    type: KeyValueLabels
+    description: Labels as key value pairs.
+  - name: annotations
+    type: KeyValueAnnotations
+    description: Annotations as key value pairs.
   - name: serve
     type: NestedObject
     description: |-

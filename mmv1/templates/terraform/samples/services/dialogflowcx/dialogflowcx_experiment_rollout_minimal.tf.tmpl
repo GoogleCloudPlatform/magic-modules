@@ -1,0 +1,55 @@
+resource "google_dialogflow_cx_agent" "agent" {
+  display_name          = "{{index $.ResourceIdVars "agent_name"}}"
+  location              = "global"
+  default_language_code = "en"
+  time_zone             = "America/New_York"
+}
+
+resource "google_dialogflow_cx_version" "version_1" {
+  parent       = google_dialogflow_cx_agent.agent.start_flow
+  display_name = "1.0.0"
+  description  = "version 1.0.0"
+}
+
+resource "google_dialogflow_cx_version" "version_2" {
+  parent       = google_dialogflow_cx_agent.agent.start_flow
+  display_name = "2.0.0"
+  description  = "version 2.0.0"
+  depends_on   = [google_dialogflow_cx_version.version_1]
+}
+
+resource "google_dialogflow_cx_environment" "development" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Development"
+  description  = "Development Environment"
+  version_configs {
+    version = google_dialogflow_cx_version.version_1.id
+  }
+}
+
+resource "google_dialogflow_cx_experiment" "{{$.PrimaryResourceId}}" {
+  parent       = google_dialogflow_cx_environment.development.id
+  display_name = "Minimal Rollout Experiment"
+
+  definition {
+    version_variants {
+      variants {
+        version            = google_dialogflow_cx_version.version_1.id
+        traffic_allocation = 0.5
+        is_control_group   = true
+      }
+      variants {
+        version            = google_dialogflow_cx_version.version_2.id
+        traffic_allocation = 0.5
+        is_control_group   = false
+      }
+    }
+  }
+
+  rollout_config {
+    rollout_steps {
+      display_name    = "final"
+      traffic_percent = 100
+    }
+  }
+}

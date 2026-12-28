@@ -13,8 +13,9 @@
 
 ---
 name: 'RegionInstantSnapshot'
+api_resource_type_kind: InstantSnapshot
 api_variant_patterns:
-  - 'projects/{project}/regions/{region}/instantSnapshots/{regionInstantSnapshot}'
+  - 'projects/{project}/regions/{region}/instantSnapshots/{instantSnapshot}'
 kind: 'compute#instantSnapshot'
 description: |
   Represents an instant snapshot resource.
@@ -54,6 +55,8 @@ sweeper:
     - region: "us-central1"
 include_in_tgc_next: true
 cai_resource_kind: InstantSnapshot
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: 'region_instant_snapshot_basic'
     primary_resource_id: 'default'
@@ -62,6 +65,31 @@ samples:
         resource_id_vars:
           instance_name: 'instant-snapshot'
           disk_name: 'example-disk'
+  - name: 'region_instant_snapshot_basic_features'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk-'
+      snapshot_name: 'instant-snapshot-'
+  - name: 'region_instant_snapshot_labels_update'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk-'
+      snapshot_name: 'instant-snapshot-'
+    steps:
+      - name: 'region_instant_snapshot_labels_update'
+        vars:
+          label_key: 'test-1'
+          label_value: 'test-1'
+      - name: 'region_instant_snapshot_labels_update'
+        vars:
+          label_key: 'test-1'
+          label_value: 'test-2'
+      - name: 'region_instant_snapshot_labels_update'
+        vars:
+          label_key: 'test-2'
+          label_value: 'test-2'
 parameters:
   - name: 'sourceDisk'
     type: ResourceRef

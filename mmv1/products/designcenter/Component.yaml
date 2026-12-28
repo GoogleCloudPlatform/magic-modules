@@ -53,33 +53,52 @@ samples:
           application_template: BootstrapDesignCenterApplicationTemplate(t)
   - name: designcenter_component_composite
     primary_resource_id: example
+    resource_id_vars:
+      component_id: example-composite-component
+    vars:
+      project: my-project-name
+      space: my-space
+      composite_application_template: my-composite-application-template
+      application_template_revision_uri: projects/my-project-name/locations/us-central1/spaces/my-space/applicationTemplates/my-application-template/revisions/r-1
+    test_vars_overrides:
+      project: BootstrapDesignCenterProject(t)
+      space: BootstrapDesignCenterSpace(t)
+      composite_application_template: BootstrapDesignCenterCompositeApplicationTemplate(t)
+      application_template_revision_uri: BootstrapDesignCenterSourceApplicationTemplateRevisionURI(t)
     steps:
       - name: designcenter_component_composite
-        resource_id_vars:
-          component_id: example-composite-component
-        vars:
-          project: my-project-name
-          space: my-space
-          composite_application_template: my-composite-application-template
-          application_template_revision_uri: projects/my-project-name/locations/us-central1/spaces/my-space/applicationTemplates/my-application-template/revisions/r-1
-        test_vars_overrides:
-          project: BootstrapDesignCenterProject(t)
-          space: BootstrapDesignCenterSpace(t)
-          composite_application_template: BootstrapDesignCenterCompositeApplicationTemplate(t)
-          application_template_revision_uri: BootstrapDesignCenterSourceApplicationTemplateRevisionURI(t)
       - name: designcenter_component_composite_update
-        resource_id_vars:
-          component_id: example-composite-component
         vars:
-          project: my-project-name
-          space: my-space
-          composite_application_template: my-composite-application-template
-          application_template_revision_uri: projects/my-project-name/locations/us-central1/spaces/my-space/applicationTemplates/my-application-template/revisions/r-1
-        test_vars_overrides:
-          project: BootstrapDesignCenterProject(t)
-          space: BootstrapDesignCenterSpace(t)
-          composite_application_template: BootstrapDesignCenterCompositeApplicationTemplate(t)
-          application_template_revision_uri: BootstrapDesignCenterSourceApplicationTemplateRevisionURI(t)
+          developer_channel_uri: https://example.com/channels/dev
+          operator_channel_uri: https://example.com/channels/ops
+          business_channel_uri: https://example.com/channels/biz
+      - name: designcenter_component_composite_update
+        vars:
+          developer_channel_uri: https://example.com/channels/dev-updated
+          operator_channel_uri: https://example.com/channels/ops-updated
+          business_channel_uri: https://example.com/channels/biz-updated
+      - name: designcenter_component_composite_unset
+  - name: designcenter_component_input_variable_aliases
+    primary_resource_id: example
+    resource_id_vars:
+      application_template_id: example-composite-template
+      component_id: example-aliased-component
+    vars:
+      project: my-project-name
+      space: my-space
+    test_vars_overrides:
+      project: BootstrapDesignCenterProject(t)
+      space: BootstrapDesignCenterSpace(t)
+    steps:
+      - name: designcenter_component_input_variable_aliases
+        vars:
+          variable: service_name
+          alias: custom_service_name
+      - name: designcenter_component_input_variable_aliases
+        vars:
+          variable: location
+          alias: custom_location
+      - name: designcenter_component_input_variable_aliases_unset
 parameters:
   - name: 'location'
     type: String
@@ -216,6 +235,16 @@ properties:
                   required: true
                   description: |
                     Email address of the contact.
+                - name: 'channel'
+                  type: NestedObject
+                  description: |
+                    Communication channel of the contacts.
+                  properties:
+                    - name: 'uri'
+                      type: String
+                      required: true
+                      description: |
+                        URI of the channel.
           - name: 'operatorOwners'
             type: Array
             description: |
@@ -232,6 +261,16 @@ properties:
                   required: true
                   description: |
                     Email address of the contact.
+                - name: 'channel'
+                  type: NestedObject
+                  description: |
+                    Communication channel of the contacts.
+                  properties:
+                    - name: 'uri'
+                      type: String
+                      required: true
+                      description: |
+                        URI of the channel.
           - name: 'businessOwners'
             type: Array
             description: |
@@ -249,6 +288,16 @@ properties:
                   required: true
                   description: |
                     Email address of the contact.
+                - name: 'channel'
+                  type: NestedObject
+                  description: |
+                    Communication channel of the contacts.
+                  properties:
+                    - name: 'uri'
+                      type: String
+                      required: true
+                      description: |
+                        URI of the channel.
       - name: 'deploymentRegion'
         type: String
         description: |
@@ -259,6 +308,26 @@ properties:
     description: |
       Whether the component is exported as a separate Terraform root module in
       a `COMPOSITE` application template.
+  - name: 'inputVariableAliases'
+    type: Array
+    description: |
+      Input variable aliases defined on this component. Only supported for
+      components in `COMPOSITE` application templates.
+    item_type:
+      type: NestedObject
+      properties:
+        - name: 'variable'
+          type: String
+          required: true
+          description: |
+            Name of the input variable inside the component's underlying
+            template or module.
+        - name: 'alias'
+          type: String
+          required: true
+          description: |
+            Alias for the variable name to be exposed at the root level of the
+            composite template.
   - name: 'applicationTemplateRevisionUri'
     type: String
     description: |

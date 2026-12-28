@@ -50,6 +50,11 @@ func testAccDataSourceComputeNetworkEndpointGroupCheck(data_source_name string, 
 			"name",
 			"zone",
 			"description",
+			"creation_timestamp",
+			"annotations.%",
+			"annotations.env",
+			"effective_annotations.%",
+			"effective_annotations.env",
 		}
 
 		for _, attr_to_check := range network_attrs_to_test {
@@ -79,6 +84,9 @@ resource "google_compute_network_endpoint_group" "neg" {
   subnetwork   = "${google_compute_subnetwork.default.self_link}"
   default_port = "90"
   zone         = "us-central1-a"
+  annotations = {
+    env = "test"
+  }
 }
 
 resource "google_compute_network" "default" {

@@ -1,0 +1,32 @@
+resource "google_data_loss_prevention_job_trigger" "{{$.PrimaryResourceId}}" {
+	parent = "projects/{{index $.TestEnvVars "project"}}"
+	description = "Starting description"
+	display_name = "display"
+
+	triggers {
+		schedule {
+			recurrence_period_duration = "86400s"
+		}
+	}
+
+	inspect_job {
+		inspect_template_name = "fake"
+		actions {
+			save_findings {
+				output_config {
+					storage_path {
+						path = "gs://mybucket/save-path/"
+					}
+				}
+			}
+		}
+		storage_config {
+			cloud_storage_options {
+				file_set {
+					url = "gs://mybucket/directory/"
+				}
+				file_types = ["POWERPOINT", "EXCEL", "CSV", "TSV"]
+			}
+		}
+	}
+}

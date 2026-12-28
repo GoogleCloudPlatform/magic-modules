@@ -1,0 +1,5 @@
+resource "google_dialogflow_conversation_profile" "{{$.PrimaryResourceId}}" {
+  display_name  = "{{index $.ResourceIdVars "profile_name"}}"
+  location      = "europe-west1"
+  language_code = "en-US"
+}

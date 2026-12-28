@@ -56,8 +56,10 @@ resource "google_iam_folder_access_policy" "{{$.PrimaryResourceId}}" {
         permissions = ["eventarc.googleapis.com/messageBuses.publish"]
       }
       conditions {
-        service = "iam.googleapis.com"
-        expression   = "resource.matchTag('{{index $.TestEnvVars "org_id"}}/env', 'test')"
+        service     = "iam.googleapis.com"
+        title       = "{{index $.Vars "condition_title"}}"
+        description = "{{index $.Vars "condition_description"}}"
+        expression  = "resource.matchTag('{{index $.TestEnvVars "org_id"}}/env', 'test')"
       }
     }
     rules {

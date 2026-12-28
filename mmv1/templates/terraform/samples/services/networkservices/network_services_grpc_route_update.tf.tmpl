@@ -1,0 +1,47 @@
+resource "google_network_services_grpc_route" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "grpc_route_name"}}"
+  labels = {
+    foo = "bar"
+  }
+  description = "updated description"
+  hostnames   = ["example"]
+  rules {
+    matches {
+      headers {
+        key   = "key"
+        value = "value"
+      }
+      method {
+        grpc_service   = "foo.*"
+        grpc_method    = "bar.*"
+        case_sensitive = true
+        type           = "REGULAR_EXPRESSION"
+      }
+    }
+    action {
+      idle_timeout = "60s"
+      retry_policy {
+        retry_conditions = ["cancelled"]
+        num_retries      = 2
+      }
+    }
+  }
+  rules {
+    matches {
+      headers {
+        key   = "key1"
+        value = "value1"
+      }
+      method {
+        grpc_service = "baz"
+        grpc_method  = "qux"
+      }
+    }
+    action {
+      retry_policy {
+        retry_conditions = ["connect-failure"]
+        num_retries      = 1
+      }
+    }
+  }
+}

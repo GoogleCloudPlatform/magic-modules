@@ -1,0 +1,10 @@
+resource "google_network_services_gateway" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "gateway_name"}}"
+  scope       = "default-scope-update"
+  type        = "OPEN_MESH"
+  ports       = [1000]
+  description = "update description"
+  labels = {
+    foo = "bar"
+  }
+}

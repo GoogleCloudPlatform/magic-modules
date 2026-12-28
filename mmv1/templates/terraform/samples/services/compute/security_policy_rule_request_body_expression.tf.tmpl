@@ -4,7 +4,7 @@ resource "google_compute_security_policy" "default" {
   type        = "CLOUD_ARMOR"
 }
 
-resource "google_compute_security_policy_rule" "{{.PrimaryResourceId}}" {
+resource "google_compute_security_policy_rule" "{{$.PrimaryResourceId}}" {
   security_policy = google_compute_security_policy.default.name
   description     = "Deny requests containing specific body string"
   action          = "deny(403)"

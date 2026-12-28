@@ -1,0 +1,49 @@
+data "google_project" "project" {
+}
+
+resource "google_compute_network" "network1" {
+  name                    = "{{index $.ResourceIdVars "network1_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_tags_tag_key" "tag_key" {
+  parent     = "projects/${data.google_project.project.number}"
+  short_name = "{{index $.ResourceIdVars "tag_key"}}"
+}
+
+resource "google_tags_tag_value" "tag_value1" {
+  parent     = google_tags_tag_key.tag_key.id
+  short_name = "{{index $.ResourceIdVars "tag_value1"}}"
+}
+
+resource "google_dataproc_session_template" "{{$.PrimaryResourceId}}" {
+  name        = "projects/{{index $.TestEnvVars "project_name"}}/locations/us-east1/sessionTemplates/{{index $.ResourceIdVars "name"}}"
+  location    = "us-east1"
+  description = "A Dataproc Spark Connect session template"
+
+  runtime_config {
+    version = "2.2"
+    cohort  = "tf-dataproc-session-template-cohort-1"
+    autotuning_config {
+      scenarios = ["AUTO", "SCALING"]
+    }
+    repository_config {
+      pypi_repository_config {
+        pypi_repository = "https://us-east1-python.pkg.dev/{{index $.TestEnvVars "project_name"}}/my-repo-1/simple/"
+      }
+    }
+  }
+
+  environment_config {
+    execution_config {
+      ttl         = "3600s"
+      network_uri = google_compute_network.network1.id
+      resource_manager_tags = {
+        (google_tags_tag_key.tag_key.id) = google_tags_tag_value.tag_value1.id
+      }
+    }
+  }
+
+  spark_connect_session {
+  }
+}

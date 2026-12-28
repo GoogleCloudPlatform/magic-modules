@@ -70,6 +70,10 @@ The following arguments are supported:
     
 - - -
 
+* `attachment_point` -
+  (Optional)
+  Immutable. Intended resource to which this Ruleset should be released. May be left blank to signify the resource associated with the default release. Expected format: `firestore.googleapis.com/projects/<project number>/databases/<uuid>`
+
 * `project` -
   (Optional)
   The project for the resource

@@ -1,0 +1,149 @@
+resource "google_dialogflow_cx_agent" "agent" {
+  display_name          = "{{index $.ResourceIdVars "agent_name"}}"
+  location              = "global"
+  default_language_code = "en"
+  time_zone             = "America/New_York"
+  description           = "Example description."
+}
+
+resource "google_dialogflow_cx_tool" "tool_1" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Order Tool"
+  description  = "Tool providing Order and Customer schemas"
+  open_api_spec {
+    text_schema = <<EOF
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Order API",
+    "version": "1.0.0",
+    "description": "API for orders and customers."
+  },
+  "servers": [
+    {
+      "url": "https://example.com"
+    }
+  ],
+  "paths": {
+    "/order": {
+      "get": {
+        "operationId": "getOrder",
+        "summary": "Gets an order.",
+        "responses": {
+          "200": {
+            "description": "Order response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/customer": {
+      "get": {
+        "operationId": "getCustomer",
+        "summary": "Gets a customer.",
+        "responses": {
+          "200": {
+            "description": "Customer response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Order": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          }
+        }
+      },
+      "Customer": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
+EOF
+  }
+}
+
+resource "google_dialogflow_cx_tool" "tool_2" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Invoice Tool"
+  description  = "Tool providing Invoice schema"
+  open_api_spec {
+    text_schema = <<EOF
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Invoice API",
+    "version": "1.0.0",
+    "description": "API for invoices."
+  },
+  "servers": [
+    {
+      "url": "https://example.com"
+    }
+  ],
+  "paths": {
+    "/invoice": {
+      "get": {
+        "operationId": "getInvoice",
+        "summary": "Gets an invoice.",
+        "responses": {
+          "200": {
+            "description": "Invoice response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Invoice": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
+EOF
+  }
+}
+
+resource "google_dialogflow_cx_playbook" "{{$.PrimaryResourceId}}" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "Playbook with Parameters and Code Block"
+  goal         = "Process without parameters or code block."
+}

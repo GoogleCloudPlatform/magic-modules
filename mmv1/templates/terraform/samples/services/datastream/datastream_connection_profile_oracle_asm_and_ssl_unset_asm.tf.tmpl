@@ -1,0 +1,14 @@
+resource "google_datastream_connection_profile" "{{$.PrimaryResourceId}}" {
+  display_name              = "Oracle Source With ASM And SSL"
+  location                  = "us-central1"
+  connection_profile_id     = "{{index $.ResourceIdVars "connection_profile_id"}}"
+  create_without_validation = true
+
+  oracle_profile {
+    hostname         = "10.0.0.1"
+    port             = 1521
+    username         = "oracle-user"
+    password         = "oracle-password"
+    database_service = "ORCL"
+  }
+}

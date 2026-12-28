@@ -163,27 +163,6 @@ func (c *Client) RemoveLabel(prNumber, label string) error {
 	return nil
 }
 
-// CreateWorkflowDispatchEvent triggers a workflow run
-func (c *Client) CreateWorkflowDispatchEvent(workflowFileName string, inputs map[string]any) error {
-	stringInputs := make(map[string]interface{})
-	for k, v := range inputs {
-		stringInputs[k] = v
-	}
-
-	event := gh.CreateWorkflowDispatchEventRequest{
-		Ref:    "main",
-		Inputs: stringInputs,
-	}
-
-	_, err := c.gh.Actions.CreateWorkflowDispatchEventByFileName(c.ctx, defaultOwner, defaultRepo, workflowFileName, event)
-	if err != nil {
-		return fmt.Errorf("failed to create workflow dispatch event: %s", err)
-	}
-
-	fmt.Printf("Successfully created workflow dispatch event for %s with inputs %v\n", workflowFileName, inputs)
-	return nil
-}
-
 func (gh *Client) MergePullRequest(owner, repo, prNumber, commitSha string) error {
 	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/pulls/%s/merge", owner, repo, prNumber)
 

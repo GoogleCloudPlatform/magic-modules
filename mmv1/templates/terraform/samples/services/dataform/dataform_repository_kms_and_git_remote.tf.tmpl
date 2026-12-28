@@ -1,0 +1,24 @@
+resource "google_secret_manager_secret" "secret" {
+  secret_id = "{{index $.ResourceIdVars "secret_name"}}"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "secret_version" {
+  secret      = google_secret_manager_secret.secret.id
+  secret_data = "{{index $.ResourceIdVars "data"}}"
+}
+
+resource "google_dataform_repository" "{{$.PrimaryResourceId}}" {
+  name         = "{{index $.ResourceIdVars "dataform_repository_name"}}"
+  region       = "us-central1"
+  kms_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
+
+  git_remote_settings {
+    url                                 = "https://github.com/OWNER/REPOSITORY.git"
+    default_branch                      = "main"
+    authentication_token_secret_version = google_secret_manager_secret_version.secret_version.id
+  }
+}

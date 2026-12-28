@@ -425,7 +425,9 @@ resource "google_composer_environment" "test" {
 }
 ```
 
-## Argument Reference for Managed Airflow (Gen 3)
+## Argument Reference
+
+### Managed Airflow (Gen 3)
 
 The following arguments are supported:
 
@@ -470,6 +472,18 @@ The following arguments are supported:
   (Optional)
   Configuration options for storage used by the environment. Structure is
   [documented below](#nested_storage_config_gen_3).
+
+* `mode` -
+  (Optional)
+  Selects the environment mode that determines what settings are customizable
+  and what features are available in the environment. If unset, the
+  environment allows full customization. The `DEVELOPMENT` mode has
+  constraints on the environment configuration, but offers environment
+  hibernation, and should be used only for test environments.
+  Possible values are: `DEVELOPMENT`.
+  Cannot be updated: changing or removing this field replaces the environment.
+  When you import an environment that was created in development mode, set
+  `mode = "DEVELOPMENT"` in your configuration to avoid replacing it.
 
 <a name="nested_config_gen_3"></a>The `config` block supports:
 
@@ -516,7 +530,8 @@ The following arguments are supported:
   The environment size controls the performance parameters of the managed
   Managed Airflow infrastructure that includes the Airflow database. Values for
   environment size are `ENVIRONMENT_SIZE_SMALL`, `ENVIRONMENT_SIZE_MEDIUM`,
-  and `ENVIRONMENT_SIZE_LARGE`.
+  `ENVIRONMENT_SIZE_LARGE`, `ENVIRONMENT_SIZE_EXTRA_LARGE`, and
+  `ENVIRONMENT_SIZE_X_EXTRA_LARGE`.
 
 * `data_retention_config` -
   (Optional)
@@ -872,7 +887,9 @@ The `dag_processor` block supports:
   (Required)
   The number of Airflow DAG processors.
 
-## Argument Reference for Managed Airflow (Gen 2)
+---
+
+### Managed Airflow (Gen 2)
 
 The following arguments are supported:
 
@@ -1385,7 +1402,9 @@ The `worker` block supports:
   environment does not go above this number, even if a higher number of workers is required to
   handle the load.
 
-## Argument Reference for Managed Airflow (Legacy Gen 1)
+---
+
+### Managed Airflow (Legacy Gen 1)
 
 The following arguments are supported:
 
@@ -1851,6 +1870,43 @@ are exported:
 * `config.0.airflow_uri` -
   The URI of the Apache Airflow Web UI hosted within this
   environment.
+
+* `config.0.airflow_byoid_uri` -
+  The 'bring your own identity' variant of the URI of the Apache Airflow Web UI
+  hosted within this environment, to be accessed with external identities using
+  workforce identity federation.
+
+* `config.0.private_environment_config.0.master_ipv4_reserved_range` -
+  The IP range in CIDR notation used for the hosted control plane network of
+  the environment's cluster.
+
+* `config.0.private_environment_config.0.web_server_ipv4_reserved_range` -
+  The IP range reserved for the tenant project's App Engine VMs.
+  This field is supported for Managed Airflow environments in versions
+  `composer-1.*.*-airflow-*.*.*`.
+
+* `config.0.private_environment_config.0.cloud_composer_network_ipv4_reserved_range` -
+  The IP range reserved for the tenant project's Managed Airflow network.
+  This field is supported for Managed Airflow environments in versions
+  `composer-2.*.*-airflow-*.*.*` and newer.
+
+* `config.0.software_config.0.image_version_rollback_targets` -
+  The list of image versions the environment can be rolled back to, sorted
+  by `last_active_time` in descending order (most recent first).
+  This field is supported for Managed Airflow environments in versions
+  `composer-3-airflow-*.*.*-build.*` and newer.
+  Structure is [documented below](#nested_image_version_rollback_targets).
+
+* `state` -
+  The current state of the environment.
+
+<a name="nested_image_version_rollback_targets"></a>The `image_version_rollback_targets` block contains:
+
+* `image_version` -
+  The image version that the environment can be rolled back to.
+
+* `last_active_time` -
+  The last time when the environment was running with this image version.
 
 ## Timeouts
 

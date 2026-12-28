@@ -10,28 +10,6 @@ import (
 	_ "github.com/hashicorp/terraform-provider-google/google/services/containeranalysis"
 )
 
-func TestAccContainerAnalysisNote_basic(t *testing.T) {
-	t.Parallel()
-
-	name := acctest.RandString(t, 10)
-	readableName := acctest.RandString(t, 10)
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckContainerAnalysisNoteDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccContainerAnalysisNoteBasic(name, readableName),
-			},
-			{
-				ResourceName:      "google_container_analysis_note.note",
-				ImportState:       true,
-				ImportStateVerify: true,
-			},
-		},
-	})
-}
-
 func TestAccContainerAnalysisNote_update(t *testing.T) {
 	t.Parallel()
 

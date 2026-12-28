@@ -139,6 +139,17 @@ properties:
     type: String
     description: System-assigned, unique identifier.
     output: true
+  - name: annotations
+    type: KeyValueAnnotations
+    description: |-
+      Unstructured key value map that may be set by external tools to
+      store arbitrary metadata. They are not queryable and should be
+      preserved when modifying objects.
+  - name: labels
+    type: KeyValueLabels
+    description: |-
+      Unstructured key value map that can be used to organize and categorize
+      objects.
   - name: createTime
     type: Time
     description: Time at which the backend was created.

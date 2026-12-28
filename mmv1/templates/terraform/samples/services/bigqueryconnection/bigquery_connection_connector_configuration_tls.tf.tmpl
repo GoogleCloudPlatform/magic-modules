@@ -1,0 +1,33 @@
+resource "google_bigquery_connection" "{{$.PrimaryResourceId}}" {
+  connection_id = "{{index $.ResourceIdVars "connection_id"}}"
+  location      = "us-central1"
+  friendly_name = "postgresql tls connection"
+  description   = "PostgreSQL connection using connector TLS configuration"
+
+  configuration {
+    connector_id = "postgresql"
+    endpoint {
+      host_port = "postgres.example.com:5432"
+    }
+    asset {
+      database = "postgres"
+    }
+    authentication {
+      username_password {
+        username = "example-user"
+        password {
+          plaintext = "example-password"
+        }
+      }
+    }
+    network {
+      private_service_connect {
+        network_attachment = "projects/{{index $.TestEnvVars "project_id"}}/regions/us-central1/networkAttachments/{{index $.ResourceIdVars "network_attachment_name"}}"
+      }
+    }
+    tls {
+      mode = "ENCRYPT_VERIFY_CA_AND_HOST"
+      web_pki {}
+    }
+  }
+}

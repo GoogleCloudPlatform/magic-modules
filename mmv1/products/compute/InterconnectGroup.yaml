@@ -37,6 +37,8 @@ async:
     base_url: '{{op_id}}'
   result:
     resource_inside_response: false
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: 'interconnect_group_basic'
     primary_resource_id: 'example-interconnect-group'
@@ -44,6 +46,21 @@ samples:
       - name: 'interconnect_group_basic'
         resource_id_vars:
           interconnect_group_name: 'example-interconnect-group'
+  - name: 'interconnect_group_basic_test'
+    primary_resource_id: 'example-interconnect-group'
+    exclude_basic_doc: true
+    config_path: 'templates/terraform/samples/services/compute/interconnect_group_basic.tf.tmpl'
+    resource_id_vars:
+      interconnect_group_name: 'example-interconnect-group'
+  - name: 'interconnect_group_update'
+    primary_resource_id: 'example-interconnect-group'
+    exclude_basic_doc: true
+    resource_id_vars:
+      interconnect_group_name: 'example-interconnect-group'
+    steps:
+      - name: 'interconnect_group_update_basic'
+        config_path: 'templates/terraform/samples/services/compute/interconnect_group_basic.tf.tmpl'
+      - name: 'interconnect_group_update'
 parameters:
 properties:
   - name: 'description'

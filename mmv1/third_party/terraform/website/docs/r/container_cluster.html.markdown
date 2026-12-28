@@ -532,6 +532,9 @@ Fleet configuration for the cluster. Structure is [documented below](#nested_fle
 * `node_creation_config` - (Optional)
   Configuration for [node creation config](https://cloud.google.com/kubernetes-engine/security/control-plane-node-creation). Structure is [documented below](#node_creation_config).
 
+* `control_plane_egress` - (Optional)
+  Configuration for [restricting egress traffic from the API server](https://cloud.google.com/kubernetes-engine/networking/docs/restrict-egress-control-plane). Structure is [documented below](#nested_control_plane_egress).
+
 * `rbac_binding_config` - (Optional)
   RBACBindingConfig allows user to restrict ClusterRoleBindings an RoleBindings that can be created. Structure is [documented below](#nested_rbac_binding_config).
 
@@ -605,6 +608,9 @@ Fleet configuration for the cluster. Structure is [documented below](#nested_fle
 
 * `kalm_config` - (Optional, [Beta](../guides/provider_versions.html.markdown)).
     Configuration for the KALM addon, which manages the lifecycle of k8s. It is disabled by default; Set `enabled = true` to enable.
+
+* `wiz_sensor_config` - (Optional, [Beta](../guides/provider_versions.html.markdown)).
+    Configuration for the [Wiz Sensor addon](https://docs.cloud.google.com/kubernetes-engine/security/install-wiz-sensor-addon) (requires GKE `1.36.4-gke.1495000` or later). It is disabled by default; set `enabled = true` to enable and `enabled = false` to disable. Structure is [documented below](#nested_wiz_sensor_config).
 
 *  `config_connector_config` -  (Optional).
     The status of the ConfigConnector addon. It is disabled by default; Set `enabled = true` to enable.
@@ -733,6 +739,18 @@ addons_config {
     cluster. It is disabled by default. Set `disabled = false` to enable.
 
 * `auth` - (Optional) The authentication type between services in Istio. Available options include `AUTH_MUTUAL_TLS`.
+
+<a name="nested_wiz_sensor_config"></a>The `wiz_sensor_config` block supports:
+
+~> **Note:** Setting `registry_secret_uri`, `api_key_secret_uri`, or `proxy_secret_uri` requires both Workload Identity ([`workload_identity_config`](#nested_workload_identity_config)) and Secret Manager Sync ([`secret_sync_config`](#nested_secret_sync_config) with `enabled = true`) to be enabled on the cluster. `registry_secret_uri` and `api_key_secret_uri` must be specified together (both set or both omitted).
+
+* `enabled` - (Required) Whether the Wiz Sensor addon is enabled for this cluster. Set `enabled = true` to enable and `enabled = false` to disable.
+
+* `registry_secret_uri` - (Optional) The GCP Secret Manager URI for the Wiz registry secret. Must be set together with `api_key_secret_uri`. Format: `projects/{project_id}/secrets/{secret_name}/versions/{version}` or `projects/{project_id}/locations/{location_id}/secrets/{secret_name}/versions/{version}`.
+
+* `api_key_secret_uri` - (Optional) The GCP Secret Manager URI for the Wiz API key secret. Must be set together with `registry_secret_uri`. Format: `projects/{project_id}/secrets/{secret_name}/versions/{version}` or `projects/{project_id}/locations/{location_id}/secrets/{secret_name}/versions/{version}`.
+
+* `proxy_secret_uri` - (Optional) The GCP Secret Manager URI for the Wiz proxy configuration. Format: `projects/{project_id}/secrets/{secret_name}/versions/{version}` or `projects/{project_id}/locations/{location_id}/secrets/{secret_name}/versions/{version}`.
 
 <a name="nested_cluster_autoscaling"></a>The `cluster_autoscaling` block supports:
 
@@ -933,7 +951,7 @@ maintenance_policy {
       *   `minutes`: The minute of the hour (integer value between 0 and 59).
       *   `seconds`: The second of the minute (integer value between 0 and 59).
 
-  *   `window_duration`: The length of each maintenance window instance. Specified as a sequence of decimal numbers, each with an optional fraction and a unit suffix, such as `"300s"`, `"1.5m"`, and `"2h45m"`. Valid time units are "ns", "us" (or "µs"), "ms", "s", "m", "h". The value must be a positive duration.
+  *   `window_duration`: The length of each maintenance window instance. A duration in seconds with up to nine fractional digits, ending with 's'. Example: `"14400s"`. The value must be a positive duration. Note: Go duration units other than `"s"` (such as `"4h"`, `"1.5m"`, `"2h45m"`) are deprecated and will be removed in a future major release.
 
   *   `recurrence`: Defines when the window recurs, using the [RFC5545](https://tools.ietf.org/html/rfc5545#section-3.8.5.3) RRULE format.
 
@@ -951,7 +969,7 @@ maintenance_policy {
       minutes = 0
       seconds = 0
     }
-    window_duration = "4h"
+    window_duration = "14400s"
     recurrence      = "FREQ=DAILY"
   }
 }
@@ -970,7 +988,7 @@ maintenance_policy {
       minutes = 0
       seconds = 0
     }
-    window_duration = "8h"
+    window_duration = "28800s"
     recurrence      = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
   }
 }
@@ -1066,7 +1084,14 @@ pick a specific range to use.
 
 * `stack_type` - (Optional) The IP Stack Type of the cluster.
 Default value is `IPV4`.
-Possible values are `IPV4` and `IPV4_IPV6`.
+Possible values are `IPV4` and `IPV4_IPV6`. In the beta provider, `IPV6` (single-stack IPv6) is also supported. Changing `stack_type` to or from `IPV6` forces recreation of the cluster.
+
+  Using `IPV6` requires:
+  * `datapath_provider = "ADVANCED_DATAPATH"`
+  * Cloud DNS (`dns_config`)
+  * `control_plane_endpoints_config.ip_endpoints_config.enabled = false`
+  * An `IPV6_ONLY` node `subnetwork`
+  * An internal IPv6 or dual-stack `private_cluster_config.private_endpoint_subnetwork`
 
 * `additional_pod_ranges_config` - (Optional) The configuration for additional pod secondary ranges at
 the cluster level. Used for Autopilot clusters and Standard clusters with which control of the
@@ -1846,6 +1871,10 @@ such as `"300ms"`. Valid time units are "ns", "us" (or "µs"), "ms", "s", "m",
 
 * `container_log_max_files` - (Optional) Defines the maximum number of container log files that can be present for a container. The integer must be between 2 and 10, inclusive.
 
+* `container_log_max_workers` - (Optional) Defines the maximum number of concurrent workers to rotate container log files. The integer must be between 1 and 10, inclusive. Defaults to `1` if unspecified.
+
+* `container_log_monitor_interval` - (Optional) Specifies the interval at which the container logs are monitored for performing the log rotate operation. Specified as a duration in seconds terminated by `'s'`, such as `"10s"`, `"30s"`. The value must be between `"3s"` and `"300s"`, inclusive. Defaults to `"10s"` if unspecified.
+
 * `image_gc_low_threshold_percent` - (Optional) Defines the percent of disk usage before which image garbage collection is never run. Lowest disk usage to garbage collect to. The integer must be between 10 and 85, inclusive.
 
 * `image_gc_high_threshold_percent` - (Optional) Defines the percent of disk usage after which image garbage collection is always run. The integer must be between 10 and 85, inclusive.
@@ -1956,6 +1985,20 @@ linux_node_config {
 
 * `custom_node_init` - (Optional) Custom node init settings. Structure is [documented below](#nested_custom_node_init).
 
+* `additional_etc_hosts` - (Optional) Additional entries to be added to `/etc/hosts`. May be specified multiple times. Structure is [documented below](#nested_additional_etc_hosts).
+
+* `additional_etc_resolv_conf` - (Optional) Additional entries to be added to `/etc/resolv.conf`. May be specified multiple times. Structure is [documented below](#nested_additional_etc_resolv_conf).
+
+* `additional_etc_systemd_resolved_conf` - (Optional) Additional entries to be added to `/etc/systemd/resolved.conf`. May be specified multiple times. Structure is [documented below](#nested_additional_etc_systemd_resolved_conf).
+
+* `disk_io_scheduler` - (Optional) Controls the configuration for the disk IO scheduler. Structure is [documented below](#nested_disk_io_scheduler).
+
+* `kernel_overrides` - (Optional) Defines the kernel overrides to be applied to the nodes. Structure is [documented below](#nested_kernel_overrides).
+
+* `node_vfio_config` - (Optional) Contains VFIO-related configurations for this node. Structure is [documented below](#nested_node_vfio_config).
+
+* `time_zone` - (Optional) Configures the IANA time zone of the node (for example, `UTC` or `America/New_York`). See the [NodeConfig REST reference](https://cloud.google.com/kubernetes-engine/docs/reference/rest/v1/NodeConfig) for details.
+
 * `transparent_hugepage_enabled` - (Optional) The Linux kernel transparent hugepage setting.
     Accepted values are:
     * `TRANSPARENT_HUGEPAGE_ENABLED_ALWAYS`: Transparent hugepage is enabled system wide.
@@ -2033,6 +2076,56 @@ linux_node_config {
 * `gcs_generation` - (Optional) The generation of the init script in Google Cloud Storage. If `gcs_uri` is used, `gcs_generation` is required.
 
 * `gcp_secret_manager_secret_uri` - (Optional) The Google Cloud Secret Manager secret version URI for storing the init script. Format: `projects/PROJECT_ID/secrets/SECRET_NAME/versions/VERSION`. The service account on the nodepool must have access to the secret version. Conflicts with `gcs_uri`.
+
+<a name="nested_additional_etc_hosts"></a>The `additional_etc_hosts` block supports:
+
+* `host` - (Required) The hostname of the host.
+
+* `ip` - (Required) The IPv4 or IPv6 address of the host.
+
+<a name="nested_additional_etc_resolv_conf"></a>The `additional_etc_resolv_conf` block supports:
+
+* `key` - (Required) The key of `resolv.conf`.
+
+* `value` - (Optional) A list of string values for the `resolv.conf` entry.
+
+<a name="nested_additional_etc_systemd_resolved_conf"></a>The `additional_etc_systemd_resolved_conf` block supports:
+
+* `key` - (Required) The key of `resolved.conf`.
+
+* `value` - (Optional) A list of string values for the `resolved.conf` entry.
+
+<a name="nested_disk_io_scheduler"></a>The `disk_io_scheduler` block supports:
+
+* `node_system_io_scheduler` - (Optional) Configures the IO scheduler for the boot disk or ephemeral local SSD that runs node system workloads. Supported values include `mq-deadline`, `bfq`, `kyber`, and `none`. See the [NodeConfig REST reference](https://cloud.google.com/kubernetes-engine/docs/reference/rest/v1/NodeConfig) for details.
+
+* `node_attached_disk_io_scheduler` - (Optional) Configures the IO scheduler for the attached disks. Supported values include `mq-deadline`, `bfq`, `kyber`, and `none`. See the [NodeConfig REST reference](https://cloud.google.com/kubernetes-engine/docs/reference/rest/v1/NodeConfig) for details.
+
+<a name="nested_kernel_overrides"></a>The `kernel_overrides` block supports:
+
+* `kernel_commandline_overrides` - (Optional) Allows setting optional kernel command line argument overrides. Structure is [documented below](#nested_kernel_commandline_overrides).
+
+* `lru_gen` - (Optional) Multi-Gen LRU (`lrugen`) options. Structure is [documented below](#nested_lru_gen). Omitting this block or setting `enabled = false` (with `min_ttl_ms` unset or `0`) clears `lru_gen` on the node pool, because GKE rejects disabled `lru_gen` payloads. Setting `enabled = false` with a non-zero `min_ttl_ms` is rejected by GKE.
+
+<a name="nested_kernel_commandline_overrides"></a>The `kernel_commandline_overrides` block supports:
+
+* `init_on_alloc` - (Optional) Defines the change of `init_on_alloc`.
+    Accepted values are:
+    * `INIT_ON_ALLOC_OFF`: Disable `init_on_alloc`.
+
+* `spec_rstack_overflow` - (Optional) Defines the change of `spec_rstack_overflow`.
+    Accepted values are:
+    * `SPEC_RSTACK_OVERFLOW_OFF`: Disable `spec_rstack_overflow`.
+
+<a name="nested_lru_gen"></a>The `lru_gen` block supports:
+
+* `enabled` - (Optional) Enables `lrugen`.
+
+* `min_ttl_ms` - (Optional) Minimum TTL in milliseconds to prevent the working set from getting evicted.
+
+<a name="nested_node_vfio_config"></a>The `node_vfio_config` block supports:
+
+* `dma_entry_limit` - (Optional) Specifies the maximum number of DMA entries (pages) that can be mapped by the VFIO IOMMU type 1 driver for a container. Supported values are integers between `65535` and `4194304`.
 
 <a name="nested_windows_node_config"></a>The `windows_node_config` block supports:
 
@@ -2175,6 +2268,11 @@ registry_hosts {
 <a name="node_creation_config"></a>The `node_creation_config` block supports:
 
 * `node_creation_mode` - (Required) Sets the node creation mode. Available options include `VIA_KUBELET` and `VIA_CONTROL_PLANE`.
+
+<a name="nested_control_plane_egress"></a>The `control_plane_egress` block supports:
+
+* `mode` - (Required) Sets the level of restriction for egress traffic from the API server. Available options include `VIA_CONTROL_PLANE` and `NONE`. GKE uses `VIA_CONTROL_PLANE` when `control_plane_egress` isn't set at cluster creation. Removing the block doesn't change the current setting; to lift the restriction, set `mode` to `VIA_CONTROL_PLANE`.
+  `NONE` disables the external IP addresses of the control plane VM instances and blocks direct egress traffic from the API server. It requires GKE version `1.35.1-gke.1396000` or later. With `NONE`, GKE rejects admission webhook configurations that use `clientConfig.url`, and the cluster can't use privately used public IP (PUPI) addresses.
 
 <a name="nested_rbac_binding_config"></a>The `rbac_binding_config` block supports:
 

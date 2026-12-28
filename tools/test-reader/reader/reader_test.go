@@ -26,9 +26,9 @@ func TestReadCoveredResourceTestFile(t *testing.T) {
 	} else if coveredResource, ok := coveredResources["resource"]; !ok {
 		t.Errorf("did not find a covered resource in %v", coveredResources)
 	} else if expectedResource := (Block{
-		"field_four.field_five.field_six": "true",
+		"field_four.field_five.field_six": UnresolvedPlaceholder,
 		"field_one":                       "\"value-one\"",
-		"field_seven":                     "true",
+		"field_seven":                     UnresolvedPlaceholder,
 	}); !reflect.DeepEqual(coveredResource, expectedResource) {
 		t.Errorf("found wrong fields in covered resource config: %#v, expected %#v", coveredResource, expectedResource)
 	}
@@ -311,7 +311,7 @@ func TestReadEscapedPercentTestFile(t *testing.T) {
 						"field_one":   "parseint(\"ff\", 16) % pow(2, 32)",
 						"field_two":   "\"100%\"",
 						"field_three": "\"%d\"",
-						"field_four":  "\"true\"",
+						"field_four":  "\"__unresolved__\"",
 					},
 				},
 			},
@@ -335,7 +335,7 @@ func TestReadEscapedPercentTestFile(t *testing.T) {
 				"escaped_percent": {
 					"resource": {
 						"field_one": "\"name-value\"",
-						"field_two": "\"true\"",
+						"field_two": "\"__unresolved__\"",
 					},
 				},
 			},
@@ -390,26 +390,26 @@ func TestReadFormattingCallTestFile(t *testing.T) {
 	if expectedSteps := []Step{
 		{
 			ResourceBlock: {
-				"formatting_call_inline": {"inline": {"field_two": "\"true\""}},
+				"formatting_call_inline": {"inline": {"field_two": "\"__unresolved__\""}},
 			},
 		},
 		{
 			ResourceBlock: {
 				"formatting_call_base":   {"base": {"field_one": "\"value-one\""}},
-				"formatting_call_concat": {"concat": {"field_three": "\"true\""}},
+				"formatting_call_concat": {"concat": {"field_three": "\"__unresolved__\""}},
 			},
 		},
 		{
 			// The string passed to the nested config func is a value to
 			// interpolate, not a config.
 			ResourceBlock: {
-				"formatting_call_string_arg": {"string_arg": {"field_four": "\"true\""}},
+				"formatting_call_string_arg": {"string_arg": {"field_four": "\"__unresolved__\""}},
 			},
 		},
 		{
 			ResourceBlock: {
 				"formatting_call_base":       {"base": {"field_one": "\"value-one\""}},
-				"formatting_call_string_arg": {"string_arg": {"field_four": "\"true\""}},
+				"formatting_call_string_arg": {"string_arg": {"field_four": "\"__unresolved__\""}},
 			},
 		},
 		{
@@ -423,7 +423,7 @@ func TestReadFormattingCallTestFile(t *testing.T) {
 			// Args[1] must be recorded.
 			ResourceBlock: {
 				"formatting_call_base":   {"base": {"field_one": "\"value-one\""}},
-				"formatting_call_sprint": {"sprint": {"field_seven": "\"true\""}},
+				"formatting_call_sprint": {"sprint": {"field_seven": "\"__unresolved__\""}},
 			},
 		},
 	}; !reflect.DeepEqual(tests[0].Steps, expectedSteps) {
@@ -683,7 +683,7 @@ resource "my_resource" "primary" {
 		t.Fatalf("expected 1 test with 4 steps, got %#v", tests)
 	}
 	expectedStep0 := Block{
-		"name":         "\"tf-test-true\"",
+		"name":         "\"tf-test-__unresolved__\"",
 		"str_field":    "\"val-one\"",
 		"prefixed":     "\"pfx-val-one\"",
 		"int_field":    "10",
@@ -694,7 +694,7 @@ resource "my_resource" "primary" {
 		t.Errorf("step 0 mismatch: got %#v, expected %#v", got0, expectedStep0)
 	}
 	expectedStep1 := Block{
-		"name":       "\"tf-test-true\"",
+		"name":       "\"tf-test-__unresolved__\"",
 		"str_field":  "\"val-two\"",
 		"prefixed":   "\"pfx-val-two\"",
 		"int_field":  "20",
@@ -704,7 +704,7 @@ resource "my_resource" "primary" {
 		t.Errorf("step 1 mismatch: got %#v, expected %#v", got1, expectedStep1)
 	}
 	expectedStep2 := Block{
-		"name":       "\"tf-test-true\"",
+		"name":       "\"tf-test-__unresolved__\"",
 		"str_field":  "null",
 		"prefixed":   "\"pfx-null\"",
 		"int_field":  "null",
@@ -718,11 +718,11 @@ resource "my_resource" "primary" {
 		t.Errorf("unexpected IsNullValue results on step 2: %#v", got2)
 	}
 	expectedStep3 := Block{
-		"name":       "\"tf-test-true\"",
-		"str_field":  "\"true\"",
-		"prefixed":   "\"pfx-true\"",
-		"int_field":  "true",
-		"bool_field": "true",
+		"name":       "\"tf-test-__unresolved__\"",
+		"str_field":  "\"__unresolved__\"",
+		"prefixed":   "\"pfx-__unresolved__\"",
+		"int_field":  UnresolvedPlaceholder,
+		"bool_field": UnresolvedPlaceholder,
 	}
 	if got3 := tests[0].Steps[3][ResourceBlock]["my_resource"]["primary"]; !reflect.DeepEqual(got3, expectedStep3) {
 		t.Errorf("step 3 mismatch: got %#v, expected %#v", got3, expectedStep3)
@@ -773,6 +773,66 @@ resource "my_resource" "primary" {
 	expected := Block{
 		"empty_config": "{}",
 		"items.name":   "\"first\"\x00\"second\"",
+	}
+	if got := tests[0].Steps[0][ResourceBlock]["my_resource"]["primary"]; !reflect.DeepEqual(got, expected) {
+		t.Errorf("got %#v, expected %#v", got, expected)
+	}
+}
+
+func TestReadRepeatedNestedBlocksPositionalAlignment(t *testing.T) {
+	testFile := filepath.Join(t.TempDir(), "repeated_alignment_test.go")
+	src := `package service_test
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-provider-google-beta/google-beta/acctest"
+)
+
+func TestAccRepeatedAlignment(t *testing.T) {
+	acctest.VcrTest(t, resource.TestCase{
+		Steps: []resource.TestStep{
+			{
+				Config: ` + "`" + `
+resource "my_resource" "primary" {
+  items {
+    name = "first"
+    nested_empty {}
+  }
+  items {
+    name    = "second"
+    enabled = true
+    sub {
+      flag = false
+    }
+  }
+  items {
+    name = "third"
+    sub {}
+  }
+}
+` + "`" + `,
+			},
+		},
+	})
+}
+`
+	if err := os.WriteFile(testFile, []byte(src), 0o600); err != nil {
+		t.Fatalf("error writing temp test file: %v", err)
+	}
+	tests, errs := ReadTestFiles([]string{testFile})
+	if len(errs) > 0 {
+		t.Fatalf("unexpected errors: %v", errs)
+	}
+	if len(tests) != 1 || len(tests[0].Steps) != 1 {
+		t.Fatalf("expected 1 test with 1 step, got %#v", tests)
+	}
+	expected := Block{
+		"items.name":         "\"first\"\x00\"second\"\x00\"third\"",
+		"items.enabled":      "null\x00true\x00null",
+		"items.nested_empty": "{}",
+		"items.sub.flag":     "null\x00false\x00null",
 	}
 	if got := tests[0].Steps[0][ResourceBlock]["my_resource"]["primary"]; !reflect.DeepEqual(got, expected) {
 		t.Errorf("got %#v, expected %#v", got, expected)

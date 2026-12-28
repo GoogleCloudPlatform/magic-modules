@@ -1,0 +1,27 @@
+resource "google_storage_bucket" "default" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US"
+  uniform_bucket_level_access = true
+  force_destroy               = true
+}
+
+resource "google_storage_bucket_object" "default" {
+  name    = "glossary.csv"
+  bucket  = google_storage_bucket.default.name
+  content = "en,es\nhello,hola\n"
+}
+
+resource "google_translate_glossary" "{{$.PrimaryResourceId}}" {
+  glossary_id = "{{index $.ResourceIdVars "glossary_id"}}"
+  location    = "us-central1"
+
+  language_codes_set {
+    language_codes = ["en", "es"]
+  }
+
+  input_config {
+    gcs_source {
+      input_uri = "gs://${google_storage_bucket.default.name}/${google_storage_bucket_object.default.name}"
+    }
+  }
+}

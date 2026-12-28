@@ -1,0 +1,396 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: EventSubscription
+api_variant_patterns:
+  - projects/{project}/locations/{location}/connections/{connection}/eventSubscriptions/{eventSubscription}
+description: |
+  An Integration Connectors Event Subscription represents a subscription to events
+  emitted by an eventing-enabled Integration Connectors connection.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/integration-connectors/docs/overview
+  api: https://cloud.google.com/integration-connectors/docs/reference/rest/v1/projects.locations.connections.eventSubscriptions
+base_url: projects/{{project}}/locations/{{location}}/connections/{{parent_connection}}/eventSubscriptions
+create_url: projects/{{project}}/locations/{{location}}/connections/{{parent_connection}}/eventSubscriptions?eventSubscriptionId={{name}}
+update_mask: true
+update_verb: PATCH
+mutex: projects/{{project}}/locations/{{location}}/connections/{{parent_connection}}
+timeouts:
+  insert_minutes: 5
+  update_minutes: 5
+  delete_minutes: 5
+async:
+  operation:
+    timeouts:
+      insert_minutes: 5
+      update_minutes: 5
+      delete_minutes: 5
+    base_url: '{{op_id}}'
+  result:
+    resource_inside_response: true
+autogen_async: true
+error_retry_predicates:
+  # Defined in templates/terraform/constants/integration_connectors_event_subscription.go.tmpl.
+  - IsIntegrationConnectorsEventSubscriptionTransientError
+error_retry_on_async: true
+custom_code:
+  constants: templates/terraform/constants/integration_connectors_event_subscription.go.tmpl
+  encoder: templates/terraform/encoders/integration_connectors_event_subscription.go.tmpl
+samples:
+  - name: integration_connectors_event_subscription_basic
+    primary_resource_id: default
+    steps:
+      - name: integration_connectors_event_subscription_basic
+        resource_id_vars:
+          connection_name: evsub-basic-conn
+          event_subscription_name: evsub-basic
+  - name: integration_connectors_event_subscription_full
+    primary_resource_id: default
+    resource_id_vars:
+      connection_name: evsub-full-conn
+      event_subscription_name: evsub-full
+      secret_id: evsub-full-secret
+    steps:
+      - name: integration_connectors_event_subscription_full
+        vars:
+          subscriber: my-subscriber
+          subscriber_link: https://example.com/subscribers/main
+      - name: integration_connectors_event_subscription_full
+        vars:
+          subscriber: updated-subscriber
+          subscriber_link: https://example.com/subscribers/updated
+      - name: integration_connectors_event_subscription_full
+        vars:
+          subscriber: null
+          subscriber_link: null
+  - name: integration_connectors_event_subscription_pubsub
+    primary_resource_id: default
+    steps:
+      - name: integration_connectors_event_subscription_pubsub
+        resource_id_vars:
+          connection_name: evsub-pubsub-conn
+          event_subscription_name: evsub-pubsub
+          secret_id: evsub-pubsub-secret
+          topic_name: evsub-pubsub-topic
+  - name: integration_connectors_event_subscription_optional_subfields
+    primary_resource_id: default
+    # Exhaustive optional-subfield coverage only; not intended for user docs.
+    exclude_basic_doc: true
+    steps:
+      - name: integration_connectors_event_subscription_optional_subfields
+        resource_id_vars:
+          connection_name: evsub-opt-conn
+          event_subscription_name: evsub-opt-1
+          event_subscription_name_2: evsub-opt-2
+          event_subscription_name_3: evsub-opt-3
+          event_subscription_name_4: evsub-opt-4
+          event_subscription_name_5: evsub-opt-5
+          event_subscription_name_6: evsub-opt-6
+          event_subscription_name_7: evsub-opt-7
+          topic_name: evsub-opt-topic
+parameters:
+  - name: location
+    type: String
+    description: |
+      Location in which the Event Subscription is created.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: parent_connection
+    type: String
+    description: |
+      Name of the parent Connection resource.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: name
+    type: String
+    description: |
+      Identifier to assign to the Event Subscription. Must be unique within the scope of the parent connection.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: createTime
+    type: Time
+    description: |
+      Created time.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      Updated time.
+    output: true
+  - name: eventTypeId
+    type: String
+    description: |
+      Event type ID of the event of the current EventSubscription. If omitted, a unique identifier is generated by the server.
+    immutable: true
+    default_from_api: true
+  - name: subscriber
+    type: String
+    description: |
+      Name of the Subscriber for the current EventSubscription.
+  - name: subscriberLink
+    type: String
+    description: |
+      Link for Subscriber of the current EventSubscription.
+  - name: status
+    type: NestedObject
+    description: |
+      Status indicates the status of the event subscription resource.
+    output: true
+    properties:
+      - name: state
+        type: String
+        description: |
+          State of Event Subscription resource.
+        output: true
+      - name: description
+        type: String
+        description: |
+          Description of the state.
+        output: true
+  - name: destinations
+    type: NestedObject
+    description: |
+      The destination to hit when an event is received.
+    # Backend updateMask validation checks "destination" instead of "destinations",
+    # so in-place PATCH of destinations fails with INVALID_ARGUMENT.
+    immutable: true
+    properties:
+      - name: type
+        type: Enum
+        description: |
+          Type of the destination.
+        immutable: true
+        enum_values:
+          - ENDPOINT
+          - PUBSUB
+      - name: serviceAccount
+        type: String
+        description: |
+          Service account needed for runtime plane to trigger Application Integration workflow.
+          Required when `type` is set.
+        immutable: true
+      - name: endpoint
+        type: NestedObject
+        description: |
+          Hit an endpoint when an event is received.
+        immutable: true
+        conflicts:
+          - destinations.0.pubsub
+        properties:
+          - name: endpointUri
+            type: String
+            description: |
+              URI of the endpoint.
+            immutable: true
+          - name: headers
+            type: Array
+            description: |
+              List of headers to be added to the endpoint.
+            immutable: true
+            item_type:
+              type: NestedObject
+              properties:
+                - name: key
+                  type: String
+                  description: |
+                    Key of the header.
+                  immutable: true
+                - name: value
+                  type: String
+                  description: |
+                    Value of the header.
+                  immutable: true
+      - name: pubsub
+        type: NestedObject
+        description: |
+          Write the event to a Pub/Sub topic.
+        immutable: true
+        conflicts:
+          - destinations.0.endpoint
+        properties:
+          - name: projectId
+            type: String
+            description: |
+              Project ID containing the Pub/Sub topic.
+            required: true
+            immutable: true
+          - name: topicId
+            type: String
+            description: |
+              Topic ID of the Pub/Sub topic.
+            required: true
+            immutable: true
+          - name: configVariables
+            type: Array
+            description: |
+              Configuration variables for configuring the Pub/Sub destination.
+            immutable: true
+            custom_expand: templates/terraform/custom_expand/integration_connectors_event_subscription_config_variables.go.tmpl
+            item_type:
+              type: NestedObject
+              properties:
+                - name: key
+                  type: String
+                  description: |
+                    Key of the config variable.
+                  immutable: true
+                - name: intValue
+                  type: Integer
+                  description: |
+                    Value is an integer.
+                  immutable: true
+                - name: boolValue
+                  type: Boolean
+                  description: |
+                    Value is a boolean.
+                  immutable: true
+                - name: stringValue
+                  type: String
+                  description: |
+                    Value is a string.
+                  immutable: true
+                - name: secretValue
+                  type: NestedObject
+                  description: |
+                    Value is a secret.
+                  immutable: true
+                  properties:
+                    - name: secretVersion
+                      type: String
+                      description: |
+                        The resource name of the secret version in the format
+                        `projects/*/secrets/*/versions/*`.
+                      required: true
+                      immutable: true
+                - name: encryptionKeyValue
+                  type: NestedObject
+                  description: |
+                    Value is an encryption key.
+                  immutable: true
+                  properties:
+                    - name: type
+                      type: Enum
+                      description: |
+                        Specifies the type of the encryption key.
+                      immutable: true
+                      enum_values:
+                        - GOOGLE_MANAGED
+                        - CUSTOMER_MANAGED
+                    - name: kmsKeyName
+                      type: String
+                      description: |
+                        The KMS key name with which the content of the operation is encrypted.
+                        The expected format is `projects/*/locations/*/keyRings/*/cryptoKeys/*`.
+                        Will be empty string if Google-managed.
+                      immutable: true
+          - name: attributes
+            type: KeyValuePairs
+            description: |
+              Pub/Sub message attributes to be added to the Pub/Sub message.
+            immutable: true
+  - name: jms
+    type: NestedObject
+    description: |
+      JMS is the source for the event listener.
+    immutable: true
+    properties:
+      - name: type
+        type: Enum
+        description: |
+          Type of the JMS source (Queue or Topic).
+        immutable: true
+        enum_values:
+          - QUEUE
+          - TOPIC
+      - name: name
+        type: String
+        description: |
+          Name of the JMS source (queueName or topicName).
+        immutable: true
+  - name: triggerConfigVariables
+    type: Array
+    description: |
+      Configuration for configuring the trigger. If omitted, default trigger
+      configuration variables are populated from `event_type_id` and `jms`.
+    immutable: true
+    default_from_api: true
+    custom_expand: templates/terraform/custom_expand/integration_connectors_event_subscription_config_variables.go.tmpl
+    item_type:
+      type: NestedObject
+      properties:
+        - name: key
+          type: String
+          description: |
+            Key of the config variable.
+          immutable: true
+        - name: intValue
+          type: Integer
+          description: |
+            Value is an integer.
+          immutable: true
+        - name: boolValue
+          type: Boolean
+          description: |
+            Value is a boolean.
+          immutable: true
+        - name: stringValue
+          type: String
+          description: |
+            Value is a string.
+          immutable: true
+        - name: secretValue
+          type: NestedObject
+          description: |
+            Value is a secret.
+          immutable: true
+          properties:
+            - name: secretVersion
+              type: String
+              description: |
+                The resource name of the secret version in the format
+                `projects/*/secrets/*/versions/*`.
+              required: true
+              immutable: true
+        - name: encryptionKeyValue
+          type: NestedObject
+          description: |
+            Value is an encryption key.
+          immutable: true
+          properties:
+            - name: type
+              type: Enum
+              description: |
+                Specifies the type of the encryption key.
+              immutable: true
+              enum_values:
+                - GOOGLE_MANAGED
+                - CUSTOMER_MANAGED
+            - name: kmsKeyName
+              type: String
+              description: |
+                The KMS key name with which the content of the operation is encrypted.
+                The expected format is `projects/*/locations/*/keyRings/*/cryptoKeys/*`.
+                Will be empty string if Google-managed.
+              immutable: true
+  - name: filter
+    type: String
+    description: |
+      Filter for the event subscription. Incoming events are filtered based on
+      the filter expression.
+    immutable: true

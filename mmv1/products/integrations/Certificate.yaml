@@ -1,0 +1,161 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: Certificate
+api_variant_patterns:
+  - projects/{project}/locations/{location}/certificates/{certificate}
+description: |
+  The Certificate resource used to manage client certificates for Application Integration.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/application-integration/docs/overview
+    Manage authentication profiles: https://cloud.google.com/application-integration/docs/configure-authentication-profiles
+  api: https://cloud.google.com/application-integration/docs/reference/rest/v1/projects.locations.certificates
+docs:
+base_url: projects/{{project}}/locations/{{location}}/certificates
+self_link: projects/{{project}}/locations/{{location}}/certificates/{{certificate_id}}
+update_verb: PATCH
+id_format: projects/{{project}}/locations/{{location}}/certificates/{{certificate_id}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/certificates/{{certificate_id}}
+  - '{{project}}/{{location}}/{{certificate_id}}'
+  - '{{location}}/{{certificate_id}}'
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+sweeper:
+  identifier_field: displayName
+  url_substitutions:
+    - region: us-east4
+    - region: southamerica-west1
+    - region: asia-east2
+custom_code:
+  post_create: templates/terraform/post_create/integrations_certificate.go.tmpl
+  pre_update: templates/terraform/pre_update/integrations_certificate.go.tmpl
+  post_update: templates/terraform/post_update/integrations_certificate.go.tmpl
+  post_delete: templates/terraform/post_update/integrations_certificate.go.tmpl
+samples:
+  - name: integrations_certificate_basic
+    primary_resource_id: example
+    resource_id_vars:
+      certificate_name: test-certificate
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
+    steps:
+      - name: integrations_certificate_basic
+      - name: integrations_certificate_full
+        include_step_doc: true
+      - name: integrations_certificate_update
+      - name: integrations_certificate_update_raw_only
+  - name: integrations_certificate_create_expired
+    primary_resource_id: expired_example
+    exclude_basic_doc: true
+    resource_id_vars:
+      certificate_name: cert-expired
+    vars:
+      location: us-east4
+    test_vars_overrides:
+      location: BootstrapIntegrationsClient(t, "us-east4").Region
+    steps:
+      - name: integrations_certificate_create_expired
+      - name: integrations_certificate_create_expired_update
+parameters:
+  - name: location
+    type: String
+    description: |
+      Location in which client needs to be provisioned.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      Auto generated primary key.
+    output: true
+  - name: certificateId
+    api_name: name
+    type: String
+    description: |
+      The server-assigned ID of the certificate (the last segment of `name`).
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+  - name: displayName
+    type: String
+    description: |
+      Name of the certificate.
+    required: true
+  - name: description
+    type: String
+    description: |
+      Description of the certificate.
+  - name: requestorId
+    type: String
+    description: |
+      Server-generated requestor ID used to register the certificate with trawler.
+    output: true
+  - name: credentialId
+    type: String
+    description: |
+      Server-generated credential ID used to register the certificate with trawler.
+    output: true
+  - name: certificateStatus
+    type: Enum
+    description: |
+      Status of the certificate.
+    default_from_api: true
+    enum_values:
+      - ACTIVE
+      - EXPIRED
+  - name: validStartTime
+    type: Time
+    description: |
+      The timestamp after which certificate will be valid.
+
+      A timestamp in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits. Examples: "2014-10-02T15:01:23Z" and "2014-10-02T15:01:23.045123456Z".
+    output: true
+  - name: validEndTime
+    type: Time
+    description: |
+      The timestamp after which certificate will expire.
+
+      A timestamp in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits. Examples: "2014-10-02T15:01:23Z" and "2014-10-02T15:01:23.045123456Z".
+    output: true
+  - name: rawCertificate
+    type: NestedObject
+    description: |
+      Raw client certificate which would be registered with trawler.
+    required: true
+    ignore_read: true
+    properties:
+      - name: sslCertificate
+        type: String
+        description: |
+          The ssl certificate encoded in PEM format. This string must include the begin header and end footer lines.
+        required: true
+      - name: encryptedPrivateKey
+        type: String
+        description: |
+          The private key encoded in PEM format. This string must include the begin header and end footer lines.
+        required: true
+        sensitive: true
+      - name: passphrase
+        type: String
+        description: |
+          'passphrase' should be left unset if private key is not encrypted.
+          Note that 'passphrase' is not the password for web server, but an extra layer of security to protect the private key.
+        sensitive: true

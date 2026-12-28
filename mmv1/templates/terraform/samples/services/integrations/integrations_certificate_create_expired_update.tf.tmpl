@@ -1,0 +1,10 @@
+resource "google_integrations_certificate" "{{$.PrimaryResourceId}}" {
+  location           = "{{index $.Vars "location"}}"
+  display_name       = "{{index $.ResourceIdVars "certificate_name"}}"
+  certificate_status = "ACTIVE"
+
+  raw_certificate {
+    ssl_certificate       = file("test-fixtures/cert.pem")
+    encrypted_private_key = file("test-fixtures/private-key.pem")
+  }
+}

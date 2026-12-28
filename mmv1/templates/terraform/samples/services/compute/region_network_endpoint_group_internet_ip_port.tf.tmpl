@@ -4,6 +4,10 @@ resource "google_compute_region_network_endpoint_group" "{{$.PrimaryResourceId}}
   network               = google_compute_network.default.id
 
   network_endpoint_type = "INTERNET_IP_PORT"
+  default_port          = 80
+  annotations = {
+    "example-key" = "example-value"
+  }
 }
 
 resource "google_compute_network" "default" {

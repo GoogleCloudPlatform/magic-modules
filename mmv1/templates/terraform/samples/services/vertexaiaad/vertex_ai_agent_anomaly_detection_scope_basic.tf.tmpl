@@ -1,5 +1,4 @@
 resource "google_logging_project_bucket_config" "{{index $.ResourceIdVars "log_bucket_id"}}" {
-  provider         = google-beta
   project          = data.google_project.project.project_id
   location         = "us"
   retention_days   = 30
@@ -8,7 +7,6 @@ resource "google_logging_project_bucket_config" "{{index $.ResourceIdVars "log_b
 }
 
 resource "google_vertex_ai_agent_anomaly_detection_scope" "{{$.PrimaryResourceId}}" {
-  provider                         = google-beta
   region                           = "us"
   agent_anomaly_detection_scope_id = "{{index $.ResourceIdVars "scope_id"}}"
   display_name                     = "Basic AAD scope"
@@ -25,5 +23,4 @@ resource "google_vertex_ai_agent_anomaly_detection_scope" "{{$.PrimaryResourceId
 }
 
 data "google_project" "project" {
-  provider = google-beta
 }

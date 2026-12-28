@@ -41,6 +41,8 @@ async:
   result:
     resource_inside_response: false
 include_in_tgc_next: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   constants: 'templates/terraform/constants/region_ssl_policy.tmpl'
 samples:

@@ -86,6 +86,24 @@ func resourceLoggingSinkSchema() map[string]*schema.Schema {
 			Description: `The identity associated with this sink. This identity must be granted write access to the configured destination.`,
 		},
 
+		"create_time": {
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: `The creation timestamp of the sink. This field may not be present for older sinks.`,
+		},
+
+		"update_time": {
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: `The last update timestamp of the sink. This field may not be present for older sinks.`,
+		},
+
+		"resource_name": {
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: `The resource name of the sink.`,
+		},
+
 		"bigquery_options": {
 			Type:        schema.TypeList,
 			Optional:    true,
@@ -98,6 +116,11 @@ func resourceLoggingSinkSchema() map[string]*schema.Schema {
 						Type:        schema.TypeBool,
 						Required:    true,
 						Description: `Whether to use BigQuery's partition tables. By default, Logging creates dated tables based on the log entries' timestamps, e.g. syslog_20170523. With partitioned tables the date suffix is no longer present and special query syntax has to be used instead. In both cases, tables are sharded based on UTC timezone.`,
+					},
+					"uses_timestamp_column_partitioning": {
+						Type:        schema.TypeBool,
+						Computed:    true,
+						Description: `True if new timestamp column based partitioning is in use, false if legacy ingress-time partitioning is in use. All new sinks will have this field set true and will use timestamp column based partitioning. If use_partitioned_tables is false, this value has no meaning and will be false. Legacy sinks using partitioned tables will have this field set to false.`,
 					},
 				},
 			},
@@ -146,6 +169,15 @@ func flattenResourceLoggingSink(d *schema.ResourceData, sink *logging.LogSink) e
 	}
 	if err := d.Set("writer_identity", sink.WriterIdentity); err != nil {
 		return fmt.Errorf("Error setting writer_identity: %s", err)
+	}
+	if err := d.Set("create_time", sink.CreateTime); err != nil {
+		return fmt.Errorf("Error setting create_time: %s", err)
+	}
+	if err := d.Set("update_time", sink.UpdateTime); err != nil {
+		return fmt.Errorf("Error setting update_time: %s", err)
+	}
+	if err := d.Set("resource_name", sink.ResourceName); err != nil {
+		return fmt.Errorf("Error setting resource_name: %s", err)
 	}
 	if err := d.Set("exclusions", flattenLoggingSinkExclusion(sink.Exclusions)); err != nil {
 		return fmt.Errorf("Error setting exclusions: %s", err)
@@ -222,7 +254,8 @@ func flattenLoggingSinkBigqueryOptions(o *logging.BigQueryOptions) []map[string]
 		return nil
 	}
 	oMap := map[string]interface{}{
-		"use_partitioned_tables": o.UsePartitionedTables,
+		"use_partitioned_tables":             o.UsePartitionedTables,
+		"uses_timestamp_column_partitioning": o.UsesTimestampColumnPartitioning,
 	}
 	return []map[string]interface{}{oMap}
 }

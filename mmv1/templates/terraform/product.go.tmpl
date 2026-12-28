@@ -26,12 +26,19 @@ import (
 var Product = registry.Product{
     Name: "{{ lower $.Name }}",
     BaseUrl: "{{ $.Version.BaseUrl }}",
+    {{- if $.VersionedUrl }}
+    VersionedUrl: "{{ $.VersionedUrl }}",
+    {{- end }}
     {{- if $.Version.RepUrl }}
     RepUrl: "{{ $.Version.RepUrl }}",
     RepByDefault: {{ $.RepByDefault }},
     {{- end }}
     CustomEndpointField: "{{ underscore $.Name }}_custom_endpoint",
     CustomEndpointEnvVar: "GOOGLE_{{ upper (underscore $.Name) }}_CUSTOM_ENDPOINT",
+    {{- if $.VersionedUrl }}
+    VersionedCustomEndpointField: "{{ underscore $.Name }}_versioned_custom_endpoint",
+    VersionedCustomEndpointEnvVar: "GOOGLE_{{ upper (underscore $.Name) }}_VERSIONED_CUSTOM_ENDPOINT",
+    {{- end }}
 }
 {{- if ne $.Compiler "terraformgoogleconversion-codegen" }}
 

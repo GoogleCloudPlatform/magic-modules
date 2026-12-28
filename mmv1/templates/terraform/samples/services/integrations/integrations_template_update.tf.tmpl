@@ -1,0 +1,28 @@
+data "google_project" "project" {}
+
+resource "google_integrations_template" "{{$.PrimaryResourceId}}" {
+  location     = "{{index $.Vars "location"}}"
+  display_name = "{{index $.ResourceIdVars "template_name"}}-updated"
+  description  = "Updated integration template description"
+  usage_info   = "Updated usage instructions."
+  doc_link     = "https://cloud.google.com/application-integration/docs/overview"
+  tags         = ["updated-tag"]
+  categories   = ["PRODUCTIVITY"]
+  visibility   = "SHARED"
+  shared_with  = ["projects/${data.google_project.project.number}", "projects/${data.google_project.project.project_id}"]
+
+  template_bundle {
+    integration_version_template {
+      integration_version = jsonencode({
+        description = "Updated primary workflow version"
+      })
+    }
+
+    sub_integration_version_templates {
+      key = "sub-workflow-2"
+      integration_version = jsonencode({
+        description = "Updated sub-integration version 2"
+      })
+    }
+  }
+}

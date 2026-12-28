@@ -1,0 +1,46 @@
+resource "google_pubsub_topic" "foo" {
+  name = "{{index $.ResourceIdVars "topic_name"}}"
+}
+
+resource "google_cloud_run_service" "default" {
+  name     = "{{index $.ResourceIdVars "service_name"}}"
+  location = "{{index $.TestEnvVars "region"}}"
+  template {
+    spec {
+      containers {
+        image = "gcr.io/cloudrun/hello"
+        ports {
+          container_port = 8080
+        }
+      }
+      container_concurrency = 50
+      timeout_seconds       = 100
+    }
+  }
+  traffic {
+    percent         = 100
+    latest_revision = true
+  }
+}
+
+resource "google_eventarc_trigger" "{{$.PrimaryResourceId}}" {
+  name     = "projects/{{index $.TestEnvVars "project_name"}}/locations/{{index $.TestEnvVars "region"}}/triggers/{{index $.ResourceIdVars "trigger_name"}}"
+  project  = "projects/{{index $.TestEnvVars "project_name"}}"
+  location = "long/form/{{index $.TestEnvVars "region"}}"
+  matching_criteria {
+    attribute = "type"
+    value     = "google.cloud.pubsub.topic.v1.messagePublished"
+  }
+  destination {
+    cloud_run_service {
+      service = google_cloud_run_service.default.name
+      region  = "{{index $.TestEnvVars "region"}}"
+    }
+  }
+  transport {
+    pubsub {
+      topic = "{{index $.ResourceIdVars "topic_name"}}"
+    }
+  }
+  depends_on = [google_cloud_run_service.default, google_pubsub_topic.foo]
+}

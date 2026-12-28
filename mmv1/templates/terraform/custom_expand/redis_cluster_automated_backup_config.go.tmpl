@@ -12,8 +12,19 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 		return transformed, nil
 	}
 
-    // The automated_backup_config block is specified, so automatedBackupMode should be ENALBED
-	transformed["automatedBackupMode"] = "ENABLED"
+	transformedAutomatedBackupMode, err := expand{{$.GetPrefix}}{{$.TitlelizeProperty}}AutomatedBackupMode(original["automated_backup_mode"], d, config)
+	if err != nil {
+		return nil, err
+	} else if val := reflect.ValueOf(transformedAutomatedBackupMode); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+		transformed["automatedBackupMode"] = transformedAutomatedBackupMode
+	} else {
+		// The automated_backup_config block is specified without automated_backup_mode, default to ENABLED
+		transformed["automatedBackupMode"] = "ENABLED"
+	}
+
+	if transformed["automatedBackupMode"] == "DISABLED" || transformed["automatedBackupMode"] == "AUTOMATED_BACKUP_MODE_UNSPECIFIED" {
+		return transformed, nil
+	}
 	transformedFixedFrequencySchedule, err := expand{{$.GetPrefix}}{{$.TitlelizeProperty}}FixedFrequencySchedule(original["fixed_frequency_schedule"], d, config)
 	if err != nil {
 		return nil, err
@@ -29,6 +40,10 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 	}
 
 	return transformed, nil
+}
+
+func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}AutomatedBackupMode(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
+	return v, nil
 }
 
 func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}FixedFrequencySchedule(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {

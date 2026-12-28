@@ -29,16 +29,28 @@ resource "google_design_center_component" "example" {
       developer_owners {
         display_name = "Example Developer"
         email        = "developer@example.com"
+
+        channel {
+          uri = "{{index $.Vars "developer_channel_uri"}}"
+        }
       }
 
       operator_owners {
         display_name = "Example Operator"
         email        = "operator@example.com"
+
+        channel {
+          uri = "{{index $.Vars "operator_channel_uri"}}"
+        }
       }
 
       business_owners {
         display_name = "Example Business Owner"
         email        = "business@example.com"
+
+        channel {
+          uri = "{{index $.Vars "business_channel_uri"}}"
+        }
       }
     }
   }

@@ -435,10 +435,11 @@ func (r *TargetAssociatedEntities) HashCode() string {
 }
 
 type TargetAssociatedEntitiesGkeClusters struct {
-	empty      bool    `json:"-"`
-	Cluster    *string `json:"cluster"`
-	InternalIP *bool   `json:"internalIP"`
-	ProxyUrl   *string `json:"proxyUrl"`
+	empty       bool    `json:"-"`
+	Cluster     *string `json:"cluster"`
+	InternalIP  *bool   `json:"internalIP"`
+	ProxyUrl    *string `json:"proxyUrl"`
+	DnsEndpoint *bool   `json:"dnsEndpoint"`
 }
 
 type jsonTargetAssociatedEntitiesGkeClusters TargetAssociatedEntitiesGkeClusters
@@ -461,6 +462,8 @@ func (r *TargetAssociatedEntitiesGkeClusters) UnmarshalJSON(data []byte) error {
 		r.InternalIP = res.InternalIP
 
 		r.ProxyUrl = res.ProxyUrl
+
+		r.DnsEndpoint = res.DnsEndpoint
 
 	}
 	return nil

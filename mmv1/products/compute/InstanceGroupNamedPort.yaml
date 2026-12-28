@@ -55,6 +55,8 @@ nested_query:
     - namedPorts
   is_list_of_ids: false
   modify_by_patch: true
+api_version:
+  ga: '2026-11-01'
 custom_code:
   encoder: 'templates/terraform/encoders/normalize_group.go.tmpl'
 samples:

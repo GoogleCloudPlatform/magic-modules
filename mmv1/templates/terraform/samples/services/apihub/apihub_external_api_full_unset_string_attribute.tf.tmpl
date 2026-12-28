@@ -1,0 +1,67 @@
+resource "google_apihub_attribute" "string_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "string_attribute_id"}}"
+  display_name = "External API String Attribute"
+  scope        = "EXTERNAL_API"
+  data_type    = "STRING"
+  cardinality  = 2
+}
+
+resource "google_apihub_attribute" "enum_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "enum_attribute_id"}}"
+  display_name = "External API Enum Attribute"
+  scope        = "EXTERNAL_API"
+  data_type    = "ENUM"
+  cardinality  = 2
+
+  allowed_values {
+    id           = "value-1"
+    display_name = "Value 1"
+    description  = "First allowed value"
+  }
+
+  allowed_values {
+    id           = "value-2"
+    display_name = "Value 2"
+    description  = "Second allowed value"
+  }
+}
+
+resource "google_apihub_attribute" "json_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "json_attribute_id"}}"
+  display_name = "External API JSON Attribute"
+  scope        = "EXTERNAL_API"
+  data_type    = "JSON"
+  cardinality  = 2
+}
+
+resource "google_apihub_attribute" "uri_attr" {
+  project      = "{{index $.Vars "project"}}"
+  location     = "us-central1"
+  attribute_id = "{{index $.ResourceIdVars "uri_attribute_id"}}"
+  display_name = "External API URI Attribute"
+  scope        = "EXTERNAL_API"
+  data_type    = "URI"
+  cardinality  = 2
+}
+
+resource "google_apihub_external_api" "{{$.PrimaryResourceId}}" {
+  project         = "{{index $.Vars "project"}}"
+  location        = "us-central1"
+  external_api_id = "{{index $.ResourceIdVars "external_api_id"}}"
+  display_name    = "Updated External API"
+
+  attributes {
+    attribute = google_apihub_attribute.enum_attr.name
+    enum_values {
+      values {
+        id = "value-2"
+      }
+    }
+  }
+}

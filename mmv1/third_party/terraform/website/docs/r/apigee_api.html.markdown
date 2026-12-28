@@ -64,6 +64,11 @@ The following arguments are supported:
   **Note**: This field is non-authoritative, and will only manage the labels present in your configuration.
   Please refer to the field `effective_labels` for all of the labels present on the resource.
 
+* `space` -
+  (Optional)
+  The ID of the space associated with this proxy. Any IAM policies applied to the space will control access to this proxy. Changing only the space does not create a new revision. Clearing or omitting this field moves the proxy back to the organization level.
+  To learn how Spaces can be used to manage resources, read the [Apigee Spaces Overview](https://cloud.google.com/apigee/docs/api-platform/system-administration/spaces/apigee-spaces-overview).
+
 * `deletion_policy` -
   (Optional) Whether Terraform will be prevented from destroying the resource. Defaults to "DELETE".
   When a 'terraform destroy' or 'terraform apply' would delete the resource,
@@ -123,6 +128,7 @@ This resource provides the following
 [Timeouts](/docs/configuration/resources.html#timeouts) configuration options:
 
 * `create` - Default is 20 minutes.
+* `update` - Default is 20 minutes.
 * `delete` - Default is 20 minutes.
 
 ## Import

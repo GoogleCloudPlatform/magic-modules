@@ -2,5 +2,6 @@ resource "google_network_management_organization_vpc_flow_logs_config" "{{$.Prim
   vpc_flow_logs_config_id = "{{index $.ResourceIdVars "vpc_flow_logs_config_id"}}"
   location                = "global"
   organization            = "{{index $.TestEnvVars "org_id"}}"
+  connection_logging      = "{{index $.Vars "connection_logging"}}"
 }
 

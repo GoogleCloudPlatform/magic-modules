@@ -1,0 +1,236 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: CachedContent
+description: |
+  A resource used in LLM queries for users to explicitly specify what to cache
+  and how to cache. Context caching lets you pass a large set of tokens (such as
+  system instructions, contents, and tool definitions) once and reuse them
+  across multiple requests.
+references:
+  guides:
+    'Official Documentation': 'https://cloud.google.com/vertex-ai/generative-ai/docs/context-cache/context-cache-overview'
+  api: 'https://cloud.google.com/vertex-ai/docs/reference/rest/v1/projects.locations.cachedContents'
+docs:
+base_url: projects/{{project}}/locations/{{region}}/cachedContents
+self_link: projects/{{project}}/locations/{{region}}/cachedContents/{{name}}
+create_url: projects/{{project}}/locations/{{region}}/cachedContents
+update_verb: PATCH
+update_mask: true
+generate_list_resource: true
+id_format: projects/{{project}}/locations/{{region}}/cachedContents/{{name}}
+import_format:
+  - projects/{{project}}/locations/{{region}}/cachedContents/{{name}}
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+sweeper:
+  identifier_field: displayName
+custom_code:
+  update_encoder: templates/terraform/update_encoder/vertex_ai_cached_content.go.tmpl
+samples:
+  - name: vertex_ai_cached_content_basic
+    primary_resource_id: cached_content
+    steps:
+      - name: vertex_ai_cached_content_basic
+  - name: vertex_ai_cached_content_full
+    primary_resource_id: cached_content
+    bootstrap_iam:
+      - member: "serviceAccount:service-{project_number}@gcp-sa-aiplatform.iam.gserviceaccount.com"
+        role: "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+    resource_id_vars:
+      display_name: cached-content
+      kms_key_name: projects/my-project/locations/asia-northeast1/keyRings/my-kr/cryptoKeys/my-key
+    test_vars_overrides:
+      kms_key_name: 'kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "asia-northeast1", "tf-bootstrap-cc-key1").CryptoKey.Name'
+    steps:
+      - name: vertex_ai_cached_content_full
+        vars:
+          ttl: '3600s'
+      - name: vertex_ai_cached_content_full
+        vars:
+          ttl: '7200s'
+      - name: vertex_ai_cached_content_full_expire_time
+        resource_id_vars:
+          expire_time_date: '2027-01-01'
+        vars:
+          expire_time_clock: '01:00:00Z'
+        test_vars_overrides:
+          # anchored to a fixed day-of-year in UTC so recorded VCR fixtures stay valid for months, not one day
+          expire_time_date: 'time.Date(time.Now().Year(), 12, 31, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1).Format("2006-01-02")'
+      - name: vertex_ai_cached_content_full_expire_time
+        resource_id_vars:
+          expire_time_date: '2027-01-01'
+        vars:
+          expire_time_clock: '02:00:00Z'
+        test_vars_overrides:
+          # anchored to a fixed day-of-year in UTC so recorded VCR fixtures stay valid for months, not one day
+          expire_time_date: 'time.Date(time.Now().Year(), 12, 31, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1).Format("2006-01-02")'
+      - name: vertex_ai_cached_content_full
+        vars:
+          ttl: '3600s'
+  - name: vertex_ai_cached_content_system_instruction_only
+    exclude_basic_doc: true
+    primary_resource_id: cached_content
+    steps:
+      - name: vertex_ai_cached_content_system_instruction_only
+parameters:
+  - name: region
+    type: String
+    description: The region of the CachedContent, e.g. `us-central1`.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The short name of the CachedContent (the final component of the resource name).
+    output: true
+    custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+  - name: displayName
+    type: String
+    description: |
+      The user-generated meaningful display name of the cached content.
+    immutable: true
+  - name: model
+    type: String
+    description: |
+      The name of the `Model` to use for cached content.
+      Format: `projects/{project}/locations/{location}/publishers/google/models/{model}`
+      or `projects/{project}/locations/{location}/models/{model}@{version}` for tuned models.
+    required: true
+    immutable: true
+  - name: systemInstruction
+    type: JsonValue
+    description: |
+      Developer-set system instruction as a JSON string representing a `Content` object
+      (using camelCase field names matching the REST API). Currently, text only.
+      See the [API documentation](https://cloud.google.com/vertex-ai/docs/reference/rest/v1/Content)
+      for the full schema.
+    immutable: true
+    # Input only; the API does not return systemInstruction on GET.
+    ignore_read: true
+  - name: contents
+    type: JsonValue
+    description: |
+      The content to cache as a JSON array string of `Content` objects
+      (using camelCase field names matching the REST API).
+      See the [API documentation](https://cloud.google.com/vertex-ai/docs/reference/rest/v1/Content)
+      for the full schema.
+    immutable: true
+    # Input only; the API does not return contents on GET.
+    ignore_read: true
+  - name: tools
+    type: JsonValue
+    description: |
+      A list of `Tools` the model may use to generate the next response, encoded as a
+      JSON array string (using camelCase field names matching the REST API).
+      See the [API documentation](https://cloud.google.com/vertex-ai/docs/reference/rest/v1/Tool)
+      for the full schema.
+    immutable: true
+    # Input only; the API does not return tools on GET.
+    ignore_read: true
+  - name: toolConfig
+    type: JsonValue
+    description: |
+      Tool config shared for all tools as a JSON object string representing a `ToolConfig`
+      (using camelCase field names matching the REST API).
+      See the [API documentation](https://cloud.google.com/vertex-ai/docs/reference/rest/v1/ToolConfig)
+      for the full schema.
+    immutable: true
+    # Input only; the API does not return toolConfig on GET.
+    ignore_read: true
+  - name: expireTime
+    type: String
+    description: |
+      Timestamp of when this resource is considered expired in RFC3339 UTC "Zulu" format,
+      with nanosecond resolution and up to nine fractional digits.
+      This is always provided on output, regardless of what was sent on input.
+      Only one of `expire_time` or `ttl` can be provided.
+    default_from_api: true
+    diff_suppress_func: 'tpgresource.TimestampDiffSuppress(time.RFC3339Nano)'
+    conflicts:
+      - ttl
+  - name: ttl
+    type: String
+    description: |
+      Input only. The TTL for this resource. The expiration time is computed as
+      now + TTL. A duration in seconds with up to nine fractional digits, terminated by 's'.
+      Example: `"3600s"`. The minimum allowed TTL is 1 minute (`"60s"`).
+      Only one of `ttl` or `expire_time` can be provided.
+    # Input only; the API returns expireTime instead of ttl on GET.
+    ignore_read: true
+    conflicts:
+      - expireTime
+  - name: encryptionSpec
+    type: NestedObject
+    description: |
+      Customer-managed encryption key spec for a `CachedContent`. If set, this
+      `CachedContent` and all its sub-resources will be secured by this key.
+    immutable: true
+    # Input only; the API does not return encryptionSpec on GET.
+    ignore_read: true
+    properties:
+      - name: kmsKeyName
+        type: String
+        description: |
+          The Cloud KMS resource identifier of the customer managed encryption key
+          used to protect a resource. Has the form:
+          `projects/my-project/locations/my-region/keyRings/my-kr/cryptoKeys/my-key`.
+          The key needs to be in the same region as where the resource is created.
+        required: true
+        immutable: true
+  - name: createTime
+    type: String
+    description: |
+      Creation time of the cache entry in RFC3339 UTC "Zulu" format.
+    output: true
+  - name: updateTime
+    type: String
+    description: |
+      When the cache entry was last updated in RFC3339 UTC "Zulu" format.
+    output: true
+  - name: usageMetadata
+    type: NestedObject
+    description: |
+      Metadata on the usage of the cached content.
+    output: true
+    properties:
+      - name: totalTokenCount
+        type: Integer
+        description: |
+          Total number of tokens that the cached content consumes.
+        output: true
+      - name: textCount
+        type: Integer
+        description: |
+          Number of text characters.
+        output: true
+      - name: imageCount
+        type: Integer
+        description: |
+          Number of images.
+        output: true
+      - name: videoDurationSeconds
+        type: Integer
+        description: |
+          Duration of video in seconds.
+        output: true
+      - name: audioDurationSeconds
+        type: Integer
+        description: |
+          Duration of audio in seconds.
+        output: true

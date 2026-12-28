@@ -56,6 +56,33 @@ samples:
       - name: observability_folder_settings_basic_global
         test_env_vars:
           org_id: ORG_ID
+  - name: observability_folder_settings_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    external_providers: [time]
+    resource_id_vars:
+      kms_key_name: example-key
+    test_env_vars:
+      org_id: ORG_ID
+    test_vars_overrides:
+      kms_key_name: kms.BootstrapKMSKeyInLocation(t, "us").CryptoKey.Name
+    steps:
+      - name: observability_folder_settings_update_initial
+      - name: observability_folder_settings_update
+  - name: observability_folder_settings_global_update
+    primary_resource_id: primary_global
+    exclude_basic_doc: true
+    external_providers: [time]
+    config_path: templates/terraform/samples/services/observability/observability_folder_settings_global_update.tf.tmpl
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: observability_folder_settings_global_update_initial
+        vars:
+          default_storage_location: us
+      - name: observability_folder_settings_global_update
+        vars:
+          default_storage_location: eu
 parameters:
   - name: location
     type: String

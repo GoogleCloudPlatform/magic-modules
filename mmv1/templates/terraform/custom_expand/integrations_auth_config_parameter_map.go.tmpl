@@ -1,0 +1,141 @@
+{{/* The license inside this block applies to this file
+  Copyright 2026 Google LLC. All Rights Reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License. */ -}}
+func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
+	if v == nil {
+		return nil, nil
+	}
+	l := v.([]interface{})
+	if len(l) == 0 || l[0] == nil {
+		return nil, nil
+	}
+	original := l[0].(map[string]interface{})
+
+	configured := func(string) bool { return false }
+{{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }}
+	if rd, ok := d.(interface {
+		GetRawConfigAt(cty.Path) (cty.Value, diag.Diagnostics)
+	}); ok {
+		configured = func(path string) bool {
+			var p cty.Path
+			for _, step := range strings.Split(path, ".") {
+				if i, err := strconv.Atoi(step); err == nil {
+					p = p.IndexInt(i)
+				} else {
+					p = p.GetAttr(step)
+				}
+			}
+			val, diags := rd.GetRawConfigAt(p)
+			return !diags.HasError() && !val.IsNull()
+		}
+	}
+{{- end }}
+
+	expandArray := func(raw interface{}, tfKey, apiKey string) map[string]interface{} {
+		arr, ok := raw.([]interface{})
+		if !ok || len(arr) == 0 || arr[0] == nil {
+			return nil
+		}
+		m := arr[0].(map[string]interface{})
+		vals, ok := m[tfKey].([]interface{})
+		if !ok || len(vals) == 0 {
+			return nil
+		}
+		return map[string]interface{}{apiKey: vals}
+	}
+
+	expandLiteralValue := func(raw interface{}, lvPath string) map[string]interface{} {
+		arr, ok := raw.([]interface{})
+		if !ok || len(arr) == 0 || arr[0] == nil {
+			return nil
+		}
+		lv := arr[0].(map[string]interface{})
+		res := make(map[string]interface{})
+		if val, ok := lv["string_value"].(string); ok && (val != "" || configured(lvPath+".string_value")) {
+			res["stringValue"] = val
+		}
+		if val, ok := lv["int_value"].(string); ok && val != "" {
+			res["intValue"] = val
+		}
+		if val, ok := lv["double_value"].(float64); ok && (val != 0 || configured(lvPath+".double_value")) {
+			res["doubleValue"] = val
+		}
+		if val, ok := lv["boolean_value"].(bool); ok && (val || configured(lvPath+".boolean_value")) {
+			res["booleanValue"] = val
+		}
+		if val, ok := lv["json_value"].(string); ok && val != "" {
+			res["jsonValue"] = val
+		}
+		if a := expandArray(lv["string_array"], "string_values", "stringValues"); a != nil {
+			res["stringArray"] = a
+		}
+		if a := expandArray(lv["int_array"], "int_values", "intValues"); a != nil {
+			res["intArray"] = a
+		}
+		if a := expandArray(lv["double_array"], "double_values", "doubleValues"); a != nil {
+			res["doubleArray"] = a
+		}
+		if a := expandArray(lv["boolean_array"], "boolean_values", "booleanValues"); a != nil {
+			res["booleanArray"] = a
+		}
+		return res
+	}
+
+	expandField := func(raw interface{}, fieldPath string) map[string]interface{} {
+		arr, ok := raw.([]interface{})
+		if !ok || len(arr) == 0 || arr[0] == nil {
+			return nil
+		}
+		f := arr[0].(map[string]interface{})
+		res := make(map[string]interface{})
+		if val, ok := f["reference_key"].(string); ok && val != "" {
+			res["referenceKey"] = val
+		}
+		if lv := expandLiteralValue(f["literal_value"], fieldPath+".literal_value.0"); len(lv) > 0 {
+			res["literalValue"] = lv
+		}
+		return res
+	}
+
+	transformed := make(map[string]interface{})
+	if val, ok := original["key_type"].(string); ok && val != "" {
+		transformed["keyType"] = val
+	}
+	if val, ok := original["value_type"].(string); ok && val != "" {
+		transformed["valueType"] = val
+	}
+	basePath := "{{ join $.Lineage ".0." }}.0"
+	if entries, ok := original["entries"].([]interface{}); ok && len(entries) > 0 {
+		reqEntries := make([]interface{}, 0, len(entries))
+		for i, rawEntry := range entries {
+			if rawEntry == nil {
+				continue
+			}
+			entry := rawEntry.(map[string]interface{})
+			entryPath := fmt.Sprintf("%s.entries.%d", basePath, i)
+			reqEntry := make(map[string]interface{})
+			if k := expandField(entry["key"], entryPath+".key.0"); len(k) > 0 {
+				reqEntry["key"] = k
+			}
+			if val := expandField(entry["value"], entryPath+".value.0"); len(val) > 0 {
+				reqEntry["value"] = val
+			}
+			reqEntries = append(reqEntries, reqEntry)
+		}
+		if len(reqEntries) > 0 {
+			transformed["entries"] = reqEntries
+		}
+	}
+	return transformed, nil
+}

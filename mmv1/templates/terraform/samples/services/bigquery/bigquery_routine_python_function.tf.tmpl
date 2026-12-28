@@ -1,10 +1,8 @@
 resource "google_bigquery_dataset" "test" {
-  provider = google-beta
   dataset_id = "{{index $.ResourceIdVars "dataset_id"}}"
 }
 
 resource "google_bigquery_routine" "{{$.PrimaryResourceId}}" {
-  provider = google-beta
   dataset_id = google_bigquery_dataset.test.dataset_id
   routine_id = "{{index $.ResourceIdVars "routine_id"}}"
   routine_type = "SCALAR_FUNCTION"

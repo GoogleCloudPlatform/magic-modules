@@ -19,7 +19,7 @@ resource "google_vertex_ai_reasoning_engine" "default" {
   spec {
     source_code_spec {
       inline_source {
-        source_archive = filebase64("./test-fixtures/mds_agent_src.tar.gz")
+        source_archive = filebase64("/path/to/mds_agent_src.tar.gz")
       }
 
       python_spec {

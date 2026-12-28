@@ -14,7 +14,11 @@ func precheckAddonState(d *schema.ResourceData, config *transport_tpg.Config, bi
 	}
 	addonName := fmt.Sprintf("projects/%s/locations/%s/addons/%s", project, location, addonId.(string))
 
-	getUrl := transport_tpg.BaseUrl(Product, config) + addonName
+	baseUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config))
+	if err != nil {
+		return fmt.Errorf("error constructing URL for addon %q: %w", addonName, err)
+	}
+	getUrl := baseUrl + addonName
 	getRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 		Config:    config,
 		Method:    "GET",

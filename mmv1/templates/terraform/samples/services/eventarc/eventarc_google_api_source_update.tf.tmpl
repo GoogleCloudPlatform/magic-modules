@@ -1,0 +1,24 @@
+resource "google_eventarc_google_api_source" "{{$.PrimaryResourceId}}" {
+  location             = "{{index $.TestEnvVars "region"}}"
+  google_api_source_id = "{{index $.ResourceIdVars "google_api_source_id"}}"
+  display_name         = "updated google api source"
+  destination          = google_eventarc_message_bus.message_bus.id
+  crypto_key_name      = "{{index $.Vars "key2"}}"
+  labels = {
+    updated_label = "updated-test-eventarc-label"
+  }
+  annotations = {
+    updated_test_annotation = "updated-test-eventarc-annotation"
+  }
+  logging_config {
+    log_severity = "ALERT"
+  }
+  project_subscriptions {
+    list = ["projects/{{index $.TestEnvVars "project_number"}}"]
+  }
+}
+
+resource "google_eventarc_message_bus" "message_bus" {
+  location       = "{{index $.TestEnvVars "region"}}"
+  message_bus_id = "{{index $.ResourceIdVars "message_bus_id"}}"
+}

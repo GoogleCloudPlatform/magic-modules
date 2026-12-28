@@ -1,0 +1,36 @@
+// GetCertificate and UpdateCertificate use a 60-second bounded-staleness Spanner read,
+// so wait past the staleness window before follow-up PATCH or Read calls.
+time.Sleep(65 * config.SleepUnit)
+
+// CreateCertificate always initializes certificateStatus to ACTIVE on the server.
+// If the user explicitly configured a different status (e.g., EXPIRED), apply it via PATCH.
+if v, ok := d.GetOk("certificate_status"); ok && v.(string) != "" {
+	if currentStatus, _ := res["certificateStatus"].(string); currentStatus != v.(string) {
+		patchUrl, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"{{ $.SelfLinkUri }}")
+		if err != nil {
+			return err
+		}
+		patchUrl, err = transport_tpg.AddQueryParams(patchUrl, map[string]string{"updateMask": "certificateStatus"})
+		if err != nil {
+			return err
+		}
+		patchBody := map[string]interface{}{
+			"certificateStatus": v.(string),
+		}
+		_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+			Config:    config,
+			Method:    "PATCH",
+			Project:   billingProject,
+			RawURL:    patchUrl,
+			UserAgent: userAgent,
+			Body:      patchBody,
+			Timeout:   d.Timeout(schema.TimeoutCreate),
+			Headers:   headers,
+		})
+		if err != nil {
+			return fmt.Errorf("Error setting initial certificate_status for Certificate %q: %s", d.Id(), err)
+		}
+		// Wait past the 60-second bounded-staleness window so the subsequent Read observes the updated status.
+		time.Sleep(65 * config.SleepUnit)
+	}
+}

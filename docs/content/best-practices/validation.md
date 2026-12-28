@@ -23,7 +23,11 @@ Adding validation for the last part of the path (`resource_id`) may be safe if t
 
 ## Enum
 
-Enums are generally okay if they are exhaustive of all possible values for a clearly defined domain where new values are extremely unlikely. Otherwise, it is better to use a string field and add a link to the API documentation as a reference for the possible values.
+Use `Enum` in MMv1 (or `validation.StringInSlice` on handwritten `TypeString` fields) for configurable fields when either:
+- New values require new configuration settings (on that resource or a related one, so users must upgrade the provider anyway).
+- The enum changes less than yearly, unless it is an open-ended external version or catalog (e.g., Node.js, Ubuntu/Debian, or SQL versions). Judge stability from API history or domain semantics.
+
+Otherwise—and always for output-only fields—use `String` without enum validation, and link to the API documentation for possible values in the description. Omit `*_UNSPECIFIED` from `enum_values` when using `Enum`.
 
 ## Inter-field relationships
 

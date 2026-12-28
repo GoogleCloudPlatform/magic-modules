@@ -24,6 +24,8 @@ update_verb: PATCH
 id_format: projects/{{project}}/locations/{{location}}/ullMirroringCollectors/{{ull_mirroring_collector_id}}
 import_format:
   - projects/{{project}}/locations/{{location}}/ullMirroringCollectors/{{ull_mirroring_collector_id}}
+# ULL Mirroring uses an access-controlled API not visible to CI test projects (404 Method not found; tests are also excluded).
+exclude_sweeper: true
 async:
   operation:
     base_url: '{{op_id}}'

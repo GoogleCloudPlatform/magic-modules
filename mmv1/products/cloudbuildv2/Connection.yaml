@@ -60,6 +60,118 @@ samples:
     exclude_test: true
     steps:
       - name: cloudbuildv2_connection_github
+  - name: cloudbuildv2_connection_ghe_api_key
+    primary_resource_id: my-connection
+    # Test-only sample covering api_key lifecycle; GHE setup is documented in cloudbuildv2_connection_ghe.
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-cloudbuild.iam.gserviceaccount.com
+        role: roles/secretmanager.admin
+    resource_id_vars:
+      connection_name: ghe-api-key-connection
+    steps:
+      - name: cloudbuildv2_connection_ghe_api_key
+        vars:
+          api_key: initial-api-key
+      - vars:
+          api_key: updated-api-key
+      - vars:
+          api_key: null
+  - name: cloudbuildv2_connection_ghe_complete
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: cloudbuildv2_connection_ghe_complete
+  - name: cloudbuildv2_connection_ghe_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: cloudbuildv2_connection_ghe_minimal
+      - name: cloudbuildv2_connection_ghe_updated
+  - name: cloudbuildv2_connection_ghe_priv
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: cloudbuildv2_connection_ghe_priv
+  - name: cloudbuildv2_connection_ghe_priv_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: cloudbuildv2_connection_ghe_minimal
+      - name: cloudbuildv2_connection_ghe_priv
+  - name: cloudbuildv2_connection_github_pat_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    steps:
+      - name: cloudbuildv2_connection_github_pat
+      - name: cloudbuildv2_connection_github_pat_update
+  - name: cloudbuildv2_connection_gitlab
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_gitlab
+  - name: cloudbuildv2_connection_gle_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_gle
+      - name: cloudbuildv2_connection_gle_update
+  - name: cloudbuildv2_connection_gle_priv
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_gle_priv
+  - name: cloudbuildv2_connection_gle_priv_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_gle
+      - name: cloudbuildv2_connection_gle_priv
+  - name: cloudbuildv2_connection_bbdc_priv
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_bbdc_priv
+  - name: cloudbuildv2_connection_bbdc_priv_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_bbdc
+      - name: cloudbuildv2_connection_bbdc_priv
+  - name: cloudbuildv2_connection_bbc
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    test_env_vars:
+      project_name: PROJECT_NAME
+    steps:
+      - name: cloudbuildv2_connection_bbc
 parameters:
   - name: name
     type: String
@@ -67,7 +179,6 @@ parameters:
     description: Immutable. The resource name of the connection.
     immutable: true
     url_param_only: true
-    custom_tgc_expand: templates/tgc_next/custom_expand/cloudbuildv2_repository_name.go.tmpl
   - name: location
     type: String
     required: true
@@ -120,6 +231,10 @@ properties:
         type: String
         required: true
         description: Required. The URI of the GitHub Enterprise host this connection is for.
+      - name: apiKey
+        type: String
+        description: API Key used for authentication of webhook events.
+        sensitive: true
       - name: appId
         type: Integer
         description: Id of the GitHub App created from the manifest.

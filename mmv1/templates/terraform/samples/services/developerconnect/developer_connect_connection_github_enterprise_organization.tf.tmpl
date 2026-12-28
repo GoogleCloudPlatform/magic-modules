@@ -1,0 +1,9 @@
+resource "google_developer_connect_connection" "{{$.PrimaryResourceId}}" {
+  location      = "us-central1"
+  connection_id = "{{index $.ResourceIdVars "connection_name"}}"
+
+  github_enterprise_config {
+    host_uri     = "https://ghe.proctor-staging-test.com"
+    organization = "test-org"
+  }
+}

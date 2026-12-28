@@ -1,0 +1,32 @@
+resource "google_model_armor_floorsetting" "{{$.PrimaryResourceId}}" {
+  location = "global"
+  parent   = "projects/{{index $.Vars "project_id"}}"
+
+  filter_config {
+    rai_settings {
+      rai_filters {
+        filter_type      = "SEXUALLY_EXPLICIT"
+        confidence_level = "HIGH"
+      }
+    }
+    sdp_settings {
+      advanced_config {
+        inspect_template    = "projects/modelarmor-api-test/locations/global/inspectTemplates/modelarmor-tf-test"
+        deidentify_template = "projects/modelarmor-api-test/locations/us-central1/deidentifyTemplates/modelarmor-tf-test"
+      }
+    }
+    pi_and_jailbreak_filter_settings {
+      filter_enforcement = "ENABLED"
+      confidence_level   = "MEDIUM_AND_ABOVE"
+    }
+    malicious_uri_filter_settings {
+      filter_enforcement = "ENABLED"
+    }
+  }
+
+  floor_setting_metadata {
+    multi_language_detection {
+      enable_multi_language_detection = false
+    }
+  }
+}

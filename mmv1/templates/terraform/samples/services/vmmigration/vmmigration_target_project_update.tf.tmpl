@@ -1,0 +1,5 @@
+resource "google_vmmigration_target_project" "{{$.PrimaryResourceId}}" {
+  target_project_id = "{{index $.ResourceIdVars "target_project_id"}}"
+  target_project    = "{{index $.ResourceIdVars "target_project"}}-2"
+  description       = "{{index $.Vars "description"}}"
+}

@@ -1,0 +1,7 @@
+resource "google_firestore_database" "{{$.PrimaryResourceId}}" {
+  project          = "{{index $.TestEnvVars "project_id"}}"
+  name             = "{{index $.ResourceIdVars "database_id"}}"
+  type             = "DATASTORE_MODE"
+  location_id      = "nam5"
+  concurrency_mode = "{{index $.Vars "concurrency_mode"}}"
+}

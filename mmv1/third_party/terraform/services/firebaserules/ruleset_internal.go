@@ -355,6 +355,11 @@ func canonicalizeRulesetDesiredState(rawDesired, rawInitial *Ruleset, opts ...dc
 		canonicalDesired.Name = rawDesired.Name
 	}
 	canonicalDesired.Source = canonicalizeRulesetSource(rawDesired.Source, rawInitial.Source, opts...)
+	if dcl.StringCanonicalize(rawDesired.AttachmentPoint, rawInitial.AttachmentPoint) {
+		canonicalDesired.AttachmentPoint = rawInitial.AttachmentPoint
+	} else {
+		canonicalDesired.AttachmentPoint = rawDesired.AttachmentPoint
+	}
 	if dcl.NameToSelfLink(rawDesired.Project, rawInitial.Project) {
 		canonicalDesired.Project = rawInitial.Project
 	} else {
@@ -385,6 +390,14 @@ func canonicalizeRulesetNewState(c *Client, rawNew, rawDesired *Ruleset) (*Rules
 		rawNew.Metadata = rawDesired.Metadata
 	} else {
 		rawNew.Metadata = canonicalizeNewRulesetMetadata(c, rawDesired.Metadata, rawNew.Metadata)
+	}
+
+	if dcl.IsEmptyValueIndirect(rawNew.AttachmentPoint) && dcl.IsEmptyValueIndirect(rawDesired.AttachmentPoint) {
+		rawNew.AttachmentPoint = rawDesired.AttachmentPoint
+	} else {
+		if dcl.StringCanonicalize(rawDesired.AttachmentPoint, rawNew.AttachmentPoint) {
+			rawNew.AttachmentPoint = rawDesired.AttachmentPoint
+		}
 	}
 
 	rawNew.Project = rawDesired.Project
@@ -808,6 +821,13 @@ func diffRuleset(c *Client, desired, actual *Ruleset, opts ...dcl.ApplyOption) (
 		newDiffs = append(newDiffs, ds...)
 	}
 
+	if ds, err := dcl.Diff(desired.AttachmentPoint, actual.AttachmentPoint, dcl.DiffInfo{OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("AttachmentPoint")); len(ds) != 0 || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		newDiffs = append(newDiffs, ds...)
+	}
+
 	if ds, err := dcl.Diff(desired.Project, actual.Project, dcl.DiffInfo{Type: "ReferenceType", OperationSelector: dcl.RequiresRecreate()}, fn.AddNest("Project")); len(ds) != 0 || err != nil {
 		if err != nil {
 			return nil, err
@@ -987,6 +1007,9 @@ func expandRuleset(c *Client, f *Ruleset) (map[string]interface{}, error) {
 	} else if !dcl.IsEmptyValueIndirect(v) {
 		m["source"] = v
 	}
+	if v := f.AttachmentPoint; !dcl.IsEmptyValueIndirect(v) {
+		m["attachmentPoint"] = v
+	}
 	if v, err := dcl.EmptyValue(); err != nil {
 		return nil, fmt.Errorf("error expanding Project into project: %w", err)
 	} else if !dcl.IsEmptyValueIndirect(v) {
@@ -1012,6 +1035,7 @@ func flattenRuleset(c *Client, i interface{}, res *Ruleset) *Ruleset {
 	resultRes.Source = flattenRulesetSource(c, m["source"], res)
 	resultRes.CreateTime = dcl.FlattenString(m["createTime"])
 	resultRes.Metadata = flattenRulesetMetadata(c, m["metadata"], res)
+	resultRes.AttachmentPoint = dcl.FlattenString(m["attachmentPoint"])
 	resultRes.Project = dcl.FlattenString(m["project"])
 
 	return resultRes

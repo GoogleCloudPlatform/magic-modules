@@ -53,6 +53,71 @@ samples:
     exclude_test: true
     steps:
       - name: privileged_access_manager_settings_basic
+  - name: privileged_access_manager_settings_empty
+    primary_resource_id: settings
+    min_version: beta
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    steps:
+      - name: privileged_access_manager_settings_empty
+        resource_id_vars:
+          folder_name: my-folder
+        test_vars_overrides:
+          folder_name: '"tf-test-" + randomSuffix'
+        test_env_vars:
+          org_id: ORG_ID
+        exclude_import_test: true
+  - name: privileged_access_manager_settings_basic_update
+    primary_resource_id: settings
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      folder_name: my-folder
+    test_vars_overrides:
+      folder_name: '"tf-test-" + randomSuffix'
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: privileged_access_manager_settings_basic_update_initial
+      - name: privileged_access_manager_settings_basic_update
+  - name: privileged_access_manager_settings_full_update
+    primary_resource_id: settings
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      folder_name: my-folder
+    test_vars_overrides:
+      folder_name: '"tf-test-" + randomSuffix'
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: privileged_access_manager_settings_full_update_initial
+      - name: privileged_access_manager_settings_full_update
+  - name: privileged_access_manager_settings_partial
+    primary_resource_id: settings
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      folder_name: my-folder
+    test_vars_overrides:
+      folder_name: '"tf-test-" + randomSuffix'
+    test_env_vars:
+      org_id: ORG_ID
+  - name: privileged_access_manager_settings_disable_all_notifications
+    primary_resource_id: settings
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      folder_name: my-folder
+    test_vars_overrides:
+      folder_name: '"tf-test-" + randomSuffix'
+    test_env_vars:
+      org_id: ORG_ID
 parameters:
   - name: location
     type: String

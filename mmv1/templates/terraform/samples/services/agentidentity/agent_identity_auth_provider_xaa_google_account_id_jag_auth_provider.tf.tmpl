@@ -1,0 +1,14 @@
+resource "google_agent_identity_auth_provider" "{{$.PrimaryResourceId}}" {
+  location         = "us-central1"
+  auth_provider_id = "{{index $.ResourceIdVars "auth_provider_id"}}"
+  description      = "Cross-App Access auth provider with Google Account issuer and ID-JAG auth provider"
+
+  auth_provider_type_params {
+    xaa_auth_provider {
+      google_account {}
+      id_token_input {
+        id_jag_auth_provider = "projects/{{index $.TestEnvVars "project"}}/locations/us-central1/authProviders/idp-provider"
+      }
+    }
+  }
+}

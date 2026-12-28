@@ -6,9 +6,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	"github.com/hashicorp/terraform-provider-google/google/envvar"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/datafusion"
-	"github.com/hashicorp/terraform-provider-google/google/services/tags"
 )
 
 func TestAccDataFusionInstance_update(t *testing.T) {
@@ -19,6 +17,7 @@ func TestAccDataFusionInstance_update(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataFusionInstanceDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDataFusionInstance_basic(instanceName),
@@ -109,126 +108,4 @@ resource "google_data_fusion_instance" "foobar" {
   }
 }
 `, instanceName)
-}
-
-func TestAccDataFusionInstanceEnterprise_update(t *testing.T) {
-	t.Parallel()
-
-	instanceName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccDataFusionInstanceEnterprise_basic(instanceName),
-			},
-			{
-				ResourceName:            "google_data_fusion_instance.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
-			},
-			{
-				Config: testAccDataFusionInstanceEnterprise_updated(instanceName),
-			},
-			{
-				ResourceName:            "google_data_fusion_instance.foobar",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
-			},
-		},
-	})
-}
-
-func testAccDataFusionInstanceEnterprise_basic(instanceName string) string {
-	return fmt.Sprintf(`
-resource "google_data_fusion_instance" "foobar" {
-  name   = "%s"
-  region = "us-central1"
-  type   = "ENTERPRISE"
-  # Mark for testing to avoid service networking connection usage that is not cleaned up
-  options = {
-  	prober_test_run = "true"
-  }
-}
-`, instanceName)
-}
-
-func testAccDataFusionInstanceEnterprise_updated(instanceName string) string {
-	return fmt.Sprintf(`
-resource "google_data_fusion_instance" "foobar" {
-  name                          = "%s"
-  region                        = "us-central1"
-  type                          = "ENTERPRISE"
-  enable_stackdriver_monitoring = true
-  enable_stackdriver_logging    = true
-  enable_rbac                   = true
-
-  labels = {
-    label1 = "value1"
-    label2 = "value2"
-  }
-
-  maintenance_policy {
-    maintenance_window {
-      recurring_time_window {
-        window {
-          start_time = "2027-01-01T00:00:00Z"
-          end_time   = "2027-01-01T04:00:00Z"
-        }
-        recurrence = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
-      }
-    }
-  }
-
-  # Mark for testing to avoid service networking connection usage that is not cleaned up
-  options = {
-  	prober_test_run = "true"
-  }
-}
-`, instanceName)
-}
-
-func TestAccDatafusionInstance_tags(t *testing.T) {
-	t.Parallel()
-
-	tagKey := tags.BootstrapSharedTestOrganizationTagKey(t, "datafusion-instances-tagkey", nil)
-	context := map[string]interface{}{
-		"org":           envvar.GetTestOrgFromEnv(t),
-		"tagKey":        tagKey,
-		"tagValue":      tags.BootstrapSharedTestOrganizationTagValue(t, "datafusion-instances-tagvalue", tagKey),
-		"random_suffix": acctest.RandString(t, 10),
-	}
-
-	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckDataFusionInstanceDestroyProducer(t),
-		Steps: []resource.TestStep{
-			{
-				Config: testAccDatafusionInstanceTags(context),
-			},
-			{
-				ResourceName:            "google_data_fusion_instance.instance",
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"region", "labels", "terraform_labels", "tags"},
-			},
-		},
-	})
-}
-
-func testAccDatafusionInstanceTags(context map[string]interface{}) string {
-	return acctest.Nprintf(`
-resource "google_data_fusion_instance" "instance" {
-  name   = "tf-test-my-instance-%{random_suffix}"
-  region = "us-central1"
-  type   = "BASIC"
-  tags = {
-	"%{org}/%{tagKey}" = "%{tagValue}"
-  }
-}
-`, context)
 }

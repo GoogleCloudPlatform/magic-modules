@@ -1,0 +1,62 @@
+resource "google_compute_region_security_policy" "policyddosprotection" {
+  provider    = google-beta
+  region      = "us-west2"
+  name        = "{{index $.ResourceIdVars "ddos_policy_name"}}"
+  description = "region security policy for network match"
+  type        = "CLOUD_ARMOR_NETWORK"
+  ddos_protection_config {
+    ddos_protection = "ADVANCED_PREVIEW"
+  }
+}
+
+resource "google_compute_network_edge_security_service" "edge_sec_service" {
+  provider        = google-beta
+  region          = "us-west2"
+  name            = "{{index $.ResourceIdVars "edge_service_name"}}"
+  security_policy = google_compute_region_security_policy.policyddosprotection.self_link
+}
+
+resource "google_compute_region_security_policy" "policynetworkmatch" {
+  provider    = google-beta
+  region      = "us-west2"
+  name        = "{{index $.ResourceIdVars "sec_policy_name"}}"
+  description = "region security policy for network match"
+  type        = "CLOUD_ARMOR_NETWORK"
+  user_defined_fields {
+    name   = "SIG1_AT_0"
+    base   = "TCP"
+    offset = 8
+    size   = 2
+    mask   = "0x8F00"
+  }
+  user_defined_fields {
+    name   = "SIG2_AT_8"
+    base   = "TCP"
+    offset = 8
+    size   = 2
+    mask   = "0x8F00"
+  }
+  depends_on = [google_compute_network_edge_security_service.edge_sec_service]
+}
+
+resource "google_compute_region_security_policy_rule" "{{$.PrimaryResourceId}}" {
+  provider        = google-beta
+  region          = "us-west2"
+  security_policy = google_compute_region_security_policy.policynetworkmatch.name
+  priority        = 100
+  network_match {
+    src_ip_ranges    = ["10.0.0.0/8"]
+    src_asns         = [15169]
+    src_ports        = [80]
+    src_region_codes = ["AU"]
+    ip_protocols     = ["TCP"]
+    dest_ip_ranges   = ["10.10.0.0/16"]
+    dest_ports       = [443]
+    user_defined_fields {
+      name   = "SIG2_AT_8"
+      values = ["0x8700", "0x8F00"]
+    }
+  }
+  action  = "allow"
+  preview = true
+}

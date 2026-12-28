@@ -1,0 +1,69 @@
+resource "google_discovery_engine_data_store" "full" {
+  location                      = "global"
+  data_store_id                 = "{{index $.ResourceIdVars "data_store_id"}}"
+  display_name                  = "tf-test-structured-datastore"
+  industry_vertical             = "GENERIC"
+  content_config                = "NO_CONTENT"
+  solution_types                = ["SOLUTION_TYPE_SEARCH"]
+  create_advanced_site_search   = false
+}
+
+resource "google_discovery_engine_search_engine" "full" {
+  location                      = "global"
+  collection_id                 = "default_collection"
+  engine_id                     = "{{index $.ResourceIdVars "engine_id"}}"
+  display_name                  = "Example Display Name"
+  data_store_ids                = [google_discovery_engine_data_store.full.data_store_id]
+  search_engine_config {
+  }
+}
+
+resource "google_discovery_engine_data_connector" "connector1" {
+  location                     = "global"
+  collection_id                = "{{index $.ResourceIdVars "connector1_collection_id"}}"
+  collection_display_name      = "Example Connector 1"
+  data_source                  = "onedrive_federated_search"
+  params = {
+    auth_type                  = "OAUTH"
+    client_id                  = "client_id_1"
+    client_secret              = "client_secret_1"
+    tenant_id                  = "tenant_id_1"
+  }
+  refresh_interval             = "86400s"
+  entities {
+    entity_name                = "file"
+    params = jsonencode({
+      "custom_id" : "123"
+    })
+  }
+  static_ip_enabled            = false
+  incremental_refresh_interval = "21600s"
+  connector_modes              = ["FEDERATED"]
+  auto_run_disabled            = true
+  incremental_sync_disabled    = true
+}
+
+resource "google_discovery_engine_assistant" "{{$.PrimaryResourceId}}" {
+  location                      = "global"
+  collection_id                 = "default_collection"
+  engine_id                     = google_discovery_engine_search_engine.full.engine_id
+  assistant_id                  = "default_assistant"
+  display_name                  = "Full Assistant"
+  description                   = "Assistant Description"
+  generation_config {
+    default_model_id            = "gemini-2.5-flash"
+    allowed_model_ids           = ["gemini-2.5-flash", "gemini-2.5-pro"]
+    system_instruction {
+      additional_system_instruction = "foobar"
+    }
+    default_language            = "en"
+  }
+  enabled_tools {
+    data_connector              = google_discovery_engine_data_connector.connector1.name
+    tool_info {
+      tool_name                 = "create_issue"
+      tool_display_name         = "Create Issue"
+    }
+  }
+  web_grounding_type            = "WEB_GROUNDING_TYPE_GOOGLE_SEARCH"
+}

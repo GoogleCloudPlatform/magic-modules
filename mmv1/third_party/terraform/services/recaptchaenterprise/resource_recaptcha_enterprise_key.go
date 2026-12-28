@@ -172,6 +172,13 @@ func RecaptchaEnterpriseKeyAndroidSettingsSchema() *schema.Resource {
 				Description: "Android package names of apps allowed to use the key. Example: 'com.companyname.appname'",
 				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
+
+			"support_non_google_app_store_distribution": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "Set to true for keys that are used in an Android application that is available for download in app stores in addition to the Google Play Store.",
+			},
 		},
 	}
 }
@@ -196,6 +203,39 @@ func RecaptchaEnterpriseKeyIosSettingsSchema() *schema.Resource {
 				Optional:    true,
 				Description: "iOS bundle ids of apps allowed to use the key. Example: 'com.companyname.productname.appname'",
 				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+
+			"apple_developer_id": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				MaxItems:    1,
+				Description: "Apple Developer account details for the app that is protected by the reCAPTCHA Key. reCAPTCHA leverages platform-specific checks like Apple App Attest and Apple DeviceCheck to protect your app from abuse. Providing these fields allows reCAPTCHA to get a better assessment of the integrity of your app.",
+				Elem:        RecaptchaEnterpriseKeyIosSettingsAppleDeveloperIdSchema(),
+			},
+		},
+	}
+}
+
+func RecaptchaEnterpriseKeyIosSettingsAppleDeveloperIdSchema() *schema.Resource {
+	return &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"key_id": {
+				Type:        schema.TypeString,
+				Required:    true,
+				Description: "The Apple developer key ID (10-character string).",
+			},
+
+			"private_key": {
+				Type:        schema.TypeString,
+				Required:    true,
+				Sensitive:   true,
+				Description: "Input only. A private key (downloaded as a text file with a .p8 file extension) generated for your Apple Developer account. Ensure that Apple DeviceCheck is enabled for the private key.",
+			},
+
+			"team_id": {
+				Type:        schema.TypeString,
+				Required:    true,
+				Description: "The Apple team ID (10-character string) owning the provisioning profile used to build your application.",
 			},
 		},
 	}
@@ -469,7 +509,7 @@ func resourceRecaptchaEnterpriseKeyRead(d *schema.ResourceData, meta interface{}
 	if err = d.Set("express_settings", flattenRecaptchaEnterpriseKeyExpressSettings(res.ExpressSettings)); err != nil {
 		return fmt.Errorf("error setting express_settings in state: %s", err)
 	}
-	if err = d.Set("ios_settings", flattenRecaptchaEnterpriseKeyIosSettings(res.IosSettings)); err != nil {
+	if err = d.Set("ios_settings", flattenRecaptchaEnterpriseKeyIosSettings(res.IosSettings, d)); err != nil {
 		return fmt.Errorf("error setting ios_settings in state: %s", err)
 	}
 	if err = d.Set("project", res.Project); err != nil {
@@ -531,6 +571,7 @@ func resourceRecaptchaEnterpriseKeyUpdate(d *schema.ResourceData, meta interface
 		WebSettings:       expandRecaptchaEnterpriseKeyWebSettings(d.Get("web_settings")),
 		Name:              dcl.StringOrNil(d.Get("name").(string)),
 	}
+	omitUnchangedAppleDeveloperPrivateKey(d, obj.IosSettings)
 	directive := tpgdclresource.UpdateDirective
 	userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
 	if err != nil {
@@ -643,9 +684,11 @@ func expandRecaptchaEnterpriseKeyAndroidSettings(o interface{}) *KeyAndroidSetti
 		return EmptyKeyAndroidSettings
 	}
 	obj := objArr[0].(map[string]interface{})
+	supportNonGoogleAppStoreDistribution, _ := obj["support_non_google_app_store_distribution"].(bool)
 	return &KeyAndroidSettings{
-		AllowAllPackageNames: dcl.Bool(obj["allow_all_package_names"].(bool)),
-		AllowedPackageNames:  tpgdclresource.ExpandStringArray(obj["allowed_package_names"]),
+		AllowAllPackageNames:                 dcl.Bool(obj["allow_all_package_names"].(bool)),
+		AllowedPackageNames:                  tpgdclresource.ExpandStringArray(obj["allowed_package_names"]),
+		SupportNonGoogleAppStoreDistribution: dcl.Bool(supportNonGoogleAppStoreDistribution),
 	}
 }
 
@@ -654,8 +697,9 @@ func flattenRecaptchaEnterpriseKeyAndroidSettings(obj *KeyAndroidSettings) inter
 		return nil
 	}
 	transformed := map[string]interface{}{
-		"allow_all_package_names": obj.AllowAllPackageNames,
-		"allowed_package_names":   obj.AllowedPackageNames,
+		"allow_all_package_names":                   obj.AllowAllPackageNames,
+		"allowed_package_names":                     obj.AllowedPackageNames,
+		"support_non_google_app_store_distribution": obj.SupportNonGoogleAppStoreDistribution,
 	}
 
 	return []interface{}{transformed}
@@ -695,20 +739,77 @@ func expandRecaptchaEnterpriseKeyIosSettings(o interface{}) *KeyIosSettings {
 	return &KeyIosSettings{
 		AllowAllBundleIds: dcl.Bool(obj["allow_all_bundle_ids"].(bool)),
 		AllowedBundleIds:  tpgdclresource.ExpandStringArray(obj["allowed_bundle_ids"]),
+		AppleDeveloperId:  expandRecaptchaEnterpriseKeyIosSettingsAppleDeveloperId(obj["apple_developer_id"]),
 	}
 }
 
-func flattenRecaptchaEnterpriseKeyIosSettings(obj *KeyIosSettings) interface{} {
+func flattenRecaptchaEnterpriseKeyIosSettings(obj *KeyIosSettings, d *schema.ResourceData) interface{} {
 	if obj == nil || obj.Empty() {
 		return nil
 	}
 	transformed := map[string]interface{}{
 		"allow_all_bundle_ids": obj.AllowAllBundleIds,
 		"allowed_bundle_ids":   obj.AllowedBundleIds,
+		"apple_developer_id":   flattenRecaptchaEnterpriseKeyIosSettingsAppleDeveloperId(obj.AppleDeveloperId, d),
 	}
 
 	return []interface{}{transformed}
 
+}
+
+func expandRecaptchaEnterpriseKeyIosSettingsAppleDeveloperId(o interface{}) *KeyIosSettingsAppleDeveloperId {
+	if o == nil {
+		return EmptyKeyIosSettingsAppleDeveloperId
+	}
+	objArr, ok := o.([]interface{})
+	if !ok || len(objArr) == 0 || objArr[0] == nil {
+		return EmptyKeyIosSettingsAppleDeveloperId
+	}
+	obj, ok := objArr[0].(map[string]interface{})
+	if !ok {
+		return EmptyKeyIosSettingsAppleDeveloperId
+	}
+	keyId, _ := obj["key_id"].(string)
+	privateKey, _ := obj["private_key"].(string)
+	teamId, _ := obj["team_id"].(string)
+	return &KeyIosSettingsAppleDeveloperId{
+		KeyId:      dcl.StringOrNil(keyId),
+		PrivateKey: dcl.StringOrNil(privateKey),
+		TeamId:     dcl.StringOrNil(teamId),
+	}
+}
+
+// omitUnchangedAppleDeveloperPrivateKey clears the INPUT_ONLY private_key on update
+// requests when unchanged so partial updates do not include
+// iosSettings.appleDeveloperId.privateKey in updateMask.
+func omitUnchangedAppleDeveloperPrivateKey(d *schema.ResourceData, ios *KeyIosSettings) {
+	if ios == nil || ios.AppleDeveloperId == nil || ios.AppleDeveloperId.Empty() {
+		return
+	}
+	if !d.HasChange("ios_settings.0.apple_developer_id.0.private_key") {
+		ios.AppleDeveloperId.PrivateKey = nil
+	}
+}
+
+func flattenRecaptchaEnterpriseKeyIosSettingsAppleDeveloperId(obj *KeyIosSettingsAppleDeveloperId, d *schema.ResourceData) interface{} {
+	if obj == nil || obj.Empty() {
+		return nil
+	}
+	privateKey := obj.PrivateKey
+	// Preserve state private_key when apple_developer_id is present on the server,
+	// since the API field is INPUT_ONLY and never returned on Read.
+	if privateKey == nil && d != nil {
+		if v, ok := d.Get("ios_settings.0.apple_developer_id.0.private_key").(string); ok && v != "" {
+			privateKey = dcl.String(v)
+		}
+	}
+	transformed := map[string]interface{}{
+		"key_id":      obj.KeyId,
+		"private_key": privateKey,
+		"team_id":     obj.TeamId,
+	}
+
+	return []interface{}{transformed}
 }
 
 func expandRecaptchaEnterpriseKeyTestingOptions(o interface{}) *KeyTestingOptions {

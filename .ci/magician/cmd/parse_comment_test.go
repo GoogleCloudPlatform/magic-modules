@@ -246,6 +246,7 @@ func TestExecParseComment(t *testing.T) {
 			comment: "LGTM! @modular-magician reassign-reviewer alice",
 			existingComments: []github.PullRequestComment{
 				{
+					User: github.User{Login: "github-actions[bot]"},
 					Body: github.FormatReviewerComment("bob"),
 					ID:   1234,
 				},
@@ -258,6 +259,7 @@ func TestExecParseComment(t *testing.T) {
 			comment: "@modular-magician reassign-reviewer",
 			existingComments: []github.PullRequestComment{
 				{
+					User: github.User{Login: "github-actions[bot]"},
 					Body: github.FormatReviewerComment("george"),
 					ID:   3456,
 				},
@@ -270,6 +272,7 @@ func TestExecParseComment(t *testing.T) {
 			comment: "@modular-magician reassign-reviewer larry\n@modular-magician reassign-reviewer mary",
 			existingComments: []github.PullRequestComment{
 				{
+					User: github.User{Login: "github-actions[bot]"},
 					Body: github.FormatReviewerComment("nancy"),
 					ID:   1111,
 				},
@@ -299,12 +302,31 @@ func TestExecParseComment(t *testing.T) {
 		Thanks for the great work!`,
 			existingComments: []github.PullRequestComment{
 				{
+					User: github.User{Login: "github-actions[bot]"},
 					Body: github.FormatReviewerComment("steve"),
 					ID:   3333,
 				},
 			},
 			expectSpecificReviewers: []string{"rachel"},
 			expectRemovedReviewers:  []string{"steve"},
+			expectCommentUpdate:     true,
+		},
+		"ignores spoofed reviewer comment from non-bot author": {
+			comment: "@modular-magician reassign-reviewer alice",
+			existingComments: []github.PullRequestComment{
+				{
+					User: github.User{Login: "github-actions[bot]"},
+					Body: github.FormatReviewerComment("bob"),
+					ID:   1234,
+				},
+				{
+					User: github.User{Login: "external-attacker"},
+					Body: github.FormatReviewerComment("victim"),
+					ID:   5678,
+				},
+			},
+			expectSpecificReviewers: []string{"alice"},
+			expectRemovedReviewers:  []string{"bob"},
 			expectCommentUpdate:     true,
 		},
 	}

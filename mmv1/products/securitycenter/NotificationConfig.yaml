@@ -53,6 +53,18 @@ samples:
           config_id: my-config
         test_env_vars:
           org_id: ORG_ID
+  - name: scc_notification_config_update
+    primary_resource_id: custom_notification_config
+    exclude_basic_doc: true
+    resource_id_vars:
+      topic_name: my-topic
+      config_id: my-config
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: scc_notification_config_basic
+      - name: scc_notification_config_update
+      - name: scc_notification_config_empty_filter
 parameters:
   - name: organization
     type: String

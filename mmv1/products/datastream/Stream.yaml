@@ -1712,17 +1712,11 @@ properties:
                 description: |
                   The file format.
                 required: true
-                enum_values:
-                  - FILE_FORMAT_UNSPECIFIED
-                  - PARQUET
               - name: tableFormat
                 type: String
                 description: |
                   The table format.
                 required: true
-                enum_values:
-                  - TABLE_FORMAT_UNSPECIFIED
-                  - ICEBERG
               - name: rootPath
                 type: String
                 description: |

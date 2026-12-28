@@ -17,13 +17,13 @@ func TestAccPubsubSchema_update(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckPubsubSubscriptionDestroyProducer(t),
-		ExternalProviders: map[string]resource.ExternalProvider{
-			"time": {},
-		},
+		CheckDestroy:             testAccCheckPubsubSchemaDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccPubsubSchema_basic(schema),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_pubsub_schema.foo", "revision_create_time"),
+				),
 			},
 			{
 				ResourceName:      "google_pubsub_schema.foo",
@@ -32,6 +32,9 @@ func TestAccPubsubSchema_update(t *testing.T) {
 			},
 			{
 				Config: testAccPubsubSchema_updated(schema),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_pubsub_schema.foo", "revision_create_time"),
+				),
 			},
 			{
 				ResourceName:      "google_pubsub_schema.foo",

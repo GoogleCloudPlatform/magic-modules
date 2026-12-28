@@ -1,0 +1,85 @@
+{{/* The license inside this block applies to this file
+  Copyright 2026 Google LLC. All Rights Reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License. */ -}}
+func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
+	if v == nil {
+		return nil, nil
+	}
+	l := v.([]interface{})
+	req := make([]interface{}, 0, len(l))
+{{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }}
+	rd, hasRawConfig := d.(*schema.ResourceData)
+{{- if eq $.Name "triggerConfigVariables" }}
+	basePath := cty.GetAttrPath("trigger_config_variables")
+{{- else }}
+	basePath := cty.GetAttrPath("destinations").IndexInt(0).GetAttr("pubsub").IndexInt(0).GetAttr("config_variables")
+{{- end }}
+	isConfigured := func(i int, attr string) bool {
+		if !hasRawConfig {
+			return false
+		}
+		val, diags := rd.GetRawConfigAt(basePath.IndexInt(i).GetAttr(attr))
+		return !diags.HasError() && val.IsKnown() && !val.IsNull()
+	}
+{{- end }}
+
+	for i, raw := range l {
+		_ = i
+		if raw == nil {
+			continue
+		}
+		original := raw.(map[string]interface{})
+		transformed := make(map[string]interface{})
+
+		if val := original["key"]; !tpgresource.IsEmptyValue(reflect.ValueOf(val)) {
+			transformed["key"] = val
+		}
+		// ConfigVariable.value is a proto3 oneof. Inspect raw config so explicit
+		// zero values (bool_value = false, int_value = 0) are sent without
+		// populating unset oneof siblings on other entries.
+		if val, ok := original["bool_value"]; ok && (!tpgresource.IsEmptyValue(reflect.ValueOf(val)){{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }} || isConfigured(i, "bool_value"){{- end }}) {
+			transformed["boolValue"] = val
+		}
+		if val, ok := original["int_value"]; ok && (!tpgresource.IsEmptyValue(reflect.ValueOf(val)){{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }} || isConfigured(i, "int_value"){{- end }}) {
+			transformed["intValue"] = val
+		}
+		if val, ok := original["string_value"]; ok && (!tpgresource.IsEmptyValue(reflect.ValueOf(val)){{- if not (contains $.ResourceMetadata.ProductMetadata.Compiler "terraformgoogleconversion") }} || isConfigured(i, "string_value"){{- end }}) {
+			transformed["stringValue"] = val
+		}
+		if svList, ok := original["secret_value"].([]interface{}); ok && len(svList) > 0 {
+			if svOrig, ok := svList[0].(map[string]interface{}); ok {
+				if sv := svOrig["secret_version"]; !tpgresource.IsEmptyValue(reflect.ValueOf(sv)) {
+					transformed["secretValue"] = map[string]interface{}{"secretVersion": sv}
+				}
+			}
+		}
+		if ekList, ok := original["encryption_key_value"].([]interface{}); ok && len(ekList) > 0 {
+			if ekOrig, ok := ekList[0].(map[string]interface{}); ok {
+				ekTransformed := make(map[string]interface{})
+				if t := ekOrig["type"]; !tpgresource.IsEmptyValue(reflect.ValueOf(t)) {
+					ekTransformed["type"] = t
+				}
+				if k := ekOrig["kms_key_name"]; !tpgresource.IsEmptyValue(reflect.ValueOf(k)) {
+					ekTransformed["kmsKeyName"] = k
+				}
+				if len(ekTransformed) > 0 {
+					transformed["encryptionKeyValue"] = ekTransformed
+				}
+			}
+		}
+
+		req = append(req, transformed)
+	}
+	return req, nil
+}

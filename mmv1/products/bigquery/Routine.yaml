@@ -41,6 +41,10 @@ iam_policy:
     - 'projects/{{project}}/datasets/{{dataset_id}}/routines/{{routine_id}}'
     - '{{routine_id}}'
 custom_code:
+  encoder: 'templates/terraform/encoders/bigquery_routine.go.tmpl'
+extra_metadata_fields:
+  - api_field: 'routineReference.projectId'
+    field: 'project'
 samples:
   - name: 'bigquery_routine_basic'
     primary_resource_id: 'sproc'
@@ -85,6 +89,24 @@ samples:
         resource_id_vars:
           dataset_id: 'dataset_id'
           routine_id: 'routine_id'
+  - name: 'bigquery_routine_aggregate_function'
+    primary_resource_id: 'aggregate_function'
+    resource_id_vars:
+      dataset_id: 'dataset_id'
+      routine_id: 'routine_id'
+    steps:
+      - name: 'bigquery_routine_aggregate_function'
+        vars:
+          definition_body: 'SUM(x) + y'
+          is_aggregate: 'false'
+      - name: 'bigquery_routine_aggregate_function'
+        vars:
+          definition_body: 'SUM(x) + SUM(y)'
+          is_aggregate: 'true'
+      - name: 'bigquery_routine_aggregate_function'
+        vars:
+          definition_body: 'SUM(x) + SUM(y)'
+          is_aggregate: null
   - name: 'bigquery_routine_pyspark'
     primary_resource_id: 'pyspark'
     steps:
@@ -124,13 +146,82 @@ samples:
           routine_id: 'routine_id'
   - name: 'bigquery_routine_python_function'
     primary_resource_id: 'python_function'
-    min_version: beta
     steps:
       - name: 'bigquery_routine_python_function'
         resource_id_vars:
           dataset_id: 'dataset_id'
           routine_id: 'routine_id'
-        min_version: beta
+  - name: 'bigquery_routine_spark_jar_update'
+    primary_resource_id: 'spark_jar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'dataset_id'
+      connection_id: 'connection_id'
+      connection_updated_id: 'connection_updated_id'
+      routine_id: 'routine_id'
+    steps:
+      - name: 'bigquery_routine_spark_jar_initial'
+        vars:
+          strict_mode: 'false'
+      - name: 'bigquery_routine_spark_jar_update'
+        vars:
+          strict_mode: 'true'
+      - name: 'bigquery_routine_spark_jar_update'
+        vars:
+          strict_mode: null
+  - name: 'bigquery_routine_remote_function_update'
+    primary_resource_id: 'remote_function_routine'
+    exclude_basic_doc: true
+    resource_id_vars:
+      bucket_name: 'gcf-source'
+      connection_id: 'connection_id'
+      connection2_id: 'connection2_id'
+      dataset_id: 'dataset_id'
+      routine_id: 'routine_id'
+    test_vars_overrides:
+      bucket_name: 'randomSuffix + "-gcf-source"'
+    steps:
+      - name: 'bigquery_routine_remote_function_test'
+      - name: 'bigquery_routine_remote_function_test_update'
+  - name: 'bigquery_routine_python_function_update'
+    primary_resource_id: 'python_function'
+    min_version: beta
+    exclude_basic_doc: true
+    external_providers:
+      - 'time'
+    resource_id_vars:
+      dataset_id: 'dataset_id'
+      connection_id: 'connection_id'
+      bucket_name: 'bucket'
+      routine_id: 'routine_id'
+    test_vars_overrides:
+      bucket_name: '"tf-test-bucket-" + randomSuffix'
+    steps:
+      - name: 'bigquery_routine_python_function_initial'
+      - name: 'bigquery_routine_python_function_update'
+      - name: 'bigquery_routine_python_function_update_volume_mounts'
+  - name: 'bigquery_routine_table_type_update'
+    primary_resource_id: 'sproc'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'dataset_id'
+      routine_id: 'routine_id'
+    steps:
+      - name: 'bigquery_routine_table_type'
+      - name: 'bigquery_routine_table_type_update'
+  - name: 'bigquery_routine_python_options_update'
+    primary_resource_id: 'python_function'
+    exclude_basic_doc: true
+    resource_id_vars:
+      dataset_id: 'dataset_id'
+      connection_id: 'connection_id'
+      connection2_id: 'connection2_id'
+      routine_id: 'routine_id'
+    steps:
+      - name: 'bigquery_routine_python_options_full'
+      - name: 'bigquery_routine_python_options_update'
+      - name: 'bigquery_routine_python_options_unset_fields'
+      - name: 'bigquery_routine_python_options_unset_options'
 parameters:
 properties:
   - name: 'routineReference'
@@ -159,6 +250,7 @@ properties:
       - 'SCALAR_FUNCTION'
       - 'PROCEDURE'
       - 'TABLE_VALUED_FUNCTION'
+      - 'AGGREGATE_FUNCTION'
   - name: 'creationTime'
     type: Integer
     description: |
@@ -247,6 +339,13 @@ properties:
                       or replaced STRUCT field type with RECORD field type, we currently cannot
                       suppress the recurring diff this causes. As a workaround, we recommend using
                       the schema as returned by the API.
+        - name: 'isAggregate'
+          type: Boolean
+          description: |
+            Whether the argument is an aggregate function parameter. Can only be set when
+            `routine_type` is `AGGREGATE_FUNCTION`. If `false`, it is equivalent to adding a
+            `NOT AGGREGATE` clause in DDL; if unset or `true`, it is equivalent to omitting the
+            `NOT AGGREGATE` clause.
   - name: 'returnType'
     type: JsonValue
     description: |
@@ -301,6 +400,14 @@ properties:
     enum_values:
       - 'DEFINER'
       - 'INVOKER'
+  - name: 'strictMode'
+    type: Boolean
+    description: |
+      Use this option to catch many common errors in a procedure body. If `true` (the API
+      default), the procedure body is further checked for errors such as non-existent tables or
+      columns, and the request fails if the body fails any of these checks. If `false`, the
+      procedure body is checked only for syntax. For procedures that invoke themselves
+      recursively, set this to `false` to avoid non-existent procedure errors during validation.
   - name: 'sparkOptions'
     type: NestedObject
     description: |
@@ -397,7 +504,6 @@ properties:
     type: NestedObject
     description: |
       Options for a user-defined Python function.
-    min_version: beta
     properties:
       - name: 'entryPoint'
         type: String
@@ -419,7 +525,6 @@ properties:
     description: |
       Options for the runtime of the external system.
       This field is only applicable for Python UDFs.
-    min_version: beta
     properties:
       - name: 'containerMemory'
         type: String
@@ -463,6 +568,7 @@ properties:
           managed function. When volume mounts are set, `runtime_connection` must
           also be set. For more information, see [Create a Python UDF with volume
           mounts](https://cloud.google.com/bigquery/docs/user-defined-functions-python#volume-mounts).
+        min_version: beta
         item_type:
           type: NestedObject
           properties:

@@ -1,5 +1,5 @@
 // Note: Global external IP addresses and internal IP addresses are always Premium Tier.
-// An address with type INTERNAL cannot have a network tier
-if addressTypeProp != "INTERNAL" {
+// An address with type INTERNAL cannot have a network tier unless explicitly set to PREMIUM.
+if _, ok := obj["networkTier"]; !ok && addressTypeProp != "INTERNAL" {
     obj["networkTier"] = "PREMIUM"
 }

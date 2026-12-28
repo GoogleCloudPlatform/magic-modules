@@ -124,6 +124,16 @@ exported:
 
 * `number` - The numeric identifier of the project.
 
+* `configured_capabilities` - If this project is a Management Project, list of capabilities configured on the parent folder. Note, presence of any capability implies that this is a Management Project. Example: `folders/123/capabilities/app-management`.
+
+* `create_time` - Creation time in RFC3339 UTC "Zulu" format.
+
+* `is_management_project` - If `true`, this project is a Management Project. A Management Project manages dedicated project groups for specific purposes (e.g., agent management or app management).
+
+* `lifecycle_state` - The Project lifecycle state.
+
+* `management_type` - The type of Management Project. This field is only populated if `is_management_project` is `true`. Possible values are: `"MANAGEMENT_TYPE_UNSPECIFIED"`, `"SELF_MANAGED"`, `"HUB"`.
+
 ## Timeouts
 
 This resource provides the following

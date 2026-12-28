@@ -1,0 +1,8 @@
+resource "google_compute_instance_settings" "{{$.PrimaryResourceId}}" {
+  zone = "us-east5-c"
+  metadata {
+    items = {
+      foo = "baz"
+    }
+  }
+}

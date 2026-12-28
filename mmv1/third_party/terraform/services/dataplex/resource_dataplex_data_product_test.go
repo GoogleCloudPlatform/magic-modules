@@ -20,6 +20,7 @@ func TestAccDataplexDataProduct_update(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataplexDataProductDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				// STEP 1: Initial Creation

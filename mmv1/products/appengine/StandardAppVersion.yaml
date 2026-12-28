@@ -131,6 +131,38 @@ samples:
           sa_email: gae-sa
         ignore_read_extra:
           - delete_service_on_destroy
+  - name: app_engine_standard_app_version_error_handlers
+    primary_resource_id: gae_std_app_ver_err
+    resource_id_vars:
+      service_id: err-service
+      bucket_name: gae-bkt-err-handlers
+      sa_email: gae-err-sa
+    ignore_read_extra:
+      - delete_service_on_destroy
+    steps:
+      - name: app_engine_standard_app_version_error_handlers
+        vars:
+          first_error_code: ERROR_CODE_DEFAULT
+          first_mime_type: text/html
+          second_error_code: ERROR_CODE_OVER_QUOTA
+          second_mime_type: text/plain
+          second_static_file: error_over_quota.txt
+        # mime_type is not returned by the API
+        ignore_read_extra:
+          - error_handlers.0.mime_type
+          - error_handlers.1.mime_type
+      - name: app_engine_standard_app_version_error_handlers
+        vars:
+          first_error_code: ERROR_CODE_DOS_API_DENIAL
+          first_mime_type: application/xhtml+xml
+          second_error_code: ERROR_CODE_TIMEOUT
+          second_mime_type: text/xml
+          second_static_file: error_timeout.html
+        ignore_read_extra:
+          - error_handlers.0.mime_type
+          - error_handlers.1.mime_type
+      - name: app_engine_standard_app_version_error_handlers_defaults
+      - name: app_engine_standard_app_version_error_handlers_unset
 virtual_fields:
   - name: noop_on_destroy
     description: |
@@ -294,6 +326,36 @@ properties:
                 Whether files should also be uploaded as code data. By default, files declared in static file handlers are uploaded as
                 static data and are only served to end users; they cannot be read by the application. If enabled, uploads are charged
                 against both your code and static data storage resource quotas.
+  - name: errorHandlers
+    type: Array
+    description: |
+      Custom static error pages. Limited to 10KB per page.
+    custom_flatten: templates/terraform/custom_flatten/appengine_appversion_error_handlers.go.tmpl
+    item_type:
+      type: NestedObject
+      properties:
+        - name: errorCode
+          type: Enum
+          description: |
+            Error condition this handler applies to.
+          default_value: ERROR_CODE_DEFAULT
+          enum_values:
+            - ERROR_CODE_DEFAULT
+            - ERROR_CODE_OVER_QUOTA
+            - ERROR_CODE_DOS_API_DENIAL
+            - ERROR_CODE_TIMEOUT
+        - name: mimeType
+          type: String
+          description: |
+            MIME type of file. Defaults to `text/html`.
+            As this field is not returned by the API, Terraform will not detect changes made outside of Terraform.
+          ignore_read: true
+        - name: staticFile
+          type: String
+          description: |
+            Static file content to be served for this error, specified as the path of a file
+            included in `deployment` (for example, the `name` of one of its `files`).
+          required: true
   - name: libraries
     type: Array
     description: |

@@ -19,8 +19,15 @@ if d.HasChange("connected_repositories") {
 
 	// send remove repo requests.
 	for _, repo := range removeRepos {
+		repoMap, ok := repo.(map[string]interface{})
+		if !ok {
+			return fmt.Errorf("Error reading connected repository to remove")
+		}
 		obj := make(map[string]interface{})
-		obj["connectedRepository"] = repo
+		obj["connectedRepository"] = map[string]interface{}{
+			"projectKey": repoMap["project_key"],
+			"repoSlug":   repoMap["repo_slug"],
+		}
 		_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 			Config: config,
 			Method: "POST",
@@ -43,9 +50,16 @@ if d.HasChange("connected_repositories") {
 		}
 		var requests []interface{}
 		for _, repo := range createRepos {
+			repoMap, ok := repo.(map[string]interface{})
+			if !ok {
+				return fmt.Errorf("Error reading connected repository to create")
+			}
 			connectedRepo := make(map[string]interface{})
 			connectedRepo["parent"] = parent
-			connectedRepo["repo"] = repo
+			connectedRepo["repo"] = map[string]interface{}{
+				"projectKey": repoMap["project_key"],
+				"repoSlug":   repoMap["repo_slug"],
+			}
 
 			connectedRepoRequest := make(map[string]interface{})
 			connectedRepoRequest["parent"] = parent

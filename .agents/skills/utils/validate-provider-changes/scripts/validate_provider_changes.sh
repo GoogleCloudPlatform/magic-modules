@@ -45,7 +45,7 @@ Options:
 
 Arguments:
   base_ref        Git ref to compare against (default: merge base with
-                  origin/main, upstream/main, or main).
+                  upstream/main, origin/main, or main).
 EOF
 }
 
@@ -102,8 +102,8 @@ fi
 
 # 3. Determine base ref
 if [ -z "$BASE_REF" ]; then
-  # Try to find the merge base with origin/main, fallback to upstream/main, fallback to main
-  BASE_REF=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD upstream/main 2>/dev/null || git merge-base HEAD main 2>/dev/null || echo "main")
+  # Try to find the merge base with upstream/main, fallback to origin/main, fallback to main
+  BASE_REF=$(git merge-base HEAD upstream/main 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null || echo "main")
 fi
 
 echo -e "${BLUE}Comparing current changes against base ref: ${YELLOW}${BASE_REF}${NC}"
@@ -188,16 +188,11 @@ sys.exit(1)
 
 # 6. Build current mmv1 binary in the current context (once for all checks)
 echo -e "${BLUE}Building current mmv1 binary...${NC}"
-if [ -f "MODULE.bazel" ] && command -v bazel &> /dev/null; then
-  bazel build //mmv1
-  MM_BINARY="$(pwd)/bazel-bin/mmv1/mmv1_/mmv1"
-else
-  (
-    cd mmv1
-    go build -o ../bin/mmv1 .
-  )
-  MM_BINARY="$(pwd)/bin/mmv1"
-fi
+(
+  cd mmv1
+  go build -trimpath -o ../bin/mmv1 .
+)
+MM_BINARY="$(pwd)/bin/mmv1"
 
 # 7. Create temporary worktree for base commit (once for all checks)
 echo -e "${BLUE}Creating temporary worktree for base commit ${YELLOW}${BASE_REF}${BLUE}...${NC}"
@@ -358,7 +353,7 @@ run_version_checks() {
     echo -e "${BLUE}[${VERSION_UPPER}] Compiling diff-processor tool...${NC}"
     go mod tidy >/dev/null 2>&1
     mkdir -p bin/
-    go build -o ./bin/diff-processor .
+    go build -trimpath -o ./bin/diff-processor .
   )
 
   local HAS_ERR=0

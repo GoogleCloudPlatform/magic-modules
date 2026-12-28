@@ -4,4 +4,8 @@ if v := res["state"]; v == "DELETION_INITIATED" {
 	return nil, nil
 }
 
+if err := normalizeBackupDRAutoProtectionPolicyBindingScope(d, meta, res); err != nil {
+	return nil, err
+}
+
 return res, nil

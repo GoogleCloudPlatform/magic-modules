@@ -23,6 +23,8 @@ resource "google_discovery_engine_search_engine" "basic" {
 resource "google_discovery_engine_widget_config" "basic" {
   location                            = google_discovery_engine_search_engine.basic.location
   engine_id                           = google_discovery_engine_search_engine.basic.engine_id
+  display_name                        = "{{index $.Vars "display_name"}}"
+  enable_result_score                 = {{index $.Vars "enable_result_score"}}
   access_settings {
     enable_web_app                    = true
     workforce_identity_pool_provider  = "locations/global/workforcePools/workforce-pool-id/providers/workforce-pool-provider"

@@ -23,6 +23,7 @@ import (
 	"unicode"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
 )
 
@@ -52,6 +53,10 @@ type Product struct {
 
 	// The API versions of this product
 	Versions []*product.Version
+
+	// VersionedUrl is the base URL used for interface-based versioning (IBV)
+	// requests across all provider versions when a resource has api_version set.
+	VersionedUrl string `yaml:"versioned_url,omitempty"`
 
 	// The service name from CAI asset name, e.g. bigtable.googleapis.com.
 	CaiAssetService string `yaml:"cai_asset_service,omitempty"`
@@ -128,9 +133,69 @@ func (p *Product) Validate() {
 		v.Validate(p.Name)
 	}
 
+	if p.VersionedUrl != "" {
+		if n := len(google.ExtractTemplateVariables(p.VersionedUrl)); n > 1 {
+			log.Fatalf("`versioned_url` %q for product %s must contain at most one template variable (e.g. {{location}} or {{region}}), found %d", p.VersionedUrl, p.Name, n)
+		}
+	}
+
 	if p.RepByDefault {
 		log.Fatalf("cannot set `rep_by_default` to true for product %s", p.Name)
 	}
+}
+
+// ValidateSequentialTestGroups checks product-wide naming and collision
+// invariants across all sequential_test_group samples in p.
+func (p *Product) ValidateSequentialTestGroups() (es []error) {
+	if p == nil || len(p.Objects) == 0 {
+		return nil
+	}
+
+	activeObjs := make([]*Resource, 0, len(p.Objects))
+	for _, obj := range p.Objects {
+		if obj == nil || obj.IsExcluded() {
+			continue
+		}
+		activeObjs = append(activeObjs, obj)
+	}
+	slices.SortStableFunc(activeObjs, func(a, b *Resource) int {
+		return strings.Compare(a.Name, b.Name)
+	})
+
+	seenSubtests := make(map[string]string) // groupKey + "\x00" + subtestName -> description
+	seenHelpers := make(map[string]string)  // helperFunc -> description with group
+
+	for _, obj := range activeObjs {
+		for _, s := range obj.Samples {
+			if s == nil || s.ExcludeTest || s.SequentialTestGroup == "" {
+				continue
+			}
+			key := s.SequentialTestGroup
+
+			desc := fmt.Sprintf("resource %s sample %q", obj.Name, s.Name)
+			subtestName := s.SequentialSubtestName(obj.Name)
+			subtestKey := key + "\x00" + subtestName
+			subtestCollided := false
+			if prev, exists := seenSubtests[subtestKey]; exists {
+				subtestCollided = true
+				es = append(es, fmt.Errorf("product %s: sequential_test_group %q has duplicate subtest name %q between %s and %s", p.Name, key, subtestName, prev, desc))
+			} else {
+				seenSubtests[subtestKey] = desc
+			}
+
+			helperFunc := s.SequentialTestFuncName(p.Name, obj.Name)
+			helperDesc := fmt.Sprintf("%s (group %q)", desc, key)
+			if prev, exists := seenHelpers[helperFunc]; exists {
+				if !subtestCollided {
+					es = append(es, fmt.Errorf("product %s: duplicate sequential helper function %q between %s and %s", p.Name, helperFunc, prev, helperDesc))
+				}
+			} else {
+				seenHelpers[helperFunc] = helperDesc
+			}
+		}
+	}
+
+	return es
 }
 
 // ====================
@@ -308,11 +373,18 @@ func Merge(self, otherObj reflect.Value, version string) {
 	// Skip merge if otherObj targets a higher version than what is being generated
 	for i := 0; i < otherObj.NumField(); i++ {
 		if otherObj.Type().Field(i).Name == "MinVersion" {
-			for j := slices.Index(product.ORDER, version) + 1; j < len(product.ORDER); j++ {
-				if otherObj.Field(i).String() == product.ORDER[j] {
-					return
-				}
+			otherMinVersion := otherObj.Field(i).String()
+			if otherMinVersion == "" {
+				break
 			}
+			otherIdx := slices.Index(product.ORDER, otherMinVersion)
+			if otherIdx == -1 {
+				log.Fatalf("invalid min_version %q on %s override; must be one of %v", otherMinVersion, otherObj.Type(), product.ORDER)
+			}
+			if otherIdx > slices.Index(product.ORDER, version) {
+				return
+			}
+			break
 		}
 	}
 
@@ -320,6 +392,11 @@ func Merge(self, otherObj reflect.Value, version string) {
 
 		// skip unexported fields
 		if !selfObj.Field(i).CanSet() {
+			continue
+		}
+
+		// Preserve selfObj.MinVersion; otherObj.MinVersion only gates whether the override applies.
+		if selfObj.Type().Field(i).Name == "MinVersion" {
 			continue
 		}
 
@@ -348,6 +425,11 @@ func Merge(self, otherObj reflect.Value, version string) {
 			} else {
 				selfObj.Field(i).Set(otherObj.Field(i))
 			}
+		} else if selfObj.Field(i).Type() == reflect.TypeOf(resource.CustomCode{}) {
+			// Merge custom_code key by key rather than replacing the whole block, so
+			// an override only needs to set the hooks it adds or changes, and hooks
+			// later added to the base resource are not silently dropped.
+			Merge(selfObj.Field(i), otherObj.Field(i), version)
 		} else {
 			selfObj.Field(i).Set(otherObj.Field(i))
 		}
@@ -368,6 +450,16 @@ func DeepMerge(arr1, arr2 reflect.Value, version string) {
 	// than allowing for a merge of the two arrays
 	if arr1.Index(0).Kind() == reflect.String {
 		arr1.Set(arr2)
+		return
+	}
+
+	// Struct slices without a Name field (e.g. ExtraMetadataFields) cannot be keyed by Name; append entries.
+	firstElem := arr1.Index(0)
+	if firstElem.Kind() == reflect.Ptr {
+		firstElem = firstElem.Elem()
+	}
+	if firstElem.Kind() == reflect.Struct && !firstElem.FieldByName("Name").IsValid() {
+		arr1.Set(reflect.AppendSlice(arr1, arr2))
 		return
 	}
 

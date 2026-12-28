@@ -154,6 +154,9 @@ var (
 		"boot_disk.0.initialize_params.0.resource_policies",
 		"boot_disk.0.initialize_params.0.architecture",
 		"boot_disk.0.initialize_params.0.replica_zones",
+		"boot_disk.0.initialize_params.0.description",
+		"boot_disk.0.initialize_params.0.disk_name",
+		"boot_disk.0.initialize_params.0.licenses",
 	}
 
 	schedulingKeys = []string{
@@ -169,11 +172,11 @@ var (
 		"scheduling.0.max_run_duration",
 		"scheduling.0.on_instance_stop_action",
 		"scheduling.0.host_error_timeout_seconds",
+		"scheduling.0.graceful_shutdown",
 {{- if ne $.TargetVersionName "ga" }}
 		"scheduling.0.maintenance_interval",
-		"scheduling.0.graceful_shutdown",
-		"scheduling.0.skip_guest_os_shutdown",
 {{- end }}
+		"scheduling.0.skip_guest_os_shutdown",
 		"scheduling.0.preemption_notice_duration",
 		"scheduling.0.local_ssd_recovery_timeout",
 	}
@@ -635,6 +638,37 @@ func ResourceComputeInstance() *schema.Resource {
 											DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
 										},
 									},
+
+									"description": {
+										Type:         schema.TypeString,
+										Optional:     true,
+										ForceNew:     true,
+										AtLeastOneOf: initializeParamsKeys,
+										Description:  `An optional description of the disk.`,
+									},
+
+									"disk_name": {
+										Type:         schema.TypeString,
+										Optional:     true,
+										Computed:     true,
+										ForceNew:     true,
+										AtLeastOneOf: initializeParamsKeys,
+										ValidateFunc: verify.ValidateRFC1035Name(1, 63),
+										Description:  `Specifies the disk name. If not specified, the default is to use the name of the instance.`,
+									},
+
+									"licenses": {
+										Type:         schema.TypeList,
+										Optional:     true,
+										Computed:     true,
+										ForceNew:     true,
+										AtLeastOneOf: initializeParamsKeys,
+										Description:  `A list of publicly visible licenses. Reserved for Google's use.`,
+										Elem: &schema.Schema{
+											Type:             schema.TypeString,
+											DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
+										},
+									},
 								},
 							},
 						},
@@ -668,6 +702,53 @@ func ResourceComputeInstance() *schema.Resource {
 							ForceNew:         true,
 							DiffSuppressFunc: DisksForceAttachDiffSuppress,
 							Description:      `Whether to force attach the regional disk even if it's currently attached to another instance. If you try to force attach a zonal disk to an instance, you will receive an error. Setting this parameter cause VM recreation.`,
+						},
+
+						"architecture": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `The architecture of the attached disk.`,
+						},
+
+						"boot": {
+							Type:        schema.TypeBool,
+							Computed:    true,
+							Description: `Indicates that this is a boot disk.`,
+						},
+
+						"index": {
+							Type:        schema.TypeInt,
+							Computed:    true,
+							Description: `A zero-based index to this disk, where 0 is reserved for the boot disk.`,
+						},
+
+						"kind": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Type of the resource. Always compute#attachedDisk for attached disks.`,
+						},
+
+						"licenses": {
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: `Any valid publicly visible licenses.`,
+							Elem: &schema.Schema{
+								Type: schema.TypeString,
+							},
+						},
+
+						"saved_state": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `For LocalSSD disks on VM Instances in STOPPED or SUSPENDED state, this field is set to PRESERVED if the LocalSSD data has been saved to a persistent location by customer request.`,
+						},
+
+						"shielded_instance_initial_state": computeInstanceDiskShieldedInstanceInitialStateSchema(),
+
+						"type": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Specifies the type of the disk, either SCRATCH or PERSISTENT.`,
 						},
 					},
 				},
@@ -801,13 +882,16 @@ func ResourceComputeInstance() *schema.Resource {
 										Optional:    true,
 										Description: `The DNS domain name for the public PTR record.`,
 									},
-									{{- if ne $.TargetVersionName "ga" }}
+									"name": {
+										Type:        schema.TypeString,
+										Computed:    true,
+										Description: `The name of this access configuration.`,
+									},
 									"security_policy": {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: `A full or partial URL to a security policy to add to this instance. If this field is set to an empty string it will remove the associated security policy.`,
 									},
-									{{- end }}
 								},
 							},
 						},
@@ -916,13 +1000,11 @@ func ResourceComputeInstance() *schema.Resource {
 										ForceNew:    true,
 										Description: `The name of this access configuration. In ipv6AccessConfigs, the recommended name is External IPv6.`,
 									},
-									{{- if ne $.TargetVersionName "ga" }}
 									"security_policy": {
 										Type:        schema.TypeString,
 										Computed:    true,
 										Description: `A full or partial URL to a security policy to add to this instance. If this field is set to an empty string it will remove the associated security policy.`,
 									},
-									{{- end }}
 								},
 							},
 						},
@@ -957,13 +1039,11 @@ func ResourceComputeInstance() *schema.Resource {
 							Description: `The networking queue count that's specified by users for the network interface. Both Rx and Tx queues will be set to this number. It will be empty if not specified.`,
 						},
 
-						{{ if ne $.TargetVersionName `ga` -}}
 						"security_policy": {
 							Type:        schema.TypeString,
 							Optional:    true,
 							Description: `A full or partial URL to a security policy to add to this instance. If this field is set to an empty string it will remove the associated security policy.`,
 						},
-						{{- end }}
 					},
 				},
 			},
@@ -1061,6 +1141,53 @@ func ResourceComputeInstance() *schema.Resource {
 							DiffSuppressFunc: DisksForceAttachDiffSuppress,
 							Description: `Whether to force attach the regional disk even if it's currently attached to another instance. If you try to force attach a zonal disk to an instance, you will receive an error. Setting this parameter cause VM recreation.`,
 						},
+
+						"architecture": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `The architecture of the attached disk.`,
+						},
+
+						"boot": {
+							Type:        schema.TypeBool,
+							Computed:    true,
+							Description: `Indicates that this is a boot disk.`,
+						},
+
+						"index": {
+							Type:        schema.TypeInt,
+							Computed:    true,
+							Description: `A zero-based index to this disk, where 0 is reserved for the boot disk.`,
+						},
+
+						"kind": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Type of the resource. Always compute#attachedDisk for attached disks.`,
+						},
+
+						"licenses": {
+							Type:        schema.TypeList,
+							Computed:    true,
+							Description: `Any valid publicly visible licenses.`,
+							Elem: &schema.Schema{
+								Type: schema.TypeString,
+							},
+						},
+
+						"saved_state": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `For LocalSSD disks on VM Instances in STOPPED or SUSPENDED state, this field is set to PRESERVED if the LocalSSD data has been saved to a persistent location by customer request.`,
+						},
+
+						"shielded_instance_initial_state": computeInstanceDiskShieldedInstanceInitialStateSchema(),
+
+						"type": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Specifies the type of the disk, either SCRATCH or PERSISTENT.`,
+						},
 					},
 				},
 			},
@@ -1128,6 +1255,29 @@ func ResourceComputeInstance() *schema.Resource {
 							Type:         schema.TypeMap,
 							Optional:     true,
 							Description:  `A map of resource manager tags. Resource manager tag keys and values have the same definition as resource manager tags. Keys must be in the format tagKeys/{tag_key_id}, and values are in the format tagValues/456. The field is ignored (both PUT & PATCH) when empty.`,
+						},
+						"request_valid_for_duration": {
+							Type:        schema.TypeList,
+							Optional:    true,
+							MaxItems:    1,
+							ForceNew:    true,
+							Description: `Relative deadline for waiting for capacity when creating a Flex Start instance.`,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"seconds": {
+										Type:        schema.TypeInt,
+										Required:    true,
+										ForceNew:    true,
+										Description: `Span of time at a resolution of a second. Must be from 0 to 315,576,000,000 inclusive.`,
+									},
+									"nanos": {
+										Type:        schema.TypeInt,
+										Optional:    true,
+										ForceNew:    true,
+										Description: `Span of time that's a fraction of a second at nanosecond resolution. Durations less than one second are represented with a 0 seconds field and a positive nanos field. Must be from 0 to 999,999,999 inclusive.`,
+									},
+								},
+							},
 						},
 					},
 				},
@@ -1369,7 +1519,6 @@ be from 0 to 999,999,999 inclusive.`,
 								},
 							},
 						},
-						{{ if ne $.TargetVersionName `ga` -}}
 						"graceful_shutdown": {
 							Type:        schema.TypeList,
 							Optional:    true,
@@ -1417,7 +1566,6 @@ be from 0 to 999,999,999 inclusive.`,
 							Default:     false,
 							Description: `Default is false and there will be 120 seconds between GCE ACPI G2 Soft Off and ACPI G3 Mechanical Off for Standard VMs and 30 seconds for Spot VMs.`,
 						},
-						{{- end }}
 						"preemption_notice_duration": {
 							Type:        schema.TypeList,
 							Optional:    true,
@@ -1469,6 +1617,36 @@ be from 0 to 999,999,999 inclusive.`,
 							ValidateFunc: validation.IntAtLeast(375),
 							Default:      375,
 							Description:  `The size of the disk in gigabytes. One of 375 or 3000.`,
+						},
+						"architecture": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `The architecture of the attached disk.`,
+						},
+						"boot": {
+							Type:        schema.TypeBool,
+							Computed:    true,
+							Description: `Indicates that this is a boot disk.`,
+						},
+						"index": {
+							Type:        schema.TypeInt,
+							Computed:    true,
+							Description: `A zero-based index to this disk, where 0 is reserved for the boot disk.`,
+						},
+						"kind": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Type of the resource. Always compute#attachedDisk for attached disks.`,
+						},
+						"saved_state": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `For LocalSSD disks on VM Instances in STOPPED or SUSPENDED state, this field is set to PRESERVED if the LocalSSD data has been saved to a persistent location by customer request.`,
+						},
+						"type": {
+							Type:        schema.TypeString,
+							Computed:    true,
+							Description: `Specifies the type of the disk, either SCRATCH or PERSISTENT.`,
 						},
 					},
 				},
@@ -1762,6 +1940,20 @@ be from 0 to 999,999,999 inclusive.`,
 				Description:  `Action to be taken when a customer's encryption key is revoked. Supports "STOP" and "NONE", with "NONE" being the default.`,
 			},
 
+			"local_ssd_encryption_mode": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: `Specifies which method should be used for encrypting the Local SSDs attached to the VM. Possible values include STANDARD_ENCRYPTION and EPHEMERAL_KEY_ENCRYPTION. For more information, see the Compute Engine API documentation.`,
+			},
+
+			"private_ipv6_google_access": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: `The private IPv6 google access type for the VM. If not specified, uses INHERIT_FROM_SUBNETWORK as default. Possible values include INHERIT_FROM_SUBNETWORK, ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE, and ENABLE_BIDIRECTIONAL_ACCESS_TO_GOOGLE. For more information, see the Compute Engine API documentation.`,
+			},
+
 			"instance_encryption_key": {
 				Type:        schema.TypeList,
 				MaxItems:    1,
@@ -2030,6 +2222,12 @@ func expandComputeInstance(project string, d *schema.ResourceData, config *trans
 	if v := d.Get("key_revocation_action_type").(string); v != "" {
 		instance["keyRevocationActionType"] = v
 	}
+	if v := d.Get("local_ssd_encryption_mode").(string); v != "" {
+		instance["localSsdEncryptionMode"] = v
+	}
+	if v := d.Get("private_ipv6_google_access").(string); v != "" {
+		instance["privateIpv6GoogleAccess"] = v
+	}
 	if instanceEncryptionKey := expandComputeInstanceEncryptionKey(d); instanceEncryptionKey != nil {
 		instance["instanceEncryptionKey"] = instanceEncryptionKey
 	}
@@ -2188,12 +2386,10 @@ func resourceComputeInstanceCreate(d *schema.ResourceData, meta interface{}) err
 		return err
 	}
 
-	{{ if ne $.TargetVersionName `ga` -}}
 	securityPolicies, err := computeInstanceMapSecurityPoliciesCreate(d, config)
 	if err != nil {
 		return err
 	}
-	{{- end }}
 
 	log.Printf("[INFO] Requesting instance creation")
 	instanceBody := instance
@@ -2259,12 +2455,10 @@ func resourceComputeInstanceCreate(d *schema.ResourceData, meta interface{}) err
 		return waitErr
 	}
 
-	{{ if ne $.TargetVersionName `ga` -}}
 	err = computeInstanceAddSecurityPolicy(d, config, securityPolicies, project, z, userAgent, d.Get("name").(string))
 	if err != nil {
 		return fmt.Errorf("Error creating instance while setting the security policies: %s", err)
 	}
-	{{- end }}
 
 	err = waitUntilInstanceHasDesiredStatus(config, d, "RUNNING")
 	if err != nil {
@@ -2304,11 +2498,9 @@ func resourceComputeInstanceRead(d *schema.ResourceData, meta interface{}) error
 		return err
 	}
 
-	{{ if ne $.TargetVersionName `ga` -}}
 	// Read from state before calling the helper, which will overwrite scheduling with the API
 	// response. The API doesn't persist nanos, so we restore it afterward to avoid a diff.
 	savedNanos, hadNanos := d.GetOk("scheduling.0.graceful_shutdown.0.max_duration.0.nanos")
-	{{- end }}
 
 	instanceZone, _ := instance["zone"].(string)
 	zone := tpgresource.GetResourceNameFromSelfLink(instanceZone)
@@ -2348,7 +2540,6 @@ func resourceComputeInstanceRead(d *schema.ResourceData, meta interface{}) error
 		"host": sshIP,
 	})
 
-	{{ if ne $.TargetVersionName `ga` -}}
 	// Workaround: restore nanos from state since the API doesn't persist it (see comment above).
 	if hadNanos {
 		schedulingMap, _ := instance["scheduling"].(map[string]interface{})
@@ -2363,7 +2554,6 @@ func resourceComputeInstanceRead(d *schema.ResourceData, meta interface{}) error
 			return fmt.Errorf("Error setting scheduling: %s", err)
 		}
 	}
-	{{- end }}
 
 	instanceName, _ := instance["name"].(string)
 	d.SetId(fmt.Sprintf("projects/%s/zones/%s/instances/%s", project, zone, instanceName))
@@ -2410,7 +2600,7 @@ func populateComputeInstanceResourceData(d *schema.ResourceData, instance map[st
 	}
 	// Set the networks
 	networkInterfacesRaw, _ := instance["networkInterfaces"].([]interface{})
-	networkInterfaces, _, _, _, err := flattenNetworkInterfaces(d, config, networkInterfacesRaw)
+	networkInterfaces, _, _, _, err := flattenInstanceNetworkInterfaces(d, config, networkInterfacesRaw)
 	if err != nil {
 		return err
 	}
@@ -2512,9 +2702,17 @@ func populateComputeInstanceResourceData(d *schema.ResourceData, instance map[st
 			}
 			adIndex, inConfig := attachedDiskSources[sourceLink]
 			di := map[string]interface{}{
-				"source":      tpgresource.ConvertSelfLinkToV1(diskSource),
-				"device_name": disk["deviceName"],
-				"mode":        disk["mode"],
+				"source":                          tpgresource.ConvertSelfLinkToV1(diskSource),
+				"device_name":                     disk["deviceName"],
+				"mode":                            disk["mode"],
+				"architecture":                    disk["architecture"],
+				"boot":                            disk["boot"],
+				"index":                           getInt(disk["index"]),
+				"kind":                            disk["kind"],
+				"licenses":                        flattenComputeInstanceDiskLicenses(disk["licenses"]),
+				"saved_state":                     disk["savedState"],
+				"shielded_instance_initial_state": flattenComputeInstanceDiskShieldedInstanceInitialState(disk["shieldedInstanceInitialState"]),
+				"type":                            disk["type"],
 			}
 			if key, ok := disk["diskEncryptionKey"].(map[string]interface{}); ok {
 				if inConfig {
@@ -2577,12 +2775,6 @@ func populateComputeInstanceResourceData(d *schema.ResourceData, instance map[st
 		return fmt.Errorf("Error setting scratch_disk: %s", err)
 	}
 
-{{ if eq $.TargetVersionName `ga` -}}
-	schedulingMap, _ := instance["scheduling"].(map[string]interface{})
-	if err := d.Set("scheduling", flattenScheduling(schedulingMap)); err != nil {
-		return fmt.Errorf("Error setting scheduling: %s", err)
-	}
-{{ else -}}
 	// Workaroud: API doesn't update the scheduling.graceful_shutdown.max_duration.nanos field.
 	// To avoid diff, we need to set the value from the state not from API response.
 	schedulingMap, _ := instance["scheduling"].(map[string]interface{})
@@ -2598,7 +2790,6 @@ func populateComputeInstanceResourceData(d *schema.ResourceData, instance map[st
 	if err := d.Set("scheduling", scheduling); err != nil {
 		return fmt.Errorf("Error setting scheduling: %s", err)
 	}
-{{- end }}
 
 	instanceGuestAccelerators, _ := instance["guestAccelerators"].([]interface{})
 	if err := d.Set("guest_accelerator", flattenGuestAccelerators(instanceGuestAccelerators)); err != nil {
@@ -2669,6 +2860,12 @@ func populateComputeInstanceResourceData(d *schema.ResourceData, instance map[st
 	}
 	if err := d.Set("key_revocation_action_type", instance["keyRevocationActionType"]); err != nil {
 		return fmt.Errorf("Error setting key_revocation_action_type: %s", err)
+	}
+	if err := d.Set("local_ssd_encryption_mode", instance["localSsdEncryptionMode"]); err != nil {
+		return fmt.Errorf("Error setting local_ssd_encryption_mode: %s", err)
+	}
+	if err := d.Set("private_ipv6_google_access", instance["privateIpv6GoogleAccess"]); err != nil {
+		return fmt.Errorf("Error setting private_ipv6_google_access: %s", err)
 	}
 	instanceEncryptionKeyMap, _ := instance["instanceEncryptionKey"].(map[string]interface{})
 	if err := d.Set("instance_encryption_key", flattenComputeInstanceEncryptionKey(instanceEncryptionKeyMap)); err != nil {
@@ -2962,6 +3159,7 @@ func resourceComputeInstanceUpdate(d *schema.ResourceData, meta interface{}) err
 				if err != nil {
 					return fmt.Errorf("Error updating params: %s", err)
 				}
+				delete(paramsMap, "requestValidForDuration")
 				instMap["params"] = paramsMap
 
 				stripInitializeParams(instMap)
@@ -3083,7 +3281,6 @@ func resourceComputeInstanceUpdate(d *schema.ResourceData, meta interface{}) err
 		return fmt.Errorf("Instance had unexpected number of network interfaces: %d", len(instNics))
 	}
 
-	{{ if ne $.TargetVersionName `ga` -}}
 	updateSecurityPolicy := false
 	for i := 0; i < len(instNics); i++ {
 		prefix := fmt.Sprintf("network_interface.%d", i)
@@ -3105,7 +3302,6 @@ func resourceComputeInstanceUpdate(d *schema.ResourceData, meta interface{}) err
 			return err
 		}
 	}
-	{{- end }}
 
 	var updatesToNIWhileStopped []func(inst map[string]interface{}) error
 	for i := 0; i < len(networkInterfaces); i++ {
@@ -4189,13 +4385,11 @@ func resourceComputeInstanceUpdate(d *schema.ResourceData, meta interface{}) err
 		}
 	}
 
-	{{ if ne $.TargetVersionName `ga` -}}
 	// The access config must be updated only if the machine is still RUNNING and after each access_config for each interface has been re-created.
 	err = computeInstanceAddSecurityPolicy(d, config, securityPolicies, project, zone, userAgent, d.Get("name").(string))
 	if err != nil {
 		return fmt.Errorf("Error updating instance while setting the security policies: %s", err)
 	}
-	{{- end }}
 
 	// We made it, disable partial mode
 	d.Partial(false)
@@ -4601,7 +4795,28 @@ func expandParams(d *schema.ResourceData) (map[string]interface{}, error) {
 		params["resourceManagerTags"] = tpgresource.ExpandStringMap(d, "params.0.resource_manager_tags")
 	}
 
+	if v, ok := d.GetOk("params.0.request_valid_for_duration"); ok {
+		if duration := expandComputeRequestValidForDuration(v); duration != nil {
+			params["requestValidForDuration"] = duration
+		}
+	}
+
 	return params, nil
+}
+
+func expandComputeRequestValidForDuration(v interface{}) map[string]interface{} {
+	l := v.([]interface{})
+	if len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	original := l[0].(map[string]interface{})
+	result := map[string]interface{}{
+		"seconds": int64(original["seconds"].(int)),
+	}
+	if nanos, ok := original["nanos"].(int); ok && nanos != 0 {
+		result["nanos"] = int64(nanos)
+	}
+	return result
 }
 
 func expandBootDisk(d *schema.ResourceData, config *transport_tpg.Config, project string) (map[string]interface{}, error) {
@@ -4778,6 +4993,22 @@ func expandBootDisk(d *schema.ResourceData, config *transport_tpg.Config, projec
 			initializeParams["replicaZones"] = replicaZones
 		}
 
+		if v, ok := d.GetOk("boot_disk.0.initialize_params.0.description"); ok {
+			initializeParams["description"] = v.(string)
+		}
+
+		if v, ok := d.GetOk("boot_disk.0.initialize_params.0.disk_name"); ok {
+			initializeParams["diskName"] = v.(string)
+		}
+
+		if v, ok := d.GetOk("boot_disk.0.initialize_params.0.licenses"); ok {
+			licenses, err := expandComputeInstanceDiskLicenses(v, d, config)
+			if err != nil {
+				return nil, err
+			}
+			initializeParams["licenses"] = licenses
+		}
+
 		disk["initializeParams"] = initializeParams
 	}
 
@@ -4807,12 +5038,20 @@ func flattenBootDisk(d *schema.ResourceData, disk map[string]interface{}, config
 	}
 	diskSource, _ := disk["source"].(string)
 	result := map[string]interface{}{
-		"auto_delete": disk["autoDelete"],
-		"device_name": disk["deviceName"],
-		"mode":        disk["mode"],
-		"source":      tpgresource.ConvertSelfLinkToV1(diskSource),
-		"guest_os_features":       flattenComputeInstanceGuestOsFeatures(guestOsFeaturesSlice),
-		"force_attach": d.Get("boot_disk.0.force_attach"),
+		"auto_delete":                     disk["autoDelete"],
+		"device_name":                     disk["deviceName"],
+		"mode":                            disk["mode"],
+		"source":                          tpgresource.ConvertSelfLinkToV1(diskSource),
+		"guest_os_features":               flattenComputeInstanceGuestOsFeatures(guestOsFeaturesSlice),
+		"force_attach":                    d.Get("boot_disk.0.force_attach"),
+		"architecture":                    disk["architecture"],
+		"boot":                            disk["boot"],
+		"index":                           getInt(disk["index"]),
+		"kind":                            disk["kind"],
+		"licenses":                        flattenComputeInstanceDiskLicenses(disk["licenses"]),
+		"saved_state":                     disk["savedState"],
+		"shielded_instance_initial_state": flattenComputeInstanceDiskShieldedInstanceInitialState(disk["shieldedInstanceInitialState"]),
+		"type":                            disk["type"],
 		// disk_encryption_key_raw is not returned from the API, so copy it from what the user
 		// originally specified to avoid diffs.
 		"disk_encryption_key_raw": d.Get("boot_disk.0.disk_encryption_key_raw"),
@@ -4873,6 +5112,9 @@ func flattenBootDisk(d *schema.ResourceData, disk map[string]interface{}, config
 			"enable_confidential_compute": diskDetails["enableConfidentialCompute"],
 			"storage_pool": tpgresource.GetResourceNameFromSelfLink(storagePool),
 			"replica_zones": flattenReplicaZones(replicaZones),
+			"description": diskDetails["description"],
+			"disk_name": diskDetails["name"],
+			"licenses": flattenComputeInstanceDiskLicenses(diskDetails["licenses"]),
 		{{"}}"}}
 	}
 
@@ -4924,11 +5166,152 @@ func expandScratchDisks(d *schema.ResourceData, config *transport_tpg.Config, pr
 
 func flattenScratchDisk(disk map[string]interface{}) map[string]interface{} {
 	result := map[string]interface{}{
-		"device_name": disk["deviceName"],
-		"interface": disk["interface"],
-		"size": getInt(disk["diskSizeGb"]),
+		"device_name":  disk["deviceName"],
+		"interface":    disk["interface"],
+		"size":         getInt(disk["diskSizeGb"]),
+		"architecture": disk["architecture"],
+		"boot":         disk["boot"],
+		"index":        getInt(disk["index"]),
+		"kind":         disk["kind"],
+		"saved_state":  disk["savedState"],
+		"type":         disk["type"],
 	}
 	return result
+}
+
+func computeInstanceFileContentBufferSchema() *schema.Resource {
+	return &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"content": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `The raw content in the secure keys file.`,
+			},
+			"file_type": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: `The file type of source file.`,
+			},
+		},
+	}
+}
+
+func computeInstanceDiskShieldedInstanceInitialStateSchema() *schema.Schema {
+	return &schema.Schema{
+		Type:        schema.TypeList,
+		Computed:    true,
+		Description: `Any shielded instance initial state.`,
+		Elem: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"dbs": {
+					Type:        schema.TypeList,
+					Computed:    true,
+					Description: `The Key Database (db).`,
+					Elem:        computeInstanceFileContentBufferSchema(),
+				},
+				"dbxs": {
+					Type:        schema.TypeList,
+					Computed:    true,
+					Description: `The forbidden key database (dbx).`,
+					Elem:        computeInstanceFileContentBufferSchema(),
+				},
+				"keks": {
+					Type:        schema.TypeList,
+					Computed:    true,
+					Description: `The Key Exchange Key (KEK).`,
+					Elem:        computeInstanceFileContentBufferSchema(),
+				},
+				"pk": {
+					Type:        schema.TypeList,
+					Computed:    true,
+					Description: `The Platform Key (PK).`,
+					Elem:        computeInstanceFileContentBufferSchema(),
+				},
+			},
+		},
+	}
+}
+
+func expandComputeInstanceDiskLicenses(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) ([]interface{}, error) {
+	l := v.([]interface{})
+	req := make([]interface{}, 0, len(l))
+	for _, raw := range l {
+		if raw == nil {
+			return nil, fmt.Errorf("Invalid value for licenses: nil")
+		}
+		f, err := tpgresource.ParseGlobalFieldValue("licenses", raw.(string), "project", d, config, true)
+		if err != nil {
+			return nil, fmt.Errorf("Invalid value for licenses: %s", err)
+		}
+		req = append(req, f.RelativeLink())
+	}
+	return req, nil
+}
+
+func flattenComputeInstanceDiskLicenses(v interface{}) interface{} {
+	if v == nil {
+		return nil
+	}
+	l, ok := v.([]interface{})
+	if !ok {
+		return nil
+	}
+	return tpgresource.ConvertAndMapStringArr(l, tpgresource.ConvertSelfLinkToV1)
+}
+
+func flattenComputeInstanceDiskShieldedInstanceInitialState(v interface{}) interface{} {
+	if v == nil {
+		return nil
+	}
+	original, ok := v.(map[string]interface{})
+	if !ok || len(original) == 0 {
+		return nil
+	}
+	transformed := map[string]interface{}{
+		"pk":   flattenComputeInstanceFileContentBuffer(original["pk"]),
+		"keks": flattenComputeInstanceFileContentBufferList(original["keks"]),
+		"dbs":  flattenComputeInstanceFileContentBufferList(original["dbs"]),
+		"dbxs": flattenComputeInstanceFileContentBufferList(original["dbxs"]),
+	}
+	return []interface{}{transformed}
+}
+
+func flattenComputeInstanceFileContentBuffer(v interface{}) interface{} {
+	if v == nil {
+		return nil
+	}
+	original, ok := v.(map[string]interface{})
+	if !ok || len(original) == 0 {
+		return nil
+	}
+	return []interface{}{
+		map[string]interface{}{
+			"content":   original["content"],
+			"file_type": original["fileType"],
+		},
+	}
+}
+
+func flattenComputeInstanceFileContentBufferList(v interface{}) interface{} {
+	if v == nil {
+		return nil
+	}
+	l, ok := v.([]interface{})
+	if !ok {
+		return nil
+	}
+	transformed := make([]interface{}, 0, len(l))
+	for _, raw := range l {
+		original, ok := raw.(map[string]interface{})
+		if !ok || len(original) == 0 {
+			continue
+		}
+		transformed = append(transformed, map[string]interface{}{
+			"content":   original["content"],
+			"file_type": original["fileType"],
+		})
+	}
+	return transformed
 }
 
 func flattenReplicaZones(zones []string) []interface{} {

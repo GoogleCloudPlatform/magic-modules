@@ -215,3 +215,47 @@ func TestCompareSelfLinkOrResourceNameWithMultipleParts(t *testing.T) {
 		}
 	}
 }
+
+func TestSuppressSourceUploadUrlSignatureDiff(t *testing.T) {
+	cases := map[string]struct {
+		Old, New           string
+		ExpectDiffSuppress bool
+	}{
+		"same url without query": {
+			Old:                "https://storage.googleapis.com/uploads-123.us-central1.cloudfunctions.appspot.com/abc.zip",
+			New:                "https://storage.googleapis.com/uploads-123.us-central1.cloudfunctions.appspot.com/abc.zip",
+			ExpectDiffSuppress: true,
+		},
+		"stripped old matches signed new": {
+			Old:                "https://storage.googleapis.com/uploads-123.us-central1.cloudfunctions.appspot.com/abc.zip",
+			New:                "https://storage.googleapis.com/uploads-123.us-central1.cloudfunctions.appspot.com/abc.zip?GoogleAccessId=service-123@gcf-admin-robot.iam.gserviceaccount.com&Expires=1700000000&Signature=xyz",
+			ExpectDiffSuppress: true,
+		},
+		"different object path does not suppress": {
+			Old:                "https://storage.googleapis.com/uploads-123.us-central1.cloudfunctions.appspot.com/abc.zip",
+			New:                "https://storage.googleapis.com/uploads-123.us-central1.cloudfunctions.appspot.com/def.zip?GoogleAccessId=service-123&Expires=1700000000&Signature=xyz",
+			ExpectDiffSuppress: false,
+		},
+		"empty to signed does not suppress": {
+			Old:                "",
+			New:                "https://storage.googleapis.com/uploads-123/abc.zip?Signature=xyz",
+			ExpectDiffSuppress: false,
+		},
+		"stripped to empty does not suppress": {
+			Old:                "https://storage.googleapis.com/uploads-123/abc.zip",
+			New:                "",
+			ExpectDiffSuppress: false,
+		},
+		"both empty": {
+			Old:                "",
+			New:                "",
+			ExpectDiffSuppress: true,
+		},
+	}
+
+	for tn, tc := range cases {
+		if suppressSourceUploadUrlSignatureDiff("source_upload_url", tc.Old, tc.New, nil) != tc.ExpectDiffSuppress {
+			t.Fatalf("bad: %s, '%s' => '%s' expect %t", tn, tc.Old, tc.New, tc.ExpectDiffSuppress)
+		}
+	}
+}

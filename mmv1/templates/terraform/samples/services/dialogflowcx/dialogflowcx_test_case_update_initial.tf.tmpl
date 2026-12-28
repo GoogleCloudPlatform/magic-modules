@@ -1,0 +1,79 @@
+resource "google_dialogflow_cx_agent" "agent" {
+  display_name               = "{{index $.ResourceIdVars "agent_name"}}"
+  location                   = "global"
+  default_language_code      = "en"
+  supported_language_codes   = ["fr", "de", "es"]
+  time_zone                  = "America/New_York"
+  description                = "Example description."
+  avatar_uri                 = "https://storage.cloud.google.com/dialogflow-test-host-image/cloud-logo.png"
+  enable_stackdriver_logging = true
+  enable_spell_correction    = true
+  speech_to_text_settings {
+    enable_speech_adaptation = true
+  }
+}
+
+resource "google_dialogflow_cx_page" "page" {
+  parent       = google_dialogflow_cx_agent.agent.start_flow
+  display_name = "MyPage"
+
+  transition_routes {
+    intent = google_dialogflow_cx_intent.intent.id
+    trigger_fulfillment {
+      messages {
+        text {
+          text = ["Training phrase response"]
+        }
+      }
+    }
+  }
+
+  event_handlers {
+    event = "some-event"
+    trigger_fulfillment {
+      messages {
+        text {
+          text = ["Handling some event"]
+        }
+      }
+    }
+  }
+}
+
+resource "google_dialogflow_cx_intent" "intent" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "MyIntent"
+  priority     = 1
+  training_phrases {
+    parts {
+      text = "training phrase"
+    }
+    repeat_count = 1
+  }
+}
+
+resource "google_dialogflow_cx_test_case" "{{$.PrimaryResourceId}}" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "MyTestCase"
+
+  test_config {
+    tracking_parameters = []
+    flow                = google_dialogflow_cx_agent.agent.start_flow
+  }
+
+  test_case_conversation_turns {
+    user_input {
+      input {
+        language_code = "en"
+        text {
+          text = "some phrase"
+        }
+      }
+    }
+    virtual_agent_output {
+      text_responses {
+        text = ["Some response"]
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+resource "google_speech_custom_class" "regional_custom_class" {
+  location        = "us"
+  custom_class_id = "{{index $.ResourceIdVars "custom_class_id"}}"
+
+  items {
+    value = "alpha"
+  }
+}

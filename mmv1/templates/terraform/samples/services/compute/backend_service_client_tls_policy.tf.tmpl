@@ -1,0 +1,46 @@
+resource "google_compute_backend_service" "{{$.PrimaryResourceId}}" {
+  name                  = "{{index $.ResourceIdVars "backend_service_name"}}"
+  load_balancing_scheme = "INTERNAL_SELF_MANAGED"
+  security_settings {
+    client_tls_policy = "//networksecurity.googleapis.com/${google_network_security_client_tls_policy.foobar2.id}"
+    subject_alt_names = ["test-ca", "test-ca-2"]
+  }
+}
+
+resource "google_network_security_client_tls_policy" "foobar" {
+  name = "{{index $.ResourceIdVars "policy_name"}}"
+  labels = {
+    foo = "bar"
+  }
+  description = "example description"
+  sni         = "secure.example.com"
+  client_certificate {
+    certificate_provider_instance {
+      plugin_instance = "google_cloud_private_spiffe"
+    }
+  }
+  server_validation_ca {
+    certificate_provider_instance {
+      plugin_instance = "google_cloud_private_spiffe"
+    }
+  }
+}
+
+resource "google_network_security_client_tls_policy" "foobar2" {
+  name = "{{index $.ResourceIdVars "policy2_name"}}"
+  labels = {
+    foo = "bar"
+  }
+  description = "example description of the second policy"
+  sni         = "secure.example2.com"
+  client_certificate {
+    certificate_provider_instance {
+      plugin_instance = "google_cloud_private_spiffe"
+    }
+  }
+  server_validation_ca {
+    certificate_provider_instance {
+      plugin_instance = "google_cloud_private_spiffe"
+    }
+  }
+}

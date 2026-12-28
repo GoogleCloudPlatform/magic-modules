@@ -1,0 +1,44 @@
+data "google_project" "project" {}
+
+resource "google_storage_insights_dataset_config" "dataset_config" {
+  location              = "us-central1"
+  dataset_config_id     = "{{index $.ResourceIdVars "dataset_config_id"}}"
+  retention_period_days = 1
+  source_projects {
+    project_numbers = [data.google_project.project.number]
+  }
+  identity {
+    type = "IDENTITY_TYPE_PER_CONFIG"
+  }
+}
+
+resource "google_storage_batch_operations_job" "{{$.PrimaryResourceId}}" {
+  job_id  = "{{index $.ResourceIdVars "job_id"}}"
+  dry_run = true
+  project_source {
+    project                 = "projects/${data.google_project.project.project_id}"
+    insights_dataset_config = google_storage_insights_dataset_config.dataset_config.name
+    bucket_filters {
+      expression  = "location == 'US-CENTRAL1'"
+      title       = "US Central buckets"
+      description = "Filter buckets located in us-central1"
+      location    = "bucket_filter.cel"
+    }
+    object_filters {
+      expression  = "size > 100"
+      title       = "Large objects"
+      description = "Filter objects larger than 100 bytes"
+      location    = "object_filter.cel"
+    }
+    target_locations {
+      locations     = ["us-central1", "us-east1"]
+      snapshot_time = "2026-12-01T00:00:00Z"
+    }
+  }
+  put_metadata {
+    custom_metadata = {
+      "key" = "value"
+    }
+  }
+  delete_protection = false
+}

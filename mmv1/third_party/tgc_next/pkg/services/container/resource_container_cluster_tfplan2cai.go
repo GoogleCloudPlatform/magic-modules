@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log"
 	"strings"
-	"time"
 
 	"github.com/GoogleCloudPlatform/terraform-google-conversion/v7/pkg/caiasset"
 	"github.com/GoogleCloudPlatform/terraform-google-conversion/v7/pkg/tfplan2cai/converters/cai"
@@ -308,8 +307,20 @@ func expandContainerCluster(project string, d tpgresource.TerraformResourceData,
 		cluster.NodeCreationConfig = expandNodeCreationConfig(v)
 	}
 
+	if v, ok := d.GetOk("control_plane_egress"); ok {
+		cluster.ControlPlaneEgress = expandControlPlaneEgress(v)
+	}
+
 	if v, ok := d.GetOk("rbac_binding_config"); ok {
 		cluster.RbacBindingConfig = expandRBACBindingConfig(v)
+	}
+
+	if v, ok := d.GetOk("rollback_safe_upgrade"); ok {
+		cluster.RollbackSafeUpgrade = expandRollbackSafeUpgrade(v)
+	}
+
+	if v, ok := d.GetOk("schedule_upgrade_config"); ok {
+		cluster.ScheduleUpgradeConfig = expandScheduleUpgradeConfig(v)
 	}
 	return cluster, nil
 }
@@ -760,7 +771,6 @@ func expandMaintenancePolicy(d tpgresource.TerraformResourceData, config *transp
 	}
 	if recurringMaintenanceWindow, ok := maintenancePolicy["recurring_maintenance_window"]; ok && len(recurringMaintenanceWindow.([]interface{})) > 0 {
 		rmw := recurringMaintenanceWindow.([]interface{})[0].(map[string]interface{})
-		duration, _ := time.ParseDuration(rmw["window_duration"].(string))
 
 		policy := &container.MaintenancePolicy{
 			Window: &container.MaintenanceWindow{
@@ -771,7 +781,9 @@ func expandMaintenancePolicy(d tpgresource.TerraformResourceData, config *transp
 						Minutes: int64(rmw["window_start_time"].([]interface{})[0].(map[string]interface{})["minutes"].(int)),
 						Seconds: int64(rmw["window_start_time"].([]interface{})[0].(map[string]interface{})["seconds"].(int)),
 					},
-					WindowDuration: fmt.Sprintf("%ds", int(duration.Seconds())),
+					// Non-standard: convert legacy Go-duration values while passing
+					// protobuf Duration strings straight through until the next major release.
+					WindowDuration: expandRecurringMaintenanceWindowDuration(rmw["window_duration"].(string)),
 					Recurrence:     rmw["recurrence"].(string),
 				},
 			},
@@ -1197,6 +1209,9 @@ func expandControlPlaneEndpointsConfig(d tpgresource.TerraformResourceData) *con
 		ip.Enabled = d.Get("control_plane_endpoints_config.0.ip_endpoints_config.0.enabled").(bool)
 
 		if !ip.Enabled {
+			if v, ok := d.GetOk("private_cluster_config.0.private_endpoint_subnetwork"); ok {
+				ip.PrivateEndpointSubnetwork = v.(string)
+			}
 			return &container.ControlPlaneEndpointsConfig{
 				DnsEndpointConfig: dns,
 				IpEndpointsConfig: ip,
@@ -1773,6 +1788,20 @@ func expandNodeCreationConfig(v interface{}) *container.NodeCreationConfig {
 	}
 }
 
+func expandControlPlaneEgress(v interface{}) *container.ControlPlaneEgress {
+	if v == nil {
+		return nil
+	}
+	l := v.([]interface{})
+	if len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	config := l[0].(map[string]interface{})
+	return &container.ControlPlaneEgress{
+		Mode: config["mode"].(string),
+	}
+}
+
 func expandDataplaneV2Config(v interface{}) *container.DataplaneV2Config {
 	if v == nil {
 		return nil
@@ -1801,5 +1830,38 @@ func expandManagedOpenTelemetryConfig(configured interface{}) *container.Managed
 	scope, _ := config["scope"].(string)
 	return &container.ManagedOpenTelemetryConfig{
 		Scope: scope,
+	}
+}
+
+func expandRollbackSafeUpgrade(configured interface{}) *container.RollbackSafeUpgrade {
+	if configured == nil {
+		return nil
+	}
+	l := configured.([]interface{})
+	if len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	config := l[0].(map[string]interface{})
+	soakDuration, _ := config["control_plane_soak_duration"].(string)
+	if soakDuration == "" {
+		return nil
+	}
+	return &container.RollbackSafeUpgrade{
+		ControlPlaneSoakDuration: soakDuration,
+	}
+}
+
+func expandScheduleUpgradeConfig(configured interface{}) *container.ScheduleUpgradeConfig {
+	if configured == nil {
+		return nil
+	}
+	l := configured.([]interface{})
+	if len(l) == 0 || l[0] == nil {
+		return nil
+	}
+	config := l[0].(map[string]interface{})
+	return &container.ScheduleUpgradeConfig{
+		Enabled:         config["enabled"].(bool),
+		ForceSendFields: []string{"Enabled"},
 	}
 }

@@ -22,7 +22,7 @@ func TestAccBillingSubaccount_renameOnDestroy(t *testing.T) {
 
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy:             testAccCheckGoogleBillingSubaccountRenameOnDestroy(t),
+		CheckDestroy:             testAccCheckGoogleBillingSubaccountDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				// Test Billing Subaccount creation
@@ -40,6 +40,7 @@ func TestAccBillingSubaccount_basic(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckGoogleBillingSubaccountDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				// Test Billing Subaccount creation
@@ -112,7 +113,10 @@ func testAccCheckGoogleBillingSubaccountExists(t *testing.T, bindingResourceName
 	}
 }
 
-func testAccCheckGoogleBillingSubaccountRenameOnDestroy(t *testing.T) func(s *terraform.State) error {
+// The Cloud Billing API does not support deleting or closing billing subaccounts:
+// deleting a google_billing_subaccount renames it when deletion_policy is
+// "RENAME_ON_DESTROY" and otherwise leaves the subaccount open and unchanged.
+func testAccCheckGoogleBillingSubaccountDestroyProducer(t *testing.T) func(s *terraform.State) error {
 	return func(s *terraform.State) error {
 		for name, rs := range s.RootModule().Resources {
 			if rs.Type != "google_billing_subaccount" {
@@ -129,8 +133,17 @@ func testAccCheckGoogleBillingSubaccountRenameOnDestroy(t *testing.T) func(s *te
 				return err
 			}
 
-			if !strings.HasPrefix(res.DisplayName, "Terraform Destroyed") {
-				return fmt.Errorf("Billing account %s was not renamed on destroy", rs.Primary.ID)
+			if rs.Primary.Attributes["deletion_policy"] == "RENAME_ON_DESTROY" {
+				if !strings.HasPrefix(res.DisplayName, "Terraform Destroyed") {
+					return fmt.Errorf("Billing account %s was not renamed on destroy", rs.Primary.ID)
+				}
+			} else {
+				if !res.Open {
+					return fmt.Errorf("Billing account %s was unexpectedly closed on destroy", rs.Primary.ID)
+				}
+				if expected := rs.Primary.Attributes["display_name"]; res.DisplayName != expected {
+					return fmt.Errorf("Billing account %s display_name changed on destroy: got %q, want %q", rs.Primary.ID, res.DisplayName, expected)
+				}
 			}
 		}
 

@@ -65,6 +65,46 @@ samples:
           deletion_policy: DELETE
         ignore_read_extra:
           - deletion_policy
+      - name: secure_source_manager_repository_vulnerability_scanning
+        include_step_doc: true
+        resource_id_vars:
+          repository_id: my-repository
+          instance_id: my-instance
+          deletion_policy: PREVENT
+        vars:
+          vulnerability_scanning_enabled: 'true'
+        test_vars_overrides:
+          deletion_policy: '"DELETE"'
+        oics_vars_overrides:
+          deletion_policy: DELETE
+        ignore_read_extra:
+          - deletion_policy
+      - name: secure_source_manager_repository_vulnerability_scanning
+        resource_id_vars:
+          repository_id: my-repository
+          instance_id: my-instance
+          deletion_policy: PREVENT
+        vars:
+          vulnerability_scanning_enabled: 'false'
+        test_vars_overrides:
+          deletion_policy: '"DELETE"'
+        oics_vars_overrides:
+          deletion_policy: DELETE
+        ignore_read_extra:
+          - deletion_policy
+      - name: secure_source_manager_repository_vulnerability_scanning
+        resource_id_vars:
+          repository_id: my-repository
+          instance_id: my-instance
+          deletion_policy: PREVENT
+        vars:
+          vulnerability_scanning_enabled: 'true'
+        test_vars_overrides:
+          deletion_policy: '"DELETE"'
+        oics_vars_overrides:
+          deletion_policy: DELETE
+        ignore_read_extra:
+          - deletion_policy
       - name: secure_source_manager_repository_secret_scanning
         resource_id_vars:
           repository_id: my-repository
@@ -243,6 +283,7 @@ properties:
     update_mask_fields:
       - scan_config.secret_scan_config.enabled
       - scan_config.secret_scan_config.inspect_template
+      - scan_config.vulnerability_scan_config.enabled
     description: |
       Provides configuration for scanning.
     properties:
@@ -261,3 +302,14 @@ properties:
             default_from_api: true
             description: |
               The DLP inspect template to use for secret scanning.
+      - name: 'vulnerabilityScanConfig'
+        type: NestedObject
+        diff_suppress_func: 'tpgresource.EmptyOrUnsetBlockDiffSuppress'
+        description: |
+          Configuration for vulnerability scanning.
+        properties:
+          - name: 'enabled'
+            type: Boolean
+            send_empty_value: true
+            description: |
+              Enables vulnerability scanning for the repository.

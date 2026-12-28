@@ -7,10 +7,11 @@ resource "google_compute_organization_security_policy" "{{$.PrimaryResourceId}}"
 resource "google_compute_organization_security_policy_rule" "{{$.PrimaryResourceId}}" {
   policy_id = google_compute_organization_security_policy.{{$.PrimaryResourceId}}.id
   action = "allow"
+  description = "{{index $.Vars "description"}}"
 
   match {
     config {
-      src_ip_ranges = ["192.168.0.0/16"]
+      src_ip_ranges = ["{{index $.Vars "src_ip_range"}}"]
     }
     versioned_expr = "SRC_IPS_V1"
   }

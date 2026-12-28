@@ -97,6 +97,7 @@ func TestAccRedisClusterAuthToken_basic(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckRedisClusterAuthTokenDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccRedisClusterAuthToken_basic(context),
@@ -125,6 +126,7 @@ func TestAccRedisClusterAuthToken_rotation(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckRedisClusterAuthTokenDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccRedisClusterAuthToken_rotationStep1(context),

@@ -22,6 +22,7 @@ references:
   api: https://cloud.google.com/compute/docs/osconfig/rest
 base_url: projects/{{project}}/patchDeployments
 immutable: true
+generate_list_resource: true
 self_link: '{{name}}'
 create_url: projects/{{project}}/patchDeployments?patchDeploymentId={{patch_deployment_id}}
 import_format:
@@ -29,7 +30,6 @@ import_format:
   - '{{name}}'
 custom_code:
   encoder: templates/terraform/encoders/os_config_patch_deployment.go.tmpl
-  decoder: templates/terraform/decoders/os_config_patch_deployment.go.tmpl
   custom_import: templates/terraform/custom_import/self_link_as_name.tmpl
 samples:
   - name: os_config_patch_deployment_basic
@@ -48,6 +48,12 @@ samples:
     primary_resource_id: patch
     steps:
       - name: os_config_patch_deployment_daily_midnight
+        resource_id_vars:
+          patch_deployment_id: patch-deploy
+  - name: os_config_patch_deployment_weekly
+    primary_resource_id: patch
+    steps:
+      - name: os_config_patch_deployment_weekly
         resource_id_vars:
           patch_deployment_id: patch-deploy
   - name: os_config_patch_deployment_instance
@@ -260,6 +266,7 @@ properties:
         type: NestedObject
         description: |
           Yum update settings. Use this setting to override the default yum patch rules.
+        allow_empty_object: true
         at_least_one_of:
           - patch_config.0.reboot_config
           - patch_config.0.apt
@@ -328,8 +335,12 @@ properties:
           - patch_config.0.pre_step
           - patch_config.0.post_step
           - patch_config.0.skip_unpatchable_vms
+        send_empty_value: true
+        custom_expand: templates/terraform/custom_expand/os_config_patch_deployment_goo.go.tmpl
+        custom_flatten: templates/terraform/custom_flatten/os_config_patch_deployment_goo.go.tmpl
         properties:
           - name: enabled
+            api_name: '.'
             type: Boolean
             required: true
             description: |
@@ -861,6 +872,12 @@ properties:
         description: |
           The time the next patch job is scheduled to run.
           A timestamp in RFC3339 UTC "Zulu" format, accurate to nanoseconds. Example: "2014-10-02T15:01:23.045123456Z".
+        output: true
+      - name: frequency
+        type: String
+        description: |
+          The frequency unit of this recurring schedule.
+          Possible values are `DAILY`, `WEEKLY`, and `MONTHLY`.
         output: true
       - name: weekly
         type: NestedObject

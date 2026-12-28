@@ -1,0 +1,50 @@
+resource "google_data_loss_prevention_inspect_template" "basic" {
+  parent       = "projects/{{index $.TestEnvVars "project"}}"
+  description  = "Description"
+  display_name = "Display"
+
+  inspect_config {
+    info_types {
+      name = "EMAIL_ADDRESS"
+    }
+  }
+}
+
+resource "google_storage_bucket" "testbucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "{{index $.TestEnvVars "location"}}"
+  uniform_bucket_level_access = true
+}
+
+data "google_project" "project" {
+}
+
+resource "google_project_iam_member" "dlp_role" {
+  project = "{{index $.TestEnvVars "project"}}"
+  role    = "roles/dlp.projectdriver"
+  member  = "serviceAccount:service-${data.google_project.project.number}@dlp-api.iam.gserviceaccount.com"
+}
+
+resource "google_data_loss_prevention_discovery_config" "{{$.PrimaryResourceId}}" {
+  parent   = "projects/{{index $.TestEnvVars "project"}}/locations/{{index $.TestEnvVars "location"}}"
+  location = "{{index $.TestEnvVars "location"}}"
+  status   = "RUNNING"
+
+  targets {
+    cloud_storage_target {
+      filter {
+        cloud_storage_resource_reference {
+          project_id  = "{{index $.TestEnvVars "project"}}"
+          bucket_name = google_storage_bucket.testbucket.name
+        }
+      }
+      generation_cadence {
+        inspect_template_modified_cadence {
+          frequency = "UPDATE_FREQUENCY_DAILY"
+        }
+        refresh_frequency = "UPDATE_FREQUENCY_DAILY"
+      }
+    }
+  }
+  inspect_templates = ["projects/{{index $.TestEnvVars "project"}}/inspectTemplates/${google_data_loss_prevention_inspect_template.basic.name}"]
+}

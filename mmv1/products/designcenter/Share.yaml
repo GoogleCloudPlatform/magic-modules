@@ -43,7 +43,10 @@ samples:
           project: BootstrapDesignCenterProject(t)
           space: BootstrapDesignCenterSpace(t)
           catalog: BootstrapDesignCenterCatalog(t)
-          destination_space: BootstrapDesignCenterDestinationSpace(t)
+          # Share back to the Catalog's own Space: the sample stays in one
+          # project and region, and a management project allows only one Space
+          # per region.
+          destination_space: BootstrapDesignCenterSpace(t)
 parameters:
   - name: location
     type: String

@@ -96,41 +96,35 @@ properties:
     description: |
       The fully qualified resource name of the AndroidApp, for example:
       projects/projectId/androidApps/appId
-    min_version: beta
     output: true
   - name: displayName
     type: String
     description: |
       The user-assigned display name of the AndroidApp.
-    min_version: beta
     required: true
   - name: appId
     type: String
     description: |
       The globally unique, Firebase-assigned identifier of the AndroidApp.
       This identifier should be treated as an opaque token, as the data format is not specified.
-    min_version: beta
     output: true
   - name: packageName
     type: String
     description: |
       The canonical package name of the Android app as would appear in the Google Play
       Developer Console.
-    min_version: beta
     required: true
     immutable: true
   - name: sha1Hashes
     type: Array
     description: |
       The SHA1 certificate hashes for the AndroidApp.
-    min_version: beta
     item_type:
       type: String
   - name: sha256Hashes
     type: Array
     description: |
       The SHA256 certificate hashes for the AndroidApp.
-    min_version: beta
     item_type:
       type: String
   - name: apiKeyId
@@ -139,12 +133,10 @@ properties:
       The globally unique, Google-assigned identifier (UID) for the Firebase API key associated with the AndroidApp.
       If apiKeyId is not set during creation, then Firebase automatically associates an apiKeyId with the AndroidApp.
       This auto-associated key may be an existing valid key or, if no valid key exists, a new one will be provisioned.
-    min_version: beta
     default_from_api: true
   - name: etag
     type: Fingerprint
     description: |
       This checksum is computed by the server based on the value of other fields, and it may be sent
       with update requests to ensure the client has an up-to-date value before proceeding.
-    min_version: beta
     output: true

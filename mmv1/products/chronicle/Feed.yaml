@@ -114,6 +114,9 @@ properties:
       - name: amazonKinesisFirehoseSettings
         type: NestedObject
         description: Settings required by Amazon Kinesis Firehose Feeds(HTTP-Push).
+        # Grandfathered YAML anchor exception for the 75-variant feed details union
+        # (excluded from mmv1-lint's `yaml-anchor` rule). Do not use this as a
+        # reference or precedent in other resources — inline lists instead.
         exactly_one_of: &all_feed_settings
           - details.0.anomali_settings
           - details.0.azure_ad_context_settings

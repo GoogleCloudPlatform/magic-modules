@@ -1,0 +1,27 @@
+{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
+	// Preserve explicit `0` for `variable_declarations.schema.{minimum, maximum}`
+	// without emitting `0` when the attribute is omitted or null.
+	if rawDecls, ok := obj["variableDeclarations"].([]interface{}); ok {
+		for i, rawDecl := range rawDecls {
+			declMap, ok := rawDecl.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			schemaMap, ok := declMap["schema"].(map[string]interface{})
+			if !ok {
+				continue
+			}
+			schemaPath := cty.GetAttrPath("variable_declarations").IndexInt(i).GetAttr("schema").IndexInt(0)
+			for _, field := range []string{"minimum", "maximum"} {
+				if _, exists := schemaMap[field]; exists {
+					continue
+				}
+				val, diags := d.GetRawConfigAt(schemaPath.GetAttr(field))
+				if !diags.HasError() && !val.IsNull() && val.IsKnown() && val.Type() == cty.Number && val.AsBigFloat().Sign() == 0 {
+					schemaMap[field] = 0.0
+				}
+			}
+		}
+	}
+{{- end }}
+	return obj, nil

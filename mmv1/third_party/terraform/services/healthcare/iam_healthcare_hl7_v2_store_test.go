@@ -360,6 +360,9 @@ resource "google_healthcare_hl7_v2_store_iam_policy" "foo" {
 
 data "google_healthcare_hl7_v2_store_iam_policy" "foo" {
   hl7_v2_store_id = google_healthcare_hl7_v2_store.hl7_v2_store.id
+  depends_on = [
+    google_healthcare_hl7_v2_store_iam_policy.foo
+  ]
 }
 `, account, datasetName, hl7V2StoreName, roleId)
 }

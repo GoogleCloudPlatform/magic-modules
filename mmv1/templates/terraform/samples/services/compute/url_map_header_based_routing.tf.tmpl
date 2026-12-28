@@ -13,8 +13,9 @@ resource "google_compute_url_map" "{{$.PrimaryResourceId}}" {
     default_service = google_compute_backend_service.default.id
 
     route_rules {
-      priority = 1
-      service = google_compute_backend_service.service-a.id
+      priority    = 1
+      description = "{{index $.Vars "route_rule_description"}}"
+      service     = google_compute_backend_service.service-a.id
       match_rules {
         prefix_match = "/"
         ignore_case = true

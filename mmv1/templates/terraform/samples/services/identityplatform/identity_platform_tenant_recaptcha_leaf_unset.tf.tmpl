@@ -1,0 +1,33 @@
+resource "google_recaptcha_enterprise_key" "web" {
+  display_name = "{{index $.ResourceIdVars "web_key_name"}}"
+
+  web_settings {
+    integration_type  = "SCORE"
+    allow_all_domains = true
+  }
+}
+
+resource "google_identity_platform_tenant" "{{$.PrimaryResourceId}}" {
+  project               = "{{index $.Vars "project"}}"
+  display_name          = "{{index $.Vars "display_name"}}"
+  allow_password_signup = true
+
+  recaptcha_config {
+    phone_enforcement_state       = "ENFORCE"
+    use_sms_bot_score             = true
+    use_sms_toll_fraud_protection = false
+
+    managed_rules {
+      action = "BLOCK"
+    }
+
+    toll_fraud_managed_rules {
+      action = "BLOCK"
+    }
+
+    recaptcha_keys {
+      key  = google_recaptcha_enterprise_key.web.id
+      type = "WEB"
+    }
+  }
+}

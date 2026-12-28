@@ -26,7 +26,7 @@ import (
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/metadata"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 type TemplateData struct {
@@ -268,7 +268,7 @@ func (td *TemplateData) GenerateSweeperFile(filePath string, resource api.Resour
 	templates := []string{
 		templatePath,
 	}
-	td.GenerateFile(filePath, templatePath, resource, false, templates...)
+	td.GenerateFile(filePath, templatePath, resource, true, templates...)
 }
 
 func (td *TemplateData) GenerateTGCResourceFile(templatePath, filePath string, resource api.Resource) {
@@ -278,7 +278,6 @@ func (td *TemplateData) GenerateTGCResourceFile(templatePath, filePath string, r
 		"templates/terraform/expand_resource_ref.tmpl",
 		"templates/terraform/schema_property.go.tmpl",
 		"templates/terraform/schema_subresource.go.tmpl",
-		"templates/terraform/flatten_property_method.go.tmpl",
 		"templates/tgc_next/tfplan2cai/expand_property_method_tgc.go.tmpl",
 		"templates/tgc_next/cai2hcl/flatten_property_method_tgc.go.tmpl",
 		"templates/tgc_next/cai2hcl/full_to_relative_path.go.tmpl",
@@ -387,4 +386,20 @@ type TestInput struct {
 	PAP_DESCRIPTION      string
 	CHRONICLE_ID         string
 	VMWAREENGINE_PROJECT string
+}
+
+type SequentialTestInput struct {
+	PackageName string
+	ImportPath  string
+	Groups      []SequentialTestGroup
+}
+
+type SequentialTestGroup struct {
+	TestFuncName string
+	Members      []SequentialTestMember
+}
+
+type SequentialTestMember struct {
+	SubtestName  string
+	TestFuncName string
 }

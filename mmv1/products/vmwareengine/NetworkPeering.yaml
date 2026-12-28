@@ -23,6 +23,11 @@ create_url: projects/{{project}}/locations/global/networkPeerings?networkPeering
 update_verb: PATCH
 import_format:
   - projects/{{project}}/locations/global/networkPeerings/{{name}}
+sweeper:
+  dependencies:
+    - VmwareengineCluster
+    - google_vmwareengine_datastore
+    - google_vmwareengine_private_cloud
 async:
   operation:
     base_url: '{{op_id}}'

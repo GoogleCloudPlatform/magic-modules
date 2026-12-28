@@ -1,0 +1,31 @@
+resource "google_scc_project_custom_module" "{{$.PrimaryResourceId}}" {
+  display_name     = "{{index $.ResourceIdVars "display_name"}}"
+  enablement_state = "DISABLED"
+  custom_config {
+    predicate {
+      expression  = "resource.name == \"updated-name\""
+      title       = "Updated expression title"
+      description = "Updated description of the expression"
+      location    = "Updated location of the expression"
+    }
+    custom_output {
+      properties {
+        name = "violation"
+        value_expression {
+          expression  = "resource.name"
+          title       = "Updated expression title"
+          description = "Updated description of the expression"
+          location    = "Updated location of the expression"
+        }
+      }
+    }
+    resource_selector {
+      resource_types = [
+        "compute.googleapis.com/Instance",
+      ]
+    }
+    severity       = "CRITICAL"
+    description    = "Updated description of the custom module"
+    recommendation = "Updated steps to resolve violation"
+  }
+}

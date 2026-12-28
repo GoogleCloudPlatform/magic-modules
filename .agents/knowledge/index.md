@@ -30,6 +30,7 @@ Read this index at decision points; open only the source the task needs. Format 
 **Testing:**
 
 - Write acceptance tests (create, update, import) — `docs/content/test/test.md`
+- Exhaustive acceptance testing (`SET`, `MODIFY`, `UNSET`, `--exhaustive`) — `docs/content/test/exhaustive-testing.md`
 - Run tests — `docs/content/test/run-tests.md`
 
 **Contributing (PRs, review, release notes):**
@@ -45,6 +46,10 @@ Read this index at decision points; open only the source the task needs. Format 
 
 - Add resource documentation — `docs/content/document/add-documentation.md`
 - Handwritten docs style guide — `docs/content/document/handwritten-docs-style-guide.md`
+
+**Convert (TGC):**
+
+- Add or extend a TGC resource, generate, and test — `docs/content/convert/add-new-resource-tgc.md`
 
 **Best practices (judgment calls with team positions):**
 

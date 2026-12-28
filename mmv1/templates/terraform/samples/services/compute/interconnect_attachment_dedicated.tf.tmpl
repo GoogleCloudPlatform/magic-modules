@@ -12,7 +12,7 @@ resource "google_compute_interconnect" "foobar" {
 resource "google_compute_interconnect_attachment" "{{$.PrimaryResourceId}}" {
   name                     = "{{index $.ResourceIdVars "interconnect_attachment_name"}}"
   type                     = "DEDICATED"
-  interconnect             = google_compute_interconnect.foobar.id
+  interconnect             = {{index $.Vars "interconnect"}}
   router                   = google_compute_router.foobar.id
   mtu                      = 1500
   subnet_length            = 29

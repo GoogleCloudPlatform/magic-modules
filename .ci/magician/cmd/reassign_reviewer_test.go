@@ -44,6 +44,7 @@ func TestExecReassignReviewer(t *testing.T) {
 		"reassign from bob to random reviewer": {
 			comments: []github.PullRequestComment{
 				{
+					User: github.User{Login: "github-actions[bot]"},
 					Body: github.FormatReviewerComment("bob"),
 					ID:   1234,
 				},
@@ -54,6 +55,7 @@ func TestExecReassignReviewer(t *testing.T) {
 			newPrimaryReviewer: "alice",
 			comments: []github.PullRequestComment{
 				{
+					User: github.User{Login: "github-actions[bot]"},
 					Body: github.FormatReviewerComment("bob"),
 					ID:   1234,
 				},

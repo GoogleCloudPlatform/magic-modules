@@ -24,6 +24,7 @@ base_url: projects/{{project}}/locations/{{location}}/services
 self_link: projects/{{project}}/locations/{{location}}/services/{{service_id}}
 create_url: projects/{{project}}/locations/{{location}}/services?serviceId={{service_id}}
 update_mask: true
+generate_list_resource: true
 update_verb: PATCH
 iam_policy:
   method_name_separator: ':'
@@ -203,6 +204,27 @@ samples:
       - name: dataproc_metastore_service_autoscaling_no_limit_config
         resource_id_vars:
           metastore_service_name: test-service
+  - name: dataproc_metastore_service_update_and_import
+    primary_resource_id: my_metastore
+    exclude_basic_doc: true
+    resource_id_vars:
+      metastore_service_name: metastore-
+    steps:
+      - name: dataproc_metastore_service_update_and_import
+        vars:
+          tier: DEVELOPER
+      - name: dataproc_metastore_service_update_and_import
+        vars:
+          tier: ENTERPRISE
+  - name: dataproc_metastore_service_scheduled_backup_update
+    primary_resource_id: backup
+    exclude_basic_doc: true
+    resource_id_vars:
+      metastore_service_name: backup-1
+    steps:
+      - name: dataproc_metastore_service_scheduled_backup
+      - name: dataproc_metastore_service_scheduled_backup_update
+        exclude_import_test: true
 virtual_fields:
   - name: deletion_policy
     type: String

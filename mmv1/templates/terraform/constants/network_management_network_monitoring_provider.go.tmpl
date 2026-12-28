@@ -1,0 +1,12 @@
+{{- if not $.ProductMetadata.IsTgcCompiler }}
+// Retry when DELETE is called while the NetworkMonitoringProvider is still ACTIVATING
+// (400 FAILED_PRECONDITION: Cannot delete the resource in state ACTIVATING).
+func IsNetworkMonitoringProviderActivatingError(err error) (bool, string) {
+	if gerr, ok := err.(*googleapi.Error); ok {
+		if gerr.Code == 400 && (strings.Contains(gerr.Body, "Cannot delete the resource in state ACTIVATING") || strings.Contains(gerr.Message, "Cannot delete the resource in state ACTIVATING")) {
+			return true, "NetworkMonitoringProvider is still in state ACTIVATING"
+		}
+	}
+	return false, ""
+}
+{{- end }}

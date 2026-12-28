@@ -44,11 +44,11 @@
         "alternativeNameServerConfig": {
           "targetNameServers": [
             {
-              "ipv4Address": "172.16.1.20"
-            },
-            {
               "forwardingPath": "private",
               "ipv4Address": "172.16.1.10"
+            },
+            {
+              "ipv4Address": "172.16.1.20"
             }
           ]
         },

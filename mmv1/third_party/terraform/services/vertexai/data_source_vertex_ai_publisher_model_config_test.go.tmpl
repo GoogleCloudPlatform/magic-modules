@@ -1,0 +1,58 @@
+package vertexai_test
+{{- if ne $.TargetVersionName "ga" }}
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-provider-google/google/acctest"
+)
+
+func TestAccDataSourceVertexAIPublisherModelConfig_basic(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"random_suffix": acctest.RandString(t, 10),
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+		CheckDestroy:             testAccCheckVertexAIPublisherModelConfigDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataSourceVertexAIPublisherModelConfig_basic(context),
+				Check: resource.ComposeTestCheckFunc(
+					acctest.CheckDataSourceStateMatchesResourceState(
+						"data.google_vertex_ai_publisher_model_config.default",
+						"google_vertex_ai_publisher_model_config.default",
+					),
+				),
+			},
+		},
+	})
+}
+
+func testAccDataSourceVertexAIPublisherModelConfig_basic(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_vertex_ai_publisher_model_config" "default" {
+  provider  = google-beta
+  region    = "us-central1"
+  publisher = "google"
+  model     = "gemini-2.5-pro"
+
+  inference_event_logging_config {
+    state = "ENABLED"
+  }
+}
+
+data "google_vertex_ai_publisher_model_config" "default" {
+  provider  = google-beta
+  project   = google_vertex_ai_publisher_model_config.default.project
+  region    = google_vertex_ai_publisher_model_config.default.region
+  publisher = google_vertex_ai_publisher_model_config.default.publisher
+  model     = google_vertex_ai_publisher_model_config.default.model
+}
+`, context)
+}
+{{- end }}

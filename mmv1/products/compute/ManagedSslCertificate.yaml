@@ -63,6 +63,8 @@ async:
   result:
     resource_inside_response: false
 collection_url_key: 'items'
+api_version:
+  ga: '2026-11-01'
 custom_code:
   constants: 'templates/terraform/constants/compute_managed_ssl_certificate.go.tmpl'
 include_in_tgc_next: true
@@ -132,6 +134,20 @@ properties:
         item_type:
           type: String
         max_size: 100
+      - name: 'status'
+        type: String
+        description: |
+          Status of the managed certificate resource.
+          Possible values: `ACTIVE`, `PROVISIONING`, `PROVISIONING_FAILED`, `PROVISIONING_FAILED_PERMANENTLY`, `RENEWAL_FAILED`, `MANAGED_CERTIFICATE_STATUS_UNSPECIFIED`.
+          See the [API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/sslCertificates) for more details.
+        output: true
+      - name: 'domainStatus'
+        type: KeyValuePairs
+        description: |
+          Detailed statuses of the domains specified for managed certificate resource.
+          Possible values: `ACTIVE`, `PROVISIONING`, `FAILED_NOT_VISIBLE`, `FAILED_CAA_FORBIDDEN`, `FAILED_CAA_CHECKING`, `FAILED_RATE_LIMITED`, `DOMAIN_STATUS_UNSPECIFIED`.
+          See the [API documentation](https://cloud.google.com/compute/docs/reference/rest/v1/sslCertificates) for more details.
+        output: true
   - name: 'type'
     type: Enum
     description: |

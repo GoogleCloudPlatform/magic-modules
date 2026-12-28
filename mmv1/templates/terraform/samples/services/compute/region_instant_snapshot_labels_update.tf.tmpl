@@ -1,0 +1,17 @@
+resource "google_compute_region_disk" "disk" {
+  name          = "{{index $.ResourceIdVars "disk_name"}}"
+  type          = "pd-ssd"
+  region        = "us-central1"
+  size          = 10
+  replica_zones = ["us-central1-a", "us-central1-f"]
+}
+
+resource "google_compute_region_instant_snapshot" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "snapshot_name"}}"
+  source_disk = google_compute_region_disk.disk.self_link
+  region      = google_compute_region_disk.disk.region
+
+  labels = {
+    {{index $.Vars "label_key"}} = "{{index $.Vars "label_value"}}"
+  }
+}

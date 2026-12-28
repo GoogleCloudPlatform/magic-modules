@@ -433,6 +433,13 @@ func schemaNodeConfig() *schema.Schema {
 								ValidateFunc: validation.IntAtLeast(0),
 								Description:  `Number of local SSDs to be utilized for GKE Data Cache. Uses NVMe interfaces.`,
 							},
+							"ephemeral_capacity_gb": {
+								Type:         schema.TypeInt,
+								Optional:     true,
+								ForceNew:     true,
+								ValidateFunc: validation.IntAtLeast(0),
+								Description:  `Number of gigabytes of local SSD capacity to use for ephemeral storage in mixed local SSD mode. The remaining capacity is available for raw block storage.`,
+							},
 						},
 					},
 				},
@@ -839,6 +846,17 @@ func schemaNodeConfig() *schema.Schema {
 								Type:        schema.TypeInt,
 								Optional:    true,
 								Description: `Defines the maximum number of container log files that can be present for a container.`,
+							},
+							"container_log_max_workers": {
+								Type:        schema.TypeInt,
+								Optional:    true,
+								Description: `Defines the maximum number of concurrent workers to rotate container log files.`,
+							},
+							"container_log_monitor_interval": {
+								Type:             schema.TypeString,
+								Optional:         true,
+								DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+								Description:      `Specifies the interval at which the container logs are monitored for performing the log rotate operation.`,
 							},
 							"image_gc_low_threshold_percent": {
 								Type:        schema.TypeInt,
@@ -1386,6 +1404,13 @@ func schemaNodeConfig() *schema.Schema {
 					ForceNew:    true,
 					Description: `Enables Flex Start provisioning model for the node pool`,
 				},
+				"consolidation_delay": {
+					Type:             schema.TypeString,
+					Optional:         true,
+					Computed:         true,
+					DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+					Description:      `Duration after which the Cluster Autoscaler can scale down underutilized nodes in the node pool.`,
+				},
 			},
 		},
 	}
@@ -1617,6 +1642,9 @@ func expandNodeConfig(d tpgresource.TerraformResourceData, prefix string, v inte
 		dataCacheCount, ok := conf["data_cache_count"]
 		if ok {
 			nc.EphemeralStorageLocalSsdConfig.DataCacheCount = int64(dataCacheCount.(int))
+		}
+		if ephemeralCapacityGb, ok := conf["ephemeral_capacity_gb"]; ok {
+			nc.EphemeralStorageLocalSsdConfig.EphemeralCapacityGb = int64(ephemeralCapacityGb.(int))
 		}
 
 	}
@@ -1863,6 +1891,10 @@ func expandNodeConfig(d tpgresource.TerraformResourceData, prefix string, v inte
 		nc.FlexStart = v.(bool)
 	}
 
+	if v, ok := nodeConfig["consolidation_delay"]; ok {
+		nc.ConsolidationDelay = v.(string)
+	}
+
 	if v, ok := nodeConfig["confidential_nodes"]; ok {
 		nc.ConfidentialNodes = expandConfidentialNodes(v)
 	}
@@ -1977,6 +2009,12 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 	}
 	if containerLogMaxFiles, ok := cfg["container_log_max_files"]; ok {
 		kConfig.ContainerLogMaxFiles = int64(containerLogMaxFiles.(int))
+	}
+	if containerLogMaxWorkers, ok := cfg["container_log_max_workers"]; ok {
+		kConfig.ContainerLogMaxWorkers = int64(containerLogMaxWorkers.(int))
+	}
+	if containerLogMonitorInterval, ok := cfg["container_log_monitor_interval"]; ok {
+		kConfig.ContainerLogMonitorInterval = containerLogMonitorInterval.(string)
 	}
 	if imageGcLowThresholdPercent, ok := cfg["image_gc_low_threshold_percent"]; ok {
 		kConfig.ImageGcLowThresholdPercent = int64(imageGcLowThresholdPercent.(int))
@@ -2735,6 +2773,7 @@ func flattenNodeConfig(v interface{}, _ interface{}) []map[string]interface{} {
 		"advanced_machine_features":   flattenAdvancedMachineFeaturesConfig(c["advancedMachineFeatures"]),
 		"max_run_duration":            c["maxRunDuration"],
 		"flex_start":                  c["flexStart"],
+		"consolidation_delay":         c["consolidationDelay"],
 		"sole_tenant_config":          flattenSoleTenantConfig(c["soleTenantConfig"]),
 		"fast_socket":                 flattenFastSocket(c["fastSocket"]),
 		"resource_manager_tags":       flattenResourceManagerTags(c["resourceManagerTags"]),
@@ -2920,8 +2959,9 @@ func flattenEphemeralStorageLocalSsdConfig(v interface{}) []map[string]interface
 	}
 
 	transformed := map[string]interface{}{
-		"local_ssd_count":  localSsdCount,
-		"data_cache_count": c["dataCacheCount"],
+		"local_ssd_count":       localSsdCount,
+		"data_cache_count":      c["dataCacheCount"],
+		"ephemeral_capacity_gb": c["ephemeralCapacityGb"],
 	}
 
 	return []map[string]interface{}{transformed}
@@ -3206,6 +3246,8 @@ func flattenKubeletConfig(v interface{}) []map[string]interface{} {
 		"pod_pids_limit":                              c["podPidsLimit"],
 		"container_log_max_size":                      c["containerLogMaxSize"],
 		"container_log_max_files":                     c["containerLogMaxFiles"],
+		"container_log_max_workers":                   c["containerLogMaxWorkers"],
+		"container_log_monitor_interval":              c["containerLogMonitorInterval"],
 		"image_gc_low_threshold_percent":              c["imageGcLowThresholdPercent"],
 		"image_gc_high_threshold_percent":             c["imageGcHighThresholdPercent"],
 		"image_minimum_gc_age":                        c["imageMinimumGcAge"],

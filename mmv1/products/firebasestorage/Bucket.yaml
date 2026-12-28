@@ -52,12 +52,10 @@ parameters:
   - name: bucket_id
     type: String
     description: Required. Immutable. The ID of the underlying Google Cloud Storage bucket
-    min_version: beta
     url_param_only: true
     immutable: true
 properties:
   - name: name
     type: String
     description: Resource name of the bucket in the format projects/PROJECT_IDENTIFIER/buckets/BUCKET_ID
-    min_version: beta
     output: true

@@ -19,6 +19,8 @@ import (
 	"testing/fstest"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api"
+	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
+	"github.com/google/go-cmp/cmp"
 )
 
 func TestFindIdentityParams(t *testing.T) {
@@ -199,5 +201,67 @@ func TestAddTestsFromHandwrittenTests(t *testing.T) {
 	}
 	if foundAssoc {
 		t.Errorf("found test from association resource in dummyRes.TGCTests: %v", dummyRes.TGCTests)
+	}
+}
+
+func TestAddTestsFromSamples(t *testing.T) {
+	t.Parallel()
+
+	mkSample := func(name, group, minVer, stepMinVer, tgcSkip string, exclude bool, targetVer string) *resource.Sample {
+		return &resource.Sample{
+			Name:                name,
+			SequentialTestGroup: group,
+			MinVersion:          minVer,
+			TGCSkipTest:         tgcSkip,
+			ExcludeTest:         exclude,
+			TargetVersionName:   targetVer,
+			Steps:               []*resource.Step{{Name: name, MinVersion: stepMinVer}},
+		}
+	}
+
+	cases := []struct {
+		version string
+		want    []resource.TGCTest
+	}{
+		{
+			version: "ga",
+			want: []resource.TGCTest{
+				{Name: "TestAccEventarcMessageBus_standaloneExample"},
+				{Name: "TestAccEventarcMessageBus/MessageBus_basicExample", Skip: "https://example.com/skip"},
+			},
+		},
+		{
+			version: "beta",
+			want: []resource.TGCTest{
+				{Name: "TestAccEventarcMessageBus_standaloneExample"},
+				{Name: "TestAccEventarcMessageBus/MessageBus_basicExample", Skip: "https://example.com/skip"},
+				{Name: "TestAccEventarcMessageBus/MessageBus_betaSampleExample"},
+				{Name: "TestAccEventarcMessageBus/MessageBus_betaStepOnlyExample"},
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.version, func(t *testing.T) {
+			t.Parallel()
+			prod := &api.Product{Name: "Eventarc"}
+			res := &api.Resource{
+				Name:              "MessageBus",
+				TargetVersionName: tc.version,
+				ProductMetadata:   prod,
+				Samples: []*resource.Sample{
+					mkSample("standalone", "", "", "", "", false, tc.version),
+					mkSample("basic", "MessageBus", "", "", "https://example.com/skip", false, tc.version),
+					mkSample("excluded", "MessageBus", "", "", "", true, tc.version),
+					mkSample("beta_sample", "MessageBus", "beta", "", "", false, tc.version),
+					mkSample("beta_step_only", "MessageBus", "", "beta", "", false, tc.version),
+				},
+			}
+			tgc := TerraformGoogleConversionNext{Product: prod, TargetVersionName: tc.version}
+			tgc.addTestsFromSamples(res)
+			if diff := cmp.Diff(tc.want, res.TGCTests); diff != "" {
+				t.Errorf("addTestsFromSamples(%s) mismatch (-want +got):\n%s", tc.version, diff)
+			}
+		})
 	}
 }

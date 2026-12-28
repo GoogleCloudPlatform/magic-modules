@@ -27,6 +27,7 @@ self_link: projects/{{project}}/locations/{{location}}/certificateTemplates/{{na
 create_url: projects/{{project}}/locations/{{location}}/certificateTemplates?certificateTemplateId={{name}}
 update_mask: true
 update_verb: PATCH
+generate_list_resource: true
 iam_policy:
   method_name_separator: ':'
   allowed_iam_role: roles/privateca.templateUser
@@ -59,6 +60,51 @@ samples:
       - name: privateca_template_zero_max_issuer_path_length_null_ca
         resource_id_vars:
           name: my-template
+  - name: privateca_template_basic_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      template_name: template
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    # API omits all-false extended_key_usage blocks on read.
+    ignore_read_extra:
+      - predefined_values.0.key_usage.0.extended_key_usage
+    steps:
+      - name: privateca_template_basic_update_initial
+      - name: privateca_template_basic_update
+  - name: privateca_template_long_form_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      template_name: template
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    # API omits all-false extended_key_usage blocks and normalizes legacy long-form project (`projects/<id>`) to short form on read.
+    ignore_read_extra:
+      - predefined_values.0.key_usage.0.extended_key_usage
+      - project
+    steps:
+      - name: privateca_template_long_form_update_initial
+      - name: privateca_template_long_form_update
+  - name: privateca_template_ca_option_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      template_name: template
+    test_env_vars:
+      project_name: PROJECT_NAME
+      region: REGION
+    # API omits all-false extended_key_usage blocks on read.
+    ignore_read_extra:
+      - predefined_values.0.key_usage.0.extended_key_usage
+    steps:
+      - name: privateca_template_ca_option_true
+      - name: privateca_template_ca_option_false
+      - name: privateca_template_ca_option_null
+      - name: privateca_template_ca_option_zero
 parameters:
 properties:
   - name: name

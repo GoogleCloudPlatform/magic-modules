@@ -1,0 +1,97 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: AdaptiveMtDataset
+description: An Adaptive MT dataset.
+references:
+  guides:
+    'Official Documentation': 'https://cloud.google.com/translate/docs/advanced/adaptive-translation'
+    'Manage Datasets': 'https://cloud.google.com/translate/docs/advanced/adaptive-translation-data'
+  api: 'https://cloud.google.com/translate/docs/reference/rest/v3/projects.locations.adaptiveMtDatasets'
+base_url: projects/{{project}}/locations/{{location}}/adaptiveMtDatasets
+self_link: projects/{{project}}/locations/{{location}}/adaptiveMtDatasets/{{name}}
+create_url: projects/{{project}}/locations/{{location}}/adaptiveMtDatasets
+immutable: true
+id_format: projects/{{project}}/locations/{{location}}/adaptiveMtDatasets/{{name}}
+import_format:
+  - projects/{{project}}/locations/{{location}}/adaptiveMtDatasets/{{name}}
+  - '{{project}}/{{location}}/{{name}}'
+  - '{{location}}/{{name}}'
+timeouts:
+  insert_minutes: 20
+  delete_minutes: 20
+autogen_status: QWRhcHRpdmVNdERhdGFzZXRBdXRvZ2VuVjJBZ2VudA==
+samples:
+  - name: translate_adaptive_mt_dataset_basic
+    primary_resource_id: default
+    steps:
+      - name: translate_adaptive_mt_dataset_basic
+        resource_id_vars:
+          dataset_name: my-adaptive-mt-dataset
+parameters:
+  - name: location
+    type: String
+    description: |-
+      The location of the AdaptiveMtDataset.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |-
+      The ID of the AdaptiveMtDataset. This value becomes the final `{dataset_id}`
+      segment of the resource name
+      `projects/{project}/locations/{location}/adaptiveMtDatasets/{dataset_id}`.
+    required: true
+    immutable: true
+    custom_flatten: templates/terraform/custom_flatten/name_from_self_link.tmpl
+    custom_expand: templates/terraform/custom_expand/shortname_to_url.go.tmpl
+  - name: displayName
+    type: String
+    description: |-
+      The name of the dataset to show in the interface. The name can be
+      up to 32 characters long and can consist only of ASCII Latin letters A-Z
+      and a-z, underscores (_), and ASCII digits 0-9.
+    required: true
+    immutable: true
+  - name: sourceLanguageCode
+    type: String
+    description: |-
+      The BCP-47 language code of the source language.
+    required: true
+    immutable: true
+    diff_suppress_func: tpgresource.CaseDiffSuppress
+  - name: targetLanguageCode
+    type: String
+    description: |-
+      The BCP-47 language code of the target language.
+    required: true
+    immutable: true
+    diff_suppress_func: tpgresource.CaseDiffSuppress
+  - name: exampleCount
+    type: Integer
+    description: |-
+      The number of examples in the dataset.
+    output: true
+  - name: createTime
+    type: String
+    description: |-
+      Timestamp when this dataset was created.
+    output: true
+  - name: updateTime
+    type: String
+    description: |-
+      Timestamp when this dataset was last updated.
+    output: true

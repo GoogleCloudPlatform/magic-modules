@@ -11,14 +11,15 @@ import (
 )
 
 type Key struct {
-	Name                *string          `json:"name"`
-	DisplayName         *string          `json:"displayName"`
-	KeyString           *string          `json:"keyString"`
-	Uid                 *string          `json:"uid"`
-	ServiceAccountEmail *string          `json:"serviceAccountEmail"`
-	Restrictions        *KeyRestrictions `json:"restrictions"`
-	Project             *string          `json:"project"`
-	CheckExistingUsage  *string          `json:"-"`
+	Name                *string           `json:"name"`
+	DisplayName         *string           `json:"displayName"`
+	Annotations         map[string]string `json:"annotations"`
+	KeyString           *string           `json:"keyString"`
+	Uid                 *string           `json:"uid"`
+	ServiceAccountEmail *string           `json:"serviceAccountEmail"`
+	Restrictions        *KeyRestrictions  `json:"restrictions"`
+	Project             *string           `json:"project"`
+	CheckExistingUsage  *string           `json:"-"`
 }
 
 func (r *Key) String() string {
@@ -387,6 +388,7 @@ func (r *Key) ID() (string, error) {
 	params := map[string]interface{}{
 		"name":                  dcl.ValueOrEmptyString(nr.Name),
 		"display_name":          dcl.ValueOrEmptyString(nr.DisplayName),
+		"annotations":           dcl.ValueOrEmptyString(nr.Annotations),
 		"key_string":            dcl.ValueOrEmptyString(nr.KeyString),
 		"uid":                   dcl.ValueOrEmptyString(nr.Uid),
 		"service_account_email": dcl.ValueOrEmptyString(nr.ServiceAccountEmail),

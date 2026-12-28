@@ -226,7 +226,7 @@ resource "google_vertex_ai_model_development_cluster" "{{$.PrimaryResourceId}}" 
     id                      = "flexpool"
     zone                    = "us-east4-b"
     provisioning_model      = "FLEX_START"
-    flex_start_max_duration = "7200s"
+    flex_start_max_duration = "3600s"
     node_image              = "projects/clusterdirector-public-images/global/images/family/common-ubuntu-2204-amd64-nvidia-580-slurm-2505-v20251113"
     startup_script          = "#!/bin/bash\necho hello-updated"
     enable_public_ips       = true

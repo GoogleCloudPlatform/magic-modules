@@ -1,0 +1,42 @@
+{{/* The license inside this block applies to this file
+  Copyright 2026 Google LLC. All Rights Reserved.
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License. */ -}}
+func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	if v == nil {
+		return nil
+	}
+	original := v.(map[string]interface{})
+	if len(original) == 0 {
+		// The API returns an empty updateOptions object when allowBrokerDownscaleOnClusterUpscale
+		// is false (proto3 default). Only populate update_options in state if the user configured it,
+		// so omitting the block does not cause a diff and setting it to false does not permadiff.
+		if d == nil {
+			return nil
+		}
+		if existing, ok := d.Get("update_options").([]interface{}); !ok || len(existing) == 0 {
+			return nil
+		}
+	}
+	transformed := make(map[string]interface{})
+	transformed["allow_broker_downscale_on_cluster_upscale"] =
+		flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}AllowBrokerDownscaleOnClusterUpscale(original["allowBrokerDownscaleOnClusterUpscale"], d, config)
+	return []interface{}{transformed}
+}
+
+func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}AllowBrokerDownscaleOnClusterUpscale(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	if v == nil {
+		return false
+	}
+	return v
+}

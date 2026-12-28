@@ -94,26 +94,22 @@ properties:
     description: |
       The fully qualified resource name of the App, for example:
       projects/projectId/webApps/appId
-    min_version: beta
     output: true
   - name: displayName
     type: String
     description: |
       The user-assigned display name of the App.
-    min_version: beta
     required: true
   - name: appId
     type: String
     description: |
       The globally unique, Firebase-assigned identifier of the App.
       This identifier should be treated as an opaque token, as the data format is not specified.
-    min_version: beta
     output: true
   - name: appUrls
     type: Array
     description: |
       The URLs where the `WebApp` is hosted.
-    min_version: beta
     output: true
     item_type:
       type: String
@@ -123,5 +119,4 @@ properties:
       The globally unique, Google-assigned identifier (UID) for the Firebase API key associated with the WebApp.
       If apiKeyId is not set during creation, then Firebase automatically associates an apiKeyId with the WebApp.
       This auto-associated key may be an existing valid key or, if no valid key exists, a new one will be provisioned.
-    min_version: beta
     default_from_api: true

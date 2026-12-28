@@ -1,0 +1,47 @@
+if d.HasChange("architecture") {
+	if targetArch, ok := d.Get("architecture").(string); ok && targetArch != "" {
+		// compute.images.patch returns operation status DONE before all read
+		// replicas reflect the updated architecture; poll until consecutive
+		// reads return the requested value so the following Read sees it.
+		url, err := tpgresource.ReplaceVars(d, config, transport_tpg.VersionedUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/global/images/{{"{{"}}name{{"}}"}}")
+		if err != nil {
+			return err
+		}
+
+		// err == nil indicates that the billing_project value was found
+		if bp, err := tpgresource.GetBillingProject(d, config); err == nil {
+			billingProject = bp
+		}
+
+		pollRead := func() (map[string]interface{}, error) {
+			return transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+				Config:     config,
+				Method:     "GET",
+				Project:    billingProject,
+				RawURL:     url,
+				UserAgent:  userAgent,
+				Timeout:    d.Timeout(schema.TimeoutUpdate),
+				ApiVersion: ComputeImageApiVersion,
+			})
+		}
+
+		pollTimeout := d.Timeout(schema.TimeoutUpdate)
+		if pollTimeout <= 0 || pollTimeout > 2*time.Minute {
+			pollTimeout = 2 * time.Minute
+		}
+
+		err = transport_tpg.PollingWaitTime(pollRead, func(res map[string]interface{}, err error) transport_tpg.PollResult {
+			if err != nil {
+				return transport_tpg.ErrorPollResult(err)
+			}
+			got, _ := res["architecture"].(string)
+			if got == targetArch {
+				return transport_tpg.SuccessPollResult()
+			}
+			return transport_tpg.PendingStatusPollResult(fmt.Sprintf("architecture=%q, want %q", got, targetArch))
+		}, "Waiting for Image architecture update", pollTimeout, 2, config.SleepUnit)
+		if err != nil {
+			return err
+		}
+	}
+}

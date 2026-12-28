@@ -1,0 +1,35 @@
+resource "google_compute_network" "my_network" {
+  name                    = "{{index $.ResourceIdVars "network_name"}}"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "my_subnetwork" {
+  name          = "{{index $.ResourceIdVars "network_name"}}"
+  network       = google_compute_network.my_network.id
+  region        = "us-central1"
+  ip_cidr_range = "10.0.1.0/24"
+}
+
+resource "google_compute_address" "internal" {
+  name         = "{{index $.ResourceIdVars "address_name"}}"
+  subnetwork   = google_compute_subnetwork.my_subnetwork.id
+  address_type = "INTERNAL"
+  region       = "us-central1"
+}
+
+resource "google_workbench_instance" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "instance_name"}}"
+  location = "us-central1-a"
+
+  gce_setup {
+    machine_type = "n4-standard-2"
+    boot_disk {
+      disk_type = "HYPERDISK_BALANCED"
+    }
+    network_interfaces {
+      network     = google_compute_network.my_network.id
+      subnet      = google_compute_subnetwork.my_subnetwork.id
+      internal_ip = google_compute_address.internal.address
+    }
+  }
+}

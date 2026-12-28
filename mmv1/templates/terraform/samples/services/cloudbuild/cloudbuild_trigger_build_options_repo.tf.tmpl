@@ -1,0 +1,34 @@
+resource "google_cloudbuild_trigger" "{{$.PrimaryResourceId}}" {
+  name       = "{{index $.ResourceIdVars "cloudbuild_trigger_name"}}"
+  location   = "global"
+  event_type = "REPO"
+
+  trigger_template {
+    branch_name = "main"
+    repo_name   = "my-repo"
+  }
+
+  build {
+    step {
+      name                  = "ubuntu"
+      script                = "echo hello"
+      automap_substitutions = true
+      results {
+        name                = "res1"
+        attestation_content = "content1"
+        attestation_type    = "type1"
+      }
+    }
+
+    options {
+      machine_type                 = "N1_HIGHCPU_8"
+      automap_substitutions        = true
+      default_logs_bucket_behavior = "REGIONAL_USER_OWNED_BUCKET"
+      enable_structured_logging    = true
+      pubsub_topic                 = "projects/my-project/topics/my-topic"
+      pool {
+        name = "projects/my-project/locations/us-central1/workerPools/my-pool"
+      }
+    }
+  }
+}

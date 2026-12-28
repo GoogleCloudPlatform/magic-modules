@@ -2,9 +2,11 @@ package breaking_changes
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/GoogleCloudPlatform/magic-modules/tools/diff-processor/diff"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
 // ResourceDiffRule is a rule that operates on an entire ResourceDiff
@@ -14,7 +16,7 @@ type ResourceDiffRule struct {
 }
 
 // ResourceDiffRules is a list of all ResourceDiff rules
-var ResourceDiffRules = []ResourceDiffRule{RemovingAField, AddingExactlyOneOf}
+var ResourceDiffRules = []ResourceDiffRule{RemovingAField, AddingExactlyOneOf, AddingConflictsWith}
 
 var RemovingAField = ResourceDiffRule{
 	Identifier: "resource-schema-field-removal-or-rename",
@@ -155,4 +157,98 @@ func isContainedInNewOptionalAncestor(field string, diff diff.ResourceDiff) bool
 		}
 	}
 	return false
+}
+
+var AddingConflictsWith = ResourceDiffRule{
+	Identifier: "resource-schema-field-addition-of-conflicts-with",
+	Messages:   AddingConflictsWithMessages,
+}
+
+type fieldPair struct {
+	a string
+	b string
+}
+
+func canonicalFieldPair(f1, f2 string) fieldPair {
+	if f1 < f2 {
+		return fieldPair{a: f1, b: f2}
+	}
+	return fieldPair{a: f2, b: f1}
+}
+
+func oldFieldSchema(field string, resourceDiff diff.ResourceDiff) *schema.Schema {
+	if s, ok := resourceDiff.FlattenedSchema.Old[field]; ok {
+		return s
+	}
+	if fd, ok := resourceDiff.Fields[field]; ok {
+		return fd.Old
+	}
+	return nil
+}
+
+func isConfigurableInOld(field string, resourceDiff diff.ResourceDiff) bool {
+	s := oldFieldSchema(field, resourceDiff)
+	if s == nil || (!s.Optional && !s.Required) {
+		return false
+	}
+	return !resourceDiff.HasOldComputedOnlyAncestor(field)
+}
+
+func hasConflict(s *schema.Schema, target string) bool {
+	if s == nil {
+		return false
+	}
+	for _, rawOther := range s.ConflictsWith {
+		if strings.ReplaceAll(rawOther, ".0", "") == target {
+			return true
+		}
+	}
+	return false
+}
+
+func AddingConflictsWithMessages(resource string, resourceDiff diff.ResourceDiff) []string {
+	violatingPairs := make(map[fieldPair]struct{})
+
+	for field, fd := range resourceDiff.Fields {
+		if fd.New == nil || len(fd.New.ConflictsWith) == 0 {
+			continue
+		}
+		if !isConfigurableInOld(field, resourceDiff) {
+			continue
+		}
+		for _, rawOther := range fd.New.ConflictsWith {
+			other := strings.ReplaceAll(rawOther, ".0", "")
+			if other == "" || other == field {
+				continue
+			}
+			if !isConfigurableInOld(other, resourceDiff) {
+				continue
+			}
+			if hasConflict(oldFieldSchema(field, resourceDiff), other) || hasConflict(oldFieldSchema(other, resourceDiff), field) {
+				continue
+			}
+			violatingPairs[canonicalFieldPair(field, other)] = struct{}{}
+		}
+	}
+
+	if len(violatingPairs) == 0 {
+		return nil
+	}
+
+	pairs := make([]fieldPair, 0, len(violatingPairs))
+	for pair := range violatingPairs {
+		pairs = append(pairs, pair)
+	}
+	sort.Slice(pairs, func(i, j int) bool {
+		if pairs[i].a != pairs[j].a {
+			return pairs[i].a < pairs[j].a
+		}
+		return pairs[i].b < pairs[j].b
+	})
+
+	messages := make([]string, 0, len(pairs))
+	for _, pair := range pairs {
+		messages = append(messages, fmt.Sprintf("Fields `%s` and `%s` within resource `%s` now conflict with each other", pair.a, pair.b, resource))
+	}
+	return messages
 }

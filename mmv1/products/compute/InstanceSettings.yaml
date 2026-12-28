@@ -53,6 +53,15 @@ samples:
     primary_resource_id: 'gce_instance_settings'
     steps:
       - name: 'instance_settings_basic'
+  - name: 'instance_settings_update'
+    primary_resource_id: 'gce_instance_settings'
+    exclude_basic_doc: true
+    ignore_read_extra:
+      - 'fingerprint'
+    steps:
+      - name: 'instance_settings_update_start'
+      - name: 'instance_settings_update'
+      - name: 'instance_settings_update_delete'
 parameters:
   - name: 'zone'
     type: ResourceRef

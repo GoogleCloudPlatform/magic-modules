@@ -442,7 +442,7 @@ resource "google_gke_hub_feature" "feature" {
   location = "global"
   fleet_default_member_config {
     configmanagement {
-      version = "1.21.2"
+      version = "1.25.2"
       config_sync {
         source_format = "hierarchy"
         git {
@@ -469,7 +469,7 @@ resource "google_gke_hub_feature" "feature" {
   location = "global"
   fleet_default_member_config {
     configmanagement {
-      version = "1.21.3"
+      version = "1.26.0"
       management = "MANAGEMENT_MANUAL"
       config_sync {
         enabled = true

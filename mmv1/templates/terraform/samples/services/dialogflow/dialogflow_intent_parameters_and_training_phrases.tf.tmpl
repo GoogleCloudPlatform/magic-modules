@@ -1,0 +1,60 @@
+resource "google_project" "project" {
+  project_id      = "{{index $.ResourceIdVars "project_id"}}"
+  name            = "{{index $.ResourceIdVars "project_id"}}"
+  org_id          = "{{index $.TestEnvVars "org_id"}}"
+  billing_account = "{{index $.TestEnvVars "billing_acct"}}"
+  deletion_policy = "DELETE"
+}
+
+resource "google_project_service" "dialogflow" {
+  project = google_project.project.project_id
+  service = "dialogflow.googleapis.com"
+}
+
+resource "time_sleep" "wait_enable_service_api" {
+  depends_on      = [google_project_service.dialogflow]
+  create_duration = "30s"
+}
+
+resource "google_dialogflow_agent" "basic_agent" {
+  project               = google_project.project.project_id
+  display_name          = "{{index $.ResourceIdVars "agent_name"}}"
+  default_language_code = "en"
+  time_zone             = "America/New_York"
+  depends_on            = [time_sleep.wait_enable_service_api]
+}
+
+resource "google_dialogflow_intent" "{{$.PrimaryResourceId}}" {
+  depends_on   = [google_dialogflow_agent.basic_agent]
+  project      = google_project.project.project_id
+  display_name = "{{index $.ResourceIdVars "intent_name"}}"
+
+  parameters {
+    name                     = "550e8400-e29b-41d4-a716-446655440000"
+    display_name             = "city"
+    value                    = "$city"
+    default_value            = "New York"
+    entity_type_display_name = "@sys.geo-city"
+    mandatory                = true
+    prompts                  = ["Which city?", "Please provide a city."]
+    is_list                  = true
+  }
+
+  parameters {
+    display_name = "notes"
+  }
+
+  training_phrases {
+    type              = "EXAMPLE"
+    times_added_count = 1
+    parts {
+      text = "Book a flight to "
+    }
+    parts {
+      text         = "New York"
+      entity_type  = "@sys.geo-city"
+      alias        = "city"
+      user_defined = true
+    }
+  }
+}

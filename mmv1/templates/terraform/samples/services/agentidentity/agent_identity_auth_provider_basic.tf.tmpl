@@ -1,4 +1,4 @@
-resource "google_agent_identity_auth_provider" "{{.PrimaryResourceId}}" {
+resource "google_agent_identity_auth_provider" "{{$.PrimaryResourceId}}" {
     location         = "us-central1"
     auth_provider_id = "{{index $.ResourceIdVars "auth_provider_id"}}"
   

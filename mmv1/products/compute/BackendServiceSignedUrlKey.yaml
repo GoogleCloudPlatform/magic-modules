@@ -42,6 +42,8 @@ async:
   operation:
     base_url: '{{op_id}}'
 exclude_tgc: true
+api_version:
+  ga: '2026-11-01'
 samples:
   - name: backend_service_signed_url_key
     primary_resource_id: backend_key

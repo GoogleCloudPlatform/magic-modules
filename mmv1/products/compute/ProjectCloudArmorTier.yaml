@@ -40,6 +40,8 @@ async:
     base_url: '{{op_id}}'
   result:
     resource_inside_response: false
+api_version:
+  ga: '2026-11-01'
 custom_code:
   custom_delete: 'templates/terraform/custom_delete/only_remove_from_state.go.tmpl'
 samples:

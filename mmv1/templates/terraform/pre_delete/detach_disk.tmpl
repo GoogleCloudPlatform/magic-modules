@@ -10,6 +10,9 @@ readRes, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 {{- if $.ErrorAbortPredicates }}
 	ErrorAbortPredicates: []transport_tpg.RetryErrorPredicateFunc{ {{- join $.ErrorAbortPredicates "," -}} },
 {{- end }}
+{{- if $.ApiVersion }}
+	ApiVersion: {{ $.ResourceName }}ApiVersion,
+{{- end }}
 })
 if err != nil {
 	return transport_tpg.HandleNotFoundError(err, d, fmt.Sprintf("ComputeDisk %q", d.Id()))

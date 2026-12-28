@@ -13,6 +13,8 @@
 # limitations under the License.
 name: FolderAccessPolicy
 api_resource_type_kind: AccessPolicy
+api_variant_patterns:
+  - folders/{folder}/locations/{location}/accessPolicies/{accessPolicy}
 description: |
   Represents an IAM v3 Access Policy parented by a Folder. This policy defines rules
   that allow or deny access to resources within the specified folder based on principals and conditions.
@@ -65,6 +67,8 @@ samples:
           display_name: Folder Access Policy
           allow_rule_description: Allow rule for a service account with excluded principals
           deny_rule_description: Deny rule for all public principals except excluded principals
+          condition_title: Allow condition title
+          condition_description: Allow condition matching env test tag
       - name: access_policy_folder_full
         test_env_vars:
           org_id: ORG_ID
@@ -79,6 +83,24 @@ samples:
           display_name: Folder Access Policy Updated
           allow_rule_description: Updated Allow rule for a service account with excluded principals
           deny_rule_description: Updated Deny rule for all public principals except excluded principals
+          condition_title: Updated allow condition title
+          condition_description: Updated allow condition matching env test tag
+      - name: access_policy_folder_full
+        test_env_vars:
+          org_id: ORG_ID
+          billing_account: BILLING_ACCT
+        resource_id_vars:
+          folder_name: ap-folder-
+          project_name: ap-project-
+          account_id: svc-acc-
+          excluded_account_id: exc-svc-acc-
+          access_policy_id: my-folder-policy-
+        vars:
+          display_name: Folder Access Policy Updated
+          allow_rule_description: Updated Allow rule for a service account with excluded principals
+          deny_rule_description: Updated Deny rule for all public principals except excluded principals
+          condition_title: null
+          condition_description: null
     external_providers: [time]
 parameters:
   - name: folder
@@ -153,11 +175,21 @@ properties:
               value_type:
                 type: NestedObject
                 properties:
+                  - name: description
+                    type: String
+                    description: |-
+                      Description of the expression. This is a longer text which describes the
+                      expression, e.g. when hovered over it in a UI.
                   - name: expression
                     type: String
                     description: |-
                       Textual representation of an expression in Common Expression Language
                       syntax.
+                  - name: title
+                    type: String
+                    description: |-
+                      Title for the expression, i.e. a short string describing its purpose.
+                      This can be used e.g. in UIs which allow to enter the expression.
               key_name: service
             - name: description
               type: String

@@ -42,6 +42,7 @@ func TestAccDeveloperConnectInsightsConfig_update(t *testing.T) {
 		ExternalProviders: map[string]resource.ExternalProvider{
 			"time": {},
 		},
+		CheckDestroy: testAccCheckDeveloperConnectInsightsConfigDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccDeveloperConnectInsightsConfig_basic(context),

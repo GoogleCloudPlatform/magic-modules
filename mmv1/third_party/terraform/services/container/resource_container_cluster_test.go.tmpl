@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -265,7 +266,7 @@ func TestAccContainerCluster_resourceManagerTags(t *testing.T) {
 				ImportStateId:           fmt.Sprintf("us-east1-b/%s", clusterName),
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerCluster_resourceManagerTags(pid, clusterName, networkName, subnetworkName, randomSuffix, 2),
@@ -284,7 +285,7 @@ func TestAccContainerCluster_resourceManagerTags(t *testing.T) {
 				ImportStateId:           fmt.Sprintf("us-east1-b/%s", clusterName),
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
 	})
@@ -1151,7 +1152,7 @@ func TestAccContainerCluster_withFQDNNetworkPolicy(t *testing.T) {
 				ResourceName:      "google_container_cluster.cluster",
 				ImportState:       true,
 				ImportStateVerify: true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerCluster_withFQDNNetworkPolicy(clusterName, true),
@@ -1165,7 +1166,7 @@ func TestAccContainerCluster_withFQDNNetworkPolicy(t *testing.T) {
 				ResourceName:      "google_container_cluster.cluster",
 				ImportState:       true,
 				ImportStateVerify: true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
 	})
@@ -1474,10 +1475,6 @@ resource "google_container_cluster" "cluster" {
 
 func testAccContainerCluster_withFQDNNetworkPolicy(clusterName string, enabled bool) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_compute_network" "container_network" {
   name                    = "%s-nw"
   auto_create_subnetworks = false
@@ -1516,7 +1513,6 @@ resource "google_compute_subnetwork" "container_subnetwork" {
 resource "google_container_cluster" "cluster" {
   name               = "%s"
   location           = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["STABLE"]
   initial_node_count = 1
 
   network    = google_compute_network.container_network.name
@@ -1900,7 +1896,7 @@ func testAccManagedOpenTelemetryImportStep() resource.TestStep {
 		ResourceName:            testAccManagedOpenTelemetryResourceName,
 		ImportState:             true,
 		ImportStateVerify:       true,
-		ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+		ImportStateVerifyIgnore: []string{"deletion_protection"},
 	}
 }
 
@@ -2038,18 +2034,12 @@ func TestAccContainerCluster_withManagedOpenTelemetryConfig_createWithConfig(t *
 // parses the config template, sees the tested fields.
 func testAccContainerCluster_withoutManagedOpenTelemetryConfig(clusterName, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location       = "us-east1-b"
-  version_prefix = "1.34."
-}
-
 resource "google_container_cluster" "with_managed_opentelemetry" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
   network            = "%s"
   subnetwork         = "%s"
-  min_master_version = data.google_container_engine_versions.uscentral1a.latest_master_version
 
   deletion_protection = false
 }
@@ -2058,18 +2048,12 @@ resource "google_container_cluster" "with_managed_opentelemetry" {
 
 func testAccContainerCluster_withManagedOpenTelemetryConfigEmpty(clusterName, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location       = "us-east1-b"
-  version_prefix = "1.34."
-}
-
 resource "google_container_cluster" "with_managed_opentelemetry" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
   network            = "%s"
   subnetwork         = "%s"
-  min_master_version = data.google_container_engine_versions.uscentral1a.latest_master_version
 
   managed_opentelemetry_config {}
 
@@ -2080,18 +2064,12 @@ resource "google_container_cluster" "with_managed_opentelemetry" {
 
 func testAccContainerCluster_withManagedOpenTelemetryConfigScope(clusterName, networkName, subnetworkName, scope string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location       = "us-east1-b"
-  version_prefix = "1.34."
-}
-
 resource "google_container_cluster" "with_managed_opentelemetry" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
   network            = "%s"
   subnetwork         = "%s"
-  min_master_version = data.google_container_engine_versions.uscentral1a.latest_master_version
 
   managed_opentelemetry_config {
     scope = "%s"
@@ -2126,7 +2104,7 @@ func TestAccContainerCluster_withManagedMLDiagnosticsConfig(t *testing.T) {
 				ResourceName:            "google_container_cluster.managed_ml_diagnostics",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerCluster_withManagedMLDiagnosticsConfig(clusterName, networkName, subnetworkName, false),
@@ -2144,7 +2122,7 @@ func TestAccContainerCluster_withManagedMLDiagnosticsConfig(t *testing.T) {
 				ResourceName:            "google_container_cluster.managed_ml_diagnostics",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerCluster_withManagedMLDiagnosticsConfig(clusterName, networkName, subnetworkName, true),
@@ -2162,7 +2140,7 @@ func TestAccContainerCluster_withManagedMLDiagnosticsConfig(t *testing.T) {
 				ResourceName:            "google_container_cluster.managed_ml_diagnostics",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
 	})
@@ -2170,18 +2148,12 @@ func TestAccContainerCluster_withManagedMLDiagnosticsConfig(t *testing.T) {
 
 func testAccContainerCluster_withManagedMLDiagnosticsConfig(clusterName, networkName, subnetworkName string, enabled bool) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location       = "us-east1-b"
-  version_prefix = "1.35."
-}
-
 resource "google_container_cluster" "managed_ml_diagnostics" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
   network            = "%s"
   subnetwork         = "%s"
-  min_master_version = data.google_container_engine_versions.uscentral1a.latest_master_version
 
   managed_machine_learning_diagnostics_config {
     enabled = %t
@@ -2194,18 +2166,12 @@ resource "google_container_cluster" "managed_ml_diagnostics" {
 
 func testAccContainerCluster_withoutManagedMLDiagnosticsConfig(clusterName, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location       = "us-east1-b"
-  version_prefix = "1.35."
-}
-
 resource "google_container_cluster" "managed_ml_diagnostics" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
   network            = "%s"
   subnetwork         = "%s"
-  min_master_version = data.google_container_engine_versions.uscentral1a.latest_master_version
 
   deletion_protection = false
 }
@@ -2326,7 +2292,7 @@ func TestAccContainerCluster_withGcpPublicCidrsAccessEnabledToggle(t *testing.T)
 				ResourceName:				"google_container_cluster.with_gcp_public_cidrs_access_enabled",
 				ImportState:				true,
 				ImportStateVerify:			true,
-				ImportStateVerifyIgnore:	[]string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore:	[]string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerCluster_withGcpPublicCidrsAccessEnabled(clusterName, "false", networkName, subnetworkName),
@@ -2344,7 +2310,7 @@ func TestAccContainerCluster_withGcpPublicCidrsAccessEnabledToggle(t *testing.T)
 				ResourceName:				"google_container_cluster.with_gcp_public_cidrs_access_enabled",
 				ImportState:				true,
 				ImportStateVerify:			true,
-				ImportStateVerifyIgnore:	[]string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore:	[]string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerCluster_withGcpPublicCidrsAccessEnabled(clusterName, "true", networkName, subnetworkName),
@@ -2365,14 +2331,9 @@ func TestAccContainerCluster_withGcpPublicCidrsAccessEnabledToggle(t *testing.T)
 func testAccContainerCluster_withGcpPublicCidrsAccessEnabled(clusterName string, flag, networkName, subnetworkName string) string {
 
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_gcp_public_cidrs_access_enabled" {
   name               = "%s"
   location           = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["STABLE"]
   initial_node_count = 1
 
   master_authorized_networks_config {
@@ -2389,14 +2350,9 @@ resource "google_container_cluster" "with_gcp_public_cidrs_access_enabled" {
 func testAccContainerCluster_withoutGcpPublicCidrsAccessEnabled(clusterName, networkName, subnetworkName string) string {
 
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_gcp_public_cidrs_access_enabled" {
   name               = "%s"
   location           = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["STABLE"]
   initial_node_count = 1
 
   network    = "%s"
@@ -3288,10 +3244,35 @@ func TestAccContainerCluster_withNodeConfigKubeletConfigSettingsUpdates(t *testi
 	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
 	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
 
+	contextUpdate1 := map[string]interface{}{
+		"cluster_name":                           clusterName,
+		"cpu_manager_policy":                     "none",
+		"cpu_cfs_quota":                          true,
+		"cpu_cfs_quota_period":                   "100ms",
+		"insecure_kubelet_readonly_port_enabled": "TRUE",
+		"pod_pids_limit":                         2048,
+		"container_log_max_workers":              4,
+		"container_log_monitor_interval":         "30s",
+		"network_name":                           networkName,
+		"subnetwork_name":                        subnetworkName,
+	}
+	contextUpdate2 := map[string]interface{}{
+		"cluster_name":                           clusterName,
+		"cpu_manager_policy":                     "static",
+		"cpu_cfs_quota":                          true,
+		"cpu_cfs_quota_period":                   "",
+		"insecure_kubelet_readonly_port_enabled": "FALSE",
+		"pod_pids_limit":                         1024,
+		"container_log_max_workers":              nil,
+		"container_log_monitor_interval":         nil,
+		"network_name":                           networkName,
+		"subnetwork_name":                        subnetworkName,
+	}
+
 	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:     func() { acctest.AccTestPreCheck(t) },
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy: testAccCheckContainerClusterDestroyProducer(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccContainerCluster_withNodeConfigKubeletConfigSettingsBaseline(clusterName, networkName, subnetworkName),
@@ -3300,6 +3281,12 @@ func TestAccContainerCluster_withNodeConfigKubeletConfigSettingsUpdates(t *testi
 						acctest.ExpectNoDelete(),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_node_config_kubelet_config_settings",
+						"node_config.0.kubelet_config.0.container_log_max_workers", "2"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_node_config_kubelet_config_settings",
+						"node_config.0.kubelet_config.0.container_log_monitor_interval", "15s"),
+				),
 			},
 			{
 				ResourceName:            "google_container_cluster.with_node_config_kubelet_config_settings",
@@ -3308,12 +3295,19 @@ func TestAccContainerCluster_withNodeConfigKubeletConfigSettingsUpdates(t *testi
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_withNodeConfigKubeletConfigSettingsUpdates(clusterName, "none", "100ms", "TRUE", networkName, subnetworkName, 2048, true),
+				Config: testAccContainerCluster_withNodeConfigKubeletConfigSettingsUpdates(contextUpdate1),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction("google_container_cluster.with_node_config_kubelet_config_settings", plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_node_config_kubelet_config_settings",
+						"node_config.0.kubelet_config.0.container_log_max_workers", "4"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_node_config_kubelet_config_settings",
+						"node_config.0.kubelet_config.0.container_log_monitor_interval", "30s"),
+				),
 			},
 			{
 				ResourceName:            "google_container_cluster.with_node_config_kubelet_config_settings",
@@ -3322,12 +3316,19 @@ func TestAccContainerCluster_withNodeConfigKubeletConfigSettingsUpdates(t *testi
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_withNodeConfigKubeletConfigSettingsUpdates(clusterName, "static", "", "FALSE", networkName, subnetworkName, 1024, true),
+				Config: testAccContainerCluster_withNodeConfigKubeletConfigSettingsUpdates(contextUpdate2),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction("google_container_cluster.with_node_config_kubelet_config_settings", plancheck.ResourceActionUpdate),
 					},
 				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_node_config_kubelet_config_settings",
+						"node_config.0.kubelet_config.0.container_log_max_workers", "0"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_node_config_kubelet_config_settings",
+						"node_config.0.kubelet_config.0.container_log_monitor_interval", ""),
+				),
 			},
 			{
 				ResourceName:            "google_container_cluster.with_node_config_kubelet_config_settings",
@@ -3359,6 +3360,104 @@ func TestAccContainerCluster_withNodeConfigKubeletConfigSettingsInNodePool(t *te
 				ImportState:             true,
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
+		},
+	})
+}
+
+func TestAccContainerCluster_withNodePoolKubeletContainerLogConfig(t *testing.T) {
+	t.Parallel()
+	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	nodePoolName := fmt.Sprintf("tf-test-nodepool-%s", acctest.RandString(t, 10))
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+
+	context := map[string]interface{}{
+		"cluster_name":                   clusterName,
+		"node_pool_name":                 nodePoolName,
+		"network_name":                   networkName,
+		"subnetwork_name":                subnetworkName,
+		"container_log_max_workers":      2,
+		"container_log_monitor_interval": "15s",
+	}
+	contextUpdate := map[string]interface{}{
+		"cluster_name":                   clusterName,
+		"node_pool_name":                 nodePoolName,
+		"network_name":                   networkName,
+		"subnetwork_name":                subnetworkName,
+		"container_log_max_workers":      4,
+		"container_log_monitor_interval": "30s",
+	}
+	contextUnset := map[string]interface{}{
+		"cluster_name":                   clusterName,
+		"node_pool_name":                 nodePoolName,
+		"network_name":                   networkName,
+		"subnetwork_name":                subnetworkName,
+		"container_log_max_workers":      nil,
+		"container_log_monitor_interval": nil,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_withNodePoolKubeletContainerLogConfig(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_node_pool_kubelet_container_log_config",
+						"node_pool.0.node_config.0.kubelet_config.0.container_log_max_workers", "2"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_node_pool_kubelet_container_log_config",
+						"node_pool.0.node_config.0.kubelet_config.0.container_log_monitor_interval", "15s"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.with_node_pool_kubelet_container_log_config",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withNodePoolKubeletContainerLogConfig(contextUpdate),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction("google_container_cluster.with_node_pool_kubelet_container_log_config", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_node_pool_kubelet_container_log_config",
+						"node_pool.0.node_config.0.kubelet_config.0.container_log_max_workers", "4"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_node_pool_kubelet_container_log_config",
+						"node_pool.0.node_config.0.kubelet_config.0.container_log_monitor_interval", "30s"),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.with_node_pool_kubelet_container_log_config",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withNodePoolKubeletContainerLogConfig(contextUnset),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction("google_container_cluster.with_node_pool_kubelet_container_log_config", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_node_pool_kubelet_container_log_config",
+						"node_pool.0.node_config.0.kubelet_config.0.container_log_max_workers", "0"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_node_pool_kubelet_container_log_config",
+						"node_pool.0.node_config.0.kubelet_config.0.container_log_monitor_interval", ""),
+				),
+			},
+			{
+				ResourceName:            "google_container_cluster.with_node_pool_kubelet_container_log_config",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
 	})
@@ -4265,7 +4364,7 @@ func TestAccContainerCluster_withNodePoolCIA(t *testing.T) {
 				ResourceName:		 "google_container_cluster.with_node_pool",
 				ImportState:		 true,
 				ImportStateVerify:	 true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerRegionalClusterUpdate_withNodePoolCIA(clusterName, npName, networkName, subnetworkName),
@@ -4286,7 +4385,7 @@ func TestAccContainerCluster_withNodePoolCIA(t *testing.T) {
 				ResourceName:		 "google_container_cluster.with_node_pool",
 				ImportState:		 true,
 				ImportStateVerify:	 true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerRegionalCluster_withNodePoolBasic(clusterName, npName, networkName, subnetworkName),
@@ -4306,7 +4405,7 @@ func TestAccContainerCluster_withNodePoolCIA(t *testing.T) {
 				ResourceName:		 "google_container_cluster.with_node_pool",
 				ImportState:		 true,
 				ImportStateVerify:	 true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
 	})
@@ -4626,7 +4725,7 @@ func TestAccContainerCluster_withRecurringMaintenanceWindow(t *testing.T) {
 		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccContainerCluster_withRecurringMaintenanceWindow(cluster, 2019, 1, 1, 10, 0, "24h", networkName, subnetworkName),
+				Config: testAccContainerCluster_withRecurringMaintenanceWindow(cluster, 2019, 1, 1, 10, 0, "86400s", networkName, subnetworkName),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckNoResourceAttr(resourceName,
 						"maintenance_policy.0.daily_maintenance_window.0.start_time"),
@@ -4642,7 +4741,7 @@ func TestAccContainerCluster_withRecurringMaintenanceWindow(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_withRecurringMaintenanceWindow(cluster, 0, 0, 0, 10, 0, "4h", networkName, subnetworkName),
+				Config: testAccContainerCluster_withRecurringMaintenanceWindow(cluster, 0, 0, 0, 10, 0, "14400s", networkName, subnetworkName),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.with_recurring_maintenance_window", plancheck.ResourceActionUpdate),
@@ -5234,6 +5333,63 @@ func TestAccContainerCluster_stackType_withSingleStack(t *testing.T) {
 		},
 	})
 }
+
+{{ if ne $.TargetVersionName `ga` -}}
+func TestAccContainerCluster_stackType_withIPV6Only(t *testing.T) {
+	t.Parallel()
+
+	context := map[string]interface{}{
+		"cluster_name":             fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10)),
+		"container_net_name":       fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10)),
+		"enable_k8s_tokens_via_dns": false,
+	}
+	updateContext := map[string]interface{}{
+		"cluster_name":             context["cluster_name"],
+		"container_net_name":       context["container_net_name"],
+		"enable_k8s_tokens_via_dns": true,
+	}
+	resourceName := "google_container_cluster.with_stack_type"
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_stackType_withIPV6Only(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "ip_allocation_policy.0.stack_type", "IPV6"),
+					resource.TestCheckResourceAttr(resourceName, "control_plane_endpoints_config.0.dns_endpoint_config.0.enable_k8s_tokens_via_dns", "false"),
+				),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_stackType_withIPV6Only(updateContext),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "ip_allocation_policy.0.stack_type", "IPV6"),
+					resource.TestCheckResourceAttr(resourceName, "control_plane_endpoints_config.0.dns_endpoint_config.0.enable_k8s_tokens_via_dns", "true"),
+				),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+		},
+	})
+}
+{{- end }}
 
 func TestAccContainerCluster_with_PodCIDROverprovisionDisabled(t *testing.T) {
 	t.Parallel()
@@ -6073,7 +6229,7 @@ func TestAccContainerCluster_withAutopilotResourceManagerTags(t *testing.T) {
 				ResourceName:            "google_container_cluster.with_autopilot",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerCluster_withAutopilotResourceManagerTagsUpdate1(pid, clusterName, clusterNetName, clusterSubnetName, randomSuffix),
@@ -6094,7 +6250,7 @@ func TestAccContainerCluster_withAutopilotResourceManagerTags(t *testing.T) {
 				ResourceName:            "google_container_cluster.with_autopilot",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerCluster_withAutopilotResourceManagerTagsUpdate2(pid, clusterName, clusterNetName, clusterSubnetName, randomSuffix),
@@ -6111,7 +6267,7 @@ func TestAccContainerCluster_withAutopilotResourceManagerTags(t *testing.T) {
 				ResourceName:            "google_container_cluster.with_autopilot",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
 	})
@@ -7791,7 +7947,7 @@ func TestAccContainerCluster_withEnableKubernetesBetaAPIs(t *testing.T) {
 				ResourceName:            "google_container_cluster.primary",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
 	})
@@ -7816,7 +7972,7 @@ func TestAccContainerCluster_withEnableKubernetesBetaAPIsOnExistingCluster(t *te
 				ResourceName:            "google_container_cluster.primary",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerCluster_withEnableKubernetesBetaAPIs(clusterName, networkName, subnetworkName),
@@ -7830,7 +7986,7 @@ func TestAccContainerCluster_withEnableKubernetesBetaAPIsOnExistingCluster(t *te
 				ResourceName:            "google_container_cluster.primary",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
 	})
@@ -7922,7 +8078,7 @@ func TestAccContainerCluster_withGatewayApiConfig(t *testing.T) {
 				ResourceName:      "google_container_cluster.primary",
 				ImportState:       true,
 				ImportStateVerify: true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerCluster_withGatewayApiConfig(clusterName, "CHANNEL_STANDARD", networkName, subnetworkName),
@@ -7936,7 +8092,7 @@ func TestAccContainerCluster_withGatewayApiConfig(t *testing.T) {
 				ResourceName:      "google_container_cluster.primary",
 				ImportState:       true,
 				ImportStateVerify: true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
 	})
@@ -10193,12 +10349,8 @@ resource "google_container_cluster" "max_run_duration" {
 
 func testAccContainerCluster_withFlexStartAndConsolidationDelay(clusterName, npName, networkName, subnetworkName, consolidationDelay string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "flex_start" {
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["RAPID"]
+  min_master_version = "latest"
 
   name                = "%s"
   location            = "us-east1-b"
@@ -10712,7 +10864,7 @@ func TestAccContainerCluster_withPrivateEndpointSubnetwork(t *testing.T) {
 				ResourceName:				"google_container_cluster.with_private_endpoint_subnetwork",
 				ImportState:				true,
 				ImportStateVerify:			true,
-				ImportStateVerifyIgnore:	[]string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore:	[]string{"deletion_protection"},
 			},
 		},
 	})
@@ -10720,10 +10872,6 @@ func TestAccContainerCluster_withPrivateEndpointSubnetwork(t *testing.T) {
 
 func testAccContainerCluster_withPrivateEndpointSubnetwork(containerNetName, clusterName, s1Name, s1Cidr, s2Name, s2Cidr string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_compute_network" "container_network" {
   name                    = "%s"
   auto_create_subnetworks = false
@@ -10748,7 +10896,6 @@ resource "google_compute_subnetwork" "container_subnetwork2" {
 resource "google_container_cluster" "with_private_endpoint_subnetwork" {
   name               = "%s"
   location           = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["STABLE"]
   initial_node_count = 1
 
   network    = google_compute_network.container_network.name
@@ -10857,7 +11004,7 @@ func TestAccContainerCluster_withCidrBlockWithoutPrivateEndpointSubnetwork(t *te
 				ResourceName:				"google_container_cluster.with_private_flexible_cluster",
 				ImportState:				true,
 				ImportStateVerify:			true,
-				ImportStateVerifyIgnore:	[]string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore:	[]string{"deletion_protection"},
 			},
 		},
 	})
@@ -10865,10 +11012,6 @@ func TestAccContainerCluster_withCidrBlockWithoutPrivateEndpointSubnetwork(t *te
 
 func testAccContainerCluster_withCidrBlockWithoutPrivateEndpointSubnetwork(containerNetName, clusterName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_compute_network" "container_network" {
   name                    = "%s"
   auto_create_subnetworks = false
@@ -10884,7 +11027,6 @@ resource "google_compute_subnetwork" "container_subnetwork" {
 resource "google_container_cluster" "with_private_flexible_cluster" {
   name               = "%s"
   location           = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["STABLE"]
   initial_node_count = 1
   node_config {
     machine_type = "n4-standard-2"
@@ -10922,7 +11064,7 @@ func TestAccContainerCluster_withEnablePrivateEndpointToggle(t *testing.T) {
 				ResourceName:            "google_container_cluster.with_enable_private_endpoint",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
 				Config: testAccContainerCluster_withEnablePrivateEndpoint(clusterName, "false", networkName, subnetworkName),
@@ -10936,21 +11078,16 @@ func TestAccContainerCluster_withEnablePrivateEndpointToggle(t *testing.T) {
 				ResourceName:            "google_container_cluster.with_enable_private_endpoint",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
 	})
 }
 func testAccContainerCluster_withEnablePrivateEndpoint(clusterName, flag, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_enable_private_endpoint" {
   name               = "%s"
   location           = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["STABLE"]
   initial_node_count = 1
 
   master_authorized_networks_config {
@@ -11247,6 +11384,8 @@ resource "google_container_cluster" "with_node_config_kubelet_config_settings" {
     kubelet_config {
       pod_pids_limit                        = 1024
       container_log_max_files               = 4
+      container_log_max_workers             = 2
+      container_log_monitor_interval        = "15s"
       single_process_oom_kill               = true
       max_parallel_image_pulls              = 5
       eviction_max_pod_grace_period_seconds = 200
@@ -11287,30 +11426,32 @@ resource "google_container_cluster" "with_node_config_kubelet_config_settings" {
 `, clusterName, networkName, subnetworkName)
 }
 
-func testAccContainerCluster_withNodeConfigKubeletConfigSettingsUpdates(clusterName, cpuManagerPolicy, cpuCfsQuotaPeriod, insecureKubeletReadonlyPortEnabled, networkName, subnetworkName string, podPidsLimit int, cpuCfsQuota bool) string {
-	return fmt.Sprintf(`
+func testAccContainerCluster_withNodeConfigKubeletConfigSettingsUpdates(context map[string]interface{}) string {
+	return acctest.Nprintf(`
 resource "google_container_cluster" "with_node_config_kubelet_config_settings" {
-  name               = "%s"
+  name               = "%{cluster_name}"
   location           = "us-east1-b"
   initial_node_count = 1
 
   node_config {
     kubelet_config {
-      cpu_manager_policy                     = "%s"
-      cpu_cfs_quota                          = %v
-      cpu_cfs_quota_period                   = "%s"
-      insecure_kubelet_readonly_port_enabled = "%s"
-      pod_pids_limit                         = %v
+      cpu_manager_policy                     = "%{cpu_manager_policy}"
+      cpu_cfs_quota                          = %{cpu_cfs_quota}
+      cpu_cfs_quota_period                   = "%{cpu_cfs_quota_period}"
+      insecure_kubelet_readonly_port_enabled = "%{insecure_kubelet_readonly_port_enabled}"
+      pod_pids_limit                         = %{pod_pids_limit}
+      container_log_max_workers              = %{container_log_max_workers}
+      container_log_monitor_interval         = "%{container_log_monitor_interval}"
       single_process_oom_kill                = true
       max_parallel_image_pulls               = 5
       eviction_max_pod_grace_period_seconds  = 200
       eviction_soft {
         memory_available    = "100Mi"
-	nodefs_available    = "50%%"
-        nodefs_inodes_free  = "40%%"
-        imagefs_available   = "30%%"
-        imagefs_inodes_free = "20%%"
-        pid_available       = "10%%"
+        nodefs_available    = "50%"
+        nodefs_inodes_free  = "40%"
+        imagefs_available   = "30%"
+        imagefs_inodes_free = "20%"
+        pid_available       = "10%"
       }
       eviction_soft_grace_period {
         memory_available    = "5m"
@@ -11321,31 +11462,28 @@ resource "google_container_cluster" "with_node_config_kubelet_config_settings" {
         pid_available       = "3m2.6s"
       }
       eviction_minimum_reclaim {
-        memory_available    = "10%%"
-        nodefs_available    = "8.5%%"
-        nodefs_inodes_free  = "5.0%%"
-        imagefs_available   = "3%%"
-        imagefs_inodes_free = "9%%"
-        pid_available       = "5%%"
+        memory_available    = "10%"
+        nodefs_available    = "8.5%"
+        nodefs_inodes_free  = "5.0%"
+        imagefs_available   = "3%"
+        imagefs_inodes_free = "9%"
+        pid_available       = "5%"
       }
 			crash_loop_back_off {
 			  max_container_restart_period = "60s"
 			}
     }
   }
-  network    = "%s"
-  subnetwork = "%s"
+  network    = "%{network_name}"
+  subnetwork = "%{subnetwork_name}"
 
   deletion_protection = false
 }
-`, clusterName, cpuManagerPolicy, cpuCfsQuota, cpuCfsQuotaPeriod, insecureKubeletReadonlyPortEnabled, podPidsLimit, networkName, subnetworkName)
+`, context)
 }
 
 func testAccContainerCluster_withNodeConfigKubeletConfigSettingsInNodePool(clusterName, nodePoolName, networkName, subnetworkName, thpDefrag, thpEnabled string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1f" {
-  location = "us-east1-b"
-}
 resource "google_compute_node_template" "soletenant-tmpl" {
   name      = "%s"
   region    = "us-east1"
@@ -11362,7 +11500,7 @@ resource "google_compute_node_group" "group" {
 resource "google_container_cluster" "with_node_config_kubelet_config_settings_in_node_pool" {
   name     = "%s"
   location = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.central1f.latest_master_version
+  min_master_version = "latest"
 
   node_pool {
     name               = "%s"
@@ -11423,6 +11561,31 @@ resource "google_container_cluster" "with_node_config_kubelet_config_settings_in
   deletion_protection = false
 }
 `, clusterName, clusterName, clusterName, nodePoolName, thpDefrag, thpEnabled, networkName, subnetworkName)
+}
+
+func testAccContainerCluster_withNodePoolKubeletContainerLogConfig(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "with_node_pool_kubelet_container_log_config" {
+  name     = "%{cluster_name}"
+  location = "us-east1-b"
+
+  node_pool {
+    name               = "%{node_pool_name}"
+    initial_node_count = 1
+    node_config {
+      kubelet_config {
+        container_log_max_files        = 4
+        container_log_max_workers      = %{container_log_max_workers}
+        container_log_monitor_interval = "%{container_log_monitor_interval}"
+      }
+    }
+  }
+  network    = "%{network_name}"
+  subnetwork = "%{subnetwork_name}"
+
+  deletion_protection = false
+}
+`, context)
 }
 
 func testAccContainerCluster_withInsecureKubeletReadonlyPortEnabledInNodePool(clusterName, nodePoolName, networkName, subnetworkName, insecureKubeletReadonlyPortEnabled string) string {
@@ -11679,14 +11842,11 @@ func testAccContainerCluster_withNodeConfigLinuxNodeConfig(clusterName, networkN
 	}
 
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
 resource "google_container_cluster" "with_linux_node_config" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.release_channel_latest_version["RAPID"]
+  min_master_version = "latest"
 
 	release_channel {
     channel = "RAPID"
@@ -11984,17 +12144,13 @@ resource "google_container_cluster" "with_node_image_config" {
 
 func testAccContainerCluster_withWorkloadMetadataConfig(clusterName, workloadMetadataConfigMode, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 data "google_project" "project" {}
 
 resource "google_container_cluster" "with_workload_metadata_config" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
 
   workload_identity_config {
     workload_pool = "${data.google_project.project.project_id}.svc.id.goog"
@@ -12021,15 +12177,11 @@ resource "google_container_cluster" "with_workload_metadata_config" {
 {{ if ne $.TargetVersionName `ga` -}}
 func testAccContainerCluster_withSandboxConfig(clusterName, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_sandbox_config" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
 
   node_config {
     machine_type = "n4-standard-2" // can't be e2 because of gvisor
@@ -12064,15 +12216,11 @@ resource "google_container_cluster" "with_sandbox_config" {
 
 func testAccContainerCluster_withSandboxConfig_changeLabels(clusterName, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_sandbox_config" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
 
   node_config {
     machine_type = "n4-standard-2" // can't be e2 because of gvisor
@@ -12109,15 +12257,11 @@ resource "google_container_cluster" "with_sandbox_config" {
 
 func testAccContainerCluster_withSandboxConfigType(clusterName, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_sandbox_config" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
 
   node_config {
     machine_type = "n4-standard-2" // can't be e2 because of gvisor
@@ -12152,15 +12296,11 @@ resource "google_container_cluster" "with_sandbox_config" {
 
 func testAccContainerCluster_withSandboxConfigType_changeLabels(clusterName, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_sandbox_config" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
 
   node_config {
     machine_type = "n4-standard-2" // can't be e2 because of gvisor
@@ -12529,14 +12669,10 @@ func testAccContainerCluster_autoprovisioning(cluster, networkName, subnetworkNa
   }`
 	}
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_autoprovisioning" {
   name                = "%s"
   location            = "us-east1-b"
-  min_master_version  = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version  = "latest"
   initial_node_count  = 1
 
   network    = "%s"
@@ -12558,14 +12694,10 @@ func testAccContainerCluster_autoprovisioningDefaults(cluster, networkName, subn
 		monitoringWriteScope = `"https://www.googleapis.com/auth/monitoring.write",`
 	}
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_autoprovisioning" {
   name               = "%s"
   location           = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
   initial_node_count = 1
 
   network    = "%s"
@@ -12604,10 +12736,6 @@ func testAccContainerCluster_autoprovisioningDefaultsMinCpuPlatform(cluster, net
 	}
 
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_autoprovisioning" {
   name               = "%s"
   location           = "us-east1-b"
@@ -12615,7 +12743,7 @@ resource "google_container_cluster" "with_autoprovisioning" {
   network    = "%s"
   subnetwork    = "%s"
 
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
 
   cluster_autoscaling {
     enabled = true
@@ -12736,14 +12864,11 @@ func testAccContainerCluster_autoprovisioningDefaultsDiskSizeGb(cluster, network
 	}
 
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
 resource "google_container_cluster" "with_autoprovisioning" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
   cluster_autoscaling {
     enabled = true
     resource_limits {
@@ -12773,14 +12898,11 @@ func testAccContainerCluster_autoprovisioningDefaultsDiskType(cluster, networkNa
 	}
 
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
 resource "google_container_cluster" "with_autoprovisioning" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
   cluster_autoscaling {
     enabled = true
     resource_limits {
@@ -12810,14 +12932,11 @@ func testAccContainerCluster_autoprovisioningDefaultsImageType(cluster, networkN
 	}
 
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
 resource "google_container_cluster" "with_autoprovisioning" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
   cluster_autoscaling {
     enabled = true
     resource_limits {
@@ -12877,14 +12996,11 @@ resource "google_container_cluster" "nap_boot_disk_kms_key" {
 
 func testAccContainerCluster_autoprovisioningDefaultsShieldedInstance(cluster, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
 resource "google_container_cluster" "nap_shielded_instance" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
   cluster_autoscaling {
     enabled = true
     resource_limits {
@@ -12975,14 +13091,9 @@ resource "google_container_cluster" "with_node_pool" {
 
 func testAccContainerRegionalCluster_withNodePoolCIA(cluster, np, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_node_pool" {
   name               = "%s"
   location           = "us-east1"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["STABLE"]
 
   node_pool {
     name               = "%s"
@@ -13003,14 +13114,9 @@ resource "google_container_cluster" "with_node_pool" {
 
 func testAccContainerRegionalClusterUpdate_withNodePoolCIA(cluster, np, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_node_pool" {
   name               = "%s"
   location           = "us-east1"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["STABLE"]
 
   node_pool {
     name               = "%s"
@@ -13031,14 +13137,9 @@ resource "google_container_cluster" "with_node_pool" {
 
 func testAccContainerRegionalCluster_withNodePoolBasic(cluster, nodePool, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_node_pool" {
   name               = "%s"
   location           = "us-east1"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["STABLE"]
 
   node_pool {
     name               = "%s"
@@ -13153,14 +13254,10 @@ resource "google_container_cluster" "with_node_pool_node_config" {
 
 func testAccContainerCluster_withNodePoolNodeDrainConfig(cluster, np, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_node_pool_node_drain_config" {
   name     = "%s"
   location = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
   node_pool {
     name       = "%s"
     initial_node_count = 1
@@ -13178,14 +13275,10 @@ resource "google_container_cluster" "with_node_pool_node_drain_config" {
 
 func testAccContainerCluster_withPrivateNodePoolNodeDrainConfig(cluster, np, networkName, subnetworkName, privateName, privateVal string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_node_pool_node_drain_config" {
   name     = "%s"
   location = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
   node_pool {
     name       = "%s"
     initial_node_count = 1
@@ -13203,14 +13296,10 @@ resource "google_container_cluster" "with_node_pool_node_drain_config" {
 
 func testAccContainerCluster_withNodePoolMaintenancyPolicy(cluster, np, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_node_pool_maintenance_policy" {
   name     = "%s"
   location = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
   node_pool {
     name       = "%s"
     initial_node_count = 1
@@ -13746,6 +13835,75 @@ resource "google_container_cluster" "with_ip_allocation_policy" {
 }
 `, containerNetName, clusterName)
 }
+
+{{ if ne $.TargetVersionName `ga` -}}
+func testAccContainerCluster_stackType_withIPV6Only(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_compute_network" "container_network" {
+  name                     = "%{container_net_name}"
+  auto_create_subnetworks  = false
+  enable_ula_internal_ipv6 = true
+}
+
+resource "google_compute_subnetwork" "nodes_subnetwork" {
+  name             = "%{container_net_name}-nodes"
+  network          = google_compute_network.container_network.name
+  region           = "us-central1"
+  stack_type       = "IPV6_ONLY"
+  ipv6_access_type = "EXTERNAL"
+}
+
+resource "google_compute_subnetwork" "psc_subnetwork" {
+  name             = "%{container_net_name}-psc"
+  network          = google_compute_network.container_network.name
+  region           = "us-central1"
+  stack_type       = "IPV6_ONLY"
+  ipv6_access_type = "INTERNAL"
+}
+
+resource "google_container_cluster" "with_stack_type" {
+  name       = "%{cluster_name}"
+  location   = "us-central1-c"
+  network    = google_compute_network.container_network.name
+  subnetwork = google_compute_subnetwork.nodes_subnetwork.name
+
+  release_channel {
+    channel = "RAPID"
+  }
+
+  initial_node_count       = 1
+  datapath_provider        = "ADVANCED_DATAPATH"
+  enable_l4_ilb_subsetting = true
+
+  dns_config {
+    cluster_dns        = "CLOUD_DNS"
+    cluster_dns_scope  = "VPC_SCOPE"
+    cluster_dns_domain = "example.com"
+  }
+
+  control_plane_endpoints_config {
+    dns_endpoint_config {
+      allow_external_traffic    = true
+      enable_k8s_tokens_via_dns = %{enable_k8s_tokens_via_dns}
+    }
+    ip_endpoints_config {
+      enabled = false
+    }
+  }
+
+  private_cluster_config {
+    private_endpoint_subnetwork = google_compute_subnetwork.psc_subnetwork.name
+  }
+
+  ip_allocation_policy {
+    stack_type = "IPV6"
+  }
+
+  deletion_protection = false
+}
+`, context)
+}
+{{- end }}
 
 func testAccContainerCluster_stackType_withDualStack(containerNetName, clusterName, stack string) string {
 	return fmt.Sprintf(`
@@ -14566,6 +14724,9 @@ resource "google_kms_key_ring_iam_member" "test_key_ring_iam_policy" {
 
 data "google_kms_key_ring_iam_policy" "test_key_ring_iam_policy" {
   key_ring_id = "%s"
+  depends_on = [
+    google_kms_key_ring_iam_member.test_key_ring_iam_policy
+  ]
 }
 
 resource "google_container_cluster" "primary" {
@@ -14836,14 +14997,9 @@ resource "google_container_cluster" "primary" {
 
 func testAccContainerCluster_withoutEnableKubernetesBetaAPIs(clusterName, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "primary" {
   name               = "%s"
   location           = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.central1a.release_channel_latest_version["STABLE"]
   initial_node_count = 1
 
   network    = "%s"
@@ -14856,14 +15012,9 @@ resource "google_container_cluster" "primary" {
 
 func testAccContainerCluster_withEnableKubernetesBetaAPIs(cluster, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "primary" {
   name               = "%s"
   location           = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["STABLE"]
   initial_node_count = 1
 
   # Some existing Beta APIs will be deprecated as the feature will be GAed,
@@ -14954,10 +15105,6 @@ resource "google_compute_subnetwork" "container_subnetwork" {
   }
 }
 
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_autopilot" {
   name                = "%s"
   location            = "%s"
@@ -15021,15 +15168,10 @@ resource "google_container_cluster" "primary" {
 
 func testAccContainerCluster_withGatewayApiConfig(clusterName, gatewayApiChannel, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "primary" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["STABLE"]
   gateway_api_config {
     channel = "%s"
   }
@@ -15325,10 +15467,6 @@ resource "google_container_cluster" "primary" {
 
 func testAccContainerCluster_withMonitoringConfigEnabled(name, networkName, subnetworkName string) string {
        return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "primary" {
   name               = "%s"
   location           = "us-east1-b"
@@ -15728,10 +15866,6 @@ func testAccContainerCluster_autopilot_privileged_admission(name, networkName, s
 	}
 
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "versions" {
-  location = "us-east1"
-}
-
 resource "google_container_cluster" "primary" {
   name             = "%s"
   location         = "us-east1"
@@ -15743,7 +15877,7 @@ resource "google_container_cluster" "primary" {
   release_channel {
     channel = "RAPID"
   }
-  min_master_version = data.google_container_engine_versions.versions.release_channel_latest_version["RAPID"]
+  min_master_version = "latest"
 }
 `, name, networkName, subnetworkName, part)
 }
@@ -16219,15 +16353,11 @@ resource "google_container_cluster" "primary" {
 
 func testAccContainerCluster_withAutopilot_withNodePoolAutoConfig(name, networkName, subnetworkName string, insecureKubeletReadonlyPortEnabled string) string {
   return fmt.Sprintf(`
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "primary" {
   name             = "%s"
   location         = "us-east1"
   enable_autopilot = true
-	min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["RAPID"]
+	min_master_version = "latest"
 
 	release_channel {
     channel = "RAPID"
@@ -16310,14 +16440,9 @@ resource "google_tags_tag_value" "value2" {
   description = "For qux resources"
 }
 
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "primary" {
   name               = "%s"
   location           = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["STABLE"]
   initial_node_count = 1
 
   node_config {
@@ -16418,14 +16543,9 @@ resource "google_compute_subnetwork" "container_subnetwork" {
   }
 }
 
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_autopilot" {
   name               = "%s"
   location           = "us-east1"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["REGULAR"]
   enable_autopilot   = true
 
   deletion_protection = false
@@ -16537,14 +16657,9 @@ resource "google_compute_subnetwork" "container_subnetwork" {
   }
 }
 
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_autopilot" {
   name               = "%s"
   location           = "us-east1"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["REGULAR"]
   enable_autopilot   = true
 
   deletion_protection = false
@@ -16657,14 +16772,9 @@ resource "google_compute_subnetwork" "container_subnetwork" {
   }
 }
 
-data "google_container_engine_versions" "uscentral1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "with_autopilot" {
   name               = "%s"
   location           = "us-east1"
-  min_master_version = data.google_container_engine_versions.uscentral1a.release_channel_latest_version["REGULAR"]
   enable_autopilot   = true
 
   deletion_protection = false
@@ -17157,10 +17267,6 @@ func testAccContainerCluster_registryHosts(secretID, clusterName, networkName, s
 	return fmt.Sprintf(`
 data "google_project" "test_project" {}
 
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_secret_manager_secret" "secret_basic" {
   secret_id = "%s"
   replication {
@@ -17191,7 +17297,7 @@ resource "google_container_cluster" "primary" {
   deletion_protection = false
   network             = "%s"
   subnetwork          = "%s"
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
 
   node_config {
     oauth_scopes = [
@@ -17228,10 +17334,6 @@ func testAccContainerCluster_withNodePoolRegistryHosts(secretID, clusterName, no
 	return fmt.Sprintf(`
 data "google_project" "test_project" {}
 
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_secret_manager_secret" "secret_basic" {
   secret_id = "%s"
   replication {
@@ -17256,7 +17358,7 @@ resource "google_secret_manager_secret_iam_member" "secret_iam" {
 resource "google_container_cluster" "primary" {
   name     = "%s"
   location = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
 
   node_pool {
     name               = "%s"
@@ -17305,10 +17407,6 @@ func testAccContainerCluster_withNodeConfigRegistryHosts(secretID, clusterName, 
 	return fmt.Sprintf(`
 data "google_project" "test_project" {}
 
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_secret_manager_secret" "secret_basic" {
   secret_id = "%s"
   replication {
@@ -17334,7 +17432,7 @@ resource "google_container_cluster" "primary" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
 
   node_config {
     oauth_scopes = [
@@ -17450,15 +17548,11 @@ func TestAccContainerCluster_writableCgroups(t *testing.T) {
 
 func testAccContainerCluster_writableCgroupsEnabled(clusterName, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "primary" {
   name                = "%s"
   location            = "us-east1-b"
   initial_node_count  = 1
-  min_master_version  = data.google_container_engine_versions.central1a.release_channel_latest_version["RAPID"]
+  min_master_version  = "latest"
   network             = "%s"
   subnetwork          = "%s"
   deletion_protection = false
@@ -17478,15 +17572,11 @@ resource "google_container_cluster" "primary" {
 
 func testAccContainerCluster_writableCgroupsDisabled(clusterName, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "primary" {
   name                = "%s"
   location            = "us-east1-b"
   initial_node_count  = 1
-  min_master_version  = data.google_container_engine_versions.central1a.release_channel_latest_version["RAPID"]
+  min_master_version  = "latest"
   network             = "%s"
   subnetwork          = "%s"
   deletion_protection = false
@@ -17506,14 +17596,10 @@ resource "google_container_cluster" "primary" {
 
 func testAccContainerCluster_withNodePoolWritableCgroups(clusterName, nodePoolName, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "primary" {
   name                = "%s"
   location            = "us-east1-b"
-  min_master_version  = data.google_container_engine_versions.central1a.release_channel_latest_version["RAPID"]
+  min_master_version  = "latest"
   network             = "%s"
   subnetwork          = "%s"
   deletion_protection = false
@@ -18473,77 +18559,57 @@ resource "google_container_cluster" "primary" {
 `, name, networkName, subnetworkName, config)
 }
 
-type subnetRangeInfo struct {
-	SubnetName string
-	RangeNames []string
-}
-
-func bootstrapAdditionalIpRangesNetworkConfig(t *testing.T, name string, additionalSubnetCount int, secondaryRangeCount int) (string, []subnetRangeInfo) {
-	sri := []subnetRangeInfo{}
-
-	// We create our network to ensure no range collisions.
-	networkName := tpgcompute.BootstrapSharedTestNetwork(t, fmt.Sprintf("%s-network", name))
-	mainSubnet := tpgcompute.BootstrapSubnetWithOverrides(t, fmt.Sprintf("%s-subnet-main", name), networkName, map[string]interface{}{
-		"region":      "us-east1",
-		"ipCidrRange": "10.12.0.0/24",
-		"secondaryIpRanges": []map[string]interface{}{
-			{
-				"rangeName":   "pods",
-				"ipCidrRange": "10.13.0.0/16",
-			},
-			{
-				"rangeName":   "services",
-				"ipCidrRange": "10.14.0.0/16",
-			},
-		},
-	})
-
-	si := subnetRangeInfo{
-		SubnetName: mainSubnet,
-		RangeNames: []string{"pods"},
-	}
-	sri = append(sri, si)
-
+func testAccContainerCluster_additionalIpRangesNetworkConfig(prefix string, additionalSubnetCount int, secondaryRangeCount int) string {
+	var additionalSubnets strings.Builder
 	cumulativeRangeIndex := 0
 	for subnetIndex := 0; subnetIndex < additionalSubnetCount; subnetIndex++ {
-		ranges := []map[string]interface{}{}
-		rangeNames := []string{}
+		var secondaryRanges strings.Builder
 		for rangeIndex := 0; rangeIndex < secondaryRangeCount; rangeIndex++ {
-			rangeName := fmt.Sprintf("range-%d", cumulativeRangeIndex)
-			r := map[string]interface{}{
-				"rangeName":   rangeName,
-				"ipCidrRange": fmt.Sprintf("10.10.%d.0/24", cumulativeRangeIndex),
-			}
-			rangeNames = append(rangeNames, rangeName)
-			ranges = append(ranges, r)
+			fmt.Fprintf(&secondaryRanges, `
+  secondary_ip_range {
+    range_name    = "range-%d"
+    ip_cidr_range = "10.10.%d.0/24"
+  }
+`, cumulativeRangeIndex, cumulativeRangeIndex)
 			cumulativeRangeIndex++
 		}
-
-		subnetOverrides := map[string]interface{}{
-			"region":            "us-east1",
-			"ipCidrRange":       fmt.Sprintf("10.11.%d.0/24", subnetIndex),
-			"secondaryIpRanges": ranges,
-		}
-
-		subnetName := fmt.Sprintf("%s-subnet-add-%d", name, subnetIndex)
-		tpgcompute.BootstrapSubnetWithOverrides(t, subnetName, networkName, subnetOverrides)
-
-		si := subnetRangeInfo{
-			SubnetName: subnetName,
-			RangeNames: rangeNames,
-		}
-
-		sri = append(sri, si)
+		fmt.Fprintf(&additionalSubnets, `
+resource "google_compute_subnetwork" "extra_%d" {
+  name          = "%s-subnet-add-%d"
+  network       = google_compute_network.main.id
+  region        = "us-east1"
+  ip_cidr_range = "10.11.%d.0/24"
+%s}
+`, subnetIndex, prefix, subnetIndex, subnetIndex, secondaryRanges.String())
 	}
 
-	return networkName, sri
+	return fmt.Sprintf(`
+resource "google_compute_network" "main" {
+  name                    = "%s-net"
+  auto_create_subnetworks = false
+}
+
+resource "google_compute_subnetwork" "main" {
+  name          = "%s-subnet-main"
+  network       = google_compute_network.main.id
+  region        = "us-east1"
+  ip_cidr_range = "10.12.0.0/24"
+
+  secondary_ip_range {
+    range_name    = "pods"
+    ip_cidr_range = "10.13.0.0/16"
+  }
+
+  secondary_ip_range {
+    range_name    = "services"
+    ip_cidr_range = "10.14.0.0/16"
+  }
+}
+%s`, prefix, prefix, additionalSubnets.String())
 }
 
 func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T) {
 	t.Parallel()
-
-	testName := "gke-msc-update"
-	network, sri := bootstrapAdditionalIpRangesNetworkConfig(t, testName, 2, 2)
 
 	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
 	acctest.VcrTest(t, resource.TestCase{
@@ -18552,7 +18618,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 		CheckDestroy: testAccCheckContainerClusterDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri, false),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 2, false),
 			},
 			{
 				ResourceName:      "google_container_cluster.primary",
@@ -18562,7 +18628,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 				Check: resource.TestCheckResourceAttrSet("google_container_cluster.primary", "node_pool.0.network_config.subnetwork"),
 			},
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri[:len(sri)-1], false),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 1, false),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
@@ -18576,7 +18642,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri[:1], false),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 0, false),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
@@ -18590,7 +18656,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri, false),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 2, false),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
@@ -18604,7 +18670,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri, true),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 2, true),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
@@ -18618,7 +18684,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri, false),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 2, false),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
@@ -18632,7 +18698,7 @@ func TestAccContainerCluster_additional_ip_ranges_config_on_update(t *testing.T)
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 			{
-				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, network, sri[:1], false),
+				Config: testAccContainerCluster_additional_ip_ranges_config(clusterName, 0, false),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
@@ -18776,42 +18842,35 @@ func TestAccContainerCluster_withAnonymousAuthenticationConfig(t *testing.T) {
 	})
 }
 
-func testAccContainerCluster_additional_ip_ranges_config(clusterName string, networkName string, sri []subnetRangeInfo, draining bool) string {
-	var additionalIpRangesStr string
+func testAccContainerCluster_additional_ip_ranges_config(clusterName string, attachedSubnetCount int, draining bool) string {
+	var additionalIpRangesStr strings.Builder
 	status := "ACTIVE"
-	if draining { status = "DRAINING" }
+	if draining {
+		status = "DRAINING"
+	}
 
-	for _, si := range sri[1:] {
-		var podIpv4RangeStr string
-		for i, rn := range si.RangeNames {
-			podIpv4RangeStr += fmt.Sprintf("\"%s\"", rn)
-			if i != len(si.RangeNames) - 1 {
-				podIpv4RangeStr += ", "
-			}
-		}
-		additionalIpRangesStr += fmt.Sprintf(`
+	for subnetIndex := 0; subnetIndex < attachedSubnetCount; subnetIndex++ {
+		firstRange := subnetIndex * 2
+		fmt.Fprintf(&additionalIpRangesStr, `
 			additional_ip_ranges_config {
-				subnetwork  = "%s"
-				pod_ipv4_range_names = [%s]
-				status = "%s"
+				subnetwork           = google_compute_subnetwork.extra_%d.id
+				pod_ipv4_range_names = ["range-%d", "range-%d"]
+				status               = "%s"
 			}
-		`, si.SubnetName, podIpv4RangeStr, status)
+		`, subnetIndex, firstRange, firstRange+1, status)
 	}
 
 	return fmt.Sprintf(`
-	provider "google" {
-	  region = "us-east1"
-	}
-
+%s
 	resource "google_container_cluster" "primary" {
-	  name     = "%s"
-	  location = "us-east1-b"
-	  network    = "%s"
-	  subnetwork = "%s"
-          initial_node_count = 1
-          node_config {
-            machine_type = "n4-standard-2"
-          }
+	  name               = "%s"
+	  location           = "us-east1-b"
+	  network            = google_compute_network.main.id
+	  subnetwork         = google_compute_subnetwork.main.id
+	  initial_node_count = 1
+	  node_config {
+	    machine_type = "n4-standard-2"
+	  }
 
 	  ip_allocation_policy {
 	    cluster_secondary_range_name  = "pods"
@@ -18821,7 +18880,7 @@ func testAccContainerCluster_additional_ip_ranges_config(clusterName string, net
 
 	  deletion_protection = false
 	}
-	`, clusterName, networkName, sri[0].SubnetName, additionalIpRangesStr)
+	`, testAccContainerCluster_additionalIpRangesNetworkConfig(clusterName, 2, 2), clusterName, additionalIpRangesStr.String())
 }
 
 func testAccContainerCluster_withAnonymousAuthenticationConfig(name, networkName, subnetworkName string, mode string) string {
@@ -20077,120 +20136,96 @@ resource "google_container_cluster" "cluster" {
 func TestAccContainerCluster_custom_subnet(t *testing.T) {
 	t.Parallel()
 
-	testName := "gke-msc-custom-subnet"
-	network, sri := bootstrapAdditionalIpRangesNetworkConfig(t, testName, 2, 2)
-
-	// Ensure we received at least 3(main + 2 additional) subnet/secondary-range set after bootstrapping
-	if len(sri) < 3 {
-		t.Fatalf("bootstrapAdditionalIpRangesNetworkConfig returned empty sri slice")
-	}
-
 	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
 	acctest.VcrTest(t, resource.TestCase{
-		PreCheck:	  func() { acctest.AccTestPreCheck(t) },
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
-		CheckDestroy: testAccCheckContainerClusterDestroyProducer(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccContainerCluster_custom_subnet(clusterName, network, sri),
+				Config: testAccContainerCluster_custom_subnet(clusterName),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_container_cluster.primary", "node_pool.0.network_config.0.subnetwork"),
+					resource.TestCheckResourceAttrPair("google_container_node_pool.np", "network_config.0.subnetwork", "google_compute_subnetwork.extra_0", "id"),
+					resource.TestCheckResourceAttrPair("google_container_node_pool.np1", "network_config.0.subnetwork", "google_compute_subnetwork.extra_0", "id"),
+				),
 			},
 			{
-				ResourceName:      "google_container_cluster.primary",
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            "google_container_cluster.primary",
+				ImportState:             true,
+				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
-				Check: resource.ComposeTestCheckFunc(
-					resource.TestCheckResourceAttrSet("google_container_cluster.primary", "node_pool.0.network_config.subnetwork"),
-					resource.TestCheckResourceAttr("google_container_node_pool.np", "network_config.0.subnetwork", sri[1].SubnetName),
-				),
 			},
 		},
 	})
 }
 
-func testAccContainerCluster_custom_subnet(clusterName string, networkName string, sri []subnetRangeInfo) string {
-	var additionalIpRangesStr string
-
-	for _, si := range sri[1:] {
-		var podIpv4RangeStr string
-		for i, rn := range si.RangeNames {
-			podIpv4RangeStr += fmt.Sprintf("\"%s\"", rn)
-			if i != len(si.RangeNames) - 1 {
-				podIpv4RangeStr += ", "
-			}
-		}
-		additionalIpRangesStr += fmt.Sprintf(`
-			additional_ip_ranges_config {
-				subnetwork  = "%s"
-				pod_ipv4_range_names = [%s]
-			}
-		`, si.SubnetName, podIpv4RangeStr)
-	}
-
-	// capture the 1st subnet and 1st pod range into variables to use with node pool creation
-	firstSubnet := ""
-	if len(sri) > 1 {
-		firstSubnet = sri[1].SubnetName
-	}
-
+func testAccContainerCluster_custom_subnet(clusterName string) string {
 	// Create 2 node pools with a custom subnet specified. This tests that the logic
 	// to use the specified subnet works. If no subnet was specified, multi subnet cluster
 	// logic would select the subnet with least pod utilization.
 	return fmt.Sprintf(`
-	provider "google" {
-	  region = "us-east1"
-	}
-
+%s
 	resource "google_container_cluster" "primary" {
-	  name     = "%s"
-	  location = "us-east1-b"
-	  network    = "%s"
-	  subnetwork = "%s"
-          initial_node_count = 1
-          node_config {
-            machine_type = "n4-standard-2"
-          }
+	  name               = "%s"
+	  location           = "us-east1-b"
+	  network            = google_compute_network.main.id
+	  subnetwork         = google_compute_subnetwork.main.id
+	  initial_node_count = 1
+	  node_config {
+	    machine_type = "n4-standard-2"
+	  }
 
 	  ip_allocation_policy {
 	    cluster_secondary_range_name  = "pods"
 	    services_secondary_range_name = "services"
-	    %s
+
+	    additional_ip_ranges_config {
+	      subnetwork           = google_compute_subnetwork.extra_0.id
+	      pod_ipv4_range_names = ["range-0", "range-1"]
+	    }
+
+	    additional_ip_ranges_config {
+	      subnetwork           = google_compute_subnetwork.extra_1.id
+	      pod_ipv4_range_names = ["range-2", "range-3"]
+	    }
 	  }
 
 	  deletion_protection = false
 	}
-	
+
 	resource "google_container_node_pool" "np" {
-	  name     = "custom-node-pool"
-	  cluster  = google_container_cluster.primary.id
-	  location = "us-east1-b"
-	  node_count = 2
-  	  max_pods_per_node = 30
+	  name              = "custom-node-pool"
+	  cluster           = google_container_cluster.primary.id
+	  location          = "us-east1-b"
+	  node_count        = 2
+	  max_pods_per_node = 30
 	  node_config {
 	    machine_type = "n4-standard-2"
 	  }
 
 	  network_config {
-  	    subnetwork = "%s"
+	    subnetwork = google_compute_subnetwork.extra_0.id
 	  }
 	}
 
 	resource "google_container_node_pool" "np1" {
-	  name     = "custom-node-pool1"
-	  cluster  = google_container_cluster.primary.id
-	  location = "us-east1-b"
-	  node_count = 2
-  	  max_pods_per_node = 30
+	  name              = "custom-node-pool1"
+	  cluster           = google_container_cluster.primary.id
+	  location          = "us-east1-b"
+	  node_count        = 2
+	  max_pods_per_node = 30
 	  node_config {
 	    machine_type = "n4-standard-2"
 	  }
 
 	  network_config {
-  	    subnetwork = "%s"
+	    subnetwork = google_compute_subnetwork.extra_0.id
 	  }
-	}
 
-	`, clusterName, networkName, sri[0].SubnetName, additionalIpRangesStr, firstSubnet, firstSubnet)
+	  depends_on = [google_container_node_pool.np]
+	}
+	`, testAccContainerCluster_additionalIpRangesNetworkConfig(clusterName, 2, 2), clusterName)
 }
 
 func TestAccContainerCluster_withNodeCreationConfig(t *testing.T) {
@@ -20232,6 +20267,53 @@ func TestAccContainerCluster_withNodeCreationConfig(t *testing.T) {
 				ResourceName:            "google_container_cluster.primary",
 				ImportState:             true,
 				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+		},
+	})
+}
+
+func TestAccContainerCluster_withControlPlaneEgress(t *testing.T) {
+	t.Parallel()
+
+	clusterName := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_withControlPlaneEgress(clusterName, networkName, subnetworkName, "NONE"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "control_plane_egress.0.mode", "NONE"),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is a Terraform-only field that the API doesn't return.
+				ImportStateVerifyIgnore: []string{"deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withControlPlaneEgress(clusterName, networkName, subnetworkName, "VIA_CONTROL_PLANE"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.primary", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.primary", "control_plane_egress.0.mode", "VIA_CONTROL_PLANE"),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.primary",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// deletion_protection is a Terraform-only field that the API doesn't return.
 				ImportStateVerifyIgnore: []string{"deletion_protection"},
 			},
 		},
@@ -20351,12 +20433,25 @@ resource "google_container_cluster" "primary" {
  `, name, networkName, subnetworkName, mode)
 }
 
-func testAccContainerCluster_withCustomNodeInitGcs(cluster, bucket, networkName, subnetworkName string) string {
+func testAccContainerCluster_withControlPlaneEgress(name, networkName, subnetworkName, mode string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
+resource "google_container_cluster" "primary" {
+  name                = "%s"
+  location            = "us-east1-b"
+  network             = "%s"
+  subnetwork          = "%s"
+  initial_node_count  = 1
+  deletion_protection = false
+
+  control_plane_egress {
+    mode = "%s"
+  }
+}
+`, name, networkName, subnetworkName, mode)
 }
 
+func testAccContainerCluster_withCustomNodeInitGcs(cluster, bucket, networkName, subnetworkName string) string {
+	return fmt.Sprintf(`
 resource "google_storage_bucket" "bucket" {
   name     = "%s"
   location = "US"
@@ -20373,7 +20468,7 @@ resource "google_container_cluster" "primary" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
   deletion_protection = false
   network    = "%s"
   subnetwork    = "%s"
@@ -20398,10 +20493,6 @@ resource "google_container_cluster" "primary" {
 
 func testAccContainerCluster_withCustomNodeInitSecret(cluster, secretId, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 data "google_project" "project" {}
 
 resource "google_secret_manager_secret" "secret" {
@@ -20433,7 +20524,7 @@ resource "google_container_cluster" "primary" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
   deletion_protection = false
   network    = "%s"
   subnetwork    = "%s"
@@ -20461,10 +20552,6 @@ resource "google_container_cluster" "primary" {
 
 func testAccContainerCluster_withCustomNodeInitInline(cluster, bucket, secretId, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 data "google_project" "project" {}
 
 resource "google_storage_bucket" "bucket" {
@@ -20507,7 +20594,7 @@ resource "time_sleep" "wait_60_seconds" {
 resource "google_container_cluster" "primary" {
   name               = "%s"
   location           = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version = "latest"
   deletion_protection = false
   network    = "%s"
   subnetwork    = "%s"
@@ -20748,15 +20835,11 @@ func TestAccContainerCluster_skipNodePoolRefresh(t *testing.T) {
 
 func testAccContainerCluster_withTaintConfig(cluster, networkName, subnetworkName, behavior string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "cluster" {
   name               = "%s"
   location           = "us-east1-b"
   initial_node_count = 1
-  min_master_version  = data.google_container_engine_versions.central1a.release_channel_latest_version["RAPID"]
+  min_master_version  = "latest"
 
   network            = "%s"
   subnetwork         = "%s"
@@ -20840,14 +20923,10 @@ func TestAccContainerCluster_withNodePoolTaintConfig_none(t *testing.T) {
 
 func testAccContainerCluster_withNodePoolTaintConfig(cluster, networkName, subnetworkName, behavior string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location = "us-east1-b"
-}
-
 resource "google_container_cluster" "cluster" {
   name               = "%s"
   location           = "us-east1-b"
-  min_master_version = data.google_container_engine_versions.central1a.release_channel_latest_version["RAPID"]
+  min_master_version = "latest"
 
   network    = "%s"
   subnetwork = "%s"
@@ -21040,18 +21119,8 @@ locals {
     for v in data.google_container_engine_versions.central1.valid_master_versions :
     regex("^[0-9]+\\.([0-9]+)\\.", v)[0]
   ])
-  target_minor  = local.valid_minors[0]
-  base_minor    = local.valid_minors[1]
-}
-
-data "google_container_engine_versions" "base" {
-  location       = "us-east1"
-  version_prefix = "1.${local.base_minor}."
-}
-
-data "google_container_engine_versions" "target" {
-  location       = "us-east1"
-  version_prefix = "1.${local.target_minor}."
+  base_minor   = local.valid_minors[1]
+  base_version = [for v in data.google_container_engine_versions.central1.valid_master_versions : v if startswith(v, "1.${local.base_minor}.")][0]
 }
 
 resource "google_container_cluster" "primary" {
@@ -21063,7 +21132,7 @@ resource "google_container_cluster" "primary" {
     channel = "RAPID"
   }
 
-  min_master_version = data.google_container_engine_versions.base.latest_master_version
+  min_master_version = local.base_version
   deletion_protection = false
   network    = "%s"
   subnetwork = "%s"
@@ -21086,18 +21155,8 @@ locals {
     for v in data.google_container_engine_versions.central1.valid_master_versions :
     regex("^[0-9]+\\.([0-9]+)\\.", v)[0]
   ])
-  target_minor  = local.valid_minors[0]
-  base_minor    = local.valid_minors[1]
-}
-
-data "google_container_engine_versions" "base" {
-  location       = "us-east1"
-  version_prefix = "1.${local.base_minor}."
-}
-
-data "google_container_engine_versions" "target" {
-  location       = "us-east1"
-  version_prefix = "1.${local.target_minor}."
+  target_minor   = local.valid_minors[0]
+  target_version = [for v in data.google_container_engine_versions.central1.valid_master_versions : v if startswith(v, "1.${local.target_minor}.")][0]
 }
 
 resource "google_container_cluster" "primary" {
@@ -21109,7 +21168,7 @@ resource "google_container_cluster" "primary" {
     channel = "RAPID"
   }
 
-  min_master_version = data.google_container_engine_versions.target.latest_master_version
+  min_master_version = local.target_version
   deletion_protection = false
   network    = "%s"
   subnetwork = "%s"
@@ -21136,18 +21195,8 @@ locals {
     for v in data.google_container_engine_versions.central1.valid_master_versions :
     regex("^[0-9]+\\.([0-9]+)\\.", v)[0]
   ])
-  target_minor  = local.valid_minors[0]
-  base_minor    = local.valid_minors[1]
-}
-
-data "google_container_engine_versions" "base" {
-  location       = "us-east1"
-  version_prefix = "1.${local.base_minor}."
-}
-
-data "google_container_engine_versions" "target" {
-  location       = "us-east1"
-  version_prefix = "1.${local.target_minor}."
+  target_minor   = local.valid_minors[0]
+  target_version = [for v in data.google_container_engine_versions.central1.valid_master_versions : v if startswith(v, "1.${local.target_minor}.")][0]
 }
 
 resource "google_container_cluster" "primary" {
@@ -21159,7 +21208,7 @@ resource "google_container_cluster" "primary" {
     channel = "RAPID"
   }
 
-  min_master_version = data.google_container_engine_versions.target.latest_master_version
+  min_master_version = local.target_version
   deletion_protection = false
   network    = "%s"
   subnetwork = "%s"
@@ -21168,7 +21217,7 @@ resource "google_container_cluster" "primary" {
     control_plane_soak_duration = "259200s"
   }
 
-  desired_emulated_version = regex("^[0-9]+\\.[0-9]+", data.google_container_engine_versions.target.latest_master_version)
+  desired_emulated_version = regex("^[0-9]+\\.[0-9]+", local.target_version)
 
   node_config {
     machine_type = "n4-standard-2"
@@ -21178,6 +21227,8 @@ resource "google_container_cluster" "primary" {
 }
 
 func TestAccContainerCluster_desiredEmulatedVersionAutopilot(t *testing.T) {
+	// Skip until GKE re-enables two-step rollback-safe upgrades for Autopilot clusters.
+	acctest.SkipTestUntil(t, "2027-03-01")
 	t.Parallel()
 	clusterName := fmt.Sprintf("tf-test-cluster-auto-%s", acctest.RandString(t, 10))
 	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
@@ -21252,25 +21303,15 @@ locals {
     for v in data.google_container_engine_versions.central1.valid_master_versions :
     regex("^[0-9]+\\.([0-9]+)\\.", v)[0]
   ])
-  target_minor  = local.valid_minors[0]
-  base_minor    = local.valid_minors[1]
-}
-
-data "google_container_engine_versions" "base" {
-  location       = "us-east1"
-  version_prefix = "1.${local.base_minor}."
-}
-
-data "google_container_engine_versions" "target" {
-  location       = "us-east1"
-  version_prefix = "1.${local.target_minor}."
+  base_minor   = local.valid_minors[1]
+  base_version = [for v in data.google_container_engine_versions.central1.valid_master_versions : v if startswith(v, "1.${local.base_minor}.")][0]
 }
 
 resource "google_container_cluster" "primary" {
   name               = "%s"
   location           = "us-east1"
   enable_autopilot   = true
-  min_master_version = data.google_container_engine_versions.base.latest_master_version
+  min_master_version = local.base_version
   deletion_protection = false
   network    = "%s"
   subnetwork = "%s"
@@ -21294,25 +21335,15 @@ locals {
     for v in data.google_container_engine_versions.central1.valid_master_versions :
     regex("^[0-9]+\\.([0-9]+)\\.", v)[0]
   ])
-  target_minor  = local.valid_minors[0]
-  base_minor    = local.valid_minors[1]
-}
-
-data "google_container_engine_versions" "base" {
-  location       = "us-east1"
-  version_prefix = "1.${local.base_minor}."
-}
-
-data "google_container_engine_versions" "target" {
-  location       = "us-east1"
-  version_prefix = "1.${local.target_minor}."
+  target_minor   = local.valid_minors[0]
+  target_version = [for v in data.google_container_engine_versions.central1.valid_master_versions : v if startswith(v, "1.${local.target_minor}.")][0]
 }
 
 resource "google_container_cluster" "primary" {
   name               = "%s"
   location           = "us-east1"
   enable_autopilot   = true
-  min_master_version = data.google_container_engine_versions.target.latest_master_version
+  min_master_version = local.target_version
   deletion_protection = false
   network    = "%s"
   subnetwork = "%s"
@@ -21340,25 +21371,15 @@ locals {
     for v in data.google_container_engine_versions.central1.valid_master_versions :
     regex("^[0-9]+\\.([0-9]+)\\.", v)[0]
   ])
-  target_minor  = local.valid_minors[0]
-  base_minor    = local.valid_minors[1]
-}
-
-data "google_container_engine_versions" "base" {
-  location       = "us-east1"
-  version_prefix = "1.${local.base_minor}."
-}
-
-data "google_container_engine_versions" "target" {
-  location       = "us-east1"
-  version_prefix = "1.${local.target_minor}."
+  target_minor   = local.valid_minors[0]
+  target_version = [for v in data.google_container_engine_versions.central1.valid_master_versions : v if startswith(v, "1.${local.target_minor}.")][0]
 }
 
 resource "google_container_cluster" "primary" {
   name               = "%s"
   location           = "us-east1"
   enable_autopilot   = true
-  min_master_version = data.google_container_engine_versions.target.latest_master_version
+  min_master_version = local.target_version
   deletion_protection = false
   network    = "%s"
   subnetwork = "%s"
@@ -21372,7 +21393,7 @@ resource "google_container_cluster" "primary" {
     control_plane_soak_duration = "259200s"
   }
 
-  desired_emulated_version = regex("^[0-9]+\\.[0-9]+", data.google_container_engine_versions.target.latest_master_version)
+  desired_emulated_version = regex("^[0-9]+\\.[0-9]+", local.target_version)
 }
 `, clusterName, networkName, subnetworkName)
 }
@@ -21558,10 +21579,6 @@ func TestAccContainerCluster_nodePoolAdditionalNodeNetworkConfigsStackType(t *te
 
 func testAccContainerCluster_nodePoolAdditionalNodeNetworkConfigsStackType(clusterName, npName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1c" {
-  location = "us-east1-d"
-}
-
 resource "google_compute_network" "main_net" {
   name                    = "%s-main-net"
   auto_create_subnetworks = false
@@ -21594,7 +21611,7 @@ resource "google_container_cluster" "cluster" {
 
   # additional_node_network_configs.stack_type is only honoured by GKE 1.36+;
   # older masters silently ignore it and fall back to IPv4.
-  min_master_version = data.google_container_engine_versions.central1c.latest_master_version
+  min_master_version = "latest"
 
   network    = google_compute_network.main_net.name
   subnetwork = google_compute_subnetwork.main_subnet.name
@@ -21680,15 +21697,10 @@ func TestAccContainerCluster_nodePoolEphemeralStorageLocalSsdConfigWithEphemeral
 
 func testAccContainerCluster_nodePoolEphemeralStorageLocalSsdConfigWithEphemeralCapacityGb(clusterName, npName, networkName, subnetworkName string) string {
 	return fmt.Sprintf(`
-data "google_container_engine_versions" "central1a" {
-  location       = "us-central1-a"
-  version_prefix = "1.37"
-}
-
 resource "google_container_cluster" "primary" {
   name                = "%s"
   location            = "us-central1-a"
-  min_master_version  = data.google_container_engine_versions.central1a.latest_master_version
+  min_master_version  = "latest"
   network             = "%s"
   subnetwork          = "%s"
   deletion_protection = false
@@ -21707,4 +21719,1288 @@ resource "google_container_cluster" "primary" {
   }
 }
 `, clusterName, networkName, subnetworkName, npName)
+}
+
+{{ if ne $.TargetVersionName `ga` -}}
+func TestAccContainerCluster_withWizSensorConfig(t *testing.T) {
+	t.Parallel()
+
+	suffix := acctest.RandString(t, 10)
+	clusterName := fmt.Sprintf("tf-test-wiz-%s", suffix)
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config:      testAccContainerCluster_wizSensorMissingPairedSecretURI(clusterName, networkName, subnetworkName),
+				ExpectError: regexp.MustCompile(`(?s)all of.*api_key_secret_uri,.*registry_secret_uri.*must be specified`),
+			},
+			{
+				Config: testAccContainerCluster_withWizSensorBaseURIs(clusterName, suffix, networkName, subnetworkName),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.enabled", "true"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.registry_secret_uri"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.proxy_secret_uri", ""),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.with_wiz_sensor",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version = "latest" is a write-only input resolved by GKE; deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withWizSensorAllURIs(clusterName, suffix, networkName, subnetworkName, false),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.with_wiz_sensor", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.enabled", "true"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.registry_secret_uri"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.proxy_secret_uri"),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.with_wiz_sensor",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version = "latest" is a write-only input resolved by GKE; deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withWizSensorAllURIs(clusterName, suffix, networkName, subnetworkName, true),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.with_wiz_sensor", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.http_load_balancing.0.disabled", "true"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.enabled", "true"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.registry_secret_uri"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.proxy_secret_uri"),
+				),
+			},
+			{
+				Config: testAccContainerCluster_withWizSensorDisabled(clusterName, suffix, networkName, subnetworkName),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.with_wiz_sensor", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.enabled", "false"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.registry_secret_uri", ""),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri", ""),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.proxy_secret_uri", ""),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.with_wiz_sensor",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version = "latest" is a write-only input resolved by GKE; deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withWizSensorAllURIs(clusterName, suffix, networkName, subnetworkName, true),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.with_wiz_sensor", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.http_load_balancing.0.disabled", "true"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.enabled", "true"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.registry_secret_uri"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_sensor", "addons_config.0.wiz_sensor_config.0.proxy_secret_uri"),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.with_wiz_sensor",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version = "latest" is a write-only input resolved by GKE; deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
+		},
+	})
+}
+
+func TestAccContainerCluster_withWizSensorConfigEnableSecretSyncInPlace(t *testing.T) {
+	t.Parallel()
+
+	suffix := acctest.RandString(t, 10)
+	clusterName := fmt.Sprintf("tf-test-wiz-ss-%s", suffix)
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_withWizSensorNoURIs(clusterName, networkName, subnetworkName),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "workload_identity_config.#", "0"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "secret_sync_config.0.enabled", "false"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.enabled", "true"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.registry_secret_uri", ""),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri", ""),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.with_wiz_ss",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version = "latest" is a write-only input resolved by GKE; deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withWizSensorSecretSyncEnabledInPlace(clusterName, suffix, networkName, subnetworkName),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.with_wiz_ss", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_ss", "workload_identity_config.0.workload_pool"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "secret_sync_config.0.enabled", "true"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.enabled", "true"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.registry_secret_uri"),
+					resource.TestCheckResourceAttrSet("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri"),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.with_wiz_ss",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version = "latest" is a write-only input resolved by GKE; deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
+			{
+				Config: testAccContainerCluster_withWizSensorSecretSyncDisabledInPlace(clusterName, suffix, networkName, subnetworkName),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_container_cluster.with_wiz_ss", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "workload_identity_config.0.workload_pool", ""),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "secret_sync_config.0.enabled", "false"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.enabled", "false"),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.registry_secret_uri", ""),
+					resource.TestCheckResourceAttr("google_container_cluster.with_wiz_ss", "addons_config.0.wiz_sensor_config.0.api_key_secret_uri", ""),
+				),
+			},
+			{
+				ResourceName:      "google_container_cluster.with_wiz_ss",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// min_master_version = "latest" is a write-only input resolved by GKE; deletion_protection is client-side only.
+				ImportStateVerifyIgnore: []string{"min_master_version", "deletion_protection"},
+			},
+		},
+	})
+}
+
+func testAccContainerCluster_wizSensorMissingPairedSecretURI(clusterName, networkName, subnetworkName string) string {
+	return fmt.Sprintf(`
+data "google_project" "project" {}
+
+resource "google_container_cluster" "with_wiz_sensor" {
+  name                = "%s"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  network             = "%s"
+  subnetwork          = "%s"
+  deletion_protection = false
+
+  addons_config {
+    wiz_sensor_config {
+      enabled             = true
+      registry_secret_uri = "projects/${data.google_project.project.project_id}/secrets/wiz-reg/versions/1"
+    }
+  }
+}
+`, clusterName, networkName, subnetworkName)
+}
+
+func testAccContainerCluster_wizSensorSecretsConfig(suffix, clusterResourceRef string) string {
+	return fmt.Sprintf(`
+data "google_project" "project" {}
+
+resource "google_secret_manager_secret" "wiz_registry" {
+  secret_id = "tf-test-wiz-reg-%s"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "wiz_registry" {
+  secret      = google_secret_manager_secret.wiz_registry.id
+  secret_data = "{\"auths\":{}}"
+}
+
+resource "google_secret_manager_secret" "wiz_api_key" {
+  secret_id = "tf-test-wiz-key-%s"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "wiz_api_key" {
+  secret      = google_secret_manager_secret.wiz_api_key.id
+  secret_data = "test-wiz-api-key"
+}
+
+resource "google_secret_manager_secret" "wiz_proxy" {
+  secret_id = "tf-test-wiz-proxy-%s"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "wiz_proxy" {
+  secret      = google_secret_manager_secret.wiz_proxy.id
+  secret_data = "http://proxy.example.com:8080"
+}
+
+resource "google_secret_manager_secret_iam_member" "wiz_registry_access" {
+  secret_id  = google_secret_manager_secret.wiz_registry.id
+  role       = "roles/secretmanager.secretAccessor"
+  member     = "principal://iam.googleapis.com/projects/${data.google_project.project.number}/locations/global/workloadIdentityPools/${data.google_project.project.project_id}.svc.id.goog/subject/ns/gke-managed-wiz/sa/wiz-sensor-secretsync-sa"
+  depends_on = [%s]
+}
+
+resource "google_secret_manager_secret_iam_member" "wiz_api_key_access" {
+  secret_id  = google_secret_manager_secret.wiz_api_key.id
+  role       = "roles/secretmanager.secretAccessor"
+  member     = "principal://iam.googleapis.com/projects/${data.google_project.project.number}/locations/global/workloadIdentityPools/${data.google_project.project.project_id}.svc.id.goog/subject/ns/gke-managed-wiz/sa/wiz-sensor-secretsync-sa"
+  depends_on = [%s]
+}
+
+resource "google_secret_manager_secret_iam_member" "wiz_proxy_access" {
+  secret_id  = google_secret_manager_secret.wiz_proxy.id
+  role       = "roles/secretmanager.secretAccessor"
+  member     = "principal://iam.googleapis.com/projects/${data.google_project.project.number}/locations/global/workloadIdentityPools/${data.google_project.project.project_id}.svc.id.goog/subject/ns/gke-managed-wiz/sa/wiz-sensor-secretsync-sa"
+  depends_on = [%s]
+}
+`, suffix, suffix, suffix, clusterResourceRef, clusterResourceRef, clusterResourceRef)
+}
+
+func testAccContainerCluster_withWizSensorBaseURIs(clusterName, suffix, networkName, subnetworkName string) string {
+	return testAccContainerCluster_wizSensorSecretsConfig(suffix, "google_container_cluster.with_wiz_sensor") + fmt.Sprintf(`
+resource "google_container_cluster" "with_wiz_sensor" {
+  name                = "%s"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  network             = "%s"
+  subnetwork          = "%s"
+  deletion_protection = false
+
+  min_master_version = "latest"
+  release_channel {
+    channel = "RAPID"
+  }
+
+  workload_identity_config {
+    workload_pool = "${data.google_project.project.project_id}.svc.id.goog"
+  }
+
+  secret_sync_config {
+    enabled = true
+  }
+
+  addons_config {
+    http_load_balancing {
+      disabled = false
+    }
+    wiz_sensor_config {
+      enabled             = true
+      registry_secret_uri = google_secret_manager_secret_version.wiz_registry.name
+      api_key_secret_uri  = google_secret_manager_secret_version.wiz_api_key.name
+    }
+  }
+}
+`, clusterName, networkName, subnetworkName)
+}
+
+func testAccContainerCluster_withWizSensorAllURIs(clusterName, suffix, networkName, subnetworkName string, hlbDisabled bool) string {
+	return testAccContainerCluster_wizSensorSecretsConfig(suffix, "google_container_cluster.with_wiz_sensor") + fmt.Sprintf(`
+resource "google_container_cluster" "with_wiz_sensor" {
+  name                = "%s"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  network             = "%s"
+  subnetwork          = "%s"
+  deletion_protection = false
+
+  min_master_version = "latest"
+  release_channel {
+    channel = "RAPID"
+  }
+
+  workload_identity_config {
+    workload_pool = "${data.google_project.project.project_id}.svc.id.goog"
+  }
+
+  secret_sync_config {
+    enabled = true
+  }
+
+  addons_config {
+    http_load_balancing {
+      disabled = %t
+    }
+    wiz_sensor_config {
+      enabled             = true
+      registry_secret_uri = google_secret_manager_secret_version.wiz_registry.name
+      api_key_secret_uri  = google_secret_manager_secret_version.wiz_api_key.name
+      proxy_secret_uri    = google_secret_manager_secret_version.wiz_proxy.name
+    }
+  }
+}
+`, clusterName, networkName, subnetworkName, hlbDisabled)
+}
+
+func testAccContainerCluster_withWizSensorDisabled(clusterName, suffix, networkName, subnetworkName string) string {
+	return testAccContainerCluster_wizSensorSecretsConfig(suffix, "google_container_cluster.with_wiz_sensor") + fmt.Sprintf(`
+resource "google_container_cluster" "with_wiz_sensor" {
+  name                = "%s"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  network             = "%s"
+  subnetwork          = "%s"
+  deletion_protection = false
+
+  min_master_version = "latest"
+  release_channel {
+    channel = "RAPID"
+  }
+
+  workload_identity_config {
+    workload_pool = "${data.google_project.project.project_id}.svc.id.goog"
+  }
+
+  secret_sync_config {
+    enabled = true
+  }
+
+  addons_config {
+    http_load_balancing {
+      disabled = true
+    }
+    wiz_sensor_config {
+      enabled = false
+    }
+  }
+}
+`, clusterName, networkName, subnetworkName)
+}
+
+func testAccContainerCluster_withWizSensorNoURIs(clusterName, networkName, subnetworkName string) string {
+	return fmt.Sprintf(`
+resource "google_container_cluster" "with_wiz_ss" {
+  name                = "%s"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  network             = "%s"
+  subnetwork          = "%s"
+  deletion_protection = false
+
+  min_master_version = "latest"
+  release_channel {
+    channel = "RAPID"
+  }
+
+  addons_config {
+    wiz_sensor_config {
+      enabled = true
+    }
+  }
+}
+`, clusterName, networkName, subnetworkName)
+}
+
+func testAccContainerCluster_withWizSensorSecretSyncEnabledInPlace(clusterName, suffix, networkName, subnetworkName string) string {
+	return testAccContainerCluster_wizSensorSecretsConfig(suffix, "google_container_cluster.with_wiz_ss") + fmt.Sprintf(`
+resource "google_container_cluster" "with_wiz_ss" {
+  name                = "%s"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  network             = "%s"
+  subnetwork          = "%s"
+  deletion_protection = false
+
+  min_master_version = "latest"
+  release_channel {
+    channel = "RAPID"
+  }
+
+  workload_identity_config {
+    workload_pool = "${data.google_project.project.project_id}.svc.id.goog"
+  }
+
+  secret_sync_config {
+    enabled = true
+  }
+
+  addons_config {
+    wiz_sensor_config {
+      enabled             = true
+      registry_secret_uri = google_secret_manager_secret_version.wiz_registry.name
+      api_key_secret_uri  = google_secret_manager_secret_version.wiz_api_key.name
+    }
+  }
+}
+`, clusterName, networkName, subnetworkName)
+}
+
+func testAccContainerCluster_withWizSensorSecretSyncDisabledInPlace(clusterName, suffix, networkName, subnetworkName string) string {
+	return testAccContainerCluster_wizSensorSecretsConfig(suffix, "google_container_cluster.with_wiz_ss") + fmt.Sprintf(`
+resource "google_container_cluster" "with_wiz_ss" {
+  name                = "%s"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  network             = "%s"
+  subnetwork          = "%s"
+  deletion_protection = false
+
+  min_master_version = "latest"
+  release_channel {
+    channel = "RAPID"
+  }
+
+  workload_identity_config {
+    workload_pool = ""
+  }
+
+  secret_sync_config {
+    enabled = false
+  }
+
+  addons_config {
+    wiz_sensor_config {
+      enabled = false
+    }
+  }
+}
+`, clusterName, networkName, subnetworkName)
+}
+{{- end }}
+
+func TestAccContainerCluster_withLinuxNodeConfigFields(t *testing.T) {
+	t.Parallel()
+
+	cluster := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+
+	context := map[string]interface{}{
+		"cluster":         cluster,
+		"network_name":    networkName,
+		"subnetwork_name": subnetworkName,
+	}
+
+	resourceName := "google_container_cluster.primary"
+	prefix := "node_config.0.linux_node_config.0."
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_withLinuxNodeConfigFieldsStep1(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withLinuxNodeConfigFieldsStep2(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withLinuxNodeConfigFieldsStep3(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr(resourceName, prefix+"kernel_overrides.0.lru_gen.#", "0"),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withLinuxNodeConfigFieldsStep4(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withLinuxNodeConfigFieldsStep5(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr(resourceName, prefix+"kernel_overrides.#", "0"),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withLinuxNodeConfigFieldsStep6(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withLinuxNodeConfigFieldsStep7(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+		},
+	})
+}
+
+func testAccContainerCluster_withLinuxNodeConfigFieldsStep1(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_config {
+    image_type = "COS_CONTAINERD"
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform",
+    ]
+    linux_node_config {
+      additional_etc_hosts {
+        host = "app.local"
+        ip   = "10.0.0.10"
+      }
+      additional_etc_resolv_conf {
+        key   = "options"
+        value = ["ndots:2"]
+      }
+      additional_etc_systemd_resolved_conf {
+        key   = "DNS"
+        value = ["8.8.8.8"]
+      }
+      disk_io_scheduler {
+        node_system_io_scheduler        = "mq-deadline"
+        node_attached_disk_io_scheduler = "bfq"
+      }
+      kernel_overrides {
+        kernel_commandline_overrides {
+          init_on_alloc = "INIT_ON_ALLOC_OFF"
+        }
+        lru_gen {
+          enabled    = true
+          min_ttl_ms = 1000
+        }
+      }
+      node_vfio_config {
+        dma_entry_limit = 65535
+      }
+      time_zone = "UTC"
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withLinuxNodeConfigFieldsStep2(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_config {
+    image_type = "COS_CONTAINERD"
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform",
+    ]
+    linux_node_config {
+      additional_etc_hosts {
+        host = "api.local"
+        ip   = "10.0.0.20"
+      }
+      additional_etc_resolv_conf {
+        key   = "search"
+        value = ["example.com"]
+      }
+      additional_etc_systemd_resolved_conf {
+        key   = "FallbackDNS"
+        value = ["8.8.4.4"]
+      }
+      disk_io_scheduler {
+        node_system_io_scheduler        = "kyber"
+        node_attached_disk_io_scheduler = "none"
+      }
+      kernel_overrides {
+        kernel_commandline_overrides {
+          init_on_alloc        = "INIT_ON_ALLOC_OFF"
+          spec_rstack_overflow = "SPEC_RSTACK_OVERFLOW_OFF"
+        }
+        lru_gen {
+          enabled    = true
+          min_ttl_ms = 2000
+        }
+      }
+      node_vfio_config {
+        dma_entry_limit = 131072
+      }
+      time_zone = "America/New_York"
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withLinuxNodeConfigFieldsStep3(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_config {
+    image_type = "COS_CONTAINERD"
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform",
+    ]
+    linux_node_config {
+      additional_etc_resolv_conf {
+        key = "search"
+      }
+      additional_etc_systemd_resolved_conf {
+        key = "FallbackDNS"
+      }
+      disk_io_scheduler {
+        node_attached_disk_io_scheduler = "none"
+      }
+      kernel_overrides {
+        kernel_commandline_overrides {
+          spec_rstack_overflow = "SPEC_RSTACK_OVERFLOW_OFF"
+        }
+        lru_gen {
+          enabled = false
+        }
+      }
+      time_zone = "America/New_York"
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withLinuxNodeConfigFieldsStep4(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_config {
+    image_type = "COS_CONTAINERD"
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform",
+    ]
+    linux_node_config {
+      disk_io_scheduler {
+        node_system_io_scheduler = "kyber"
+      }
+      kernel_overrides {
+        kernel_commandline_overrides {
+          init_on_alloc = "INIT_ON_ALLOC_OFF"
+        }
+        lru_gen {
+          enabled = true
+        }
+      }
+      time_zone = "America/New_York"
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withLinuxNodeConfigFieldsStep5(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_config {
+    image_type = "COS_CONTAINERD"
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform",
+    ]
+    linux_node_config {
+      kernel_overrides {
+        lru_gen {}
+      }
+      time_zone = "America/Los_Angeles"
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withLinuxNodeConfigFieldsStep6(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_config {
+    image_type = "COS_CONTAINERD"
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform",
+    ]
+    linux_node_config {
+      kernel_overrides {
+        kernel_commandline_overrides {
+          init_on_alloc = "INIT_ON_ALLOC_OFF"
+        }
+      }
+      time_zone = "America/Los_Angeles"
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withLinuxNodeConfigFieldsStep7(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  initial_node_count  = 1
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_config {
+    image_type = "COS_CONTAINERD"
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform",
+    ]
+    linux_node_config {}
+  }
+}
+`, context)
+}
+
+func TestAccContainerCluster_withNodePoolLinuxNodeConfigFields(t *testing.T) {
+	t.Parallel()
+
+	cluster := fmt.Sprintf("tf-test-cluster-%s", acctest.RandString(t, 10))
+	nodePool := fmt.Sprintf("tf-test-nodepool-%s", acctest.RandString(t, 10))
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "gke-cluster")
+	subnetworkName := tpgcompute.BootstrapSubnetInRegion(t, "gke-cluster", networkName, "us-east1", "10.79.0.0/20")
+
+	context := map[string]interface{}{
+		"cluster":         cluster,
+		"node_pool":       nodePool,
+		"network_name":    networkName,
+		"subnetwork_name": subnetworkName,
+	}
+
+	resourceName := "google_container_cluster.primary"
+	prefix := "node_pool.0.node_config.0.linux_node_config.0."
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckContainerClusterDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep1(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep2(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep3(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr(resourceName, prefix+"kernel_overrides.0.lru_gen.#", "0"),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep4(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep5(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr(resourceName, prefix+"kernel_overrides.#", "0"),
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep6(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+			{
+				Config: testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep7(context),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						acctest.ExpectNoDelete(),
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+			},
+			{
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"deletion_protection", "min_master_version"},
+			},
+		},
+	})
+}
+
+func testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep1(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_pool {
+    name               = "%{node_pool}"
+    initial_node_count = 1
+    node_config {
+      image_type = "COS_CONTAINERD"
+      oauth_scopes = [
+        "https://www.googleapis.com/auth/cloud-platform",
+      ]
+      linux_node_config {
+        additional_etc_hosts {
+          host = "app.local"
+          ip   = "10.0.0.10"
+        }
+        additional_etc_resolv_conf {
+          key   = "options"
+          value = ["ndots:2"]
+        }
+        additional_etc_systemd_resolved_conf {
+          key   = "DNS"
+          value = ["8.8.8.8"]
+        }
+        disk_io_scheduler {
+          node_system_io_scheduler        = "mq-deadline"
+          node_attached_disk_io_scheduler = "bfq"
+        }
+        kernel_overrides {
+          kernel_commandline_overrides {
+            init_on_alloc = "INIT_ON_ALLOC_OFF"
+          }
+          lru_gen {
+            enabled    = true
+            min_ttl_ms = 1000
+          }
+        }
+        node_vfio_config {
+          dma_entry_limit = 65535
+        }
+        time_zone = "UTC"
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep2(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_pool {
+    name               = "%{node_pool}"
+    initial_node_count = 1
+    node_config {
+      image_type = "COS_CONTAINERD"
+      oauth_scopes = [
+        "https://www.googleapis.com/auth/cloud-platform",
+      ]
+      linux_node_config {
+        additional_etc_hosts {
+          host = "api.local"
+          ip   = "10.0.0.20"
+        }
+        additional_etc_resolv_conf {
+          key   = "search"
+          value = ["example.com"]
+        }
+        additional_etc_systemd_resolved_conf {
+          key   = "FallbackDNS"
+          value = ["8.8.4.4"]
+        }
+        disk_io_scheduler {
+          node_system_io_scheduler        = "kyber"
+          node_attached_disk_io_scheduler = "none"
+        }
+        kernel_overrides {
+          kernel_commandline_overrides {
+            init_on_alloc        = "INIT_ON_ALLOC_OFF"
+            spec_rstack_overflow = "SPEC_RSTACK_OVERFLOW_OFF"
+          }
+          lru_gen {
+            enabled    = true
+            min_ttl_ms = 2000
+          }
+        }
+        node_vfio_config {
+          dma_entry_limit = 131072
+        }
+        time_zone = "America/New_York"
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep3(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_pool {
+    name               = "%{node_pool}"
+    initial_node_count = 1
+    node_config {
+      image_type = "COS_CONTAINERD"
+      oauth_scopes = [
+        "https://www.googleapis.com/auth/cloud-platform",
+      ]
+      linux_node_config {
+        additional_etc_resolv_conf {
+          key = "search"
+        }
+        additional_etc_systemd_resolved_conf {
+          key = "FallbackDNS"
+        }
+        disk_io_scheduler {
+          node_attached_disk_io_scheduler = "none"
+        }
+        kernel_overrides {
+          kernel_commandline_overrides {
+            spec_rstack_overflow = "SPEC_RSTACK_OVERFLOW_OFF"
+          }
+          lru_gen {
+            enabled = false
+          }
+        }
+        time_zone = "America/New_York"
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep4(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_pool {
+    name               = "%{node_pool}"
+    initial_node_count = 1
+    node_config {
+      image_type = "COS_CONTAINERD"
+      oauth_scopes = [
+        "https://www.googleapis.com/auth/cloud-platform",
+      ]
+      linux_node_config {
+        disk_io_scheduler {
+          node_system_io_scheduler = "kyber"
+        }
+        kernel_overrides {
+          kernel_commandline_overrides {
+            init_on_alloc = "INIT_ON_ALLOC_OFF"
+          }
+          lru_gen {
+            enabled = true
+          }
+        }
+        time_zone = "America/New_York"
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep5(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_pool {
+    name               = "%{node_pool}"
+    initial_node_count = 1
+    node_config {
+      image_type = "COS_CONTAINERD"
+      oauth_scopes = [
+        "https://www.googleapis.com/auth/cloud-platform",
+      ]
+      linux_node_config {
+        kernel_overrides {
+          lru_gen {}
+        }
+        time_zone = "America/Los_Angeles"
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep6(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_pool {
+    name               = "%{node_pool}"
+    initial_node_count = 1
+    node_config {
+      image_type = "COS_CONTAINERD"
+      oauth_scopes = [
+        "https://www.googleapis.com/auth/cloud-platform",
+      ]
+      linux_node_config {
+        kernel_overrides {
+          kernel_commandline_overrides {
+            init_on_alloc = "INIT_ON_ALLOC_OFF"
+          }
+        }
+        time_zone = "America/Los_Angeles"
+      }
+    }
+  }
+}
+`, context)
+}
+
+func testAccContainerCluster_withNodePoolLinuxNodeConfigFieldsStep7(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_container_cluster" "primary" {
+  name                = "%{cluster}"
+  location            = "us-east1-b"
+  min_master_version  = "latest"
+  deletion_protection = false
+  network             = "%{network_name}"
+  subnetwork          = "%{subnetwork_name}"
+
+  node_pool {
+    name               = "%{node_pool}"
+    initial_node_count = 1
+    node_config {
+      image_type = "COS_CONTAINERD"
+      oauth_scopes = [
+        "https://www.googleapis.com/auth/cloud-platform",
+      ]
+      linux_node_config {}
+    }
+  }
+}
+`, context)
 }

@@ -1,0 +1,21 @@
+resource "google_identity_platform_tenant" "tenant" {
+  display_name = "{{index $.Vars "display_name"}}"
+}
+
+resource "google_identity_platform_tenant_default_supported_idp_config" "{{$.PrimaryResourceId}}" {
+  enabled       = true
+  tenant        = google_identity_platform_tenant.tenant.name
+  idp_id        = "apple.com"
+  client_id     = "my-client-id"
+  client_secret = "secret"
+
+  apple_sign_in_config {
+    bundle_ids = ["com.example.app1", "com.example.app2"]
+
+    code_flow_config {
+      key_id      = "KEY1234567"
+      private_key = "{{index $.Vars "private_key"}}"
+      team_id     = "TEAM123456"
+    }
+  }
+}

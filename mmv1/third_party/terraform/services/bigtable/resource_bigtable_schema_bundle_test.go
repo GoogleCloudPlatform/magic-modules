@@ -25,6 +25,7 @@ func TestAccBigtableSchemaBundle_update(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBigtableSchemaBundleDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBigtableSchemaBundle_update(instanceName, tableName, sbName, "proto_schema_bundle"),
@@ -110,6 +111,7 @@ func TestAccBigtableSchemaBundle_avroUpdate(t *testing.T) {
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckBigtableSchemaBundleDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
 				Config: testAccBigtableSchemaBundle_avroCreate(instanceName, tableName, sbName),

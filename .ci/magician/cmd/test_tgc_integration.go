@@ -6,6 +6,7 @@ import (
 	"magician/github"
 	"magician/source"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -46,6 +47,17 @@ var testTGCIntegrationCmd = &cobra.Command{
 
 func execTestTGCIntegration(prNumber, mmCommit, buildID, projectID, buildStep, ghRepo, githubUsername string, rnr ExecRunner, ctlr *source.Controller, gh GithubClient) error {
 	newBranch := "auto-pr-" + prNumber
+	oldBranch := newBranch + "-old"
+
+	newSHA, newErr := rnr.ReadFile(fmt.Sprintf("/workspace/commitSHA_%s_%s.txt", githubUsername, ghRepo))
+	oldSHA, oldErr := rnr.ReadFile(fmt.Sprintf("/workspace/commitSHA_%s_%s-old.txt", githubUsername, ghRepo))
+	if newErr == nil && oldErr == nil {
+		if trimmedNew := strings.TrimSpace(newSHA); trimmedNew != "" && trimmedNew == strings.TrimSpace(oldSHA) {
+			fmt.Println("Skipping tests: No diffs generated")
+			return nil
+		}
+	}
+
 	repo := &source.Repo{
 		Name:   ghRepo,
 		Branch: newBranch,
@@ -54,16 +66,16 @@ func execTestTGCIntegration(prNumber, mmCommit, buildID, projectID, buildStep, g
 	if err := ctlr.Clone(repo); err != nil {
 		return fmt.Errorf("error cloning repo: %w", err)
 	}
-	if err := rnr.PushDir(repo.Path); err != nil {
-		return fmt.Errorf("error changing to repo dir: %w", err)
+	if err := ctlr.Fetch(repo, oldBranch); err != nil {
+		return fmt.Errorf("error fetching old branch: %w", err)
 	}
-	diffs, err := rnr.Run("git", []string{"diff", "--name-only", "HEAD~1"}, nil)
+	changedFiles, err := ctlr.DiffNameOnly(repo, oldBranch, newBranch)
 	if err != nil {
 		return fmt.Errorf("error diffing repo: %w", err)
 	}
-
-	// Convert the raw diff string into a slice of strings
-	changedFiles := strings.Split(strings.TrimSpace(diffs), "\n")
+	// DiffNameOnly splits empty git diff output into []string{""}; drop blank
+	// entries so empty diffs don't log a blank "current file:" line.
+	changedFiles = slices.DeleteFunc(changedFiles, func(f string) bool { return f == "" })
 
 	if !shouldRunTests(changedFiles) {
 		fmt.Println("Skipping tests: No relevant go files changed")
@@ -71,6 +83,11 @@ func execTestTGCIntegration(prNumber, mmCommit, buildID, projectID, buildStep, g
 	}
 
 	fmt.Println("Running tests: Relevant go files changed!")
+
+	if err := rnr.PushDir(repo.Path); err != nil {
+		return fmt.Errorf("error changing to repo dir: %w", err)
+	}
+	defer rnr.PopDir()
 
 	targetURL := fmt.Sprintf("https://console.cloud.google.com/cloud-build/builds;region=global/%s;step=%s?project=%s", buildID, buildStep, projectID)
 	if err := gh.PostBuildStatus(prNumber, ghRepo+"-test-integration", "pending", targetURL, mmCommit); err != nil {

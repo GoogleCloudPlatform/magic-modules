@@ -1,17 +1,16 @@
 resource "google_vertex_ai_featurestore" "featurestore" {
-  name     = "{{index $.ResourceIdVars "name"}}"
+  name   = "{{index $.ResourceIdVars "name"}}"
   labels = {
-    foo = "bar"
+    foo = "{{index $.Vars "label_value"}}"
   }
-  region   = "us-central1"
+  region = "us-central1"
   online_serving_config {
     scaling {
-      min_node_count = 2
-      max_node_count = 10
+      min_node_count         = 2
+      max_node_count         = 10
+      cpu_utilization_target = {{index $.Vars "cpu_utilization_target"}}
     }
   }
-  encryption_spec {
-    kms_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
-  }
-  force_destroy = true
+  online_storage_ttl_days = {{index $.Vars "online_storage_ttl_days"}}
+  force_destroy           = true
 }

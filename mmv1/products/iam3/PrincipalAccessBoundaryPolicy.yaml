@@ -74,6 +74,24 @@ samples:
         test_vars_overrides:
           # for backward compatible
           display_name: '"Binding for all principals in the Organization" + randomSuffix'
+  - name: iam_principal_access_boundary_policy_update
+    primary_resource_id: my-pab-policy
+    exclude_basic_doc: true
+    resource_id_vars:
+      pab_id: my-pab-policy
+      display_name: pab-policy-display
+      project_id: my-project
+      rule_desc: pab-rule-desc
+    test_vars_overrides:
+      pab_id: '"test-pab-policy" + randomSuffix'
+      display_name: '"test pab policy" + randomSuffix'
+      project_id: '"tf-test" + randomSuffix'
+      rule_desc: '"PAB rule" + randomSuffix'
+    test_env_vars:
+      org_id: ORG_ID
+    steps:
+      - name: iam_principal_access_boundary_policy
+      - name: iam_principal_access_boundary_policy_update
 parameters:
   - name: organization
     type: String

@@ -1,0 +1,36 @@
+resource "google_vertex_ai_persistent_resource" "{{$.PrimaryResourceId}}" {
+  name         = "{{index $.ResourceIdVars "persistent_resource_id"}}"
+  location     = "us-central1"
+  display_name = "Ray autoscaling persistent resource"
+
+  resource_pools {
+    id = "ray-pool"
+
+    machine_spec {
+      machine_type = "n1-standard-8"
+    }
+
+    autoscaling_spec {
+      min_replica_count = "0"
+      max_replica_count = "2"
+    }
+  }
+
+  resource_runtime_spec {
+    ray_spec {
+      image_uri = "us-docker.pkg.dev/vertex-ai/training/ray-cpu.2-33.py310:latest"
+
+      ray_cluster_autoscaling_spec {
+        upscaling_speed = 2
+      }
+
+      ray_metric_spec {
+        enable_usage_stats_collection = true
+      }
+
+      ray_logs_spec {
+        disabled = false
+      }
+    }
+  }
+}

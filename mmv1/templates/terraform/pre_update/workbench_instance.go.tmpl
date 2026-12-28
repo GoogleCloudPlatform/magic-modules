@@ -67,6 +67,10 @@ if d.HasChange("gce_setup.0.min_cpu_platform") {
 if d.HasChange("gce_setup.0.data_disks.0.resource_policies") {
     newUpdateMask = append(newUpdateMask, "gce_setup.data_disks.resource_policies")
 }
+// Send the parent mask path because the API requires it to clear custom_gpu_driver_path.
+if d.HasChange("gce_setup.0.gpu_driver_config") {
+    newUpdateMask = append(newUpdateMask, "gce_setup.gpu_driver_config")
+}
 updateMask = newUpdateMask
 // Overwrite the previously set mask.
 url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(newUpdateMask, ",")})
@@ -91,6 +95,23 @@ if d.HasChange("gce_setup.0.metadata") {
       return fmt.Errorf("gceSetup cannot be empty")
   }
   gceSetup.(map[string]interface{})["metadata"] = mergeMaps(old_metadata,new_metadata)
+}
+
+// Omit output-only systemMetadata and immutable vmImage from PATCH bodies,
+// and avoid clearing gpu_driver_config's nvidia-driver-gcs-path during unrelated metadata updates.
+if gceSetup, ok := obj["gceSetup"].(map[string]interface{}); ok {
+  if d.HasChange("gce_setup.0.metadata") {
+    if md, ok := gceSetup["metadata"].(map[string]string); ok {
+      _, newMeta := d.GetChange("gce_setup.0.metadata")
+      if newMap, ok := newMeta.(map[string]interface{}); ok {
+        if _, inNew := newMap["nvidia-driver-gcs-path"]; !inNew {
+          delete(md, "nvidia-driver-gcs-path")
+        }
+      }
+    }
+  }
+  delete(gceSetup, "systemMetadata")
+  delete(gceSetup, "vmImage")
 }
 
 name := d.Get("name").(string)

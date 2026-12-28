@@ -1,0 +1,29 @@
+resource "google_storage_bucket" "bucket" {
+  name                        = "{{index $.ResourceIdVars "bucket_name"}}"
+  location                    = "US-CENTRAL1"
+  uniform_bucket_level_access = true
+  force_destroy               = true
+}
+
+resource "google_storage_bucket_object" "document" {
+  name    = "document.txt"
+  bucket  = google_storage_bucket.bucket.name
+  content = "Dialogflow knowledge base document content."
+}
+
+resource "google_dialogflow_knowledge_base" "kb" {
+  location     = "us-central1"
+  display_name = "{{index $.ResourceIdVars "knowledge_base_name"}}"
+}
+
+resource "google_dialogflow_regional_document" "{{$.PrimaryResourceId}}" {
+  location        = "us-central1"
+  knowledge_base  = google_dialogflow_knowledge_base.kb.knowledge_base_id
+  display_name    = "{{index $.ResourceIdVars "display_name"}}"
+  mime_type       = "text/plain"
+  knowledge_types = ["EXTRACTIVE_QA"]
+  content_uri     = "gs://${google_storage_bucket.bucket.name}/${google_storage_bucket_object.document.name}"
+  metadata = {
+    category = "{{index $.Vars "metadata_category"}}"
+  }
+}

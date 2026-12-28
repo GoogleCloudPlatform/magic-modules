@@ -13,9 +13,35 @@
 
 package resource
 
+import (
+	"fmt"
+	"regexp"
+)
+
 // Support for schema ValidateFunc functionality.
 type Validation struct {
 	// Ensures the value matches this regex
 	Regex    string `yaml:"regex,omitempty"`
 	Function string `yaml:"function,omitempty"`
+}
+
+func (v Validation) Validate(rName, fieldPath, fieldType string) (es []error) {
+	if v.Function == "" && v.Regex == "" {
+		return nil
+	}
+
+	if v.Function != "" && v.Regex != "" {
+		es = append(es, fmt.Errorf("property %s cannot set both validation.function and validation.regex in resource %s", fieldPath, rName))
+	}
+
+	if v.Regex != "" {
+		if fieldType != "" && fieldType != "String" && fieldType != "ResourceRef" {
+			es = append(es, fmt.Errorf("property %s validation.regex is only supported on String and ResourceRef fields (got %s) in resource %s", fieldPath, fieldType, rName))
+		}
+		if _, err := regexp.Compile(v.Regex); err != nil {
+			es = append(es, fmt.Errorf("property %s has invalid validation.regex %q in resource %s: %w", fieldPath, v.Regex, rName, err))
+		}
+	}
+
+	return es
 }

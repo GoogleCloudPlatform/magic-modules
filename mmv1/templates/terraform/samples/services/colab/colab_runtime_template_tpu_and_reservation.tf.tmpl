@@ -1,0 +1,26 @@
+data "google_project" "project" {}
+
+resource "google_colab_runtime_template" "{{$.PrimaryResourceId}}" {
+  name         = "{{index $.ResourceIdVars "runtime_template_name"}}"
+  display_name = "Runtime template TPU and reservation"
+  location     = "us-central1"
+
+  machine_spec {
+    machine_type = "e2-standard-4"
+    tpu_topology = "2x2x1"
+  }
+
+  network_spec {
+    enable_internet_access = true
+  }
+
+  idle_shutdown_config {
+    idle_shutdown_disabled = true
+  }
+
+  reservation_affinity {
+    consume_reservation_type = "RESERVATION_SPECIFIC"
+    key                      = "compute.googleapis.com/reservation-name"
+    values                   = ["projects/${data.google_project.project.project_id}/zones/us-central1-a/reservations/{{index $.ResourceIdVars "reservation_name"}}"]
+  }
+}

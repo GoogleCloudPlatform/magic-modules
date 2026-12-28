@@ -1,0 +1,42 @@
+resource "google_discovery_engine_data_connector" "{{$.PrimaryResourceId}}" {
+  location                = "global"
+  collection_id           = "{{index $.ResourceIdVars "collection_id"}}"
+  collection_display_name = "msft-goog-managed"
+  data_source             = "msft"
+
+  json_params = jsonencode({
+    auth_token = "unused"
+    auth_type  = "API_TOKEN"
+    admin_filter = {
+      Site = []
+      Path = []
+    }
+  })
+
+  refresh_interval  = "86400s"
+  auto_run_disabled = true
+  static_ip_enabled = false
+
+  entities {
+    entity_name = "enterprise_search"
+  }
+
+  connector_modes = ["FEDERATED", "ACTIONS"]
+
+  action_config {
+    action_params = {
+      o365_environment_type = "com"
+      auth_type             = "OAUTH"
+      auth_key              = "GoogleManagedOAuth"
+      azure_host_url        = "https://graph.microsoft.com"
+    }
+    create_bap_connection = true
+  }
+
+  bap_config {
+    supported_connector_modes = ["ACTIONS"]
+    enabled_actions = [
+      "entra_add_group_member",
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+data "google_compute_default_service_account" "default" {
+}
+
+resource "google_compute_instance" "vm" {
+  name         = "{{index $.ResourceIdVars "vm_name"}}"
+  machine_type = "e2-micro"
+  zone         = "us-central1-a"
+
+  boot_disk {
+    device_name = "{{index $.ResourceIdVars "disk_device_name"}}"
+    initialize_params {
+      image = "debian-cloud/debian-13"
+    }
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_compute_machine_image" "image" {
+  name            = "{{index $.ResourceIdVars "machine_image_name"}}"
+  source_instance = google_compute_instance.vm.self_link
+
+  machine_image_encryption_key {
+    kms_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
+  }
+}
+
+resource "google_compute_region_disk" "{{$.PrimaryResourceId}}" {
+  name                                  = "{{index $.ResourceIdVars "region_disk_name"}}"
+  region                                = "us-central1"
+  replica_zones                         = ["us-central1-a", "us-central1-f"]
+  type                                  = "pd-ssd"
+  source_machine_image                  = google_compute_machine_image.image.self_link
+  source_machine_image_disk_device_name = google_compute_instance.vm.boot_disk[0].device_name
+
+  source_machine_image_encryption_key {
+    kms_key_name            = "{{index $.ResourceIdVars "kms_key_name"}}"
+    kms_key_service_account = data.google_compute_default_service_account.default.email
+  }
+}

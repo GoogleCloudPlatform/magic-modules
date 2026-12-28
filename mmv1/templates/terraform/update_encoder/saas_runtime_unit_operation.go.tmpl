@@ -1,0 +1,5 @@
+// UpdateUnitOperation validates that unit_operation.unit is non-empty even on PATCH requests.
+if v, ok := d.GetOk("unit"); ok {
+	obj["unit"] = v
+}
+return obj, nil

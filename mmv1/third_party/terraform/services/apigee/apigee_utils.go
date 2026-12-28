@@ -2,6 +2,7 @@ package apigee
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-provider-google/google/tpgresource"
@@ -10,6 +11,8 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 )
 
@@ -116,4 +119,25 @@ func sendRequestRawBodyWithTimeout(config *transport_tpg.Config, method, project
 	}
 	log.Printf("[DEBUG] sendRequestRawBodyWithTimeout returning")
 	return result, nil
+}
+
+// IsApigeeSecurityFeedbackTableNotFoundError retries HTTP 404 errors returned while
+// Apigee's asynchronous API Security provisioning is still creating the
+// aisrv.security_feedback table in the tenant project.
+//
+// MMv1 error_retry_predicates wires this predicate onto all CRUD operations and
+// CheckDestroy; normal missing-resource 404s (without "aisrv.security_feedback")
+// immediately return (false, "") so Read/HandleNotFoundError and CheckDestroy are unaffected.
+func IsApigeeSecurityFeedbackTableNotFoundError(err error) (bool, string) {
+	var gerr *googleapi.Error
+	if errors.As(err, &gerr) && gerr != nil {
+		if gerr.Code == http.StatusNotFound && (strings.Contains(gerr.Body, "aisrv.security_feedback") || strings.Contains(gerr.Message, "aisrv.security_feedback")) {
+			return true, "Waiting for Apigee API Security feedback table provisioning to complete"
+		}
+	}
+	return false, ""
+}
+
+func apigeePathEscape(s string) string {
+	return url.PathEscape(s)
 }

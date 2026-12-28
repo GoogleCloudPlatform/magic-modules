@@ -1,0 +1,22 @@
+resource "google_vertex_ai_reasoning_engine" "{{$.PrimaryResourceId}}" {
+  display_name = "{{index $.ResourceIdVars "name"}}"
+  description  = "A basic reasoning engine"
+  region       = "us-central1"
+
+  spec {
+    source_code_spec {
+      git_source {
+        url      = "{{index $.Vars "url"}}"
+        dir      = "{{index $.Vars "dir"}}"
+        revision = "{{index $.Vars "revision"}}"
+      }
+
+      python_spec {
+        version           = "3.12"
+        entrypoint_module = "{{index $.Vars "entrypoint_module"}}"
+        entrypoint_object = "{{index $.Vars "entrypoint_object"}}"
+        requirements_file = "{{index $.Vars "requirements_file"}}"
+      }
+    }
+  }
+}

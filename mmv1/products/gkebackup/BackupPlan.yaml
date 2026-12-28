@@ -131,6 +131,21 @@ samples:
           cluster: projects/my-project-name/locations/us-east1/clusters/rpo-weekly-cluster
         test_vars_overrides:
           cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+  - name: gkebackup_backupplan_update
+    primary_resource_id: backupplan
+    exclude_basic_doc: true
+    resource_id_vars:
+      name: testplan
+      cluster: projects/my-project-name/locations/us-east1/clusters/basic-cluster
+    test_vars_overrides:
+      cluster: container.BootstrapSharedGKECluster(t, "gkebackup")
+    steps:
+      - name: gkebackup_backupplan_update_basic
+      - name: gkebackup_backupplan_update_permissive
+      - name: gkebackup_backupplan_update_full
+      - name: gkebackup_backupplan_update_rpo_daily
+      - name: gkebackup_backupplan_update_rpo_weekly
+      - name: gkebackup_backupplan_update_full
 parameters:
   - name: location
     type: String
@@ -203,7 +218,7 @@ properties:
   - name: labels
     type: KeyValueLabels
     description: |
-      Description: A set of custom labels supplied by the user.
+      A set of custom labels supplied by the user.
       A list of key->value pairs.
       Example: { "name": "wrench", "mass": "1.3kg", "count": "3" }.
   - name: backupSchedule

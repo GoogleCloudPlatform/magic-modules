@@ -16,10 +16,6 @@ name: PipelineJob
 description: |
   PipelineJobs are Long Running Operations on Healthcare API to Map or Reconcile
   incoming data into FHIR format
-references:
-  guides:
-    Creating a PipelineJob: https://cloud.google.com/healthcare-api/private/healthcare-data-engine/docs/reference/rest/v1/projects.locations.datasets.pipelineJobs#PipelineJob
-  api: https://cloud.google.com/healthcare-api/healthcare-data-engine/docs/reference/rest/v1/projects.locations.datasets.pipelineJobs
 base_url: '{{dataset}}/pipelineJobs?pipelineJobId={{name}}'
 self_link: '{{dataset}}/pipelineJobs/{{name}}'
 delete_url: '{{dataset}}/pipelineJobs/{{name}}'
@@ -28,6 +24,9 @@ update_verb: PATCH
 kind: healthcare#pipelineJob
 id_format: '{{dataset}}/pipelineJobs/{{name}}'
 import_format: ['{{%dataset}}/pipelineJobs/{{name}}', '{{name}}', '{{dataset}}/pipelineJobs?pipelineJobId={{name}}']
+deprecation_message: >-
+  `google_healthcare_pipeline_job` is deprecated and will be removed in a future major release.
+  Healthcare Data Engine (including Pipeline Jobs) has been deprecated and discontinued.
 exclude_sweeper: true
 async:
   type: OpAsync
@@ -43,6 +42,9 @@ custom_code:
 samples:
   - name: healthcare_pipeline_job_reconciliation
     primary_resource_id: example-pipeline
+    # Healthcare Data Engine (Pipeline Jobs) has been deprecated and discontinued; API returns 404 Method not found.
+    # https://github.com/hashicorp/terraform-provider-google/issues/24246
+    skip_test: 'Healthcare Data Engine (Pipeline Jobs) has been deprecated and discontinued; see https://github.com/hashicorp/terraform-provider-google/issues/24246'
     steps:
       - name: healthcare_pipeline_job_reconciliation
         resource_id_vars:
@@ -55,6 +57,9 @@ samples:
     # Skip in VCR until the test issue is resolved
     # https://github.com/hashicorp/terraform-provider-google/issues/21294
     skip_vcr: true
+    # Healthcare Data Engine (Pipeline Jobs) has been deprecated and discontinued; API returns 404 Method not found.
+    # https://github.com/hashicorp/terraform-provider-google/issues/24246
+    skip_test: 'Healthcare Data Engine (Pipeline Jobs) has been deprecated and discontinued; see https://github.com/hashicorp/terraform-provider-google/issues/24246'
     steps:
       - name: healthcare_pipeline_job_backfill
         resource_id_vars:
@@ -63,6 +68,9 @@ samples:
           mapping_pipeline_name: example_mapping_pipeline_job
   - name: healthcare_pipeline_job_whistle_mapping
     primary_resource_id: example-mapping-pipeline
+    # Healthcare Data Engine (Pipeline Jobs) has been deprecated and discontinued; API returns 404 Method not found.
+    # https://github.com/hashicorp/terraform-provider-google/issues/24246
+    skip_test: 'Healthcare Data Engine (Pipeline Jobs) has been deprecated and discontinued; see https://github.com/hashicorp/terraform-provider-google/issues/24246'
     steps:
       - name: healthcare_pipeline_job_whistle_mapping
         resource_id_vars:
@@ -73,6 +81,9 @@ samples:
           bucket_name: example_bucket_name
   - name: healthcare_pipeline_job_mapping_recon_dest
     primary_resource_id: example-mapping-pipeline
+    # Healthcare Data Engine (Pipeline Jobs) has been deprecated and discontinued; API returns 404 Method not found.
+    # https://github.com/hashicorp/terraform-provider-google/issues/24246
+    skip_test: 'Healthcare Data Engine (Pipeline Jobs) has been deprecated and discontinued; see https://github.com/hashicorp/terraform-provider-google/issues/24246'
     steps:
       - name: healthcare_pipeline_job_mapping_recon_dest
         resource_id_vars:

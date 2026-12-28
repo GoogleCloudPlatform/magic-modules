@@ -1,0 +1,459 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: RegionalNote
+api_resource_type_kind: Note
+api_variant_patterns:
+  - projects/{project}/locations/{location}/notes/{note}
+description: |
+  A Container Analysis regional note is a high-level piece of metadata stored
+  in a specific location that describes a type of analysis that can be done for
+  a resource.
+references:
+  guides:
+    Official Documentation: https://cloud.google.com/artifact-analysis/docs/artifact-analysis
+    Metadata storage locations: https://cloud.google.com/artifact-analysis/docs/locations
+  api: https://cloud.google.com/artifact-analysis/docs/reference/rest/v1/projects.locations.notes
+base_url: projects/{{project}}/locations/{{location}}/notes
+self_link: projects/{{project}}/locations/{{location}}/notes/{{note_id}}
+create_url: projects/{{project}}/locations/{{location}}/notes?noteId={{note_id}}
+update_mask: true
+update_verb: PATCH
+import_format:
+  - projects/{{project}}/locations/{{location}}/notes/{{note_id}}
+timeouts:
+  insert_minutes: 20
+  update_minutes: 20
+  delete_minutes: 20
+mutex: projects/{{project}}/locations/{{location}}/notes/{{note_id}}
+custom_code:
+  constants: templates/terraform/constants/containeranalysis_regional_note.go.tmpl
+  encoder: templates/terraform/encoders/containeranalysis_regional_note_attestation_field_name.go.tmpl
+  decoder: templates/terraform/decoders/containeranalysis_regional_note_attestation_field_name.go.tmpl
+  pre_update: templates/terraform/pre_update/containeranalysis_regional_note_attestation_field_name.go.tmpl
+custom_diff:
+  - containerAnalysisRegionalNoteKindCustomizeDiff
+samples:
+  - name: container_analysis_regional_note_basic
+    primary_resource_id: note
+    resource_id_vars:
+      note_id: regional-attestor-note
+    steps:
+      - name: container_analysis_regional_note_basic
+  - name: container_analysis_regional_note_update
+    primary_resource_id: note
+    # Multi-step update and unset coverage test; not needed in basic docs.
+    exclude_basic_doc: true
+    resource_id_vars:
+      note_id: regional-note-upd
+      related_note_id: regional-note-rel
+      related_note_id_2: regional-note-rel2
+    steps:
+      - name: container_analysis_regional_note_update
+        vars:
+          short_description: initial short description
+          long_description: initial long description
+          expiration_time: '2120-10-02T15:01:23Z'
+          related_note_names: '[google_container_analysis_regional_note.related.name]'
+          related_url: https://example.com/initial
+          related_url_label: initial-label
+          human_readable_name: Attestor Note
+      - name: container_analysis_regional_note_update
+        vars:
+          short_description: updated short description
+          long_description: updated long description
+          expiration_time: '2121-11-03T16:02:24Z'
+          related_note_names: '[google_container_analysis_regional_note.related_2.name]'
+          related_url: https://example.com/updated
+          related_url_label: updated-label
+          human_readable_name: Updated Attestor Note
+      - name: container_analysis_regional_note_update
+        vars:
+          short_description: null
+          long_description: null
+          expiration_time: null
+          related_note_names: null
+          related_url: https://example.com/updated
+          related_url_label: null
+          human_readable_name: Updated Attestor Note
+      - name: container_analysis_regional_note_update_unset
+  - name: container_analysis_regional_note_build
+    primary_resource_id: note
+    resource_id_vars:
+      note_id: regional-build-note
+    steps:
+      - name: container_analysis_regional_note_build
+  - name: container_analysis_regional_note_sbom_reference
+    primary_resource_id: note
+    resource_id_vars:
+      note_id: regional-sbom-note
+    steps:
+      - name: container_analysis_regional_note_sbom_reference
+        vars:
+          format: spdx
+          version: '2.3'
+  - name: container_analysis_regional_note_sbom_reference_update
+    primary_resource_id: note
+    # Multi-step in-place update and unset coverage for sbom_reference.
+    exclude_basic_doc: true
+    resource_id_vars:
+      note_id: regional-sbom-upd
+    steps:
+      - name: container_analysis_regional_note_sbom_reference
+        vars:
+          format: spdx
+          version: '2.3'
+      - name: container_analysis_regional_note_sbom_reference
+        vars:
+          format: cyclonedx
+          version: '1.5'
+      - name: container_analysis_regional_note_sbom_reference
+        vars:
+          format: cyclonedx
+          version: null
+      - name: container_analysis_regional_note_sbom_reference
+        vars:
+          format: null
+          version: '1.5'
+  - name: container_analysis_regional_note_vulnerability_assessment
+    primary_resource_id: note
+    resource_id_vars:
+      note_id: regional-vex-note
+    steps:
+      - name: container_analysis_regional_note_vulnerability_assessment
+  - name: container_analysis_regional_note_vulnerability_assessment_update
+    primary_resource_id: note
+    # Multi-step in-place update and unset coverage for vulnerability_assessment.
+    exclude_basic_doc: true
+    resource_id_vars:
+      note_id: regional-vex-upd
+    steps:
+      - name: container_analysis_regional_note_vulnerability_assessment
+      - name: container_analysis_regional_note_vulnerability_assessment_update
+      - name: container_analysis_regional_note_vulnerability_assessment_nested_omissions
+      - name: container_analysis_regional_note_vulnerability_assessment_nested_omissions_alt
+      - name: container_analysis_regional_note_vulnerability_assessment_minimal
+parameters:
+  - name: location
+    type: String
+    description: |
+      The location where the note is stored (for example, `us-central1`, `us`,
+      `eu`, or `asia`). Must be a regional location (not `global`).
+    required: true
+    immutable: true
+    url_param_only: true
+    validation:
+      function: 'verify.StringNotInSlice([]string{"global"}, true)'
+  - name: note_id
+    type: String
+    description: |
+      The ID to use for this note.
+    required: true
+    immutable: true
+    url_param_only: true
+properties:
+  - name: name
+    type: String
+    description: |
+      The canonical name of the note in the form of
+      `projects/{project}/locations/{location}/notes/{note_id}`.
+    output: true
+  - name: shortDescription
+    type: String
+    description: |
+      A one sentence description of the note.
+  - name: longDescription
+    type: String
+    description: |
+      A detailed description of the note.
+  - name: kind
+    type: String
+    description: |
+      The type of analysis this note describes.
+    output: true
+  - name: relatedUrl
+    type: Array
+    description: |
+      URLs associated with this note and related metadata.
+    is_set: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: url
+          type: String
+          description: |
+            Specific URL associated with the resource.
+          required: true
+        - name: label
+          type: String
+          description: |
+            Label to describe usage of the URL.
+  - name: expirationTime
+    type: Time
+    description: |
+      Time of expiration for this note in RFC3339 UTC format. Leave empty if
+      the note does not expire.
+  - name: createTime
+    type: Time
+    description: |
+      The time this note was created.
+    output: true
+  - name: updateTime
+    type: Time
+    description: |
+      The time this note was last updated.
+    output: true
+  - name: relatedNoteNames
+    type: Array
+    description: |
+      Names of other notes related to this note.
+    is_set: true
+    item_type:
+      type: String
+  - name: attestation
+    type: NestedObject
+    description: |
+      Note kind that represents a logical attestation "role" or "authority".
+      For example, an organization might have one authority for "QA" and one
+      for "build".
+    exactly_one_of:
+      - attestation
+      - build
+      - sbom_reference
+      - vulnerability_assessment
+    properties:
+      - name: hint
+        type: NestedObject
+        description: |
+          This submessage provides human-readable hints about the purpose of
+          the authority.
+        required: true
+        properties:
+          - name: humanReadableName
+            type: String
+            description: |
+              The human readable name of this attestation authority, for
+              example "qa".
+            required: true
+  - name: build
+    type: NestedObject
+    description: |
+      A note describing build provenance for a verifiable build.
+    exactly_one_of:
+      - attestation
+      - build
+      - sbom_reference
+      - vulnerability_assessment
+    properties:
+      - name: builderVersion
+        type: String
+        description: |
+          Version of the builder which produced this build.
+        required: true
+        immutable: true
+  - name: sbomReference
+    type: NestedObject
+    description: |
+      A note describing an SBOM reference.
+    exactly_one_of:
+      - attestation
+      - build
+      - sbom_reference
+      - vulnerability_assessment
+    properties:
+      - name: format
+        type: String
+        description: |
+          The format that the SBOM takes (for example, `spdx` or `cyclonedx`).
+      - name: version
+        type: String
+        description: |
+          The version of the format that the SBOM takes (for example, `2.3`).
+  - name: vulnerabilityAssessment
+    type: NestedObject
+    description: |
+      A note describing a vulnerability assessment (VEX) for a product and CVE.
+    exactly_one_of:
+      - attestation
+      - build
+      - sbom_reference
+      - vulnerability_assessment
+    properties:
+      - name: title
+        type: String
+        description: |
+          The title of the note (for example, `Vex-Debian-11.4`).
+      - name: shortDescription
+        type: String
+        description: |
+          A one sentence description of this VEX document.
+      - name: longDescription
+        type: String
+        description: |
+          A detailed description of this VEX document.
+      - name: languageCode
+        type: String
+        description: |
+          Identifies the language used by this document, corresponding to
+          IETF BCP 47 / RFC 5646.
+      - name: publisher
+        type: NestedObject
+        description: |
+          Publisher details of this note.
+        properties:
+          - name: name
+            type: String
+            description: |
+              Name of the publisher (for example, `Google`).
+          - name: issuingAuthority
+            type: String
+            description: |
+              Provides information about the authority of the issuing party to
+              release the document.
+          - name: publisherNamespace
+            type: String
+            description: |
+              A URL under control of the issuing party used as a globally
+              unique identifier for that issuing party.
+      - name: product
+        type: NestedObject
+        description: |
+          The product affected by this VEX assessment.
+        required: true
+        properties:
+          - name: name
+            type: String
+            description: |
+              Name of the product.
+          - name: id
+            type: String
+            description: |
+              Token that identifies a product so that it can be referred to
+              from other parts in the document.
+          - name: genericUri
+            type: String
+            description: |
+              Contains a URI which is vendor-specific, such as the artifact
+              repository URL of an image.
+            required: true
+            immutable: true
+      - name: assessment
+        type: NestedObject
+        description: |
+          Represents a vulnerability assessment for the product.
+        required: true
+        properties:
+          - name: vulnerabilityId
+            type: String
+            description: |
+              The vulnerability identifier for this assessment (for example, a
+              CVE or GHSA identifier).
+            required: true
+            immutable: true
+          - name: shortDescription
+            type: String
+            description: |
+              A one sentence description of this VEX assessment.
+          - name: longDescription
+            type: String
+            description: |
+              A detailed description of this VEX assessment.
+          - name: relatedUris
+            type: Array
+            description: |
+              A list of references associated with this vulnerability item and
+              assessment.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: url
+                  type: String
+                  description: |
+                    Specific URL associated with the resource.
+                  required: true
+                - name: label
+                  type: String
+                  description: |
+                    Label to describe usage of the URL.
+          - name: state
+            type: Enum
+            description: |
+              Provides the state of this vulnerability assessment.
+            enum_values:
+              - AFFECTED
+              - NOT_AFFECTED
+              - FIXED
+              - UNDER_INVESTIGATION
+          - name: impacts
+            type: Array
+            description: |
+              Contains information about the impact of this vulnerability.
+            item_type:
+              type: String
+          - name: justification
+            type: NestedObject
+            description: |
+              Provides the justification when the state of the assessment is
+              `NOT_AFFECTED`.
+            properties:
+              - name: justificationType
+                type: Enum
+                description: |
+                  The justification type for this vulnerability.
+                enum_values:
+                  - COMPONENT_NOT_PRESENT
+                  - VULNERABLE_CODE_NOT_PRESENT
+                  - VULNERABLE_CODE_NOT_IN_EXECUTE_PATH
+                  - VULNERABLE_CODE_CANNOT_BE_CONTROLLED_BY_ADVERSARY
+                  - INLINE_MITIGATIONS_ALREADY_EXIST
+              - name: details
+                type: String
+                description: |
+                  Additional details on why this justification was chosen.
+          - name: remediations
+            type: Array
+            description: |
+              Specifies details on how to handle and fix a vulnerability.
+            item_type:
+              type: NestedObject
+              properties:
+                - name: remediationType
+                  type: Enum
+                  description: |
+                    The type of remediation that can be applied.
+                  enum_values:
+                    - MITIGATION
+                    - NO_FIX_PLANNED
+                    - NONE_AVAILABLE
+                    - VENDOR_FIX
+                    - WORKAROUND
+                - name: details
+                  type: String
+                  description: |
+                    Contains a comprehensive human-readable discussion of the
+                    remediation.
+                - name: remediationUri
+                  type: NestedObject
+                  description: |
+                    Contains the URL where to obtain the remediation.
+                  properties:
+                    - name: url
+                      type: String
+                      description: |
+                        Specific URL associated with the resource.
+                      required: true
+                    - name: label
+                      type: String
+                      description: |
+                        Label to describe usage of the URL.

@@ -32,6 +32,18 @@ resource "google_firebase_app_check_play_integrity_config" "default" {
   app_id    = google_firebase_android_app.default.app_id
   token_ttl = "{{index $.ResourceIdVars "token_ttl"}}"
 
+  account_details {
+    require_licensed = true
+  }
+
+  app_integrity {
+    allow_unrecognized_version = false
+  }
+
+  device_integrity {
+    min_device_recognition_level = "MEETS_DEVICE_INTEGRITY"
+  }
+
   depends_on = [time_sleep.wait_30s]
 
   lifecycle {

@@ -1,0 +1,7 @@
+resource "google_vmmigration_group" "{{$.PrimaryResourceId}}" {
+  location              = "us-central1"
+  group_id              = "{{index $.ResourceIdVars "group_id"}}"
+  display_name          = "{{index $.Vars "display_name"}}"
+  description           = "{{index $.Vars "description"}}"
+  migration_target_type = "MIGRATION_TARGET_TYPE_DISKS"
+}

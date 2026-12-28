@@ -1,0 +1,16 @@
+resource "google_spanner_instance" "basic" {
+  name         = "{{index $.ResourceIdVars "instance_name"}}"
+  config       = "regional-us-central1"
+  display_name = "{{index $.ResourceIdVars "instance_name"}}-display"
+  num_nodes    = 1
+}
+
+resource "google_spanner_database" "{{$.PrimaryResourceId}}" {
+  instance               = google_spanner_instance.basic.name
+  name                   = "{{index $.ResourceIdVars "database_name"}}"
+  enable_drop_protection = {{index $.Vars "enable_drop_protection"}}
+  deletion_protection    = false
+  ddl = [
+    "CREATE TABLE t1 (t1 INT64 NOT NULL,) PRIMARY KEY(t1)",
+  ]
+}

@@ -1,0 +1,23 @@
+resource "google_database_migration_service_conversion_workspace" "{{$.PrimaryResourceId}}" {
+  conversion_workspace_id = "{{index $.ResourceIdVars "conversion_workspace_id"}}"
+  location                = "us-central1"
+  display_name            = "Updated Conversion Workspace"
+
+  source {
+    engine  = "ORACLE"
+    version = "12.c.1"
+  }
+
+  destination {
+    engine  = "POSTGRESQL"
+    version = "14"
+  }
+
+  source_provider      = "RDS"
+  destination_provider = "ALLOYDB"
+
+  global_settings = {
+    skip_triggers                     = "true"
+    convert_foreign_key_to_interleave = "true"
+  }
+}

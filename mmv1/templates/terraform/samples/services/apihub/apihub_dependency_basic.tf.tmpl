@@ -1,0 +1,13 @@
+resource "google_apihub_dependency" "{{$.PrimaryResourceId}}" {
+  project       = "{{index $.Vars "project"}}"
+  location      = "us-central1"
+  dependency_id = "{{index $.ResourceIdVars "dependency_id"}}"
+
+  consumer {
+    external_api_resource_name = "{{index $.Vars "consumer_external_api"}}"
+  }
+
+  supplier {
+    operation_resource_name = "{{index $.Vars "supplier_operation"}}"
+  }
+}

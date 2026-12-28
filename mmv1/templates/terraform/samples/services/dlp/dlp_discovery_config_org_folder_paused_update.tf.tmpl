@@ -1,0 +1,41 @@
+resource "google_data_loss_prevention_inspect_template" "basic" {
+  parent       = "projects/{{index $.TestEnvVars "project"}}"
+  description  = "Description"
+  display_name = "Display"
+
+  inspect_config {
+    info_types {
+      name = "EMAIL_ADDRESS"
+    }
+  }
+}
+
+resource "google_folder" "basic" {
+  parent              = "organizations/{{index $.TestEnvVars "organization"}}"
+  display_name        = "{{index $.ResourceIdVars "folder_name"}}"
+  deletion_protection = false
+}
+
+resource "google_data_loss_prevention_discovery_config" "{{$.PrimaryResourceId}}" {
+  parent   = "organizations/{{index $.TestEnvVars "organization"}}/locations/{{index $.TestEnvVars "location"}}"
+  location = "{{index $.TestEnvVars "location"}}"
+
+  targets {
+    big_query_target {
+      filter {
+        other_tables {}
+      }
+    }
+  }
+  org_config {
+    project_id = "{{index $.TestEnvVars "project"}}"
+    location {
+      folder_id = google_folder.basic.folder_id
+    }
+  }
+  actions {
+    publish_to_chronicle {}
+  }
+  inspect_templates = ["projects/{{index $.TestEnvVars "project"}}/inspectTemplates/${google_data_loss_prevention_inspect_template.basic.name}"]
+  status            = "PAUSED"
+}

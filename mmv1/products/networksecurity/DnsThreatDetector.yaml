@@ -33,17 +33,22 @@ timeouts:
   insert_minutes: 20
   update_minutes: 20
   delete_minutes: 20
+sweeper:
+  url_substitutions:
+    - location: global
 custom_code:
 samples:
   - name: network_security_dns_threat_detector_basic
     primary_resource_id: default
-    # There can be only one DNS Threat Detector, so disable the test as the written test already covers it
-    exclude_test: true
+    sequential_test_group: DnsThreatDetector
+    exclude_basic_doc: true
+    resource_id_vars:
+      resource_name: my-threat-detector
+      vpc_name: my-vpc
     steps:
+      - name: network_security_dns_threat_detector_minimal
       - name: network_security_dns_threat_detector_basic
-        resource_id_vars:
-          resource_name: my-threat-detector
-          vpc_name: my-vpc
+        include_step_doc: true
 parameters:
   - name: name
     type: String

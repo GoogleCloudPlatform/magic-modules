@@ -1,0 +1,83 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: ApiKeyvaluemaps
+api_resource_type_kind: KeyValueMap
+description: |
+  Collection of key/value string pairs scoped to an Apigee API proxy.
+references:
+  guides:
+    Using key value maps: https://cloud.google.com/apigee/docs/api-platform/cache/key-value-maps
+  api: https://cloud.google.com/apigee/docs/reference/apis/apigee/rest/v1/organizations.apis.keyvaluemaps
+base_url: '{{api_id}}/keyvaluemaps'
+import_format:
+  - '{{%api_id}}/keyvaluemaps/{{name}}'
+  - '{{%api_id}}/{{name}}'
+generate_list_resource: true
+list_response_is_array: true
+exclude_sweeper: true
+samples:
+  - name: apigee_api_keyvaluemaps_basic
+    primary_resource_id: apigee_api_keyvaluemaps
+    # Apigee allows only one org per project, so CI tests need a dedicated google_project
+    # and ./test-fixtures/ bundle path (covered by apigee_api_keyvaluemaps_test).
+    exclude_test: true
+    steps:
+      - name: apigee_api_keyvaluemaps_basic
+  - name: apigee_api_keyvaluemaps_test
+    primary_resource_id: apigee_api_keyvaluemaps
+    exclude_basic_doc: true
+    external_providers: [time]
+    resource_id_vars:
+      project_name: prj
+      instance_name: instance
+      api_name: apigee-api-kvm
+      kvm_name: api-kvm
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: apigee_api_keyvaluemaps_test
+        vars:
+          masked_values: true
+      - name: apigee_api_keyvaluemaps_test
+        vars:
+          masked_values: false
+      - name: apigee_api_keyvaluemaps_test
+        vars:
+          masked_values: true
+      - name: apigee_api_keyvaluemaps_test
+        vars:
+          masked_values: null
+parameters:
+  - name: api_id
+    type: String
+    description: |
+      The Apigee API proxy associated with the key value map,
+      in the format `organizations/{{org_name}}/apis/{{api_name}}`.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      ID of the key value map.
+    required: true
+    immutable: true
+  - name: maskedValues
+    type: Boolean
+    description: |
+      Flag that specifies whether entry values will be masked when returned.
+    send_empty_value: true

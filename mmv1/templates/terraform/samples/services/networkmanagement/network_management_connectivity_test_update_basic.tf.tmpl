@@ -1,0 +1,68 @@
+resource "google_network_management_connectivity_test" "{{$.PrimaryResourceId}}" {
+  name = "{{index $.ResourceIdVars "conntest"}}"
+  source {
+    instance = google_compute_instance.vm1.id
+  }
+
+  destination {
+    instance = google_compute_instance.vm2.id
+  }
+
+  protocol = "TCP"
+}
+
+
+
+
+resource "google_compute_address" "addr" {
+	name         = "{{index $.ResourceIdVars "addr"}}"
+	subnetwork   = google_compute_subnetwork.subnet.id
+	address_type = "INTERNAL"
+	address      = "10.0.43.43"
+	region       = "us-central1"
+}
+
+resource "google_compute_instance" "vm1" {
+  	name = "{{index $.ResourceIdVars "src_vm"}}"
+	machine_type = "e2-medium"
+	boot_disk {
+	  initialize_params {
+	    image = data.google_compute_image.debian_9.id
+	  }
+	}	
+	network_interface {
+	  network = google_compute_network.vpc.id
+	}
+}
+
+resource "google_compute_instance" "vm2" {
+	name = "{{index $.ResourceIdVars "vm_dest"}}"
+	machine_type = "e2-medium"
+  
+	boot_disk {
+	  initialize_params {
+		image = data.google_compute_image.debian_9.id
+	  }
+	}
+  
+	network_interface {
+	  network = google_compute_network.vpc.id
+
+	}
+}
+
+resource "google_compute_network" "vpc" {
+	name = "{{index $.ResourceIdVars "connnet"}}"
+}
+
+resource "google_compute_subnetwork" "subnet" {
+	name          = "{{index $.ResourceIdVars "connet"}}"
+	ip_cidr_range = "10.0.0.0/16"
+	region        = "us-central1"
+	network       = google_compute_network.vpc.id
+}	
+
+data "google_compute_image" "debian_9" {
+	family  = "debian-13"
+	project = "debian-cloud"
+}

@@ -1,7 +1,7 @@
 resource "google_compute_reservation" "{{$.PrimaryResourceId}}" {
   provider = google-beta
   name     = "{{index $.ResourceIdVars "reservation_name"}}"
-  zone     = "us-central1-a"
+  zone     = "us-west1-a"
 
   specific_reservation {
     count = 1

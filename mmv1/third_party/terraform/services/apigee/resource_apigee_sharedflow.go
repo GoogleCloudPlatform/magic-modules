@@ -35,6 +35,8 @@ func ResourceApigeeSharedFlow() *schema.Resource {
 
 		CustomizeDiff: customdiff.All(
 			tpgresource.DefaultProviderDeletionPolicy("DELETE"),
+			// Moving spaces bumps meta_data.last_modified_at.
+			customdiff.ComputedIf("meta_data", apigeeSharedflowDetectSpaceUpdate),
 			/*
 				If any of the config_bundle, detect_md5hash or md5hash is changed,
 				then an update is expected, so we tell Terraform core to expect update on meta_data,
@@ -64,6 +66,11 @@ func ResourceApigeeSharedFlow() *schema.Resource {
 				Required:    true,
 				ForceNew:    true,
 				Description: `The Apigee Organization name associated with the Apigee instance.`,
+			},
+			"space": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: `The ID of the space associated with this shared flow. Any IAM policies applied to the space will control access to this shared flow. If not set, the parent resource will be the Organization.`,
 			},
 			"latest_revision_id": {
 				Type:        schema.TypeString,
@@ -175,6 +182,13 @@ func resourceApigeeSharedFlowCreate(d *schema.ResourceData, meta interface{}) er
 	if err != nil {
 		return err
 	}
+	// Apigee requires the matching space query parameter on both initial creation and revision imports for space-assigned shared flows.
+	if v, ok := d.GetOk("space"); ok {
+		url, err = transport_tpg.AddQueryParams(url, map[string]string{"space": v.(string)})
+		if err != nil {
+			return err
+		}
+	}
 	billingProject := ""
 
 	// err == nil indicates that the billing_project value was found
@@ -214,8 +228,65 @@ func resourceApigeeSharedFlowUpdate(d *schema.ResourceData, meta interface{}) er
 		return ResourceApigeeSharedFlow().Read(d, meta)
 	}
 
-	//For how sharedflow api is implemented, just treat an update as create, when the name is same, it will create a new revision
-	return resourceApigeeSharedFlowCreate(d, meta)
+	if d.HasChange("space") {
+		config := meta.(*transport_tpg.Config)
+		userAgent, err := tpgresource.GenerateUserAgentString(d, config.UserAgent)
+		if err != nil {
+			return err
+		}
+
+		billingProject := ""
+		// err == nil indicates that the billing_project value was found
+		if bp, err := tpgresource.GetBillingProject(d, config); err == nil {
+			billingProject = bp
+		}
+
+		if err := resourceApigeeSharedFlowMoveSpace(d, config, billingProject, userAgent, d.Timeout(schema.TimeoutUpdate)); err != nil {
+			return err
+		}
+	}
+
+	if apigeeSharedflowBundleChanged(d) {
+		//For how sharedflow api is implemented, just treat an update as create, when the name is same, it will create a new revision
+		return resourceApigeeSharedFlowCreate(d, meta)
+	}
+
+	return resourceApigeeSharedFlowRead(d, meta)
+}
+
+func resourceApigeeSharedFlowMoveSpace(d *schema.ResourceData, config *transport_tpg.Config, billingProject, userAgent string, timeout time.Duration) error {
+	url, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"organizations/{{org_id}}/sharedflows/{{name}}:move")
+	if err != nil {
+		return err
+	}
+
+	space := d.Get("space").(string)
+	// An empty space moves the shared flow back to the organization level.
+	obj := map[string]interface{}{
+		"space": space,
+	}
+
+	log.Printf("[DEBUG] Moving SharedFlow %q to space %q", d.Id(), space)
+	res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+		Config:    config,
+		Method:    "POST",
+		Project:   billingProject,
+		RawURL:    url,
+		UserAgent: userAgent,
+		Body:      obj,
+		Timeout:   timeout,
+	})
+	if err != nil {
+		return fmt.Errorf("Error moving SharedFlow %q to space %q: %s", d.Id(), space, err)
+	}
+
+	// Moving spaces bumps lastModifiedAt. Storing it now keeps Read from mistaking our own change for an
+	// out-of-band bundle change, which would force a needless bundle import on the next plan.
+	if err := d.Set("meta_data", flattenApigeeSharedFlowMetaData(res["metaData"], d, config)); err != nil {
+		return fmt.Errorf("Error setting meta_data after moving SharedFlow %q: %s", d.Id(), err)
+	}
+
+	return nil
 }
 
 func resourceApigeeSharedFlowRead(d *schema.ResourceData, meta interface{}) error {
@@ -262,6 +333,9 @@ func resourceApigeeSharedFlowRead(d *schema.ResourceData, meta interface{}) erro
 		return fmt.Errorf("Error reading SharedFlow: %s", err)
 	}
 	if err := d.Set("latest_revision_id", flattenApigeeSharedFlowLatestRevisionId(res["latestRevisionId"], d, config)); err != nil {
+		return fmt.Errorf("Error reading SharedFlow: %s", err)
+	}
+	if err := d.Set("space", flattenApigeeSharedFlowSpace(res["space"], d, config)); err != nil {
 		return fmt.Errorf("Error reading SharedFlow: %s", err)
 	}
 
@@ -405,11 +479,31 @@ func flattenApigeeSharedFlowLatestRevisionId(v interface{}, d *schema.ResourceDa
 	return v
 }
 
+func flattenApigeeSharedFlowSpace(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	return v
+}
+
 func expandApigeeSharedFlowName(v interface{}, d tpgresource.TerraformResourceData, config *transport_tpg.Config) (interface{}, error) {
 	return v, nil
 }
 
+func apigeeSharedflowDetectSpaceUpdate(_ context.Context, diff *schema.ResourceDiff, v interface{}) bool {
+	return diff.HasChange("space")
+}
+
 func apigeeSharedflowDetectBundleUpdate(_ context.Context, diff *schema.ResourceDiff, v interface{}) bool {
+	return apigeeSharedflowBundleChanged(diff)
+}
+
+// apigeeSharedflowChangeReader is implemented by both *schema.ResourceDiff and *schema.ResourceData,
+// so plan and apply use the same bundle change detection.
+type apigeeSharedflowChangeReader interface {
+	GetChange(key string) (interface{}, interface{})
+	GetOkExists(key string) (interface{}, bool)
+	HasChange(key string) bool
+}
+
+func apigeeSharedflowBundleChanged(diff apigeeSharedflowChangeReader) bool {
 	tmp, _ := diff.GetChange("detect_md5hash")
 	oldBundleHash := tmp.(string)
 	currentBundleHash := ""

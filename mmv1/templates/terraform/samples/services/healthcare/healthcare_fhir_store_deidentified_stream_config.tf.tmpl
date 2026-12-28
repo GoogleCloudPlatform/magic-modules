@@ -1,0 +1,37 @@
+# Before adding a deidentified_store_destination, grant roles/healthcare.fhirResourceEditor
+# on the destination store to your project's Cloud Healthcare Service Agent
+# (service-PROJECT_NUMBER@gcp-sa-healthcare.iam.gserviceaccount.com).
+resource "google_healthcare_fhir_store" "{{$.PrimaryResourceId}}" {
+  name    = "{{index $.ResourceIdVars "fhir_store_name"}}"
+  dataset = google_healthcare_dataset.dataset.id
+  version = "R4"
+
+  stream_configs {
+    resource_types = ["Patient"]
+    deidentified_store_destination {
+      store = google_healthcare_fhir_store.destination.id
+      config {
+        fhir {
+          default_keep_extensions = true
+          field_metadata_list {
+            paths  = ["Patient.name"]
+            action = "TRANSFORM"
+          }
+        }
+      }
+    }
+  }
+}
+
+resource "google_healthcare_fhir_store" "destination" {
+  name                          = "{{index $.ResourceIdVars "dest_fhir_store_name"}}"
+  dataset                       = google_healthcare_dataset.dataset.id
+  version                       = "R4"
+  enable_update_create          = true
+  disable_referential_integrity = true
+}
+
+resource "google_healthcare_dataset" "dataset" {
+  name     = "{{index $.ResourceIdVars "dataset_name"}}"
+  location = "us-central1"
+}

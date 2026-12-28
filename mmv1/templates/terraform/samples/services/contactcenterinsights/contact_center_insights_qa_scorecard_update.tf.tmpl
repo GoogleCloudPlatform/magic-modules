@@ -1,0 +1,6 @@
+resource "google_contact_center_insights_qa_scorecard" "{{$.PrimaryResourceId}}" {
+  qa_scorecard_id = "{{index $.ResourceIdVars "scorecard_id"}}"
+  location        = "us-central1"
+  display_name    = "My Scorecard Updated"
+  source          = "QA_SCORECARD_SOURCE_CUSTOMER_DEFINED"
+}

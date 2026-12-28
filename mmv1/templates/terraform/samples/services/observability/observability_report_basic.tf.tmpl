@@ -1,0 +1,18 @@
+resource "google_monitoring_dashboard" "dashboard" {
+  dashboard_json = jsonencode({
+    displayName = "{{index $.ResourceIdVars "dashboard_name"}}"
+    gridLayout = {
+      widgets = [
+        {
+          blank = {}
+        }
+      ]
+    }
+  })
+}
+
+resource "google_observability_report" "{{$.PrimaryResourceId}}" {
+  location  = "global"
+  report_id = "{{index $.ResourceIdVars "report_id"}}"
+  dashboard = google_monitoring_dashboard.dashboard.id
+}

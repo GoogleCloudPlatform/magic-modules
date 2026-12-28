@@ -1,4 +1,4 @@
-FROM golang:1.26.10-trixie@sha256:909771fef53e3dcb0950255f0c9a8b4728c3b841e61509c7b29b098de7ee02d4 AS builder
+FROM golang:1.26.12-trixie@sha256:5a35c26212eb84c9a259227f65257b26cd50aa3a6bcf6365de9d74da362019eb AS builder
 
 ENV GOPATH /go
 ENV PATH /usr/local/go/bin:$PATH
@@ -6,7 +6,7 @@ ENV PATH $GOPATH/bin:$PATH
 RUN mkdir -p "$GOPATH/src" "$GOPATH/bin" && chmod -R 1777 "$GOPATH"
 WORKDIR $GOPATH
 
-# terraform binary used by tfv/tgc
+# terraform binary required by scripts/doctor during `make provider`
 COPY --from=hashicorp/terraform:1.14.3@sha256:20056ea0d2706f2a944e202befa8a558dbcc5798da0b64f884b2647aab82a4ef /bin/terraform /bin/terraform
 
 SHELL ["/bin/bash", "-c"]

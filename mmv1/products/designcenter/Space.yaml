@@ -33,6 +33,8 @@ update_verb: PATCH
 update_mask: true
 import_format:
   - projects/{{project}}/locations/{{location}}/spaces/{{space_id}}
+# Skipping the sweeper because Design Center spaces require an App Hub management project (only one space per region) and tests run exclusively in isolated bootstrapped projects via BootstrapDesignCenterProject, which cleans up leftover spaces before each test.
+exclude_sweeper: true
 async:
   actions: []
 error_retry_predicates:

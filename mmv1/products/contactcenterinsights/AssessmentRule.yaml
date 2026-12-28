@@ -21,7 +21,7 @@ description: |
 references:
   guides:
     Configure assessment rules using the API: https://cloud.google.com/contact-center/insights/docs/assessment-rule
-  api: https://cloud.google.com/contact-center/insights/docs/reference/rest/v1/projects.locations.assessmentRules
+  api: https://docs.cloud.google.com/contact-center/insights/docs/reference/rest/v1/projects.locations.assessmentRules
 base_url: projects/{{project}}/locations/{{location}}/assessmentRules
 generate_list_resource: true
 self_link: projects/{{project}}/locations/{{location}}/assessmentRules/{{name}}
@@ -121,6 +121,14 @@ properties:
       - name: sampleRow
         type: Integer
         description: Number of the conversations that we should sample based on the dimension.
+  - name: satisfiesPzi
+    type: Boolean
+    description: Whether this resource is zone isolated.
+    output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: Whether this resource is zone separated.
+    output: true
   - name: scheduleInfo
     type: NestedObject
     description: Message for schedule info.

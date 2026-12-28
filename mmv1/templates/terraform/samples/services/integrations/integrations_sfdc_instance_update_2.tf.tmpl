@@ -1,0 +1,31 @@
+resource "google_integrations_auth_config" "auth_config" {
+  location     = "{{index $.Vars "location"}}"
+  display_name = "{{index $.ResourceIdVars "auth_config_name"}}"
+  decrypted_credential {
+    credential_type = "USERNAME_AND_PASSWORD"
+    username_and_password {
+      username = "test-username"
+      password = "test-password"
+    }
+  }
+}
+
+resource "google_integrations_auth_config" "auth_config_2" {
+  location     = "{{index $.Vars "location"}}"
+  display_name = "{{index $.ResourceIdVars "auth_config_name_2"}}"
+  decrypted_credential {
+    credential_type = "USERNAME_AND_PASSWORD"
+    username_and_password {
+      username = "test-username-2"
+      password = "test-password-2"
+    }
+  }
+}
+
+resource "google_integrations_sfdc_instance" "{{$.PrimaryResourceId}}" {
+  location          = "{{index $.Vars "location"}}"
+  display_name      = "{{index $.ResourceIdVars "sfdc_instance_name"}}"
+  description       = "Updated SFDC instance description"
+  service_authority = "{{index $.ResourceIdVars "service_authority_updated_2"}}.my.salesforce.com"
+  auth_config_id    = [basename(google_integrations_auth_config.auth_config_2.name)]
+}

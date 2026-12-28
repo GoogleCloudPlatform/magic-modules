@@ -36,6 +36,14 @@ references:
   api: 'https://cloud.google.com/compute/docs/reference/v1/disks'
 docs:
 base_url: 'projects/{{project}}/zones/{{zone}}/disks'
+api_version:
+  ga: '2026-11-01'
+  # Keep beta+ on legacy /compute/beta/ for alpha,beta-only interface, multi_writer, and erase_windows_vss_signature.
+  beta: ''
+# Generated tests include google_compute_instance, which calls GET
+# .../zones/.../disks/{disk} for its boot disk without an API version header
+# and matches this resource's base_url.
+exclude_api_version_test: true
 has_self_link: true
 immutable: true
 generate_list_resource: true
@@ -108,6 +116,99 @@ samples:
       - name: 'disk_features'
         resource_id_vars:
           disk_name: 'test-disk-features'
+  - name: 'disk_license_codes'
+    primary_resource_id: 'default'
+    steps:
+      - name: 'disk_license_codes'
+        resource_id_vars:
+          disk_name: 'test-disk-license-codes'
+  - name: 'disk_source_machine_image'
+    primary_resource_id: 'default'
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+      - member: 'serviceAccount:{project_number}-compute@developer.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+    steps:
+      - name: 'disk_source_machine_image'
+        resource_id_vars:
+          disk_name: 'my-disk'
+          vm_name: 'my-vm'
+          machine_image_name: 'my-machine-image'
+          disk_device_name: 'my-disk-device'
+          kms_key_name: 'projects/keys-project/locations/global/keyRings/key-ring/cryptoKeys/crypto-key'
+        test_vars_overrides:
+          kms_key_name: 'kms.BootstrapKMSKey(t).CryptoKey.Name'
+  - name: 'disk_vss_windows_default'
+    primary_resource_id: 'foobar'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk'
+    test_vars_overrides:
+      disk_name: '"tf-test-" + randomSuffix'
+  - name: 'disk_from_type_url'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk'
+    test_vars_overrides:
+      disk_name: '"tf-test-" + randomSuffix'
+    test_env_vars:
+      project: 'PROJECT_NAME'
+  - name: 'disk_multi_writer'
+    primary_resource_id: 'foobar'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    resource_id_vars:
+      instance_name: 'instance'
+      disk_name: 'disk'
+    test_vars_overrides:
+      instance_name: '"tf-test-" + randomSuffix'
+      disk_name: '"tf-test-" + acctest.RandString(t, 10)'
+  - name: 'disk_pd_extreme_implicit_provisioned_iops'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk'
+    test_vars_overrides:
+      disk_name: '"tf-test-" + randomSuffix'
+  - name: 'disk_resource_policies'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk'
+      policy_name: 'policy-'
+    test_vars_overrides:
+      disk_name: '"tf-test-" + randomSuffix'
+      policy_name: '"tf-test-policy-" + acctest.RandString(t, 10)'
+  - name: 'disk_storage_pool_specified'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk-'
+      storage_pool: 'storage-pool'
+    test_vars_overrides:
+      storage_pool: 'compute.BootstrapComputeStoragePool(t, "basic-1", "hyperdisk-throughput")'
+  - name: 'disk_storage_pool_specified_name_only'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    config_path: 'templates/terraform/samples/services/compute/disk_storage_pool_specified.tf.tmpl'
+    resource_id_vars:
+      disk_name: 'disk-'
+      storage_pool: 'storage-pool'
+    test_vars_overrides:
+      storage_pool: 'tpgresource.GetResourceNameFromSelfLink(compute.BootstrapComputeStoragePool(t, "basic-2", "hyperdisk-throughput"))'
+  - name: 'disk_update'
+    primary_resource_id: 'foobar'
+    exclude_basic_doc: true
+    resource_id_vars:
+      disk_name: 'disk'
+    test_vars_overrides:
+      disk_name: '"tf-test-" + randomSuffix'
+    steps:
+      - name: 'disk_update_start'
+      - name: 'disk_update'
 parameters:
   - name: 'zone'
     type: ResourceRef
@@ -179,8 +280,6 @@ properties:
       * `https://www.googleapis.com/compute/v1/projects/project/zones/zone/instantSnapshots/instantSnapshot`
       * `projects/project/zones/zone/instantSnapshots/instantSnapshot`
       * `zones/zone/instantSnapshots/instantSnapshot`
-    resource: 'Snapshot'
-    imports: 'selfLink'
     diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
   - name: 'sourceInstantSnapshotId'
     type: String
@@ -313,6 +412,56 @@ properties:
       disk. For example, if you created the persistent disk from a snapshot
       that was later deleted and recreated under the same name, the source
       snapshot ID would identify the exact version of the snapshot that was
+      used.
+    output: true
+  - name: 'sourceMachineImage'
+    type: String
+    description: |
+      The source machine image used to create this disk. If the source machine image is
+      encrypted with a customer-managed encryption key, you must also specify the
+      `source_machine_image_encryption_key` block. When creating a disk from a machine image,
+      you must also specify the `source_machine_image_disk_device_name` field.
+      You can provide this as a partial or full URL to the resource. For example, the following
+      are valid values:
+
+      * `https://www.googleapis.com/compute/v1/projects/{project}/global/machineImages/{machineImage}`
+      * `projects/{project}/global/machineImages/{machineImage}`
+      * `global/machineImages/{machineImage}`
+    immutable: true
+    diff_suppress_func: 'tpgresource.CompareSelfLinkOrResourceName'
+  - name: 'sourceMachineImageDiskDeviceName'
+    type: String
+    description: |
+      The device name of the disk in the source machine image to restore from. If
+      `source_machine_image` is set, this field is required. Otherwise, setting this
+      field is not allowed.
+    immutable: true
+  - name: 'sourceMachineImageEncryptionKey'
+    type: NestedObject
+    description: |
+      The customer-managed encryption key (CMEK) of the source machine image. Required if
+      the source machine image is protected by a customer-managed encryption key.
+    immutable: true
+    # The Compute API does not return sourceMachineImageEncryptionKey on GET responses.
+    ignore_read: true
+    properties:
+      - name: 'kmsKeyName'
+        type: String
+        description: |
+          The name of the encryption key that is stored in Google Cloud KMS.
+      - name: 'kmsKeyServiceAccount'
+        type: String
+        description: |
+          The service account used for the encryption request for the given KMS key.
+          If absent, the Compute Engine Service Agent service account is used.
+  - name: 'sourceMachineImageId'
+    type: String
+    description: |
+      The ID value of the machine image used to create this disk. This value
+      identifies the exact machine image that was used to create this persistent
+      disk. For example, if you created the persistent disk from a machine image
+      that was later deleted and recreated under the same name, the source
+      machine image ID would identify the exact version of the machine image that was
       used.
     output: true
   - name: 'sourceStorageObject'
@@ -485,7 +634,6 @@ properties:
       one at a time. Use
       [`google_compute_disk_resource_policy_attachment`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/compute_disk_resource_policy_attachment)
       to allow for updating the resource policy attached to the disk.
-    min_version: 'beta'
     default_from_api: true
     custom_expand: 'templates/terraform/custom_expand/array_resourceref_with_validation.go.tmpl'
     item_type:
@@ -581,6 +729,14 @@ properties:
       description: 'An applicable license URI'
       resource: 'License'
       imports: 'selfLink'
+  - name: 'licenseCodes'
+    type: Array
+    description: |
+      Integer license codes indicating which licenses are attached to this disk.
+    immutable: true
+    default_from_api: true
+    item_type:
+      type: String
   - name: 'storagePool'
     type: String
     description: |

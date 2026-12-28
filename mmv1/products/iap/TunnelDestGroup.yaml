@@ -14,6 +14,7 @@
 ---
 name: 'TunnelDestGroup'
 include_in_tgc_next: true
+generate_list_resource: true
 description: |
   Tunnel destination groups represent resources that have the same tunnel access restrictions.
 references:
@@ -53,6 +54,18 @@ samples:
       - name: 'iap_destgroup'
         resource_id_vars:
           group_name: 'testgroup'
+  - name: iap_destgroup_update
+    primary_resource_id: dest_group
+    exclude_basic_doc: true
+    external_providers:
+      - random
+      - time
+    resource_id_vars:
+      group_name: "testgroup"
+    steps:
+      - name: iap_destgroup
+      - name: iap_destgroup_update_cidrs
+      - name: iap_destgroup_update_fqdns
 parameters:
   - name: 'region'
     type: String

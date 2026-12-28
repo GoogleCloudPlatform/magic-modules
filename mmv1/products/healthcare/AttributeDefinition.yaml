@@ -1,0 +1,109 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: AttributeDefinition
+description: |
+  A client-defined consent attribute definition in a Cloud Healthcare consent store.
+references:
+  guides:
+    Managing consent: https://cloud.google.com/healthcare/docs/how-tos/consent
+  api: https://cloud.google.com/healthcare-api/docs/reference/rest/v1/projects.locations.datasets.consentStores.attributeDefinitions
+base_url: '{{consent_store}}/attributeDefinitions'
+self_link: '{{consent_store}}/attributeDefinitions/{{attribute_definition_id}}'
+create_url: '{{consent_store}}/attributeDefinitions?attributeDefinitionId={{attribute_definition_id}}'
+update_mask: true
+update_verb: PATCH
+id_format: '{{consent_store}}/attributeDefinitions/{{attribute_definition_id}}'
+import_format:
+  - '{{%consent_store}}/attributeDefinitions/{{attribute_definition_id}}'
+# Skipping the sweeper since this is a fine-grained resource under consent store and dataset
+exclude_sweeper: true
+samples:
+  - name: healthcare_attribute_definition_basic
+    primary_resource_id: default
+    resource_id_vars:
+      dataset_id: my-dataset
+      consent_store_id: my-consent-store
+      attribute_definition_id: my_attr_def
+  - name: healthcare_attribute_definition_full
+    primary_resource_id: default
+    resource_id_vars:
+      dataset_id: my-dataset
+      consent_store_id: my-consent-store
+      attribute_definition_id: my_full_attr_def
+    steps:
+      - name: healthcare_attribute_definition_full
+      - name: healthcare_attribute_definition_full_update
+      - name: healthcare_attribute_definition_full_unset
+parameters:
+  - name: consentStore
+    type: String
+    description: |
+      Identifies the consent store addressed by this request. Must be in the format
+      `projects/{project}/locations/{location}/datasets/{dataset}/consentStores/{consent_store}`.
+    url_param_only: true
+    required: true
+    immutable: true
+  - name: attributeDefinitionId
+    type: String
+    description: |
+      The ID of the Attribute definition to create. The string must match the
+      regex `[_a-zA-Z][_a-zA-Z0-9]{0,255}` and must not be a reserved keyword
+      within the Common Expression Language.
+    url_param_only: true
+    required: true
+    immutable: true
+properties:
+  - name: name
+    type: String
+    description: |
+      Resource name of the Attribute definition, of the form
+      `projects/{project_id}/locations/{location_id}/datasets/{dataset_id}/consentStores/{consent_store_id}/attributeDefinitions/{attribute_definition_id}`.
+    output: true
+  - name: description
+    type: String
+    description: |
+      A description of the attribute.
+  - name: category
+    type: Enum
+    description: |
+      The category of the attribute. The value of this field cannot be changed
+      after creation.
+    required: true
+    immutable: true
+    enum_values:
+      - RESOURCE
+      - REQUEST
+  - name: allowedValues
+    type: Array
+    description: |
+      Possible values for the attribute. The number of allowed values must not
+      exceed 500. An empty list is invalid. The list can only be expanded after
+      creation.
+    required: true
+    item_type:
+      type: String
+  - name: consentDefaultValues
+    type: Array
+    description: |
+      Default values of the attribute in Consents. If no default values are
+      specified, it defaults to an empty value.
+    item_type:
+      type: String
+  - name: dataMappingDefaultValue
+    type: String
+    description: |
+      Default value of the attribute in User data mappings. If no default value
+      is specified, it defaults to an empty value. This field is only applicable
+      to attributes of the category `RESOURCE`.

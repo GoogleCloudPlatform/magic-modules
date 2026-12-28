@@ -91,6 +91,21 @@ samples:
         resource_id_vars:
           ca_pool_id: my-pool
           certificate_name: my-certificate
+  - name: privateca_certificate_rdn_sequence
+    primary_resource_id: default
+    steps:
+      - name: privateca_certificate_rdn_sequence
+        resource_id_vars:
+          ca_pool_id: my-pool
+          certificate_name: my-certificate
+  - name: privateca_certificate_rdn_sequence_custom_oid
+    primary_resource_id: default
+    exclude_basic_doc: true
+    steps:
+      - name: privateca_certificate_rdn_sequence_custom_oid
+        resource_id_vars:
+          ca_pool_id: my-pool
+          certificate_name: my-certificate
 parameters:
   - name: location
     type: String
@@ -224,6 +239,45 @@ properties:
                 description: |
                   The "common name" of the distinguished name.
                 output: true
+              - name: rdnSequence
+                type: Array
+                description: |
+                  The subject distinguished name fields in RDN sequence order.
+                output: true
+                item_type:
+                  type: NestedObject
+                  properties:
+                    - name: attributes
+                      type: Array
+                      description: |
+                        Attributes describes the attribute value assertions in the RDN.
+                      output: true
+                      item_type:
+                        type: NestedObject
+                        properties:
+                          - name: type
+                            type: String
+                            description: |
+                              The attribute type of the attribute and value pair.
+                            output: true
+                          - name: objectId
+                            type: NestedObject
+                            description: |
+                              Object ID for an attribute type of an attribute and value pair.
+                            output: true
+                            properties:
+                              - name: objectIdPath
+                                type: Array
+                                description: |
+                                  An ObjectId specifies an object identifier (OID). These provide context and describe types in ASN.1 messages.
+                                output: true
+                                item_type:
+                                  type: Integer
+                          - name: value
+                            type: String
+                            description: |
+                              The value for the attribute type.
+                            output: true
           - name: subjectAltName
             type: NestedObject
             description: |
@@ -270,6 +324,20 @@ properties:
                       type: NestedObject
                       description: |
                         Describes how some of the technical fields in a certificate should be populated.
+                      deprecation_message: '`obect_id` is deprecated and will be removed in a future major release. Use `object_id` instead.'
+                      output: true
+                      properties:
+                        - name: objectIdPath
+                          type: Array
+                          description: |
+                            An ObjectId specifies an object identifier (OID). These provide context and describe types in ASN.1 messages.
+                          output: true
+                          item_type:
+                            type: Integer
+                    - name: objectId
+                      type: NestedObject
+                      description: |
+                        The OID for this X.509 extension.
                       output: true
                       properties:
                         - name: objectIdPath
@@ -647,6 +715,13 @@ properties:
             description: |
               The SHA 256 hash, encoded in hexadecimal, of the DER x509 certificate.
             output: true
+      - name: tbsCertificateDigest
+        type: String
+        description: |
+          The hash of the pre-signed certificate, which will be signed by the CA.
+          Corresponds to the TBS Certificate in https://tools.ietf.org/html/rfc5280#section-4.1.2.
+          The field will always be populated.
+        output: true
   - name: pemCertificateChain
     type: Array
     description: |
@@ -678,6 +753,16 @@ properties:
       as the Certificate.
     immutable: true
     diff_suppress_func: tpgresource.CompareResourceNames
+  - name: subjectMode
+    type: Enum
+    description: |
+      Specifies how the Certificate's identity fields are to be decided.
+      If this is omitted, the `DEFAULT` subject mode will be used.
+    immutable: true
+    enum_values:
+      - DEFAULT
+      - RDN_SEQUENCE
+      - REFLECTED_SPIFFE
   - name: labels
     type: KeyValueLabels
     description: |
@@ -1048,8 +1133,62 @@ properties:
               - name: commonName
                 type: String
                 description: The common name of the distinguished name.
-                required: true
                 immutable: true
+              - name: rdnSequence
+                type: Array
+                description: |
+                  This field can be used in place of the named subject fields.
+                  Note: `rdn_sequence` is not supported with CEL expressions in
+                  `CertificateIdentityConstraints` or conditional IAM policies that
+                  inspect the certificate subject; requests that combine them will be
+                  rejected.
+                immutable: true
+                item_type:
+                  type: NestedObject
+                  properties:
+                    - name: attributes
+                      type: Array
+                      description: |
+                        Attributes describes the attribute value assertions in the RDN.
+                      required: true
+                      immutable: true
+                      item_type:
+                        type: NestedObject
+                        properties:
+                          - name: type
+                            type: Enum
+                            description: |
+                              The attribute type of the attribute and value pair.
+                            immutable: true
+                            enum_values:
+                              - COMMON_NAME
+                              - COUNTRY_CODE
+                              - ORGANIZATION
+                              - ORGANIZATIONAL_UNIT
+                              - LOCALITY
+                              - PROVINCE
+                              - STREET_ADDRESS
+                              - POSTAL_CODE
+                          - name: objectId
+                            type: NestedObject
+                            description: |
+                              Object ID for an attribute type of an attribute and value pair.
+                            immutable: true
+                            properties:
+                              - name: objectIdPath
+                                type: Array
+                                description: |
+                                  An ObjectId specifies an object identifier (OID). These provide context and describe types in ASN.1 messages.
+                                required: true
+                                immutable: true
+                                item_type:
+                                  type: Integer
+                          - name: value
+                            type: String
+                            description: |
+                              The value for the attribute type.
+                            required: true
+                            immutable: true
           - name: subjectAltName
             type: NestedObject
             description: The subject alternative name fields.
@@ -1064,6 +1203,7 @@ properties:
                   - config.0.subject_config.0.subject_alt_name.0.uris
                   - config.0.subject_config.0.subject_alt_name.0.email_addresses
                   - config.0.subject_config.0.subject_alt_name.0.ip_addresses
+                  - config.0.subject_config.0.subject_alt_name.0.custom_sans
                 item_type:
                   type: String
               - name: uris
@@ -1075,6 +1215,7 @@ properties:
                   - config.0.subject_config.0.subject_alt_name.0.uris
                   - config.0.subject_config.0.subject_alt_name.0.email_addresses
                   - config.0.subject_config.0.subject_alt_name.0.ip_addresses
+                  - config.0.subject_config.0.subject_alt_name.0.custom_sans
                 item_type:
                   type: String
               - name: emailAddresses
@@ -1086,6 +1227,7 @@ properties:
                   - config.0.subject_config.0.subject_alt_name.0.uris
                   - config.0.subject_config.0.subject_alt_name.0.email_addresses
                   - config.0.subject_config.0.subject_alt_name.0.ip_addresses
+                  - config.0.subject_config.0.subject_alt_name.0.custom_sans
                 item_type:
                   type: String
               - name: ipAddresses
@@ -1097,8 +1239,51 @@ properties:
                   - config.0.subject_config.0.subject_alt_name.0.uris
                   - config.0.subject_config.0.subject_alt_name.0.email_addresses
                   - config.0.subject_config.0.subject_alt_name.0.ip_addresses
+                  - config.0.subject_config.0.subject_alt_name.0.custom_sans
                 item_type:
                   type: String
+              - name: customSans
+                type: Array
+                description: |
+                  Contains additional subject alternative name values.
+                  For each custom_san, the `value` field must contain an ASN.1 encoded UTF8String.
+                immutable: true
+                at_least_one_of:
+                  - config.0.subject_config.0.subject_alt_name.0.dns_names
+                  - config.0.subject_config.0.subject_alt_name.0.uris
+                  - config.0.subject_config.0.subject_alt_name.0.email_addresses
+                  - config.0.subject_config.0.subject_alt_name.0.ip_addresses
+                  - config.0.subject_config.0.subject_alt_name.0.custom_sans
+                item_type:
+                  type: NestedObject
+                  properties:
+                    - name: objectId
+                      type: NestedObject
+                      description: |
+                        The OID for this X.509 extension.
+                      required: true
+                      immutable: true
+                      properties:
+                        - name: objectIdPath
+                          type: Array
+                          description: |
+                            An ObjectId specifies an object identifier (OID). These provide context and describe types in ASN.1 messages.
+                          required: true
+                          immutable: true
+                          item_type:
+                            type: Integer
+                    - name: critical
+                      type: Boolean
+                      description: |
+                        Indicates whether or not this extension is critical (i.e., if the client does not know how to
+                        handle this extension, the client should consider this to be an error).
+                      immutable: true
+                    - name: value
+                      type: String
+                      description: |
+                        The value of this X.509 extension. A base64-encoded string.
+                      required: true
+                      immutable: true
       - name: subjectKeyId
         type: NestedObject
         description: When specified this provides a custom SKI to be used in the certificate. This should only be used to maintain a SKI of an existing CA originally created outside CA service, which was not generated using method (1) described in RFC 5280 section 4.2.1.2..

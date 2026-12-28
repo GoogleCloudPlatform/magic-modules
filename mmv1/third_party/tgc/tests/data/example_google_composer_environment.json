@@ -48,6 +48,7 @@
                             "cloud_data_lineage_integration": [],
                             "env_variables": {},
                             "image_version": "composer-2-airflow-2",
+                            "image_version_rollback_targets": [],
                             "pypi_packages": {},
                             "python_version": "",
                             "scheduler_count": 0,

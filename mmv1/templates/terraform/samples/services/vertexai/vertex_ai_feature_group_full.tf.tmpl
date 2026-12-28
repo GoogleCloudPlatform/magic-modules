@@ -1,0 +1,53 @@
+resource "google_vertex_ai_feature_group" "{{$.PrimaryResourceId}}" {
+  name               = "{{index $.ResourceIdVars "feature_group_name"}}"
+  description        = "{{index $.Vars "description"}}"
+  region             = "us-central1"
+  service_agent_type = "{{index $.Vars "service_agent_type"}}"
+  labels = {
+    label-one = "value-one"
+  }
+  big_query {
+    big_query_source {
+      input_uri = "bq://${google_bigquery_table.sample_table.project}.${google_bigquery_table.sample_table.dataset_id}.${google_bigquery_table.sample_table.table_id}"
+    }
+    entity_id_columns  = ["feature_id"]
+    dense              = {{index $.Vars "dense"}}
+    static_data_source = {{index $.Vars "static_data_source"}}
+    time_series {
+      timestamp_column = "{{index $.Vars "timestamp_column"}}"
+    }
+  }
+}
+
+resource "google_bigquery_dataset" "sample_dataset" {
+  dataset_id    = "{{index $.ResourceIdVars "job_id"}}_dataset"
+  friendly_name = "test"
+  description   = "This is a test description"
+  location      = "US"
+}
+
+resource "google_bigquery_table" "sample_table" {
+  deletion_protection = false
+  dataset_id          = google_bigquery_dataset.sample_dataset.dataset_id
+  table_id            = "{{index $.ResourceIdVars "job_id"}}_table"
+
+  schema = <<EOF
+[
+    {
+        "name": "feature_id",
+        "type": "STRING",
+        "mode": "NULLABLE"
+    },
+    {
+        "name": "feature_timestamp",
+        "type": "TIMESTAMP",
+        "mode": "NULLABLE"
+    },
+    {
+        "name": "custom_timestamp",
+        "type": "TIMESTAMP",
+        "mode": "NULLABLE"
+    }
+]
+EOF
+}

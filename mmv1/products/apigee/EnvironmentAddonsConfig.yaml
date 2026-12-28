@@ -31,6 +31,7 @@ import_format:
 timeouts:
   insert_minutes: 5
   update_minutes: 5
+  delete_minutes: 5
 async:
   type: OpAsync
   operation:
@@ -51,6 +52,7 @@ samples:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
   - name: apigee_env_addons_enable_analytics
+    primary_resource_id: apigee_org_addons
     exclude_test: true
     steps:
       - name: apigee_env_addons_enable_analytics

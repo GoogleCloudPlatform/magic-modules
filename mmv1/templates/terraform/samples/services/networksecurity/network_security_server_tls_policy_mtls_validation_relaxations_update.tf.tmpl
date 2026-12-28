@@ -1,0 +1,49 @@
+resource "google_certificate_manager_trust_config" "trust_config_1" {
+  name        = "{{index $.ResourceIdVars "trust_config_1"}}"
+  description = "initial trust config"
+  location    = "global"
+
+  trust_stores {
+    trust_anchors {
+      pem_certificate = file("../../test-fixtures/cert.pem")
+    }
+    intermediate_cas {
+      pem_certificate = file("../../test-fixtures/cert.pem")
+    }
+  }
+}
+
+resource "google_certificate_manager_trust_config" "trust_config_2" {
+  name        = "{{index $.ResourceIdVars "trust_config_2"}}"
+  description = "updated trust config"
+  location    = "global"
+
+  trust_stores {
+    trust_anchors {
+      pem_certificate = file("../../test-fixtures/cert.pem")
+    }
+    intermediate_cas {
+      pem_certificate = file("../../test-fixtures/cert.pem")
+    }
+  }
+}
+
+resource "google_network_security_server_tls_policy" "{{$.PrimaryResourceId}}" {
+  name        = "{{index $.ResourceIdVars "name"}}"
+  description = "updated mTLS policy with validation relaxations and new trust config"
+  location    = "global"
+  allow_open  = "false"
+
+  mtls_policy {
+    client_validation_mode = "ALLOW_VALIDATION_RELAXATIONS"
+    client_validation_relaxations = [
+      "ALLOW_MISSING_EKU",
+      "ALLOW_EXPIRED_LEAF_CERTIFICATE",
+    ]
+    client_validation_trust_config = google_certificate_manager_trust_config.trust_config_2.id
+  }
+
+  labels = {
+    env = "updated"
+  }
+}

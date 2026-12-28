@@ -1,0 +1,112 @@
+data "google_project" "test_project" {
+}
+
+resource "google_secret_manager_secret" "default" {
+  secret_id = "{{index $.ResourceIdVars "secret_id"}}"
+
+  replication {
+    user_managed {
+      replicas {
+        location = "us-central1"
+      }
+    }
+  }
+}
+
+resource "google_secret_manager_secret_version" "default" {
+  secret      = google_secret_manager_secret.default.id
+  secret_data = "example-secret-value"
+}
+
+resource "google_pubsub_topic" "default" {
+  name = "{{index $.ResourceIdVars "topic_name"}}"
+}
+
+resource "google_integration_connectors_connection" "default" {
+  name                     = "{{index $.ResourceIdVars "connection_name"}}"
+  location                 = "us-west1"
+  connector_version        = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/webhook/versions/1"
+  service_account          = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  eventing_enablement_type = "ONLY_EVENTING"
+
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+    }
+    additional_variable {
+      key          = "event_type_field_location"
+      string_value = "not_required"
+    }
+  }
+}
+
+resource "google_integration_connectors_event_subscription" "{{$.PrimaryResourceId}}" {
+  name              = "{{index $.ResourceIdVars "event_subscription_name"}}"
+  location          = google_integration_connectors_connection.default.location
+  parent_connection = google_integration_connectors_connection.default.name
+  event_type_id     = "custom.event.published"
+
+  jms {
+    type = "TOPIC"
+  }
+
+  destinations {
+    type            = "PUBSUB"
+    service_account = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+
+    pubsub {
+      project_id = data.google_project.test_project.project_id
+      topic_id   = google_pubsub_topic.default.name
+      attributes = {
+        env = "test"
+      }
+
+      config_variables {
+        key          = "str_var"
+        string_value = "example"
+      }
+
+      config_variables {
+        key       = "int_var"
+        int_value = 7
+      }
+
+      config_variables {
+        key       = "int_var_zero"
+        int_value = 0
+      }
+
+      config_variables {
+        key        = "bool_var_true"
+        bool_value = true
+      }
+
+      config_variables {
+        key        = "bool_var_false"
+        bool_value = false
+      }
+
+      config_variables {
+        key = "secret_var"
+        secret_value {
+          secret_version = google_secret_manager_secret_version.default.name
+        }
+      }
+
+      config_variables {
+        key = "ek_var_cmek"
+        encryption_key_value {
+          type         = "CUSTOMER_MANAGED"
+          kms_key_name = "projects/${data.google_project.test_project.project_id}/locations/us-central1/keyRings/my-keyring/cryptoKeys/my-key"
+        }
+      }
+
+      config_variables {
+        key = "ek_var_gmek"
+        encryption_key_value {
+          type = "GOOGLE_MANAGED"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+resource "google_dataplex_data_domain" "{{$.PrimaryResourceId}}" {
+  location       = "us-central1"
+  data_domain_id = "{{index $.ResourceIdVars "data_domain_id"}}"
+  display_name   = "Basic Data Domain"
+
+  contacts {
+    identities {
+      contact_name = "Alice Owner"
+      contact_role = "owner"
+    }
+  }
+}

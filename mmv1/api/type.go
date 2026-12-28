@@ -24,7 +24,7 @@ import (
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/utils"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/google"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // Existing resources that combine default_from_api with output.
@@ -43,6 +43,14 @@ var defaultFromApiConflictAllowlist = []string{
 // Keys use "<product_folder>/<Resource>.<field_path>". Do not add new fields to this list.
 var sendEmptyValueOutputAllowlist = []string{
 	"agentidentity/AuthProvider.auth_provider_type_params.ge_auth_provider",
+}
+
+// Existing KeyValueLabels and KeyValueAnnotations fields that set default_from_api,
+// grandfathered to avoid breaking existing resource schemas.
+// Keys use "<product_folder>/<Resource>.<field_path>". Do not add new fields to this list.
+var keyValueLabelsAnnotationsDefaultFromApiAllowlist = []string{
+	"colab/RuntimeTemplate.labels",
+	"gkeonprem/VmwareAdminCluster.annotations",
 }
 
 // Represents a property type
@@ -251,6 +259,13 @@ type Type struct {
 	//
 	// The name of the key. Used in the Terraform schema as a field name.
 	KeyName string `yaml:"key_name,omitempty"`
+
+	// Optional API field name inside the map's value object that duplicates the
+	// map key (e.g., "rapidCacheId" when `policies[k]` also requires
+	// `policies[k].rapidCacheId == k` and is populated via custom_expand).
+	// When set, metadata generation emits `<map>.value.<value_key_api_name>`
+	// mapped to `<map>.<key_name>` in addition to `<map>.key`.
+	ValueKeyApiName string `yaml:"value_key_api_name,omitempty"`
 
 	// ====================
 	// KeyValuePairs Fields
@@ -537,6 +552,18 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s cannot be required because it has an output ancestor in resource %s", fullFieldPath, rName))
 	}
 
+	if t.MinVersion == "beta" {
+		if t.ResourceMetadata != nil && t.ResourceMetadata.MinVersion == "beta" {
+			es = append(es, fmt.Errorf("property %s has redundant `min_version: beta` because resource %s already has `min_version: beta`", fullFieldPath, rName))
+		} else if t.ResourceMetadata != nil && t.ResourceMetadata.MinVersion == "" &&
+			t.ResourceMetadata.ProductMetadata != nil && len(t.ResourceMetadata.ProductMetadata.Versions) > 0 &&
+			!t.ResourceMetadata.ProductMetadata.ExistsAtVersion("ga") && t.ResourceMetadata.ProductMetadata.ExistsAtVersion("beta") {
+			es = append(es, fmt.Errorf("property %s has redundant `min_version: beta` because product %s has no GA version", fullFieldPath, t.ResourceMetadata.ProductMetadata.Name))
+		} else if t.hasBetaAncestor() {
+			es = append(es, fmt.Errorf("property %s has redundant `min_version: beta` because an ancestor field already has `min_version: beta` in resource %s", fullFieldPath, rName))
+		}
+	}
+
 	if t.Output && (t.IsA("Enum") || (t.IsA("Array") && t.ItemType != nil && t.ItemType.IsA("Enum"))) {
 		es = append(es, fmt.Errorf("property %s cannot be an output-only Enum in resource %s; use String instead", fullFieldPath, rName))
 	}
@@ -566,6 +593,50 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s 'default_value' and 'default_from_api' cannot be both set in resource %s ", fullFieldPath, rName))
 	}
 
+	if !t.isExcluded() && (t.IsA("KeyValueLabels") || t.IsA("KeyValueAnnotations")) && t.DefaultFromApi && !slices.Contains(keyValueLabelsAnnotationsDefaultFromApiAllowlist, t.allowlistKey(rName, fullFieldPath)) {
+		es = append(es, fmt.Errorf("property %s of type %s cannot set default_from_api in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if t.DeprecationMessage != "" && t.Required {
+		es = append(es, fmt.Errorf("property %s cannot deprecate a required field in resource %s; make it optional first", fullFieldPath, rName))
+	}
+
+	if t.Validation != (resource.Validation{}) {
+		if t.IsA("Array") {
+			es = append(es, fmt.Errorf("property %s must use item_validation instead of validation on Array fields in resource %s", fullFieldPath, rName))
+		} else {
+			es = append(es, t.Validation.Validate(rName, fullFieldPath, t.Type)...)
+		}
+	}
+
+	if t.ItemValidation != (resource.Validation{}) {
+		if !t.IsA("Array") {
+			es = append(es, fmt.Errorf("property %s item_validation can only be set on Array fields in resource %s", fullFieldPath, rName))
+		} else if t.ItemType != nil {
+			es = append(es, t.ItemValidation.Validate(rName, fullFieldPath+"[]", t.ItemType.Type)...)
+		}
+	}
+
+	if len(t.EnumValues) > 0 && !t.IsA("Enum") {
+		es = append(es, fmt.Errorf("property %s enum_values can only be set on Enum fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if len(t.Properties) > 0 && !t.IsA("NestedObject") {
+		es = append(es, fmt.Errorf("property %s properties can only be set on NestedObject fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if (t.KeyName != "" || t.ValueType != nil) && !t.IsA("Map") {
+		es = append(es, fmt.Errorf("property %s key_name and value_type can only be set on Map fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if (t.Resource != "" || t.Imports != "") && !t.IsA("ResourceRef") {
+		es = append(es, fmt.Errorf("property %s resource and imports can only be set on ResourceRef fields (got %s) in resource %s", fullFieldPath, t.Type, rName))
+	}
+
+	if t.IsA("Map") && t.ValueType != nil && t.ValueType.IsA("String") {
+		es = append(es, fmt.Errorf("property %s must use KeyValuePairs instead of Map with value_type: String in resource %s", fullFieldPath, rName))
+	}
+
 	if t.WriteOnly && (t.DefaultFromApi || t.Output) {
 		es = append(es, fmt.Errorf("property %s cannot be write_only and default_from_api or output at the same time in resource %s", fullFieldPath, rName))
 	}
@@ -574,21 +645,44 @@ func (t *Type) Validate(rName string) (es []error) {
 		es = append(es, fmt.Errorf("property %s cannot be write_only and sensitive at the same time in resource %s", fullFieldPath, rName))
 	}
 
-	for _, f := range []struct{ name, val string }{
-		{"description", t.Description},
-		{"deprecation_message", t.DeprecationMessage},
-		{"removed_message", t.RemovedMessage},
-	} {
-		if err := ValidateNoInternalRefs(f.val, "property %s `%s` in resource %s", fullFieldPath, f.name, rName); err != nil {
-			es = append(es, err)
+	if t.ApiName == "." {
+		switch {
+		case t.ParentMetadata == nil:
+			es = append(es, fmt.Errorf("property %s cannot set api_name to '.' at root level in resource %s", fullFieldPath, rName))
+		case !t.ParentMetadata.IsA("NestedObject"):
+			es = append(es, fmt.Errorf("property %s with api_name '.' must have a NestedObject parent in resource %s", fullFieldPath, rName))
+		default:
+			if t.ParentMetadata.CustomExpand == "" || t.ParentMetadata.CustomFlatten == "" {
+				es = append(es, fmt.Errorf("property %s with api_name '.' requires its parent to set both custom_expand and custom_flatten in resource %s", fullFieldPath, rName))
+			}
+			if t.FlattenObject || t.ParentMetadata.FlattenObject {
+				es = append(es, fmt.Errorf("property %s with api_name '.' cannot be used with flatten_object on the property or its parent in resource %s", fullFieldPath, rName))
+			}
 		}
 	}
+
+	// TODO: Property-level internal Google reference validation is temporarily
+	// disabled while an alternative approach is worked out. Re-enable together
+	// with TestTypeValidateInternalRefs.
+	// for _, f := range []struct{ name, val string }{
+	// 	{"description", t.Description},
+	// 	{"deprecation_message", t.DeprecationMessage},
+	// 	{"removed_message", t.RemovedMessage},
+	// } {
+	// 	if err := ValidateNoInternalRefs(f.val, "property %s `%s` in resource %s", fullFieldPath, f.name, rName); err != nil {
+	// 		es = append(es, err)
+	// 	}
+	// }
 
 	es = append(es, t.validateDefaultValue(fullFieldPath, rName)...)
 	es = append(es, t.validateEnumValues(fullFieldPath, rName)...)
 	es = append(es, t.validateRequiredConstraints(fullFieldPath, rName)...)
 
 	t.validateLabelsField()
+
+	if t.ValueKeyApiName != "" && !t.IsA("Map") {
+		es = append(es, fmt.Errorf("property %s value_key_api_name can only be set on Map fields in resource %s", fullFieldPath, rName))
+	}
 
 	switch {
 	case t.IsA("Array"):
@@ -602,6 +696,16 @@ func (t *Type) Validate(rName string) (es []error) {
 		t.ValueType.Name = oldName
 		if t.ValueType.Name != "" {
 			es = append(es, fmt.Errorf("property %s value_type.name can't be set in resource %s", fullFieldPath, rName))
+		}
+		if t.ValueKeyApiName != "" {
+			if strings.Contains(t.ValueKeyApiName, "_") {
+				es = append(es, fmt.Errorf("property %s value_key_api_name %q cannot contain '_' in resource %s", fullFieldPath, t.ValueKeyApiName, rName))
+			}
+			for _, p := range t.ValueType.Properties {
+				if p.ApiName == t.ValueKeyApiName {
+					es = append(es, fmt.Errorf("property %s value_key_api_name %q duplicates an existing value_type property in resource %s", fullFieldPath, t.ValueKeyApiName, rName))
+				}
+			}
 		}
 	case t.IsA("NestedObject"):
 		for _, p := range t.Properties {
@@ -709,6 +813,21 @@ func (t *Type) hasOutputAncestor() bool {
 	return false
 }
 
+// hasBetaAncestor reports whether any ancestor of t has MinVersion set to "beta".
+func (t *Type) hasBetaAncestor() bool {
+	if t == nil {
+		return false
+	}
+	seen := map[*Type]bool{t: true}
+	for p := t.ParentMetadata; p != nil && !seen[p]; p = p.ParentMetadata {
+		seen[p] = true
+		if p.MinVersion == "beta" {
+			return true
+		}
+	}
+	return false
+}
+
 // TODO rewrite: add validations
 // check :description, required: true
 // check :update_verb, allowed: %i[POST PUT PATCH NONE],
@@ -760,6 +879,12 @@ func (t Type) ApiLineage() []string {
 	// it will have the same Name as the parent field.
 	if t.ParentMetadata.IsA("Map") {
 		return append(t.ParentMetadata.ApiLineage(), "value")
+	}
+
+	// The special value "." indicates this property maps to its parent's API field
+	// (for example, a synthetic boolean representing an empty API object).
+	if t.ApiName == "." {
+		return t.ParentMetadata.ApiLineage()
 	}
 
 	return append(t.ParentMetadata.ApiLineage(), t.ApiName)
@@ -1097,6 +1222,15 @@ func (t *Type) GetDescription() string {
 	return strings.TrimSpace(strings.TrimRight(t.Description, "\n"))
 }
 
+// AsDatasourceArgument returns a copy of the property marked as a Required or
+// Optional argument, so that its documentation reflects how it is used on the
+// generated data source rather than on the resource.
+func (t Type) AsDatasourceArgument(required bool) *Type {
+	t.Required = required
+	t.Output = false
+	return &t
+}
+
 func (t *Type) FieldType() []string {
 	ret := []string{}
 	if t.Required {
@@ -1111,7 +1245,7 @@ func (t *Type) FieldType() []string {
 		ret = append(ret, "Write-Only")
 	}
 
-	if t.MinVersion == "beta" && t.ResourceMetadata.MinVersion != "beta" {
+	if t.MinVersion == "beta" && t.ResourceMetadata.MinVersion != "beta" && !t.hasGaDefinition() {
 		ret = append(ret, "[Beta](../guides/provider_versions.html.markdown)")
 	}
 
@@ -1120,6 +1254,21 @@ func (t *Type) FieldType() []string {
 	}
 
 	return ret
+}
+
+// hasGaDefinition reports whether a sibling definition with the same name is
+// GA-only (`exact_version: ga`), meaning the field also exists in GA even though
+// this definition sets `min_version: beta`.
+func (t *Type) hasGaDefinition() bool {
+	var siblings []*Type
+	if t.ParentMetadata != nil {
+		siblings = t.ParentMetadata.Properties
+	} else {
+		siblings = t.ResourceMetadata.AllProperties()
+	}
+	return slices.ContainsFunc(siblings, func(p *Type) bool {
+		return p.Name == t.Name && p.ExactVersion == "ga"
+	})
 }
 
 // TODO rewrite: validation

@@ -15,9 +15,10 @@
 name: UnitOperation
 description: A UnitOperation encapsulates the intent to change or interact with a Unit. Operations such as provisioning, upgrading, or deprovisioning a Unit are triggered by creating a UnitOperation resource.
 base_url: projects/{{project}}/locations/{{location}}/unitOperations
-immutable: true
 self_link: projects/{{project}}/locations/{{location}}/unitOperations/{{unit_operation_id}}
 create_url: projects/{{project}}/locations/{{location}}/unitOperations?unitOperationId={{unit_operation_id}}
+update_mask: true
+update_verb: PATCH
 import_format:
   - projects/{{project}}/locations/{{location}}/unitOperations/{{unit_operation_id}}
 autogen_status: VW5pdE9wZXJhdGlvbg==
@@ -32,14 +33,69 @@ async:
   suppress_error: false
 custom_code:
   post_create: templates/terraform/post_create/saas_runtime_unit_operation_wait.go.tmpl
+  update_encoder: templates/terraform/update_encoder/saas_runtime_unit_operation.go.tmpl
 samples:
   - name: saas_runtime_unit_operation_basic
-    primary_resource_id: provision_unit_operation
+    primary_resource_id: deprovision_operation
     bootstrap_iam:
       - member: serviceAccount:service-{project_number}@gcp-sa-saasservicemgmt.iam.gserviceaccount.com
         role: roles/saasservicemgmt.serviceAgent
     steps:
       - name: saas_runtime_unit_operation_basic
+        ignore_read_extra:
+          - etag
+          - error_category
+          - state
+          - update_time
+          - conditions
+        resource_id_vars:
+          actuation_service_account: actuator
+          deprovision_operation_name: deprovision-unit-operation
+          provision_operation_name: provision-unit-operation
+          release_name: example-release
+          saas_name: example-saas
+          tenant_project_name: tenant
+          unit_name: example-unit
+          unitkind_name: vm-unitkind
+          upgrade_operation_name: upgrade-unit-operation
+        test_vars_overrides:
+          # for backward compatible
+          actuation_service_account: '"actuator" + randomSuffix'
+          # for backward compatible
+          tenant_project_name: '"tenant" + randomSuffix'
+        test_env_vars:
+          billing_account: BILLING_ACCT
+          org_id: ORG_ID
+          project: PROJECT_NAME
+          project_number: PROJECT_NUMBER
+      - name: saas_runtime_unit_operation_update
+        ignore_read_extra:
+          - etag
+          - error_category
+          - state
+          - update_time
+          - conditions
+        resource_id_vars:
+          actuation_service_account: actuator
+          deprovision_operation_name: deprovision-unit-operation
+          provision_operation_name: provision-unit-operation
+          release_name: example-release
+          saas_name: example-saas
+          tenant_project_name: tenant
+          unit_name: example-unit
+          unitkind_name: vm-unitkind
+          upgrade_operation_name: upgrade-unit-operation
+        test_vars_overrides:
+          # for backward compatible
+          actuation_service_account: '"actuator" + randomSuffix'
+          # for backward compatible
+          tenant_project_name: '"tenant" + randomSuffix'
+        test_env_vars:
+          billing_account: BILLING_ACCT
+          org_id: ORG_ID
+          project: PROJECT_NAME
+          project_number: PROJECT_NUMBER
+      - name: saas_runtime_unit_operation_unset
         ignore_read_extra:
           - etag
           - error_category
@@ -96,6 +152,12 @@ properties:
       They are not queryable and should be preserved when modifying objects.
 
       More info: https://kubernetes.io/docs/user-guide/annotations
+  - name: cancel
+    type: Boolean
+    description: |-
+      When true, attempt to cancel the operation. Cancellation may fail if the
+      operation is already executing.
+    send_empty_value: true
   - name: conditions
     type: Array
     description: |-
@@ -146,9 +208,26 @@ properties:
       Deprovision is the unit operation that deprovision the underlying
       resources represented by a Unit. Can only execute if the Unit is currently
       provisioned.
+    immutable: true
     send_empty_value: true
     allow_empty_object: true
     properties: []
+  - name: durationLimits
+    type: NestedObject
+    description: |-
+      Defines the duration limits for this specific UnitOperation instance.
+      These settings override any default duration limits set on the UnitKind.
+    properties:
+      - name: unitOperationTimeout
+        type: String
+        description: |-
+          The maximum duration a UnitOperation is allowed to execute in the
+          RUNNING state.
+          - Minimum value: 60 seconds (1 minute)
+          - Maximum value: 604800 seconds (7 days)
+          If this field is not set, or if the provided value falls outside the
+          allowed range, the system will use a default timeout of 10800 seconds (3 hours).
+          In duration format, e.g. "180s".
   - name: engineState
     type: String
     description: |-
@@ -186,16 +265,24 @@ properties:
 
       "projects/{project}/locations/{location}/unitOperations/{unitOperation}"
     output: true
+  - name: parentUnitOperation
+    type: String
+    description: |-
+      Reference to parent resource: UnitOperation. If an operation needs to
+      create other operations as part of its workflow, each of the child
+      operations should have this field set to the parent. This can be used for
+      tracing.
   - name: provision
     type: NestedObject
     description: |-
       Provision is the unit operation that provision the underlying resources
       represented by a Unit. Can only execute if the Unit is not currently
       provisioned.
+    immutable: true
     properties:
       - name: inputVariables
         type: Array
-        description: Set of input variables. Maximum 100. (optional)
+        description: Set of input variables. Maximum 100.
         item_type:
           type: NestedObject
           properties:
@@ -218,7 +305,24 @@ properties:
               immutable: true
       - name: release
         type: String
-        description: Reference to the Release object to use for the Unit. (optional).
+        description: Reference to the Release object to use for the Unit.
+  - name: rollout
+    type: String
+    description: |-
+      Specifies which rollout created this Unit Operation. This cannot be
+      modified and is used for filtering purposes only. If a dependent unit and
+      unit operation are created as part of another unit operation, they will use
+      the same rolloutId.
+    immutable: true
+  - name: schedule
+    type: NestedObject
+    description: When to schedule this operation.
+    properties:
+      - name: startTime
+        type: String
+        description: |-
+          Start of operation. If not set, will be set to the start of the next
+          window.
   - name: state
     type: String
     description: |-
@@ -259,10 +363,11 @@ properties:
       Upgrade is the unit operation that upgrades a provisioned unit, which may
       also include the underlying resources represented by a Unit. Can only execute
       if the Unit is currently provisioned.
+    immutable: true
     properties:
       - name: inputVariables
         type: Array
-        description: Set of input variables. Maximum 100. (optional)
+        description: Set of input variables. Maximum 100.
         item_type:
           type: NestedObject
           properties:
@@ -285,4 +390,4 @@ properties:
               immutable: true
       - name: release
         type: String
-        description: Reference to the Release object to use for the Unit. (optional).
+        description: Reference to the Release object to use for the Unit.

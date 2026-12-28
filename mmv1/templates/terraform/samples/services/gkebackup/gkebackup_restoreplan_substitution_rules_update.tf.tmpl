@@ -1,0 +1,35 @@
+resource "google_gke_backup_backup_plan" "basic" {
+  name = "{{index $.ResourceIdVars "name"}}"
+  cluster = "{{index $.ResourceIdVars "cluster"}}"
+  location = "us-east1"
+  backup_config {
+    include_volume_data = true
+    include_secrets = true
+    all_namespaces = true
+  }
+}
+
+resource "google_gke_backup_restore_plan" "substitution_rules" {
+  name = "{{index $.ResourceIdVars "name"}}-rp"
+  location = "us-east1"
+  backup_plan = google_gke_backup_backup_plan.basic.id
+  cluster = "{{index $.ResourceIdVars "cluster"}}"
+  restore_config {
+    all_namespaces = true
+    namespaced_resource_restore_mode = "FAIL_ON_CONFLICT"
+    volume_data_restore_policy = "REUSE_VOLUME_HANDLE_FROM_BACKUP"
+    cluster_resource_restore_scope {
+      no_group_kinds = true
+    }
+    substitution_rules {
+      target_namespaces = ["ns3"]
+      target_group_kinds {
+        resource_group = "batch"
+        resource_kind = "Job"
+      }
+      target_json_path = ".metadata.labels.env"
+      original_value_pattern = "dev"
+      new_value = "prod"
+    }
+  }
+}

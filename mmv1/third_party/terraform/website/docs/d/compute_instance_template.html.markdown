@@ -123,9 +123,11 @@ The following arguments are supported:
 * `enable_display` - Enable [Virtual Displays](https://cloud.google.com/compute/docs/instances/enable-instance-virtual-display#verify_display_driver) on this instance.
 **Note**: [`allow_stopping_for_update`](#allow_stopping_for_update) must be set to true in order to update this field.
 
-* `confidential_instance_config` - Enable [Confidential Mode](https://cloud.google.com/compute/confidential-vm/docs/about-cvm) on this VM. Structure is [documented below](#nested_confidential_instance_config)
+* `confidential_instance_config` - Enable [Confidential Mode](https://docs.cloud.google.com/compute/confidential-vm/docs/about-cvm) on this VM. Structure is [documented below](#nested_confidential_instance_config)
 
 * `key_revocation_action_type` - Action to be taken when a customer's encryption key is revoked.
+
+* `private_ipv6_google_access` - The private IPv6 google access type for VMs.
 
 <a name="nested_disk"></a>The `disk` block supports:
 
@@ -140,6 +142,16 @@ The following arguments are supported:
 
 * `disk_name` - Name of the disk. When not provided, this defaults
     to the name of the instance.
+
+* `description` - An optional description of this disk.
+
+* `enable_confidential_compute` - Whether this disk is using confidential compute mode.
+
+* `index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `licenses` - A list of publicly visible licenses. Reserved for Google's use.
+
+* `replica_zones` - A list of short names or self_links of zones in which to create a regional disk.
 
 * `provisioned_iops` - Indicates how many IOPS to provision for the disk. This
     sets the number of I/O operations per second that the disk can handle.
@@ -288,6 +300,20 @@ The `disk_encryption_key` block supports:
 * `provisioning_model` - Describe the type of provisioning model for the instance. Can be `STANDARD`, `SPOT`, `FLEX_START`, or `RESERVATION_BOUND`.
 
 * `instance_termination_action` - Describe the type of termination action for `SPOT` VM. Can be `STOP` or `DELETE`.  Read more on [here](https://cloud.google.com/compute/docs/instances/create-use-spot) 
+
+* `graceful_shutdown` - Settings for the instance to perform a graceful shutdown. Structure is [documented below](#nested_graceful_shutdown).
+
+<a name="nested_graceful_shutdown"></a>The `graceful_shutdown` block supports:
+
+* `enabled` - Opts-in for graceful shutdown.
+
+* `max_duration` - The time allotted for the instance to gracefully shut down. Structure is [documented below](#nested_max_duration).
+
+<a name="nested_max_duration"></a>The `max_duration` block supports:
+
+* `seconds` - Span of time at a resolution of a second.
+
+* `nanos` - Span of time that's a fraction of a second at nanosecond resolution.
 
 <a name="nested_guest_accelerator"></a>The `guest_accelerator` block supports:
 

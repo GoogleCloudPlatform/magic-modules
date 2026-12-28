@@ -1,0 +1,54 @@
+resource "google_network_services_agent_gateway" "agent_gateway" {
+  name     = "{{index $.ResourceIdVars "agent_gateway_name"}}"
+  location = "us-central1"
+
+  google_managed {
+    governed_access_path = "CLIENT_TO_AGENT"
+  }
+
+  registries = [
+    "//agentregistry.googleapis.com/projects/{{index $.TestEnvVars "project"}}/locations/us-central1"
+  ]
+}
+
+resource "google_network_security_authz_policy" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "policy_name"}}"
+  location = "us-central1"
+
+  target {
+    resources = [google_network_services_agent_gateway.agent_gateway.id]
+  }
+
+  policy_profile = "REQUEST_AUTHZ"
+  action         = "ALLOW"
+
+  http_rules {
+    to {
+      operations {
+        methods = ["GET"]
+
+        snis {
+          exact = "exact2.example.com"
+        }
+      }
+
+      not_operations {
+        methods = ["POST"]
+
+        snis {
+          exact = "not-exact2.example.com"
+        }
+
+        mcp {
+          methods {
+            name = "prompts/get"
+
+            params {
+              exact = "exact_param_2"
+            }
+          }
+        }
+      }
+    }
+  }
+}

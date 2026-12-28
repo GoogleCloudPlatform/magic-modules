@@ -73,7 +73,7 @@ The following arguments are supported:
     affinity). "CLIENT_IP" (hash of the source/dest addresses / ports), and
     "CLIENT_IP_PROTO" also includes the protocol (default "NONE").
 
-* `security_policy` - (Optional, [Beta](../guides/provider_versions.html.markdown)) The resource URL for the security policy associated with this target pool.
+* `security_policy` - (Optional) The resource URL for the security policy associated with this target pool.
 
 * `deletion_policy` - (Optional) Whether Terraform will be prevented from destroying the resource. Defaults to "DELETE".
     When a 'terraform destroy' or 'terraform apply' would delete the resource,
@@ -88,6 +88,8 @@ In addition to the arguments listed above, the following computed attributes are
 exported:
 
 * `id` - an identifier for the resource with format `projects/{{project}}/regions/{{region}}/targetPools/{{name}}`
+
+* `creation_timestamp` - Creation timestamp in RFC3339 text format.
 
 * `self_link` - The URI of the created resource.
 

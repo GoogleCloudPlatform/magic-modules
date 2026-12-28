@@ -1,0 +1,219 @@
+resource "google_data_loss_prevention_deidentify_template" "{{$.PrimaryResourceId}}" {
+  parent      = "projects/{{index $.TestEnvVars "project"}}"
+  template_id = "{{index $.ResourceIdVars "name"}}"
+
+  deidentify_config {
+    record_transformations {
+      field_transformations {
+        fields {
+          name = "col_replace"
+        }
+        condition {
+          expressions {
+            conditions {
+              conditions {
+                field {
+                  name = "flag"
+                }
+                operator = "EQUAL_TO"
+                value {
+                  boolean_value = false
+                }
+              }
+              conditions {
+                field {
+                  name = "score"
+                }
+                operator = "EQUAL_TO"
+                value {
+                  float_value = 0
+                }
+              }
+              conditions {
+                field {
+                  name = "count"
+                }
+                operator = "EQUAL_TO"
+                value {
+                  integer_value = 0
+                }
+              }
+              conditions {
+                field {
+                  name = "tag"
+                }
+                operator = "EQUAL_TO"
+                value {
+                  string_value = ""
+                }
+              }
+              conditions {
+                field {
+                  name = "start_time"
+                }
+                operator = "EQUAL_TO"
+                value {
+                  time_value {
+                    hours = 0
+                  }
+                }
+              }
+              conditions {
+                field {
+                  name = "present_col"
+                }
+                operator = "EXISTS"
+              }
+            }
+          }
+        }
+        primitive_transformation {
+          replace_config {
+            new_value {
+              boolean_value = false
+            }
+          }
+        }
+      }
+      field_transformations {
+        fields {
+          name = "col_fixed_bucket"
+        }
+        primitive_transformation {
+          fixed_size_bucketing_config {
+            bucket_size = 5
+            lower_bound {
+              float_value = 0
+            }
+            upper_bound {
+              float_value = 10
+            }
+          }
+        }
+      }
+      field_transformations {
+        fields {
+          name = "col_bucket"
+        }
+        primitive_transformation {
+          bucketing_config {
+            buckets {
+              max {
+                float_value = 0
+              }
+              replacement_value {
+                string_value = ""
+              }
+            }
+            buckets {
+              min {
+                float_value = 0
+              }
+              replacement_value {
+                boolean_value = false
+              }
+            }
+          }
+        }
+      }
+      field_transformations {
+        fields {
+          name = "col_nested_itt"
+        }
+        info_type_transformations {
+          transformations {
+            info_types {
+              name = "AGE"
+            }
+            primitive_transformation {
+              replace_config {
+                new_value {
+                  boolean_value = false
+                }
+              }
+            }
+          }
+          transformations {
+            info_types {
+              name = "PHONE_NUMBER"
+            }
+            primitive_transformation {
+              fixed_size_bucketing_config {
+                bucket_size = 5
+                lower_bound {
+                  float_value = 0
+                }
+                upper_bound {
+                  float_value = 10
+                }
+              }
+            }
+          }
+          transformations {
+            info_types {
+              name = "STREET_ADDRESS"
+            }
+            primitive_transformation {
+              bucketing_config {
+                buckets {
+                  min {
+                    float_value = 0
+                  }
+                  replacement_value {
+                    string_value = ""
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      record_suppressions {
+        condition {
+          expressions {
+            conditions {
+              conditions {
+                field {
+                  name = "active"
+                }
+                operator = "EQUAL_TO"
+                value {
+                  boolean_value = false
+                }
+              }
+              conditions {
+                field {
+                  name = "balance"
+                }
+                operator = "EQUAL_TO"
+                value {
+                  float_value = 0
+                }
+              }
+              conditions {
+                field {
+                  name = "note"
+                }
+                operator = "EQUAL_TO"
+                value {
+                  string_value = ""
+                }
+              }
+              conditions {
+                field {
+                  name = "created_at"
+                }
+                operator = "EQUAL_TO"
+                value {
+                  time_value {
+                    hours = 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

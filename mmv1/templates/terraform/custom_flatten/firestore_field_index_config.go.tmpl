@@ -10,18 +10,31 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.
 	}
 
 	if usesAncestorConfig {
-		// The intent when uses_ancestor_config is no config.
+		// When usesAncestorConfig is true, the field inherits its ancestor's index configuration.
+		// Flatten to an empty list so omitting the Optional index_config block (e.g. for TTL-only
+		// or Enterprise Edition fields) does not cause a permadiff.
 		return []interface{}{}
 	}
 
+	transformed := make(map[string]interface{})
+	if indexConfig["ancestorField"] != nil {
+		transformed["ancestor_field"] = indexConfig["ancestorField"]
+	}
+	// Always false here because usesAncestorConfig == true returns []interface{}{} above.
+	transformed["uses_ancestor_config"] = usesAncestorConfig
+	reverting := false
+	if indexConfig["reverting"] != nil {
+		reverting = indexConfig["reverting"].(bool)
+	}
+	transformed["reverting"] = reverting
+
 	if indexConfig["indexes"] == nil {
-		// No indexes, return an existing, but empty index config.
-		return [1]interface{}{nil}
+		// No indexes, return an existing, but empty index config with output fields populated.
+		return []interface{}{transformed}
 	}
 
 	// For Single field indexes, we put the field configuration on the index to avoid forced nesting.
 	l := indexConfig["indexes"].([]interface{})
-	transformed := make(map[string]interface{})
 	transformedIndexes := make([]interface{}, 0, len(l))
 	for _, raw := range l {
 		original := raw.(map[string]interface{})
@@ -29,13 +42,18 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.
 			// Do not include empty json objects coming back from the api
 			continue
 		}
-		fields := original["fields"].([]interface{})
-		sfi := fields[0].(map[string]interface{})
-		transformedIndexes = append(transformedIndexes, map[string]interface{}{
-			"query_scope":  original["queryScope"],
-			"order":        sfi["order"],
-			"array_config": sfi["arrayConfig"],
-		})
+		transformedIndex := map[string]interface{}{
+			"query_scope": original["queryScope"],
+			"state":       original["state"],
+		}
+		if fieldsRaw, ok := original["fields"].([]interface{}); ok && len(fieldsRaw) > 0 {
+			if sfi, ok := fieldsRaw[0].(map[string]interface{}); ok {
+				transformedIndex["order"] = sfi["order"]
+				transformedIndex["array_config"] = sfi["arrayConfig"]
+				transformedIndex["field_path"] = sfi["fieldPath"]
+			}
+		}
+		transformedIndexes = append(transformedIndexes, transformedIndex)
 	}
 	transformed["indexes"] = transformedIndexes
 	return []interface{}{transformed}

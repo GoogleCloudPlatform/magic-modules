@@ -40,6 +40,8 @@ async:
   result:
     resource_inside_response: true
 custom_code:
+  constants: templates/terraform/constants/vertex_ai_dataset.go.tmpl
+  post_read: templates/terraform/post_read/vertex_ai_dataset.go.tmpl
 samples:
   - name: vertex_ai_dataset
     primary_resource_id: dataset
@@ -49,6 +51,7 @@ samples:
           display_name: terraform
         vars:
           description: null
+          model_reference: null
         exclude_import_test: true
       - name: vertex_ai_dataset_update
         config_path: templates/terraform/samples/services/vertexai/vertex_ai_dataset.tf.tmpl
@@ -56,6 +59,7 @@ samples:
           display_name: terraform
         vars:
           description: "A test description"
+          model_reference: publishers/google/models/gemini-3.5-flash
         exclude_import_test: true
       - name: vertex_ai_dataset_update_again
         config_path: templates/terraform/samples/services/vertexai/vertex_ai_dataset.tf.tmpl
@@ -63,6 +67,40 @@ samples:
           display_name: terraform
         vars:
           description: "An updated test description"
+          model_reference: publishers/google/models/gemini-3.5-flash-lite
+        exclude_import_test: true
+      - name: vertex_ai_dataset_unset
+        config_path: templates/terraform/samples/services/vertexai/vertex_ai_dataset.tf.tmpl
+        resource_id_vars:
+          display_name: terraform
+        vars:
+          description: "An updated test description"
+          model_reference: null
+        exclude_import_test: true
+  - name: vertex_ai_dataset_tabular
+    primary_resource_id: dataset
+    steps:
+      - name: vertex_ai_dataset_tabular
+        resource_id_vars:
+          bucket_name: vertex-ds-tab
+          display_name: terraform-tabular
+        exclude_import_test: true
+      - name: vertex_ai_dataset_tabular_update
+        resource_id_vars:
+          bucket_name: vertex-ds-tab
+          display_name: terraform-tabular
+        exclude_import_test: true
+      - name: vertex_ai_dataset_tabular_unset
+        resource_id_vars:
+          bucket_name: vertex-ds-tab
+          display_name: terraform-tabular
+        exclude_import_test: true
+  - name: vertex_ai_dataset_saved_queries
+    primary_resource_id: dataset
+    steps:
+      - name: vertex_ai_dataset_saved_queries
+        resource_id_vars:
+          display_name: terraform-saved-queries
         exclude_import_test: true
 parameters:
   - name: region
@@ -117,3 +155,101 @@ properties:
       Points to a YAML file stored on Google Cloud Storage describing additional information about the Dataset. The schema is defined as an OpenAPI 3.0.2 Schema Object. The schema files that can be used here are found in gs://google-cloud-aiplatform/schema/dataset/metadata/.
     required: true
     immutable: true
+  - name: metadata
+    type: JsonValue
+    description: |
+      Additional information about the Dataset as a JSON-encoded string. The schema is defined by `metadata_schema_uri`.
+    # Dataset metadata schemas (such as prompt, image, and multimodal) inject,
+    # mirror, or rotate server-managed fields on read, so preserve the user's
+    # configured value to avoid perpetual diffs.
+    ignore_read: true
+  - name: dataItemCount
+    type: String
+    description: |
+      The number of DataItems in this Dataset. Only applies for non-structured Datasets.
+    output: true
+  - name: metadataArtifact
+    type: String
+    description: |
+      The resource name of the Artifact that was created in MetadataStore when creating the Dataset.
+      The Artifact resource name pattern is `projects/{project}/locations/{location}/metadataStores/{metadata_store}/artifacts/{artifact}`.
+    output: true
+  - name: modelReference
+    type: String
+    description: |
+      Reference to the public base model last used by the dataset. Only set for prompt datasets. Required when creating or updating `text_prompt_1.0.0.yaml` datasets.
+  - name: satisfiesPzs
+    type: Boolean
+    description: |
+      Reserved for future use.
+    output: true
+  - name: satisfiesPzi
+    type: Boolean
+    description: |
+      Reserved for future use.
+    output: true
+  - name: savedQueries
+    type: Array
+    description: |
+      All SavedQueries belonging to the Dataset. In CreateDataset request, a SavedQuery is created together if this field is set; up to one SavedQuery can be set when creating a Dataset.
+      If `saved_queries` is explicitly configured and later data imports or operations add saved queries, subsequent applies will require replacement because this field is immutable.
+      Not populated in list resource (`terraform query`) results.
+    immutable: true
+    default_from_api: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: name
+          type: String
+          description: |
+            Resource name of the SavedQuery.
+          output: true
+        - name: displayName
+          type: String
+          description: |
+            The user-defined name of the SavedQuery. The name can be up to 128 characters long and can consist of any UTF-8 characters.
+          required: true
+          immutable: true
+        - name: metadata
+          type: JsonValue
+          description: |
+            Some additional information about the SavedQuery as a JSON-encoded string.
+          output: true
+        - name: createTime
+          type: String
+          description: |
+            Timestamp when this SavedQuery was created.
+          output: true
+        - name: updateTime
+          type: String
+          description: |
+            Timestamp when SavedQuery was last updated.
+          output: true
+        - name: annotationFilter
+          type: String
+          description: |
+            Filters on the Annotations in the dataset.
+          output: true
+        - name: problemType
+          type: String
+          description: |
+            Problem type of the SavedQuery.
+            Allowed values: `IMAGE_CLASSIFICATION_SINGLE_LABEL`, `IMAGE_CLASSIFICATION_MULTI_LABEL`, `IMAGE_BOUNDING_POLY`, `IMAGE_BOUNDING_BOX`, `TEXT_CLASSIFICATION_SINGLE_LABEL`, `TEXT_CLASSIFICATION_MULTI_LABEL`, `TEXT_EXTRACTION`, `TEXT_SENTIMENT`, `VIDEO_CLASSIFICATION`, `VIDEO_OBJECT_TRACKING`.
+            See the [SavedQuery API reference](https://cloud.google.com/vertex-ai/docs/reference/rest/v1/projects.locations.datasets#SavedQuery) for details.
+          required: true
+          immutable: true
+        - name: annotationSpecCount
+          type: Integer
+          description: |
+            Number of AnnotationSpecs in the context of the SavedQuery.
+          output: true
+        - name: etag
+          type: String
+          description: |
+            Used to perform a consistent read-modify-write update.
+          output: true
+        - name: supportAutomlTraining
+          type: Boolean
+          description: |
+            If the Annotations belonging to the SavedQuery can be used for AutoML training.
+          output: true

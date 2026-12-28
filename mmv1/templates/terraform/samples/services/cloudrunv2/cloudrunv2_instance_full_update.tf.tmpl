@@ -6,6 +6,8 @@ resource "google_cloud_run_v2_instance" "{{$.PrimaryResourceId}}" {
   launch_stage         = "GA"
   default_uri_disabled = false
   invoker_iam_disabled = false
+  iap_enabled          = {{index $.Vars "iap_enabled"}}
+  ssh_enabled          = {{index $.Vars "ssh_enabled"}}
 
   labels = {
     env = "production"
@@ -13,6 +15,15 @@ resource "google_cloud_run_v2_instance" "{{$.PrimaryResourceId}}" {
 
   annotations = {
     test-annotation = "updated-value"
+  }
+
+  vpc_access {
+    egress = "PRIVATE_RANGES_ONLY"
+    network_interfaces {
+      network    = "{{index $.ResourceIdVars "network_name"}}"
+      subnetwork = "{{index $.ResourceIdVars "subnetwork_name"}}"
+      tags       = {{index $.Vars "tags"}}
+    }
   }
 
   containers {

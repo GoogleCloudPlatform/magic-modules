@@ -1,0 +1,24 @@
+data "google_project" "project" {}
+
+resource "google_kms_crypto_key_iam_member" "kms_iam" {
+  crypto_key_id = "{{index $.ResourceIdVars "kms_key_name"}}"
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = "serviceAccount:service-${data.google_project.project.number}@gcp-sa-vmmigration.iam.gserviceaccount.com"
+}
+
+resource "google_vmmigration_source" "{{$.PrimaryResourceId}}" {
+  location  = "us-central1"
+  source_id = "{{index $.ResourceIdVars "source_id"}}"
+
+  encryption {
+    kms_key = "{{index $.ResourceIdVars "kms_key_name"}}"
+  }
+
+  vmware {
+    username   = "vcenter-user"
+    password   = "secret-password"
+    vcenter_ip = "192.0.2.10"
+  }
+
+  depends_on = [google_kms_crypto_key_iam_member.kms_iam]
+}

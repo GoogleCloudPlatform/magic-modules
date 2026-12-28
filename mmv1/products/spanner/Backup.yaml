@@ -1,0 +1,396 @@
+# Copyright 2026 Google Inc.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+---
+name: 'Backup'
+description: |
+  A backup of a Cloud Spanner database.
+references:
+  guides:
+    'Official Documentation': 'https://cloud.google.com/spanner/docs/backup'
+  api: 'https://cloud.google.com/spanner/docs/reference/rest/v1/projects.instances.backups'
+docs:
+  note: |
+    Cloud Spanner backups are expiring resources. Once `expire_time` passes,
+    the backup is eligible to be automatically deleted by Cloud Spanner and
+    removed from Terraform state on the next refresh.
+base_url: 'projects/{{project}}/instances/{{instance}}/backups'
+self_link: 'projects/{{project}}/instances/{{instance}}/backups/{{backup_id}}'
+create_url: 'projects/{{project}}/instances/{{instance}}/backups?backupId={{backup_id}}'
+update_url: 'projects/{{project}}/instances/{{instance}}/backups/{{backup_id}}'
+delete_url: 'projects/{{project}}/instances/{{instance}}/backups/{{backup_id}}'
+update_verb: 'PATCH'
+update_mask: true
+id_format: 'projects/{{project}}/instances/{{instance}}/backups/{{backup_id}}'
+import_format:
+  - 'projects/{{project}}/instances/{{instance}}/backups/{{backup_id}}'
+  - '{{project}}/{{instance}}/{{backup_id}}'
+  - '{{instance}}/{{backup_id}}'
+timeouts:
+  insert_minutes: 60
+  update_minutes: 20
+  delete_minutes: 20
+async:
+  type: 'OpAsync'
+  operation:
+    base_url: '{{op_id}}'
+  actions: ['create']
+  result:
+    resource_inside_response: true
+autogen_async: true
+sweeper:
+  parent:
+    resource_type: 'google_spanner_instance'
+    parent_field: 'name'
+    parent_field_extract_name: true
+    child_field: 'instance'
+custom_code:
+  pre_create: 'templates/terraform/pre_create/spanner_backup.go.tmpl'
+samples:
+  - name: 'spanner_backup_basic'
+    primary_resource_id: 'backup'
+    resource_id_vars:
+      instance_name: 'sp-inst'
+      database_name: 'sp-db'
+      backup_id: 'sp-bkp'
+    vars:
+      base_time: '2027-01-01T00:00:00Z'
+    test_vars_overrides:
+      # Anchored to start of current UTC quarter + 6 months (91-184 days ahead) for VCR determinism
+      base_time: 'time.Date(time.Now().UTC().Year(), ((time.Now().UTC().Month()-1)/3)*3+1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 6, 0).Format(time.RFC3339)'
+    steps:
+      - name: 'spanner_backup_basic'
+        vars:
+          expire_time_offset: '24h'
+      - name: 'spanner_backup_basic'
+        vars:
+          expire_time_offset: '48h'
+  - name: 'spanner_backup_cmek'
+    primary_resource_id: 'backup'
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@gcp-sa-spanner.iam.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+    resource_id_vars:
+      instance_name: 'sp-inst'
+      database_name: 'sp-db'
+      backup_id: 'sp-bkp'
+    vars:
+      expire_time: '2027-01-01T00:00:00Z'
+      key_name: 'projects/my-project/locations/us-central1/keyRings/my-keyring/cryptoKeys/my-key'
+    test_vars_overrides:
+      expire_time: 'time.Date(time.Now().UTC().Year(), ((time.Now().UTC().Month()-1)/3)*3+1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 6, 0).Format(time.RFC3339)'
+      key_name: 'kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-spanner-key").CryptoKey.Name'
+    steps:
+      - name: 'spanner_backup_cmek'
+  - name: 'spanner_backup_cmek_keys'
+    primary_resource_id: 'backup'
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: 'serviceAccount:service-{project_number}@gcp-sa-spanner.iam.gserviceaccount.com'
+        role: 'roles/cloudkms.cryptoKeyEncrypterDecrypter'
+    resource_id_vars:
+      instance_name: 'sp-inst'
+      database_name: 'sp-db'
+      secret_id: 'sp-bkp-ts'
+      backup_id: 'sp-bkp'
+    vars:
+      expire_time: '2027-01-01T00:00:00Z'
+      key_name: 'projects/my-project/locations/us-central1/keyRings/my-keyring/cryptoKeys/my-key'
+    test_vars_overrides:
+      expire_time: 'time.Date(time.Now().UTC().Year(), ((time.Now().UTC().Month()-1)/3)*3+1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 6, 0).Format(time.RFC3339)'
+      key_name: 'kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-spanner-key").CryptoKey.Name'
+    steps:
+      - name: 'spanner_backup_cmek_keys'
+parameters:
+  - name: 'instance'
+    type: ResourceRef
+    description: |
+      The instance to create the backup on.
+    url_param_only: true
+    required: true
+    immutable: true
+    resource: 'Instance'
+    imports: 'name'
+  - name: 'backupId'
+    type: String
+    description: |
+      The ID of the backup to be created. The `backup_id` appended to the
+      parent instance forms the full backup name of the form
+      `projects/{project}/instances/{instance}/backups/{backup_id}`.
+      Must be between 2 and 60 characters in length and match the regular
+      expression `^[a-z][a-z0-9_\-]*[a-z0-9]$`.
+    url_param_only: true
+    required: true
+    immutable: true
+    validation:
+      regex: '^[a-z][a-z0-9_\-]{0,58}[a-z0-9]$'
+  - name: 'encryptionConfig'
+    type: NestedObject
+    description: |
+      The encryption configuration used to encrypt the backup. If this field
+      is not specified, the backup will use the same encryption configuration
+      as the database by default (`USE_DATABASE_ENCRYPTION`).
+    url_param_only: true
+    immutable: true
+    properties:
+      - name: 'encryptionType'
+        type: Enum
+        description: |
+          The encryption type of the backup.
+        required: true
+        immutable: true
+        enum_values:
+          - 'USE_DATABASE_ENCRYPTION'
+          - 'GOOGLE_DEFAULT_ENCRYPTION'
+          - 'CUSTOMER_MANAGED_ENCRYPTION'
+      - name: 'kmsKeyName'
+        type: String
+        description: |
+          The Cloud KMS key used to encrypt and decrypt the backup. Set this
+          field only when `encryption_type` is `CUSTOMER_MANAGED_ENCRYPTION`.
+          Only use `kms_key_name` if the location of the KMS key matches the
+          instance's configuration location exactly. Values are of the form
+          `projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{kms_key_name}`.
+        immutable: true
+        conflicts:
+          - 'encryption_config.0.kms_key_names'
+      - name: 'kmsKeyNames'
+        type: Array
+        description: |
+          Specifies the KMS configuration for one or more keys used to protect
+          the backup. Values are of the form
+          `projects/{project}/locations/{location}/keyRings/{key_ring}/cryptoKeys/{kms_key_name}`.
+          The keys referenced by `kms_key_names` must fully cover all regions
+          of the backup's instance configuration.
+        immutable: true
+        item_type:
+          type: String
+        conflicts:
+          - 'encryption_config.0.kms_key_name'
+properties:
+  - name: 'name'
+    type: String
+    description: |
+      A globally unique identifier for the backup which cannot be changed.
+      Values are of the form `projects/{project}/instances/{instance}/backups/{backup_id}`.
+    output: true
+  - name: 'database'
+    type: String
+    description: |
+      Name of the database from which this backup was created. This needs to
+      be in the same instance as the backup. Values are of the form
+      `projects/{project}/instances/{instance}/databases/{database}`.
+    required: true
+    immutable: true
+    diff_suppress_func: 'tpgresource.ProjectNumberDiffSuppress'
+  - name: 'versionTime'
+    type: Time
+    description: |
+      The backup will contain an externally consistent copy of the database at
+      the timestamp specified by `version_time`, in RFC 3339 format. If
+      `version_time` is not specified, the system will set `version_time` to
+      the `create_time` of the backup.
+    immutable: true
+    default_from_api: true
+    diff_suppress_func: 'tpgresource.TimestampDiffSuppress(time.RFC3339Nano)'
+  - name: 'expireTime'
+    type: Time
+    description: |
+      The expiration time of the backup, in RFC 3339 format with microseconds
+      granularity, that must be at least 6 hours and at most 366 days from the
+      time the backup creation request is processed. Once the `expire_time` has
+      passed, the backup is eligible to be automatically deleted by Cloud
+      Spanner to free the resources used by the backup.
+    required: true
+    diff_suppress_func: 'tpgresource.TimestampDiffSuppress(time.RFC3339Nano)'
+  - name: 'createTime'
+    type: Time
+    description: |
+      The time the CreateBackup request is received. If the request does not
+      specify `version_time`, the `version_time` of the backup will be
+      equivalent to the `create_time`.
+    output: true
+  - name: 'sizeBytes'
+    type: String
+    description: |
+      Size of the backup in bytes. For a backup in an incremental backup chain,
+      this is the sum of the `exclusive_size_bytes` of itself and all older
+      backups in the chain.
+    output: true
+  - name: 'freeableSizeBytes'
+    type: String
+    description: |
+      The number of bytes that will be freed by deleting this backup. This
+      value will be zero if, for example, this backup is part of an incremental
+      backup chain and younger backups in the chain require that its data be
+      kept.
+    output: true
+  - name: 'exclusiveSizeBytes'
+    type: String
+    description: |
+      For a backup in an incremental backup chain, this is the storage space
+      needed to keep the data that has changed since the previous backup. For
+      all other backups, this is always the size of the backup.
+    output: true
+  - name: 'state'
+    type: String
+    description: |
+      The current state of the backup. Possible values include `CREATING` and
+      `READY`.
+    output: true
+  - name: 'referencingDatabases'
+    type: Array
+    description: |
+      The names of the restored databases that reference the backup. The
+      database names are of the form
+      `projects/{project}/instances/{instance}/databases/{database}`.
+    output: true
+    item_type:
+      type: String
+  - name: 'encryptionInfo'
+    type: NestedObject
+    description: |
+      The encryption information for the backup.
+    output: true
+    properties:
+      - name: 'encryptionType'
+        type: String
+        description: |
+          The type of encryption.
+        output: true
+      - name: 'encryptionStatus'
+        type: NestedObject
+        description: |
+          If present, the status of a recent encrypt/decrypt call on underlying
+          data for this backup. Regardless of status, data is always encrypted
+          at rest.
+        output: true
+        properties:
+          - name: 'code'
+            type: Integer
+            description: |
+              The status code, which should be an enum value of `google.rpc.Code`.
+            output: true
+          - name: 'message'
+            type: String
+            description: |
+              A developer-facing error message, which should be in English.
+            output: true
+      - name: 'kmsKeyVersion'
+        type: String
+        description: |
+          A Cloud KMS key version that is being used to protect the backup.
+        output: true
+  - name: 'encryptionInformation'
+    type: Array
+    description: |
+      The encryption information for the backup, whether it is protected by one
+      or more KMS keys. The information includes all Cloud KMS key versions
+      used to encrypt the backup.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: 'encryptionType'
+          type: String
+          description: |
+            The type of encryption.
+          output: true
+        - name: 'encryptionStatus'
+          type: NestedObject
+          description: |
+            If present, the status of a recent encrypt/decrypt call on underlying
+            data for this backup. Regardless of status, data is always encrypted
+            at rest.
+          output: true
+          properties:
+            - name: 'code'
+              type: Integer
+              description: |
+                The status code, which should be an enum value of `google.rpc.Code`.
+              output: true
+            - name: 'message'
+              type: String
+              description: |
+                A developer-facing error message, which should be in English.
+              output: true
+        - name: 'kmsKeyVersion'
+          type: String
+          description: |
+            A Cloud KMS key version that is being used to protect the backup.
+          output: true
+  - name: 'databaseDialect'
+    type: String
+    description: |
+      The database dialect information for the backup.
+    output: true
+  - name: 'referencingBackups'
+    type: Array
+    description: |
+      The names of the destination backups being created by copying this source
+      backup. The backup names are of the form
+      `projects/{project}/instances/{instance}/backups/{backup}`.
+    output: true
+    item_type:
+      type: String
+  - name: 'maxExpireTime'
+    type: Time
+    description: |
+      The max allowed expiration time of the backup, with microseconds
+      granularity. When updating an existing backup, the expiration time
+      specified must be less than `max_expire_time`.
+    output: true
+  - name: 'backupSchedules'
+    type: Array
+    description: |
+      List of backup schedule URIs that are associated with creating this
+      backup. This is only applicable for scheduled backups, and is empty for
+      on-demand backups.
+    output: true
+    item_type:
+      type: String
+  - name: 'incrementalBackupChainId'
+    type: String
+    description: |
+      Populated only for backups in an incremental backup chain. Backups share
+      the same chain id if and only if they belong to the same incremental
+      backup chain.
+    output: true
+  - name: 'oldestVersionTime'
+    type: Time
+    description: |
+      Data deleted at a time older than this is guaranteed not to be retained
+      in order to support this backup.
+    output: true
+  - name: 'instancePartitions'
+    type: Array
+    description: |
+      The instance partition storing the backup. This is the same as the list
+      of the instance partitions that the database recorded at the backup's
+      `version_time`.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: 'instancePartition'
+          type: String
+          description: |
+            A unique identifier for the instance partition. Values are of the
+            form `projects/{project}/instances/{instance}/instancePartitions/{instance_partition_id}`.
+          output: true
+  - name: 'minimumRestorableEdition'
+    type: String
+    description: |
+      The minimum edition required to successfully restore the backup.
+      Populated only if the edition is Enterprise or Enterprise Plus.
+    output: true

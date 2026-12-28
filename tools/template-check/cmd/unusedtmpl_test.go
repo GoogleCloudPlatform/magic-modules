@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -110,6 +112,51 @@ func TestFindSamples(t *testing.T) {
 	want := map[string]bool{
 		"templates/terraform/samples/services/testdata/step1.tf.tmpl": true,
 		"custom/path/to/step2.tf.tmpl":                                true,
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("findSamples() got unexpected diff(-want, got) = %s", diff)
+	}
+}
+
+func TestFindSamplesShorthandAndInheritance(t *testing.T) {
+	pkgDir := filepath.Join(t.TempDir(), "example")
+	if err := os.MkdirAll(pkgDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	yamlPath := filepath.Join(pkgDir, "Widget.yaml")
+	content := `samples:
+  - name: "example_widget_basic"
+  - name: "example_widget_custom_zero_step"
+    config_path: "templates/terraform/samples/services/example/custom_zero.tf.tmpl"
+  - name: "example_widget_update"
+    steps:
+      - vars:
+          desc: "a"
+      - vars:
+          desc: "b"
+  - name: "example_widget_shared_config"
+    config_path: "templates/terraform/samples/services/example/shared.tf.tmpl"
+    steps:
+      - vars:
+          desc: "a"
+      - name: "override_step"
+        config_path: "templates/terraform/samples/services/example/override.tf.tmpl"
+`
+	if err := os.WriteFile(yamlPath, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := findSamples([]string{yamlPath})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := map[string]bool{
+		"templates/terraform/samples/services/example/example_widget_basic.tf.tmpl":  true,
+		"templates/terraform/samples/services/example/custom_zero.tf.tmpl":           true,
+		"templates/terraform/samples/services/example/example_widget_update.tf.tmpl": true,
+		"templates/terraform/samples/services/example/shared.tf.tmpl":                true,
+		"templates/terraform/samples/services/example/override.tf.tmpl":              true,
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("findSamples() got unexpected diff(-want, got) = %s", diff)

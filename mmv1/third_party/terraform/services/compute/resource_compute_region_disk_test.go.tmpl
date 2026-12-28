@@ -257,6 +257,8 @@ func TestAccComputeRegionDisk_encryptionKMSUpdate(t *testing.T) {
 		},
 	})
 
+	acctest.AssertRequestApiVersion(t, "projects/{{ "{{" }}project{{ "}}" }}/regions/{{ "{{" }}region{{ "}}" }}/disks", tpgcompute.ComputeRegionDiskApiVersion)
+
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
@@ -342,14 +344,19 @@ func TestAccComputeRegionDisk_encryptionKMSAdd(t *testing.T) {
 func testAccComputeRegionDiskUpdateKmsKeyOutOfBand(t *testing.T, project, region, diskName, kmsKey string) func() {
 	return func() {
 		config := acctest.GoogleProviderConfig(t)
-		url := fmt.Sprintf("%sprojects/%s/regions/%s/disks/%s/updateKmsKey", transport_tpg.BaseUrl(tpgcompute.Product, config), project, region, diskName)
+		baseUrl := transport_tpg.BaseUrl(tpgcompute.Product, config)
+		if tpgcompute.ComputeRegionDiskApiVersion != "" {
+			baseUrl = transport_tpg.VersionedUrl(tpgcompute.Product, config)
+		}
+		url := fmt.Sprintf("%sprojects/%s/regions/%s/disks/%s/updateKmsKey", baseUrl, project, region, diskName)
 		res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "POST",
-			Project:   project,
-			RawURL:    url,
-			UserAgent: config.UserAgent,
-			Body:      map[string]interface{}{"kmsKeyName": kmsKey},
+			Config:     config,
+			Method:     "POST",
+			Project:    project,
+			RawURL:     url,
+			UserAgent:  config.UserAgent,
+			Body:       map[string]interface{}{"kmsKeyName": kmsKey},
+			ApiVersion: tpgcompute.ComputeRegionDiskApiVersion,
 		})
 		if err != nil {
 			t.Fatalf("Error updating the KMS key of regional disk %s: %s", diskName, err)
@@ -554,30 +561,7 @@ func TestAccComputeRegionDisk_createSnapshotBeforeDestroy(t *testing.T) {
 	})
 }
 
-
 {{ if ne $.TargetVersionName `ga` -}}
-func TestAccComputeRegionDisk_VSSWindowsDefault(t *testing.T) {
-    t.Parallel()
-
-    diskName := fmt.Sprintf("tf-test-%s", acctest.RandString(t, 10))
-
-    acctest.VcrTest(t, resource.TestCase{
-        PreCheck:                 func() { acctest.AccTestPreCheck(t) },
-        ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
-        Steps: []resource.TestStep{
-            {
-                Config: testAccComputeRegionDisk_VSSWindowsDefault(diskName),
-            },
-            {
-                ResourceName:      "google_compute_region_disk.foobar",
-                ImportState:       true,
-                ImportStateVerify: true,
-                ImportStateVerifyIgnore: []string{"labels", "terraform_labels"},
-            },
-        },
-    })
-}
-
 func TestAccComputeRegionDisk_VSSWindows(t *testing.T) {
     t.Parallel()
 
@@ -586,6 +570,7 @@ func TestAccComputeRegionDisk_VSSWindows(t *testing.T) {
     acctest.VcrTest(t, resource.TestCase{
         PreCheck:                 func() { acctest.AccTestPreCheck(t) },
         ProtoV5ProviderFactories: acctest.ProtoV5ProviderBetaFactories(t),
+        CheckDestroy: testAccCheckComputeRegionDiskDestroyProducer(t),
         Steps: []resource.TestStep{
             // When imported, erase_windows_vss_signature is set to default (false)
             // and needs to be excluded from the import check
@@ -612,7 +597,6 @@ func TestAccComputeRegionDisk_VSSWindows(t *testing.T) {
 }
 {{- end }}
 
-
 func testAccCheckComputeRegionDiskExists(t *testing.T, n string, disk *compute.Disk) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		p := envvar.GetTestProjectFromEnv()
@@ -627,13 +611,18 @@ func testAccCheckComputeRegionDiskExists(t *testing.T, n string, disk *compute.D
 
 		config := acctest.GoogleProviderConfig(t)
 
-		url := fmt.Sprintf("%sprojects/%s/regions/%s/disks/%s", transport_tpg.BaseUrl(tpgcompute.Product, config), p, rs.Primary.Attributes["region"], rs.Primary.Attributes["name"])
+		baseUrl := transport_tpg.BaseUrl(tpgcompute.Product, config)
+		if tpgcompute.ComputeRegionDiskApiVersion != "" {
+			baseUrl = transport_tpg.VersionedUrl(tpgcompute.Product, config)
+		}
+		url := fmt.Sprintf("%sprojects/%s/regions/%s/disks/%s", baseUrl, p, rs.Primary.Attributes["region"], rs.Primary.Attributes["name"])
 		res, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-			Config:    config,
-			Method:    "GET",
-			Project:   p,
-			RawURL:    url,
-			UserAgent: config.UserAgent,
+			Config:     config,
+			Method:     "GET",
+			Project:    p,
+			RawURL:     url,
+			UserAgent:  config.UserAgent,
+			ApiVersion: tpgcompute.ComputeRegionDiskApiVersion,
 		})
 		if err != nil {
 			return err
@@ -1320,20 +1309,164 @@ resource "google_compute_region_disk" "kms_disk" {
 `, context)
 }
 
-{{ if ne $.TargetVersionName `ga` -}}
-func testAccComputeRegionDisk_VSSWindowsDefault(diskName string) string {
-    return fmt.Sprintf(`
-resource "google_compute_region_disk" "foobar" {
-  provider = google-beta
-  name = "%s"
-  size = 10
-  type = "pd-ssd"
-  region = "us-central1"
-  replica_zones = ["us-central1-a", "us-central1-f"]
-}
-`, diskName)
+func TestAccComputeRegionDisk_fromSnapshotKMS(t *testing.T) {
+	t.Parallel()
+
+	kmsKeyName := kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name
+	suffix := acctest.RandString(t, 10)
+
+	context := map[string]interface{}{
+		"source_disk_name": fmt.Sprintf("tf-test-kms-src-disk-%s", suffix),
+		"snapshot_name":    fmt.Sprintf("tf-test-kms-snap-%s", suffix),
+		"disk_name":        fmt.Sprintf("tf-test-kms-rdisk-%s", suffix),
+		"kms_key_name":     kmsKeyName,
+	}
+
+	resourcemanager.BootstrapIamMembers(t, []resourcemanager.IamMember{
+		{
+			Member: "serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com",
+			Role:   "roles/cloudkms.cryptoKeyEncrypterDecrypter",
+		},
+	})
+
+	var disk compute.Disk
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeRegionDiskDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeRegionDisk_fromSnapshotKMS(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeRegionDiskExists(
+						t, "google_compute_region_disk.kms_disk", &disk),
+					resource.TestCheckResourceAttr(
+						"google_compute_region_disk.kms_disk", "source_snapshot_encryption_key.0.kms_key_name", kmsKeyName),
+				),
+			},
+			{
+				ResourceName:      "google_compute_region_disk.kms_disk",
+				ImportState:       true,
+				ImportStateVerify: true,
+				// source_snapshot_encryption_key is only used on Create and not returned by the Compute API on GET.
+				ImportStateVerifyIgnore: []string{"source_snapshot_encryption_key"},
+			},
+		},
+	})
 }
 
+func testAccComputeRegionDisk_fromSnapshotKMS(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_compute_disk" "source_disk" {
+  name = "%{source_disk_name}"
+  size = 10
+  type = "pd-balanced"
+  zone = "us-central1-a"
+}
+
+resource "google_compute_snapshot" "kms_snapshot" {
+  name        = "%{snapshot_name}"
+  source_disk = google_compute_disk.source_disk.name
+  zone        = "us-central1-a"
+
+  snapshot_encryption_key {
+    kms_key_self_link = "%{kms_key_name}"
+  }
+}
+
+resource "google_compute_region_disk" "kms_disk" {
+  name          = "%{disk_name}"
+  snapshot      = google_compute_snapshot.kms_snapshot.self_link
+  region        = "us-central1"
+  replica_zones = ["us-central1-a", "us-central1-f"]
+  size          = 10
+  type          = "pd-balanced"
+
+  source_snapshot_encryption_key {
+    kms_key_name = "%{kms_key_name}"
+  }
+}
+`, context)
+}
+
+// updateKmsKey drops kms_key_service_account, so key changes with a service account set fail at plan time.
+func TestAccComputeRegionDisk_encryptionKMSUpdateWithServiceAccount(t *testing.T) {
+	t.Parallel()
+
+	key1 := kms.BootstrapKMSKeyInLocation(t, "us-central1").CryptoKey.Name
+	key2 := kms.BootstrapKMSKeyWithPurposeInLocationAndName(t, "ENCRYPT_DECRYPT", "us-central1", "tf-bootstrap-compute-kms-update-key2").CryptoKey.Name
+	suffix := acctest.RandString(t, 10)
+
+	resourcemanager.BootstrapIamMembers(t, []resourcemanager.IamMember{
+		{
+			Member: "serviceAccount:service-{project_number}@compute-system.iam.gserviceaccount.com",
+			Role:   "roles/cloudkms.cryptoKeyEncrypterDecrypter",
+		},
+		{
+			Member: "serviceAccount:{project_number}-compute@developer.gserviceaccount.com",
+			Role:   "roles/cloudkms.cryptoKeyEncrypterDecrypter",
+		},
+	})
+
+	context1 := map[string]interface{}{
+		"disk_name":    fmt.Sprintf("tf-test-%s", suffix),
+		"kms_key_name": key1,
+	}
+	context2 := map[string]interface{}{
+		"disk_name":    fmt.Sprintf("tf-test-%s", suffix),
+		"kms_key_name": key2,
+	}
+
+	var disk compute.Disk
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeRegionDiskDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeRegionDisk_encryptionKMSUpdateWithServiceAccount(context1),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeRegionDiskExists(
+						t, "google_compute_region_disk.regiondisk", &disk),
+				),
+			},
+			{
+				ResourceName:      "google_compute_region_disk.regiondisk",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config:      testAccComputeRegionDisk_encryptionKMSUpdateWithServiceAccount(context2),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile("while kms_key_service_account is set"),
+			},
+		},
+	})
+}
+
+func testAccComputeRegionDisk_encryptionKMSUpdateWithServiceAccount(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_default_service_account" "default" {
+}
+
+resource "google_compute_region_disk" "regiondisk" {
+  name          = "%{disk_name}"
+  size          = 10
+  type          = "pd-balanced"
+  region        = "us-central1"
+  replica_zones = ["us-central1-a", "us-central1-f"]
+
+  disk_encryption_key {
+    kms_key_name            = "%{kms_key_name}"
+    kms_key_service_account = data.google_compute_default_service_account.default.email
+  }
+}
+`, context)
+}
+
+{{ if ne $.TargetVersionName `ga` -}}
 func testAccComputeRegionDisk_VSSWindows(diskName string, eraseWindowsVssSignature bool) string {
     return fmt.Sprintf(`
 resource "google_compute_region_disk" "foobar" {

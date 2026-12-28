@@ -10,7 +10,7 @@ if o, n := d.GetChange("security_policy"); o.(string) != n.(string) {
     sBody["securityPolicy"] = link
   }
 
-  securityPolicyPath := transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/global/backendServices/{{"{{"}}name{{"}}"}}/setSecurityPolicy?prettyPrint=false"
+  securityPolicyPath := transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{"{{"}}project{{"}}"}}/global/backendServices/{{"{{"}}name{{"}}"}}/setSecurityPolicy?prettyPrint=false"
   sUrl, err := tpgresource.ReplaceVars(d, config, securityPolicyPath)
   if err != nil {
     return err
@@ -25,7 +25,7 @@ if o, n := d.GetChange("security_policy"); o.(string) != n.(string) {
     Body:      sBody,
     Headers:   headers,
     {{- if $.ApiVersion }}
-    ApiVersion: "{{ $.ApiVersion }}",
+    ApiVersion: {{ $.ResourceName }}ApiVersion,
     {{- end }}
   })
 
@@ -50,7 +50,7 @@ if o, n := d.GetChange("edge_security_policy"); o.(string) != n.(string) {
     eBody["securityPolicy"] = link
   }
 
-  edgeSecurityPolicyPath := transport_tpg.BaseUrl(Product, config)+"projects/{{"{{"}}project{{"}}"}}/global/backendServices/{{"{{"}}name{{"}}"}}/setEdgeSecurityPolicy?prettyPrint=false"
+  edgeSecurityPolicyPath := transport_tpg.{{ if $.UseVersionedUrl }}VersionedUrl{{ else }}BaseUrl{{ end }}(Product, config)+"projects/{{"{{"}}project{{"}}"}}/global/backendServices/{{"{{"}}name{{"}}"}}/setEdgeSecurityPolicy?prettyPrint=false"
   eUrl, err := tpgresource.ReplaceVars(d, config, edgeSecurityPolicyPath)
   if err != nil {
     return err
@@ -65,7 +65,7 @@ if o, n := d.GetChange("edge_security_policy"); o.(string) != n.(string) {
     Body:      eBody,
     Headers:   headers,
     {{- if $.ApiVersion }}
-    ApiVersion: "{{ $.ApiVersion }}",
+    ApiVersion: {{ $.ResourceName }}ApiVersion,
     {{- end }}
   })
   if err != nil {

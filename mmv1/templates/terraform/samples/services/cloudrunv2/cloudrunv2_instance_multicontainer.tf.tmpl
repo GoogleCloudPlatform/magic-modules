@@ -1,0 +1,57 @@
+resource "google_cloud_run_v2_instance" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "cloud_run_instance_name"}}"
+  location = "us-west4"
+
+  containers {
+    name       = "hello-1"
+    image      = "us-docker.pkg.dev/cloudrun/container/hello"
+    depends_on = {{index $.Vars "depends_on"}}
+    ports {
+      container_port = 8080
+    }
+    resources {
+      limits = {
+        cpu    = "1"
+        memory = "512Mi"
+      }
+      startup_cpu_boost = {{index $.Vars "startup_cpu_boost"}}
+    }
+    readiness_probe {
+      timeout_seconds   = 1
+      period_seconds    = 5
+      failure_threshold = 3
+      http_get {
+        path = "{{index $.Vars "readiness_path"}}"
+        port = {{index $.Vars "readiness_port"}}
+      }
+    }
+  }
+  containers {
+    name  = "hello-2"
+    image = "us-docker.pkg.dev/cloudrun/container/hello"
+    env {
+      name  = "PORT"
+      value = "8081"
+    }
+    startup_probe {
+      http_get {
+        path = "/"
+        port = 8081
+      }
+    }
+  }
+  containers {
+    name  = "hello-3"
+    image = "us-docker.pkg.dev/cloudrun/container/hello"
+    env {
+      name  = "PORT"
+      value = "8082"
+    }
+    startup_probe {
+      http_get {
+        path = "/"
+        port = 8082
+      }
+    }
+  }
+}

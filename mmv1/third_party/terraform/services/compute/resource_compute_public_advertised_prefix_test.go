@@ -35,7 +35,7 @@ func TestAccComputePublicPrefixes(t *testing.T) {
 		// yet, we don't have a race condition
 		// see https://github.com/golang/go/wiki/CommonMistakes#using-goroutines-on-loop-iterator-variables
 		tc := tc
-		t.Run(name, func(t *testing.T) {
+		acctest.RunVcrSubtest(t, name, func(t *testing.T) {
 			tc(t)
 		})
 	}
@@ -199,8 +199,6 @@ resource "google_compute_public_advertised_prefix" "prefix" {
 }
 
 func testAccComputePublicAdvertisedPrefix_publicAdvertisedPrefixesBasicTest(t *testing.T) {
-	t.Parallel()
-
 	context := map[string]interface{}{
 		"description":   envvar.GetTestPublicAdvertisedPrefixDescriptionFromEnv(t),
 		"random_suffix": acctest.RandString(t, 10),
@@ -213,6 +211,11 @@ func testAccComputePublicAdvertisedPrefix_publicAdvertisedPrefixesBasicTest(t *t
 		Steps: []resource.TestStep{
 			{
 				Config: testAccComputePublicAdvertisedPrefix_publicAdvertisedPrefixesBasicExample(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_compute_public_advertised_prefix.prefix", "byoip_api_version"),
+					resource.TestCheckResourceAttrSet("google_compute_public_advertised_prefix.prefix", "creation_timestamp"),
+					resource.TestCheckResourceAttrSet("google_compute_public_advertised_prefix.prefix", "status"),
+				),
 			},
 			{
 				ResourceName:      "google_compute_public_advertised_prefix.prefix",
@@ -249,10 +252,29 @@ func testAccComputePublicDelegatedPrefix_publicDelegatedPrefixesBasicTest(t *tes
 				Config: testAccComputePublicDelegatedPrefix_publicDelegatedPrefixesBasicExample(context),
 			},
 			{
+				RefreshState: true,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet("google_compute_public_advertised_prefix.advertised", "byoip_api_version"),
+					resource.TestCheckResourceAttrSet("google_compute_public_advertised_prefix.advertised", "creation_timestamp"),
+					resource.TestCheckResourceAttrSet("google_compute_public_advertised_prefix.advertised", "status"),
+					resource.TestCheckResourceAttr("google_compute_public_advertised_prefix.advertised", "public_delegated_prefixs.#", "1"),
+					resource.TestCheckResourceAttrSet("google_compute_public_advertised_prefix.advertised", "public_delegated_prefixs.0.ip_range"),
+					resource.TestCheckResourceAttrSet("google_compute_public_advertised_prefix.advertised", "public_delegated_prefixs.0.name"),
+					resource.TestCheckResourceAttrSet("google_compute_public_advertised_prefix.advertised", "public_delegated_prefixs.0.project"),
+					resource.TestCheckResourceAttrSet("google_compute_public_advertised_prefix.advertised", "public_delegated_prefixs.0.region"),
+					resource.TestCheckResourceAttrSet("google_compute_public_advertised_prefix.advertised", "public_delegated_prefixs.0.status"),
+				),
+			},
+			{
 				ResourceName:            "google_compute_public_delegated_prefix.prefix",
 				ImportState:             true,
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"region"},
+			},
+			{
+				ResourceName:      "google_compute_public_advertised_prefix.advertised",
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 		},
 	})

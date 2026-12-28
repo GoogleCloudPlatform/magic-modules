@@ -10,9 +10,10 @@ Ephemeral resources are Terraform resources that are essentially temporary. They
 
 Ephemeral resources are available in Terraform v1.10 and later. For more information, see the [official HashiCorp documentation for Ephemeral Resources](https://developer.hashicorp.com/terraform/language/resources/ephemeral).
 
-To mark the launch of the ephemeral resources feature, the Google Cloud provider has added five ephemeral resources:
+The Google Cloud provider includes ephemeral resources such as:
 
 - [`google_client_config`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/ephemeral-resources/client_config)
+- [`google_kms_secret`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/ephemeral-resources/kms_secret)
 - [`google_service_account_access_token`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/ephemeral-resources/service_account_access_token)
 - [`google_service_account_id_token`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/ephemeral-resources/service_account_id_token)
 - [`google_service_account_jwt`](https://registry.terraform.io/providers/hashicorp/google/latest/docs/ephemeral-resources/service_account_jwt)

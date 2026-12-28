@@ -46,7 +46,6 @@ iam_policy:
   import_format:
     - 'projects/{{project}}/global/backendBuckets/{{name}}'
     - '{{name}}'
-  min_version: 'beta'
 include_in_tgc_next: true
 custom_code:
   encoder: 'templates/terraform/encoders/compute_backend_bucket.go.tmpl'

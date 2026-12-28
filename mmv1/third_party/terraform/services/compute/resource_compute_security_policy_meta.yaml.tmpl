@@ -7,6 +7,8 @@ api_version: 'beta'
 api_version: 'v1'
 {{- end }}
 api_resource_type_kind: 'SecurityPolicy'
+api_variant_patterns:
+  - 'projects/{project}/global/securityPolicies/{securityPolicy}'
 fields:
 {{- if ne $.TargetVersionName "ga" }}
   - api_field: 'adaptiveProtectionConfig.autoDeployConfig.confidenceThreshold'

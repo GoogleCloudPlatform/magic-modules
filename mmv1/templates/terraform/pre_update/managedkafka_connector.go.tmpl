@@ -1,0 +1,9 @@
+// The Managed Kafka Connect UpdateConnector API requires "configs" (or "*")
+// in updateMask even when only task_restart_policy is modified.
+if d.HasChange("task_restart_policy") && !d.HasChange("configs") {
+	updateMask = append(updateMask, "configs")
+	url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(updateMask, ",")})
+	if err != nil {
+		return err
+	}
+}

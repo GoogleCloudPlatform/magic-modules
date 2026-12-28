@@ -53,13 +53,17 @@ samples:
   - name: apigee_app_group_with_attributes_test
     primary_resource_id: apigee_app_group
     exclude_basic_doc: true
-    skip_vcr: true
     external_providers: [time]
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
     steps:
-      - name: apigee_app_group_with_attributes_test
-        test_env_vars:
-          org_id: ORG_ID
-          billing_account: BILLING_ACCT
+      - vars:
+          email: null
+      - vars:
+          email: test@example.com
+      - vars:
+          email: updated@example.com
 parameters:
   - name: orgId
     type: String
@@ -130,3 +134,7 @@ properties:
     description: |
       Modified time as milliseconds since epoch.
     output: true
+  - name: email
+    type: String
+    description: |
+      Email of the AppGroup. Once set, this field can be updated to a new valid email address, but cannot be cleared.

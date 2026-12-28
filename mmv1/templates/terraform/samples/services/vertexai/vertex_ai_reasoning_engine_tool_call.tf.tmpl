@@ -1,0 +1,42 @@
+resource "google_vertex_ai_reasoning_engine" "{{$.PrimaryResourceId}}" {
+  display_name = "{{index $.ResourceIdVars "name"}}"
+  description  = "Reasoning engine with tool call and tool response parts"
+  region       = "us-central1"
+
+  context_spec {
+    memory_bank_config {
+      customization_configs {
+        scope_keys = ["user_id"]
+        generate_memories_examples {
+          conversation_source {
+            events {
+              content {
+                role = "user"
+                parts {
+                  text = "Search for pepperoni pizza"
+                }
+                parts {
+                  tool_call {
+                    id        = "{{index $.Vars "tool_call_id"}}"
+                    tool_type = "{{index $.Vars "tool_call_type"}}"
+                    args      = {{index $.Vars "tool_call_args"}}
+                  }
+                }
+                parts {
+                  tool_response {
+                    id        = "{{index $.Vars "tool_response_id"}}"
+                    tool_type = "{{index $.Vars "tool_response_type"}}"
+                    response  = {{index $.Vars "tool_response_body"}}
+                  }
+                }
+              }
+            }
+          }
+          generated_memories {
+            fact = "User likes pepperoni pizza."
+          }
+        }
+      }
+    }
+  }
+}

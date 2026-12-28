@@ -71,6 +71,16 @@ samples:
         test_env_vars:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
+  - name: apigee_developer_update_test
+    primary_resource_id: apigee_developer
+    exclude_basic_doc: true
+    external_providers: [time]
+    test_env_vars:
+      org_id: ORG_ID
+      billing_account: BILLING_ACCT
+    steps:
+      - name: apigee_developer_basic_test
+      - name: apigee_developer_update_test
 parameters:
   - name: orgId
     type: String
@@ -136,4 +146,25 @@ properties:
     type: String
     description: |
       Time at which the developer was last modified in milliseconds since epoch.
+    output: true
+  - name: apps
+    type: Array
+    description: |
+      List of apps associated with the developer.
+    output: true
+    item_type:
+      type: String
+  - name: companies
+    type: Array
+    description: |
+      List of companies associated with the developer.
+    output: true
+    item_type:
+      type: String
+  - name: developerId
+    type: String
+    description: |
+      ID of the developer.
+
+      **Note**: IDs are generated internally by Apigee and are not guaranteed to stay the same over time.
     output: true

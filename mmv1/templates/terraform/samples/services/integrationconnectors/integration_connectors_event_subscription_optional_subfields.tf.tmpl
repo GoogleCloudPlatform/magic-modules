@@ -1,0 +1,180 @@
+data "google_project" "test_project" {
+}
+
+resource "google_pubsub_topic" "default" {
+  name = "{{index $.ResourceIdVars "topic_name"}}"
+}
+
+resource "google_integration_connectors_connection" "default" {
+  name                     = "{{index $.ResourceIdVars "connection_name"}}"
+  location                 = "us-east4"
+  connector_version        = "projects/${data.google_project.test_project.project_id}/locations/global/providers/gcp/connectors/webhook/versions/1"
+  service_account          = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+  eventing_enablement_type = "ONLY_EVENTING"
+
+  eventing_config {
+    registration_destination_config {
+      key = "registration_destination_config"
+    }
+    additional_variable {
+      key          = "event_type_field_location"
+      string_value = "not_required"
+    }
+  }
+}
+
+resource "google_integration_connectors_event_subscription" "{{$.PrimaryResourceId}}" {
+  name              = "{{index $.ResourceIdVars "event_subscription_name"}}"
+  location          = google_integration_connectors_connection.default.location
+  parent_connection = google_integration_connectors_connection.default.name
+
+  jms {
+    name = "events-only-name"
+  }
+
+  destinations {
+    type            = "PUBSUB"
+    service_account = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+
+    pubsub {
+      project_id = data.google_project.test_project.project_id
+      topic_id   = google_pubsub_topic.default.name
+    }
+  }
+
+  trigger_config_variables {
+    string_value = "no-key-value"
+  }
+}
+
+resource "google_integration_connectors_event_subscription" "endpoint_minimal" {
+  name              = "{{index $.ResourceIdVars "event_subscription_name_2"}}"
+  location          = google_integration_connectors_connection.default.location
+  parent_connection = google_integration_connectors_connection.default.name
+
+  destinations {
+    endpoint {
+      endpoint_uri = "https://example.com/minimal"
+    }
+  }
+
+  trigger_config_variables {
+    key = "ek_gmek"
+    encryption_key_value {
+      type = "GOOGLE_MANAGED"
+    }
+  }
+
+  depends_on = [google_integration_connectors_event_subscription.{{$.PrimaryResourceId}}]
+}
+
+resource "google_integration_connectors_event_subscription" "endpoint_header_key_only" {
+  name              = "{{index $.ResourceIdVars "event_subscription_name_3"}}"
+  location          = google_integration_connectors_connection.default.location
+  parent_connection = google_integration_connectors_connection.default.name
+
+  destinations {
+    endpoint {
+      headers {
+        key = "X-Key-Only"
+      }
+    }
+  }
+
+  trigger_config_variables {
+    key = "ek_no_type"
+    encryption_key_value {
+      kms_key_name = "projects/${data.google_project.test_project.project_id}/locations/us-east4/keyRings/my-keyring/cryptoKeys/my-key"
+    }
+  }
+
+  depends_on = [google_integration_connectors_event_subscription.endpoint_minimal]
+}
+
+resource "google_integration_connectors_event_subscription" "endpoint_header_value_only" {
+  name              = "{{index $.ResourceIdVars "event_subscription_name_4"}}"
+  location          = google_integration_connectors_connection.default.location
+  parent_connection = google_integration_connectors_connection.default.name
+
+  destinations {
+    endpoint {
+      headers {
+        value = "value-only"
+      }
+    }
+  }
+
+  depends_on = [google_integration_connectors_event_subscription.endpoint_header_key_only]
+}
+
+resource "google_integration_connectors_event_subscription" "pubsub_cv_no_key" {
+  name              = "{{index $.ResourceIdVars "event_subscription_name_5"}}"
+  location          = google_integration_connectors_connection.default.location
+  parent_connection = google_integration_connectors_connection.default.name
+
+  destinations {
+    type            = "PUBSUB"
+    service_account = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+
+    pubsub {
+      project_id = data.google_project.test_project.project_id
+      topic_id   = google_pubsub_topic.default.name
+
+      config_variables {
+        string_value = "no-key-value"
+      }
+    }
+  }
+
+  depends_on = [google_integration_connectors_event_subscription.endpoint_header_value_only]
+}
+
+resource "google_integration_connectors_event_subscription" "pubsub_cv_ek_gmek" {
+  name              = "{{index $.ResourceIdVars "event_subscription_name_6"}}"
+  location          = google_integration_connectors_connection.default.location
+  parent_connection = google_integration_connectors_connection.default.name
+
+  destinations {
+    type            = "PUBSUB"
+    service_account = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+
+    pubsub {
+      project_id = data.google_project.test_project.project_id
+      topic_id   = google_pubsub_topic.default.name
+
+      config_variables {
+        key = "ek_gmek"
+        encryption_key_value {
+          type = "GOOGLE_MANAGED"
+        }
+      }
+    }
+  }
+
+  depends_on = [google_integration_connectors_event_subscription.pubsub_cv_no_key]
+}
+
+resource "google_integration_connectors_event_subscription" "pubsub_cv_ek_no_type" {
+  name              = "{{index $.ResourceIdVars "event_subscription_name_7"}}"
+  location          = google_integration_connectors_connection.default.location
+  parent_connection = google_integration_connectors_connection.default.name
+
+  destinations {
+    type            = "PUBSUB"
+    service_account = "${data.google_project.test_project.number}-compute@developer.gserviceaccount.com"
+
+    pubsub {
+      project_id = data.google_project.test_project.project_id
+      topic_id   = google_pubsub_topic.default.name
+
+      config_variables {
+        key = "ek_no_type"
+        encryption_key_value {
+          kms_key_name = "projects/${data.google_project.test_project.project_id}/locations/us-east4/keyRings/my-keyring/cryptoKeys/my-key"
+        }
+      }
+    }
+  }
+
+  depends_on = [google_integration_connectors_event_subscription.pubsub_cv_ek_gmek]
+}

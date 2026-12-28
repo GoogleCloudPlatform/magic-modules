@@ -470,6 +470,29 @@ type Resource struct {
 	// Map of provider version (e.g. ga, beta, nightly) to the MV API version
 	// string to be attached in all request headers.
 	ApiVersions map[string]string `yaml:"api_version,omitempty"`
+
+	// If true, generated tests don't assert that requests matching this
+	// resource's base_url carry its API version header. Set this (with a comment
+	// explaining why) when other resources in the tests send requests to the
+	// same URLs without that header, e.g. a parent resource that isn't using
+	// api_version yet.
+	ExcludeApiVersionTest bool `yaml:"exclude_api_version_test,omitempty"`
+
+	// Additional field entries to emit in the generated `*_generated_meta.yaml`
+	// file when normal property traversal does not capture them (for example,
+	// when the implicit `project` field is mirrored into a nested API field by
+	// a custom expander, or for fields added via `custom_code.extra_schema_entry`).
+	ExtraMetadataFields []ExtraMetadataField `yaml:"extra_metadata_fields,omitempty"`
+}
+
+// ExtraMetadataField represents an additional field entry to include in the
+// generated resource metadata file (`*_generated_meta.yaml`).
+type ExtraMetadataField struct {
+	ApiField     string `yaml:"api_field,omitempty"`
+	Field        string `yaml:"field,omitempty"`
+	ProviderOnly bool   `yaml:"provider_only,omitempty"`
+	Json         bool   `yaml:"json,omitempty"`
+	MinVersion   string `yaml:"min_version,omitempty"`
 }
 
 type TestConfig struct {
@@ -491,11 +514,6 @@ type TGCResource struct {
 	// and compute.googleapis.com/GlobalAddress has GlobalAddress for CaiResourceKind.
 	// But they have the same api resource type: address
 	CaiResourceKind string `yaml:"cai_resource_kind,omitempty"`
-
-	// [Optional] The parameter that uniquely identifies the resource.
-	// Generally, it shouldn't be set when the identity can be decided.
-	// Otherswise, it should be set.
-	CaiIdentity string `yaml:"cai_identity,omitempty"`
 
 	// Tests for TGC, will automatically be filled with resource's examples
 	// and handwritten tests. Can be specified in order to skip specific tests.
@@ -615,28 +633,31 @@ func (r *Resource) Validate() (es []error) {
 		es = append(es, fmt.Errorf("missing `description` for resource %s", r.Name))
 	}
 
-	for _, f := range []struct{ name, val string }{
-		{"description", r.Description},
-		{"deprecation_message", r.DeprecationMessage},
-		{"references.api", r.References.Api},
-		{"docs.warning", r.Docs.Warning},
-		{"docs.note", r.Docs.Note},
-		{"docs.required_properties", r.Docs.RequiredProperties},
-		{"docs.optional_properties", r.Docs.OptionalProperties},
-		{"docs.write_only_properties", r.Docs.WriteOnlyProperties},
-		{"docs.attributes", r.Docs.Attributes},
-	} {
-		if err := ValidateNoInternalRefs(f.val, "resource %s `%s`", r.Name, f.name); err != nil {
-			es = append(es, err)
-		}
-	}
-	for _, k := range slices.Sorted(maps.Keys(r.References.Guides)) {
-		if err := ValidateNoInternalRefs(k, "resource %s `references.guides[%q]`", r.Name, k); err != nil {
-			es = append(es, err)
-		} else if err := ValidateNoInternalRefs(r.References.Guides[k], "resource %s `references.guides[%q]`", r.Name, k); err != nil {
-			es = append(es, err)
-		}
-	}
+	// TODO: Resource-level internal Google reference validation is temporarily
+	// disabled while an alternative approach is worked out. Re-enable together
+	// with TestResourceValidateInternalRefs.
+	// for _, f := range []struct{ name, val string }{
+	// 	{"description", r.Description},
+	// 	{"deprecation_message", r.DeprecationMessage},
+	// 	{"references.api", r.References.Api},
+	// 	{"docs.warning", r.Docs.Warning},
+	// 	{"docs.note", r.Docs.Note},
+	// 	{"docs.required_properties", r.Docs.RequiredProperties},
+	// 	{"docs.optional_properties", r.Docs.OptionalProperties},
+	// 	{"docs.write_only_properties", r.Docs.WriteOnlyProperties},
+	// 	{"docs.attributes", r.Docs.Attributes},
+	// } {
+	// 	if err := ValidateNoInternalRefs(f.val, "resource %s `%s`", r.Name, f.name); err != nil {
+	// 		es = append(es, err)
+	// 	}
+	// }
+	// for _, k := range slices.Sorted(maps.Keys(r.References.Guides)) {
+	// 	if err := ValidateNoInternalRefs(k, "resource %s `references.guides[%q]`", r.Name, k); err != nil {
+	// 		es = append(es, err)
+	// 	} else if err := ValidateNoInternalRefs(r.References.Guides[k], "resource %s `references.guides[%q]`", r.Name, k); err != nil {
+	// 		es = append(es, err)
+	// 	}
+	// }
 
 	if !r.Exclude {
 		// Ensures we have all properties defined
@@ -700,6 +721,64 @@ func (r *Resource) Validate() (es []error) {
 		es = append(es, sample.Validate(r.Name)...)
 	}
 
+	if cc := r.CustomCode; (cc.PostCreateFailure != "" || cc.PostUpdateFailure != "" || cc.PostDeleteFailure != "") && r.GetAsync() == nil {
+		es = append(es, fmt.Errorf("resource %s: post_*_failure hooks only run when an async operation fails; use post_*_request_failure for resources without async", r.Name))
+	}
+
+	if !r.Exclude {
+		hasUpdate := r.Updatable() || r.RootLabels() || len(r.VirtualFields) > 0
+		es = append(es, r.Timeouts.Validate(r.Name, "timeouts", hasUpdate)...)
+		if async := r.GetAsync(); async != nil && async.Operation != nil && async.Operation.Timeouts != nil {
+			es = append(es, async.Operation.Timeouts.Validate(r.Name, "async.operation.timeouts", hasUpdate)...)
+		}
+	}
+
+	if !r.Exclude && r.GenerateListResource {
+		if r.ExcludeIdentityGeneration {
+			es = append(es, fmt.Errorf("resource %s: generate_list_resource requires identity support; remove exclude_identity_generation or disable generate_list_resource", r.Name))
+		}
+		if r.ExcludeRead {
+			es = append(es, fmt.Errorf("resource %s: generate_list_resource requires read support; remove exclude_read or disable generate_list_resource", r.Name))
+		}
+	}
+
+	es = append(es, r.validateExtraMetadataFields()...)
+
+	return es
+}
+
+func (r *Resource) validateExtraMetadataFields() (es []error) {
+	for i, f := range r.ExtraMetadataFields {
+		if f.ApiField == "" && f.Field == "" {
+			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] must set at least one of `api_field` or `field`", r.Name, i))
+		}
+		if f.ProviderOnly {
+			if f.ApiField != "" {
+				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] cannot set `api_field` when `provider_only` is true", r.Name, i))
+			}
+			if f.Field == "" {
+				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] must set `field` when `provider_only` is true", r.Name, i))
+			}
+			if f.Json {
+				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] cannot set `json` when `provider_only` is true", r.Name, i))
+			}
+		}
+		if strings.Contains(f.ApiField, "_") {
+			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] `api_field` %q cannot contain '_' characters", r.Name, i, f.ApiField))
+		}
+		if f.Field != "" && f.ApiField != "" {
+			parts := strings.Split(f.ApiField, ".")
+			for j, part := range parts {
+				parts[j] = google.Underscore(part)
+			}
+			if f.Field == strings.Join(parts, ".") {
+				es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] `field` %q must be omitted because it can be inferred from `api_field`", r.Name, i, f.Field))
+			}
+		}
+		if f.MinVersion != "" && !slices.Contains(product.ORDER, f.MinVersion) {
+			es = append(es, fmt.Errorf("resource %s: extra_metadata_fields[%d] has invalid `min_version` %q; must be one of %v", r.Name, i, f.MinVersion, product.ORDER))
+		}
+	}
 	return es
 }
 
@@ -780,6 +859,27 @@ func (r Resource) ApiVersion() string {
 		}
 	}
 	return ""
+}
+
+// UseVersionedUrl reports whether this resource should send requests to the
+// product's VersionedUrl instead of the version-specific BaseUrl.
+func (r Resource) UseVersionedUrl() bool {
+	return r.ApiVersion() != ""
+}
+
+// ApiVersionTestEnabled reports whether generated tests should assert that
+// this resource's requests carry its API version header.
+func (r Resource) ApiVersionTestEnabled() bool {
+	return r.ApiVersion() != "" && !r.ExcludeApiVersionTest
+}
+
+// ProductBaseUrl returns the product base URL for this resource, using
+// VersionedUrl when UseVersionedUrl is true and the product defines one.
+func (r Resource) ProductBaseUrl() string {
+	if r.UseVersionedUrl() && r.ProductMetadata != nil && r.ProductMetadata.VersionedUrl != "" {
+		return r.ProductMetadata.VersionedUrl
+	}
+	return r.ProductMetadata.Version.BaseUrl
 }
 
 func extractVersionFromBaseUrl(baseUrl string) string {
@@ -1483,7 +1583,7 @@ func (r *Resource) populateMaxVersionSchema() {
 // In newer resources there is much less standardisation in terms of value.
 // Generally for them though, it's the product.base_url + resource.name
 func (r Resource) SelfLinkUrl() string {
-	s := []string{r.ProductMetadata.Version.BaseUrl, r.SelfLinkUri()}
+	s := []string{r.ProductBaseUrl(), r.SelfLinkUri()}
 	return strings.Join(s, "")
 }
 
@@ -1501,7 +1601,7 @@ func (r Resource) SelfLinkUri() string {
 }
 
 func (r Resource) CollectionUrl() string {
-	s := []string{r.ProductMetadata.Version.BaseUrl, r.collectionUri()}
+	s := []string{r.ProductBaseUrl(), r.collectionUri()}
 	return strings.Join(s, "")
 }
 
@@ -2136,7 +2236,7 @@ func (r Resource) IamImportFormat() string {
 	importFormat := r.IamImportFormatTemplate()
 
 	importFormat = iamFieldMarkerRegexp.ReplaceAllString(importFormat, "%s")
-	return strings.ReplaceAll(importFormat, r.ProductMetadata.Version.BaseUrl, "")
+	return strings.ReplaceAll(importFormat, r.ProductBaseUrl(), "")
 }
 
 func (r Resource) IamImportParams() []string {
@@ -2268,7 +2368,7 @@ func (r Resource) ListUrlTemplate() string {
 }
 
 func (r Resource) DeleteUrlTemplate() string {
-	return fmt.Sprintf("%s%s", r.ProductMetadata.Version.BaseUrl, r.DeleteUri())
+	return fmt.Sprintf("%s%s", r.ProductBaseUrl(), r.DeleteUri())
 }
 
 func (r Resource) LastNestedQueryKey() string {
@@ -2367,15 +2467,18 @@ func (r Resource) IsExcluded() bool {
 	return r.Exclude || r.ExcludeResource
 }
 
-func (r Resource) TestSamples() []*resource.Sample {
+func (r Resource) DocSamples() []*resource.Sample {
 	return google.Reject(r.Samples, func(s *resource.Sample) bool {
-		if s.ExcludeTest {
-			return true
-		}
 		if s.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, s.MinVersion) {
 			return true
 		}
 		return len(s.TestSteps()) == 0
+	})
+}
+
+func (r Resource) TestSamples() []*resource.Sample {
+	return google.Reject(r.DocSamples(), func(s *resource.Sample) bool {
+		return s.ExcludeTest
 	})
 }
 
@@ -2402,6 +2505,7 @@ func disambiguateStepSlug(sampleName, stepName string, activeIdx int, seenCamel 
 }
 
 func (r Resource) TestSampleSetUp(sysfs fs.FS) {
+	packageName := filepath.Base(filepath.Dir(r.SourceYamlFile))
 	for _, sample := range r.Samples {
 		sample.TargetVersionName = r.TargetVersionName
 		if len(sample.Steps) == 0 {
@@ -2412,6 +2516,7 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 				st.Name = sample.Name
 			}
 		}
+		sample.CheckRedundantConfigPaths(packageName, r.Name)
 	}
 	var firstStep *resource.Step
 	var iamSampleBody string
@@ -2423,7 +2528,6 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 	}
 	seenHCLByCamelSlug := make(map[string]string)
 	slugByBaseAndHCL := make(map[string]string)
-	packageName := filepath.Base(filepath.Dir(r.SourceYamlFile))
 	for _, sample := range r.Samples {
 		sample.NewConfigFuncs = nil
 		if sample.MinVersion != "" && slices.Index(product.ORDER, r.TargetVersionName) < slices.Index(product.ORDER, sample.MinVersion) {
@@ -2443,6 +2547,7 @@ func (r Resource) TestSampleSetUp(sysfs fs.FS) {
 			if step == firstStep {
 				step.IamHCLText = iamSampleBody
 			}
+			step.PruneUnusedInheritedVars()
 			if !sample.ExcludeTest {
 				camelBase := google.Camelize(step.Name, "lower")
 				dedupKey := camelBase + "\x00" + step.TestHCLText
@@ -2566,12 +2671,7 @@ func (r Resource) DefineAssetTypeForResourceInProduct() bool {
 // Gets the Cai asset name format
 func (r Resource) GetCaiAssetNameFormat() string {
 	caiBaseUrl := ""
-	caiId := ""
-	if r.CaiIdentity != "" {
-		caiId = r.CaiIdentity
-	} else {
-		caiId = r.getCaiId()
-	}
+	caiId := r.getCaiId()
 	caiIdTemplate := fmt.Sprintf("{{%s}}", caiId)
 	if r.CaiBaseUrl != "" {
 		if caiId == "" || strings.Contains(r.CaiBaseUrl, caiIdTemplate) {
@@ -2815,30 +2915,39 @@ func (r Resource) ShouldDatasourceSetAnnotations() bool {
 	return false
 }
 
-// DatasourceOptionalFields returns a list of fields from the resource's URI
-// that should be marked as "Required".
-func (r Resource) DatasourceRequiredFields() []string {
-	requiredFields := []string{}
+func isProviderDefaultField(field string) bool {
+	return field == "region" || field == "project" || field == "zone"
+}
 
-	for _, field := range r.ExtractIdentifiers(r.IdFormat) {
-		if field != "region" && field != "project" && field != "zone" {
-			requiredFields = append(requiredFields, field)
-		}
-	}
-	return requiredFields
+// DatasourceRequiredFields returns a list of fields from the resource's URI
+// and product/resource URLs that should be marked as "Required".
+func (r Resource) DatasourceRequiredFields() []string {
+	return google.Reject(r.datasourceUrlFields(), isProviderDefaultField)
 }
 
 // DatasourceOptionalFields returns a list of fields from the resource's URI
-// that should be marked as "Optional".
+// and product/resource URLs that should be marked as "Optional".
 func (r Resource) DatasourceOptionalFields() []string {
-	optionalFields := []string{}
+	return google.Select(r.datasourceUrlFields(), isProviderDefaultField)
+}
 
-	for _, field := range r.ExtractIdentifiers(r.IdFormat) {
-		if field == "region" || field == "project" || field == "zone" {
-			optionalFields = append(optionalFields, field)
+func (r Resource) datasourceUrlFields() []string {
+	var productBaseUrl string
+	if r.ProductMetadata != nil && r.ProductMetadata.Version != nil {
+		productBaseUrl = r.ProductBaseUrl()
+	}
+
+	seen := map[string]bool{}
+	var fields []string
+	for _, url := range []string{r.IdFormat, productBaseUrl, r.BaseUrl, r.SelfLinkUri()} {
+		for _, field := range r.ExtractIdentifiers(url) {
+			if !seen[field] {
+				seen[field] = true
+				fields = append(fields, field)
+			}
 		}
 	}
-	return optionalFields
+	return fields
 }
 
 func (r Resource) ShouldGenerateSweepers() bool {

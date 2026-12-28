@@ -1,0 +1,69 @@
+data "google_compute_default_service_account" "default" {
+}
+
+resource "google_compute_disk" "cmek_disk" {
+  name = "{{index $.ResourceIdVars "cmek_disk_name"}}"
+  type = "pd-standard"
+  zone = "us-central1-a"
+  size = 10
+
+  disk_encryption_key {
+    kms_key_self_link       = "{{index $.Vars "kms_key_name"}}"
+    kms_key_service_account = data.google_compute_default_service_account.default.email
+  }
+}
+
+resource "google_compute_disk" "secondary_disk" {
+  name = "{{index $.ResourceIdVars "secondary_disk_name"}}"
+  type = "pd-standard"
+  zone = "us-central1-a"
+  size = 10
+}
+
+resource "google_compute_instance" "vm" {
+  name         = "{{index $.ResourceIdVars "vm_name"}}"
+  machine_type = "e2-medium"
+  zone         = "us-central1-a"
+
+  boot_disk {
+    device_name = "boot-disk"
+    initialize_params {
+      image = "debian-cloud/debian-13"
+    }
+  }
+
+  attached_disk {
+    source                          = google_compute_disk.cmek_disk.self_link
+    device_name                     = "cmek-disk"
+    kms_key_self_link               = "{{index $.Vars "kms_key_name"}}"
+    disk_encryption_service_account = data.google_compute_default_service_account.default.email
+  }
+
+  attached_disk {
+    source      = google_compute_disk.secondary_disk.self_link
+    device_name = "secondary-disk"
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_compute_machine_image" "{{$.PrimaryResourceId}}" {
+  name            = "{{index $.ResourceIdVars "image_name"}}"
+  source_instance = google_compute_instance.vm.self_link
+  labels = {
+    env  = "test"
+    team = "compute"
+  }
+  params {
+    excluded_disks = ["secondary-disk"]
+  }
+  source_disk_encryption_keys {
+    source_disk = google_compute_disk.cmek_disk.self_link
+    disk_encryption_key {
+      kms_key_name            = "{{index $.Vars "kms_key_name"}}"
+      kms_key_service_account = data.google_compute_default_service_account.default.email
+    }
+  }
+}

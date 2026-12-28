@@ -101,6 +101,10 @@ func TestAccComputeStoragePool_computeStoragePoolBasicExample(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccComputeStoragePool_computeStoragePoolBasicExample(context),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("google_compute_storage_pool.test-storage-pool-basic", "state", "READY"),
+					resource.TestCheckResourceAttrSet("google_compute_storage_pool.test-storage-pool-basic", "self_link_with_id"),
+				),
 			},
 			{
 				ResourceName:            "google_compute_storage_pool.test-storage-pool-basic",

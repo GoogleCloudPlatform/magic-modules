@@ -134,6 +134,73 @@ samples:
       - name: 'service_attachment_cross_region_ilb'
         resource_id_vars:
           name: 'sa'
+  - name: 'service_attachment_metadata'
+    primary_resource_id: 'psc_ilb_service_attachment'
+    resource_id_vars:
+      service_attachment_name: 'my-psc-ilb'
+      network_name: 'psc-ilb-network'
+      nat_subnetwork_name: 'psc-ilb-nat'
+      producer_subnetwork_name: 'psc-ilb-producer-subnetwork'
+      producer_health_check_name: 'producer-service-health-check'
+      producer_service_name: 'producer-service'
+      producer_forwarding_rule_name: 'producer-forwarding-rule'
+    steps:
+      - name: 'service_attachment_metadata'
+      - name: 'service_attachment_metadata_update'
+      - name: 'service_attachment_metadata_unset'
+  - name: 'service_attachment_basic_gateway'
+    primary_resource_id: 'default'
+    exclude_basic_doc: true
+    resource_id_vars:
+      sa_name: 'sa-'
+      cert_name: 'sa-certificate-'
+      network_name: 'sa-network-'
+      psc_subnet_name: 'sa-psc-subnet-'
+      proxyonly_subnet_name: 'sa-proxyonly-subnet-'
+      default_subnet_name: 'sa-default-subnet-'
+      swp_policy_name: 'sa-swp-policy-'
+      swp_rule_name: 'sa-swp-rule-'
+      swp_name: 'sa-swp-'
+    ignore_read_extra:
+      # API normalizes target_service URL format on read/import compared to self_link input.
+      - 'target_service'
+  - name: 'service_attachment_multiple_subnets'
+    primary_resource_id: 'psc_ilb_service_attachment'
+    exclude_basic_doc: true
+    resource_id_vars:
+      sa_name: 'my-psc-ilb'
+      consumer_address_name: 'psc-ilb-consumer-address'
+      consumer_fr_name: 'psc-ilb-consumer-forwarding-rule'
+      producer_fr_name: 'producer-forwarding-rule'
+      producer_bs_name: 'producer-service'
+      producer_hc_name: 'producer-service-health-check'
+      network_name: 'psc-ilb-network'
+      producer_subnet_name: 'psc-ilb-producer-subnetwork'
+      nat_subnet_name: 'psc-ilb-nat'
+  - name: 'service_attachment_tunneling_config_update'
+    primary_resource_id: 'psc_ilb_service_attachment'
+    min_version: 'beta'
+    exclude_basic_doc: true
+    resource_id_vars:
+      sa_name: 'my-psc-ilb'
+      producer_fr_name: 'producer-forwarding-rule'
+      producer_bs_name: 'producer-service'
+      producer_hc_name: 'producer-service-health-check'
+      network_name: 'psc-ilb-network'
+      producer_subnet_name: 'psc-ilb-producer-subnetwork'
+      nat_subnet_name: 'psc-ilb-nat'
+    ignore_read_extra:
+      # API normalizes target_service URL format on read/import compared to id input.
+      - 'target_service'
+    steps:
+      - name: 'service_attachment_tunneling_config_update'
+        vars:
+          routing_mode: 'REGIONAL'
+          encapsulation_profile: 'IPV4'
+      - name: 'service_attachment_tunneling_config_update'
+        vars:
+          routing_mode: 'GLOBAL'
+          encapsulation_profile: 'IPV6'
 parameters:
   - name: 'region'
     type: ResourceRef
@@ -167,6 +234,11 @@ properties:
     description: |
       The unique identifier number for the resource. This identifier is defined by the server.
     api_name: id
+    output: true
+  - name: 'creationTimestamp'
+    type: Time
+    description: |
+      Creation timestamp in RFC3339 text format.
     output: true
   - name: 'fingerprint'
     type: Fingerprint
@@ -216,6 +288,11 @@ properties:
           type: String
           description: |
             The URL of the consumer forwarding rule.
+          output: true
+        - name: 'endpointWithId'
+          type: String
+          description: |
+            The URL of a connected endpoint with resource id.
           output: true
         - name: 'status'
           type: String
@@ -382,6 +459,11 @@ properties:
 
       If unspecified, the default propagated connection limit is 250. To explicitly send a zero value, set `send_propagated_connection_limit_if_zero = true`.
     default_from_api: true
+  - name: 'metadata'
+    type: KeyValuePairs
+    description: |
+      Metadata of the service attachment.
+    send_empty_value: true
 virtual_fields:
   - name: 'send_propagated_connection_limit_if_zero'
     description: |

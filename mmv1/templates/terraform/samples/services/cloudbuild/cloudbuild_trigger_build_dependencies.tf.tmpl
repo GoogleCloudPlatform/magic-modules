@@ -1,0 +1,41 @@
+resource "google_cloudbuild_trigger" "{{$.PrimaryResourceId}}" {
+  name     = "{{index $.ResourceIdVars "cloudbuild_trigger_name"}}"
+  location = "us-central1"
+
+  build {
+    step {
+      name = "gcr.io/cloud-builders/gcloud"
+      args = ["version"]
+    }
+
+    dependencies {
+      git_source {
+        repository {
+          url = "{{index $.Vars "git_url"}}"
+        }
+        revision           = "{{index $.Vars "git_revision"}}"
+        dest_path          = "{{index $.Vars "git_dest_path"}}"
+        depth              = {{index $.Vars "git_depth"}}
+        recurse_submodules = {{index $.Vars "git_recurse_submodules"}}
+        fetch_tags         = {{index $.Vars "git_fetch_tags"}}
+      }
+    }
+
+    dependencies {
+      git_source {
+        repository {
+          developer_connect = "{{index $.Vars "dc_link"}}"
+        }
+        revision  = "{{index $.Vars "dc_revision"}}"
+        dest_path = "{{index $.Vars "dc_dest_path"}}"
+      }
+    }
+
+    dependencies {
+      generic_artifact {
+        resource  = "{{index $.Vars "artifact_resource"}}"
+        dest_path = "{{index $.Vars "artifact_dest_path"}}"
+      }
+    }
+  }
+}

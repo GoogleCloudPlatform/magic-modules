@@ -254,6 +254,15 @@ samples:
           ip_collection_url: '"projects/tf-static-byoip/regions/us-central1/publicDelegatedPrefixes/terraform-v6-internal-sub-pdp"'
           secondary_ipv6_cidr: fmt.Sprintf("2600:1904:9:%x::/64", acctest.RandIntRange(t, 96, 175))
         min_version: 'beta'
+  - name: 'subnetwork_internal_ipv6_ula'
+    primary_resource_id: 'subnetwork'
+    exclude_basic_doc: true
+    resource_id_vars:
+      network_name: 'custom-network'
+      subnetwork_name: 'subnetwork'
+    test_vars_overrides:
+      network_name: '"tf-test-" + randomSuffix'
+      subnetwork_name: '"tf-test-" + acctest.RandString(t, 10)'
 virtual_fields:
   - name: send_secondary_ip_range_if_empty
     type: Boolean

@@ -408,7 +408,10 @@ service/developerconnect:
 service/dialogflow:
   resources:
   - google_dialogflow_companion_agent
+  - google_dialogflow_conversation_dataset
   - google_dialogflow_conversation_profile
+  - google_dialogflow_knowledge_base
+  - google_dialogflow_regional_document
   - google_dialogflow_sip_trunk
 service/dialogflow-cx:
   resources:
@@ -420,6 +423,7 @@ service/dialogflow-cx:
   - google_dialogflow_fulfillment
   - google_dialogflow_generator
   - google_dialogflow_intent
+  - google_dialogflow_regional_agent
   - google_dialogflow_tool
   - google_dialogflow_version
 service/discoveryengine:
@@ -813,6 +817,7 @@ service/spanner:
   - google_spanner_.*
 service/speech:
   resources:
+  - google_speech_.*
   - google_speech_to_text_.*
 service/sqladmin-cp:
   resources:
@@ -844,9 +849,15 @@ service/tpu:
 service/transcoder:
   resources:
   - google_transcoder_.*
+service/translate:
+  resources:
+  - google_translate_.*
 service/vectorsearch:
   resources:
   - google_vector_search_.*
+service/vmmigration:
+  resources:
+  - google_vmmigration_.*
 service/vmwareengine:
   resources:
   - google_vmwareengine_.*

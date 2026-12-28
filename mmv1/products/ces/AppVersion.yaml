@@ -603,6 +603,53 @@ properties:
                       This should not be used in scenarios where agent responses are displayed
                       visually.
                     output: true
+              - name: customVoiceSamples
+                type: Array
+                description: |-
+                  Configures custom voice samples for voice cloning.
+                output: true
+                item_type:
+                  type: NestedObject
+                  properties:
+                    - name: consentAudioGcsUri
+                      type: String
+                      description: |-
+                        Consent audio for voice cloning.
+                      output: true
+                    - name: name
+                      type: String
+                      description: |-
+                        The user-defined name for the custom voice sample.
+                      output: true
+                    - name: previewText
+                      type: String
+                      description: |-
+                        Text for synthesizing preview audio for custom voice.
+                      output: true
+                    - name: voiceInstruction
+                      type: String
+                      description: |-
+                        Natural language instructions for voice style, tone, pacing, or
+                        pronunciation.
+                      output: true
+                    - name: voiceInstructionMode
+                      type: String
+                      description: |-
+                        Instruction mode for the voice sample. If unspecified, defaults to
+                        NO_INSTRUCTION.
+                        Possible values:
+                        VOICE_INSTRUCTION_MODE_UNSPECIFIED
+                        NO_INSTRUCTION
+                        GENERATE_INSTRUCTION
+                        CUSTOM_INSTRUCTION
+                        See the [API reference](https://docs.cloud.google.com/customer-engagement-ai/conversational-agents/ps/reference/rest/v1/projects.locations.apps#VoiceInstructionMode) for more details.
+                      output: true
+                    - name: voiceSampleGcsUri
+                      type: String
+                      description: |-
+                        The Cloud Storage URI to the audio sample for voice cloning. The
+                        audio sample should be a mono-channel, 24kHz WAV file.
+                      output: true
               - name: inactivityTimeout
                 type: String
                 description: |-

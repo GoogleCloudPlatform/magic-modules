@@ -42,6 +42,9 @@ type ProviderModel struct {
 	// Generated Products
 {{- range $product := $.Products }}
 	{{ $product.Name }}CustomEndpoint types.String `tfsdk:"{{ underscore $product.Name }}_custom_endpoint"`
+{{- if $product.VersionedUrl }}
+	{{ $product.Name }}VersionedCustomEndpoint types.String `tfsdk:"{{ underscore $product.Name }}_versioned_custom_endpoint"`
+{{- end }}
 {{- end }}
 
 	// Tombstoned

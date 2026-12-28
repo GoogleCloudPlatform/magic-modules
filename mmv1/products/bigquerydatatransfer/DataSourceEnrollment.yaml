@@ -74,7 +74,6 @@ parameters:
     type: String
     required: true
     immutable: true
-    url_param_only: true
     description: |
       The ID of the data source to enroll. For Google Cloud Carbon Footprint exports this is
       `61cede5a-0000-2440-ad42-883d24f8f7b8`. Call `projects.dataSources.list` to see the data
@@ -211,6 +210,11 @@ properties:
           output: true
           description: |
             For list parameters, the max size of the list.
+        - name: 'secretManagerAllowed'
+          type: Boolean
+          output: true
+          description: |
+            If true, the parameter value can be provided through Secret Manager.
     description: |
       Data source parameters.
   - name: 'helpUrl'

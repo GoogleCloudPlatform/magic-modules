@@ -1,0 +1,11 @@
+resource "google_firebase_hosting_custom_domain" "{{$.PrimaryResourceId}}" {
+  provider = google-beta
+
+  project         = "{{index $.TestEnvVars "project_id"}}"
+  site_id         = "{{index $.TestEnvVars "project_id"}}"
+  custom_domain   = "update.source.domain.com"
+  cert_preference = "{{index $.Vars "cert_preference"}}"
+  redirect_target = "{{index $.Vars "redirect_target"}}"
+
+  wait_dns_verification = false
+}

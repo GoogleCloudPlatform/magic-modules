@@ -90,6 +90,33 @@ samples:
       - name: filestore_instance_enterprise
         resource_id_vars:
           instance_name: test-instance
+  - name: filestore_instance_psc
+    primary_resource_id: instance
+    steps:
+      - name: filestore_instance_psc
+        resource_id_vars:
+          instance_name: test-instance
+          network_name: psc-network
+          subnetwork_name: psc-subnet
+          policy_name: psc-policy
+  - name: filestore_instance_tags
+    primary_resource_id: instance
+    exclude_basic_doc: true
+    steps:
+      - name: filestore_instance_tags
+        resource_id_vars:
+          instance_name: instance-
+          tag_key: tag-key
+          tag_value: tag-value
+        test_env_vars:
+          org: ORG_ID
+        test_vars_overrides:
+          tag_key: tags.BootstrapSharedTestOrganizationTagKey(t, "filestore-instances-tagkey", nil)
+          tag_value: tags.BootstrapSharedTestOrganizationTagValue(t, "filestore-instances-tagvalue", tags.BootstrapSharedTestOrganizationTagKey(t, "filestore-instances-tagkey", nil))
+        ignore_read_extra:
+          # reserved_ip_range is not populated in state on import (observed empty after
+          # ImportStateVerify), matching the original handwritten test's ignore list.
+          - networks.0.reserved_ip_range
 virtual_fields:
   - name: desired_replica_state
     type: Enum
@@ -333,6 +360,13 @@ properties:
                 is a shared VPC. If this is not specified, the endpoint would be set up
                 in the VPC host project.
               immutable: true
+            - name: requestedIpAddress
+              type: String
+              description: |
+                The desired IP address for the instance. If not specified, an IP will be automatically allocated.
+                The IP must be from the subnetwork range configured in the Service Connection Policy.
+                This effective IP address is set in the `ip_addresses` field.
+              immutable: true
     min_size: 1
   - name: etag
     type: String
@@ -472,6 +506,13 @@ properties:
                 A timestamp in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits.
                 Examples: "2014-10-02T15:01:23Z" and "2014-10-02T15:01:23.045123456Z"
               output: true
+            - name: stateUpdateTime
+              type: String
+              description: |
+                The time when the replica state was updated.
+                A timestamp in RFC3339 UTC "Zulu" format, with nanosecond resolution and up to nine fractional digits.
+                Examples: "2014-10-02T15:01:23Z" and "2014-10-02T15:01:23.045123456Z"
+              output: true
   - name: directoryServices
     type: NestedObject
     description: |
@@ -512,3 +553,84 @@ properties:
               The groups Organizational Unit (OU) is optional. This parameter is a hint
               to allow faster lookup in the LDAP namespace. In case that this parameter
               is not provided, Filestore instance will query the whole LDAP namespace.
+  - name: state
+    type: String
+    description: |
+      The instance state.
+      Possible values include: `CREATING`, `READY`, `REPAIRING`, `DELETING`, `ERROR`, `RESTORING`, `SUSPENDED`, `SUSPENDING`, `RESUMING`, `REVERTING`, `PROMOTING`.
+    output: true
+  - name: statusMessage
+    type: String
+    description: |
+      Additional information about the instance state, if available.
+    output: true
+  - name: suspensionReasons
+    type: Array
+    description: |
+      Field indicates all the reasons the instance is in "SUSPENDED" state.
+      Possible values include: `KMS_KEY_ISSUE`.
+    output: true
+    item_type:
+      type: String
+  - name: satisfiesPzi
+    type: Boolean
+    description: |
+      Reserved for future use.
+    output: true
+  - name: satisfiesPzs
+    type: Boolean
+    description: |
+      Reserved for future use.
+    output: true
+  - name: customPerformanceSupported
+    type: Boolean
+    description: |
+      Indicates whether this instance supports configuring its performance.
+      If true, the user can configure the instance's performance by using the `performance_config` field.
+    output: true
+  - name: performanceLimits
+    type: NestedObject
+    description: |
+      The enforced performance limits, calculated from the instance's performance configuration.
+    output: true
+    properties:
+      - name: maxIops
+        type: String
+        description: |
+          The maximum IOPS.
+        output: true
+      - name: maxReadIops
+        type: String
+        description: |
+          The maximum read IOPS.
+        output: true
+      - name: maxWriteIops
+        type: String
+        description: |
+          The maximum write IOPS.
+        output: true
+      - name: maxReadThroughputBps
+        type: String
+        description: |
+          The maximum read throughput in bytes per second.
+        output: true
+      - name: maxWriteThroughputBps
+        type: String
+        description: |
+          The maximum write throughput in bytes per second.
+        output: true
+  - name: minCapacityGb
+    type: String
+    description: |
+      The minimum capacity of the instance in GB.
+    output: true
+  - name: maxCapacityGb
+    type: String
+    description: |
+      The maximum capacity of the instance in GB.
+    output: true
+  - name: capacityStepSizeGb
+    type: String
+    description: |
+      The incremental increase or decrease in capacity, designated in some number of GB.
+    output: true

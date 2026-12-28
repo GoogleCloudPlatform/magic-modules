@@ -4,7 +4,10 @@ api_service_name: 'apikeys.googleapis.com'
 api_version: 'v2'
 api_resource_type_kind: 'Key'
 fields:
+  - api_field: 'annotations'
   - api_field: 'displayName'
+  - field: 'effective_annotations'
+    provider_only: true
   - api_field: 'keyString'
   - api_field: 'name'
   - field: 'project'

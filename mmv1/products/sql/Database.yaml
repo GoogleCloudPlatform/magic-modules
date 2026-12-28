@@ -106,3 +106,19 @@ properties:
       This does not include the project ID or instance name.
     required: true
     immutable: true
+  - name: sqlserverDatabaseDetails
+    type: NestedObject
+    description: |
+      Represents a SQL Server database on the Cloud SQL instance.
+    output: true
+    properties:
+      - name: compatibilityLevel
+        type: Integer
+        description: |
+          The version of SQL Server with which the database is to be made compatible.
+        output: true
+      - name: recoveryModel
+        type: String
+        description: |
+          The recovery model of a SQL Server database.
+        output: true

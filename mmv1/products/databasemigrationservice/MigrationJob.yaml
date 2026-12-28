@@ -100,6 +100,50 @@ samples:
           source_sqldb_user: username
         test_vars_overrides:
           network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "alloydb-1")
+  - name: database_migration_service_migration_job_sqlserver_homogeneous
+    primary_resource_id: sqlserver
+    # encryption_options.pvk_password is INPUT_ONLY and never returned by GET responses.
+    ignore_read_extra:
+      - sqlserver_homogeneous_migration_job_config.0.database_backups.0.encryption_options.0.pvk_password
+      - sqlserver_homogeneous_migration_job_config.0.database_backups.1.encryption_options.0.pvk_password
+    resource_id_vars:
+      backups_bucket: sqlserver-backups
+      destination_cp: destination-cp
+      destination_csql: destination-csql
+      migration_id: my-migrationid
+      source_cp: source-cp
+      source_csql: source-csql
+      source_sqldb_cert: cert
+      source_sqldb_pass: password
+      source_sqldb_user: username
+    steps:
+      - name: database_migration_service_migration_job_sqlserver_homogeneous
+      - name: database_migration_service_migration_job_sqlserver_homogeneous_update
+      - name: database_migration_service_migration_job_sqlserver_homogeneous_unset_enc
+      - name: database_migration_service_migration_job_sqlserver_homogeneous_unset_backups
+      - name: database_migration_service_migration_job_sqlserver_homogeneous_unset_config
+  - name: database_migration_service_migration_job_sqlserver_diff_backup
+    primary_resource_id: sqlserver_diff
+    resource_id_vars:
+      destination_cp: destination-cp
+      destination_csql: destination-csql
+      migration_id: my-migrationid
+      source_cp: source-cp
+      source_csql: source-csql
+      source_sqldb_cert: cert
+      source_sqldb_pass: password
+      source_sqldb_user: username
+  - name: database_migration_service_migration_job_sqlserver_dag
+    primary_resource_id: sqlserver_dag
+    resource_id_vars:
+      destination_cp: destination-cp
+      destination_csql: destination-csql
+      migration_id: my-migrationid
+      source_cp: source-cp
+      source_csql: source-csql
+      source_sqldb_cert: cert
+      source_sqldb_pass: password
+      source_sqldb_user: username
 parameters:
   - name: migrationJobId
     type: String
@@ -254,6 +298,99 @@ properties:
         immutable: true
         description: |
           Maximum number of additional subscriptions to use for the migration job.
+  - name: sqlserverHomogeneousMigrationJobConfig
+    type: NestedObject
+    description: |
+      Configuration for SQL Server homogeneous migration.
+    properties:
+      - name: backupFilePattern
+        type: String
+        description: |
+          Pattern that describes the default backup naming strategy. The
+          specified pattern should ensure lexicographical order of backups. The
+          pattern must define one of the following capture group sets:
+          Capture group set #1
+          yy/yyyy - year, 2 or 4 digits mm - month number, 1-12 dd - day of month,
+          1-31 hh - hour of day, 00-23 mi - minutes, 00-59 ss - seconds, 00-59
+          Example: For backup file TestDB_20230802_155400.trn, use pattern:
+          `(?<database>.*)_backup_(?<yyyy>\d{4})(?<mm>\d{2})(?<dd>\d{2})_(?<hh>\d{2})(?<mi>\d{2})(?<ss>\d{2}).trn`
+          Capture group set #2
+          timestamp - unix timestamp
+          Example: For backup file TestDB.1691448254.trn, use pattern:
+          `(?<database>.*)\.(?<timestamp>\d*).trn` or
+          `(?<database>.*)\.(?<epoch>\d*).trn`
+      - name: databaseBackups
+        type: Array
+        description: |
+          Backup details per database in Cloud Storage.
+        # encryption_options.pvk_password is INPUT_ONLY and omitted by GET responses;
+        # ignore_read is unsupported inside arrays of nested objects, so this custom
+        # flattener preserves pvk_password from state per database entry.
+        custom_flatten: templates/terraform/custom_flatten/dms_migration_job_sqlserver_database_backups.go.tmpl
+        item_type:
+          type: NestedObject
+          properties:
+            - name: database
+              type: String
+              required: true
+              description: |
+                Name of a SQL Server database for which to define backup configuration.
+            - name: encryptionOptions
+              type: NestedObject
+              description: |
+                Encryption settings for the database. Required if provided database backups
+                are encrypted. Encryption settings include path to certificate, path to
+                certificate private key, and key password.
+              properties:
+                - name: certPath
+                  type: String
+                  required: true
+                  description: |
+                    Path to the Certificate (.cer) in Cloud Storage, in the form
+                    `gs://bucketName/fileName`. The instance must have write permissions
+                    to the bucket and read access to the file.
+                - name: pvkPath
+                  type: String
+                  required: true
+                  description: |
+                    Path to the Certificate Private Key (.pvk) in Cloud Storage, in the
+                    form `gs://bucketName/fileName`. The instance must have write
+                    permissions to the bucket and read access to the file.
+                - name: pvkPassword
+                  type: String
+                  required: true
+                  sensitive: true
+                  description: |
+                    Password that encrypts the private key.
+      - name: useDiffBackup
+        type: Boolean
+        immutable: true
+        description: |
+          Enable differential backups.
+      - name: promoteWhenReady
+        type: Boolean
+        description: |
+          Promote databases when ready.
+      - name: dagConfig
+        type: NestedObject
+        immutable: true
+        description: |
+          Configuration for distributed availability group (DAG) for the SQL Server
+          homogeneous migration.
+        properties:
+          - name: sourceAg
+            type: String
+            required: true
+            immutable: true
+            description: |
+              The name of the source availability group. Only used by DAG migrations.
+          - name: linkedServer
+            type: String
+            required: true
+            immutable: true
+            description: |
+              The name of the linked server that points to the source SQL Server
+              instance. Only used by DAG migrations.
   - name: dumpPath
     type: String
     description: |
@@ -368,6 +505,53 @@ properties:
                       description: |
                         The category of the migration job object: `DATABASE`,
                         `SCHEMA`, or `TABLE`.
+                      immutable: true
+                      enum_values:
+                        - DATABASE
+                        - SCHEMA
+                        - TABLE
+                    - name: database
+                      type: String
+                      description: |
+                        The database name. Required only if the object uses
+                        a database name as part of its unique identifier.
+                      immutable: true
+                    - name: schema
+                      type: String
+                      description: |
+                        The schema name. Required only if the object uses
+                        a schema name as part of its unique identifier.
+                      immutable: true
+                    - name: table
+                      type: String
+                      description: |
+                        The table name. Required only if the object is a level
+                        below database or schema.
+                      immutable: true
+          - name: excludedObjectConfigs
+            type: Array
+            description: |
+              The list of objects to be excluded from the migration. Should only
+              be set when `objects_selection_type` is `SPECIFIED_OBJECTS` for
+              PostgreSQL native logical migration jobs. Exclusion takes precedence
+              over inclusion in `object_configs`.
+            immutable: true
+            item_type:
+              type: NestedObject
+              properties:
+                - name: objectIdentifier
+                  type: NestedObject
+                  description: |
+                    The identifier of the migration job object to exclude.
+                  immutable: true
+                  properties:
+                    - name: type
+                      type: Enum
+                      required: true
+                      description: |
+                        The category of the migration job object: `DATABASE`,
+                        `SCHEMA`, or `TABLE`. Note that `DATABASE` level exclusion
+                        is not supported.
                       immutable: true
                       enum_values:
                         - DATABASE

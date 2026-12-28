@@ -12,6 +12,9 @@ if d.HasChange("edition") {
 if d.HasChange("default_backup_schedule_type") {
   updateMask = append(updateMask, "defaultBackupScheduleType")
 }
+if d.HasChange("free_instance_metadata.0.expire_behavior") {
+  updateMask = append(updateMask, "freeInstanceMetadata.expireBehavior")
+}
 if d.HasChange("num_nodes") {
 	updateMask = append(updateMask, "nodeCount")
 }

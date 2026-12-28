@@ -33,8 +33,8 @@ the [API]({{$.References.Api}}).
 ## Example Usage
 
 ```hcl
-{{- if $.Samples }}
-{{- $sample := index $.Samples 0 }}
+{{- if $.DocSamples }}
+{{- $sample := index $.DocSamples 0 }}
 data "{{$.TerraformName}}" "default" {
 {{- if eq $.MinVersionObj.Name "beta" }}
   provider = google-beta
@@ -55,7 +55,7 @@ The following arguments are supported:
 {{- range $p := $.AllUserProperties }}
   {{- range $field := $.DatasourceRequiredFields }}
     {{- if eq (underscore $p.Name) (underscore $field) }}
-      {{- trimTemplate "property_documentation.html.markdown.tmpl" $p -}}
+      {{- trimTemplate "property_documentation.html.markdown.tmpl" ($p.AsDatasourceArgument true) -}}
     {{- end }}
   {{- end }}
 {{- end }}
@@ -63,7 +63,7 @@ The following arguments are supported:
 {{- range $p := $.AllUserProperties }}
   {{- range $field := $.DatasourceOptionalFields }}
     {{- if eq (underscore $p.Name) (underscore $field) }}
-      {{- trimTemplate "property_documentation.html.markdown.tmpl" $p -}}
+      {{- trimTemplate "property_documentation.html.markdown.tmpl" ($p.AsDatasourceArgument false) -}}
     {{- end }}
   {{- end }}
 {{- end }}

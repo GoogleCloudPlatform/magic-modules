@@ -20,33 +20,37 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 
 	// For Single field indexes, we put the field configuration on the index to avoid forced nesting.
 	// Push all order/arrayConfig down into a single element fields list.
-	l = indexConfig["indexes"].(*schema.Set).List()
-	transformedIndexes := make([]interface{}, 0, len(l))
-	for _, raw := range l {
-		if raw == nil {
-			continue
-		}
-		original := raw.(map[string]interface{})
-		transformed := make(map[string]interface{})
-		transformedField := make(map[string]interface{})
+	if rawIndexes, ok := indexConfig["indexes"]; ok && rawIndexes != nil {
+		l = rawIndexes.(*schema.Set).List()
+		transformedIndexes := make([]interface{}, 0, len(l))
+		for _, raw := range l {
+			if raw == nil {
+				continue
+			}
+			original := raw.(map[string]interface{})
+			transformed := make(map[string]interface{})
+			transformedField := make(map[string]interface{})
 
-		if val := reflect.ValueOf(original["query_scope"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
-			transformed["queryScope"] = original["query_scope"]
-		}
+			if val := reflect.ValueOf(original["query_scope"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+				transformed["queryScope"] = original["query_scope"]
+			}
 
-		if val := reflect.ValueOf(original["order"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
-			transformedField["order"] = original["order"]
-		}
+			if val := reflect.ValueOf(original["order"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+				transformedField["order"] = original["order"]
+			}
 
-		if val := reflect.ValueOf(original["array_config"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
-			transformedField["arrayConfig"] = original["array_config"]
-		}
-		transformed["fields"] = [1]interface{}{
-			transformedField,
-		}
+			if val := reflect.ValueOf(original["array_config"]); val.IsValid() && !tpgresource.IsEmptyValue(val) {
+				transformedField["arrayConfig"] = original["array_config"]
+			}
+			transformed["fields"] = [1]interface{}{
+				transformedField,
+			}
 
-		transformedIndexes = append(transformedIndexes, transformed)
+			transformedIndexes = append(transformedIndexes, transformed)
+		}
+		if len(transformedIndexes) > 0 {
+			transformedIndexConfig["indexes"] = transformedIndexes
+		}
 	}
-	transformedIndexConfig["indexes"] = transformedIndexes
 	return transformedIndexConfig, nil
 }

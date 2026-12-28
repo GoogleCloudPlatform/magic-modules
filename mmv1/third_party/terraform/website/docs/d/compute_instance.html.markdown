@@ -111,6 +111,10 @@ The following arguments are supported:
 
 * `key_revocation_action_type` - Action to be taken when a customer's encryption key is revoked.
 
+* `local_ssd_encryption_mode` - Specifies which method is used for encrypting the Local SSDs attached to the VM.
+
+* `private_ipv6_google_access` - The private IPv6 google access type for the VM.
+
 ---
 
 <a name="nested_boot_disk"></a>The `boot_disk` block supports:
@@ -125,6 +129,22 @@ The following arguments are supported:
 * `source` - The name or self_link of an existing disk (such as those managed by
     `google_compute_disk`) that was attached to the instance.
 
+* `architecture` - The architecture of the attached disk.
+
+* `boot` - Indicates that this is a boot disk.
+
+* `index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `kind` - Type of the resource. Always `compute#attachedDisk` for attached disks.
+
+* `licenses` - Any valid publicly visible licenses.
+
+* `saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
+
+* `shielded_instance_initial_state` - Any shielded instance initial state. Structure is [documented below](#nested_disk_shielded_instance_initial_state).
+
+* `type` - Specifies the type of the disk, either `SCRATCH` or `PERSISTENT`.
+
 <a name="nested_initialize_params"></a>The `initialize_params` block supports:
 
 * `size` - The size of the image in gigabytes.
@@ -137,9 +157,27 @@ The following arguments are supported:
 
 * `resource_policies` - A list of self_links to resource policies attached to the selected `boot_disk`
 
+* `description` - An optional description of the disk.
+
+* `disk_name` - Specifies the disk name.
+
+* `licenses` - A list of publicly visible licenses. Reserved for Google's use.
+
 <a name="nested_scratch_disk"></a>The `scratch_disk` block supports:
 
 * `interface` - The disk interface used for attaching this disk. One of `SCSI` or `NVME`.
+
+* `architecture` - The architecture of the attached disk.
+
+* `boot` - Indicates that this is a boot disk.
+
+* `index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `kind` - Type of the resource. Always `compute#attachedDisk` for attached disks.
+
+* `saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
+
+* `type` - Specifies the type of the disk, either `SCRATCH` or `PERSISTENT`.
 
 <a name="nested_attached_disk"></a>The `attached_disk` block supports:
 
@@ -149,6 +187,38 @@ The following arguments are supported:
     under `/dev/disk/by-id/`
 
 * `mode` - Read/write mode for the disk. One of `"READ_ONLY"` or `"READ_WRITE"`.
+
+* `architecture` - The architecture of the attached disk.
+
+* `boot` - Indicates that this is a boot disk.
+
+* `index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `kind` - Type of the resource. Always `compute#attachedDisk` for attached disks.
+
+* `licenses` - Any valid publicly visible licenses.
+
+* `saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
+
+* `shielded_instance_initial_state` - Any shielded instance initial state. Structure is [documented below](#nested_disk_shielded_instance_initial_state).
+
+* `type` - Specifies the type of the disk, either `SCRATCH` or `PERSISTENT`.
+
+<a name="nested_disk_shielded_instance_initial_state"></a>The `shielded_instance_initial_state` block contains:
+
+* `dbs` - The Key Database (db). Structure is [documented below](#nested_disk_shielded_instance_initial_state_file_content_buffer).
+
+* `dbxs` - The forbidden key database (dbx). Structure is [documented below](#nested_disk_shielded_instance_initial_state_file_content_buffer).
+
+* `keks` - The Key Exchange Key (KEK). Structure is [documented below](#nested_disk_shielded_instance_initial_state_file_content_buffer).
+
+* `pk` - The Platform Key (PK). Structure is [documented below](#nested_disk_shielded_instance_initial_state_file_content_buffer).
+
+<a name="nested_disk_shielded_instance_initial_state_file_content_buffer"></a>The `dbs`, `dbxs`, `keks`, and `pk` blocks contain:
+
+* `content` - The raw content in the secure keys file.
+
+* `file_type` - The file type of source file.
 
 <a name="nested_network_interface"></a>The `network_interface` block supports:
 
@@ -172,6 +242,8 @@ The following arguments are supported:
 * `service_class_id` - Producer Service's Service class Id for the region of this network interface. Can only be used with `network_attachment`. It is not possible to use on its own; however, `network_attachment` can be used without `service_class_id`.
 
 <a name="nested_access_config"></a>The `access_config` block supports:
+
+* `name` - The name of this access configuration.
 
 * `nat_ip` - The IP address that is be 1:1 mapped to the instance's
     network ip.
@@ -210,6 +282,20 @@ The following arguments are supported:
 * `provisioning_model` - Describe the type of provisioning model for the instance. Can be `STANDARD`, `SPOT`, `FLEX_START`, or `RESERVATION_BOUND`.
 
 * `instance_termination_action` - Describe the type of termination action for `SPOT` VM. Can be `STOP` or `DELETE`.  Read more on [here](https://cloud.google.com/compute/docs/instances/create-use-spot) 
+
+* `graceful_shutdown` - Settings for the instance to perform a graceful shutdown. Structure is [documented below](#nested_graceful_shutdown).
+
+<a name="nested_graceful_shutdown"></a>The `graceful_shutdown` block supports:
+
+* `enabled` - Opts-in for graceful shutdown.
+
+* `max_duration` - The time allotted for the instance to gracefully shut down. Structure is [documented below](#nested_max_duration).
+
+<a name="nested_max_duration"></a>The `max_duration` block supports:
+
+* `seconds` - Span of time at a resolution of a second.
+
+* `nanos` - Span of time that's a fraction of a second at nanosecond resolution.
 
 <a name="nested_guest_accelerator"></a>The `guest_accelerator` block supports:
 

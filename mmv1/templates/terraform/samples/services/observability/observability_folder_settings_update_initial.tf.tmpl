@@ -1,0 +1,37 @@
+resource "google_folder" "test_folder" {
+  display_name        = "tf-test-%{random_suffix}"
+  parent              = "organizations/{{index $.TestEnvVars "org_id"}}"
+  deletion_protection = false
+}
+
+# Add a delay to allow the folder creation to propagate before reading settings
+resource "time_sleep" "wait_for_folder" {
+  create_duration = "90s"
+  depends_on      = [google_folder.test_folder]
+}
+
+data "google_observability_folder_settings" "settings_data" {
+  folder     = google_folder.test_folder.folder_id
+  location   = "us"
+  depends_on = [time_sleep.wait_for_folder]
+}
+
+# Added this to bridge the gap between discovery and IAM usage
+resource "time_sleep" "wait_for_sa_propagation" {
+  create_duration = "60s"
+  depends_on      = [data.google_observability_folder_settings.settings_data]
+}
+
+resource "google_kms_crypto_key_iam_member" "iam" {
+  crypto_key_id = "{{index $.ResourceIdVars "kms_key_name"}}"
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = "serviceAccount:${data.google_observability_folder_settings.settings_data.service_account_id}"
+  depends_on    = [time_sleep.wait_for_sa_propagation]
+}
+
+resource "google_observability_folder_settings" "{{$.PrimaryResourceId}}" {
+  location     = "us"
+  folder       = google_folder.test_folder.folder_id
+  kms_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
+  depends_on   = [google_kms_crypto_key_iam_member.iam]
+}

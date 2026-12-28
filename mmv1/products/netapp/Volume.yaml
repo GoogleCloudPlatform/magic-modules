@@ -78,6 +78,91 @@ samples:
           network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
         ignore_read_extra:
           - deletion_policy
+  - name: netapp_volume_block_update
+    primary_resource_id: test_volume
+    exclude_basic_doc: true
+    resource_id_vars:
+      pool_name: test-pool
+      host_group_name: test-host-group
+      host_group2_name: test-host2-group
+      volume_name: test_volume
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: netapp_volume_block_update_initial
+      - name: netapp_volume_block_update
+  - name: netapp_volume_large_capacity_scale_type
+    primary_resource_id: test_volume
+    exclude_basic_doc: true
+    resource_id_vars:
+      pool_name: test-pool
+      volume_name: test_volume
+      share_name: volume-
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: netapp_volume_large_capacity_scale_type
+        vars:
+          capacity_gib: 13312
+      - name: netapp_volume_large_capacity_scale_type
+        vars:
+          capacity_gib: 13311
+  - name: netapp_volume_nfsv4_update
+    primary_resource_id: test_volume
+    exclude_basic_doc: true
+    resource_id_vars:
+      pool_name: test-pool
+      volume_name: test-volume
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: netapp_volume_nfsv4_update
+        vars:
+          snap_reserve: 10
+          has_root_access: true
+      - name: netapp_volume_nfsv4_update
+        vars:
+          snap_reserve: 20
+          has_root_access: false
+  - name: netapp_volume_auto_tiered_update
+    primary_resource_id: test_volume
+    exclude_basic_doc: true
+    external_providers:
+      - time
+    resource_id_vars:
+      pool_name: pool
+      volume_name: volume
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: netapp_volume_auto_tiered_update
+        vars:
+          cooling_threshold_days: 31
+      - name: netapp_volume_auto_tiered_update
+        vars:
+          cooling_threshold_days: 20
+  - name: netapp_volume_flex_auto_tier_update
+    primary_resource_id: test_volume
+    exclude_basic_doc: true
+    resource_id_vars:
+      pool_name: pool
+      volume_name: volume
+      network_name: test-network
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "gcnv-network-config-3", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: netapp_volume_flex_auto_tier_update
+        vars:
+          cooling_threshold_days: 31
+          hot_tier_bypass_mode_enabled: false
+      - name: netapp_volume_flex_auto_tier_update
+        vars:
+          cooling_threshold_days: 20
+          hot_tier_bypass_mode_enabled: true
 virtual_fields:
   - name: deletion_policy
     description: |
@@ -636,6 +721,10 @@ properties:
   - name: cacheParameters
     type: NestedObject
     description: Cache parameters for the volume.
+    update_mask_fields:
+      - 'cache_parameters.cache_config.cifs_change_notify_enabled'
+      - 'cache_parameters.cache_config.cache_pre_populate'
+      - 'cache_parameters.cache_config.writeback_enabled'
     properties:
       - name: peerVolumeName
         type: String
@@ -653,6 +742,8 @@ properties:
         type: Array
         description: |
           Required. List of IC LIF addresses of the origin volume's ONTAP cluster.
+        # The NetApp API does not return peerIpAddresses in GET responses.
+        ignore_read: true
         item_type:
           type: String
       - name: enableGlobalFileLock
@@ -687,11 +778,41 @@ properties:
       - name: cacheConfig
         type: NestedObject
         description: Optional. Configuration of the cache volume.
+        default_from_api: true
         properties:
           - name: cifsChangeNotifyEnabled
             type: Boolean
             description: |
               Optional. Flag indicating whether a CIFS change notification is enabled for the FlexCache volume.
+          - name: writebackEnabled
+            type: Boolean
+            description: |
+              Flag indicating whether writeback is enabled for the FlexCache volume.
+            send_empty_value: true
+          - name: cachePrePopulate
+            type: NestedObject
+            description: |
+              Pre-populate cache volume with data from the origin volume.
+              This field is not supported during volume creation and can only be set on update once the cache volume is peered.
+            default_from_api: true
+            properties:
+              - name: pathList
+                type: Array
+                description: |
+                  List of directory-paths to be pre-populated for the FlexCache volume.
+                item_type:
+                  type: String
+              - name: excludePathList
+                type: Array
+                description: |
+                  List of directory-paths to be excluded for pre-population for the FlexCache volume.
+                item_type:
+                  type: String
+              - name: recursion
+                type: Boolean
+                description: |
+                  Flag indicating whether the directories listed with the `path_list` need to be recursively pre-populated.
+                send_empty_value: true
   - name: blockDevices
     type: Array
     description: |

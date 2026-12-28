@@ -1,0 +1,134 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google LLC. All Rights Reserved.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	if v == nil {
+		return v
+	}
+	l := v.([]interface{})
+
+	// Collect deduplicated auto-created (pscAutoConnection) endpoints from the API response.
+	// GET expands each auto-created connection into two ConnectionDetail entries (discovery and
+	// port-mapping) with identical (network, projectId) and also appends user-created
+	// pscConnection entries managed by google_redis_cluster_user_created_connections.
+	type autoConnKey struct {
+		network   string
+		projectID string
+	}
+	apiEndpoints := make([]interface{}, 0, len(l))
+	apiPresent := make(map[autoConnKey]bool)
+
+	for _, raw := range l {
+		original, ok := raw.(map[string]interface{})
+		if !ok || len(original) < 1 {
+			continue
+		}
+		rawConns, ok := original["connections"].([]interface{})
+		if !ok {
+			continue
+		}
+		seenInEndpoint := make(map[autoConnKey]bool)
+		conns := make([]interface{}, 0, len(rawConns))
+		for _, rawConn := range rawConns {
+			connMap, ok := rawConn.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			autoRaw, ok := connMap["pscAutoConnection"].(map[string]interface{})
+			if !ok || len(autoRaw) == 0 {
+				// Ignore user-created pscConnection entries.
+				continue
+			}
+			network, _ := autoRaw["network"].(string)
+			projectID, _ := autoRaw["projectId"].(string)
+			if network == "" && projectID == "" {
+				continue
+			}
+			key := autoConnKey{network: network, projectID: projectID}
+			apiPresent[key] = true
+			if seenInEndpoint[key] {
+				continue
+			}
+			seenInEndpoint[key] = true
+			conns = append(conns, map[string]interface{}{
+				"psc_auto_connection": []interface{}{
+					map[string]interface{}{
+						"network":    network,
+						"project_id": projectID,
+					},
+				},
+			})
+		}
+		if len(conns) == 0 {
+			continue
+		}
+		apiEndpoints = append(apiEndpoints, map[string]interface{}{
+			"connections": conns,
+		})
+	}
+
+	// Non-authoritative filtering: when cluster_endpoints is already tracked in state/config,
+	// preserve only the configured auto-created endpoints that still exist on the server, in
+	// config order. When state has no cluster_endpoints (e.g. terraform import, data source read,
+	// or initial read of a psc_configs cluster), return all deduplicated auto-created endpoints.
+	if d != nil {
+		if configured, ok := d.Get("cluster_endpoints").([]interface{}); ok && len(configured) > 0 {
+			filtered := make([]interface{}, 0, len(configured))
+			for _, rawEp := range configured {
+				epMap, ok := rawEp.(map[string]interface{})
+				if !ok {
+					continue
+				}
+				rawConns, ok := epMap["connections"].([]interface{})
+				if !ok {
+					continue
+				}
+				matchedConns := make([]interface{}, 0, len(rawConns))
+				for _, rawConn := range rawConns {
+					connMap, ok := rawConn.(map[string]interface{})
+					if !ok {
+						continue
+					}
+					autoList, ok := connMap["psc_auto_connection"].([]interface{})
+					if !ok || len(autoList) == 0 {
+						continue
+					}
+					autoMap, ok := autoList[0].(map[string]interface{})
+					if !ok {
+						continue
+					}
+					network, _ := autoMap["network"].(string)
+					projectID, _ := autoMap["project_id"].(string)
+					if !apiPresent[autoConnKey{network: network, projectID: projectID}] {
+						continue
+					}
+					matchedConns = append(matchedConns, map[string]interface{}{
+						"psc_auto_connection": []interface{}{
+							map[string]interface{}{
+								"network":    network,
+								"project_id": projectID,
+							},
+						},
+					})
+				}
+				if len(matchedConns) > 0 {
+					filtered = append(filtered, map[string]interface{}{
+						"connections": matchedConns,
+					})
+				}
+			}
+			return filtered
+		}
+	}
+
+	return apiEndpoints
+}

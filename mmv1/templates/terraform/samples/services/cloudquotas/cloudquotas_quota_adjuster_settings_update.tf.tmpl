@@ -1,0 +1,7 @@
+data "google_project" "project" {
+}
+
+resource "google_cloud_quotas_quota_adjuster_settings" "{{$.PrimaryResourceId}}" {
+  parent     = "projects/${data.google_project.project.number}"
+  enablement = "{{index $.Vars "enablement"}}"
+}

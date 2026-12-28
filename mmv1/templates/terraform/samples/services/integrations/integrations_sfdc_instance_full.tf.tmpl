@@ -1,0 +1,20 @@
+resource "google_integrations_auth_config" "auth_config" {
+  location     = "{{index $.Vars "location"}}"
+  display_name = "{{index $.ResourceIdVars "auth_config_name"}}"
+  decrypted_credential {
+    credential_type = "USERNAME_AND_PASSWORD"
+    username_and_password {
+      username = "test-username"
+      password = "test-password"
+    }
+  }
+}
+
+resource "google_integrations_sfdc_instance" "{{$.PrimaryResourceId}}" {
+  location          = "{{index $.Vars "location"}}"
+  display_name      = "{{index $.ResourceIdVars "sfdc_instance_name"}}"
+  description       = "Full SFDC instance created via Terraform"
+  sfdc_org_id       = "00D000000000001"
+  service_authority = "{{index $.ResourceIdVars "service_authority"}}.my.salesforce.com"
+  auth_config_id    = [basename(google_integrations_auth_config.auth_config.name)]
+}

@@ -10,6 +10,10 @@ import (
 )
 
 func TestAccHealthcareWorkspace_update(t *testing.T) {
+	// Healthcare Data Engine (Data Mapper workspaces) has been deprecated and discontinued;
+	// dataMapperWorkspaces endpoints return 404 Method not found across v1, v1beta1, and v1alpha2.
+	t.Skip("Healthcare Data Engine (Data Mapper workspaces) has been deprecated and discontinued")
+
 	t.Parallel()
 
 	context := map[string]interface{}{

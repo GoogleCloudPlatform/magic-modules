@@ -1,0 +1,36 @@
+resource "google_ces_app" "{{$.PrimaryResourceId}}" {
+  app_id       = "{{index $.ResourceIdVars "app_id"}}"
+  location     = "us"
+  display_name = "{{index $.ResourceIdVars "display_name"}}"
+
+  logging_settings {
+    conversation_logging_settings {
+      disable_conversation_logging = true
+    }
+  }
+
+  variable_declarations {
+    name        = "items_list"
+    description = "Array variable with item count constraints"
+    schema {
+      type = "ARRAY"
+    }
+  }
+
+  variable_declarations {
+    name        = "score"
+    description = "Number variable with value bounds"
+    schema {
+      type = "NUMBER"
+    }
+  }
+
+  default_channel_profile {
+    channel_type = "WEB_UI"
+    profile_id   = "profile-id"
+  }
+
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+}

@@ -1,5 +1,4 @@
 resource "google_compute_instance" "vm" {
-  provider     = google-beta
   name         = "{{index $.ResourceIdVars "vm_name"}}"
   machine_type = "e2-medium"
 
@@ -15,7 +14,6 @@ resource "google_compute_instance" "vm" {
 }
 
 resource "google_compute_machine_image" "{{$.PrimaryResourceId}}" {
-  provider        = google-beta
   name            = "{{index $.ResourceIdVars "image_name"}}"
   source_instance = google_compute_instance.vm.self_link
 }

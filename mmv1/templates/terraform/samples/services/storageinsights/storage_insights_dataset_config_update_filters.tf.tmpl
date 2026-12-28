@@ -1,0 +1,21 @@
+resource "google_storage_insights_dataset_config" "{{$.PrimaryResourceId}}" {
+  location              = "us-central1"
+  dataset_config_id     = "{{index $.ResourceIdVars "dataset_config_id"}}"
+  retention_period_days = 1
+  organization_scope    = true
+  identity {
+    type = "IDENTITY_TYPE_PER_CONFIG"
+  }
+  include_newly_created_buckets = false
+  exclude_cloud_storage_locations {
+    locations = ["us-east1", "europe-west2"]
+  }
+  include_cloud_storage_buckets {
+    cloud_storage_buckets {
+      bucket_name = "gs://sample-bucket1/"
+    }
+    cloud_storage_buckets {
+      bucket_prefix_regex = "gs://sample*/"
+    }
+  }
+}

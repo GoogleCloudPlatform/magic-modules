@@ -13,6 +13,8 @@
 # limitations under the License.
 name: OrganizationAccessPolicy
 api_resource_type_kind: AccessPolicy
+api_variant_patterns:
+  - organizations/{organization}/locations/{location}/accessPolicies/{accessPolicy}
 description: |-
   Represents an IAM v3 Access Policy parented by a Google Cloud Organization. This policy
   defines rules that allow or deny access to resources within the specified organization based on principals and conditions.

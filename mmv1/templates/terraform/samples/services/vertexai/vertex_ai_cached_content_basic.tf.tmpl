@@ -1,0 +1,17 @@
+data "google_project" "project" {}
+
+resource "google_vertex_ai_cached_content" "{{$.PrimaryResourceId}}" {
+  region = "asia-northeast1"
+  model  = "projects/${data.google_project.project.project_id}/locations/asia-northeast1/publishers/google/models/gemini-3.8-flash"
+
+  contents = jsonencode([
+    {
+      role = "user"
+      parts = [
+        {
+          text = join(" ", [for i in range(250) : "Token ${i}: Vertex AI explicit context caching stores prompt prefixes and system instructions for reuse across requests."])
+        }
+      ]
+    }
+  ])
+}

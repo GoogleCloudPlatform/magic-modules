@@ -228,6 +228,36 @@ func TestDatabaseVersionDiffSuppress(t *testing.T) {
 	}
 }
 
+func TestIsDatabaseVersionDowngrade(t *testing.T) {
+	cases := map[string]struct {
+		oldVersion, newVersion string
+		want                   bool
+	}{
+		"postgres major downgrade":              {"POSTGRES_18", "POSTGRES_16", true},
+		"postgres major upgrade":                {"POSTGRES_16", "POSTGRES_18", false},
+		"postgres two-part to single-part":      {"POSTGRES_9_6", "POSTGRES_10", false},
+		"postgres single-part to two-part":      {"POSTGRES_10", "POSTGRES_9_6", true},
+		"mysql major downgrade":                 {"MYSQL_8_0", "MYSQL_5_7", true},
+		"mysql minor downgrade":                 {"MYSQL_8_0_40", "MYSQL_8_0_31", true},
+		"mysql minor to unpinned is not":        {"MYSQL_8_0_31", "MYSQL_8_0", false},
+		"mysql upgrade":                         {"MYSQL_8_0_41", "MYSQL_8_4", false},
+		"sqlserver year downgrade":              {"SQLSERVER_2025_STANDARD", "SQLSERVER_2022_STANDARD", true},
+		"sqlserver edition change same year":    {"SQLSERVER_2022_ENTERPRISE", "SQLSERVER_2022_STANDARD", false},
+		"sqlserver year upgrade":                {"SQLSERVER_2019_STANDARD", "SQLSERVER_2022_ENTERPRISE", false},
+		"engine change is not a downgrade":      {"POSTGRES_16", "MYSQL_8_0", false},
+		"unparseable version is not downgraded": {"POSTGRES_16", "POSTGRES_LATEST", false},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := isDatabaseVersionDowngrade(tc.oldVersion, tc.newVersion); got != tc.want {
+				t.Fatalf("isDatabaseVersionDowngrade(%q, %q) = %t, want %t", tc.oldVersion, tc.newVersion, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestDatabaseCenterIntegrationDiffSuppress(t *testing.T) {
 	cases := map[string]struct {
 		Old, New       string

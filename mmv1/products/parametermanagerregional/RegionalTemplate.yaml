@@ -20,7 +20,6 @@ references:
   guides:
     Parameter templates overview: https://cloud.google.com/secret-manager/parameter-manager/docs/parameter-templates-overview
 base_url: projects/{{project}}/locations/{{location}}/templates
-min_version: beta
 self_link: projects/{{project}}/locations/{{location}}/templates/{{template_id}}
 create_url: projects/{{project}}/locations/{{location}}/templates?template_id={{template_id}}
 update_mask: true
@@ -30,14 +29,12 @@ import_format:
 samples:
   - name: regional_template_basic
     primary_resource_id: regional-template-basic
-    min_version: beta
     steps:
       - name: regional_template_basic
         resource_id_vars:
           template_id: regional_template
   - name: regional_template_full
     primary_resource_id: regional-template-full
-    min_version: beta
     steps:
       - name: regional_template_full
         resource_id_vars:
