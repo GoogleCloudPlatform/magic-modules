@@ -161,8 +161,8 @@ resource "google_compute_reservation" "reservation" {
 func testAccComputeReservation_deleteAtTime(reservationName, time string) string {
 	return fmt.Sprintf(`
 resource "google_compute_reservation" "reservation" {
-  name           = "%s"
-  zone           = "us-central1-c"
+  name = "%s"
+  zone = "us-central1-c"
   delete_at_time = "%s"
 
   specific_reservation {
@@ -181,8 +181,8 @@ resource "google_compute_reservation" "reservation" {
   name = "%s"
   zone = "us-central1-c"
   delete_after_duration {
-    seconds = %d
-    nanos   = 0
+	seconds = %d
+	nanos = 0
   }
 
   specific_reservation {
@@ -193,6 +193,27 @@ resource "google_compute_reservation" "reservation" {
   }
 }
 `, reservationName, duration)
+}
+
+func testAccComputeReservation_deleteAtTime_deleteAfterDuration(reservationName, time string, duration int64) string {
+	return fmt.Sprintf(`
+resource "google_compute_reservation" "reservation" {
+  name = "%s"
+  zone = "us-central1-c"
+  delete_at_time = "%s"
+  delete_after_duration {
+	seconds = %d
+	nanos = 0
+  }
+
+  specific_reservation {
+    count = 1
+    instance_properties {
+      machine_type = "e2-standard-2"
+    }
+  }
+}
+`, reservationName, time, duration)
 }
 
 func testAccComputeReservation_deleteAfterDurationClear(reservationName string) string {
@@ -209,27 +230,6 @@ resource "google_compute_reservation" "reservation" {
   }
 }
 `, reservationName)
-}
-
-func testAccComputeReservation_deleteAtTime_deleteAfterDuration(reservationName, time string, duration int64) string {
-	return fmt.Sprintf(`
-resource "google_compute_reservation" "reservation" {
-  name           = "%s"
-  zone           = "us-central1-c"
-  delete_at_time = "%s"
-  delete_after_duration {
-    seconds = %d
-    nanos   = 0
-  }
-
-  specific_reservation {
-    count = 1
-    instance_properties {
-      machine_type = "e2-standard-2"
-    }
-  }
-}
-`, reservationName, time, duration)
 }
 
 // Validates that params.resource_manager_tags is accepted at creation (input-only, ForceNew).

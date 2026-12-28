@@ -130,10 +130,9 @@ func TestComputeReservationUpdate_pathsAndMultiFieldIsolation(t *testing.T) {
 	r := ResourceComputeReservation()
 
 	oldCfg := map[string]interface{}{
-		"name":                          "my-res",
-		"zone":                          "us-central1-a",
-		"project":                       "my-project",
-		"specific_reservation_required": true,
+		"name":    "my-res",
+		"zone":    "us-central1-a",
+		"project": "my-project",
 		"specific_reservation": []interface{}{map[string]interface{}{
 			"count":               1,
 			"instance_properties": []interface{}{map[string]interface{}{"machine_type": "n2-standard-2"}},
@@ -148,13 +147,12 @@ func TestComputeReservationUpdate_pathsAndMultiFieldIsolation(t *testing.T) {
 		"reservation_sharing_policy": []interface{}{map[string]interface{}{
 			"service_share_type": "DISALLOW_ALL",
 		}},
+		"specific_reservation_required": true,
 	}
 	newCfg := map[string]interface{}{
-		"name":                          "my-res",
-		"zone":                          "us-central1-a",
-		"project":                       "my-project",
-		"specific_reservation_required": false,
-		"delete_at_time":                "2030-01-01T00:00:00Z",
+		"name":    "my-res",
+		"zone":    "us-central1-a",
+		"project": "my-project",
 		"specific_reservation": []interface{}{map[string]interface{}{
 			"count":               2,
 			"instance_properties": []interface{}{map[string]interface{}{"machine_type": "n2-standard-2"}},
@@ -168,6 +166,8 @@ func TestComputeReservationUpdate_pathsAndMultiFieldIsolation(t *testing.T) {
 		"reservation_sharing_policy": []interface{}{map[string]interface{}{
 			"service_share_type": "ALLOW_ALL",
 		}},
+		"specific_reservation_required": false,
+		"delete_at_time":                "2030-01-01T00:00:00Z",
 	}
 
 	_, reqs, cfg := newReservationTestServer(t)
@@ -259,15 +259,15 @@ func TestComputeReservationUpdate_shareTypeAndProjectMapTransitions(t *testing.T
 
 	baseReservationCfg := func(share map[string]interface{}) map[string]interface{} {
 		return map[string]interface{}{
-			"name":           "my-res",
-			"zone":           "us-central1-a",
-			"project":        "my-project",
-			"delete_at_time": "2030-01-01T00:00:00Z",
+			"name":    "my-res",
+			"zone":    "us-central1-a",
+			"project": "my-project",
 			"specific_reservation": []interface{}{map[string]interface{}{
 				"count":               1,
 				"instance_properties": []interface{}{map[string]interface{}{"machine_type": "n2-standard-2"}},
 			}},
 			"share_settings": []interface{}{share},
+			"delete_at_time": "2030-01-01T00:00:00Z",
 		}
 	}
 
