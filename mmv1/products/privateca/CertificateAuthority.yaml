@@ -64,11 +64,13 @@ samples:
         resource_id_vars:
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
           skip_grace_period: "false"
         test_vars_overrides:
-          pool_location: '"us-central1"'
+          deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
           deletion_protection: "false"
           skip_grace_period: "true"
         ignore_read_extra:
@@ -80,11 +82,13 @@ samples:
         resource_id_vars:
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
           skip_grace_period: "false"
         test_vars_overrides:
-          pool_location: '"us-central1"'
+          deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
           deletion_protection: "false"
           skip_grace_period: "true"
         ignore_read_extra:
@@ -99,11 +103,13 @@ samples:
         resource_id_vars:
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
           skip_grace_period: "false"
         test_vars_overrides:
-          pool_location: '"us-central1"'
+          deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
           deletion_protection: "false"
           skip_grace_period: "true"
         ignore_read_extra:
@@ -124,12 +130,14 @@ samples:
           kms_key_name: projects/keys-project/locations/us-central1/keyRings/key-ring/cryptoKeys/crypto-key
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
           skip_grace_period: "false"
         test_vars_overrides:
           kms_key_name: kms.BootstrapKMSKeyWithPurposeInLocation(t, "ASYMMETRIC_SIGN", "us-central1").CryptoKey.Name
-          pool_location: '"us-central1"'
+          deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
           deletion_protection: "false"
           skip_grace_period: "true"
         ignore_read_extra:
@@ -146,12 +154,14 @@ samples:
           kms_key_name: projects/keys-project/locations/us-central1/keyRings/key-ring/cryptoKeys/crypto-key
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
           skip_grace_period: "false"
         test_vars_overrides:
           kms_key_name: kms.BootstrapKMSKeyWithPurposeInLocation(t, "ASYMMETRIC_SIGN", "us-central1").CryptoKey.Name
-          pool_location: '"us-central1"'
+          deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
           deletion_protection: "false"
           skip_grace_period: "true"
         ignore_read_extra:
@@ -163,11 +173,13 @@ samples:
         resource_id_vars:
           certificate_authority_id: my-certificate-authority
           pool_name: ca-pool
-          pool_location: us-central1
+        vars:
           deletion_protection: "true"
           skip_grace_period: "false"
         test_vars_overrides:
-          pool_location: '"us-central1"'
+          deletion_protection: "false"
+          skip_grace_period: "true"
+        oics_vars_overrides:
           deletion_protection: "false"
           skip_grace_period: "true"
         ignore_read_extra:
