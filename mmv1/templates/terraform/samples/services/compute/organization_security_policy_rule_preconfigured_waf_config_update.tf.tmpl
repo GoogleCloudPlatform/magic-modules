@@ -25,6 +25,10 @@ resource "google_compute_organization_security_policy_rule" "{{$.PrimaryResource
         operator = "STARTS_WITH"
         value    = "/admin"
       }
+      request_body {
+        operator = "{{index $.Vars "request_body_operator"}}"
+        value    = "{{index $.Vars "request_body_value"}}"
+      }
       target_rule_set = "xss-stable"
     }
     exclusion {

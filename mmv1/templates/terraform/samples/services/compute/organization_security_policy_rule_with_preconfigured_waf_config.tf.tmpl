@@ -28,6 +28,10 @@ resource "google_compute_organization_security_policy_rule" "{{$.PrimaryResource
       target_rule_set = "sqli-stable"
     }
     exclusion {
+      request_body {
+        operator = "EQUALS"
+        value    = "body_field"
+      }
       request_query_param {
         operator = "EQUALS"
         value    = "user_input"
