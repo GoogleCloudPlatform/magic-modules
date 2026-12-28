@@ -269,11 +269,12 @@ func ResourceSqlDatabaseInstance() *schema.Resource {
 				Description: `Used to block Terraform from deleting a SQL Instance. Defaults to true.`,
 			},
 			"tags": {
-				Type:        schema.TypeMap,
-				Optional:    true,
-				ForceNew:    true,
-				Elem:        &schema.Schema{Type: schema.TypeString},
-				Description: `A map of resource manager tags. Resource manager tag keys and values have the same definition as resource manager tags. Keys must be in the format tagKeys/{tag_key_id}, and values are in the format tagValues/{tag_value_id}. The field is ignored when empty. This field is only set at create time and modifying this field after creation will trigger recreation. To apply tags to an existing resource, see the google_tags_location_tag_binding resource.`,
+				Type:          schema.TypeMap,
+				Optional:      true,
+				ForceNew:      true,
+				ConflictsWith: []string{"clone", "point_in_time_restore_context"},
+				Elem:          &schema.Schema{Type: schema.TypeString},
+				Description:   `A map of resource manager tags. Resource manager tag keys and values have the same definition as resource manager tags. Keys must be the namespaced name of the tag key, in the format {parent_id}/{tag_key_short_name}, and values must be the short name of the tag value. For example: "123456789012/environment" = "production". The field is ignored when empty. This field is only set at create time and modifying this field after creation will trigger recreation. To apply tags to an existing resource, see the google_tags_location_tag_binding resource.`,
 			},
 			"enforce_new_sql_network_architecture": {
 				Type:             schema.TypeBool,

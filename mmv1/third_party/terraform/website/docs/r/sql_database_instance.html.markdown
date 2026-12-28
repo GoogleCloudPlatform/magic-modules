@@ -416,9 +416,9 @@ forces recreation of the instance, which deletes its data.
     See [official documentation](https://docs.cloud.google.com/sql/docs/mysql/upgrade-cloud-sql-instance-new-network-architecture#new-arch) for more details.
 
 * `tags` - (Optional) A map of resource manager tags. Resource manager tag keys and values have the same definition as resource manager tags.
-    Keys must be in the format `tagKeys/{tag_key_id}`, and values are in the format `tagValues/{tag_value_id}`. The field is ignored when empty.
-    This field is only set at create time and modifying this field after creation will trigger recreation. It is not applied when the instance
-    is created from `clone` or `point_in_time_restore_context`. To apply tags to an existing resource, see the `google_tags_location_tag_binding` resource.
+    Keys must be the namespaced name of the tag key, in the format `{parent_id}/{tag_key_short_name}`, and values must be the short name of the
+    tag value. For example: `"123456789012/environment" = "production"`. The field is ignored when empty. This field is only set at create time and
+    modifying this field after creation will trigger recreation. Conflicts with `clone` and `point_in_time_restore_context`. To apply tags to an existing resource, see the `google_tags_location_tag_binding` resource.
 
 * `final_backup_description` - (Optional) The description of final backup. Only set this field when `final_backup_config.enabled` is true.
 

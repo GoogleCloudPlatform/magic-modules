@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/terraform-provider-google/google/services/servicenetworking"
 	"github.com/hashicorp/terraform-provider-google/google/services/sql"
 	_ "github.com/hashicorp/terraform-provider-google/google/services/storage"
+	"github.com/hashicorp/terraform-provider-google/google/services/tags"
 	transport_tpg "github.com/hashicorp/terraform-provider-google/google/transport"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -1200,10 +1201,13 @@ func TestAccSqlDatabaseInstance_basic_with_user_labels(t *testing.T) {
 func TestAccSqlDatabaseInstance_tags(t *testing.T) {
 	t.Parallel()
 
-	databaseName := "tf-test-" + acctest.RandString(t, 10)
-	tagKey := "tf-test-key-" + acctest.RandString(t, 10)
-	tagValue := "tf-test-value-" + acctest.RandString(t, 10)
-	pid := envvar.GetTestProjectFromEnv()
+	tagKey := tags.BootstrapSharedTestProjectTagKey(t, "sql-instance-tagkey", nil)
+	context := map[string]interface{}{
+		"project":       envvar.GetTestProjectFromEnv(),
+		"tag_key":       tagKey,
+		"tag_value":     tags.BootstrapSharedTestProjectTagValue(t, "sql-instance-tagvalue", tagKey),
+		"random_suffix": acctest.RandString(t, 10),
+	}
 
 	acctest.VcrTest(t, resource.TestCase{
 		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
@@ -1211,7 +1215,7 @@ func TestAccSqlDatabaseInstance_tags(t *testing.T) {
 		CheckDestroy:             testAccSqlDatabaseInstanceDestroyProducer(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testGoogleSqlDatabaseInstance_tags(pid, tagKey, tagValue, databaseName),
+				Config: testAccSqlDatabaseInstance_tags(context),
 			},
 			{
 				ResourceName:            "google_sql_database_instance.instance",
@@ -1224,20 +1228,10 @@ func TestAccSqlDatabaseInstance_tags(t *testing.T) {
 	})
 }
 
-func testGoogleSqlDatabaseInstance_tags(pid, tagKey, tagValue, databaseName string) string {
-	return fmt.Sprintf(`
-resource "google_tags_tag_key" "key" {
-  parent     = "projects/%s"
-  short_name = "%s"
-}
-
-resource "google_tags_tag_value" "value" {
-  parent     = google_tags_tag_key.key.id
-  short_name = "%s"
-}
-
+func testAccSqlDatabaseInstance_tags(context map[string]interface{}) string {
+	return acctest.Nprintf(`
 resource "google_sql_database_instance" "instance" {
-  name                = "%s"
+  name                = "tf-test-%{random_suffix}"
   region              = "us-central1"
   database_version    = "POSTGRES_17"
   deletion_protection = false
@@ -1248,10 +1242,10 @@ resource "google_sql_database_instance" "instance" {
   }
 
   tags = {
-    (google_tags_tag_key.key.id) = google_tags_tag_value.value.id
+    "%{project}/%{tag_key}" = "%{tag_value}"
   }
 }
-`, pid, tagKey, tagValue, databaseName)
+`, context)
 }
 
 func TestAccSqlDatabaseInstance_withPrivateNetwork_withoutAllocatedIpRange(t *testing.T) {
