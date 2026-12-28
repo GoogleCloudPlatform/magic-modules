@@ -37,6 +37,10 @@ func DataSourceGoogleComputeImage() *schema.Resource {
 				ForceNew:     true,
 				ExactlyOneOf: []string{"name", "family", "filter"},
 			},
+			"architecture": {
+				Type:     schema.TypeString,
+				Computed: true,
+			},
 			"archive_size_bytes": {
 				Type:     schema.TypeInt,
 				Computed: true,
@@ -230,6 +234,9 @@ func dataSourceGoogleComputeImageRead(d *schema.ResourceData, meta interface{}) 
 	}
 	if err := d.Set("family", image["family"]); err != nil {
 		return fmt.Errorf("Error setting family: %s", err)
+	}
+	if err := d.Set("architecture", image["architecture"]); err != nil {
+		return fmt.Errorf("Error setting architecture: %s", err)
 	}
 	if v, ok := image["archiveSizeBytes"].(string); ok {
 		archiveSizeBytes, err := strconv.ParseInt(v, 10, 64)

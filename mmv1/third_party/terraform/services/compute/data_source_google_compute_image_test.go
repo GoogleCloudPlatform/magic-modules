@@ -35,6 +35,8 @@ func TestAccDataSourceComputeImage(t *testing.T) {
 						"name", name),
 					resource.TestCheckResourceAttr("data.google_compute_image.from_name",
 						"family", family),
+					resource.TestCheckResourceAttr("data.google_compute_image.from_name",
+						"architecture", "ARM64"),
 					resource.TestCheckResourceAttrSet("data.google_compute_image.from_name",
 						"self_link"),
 				),
@@ -98,7 +100,8 @@ func testAccDataSourceCheckPublicImage() resource.TestCheckFunc {
 
 		ds_attr := ds.Primary.Attributes
 		attrs_to_test := map[string]string{
-			"family": "debian-13",
+			"family":       "debian-13",
+			"architecture": "X86_64",
 		}
 
 		for attr, expect_value := range attrs_to_test {
@@ -132,9 +135,10 @@ data "google_compute_image" "debian" {
 func testAccDataSourceCustomImageConfig(family, name string) string {
 	return fmt.Sprintf(`
 resource "google_compute_image" "image" {
-  family      = "%s"
-  name        = "%s"
-  source_disk = google_compute_disk.disk.self_link
+  family       = "%s"
+  name         = "%s"
+  source_disk  = google_compute_disk.disk.self_link
+  architecture = "ARM64"
 }
 
 resource "google_compute_disk" "disk" {
