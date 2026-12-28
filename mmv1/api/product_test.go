@@ -760,3 +760,210 @@ func TestMergeMinVersion(t *testing.T) {
 		}
 	})
 }
+
+func TestMergeEmptyObject(t *testing.T) {
+	t.Parallel()
+
+	newProduct := func() *Product {
+		return &Product{
+			Name: "TestProduct",
+			Versions: []*product.Version{
+				{Name: "ga", BaseUrl: "ga_url"},
+				{Name: "beta", BaseUrl: "beta_url"},
+				{Name: "nightly", BaseUrl: "nightly_url"},
+				{Name: "private", BaseUrl: "private_url"},
+			},
+		}
+	}
+
+	t.Run("promotes when override omits type and adds properties", func(t *testing.T) {
+		t.Parallel()
+		base := &Type{Name: "cfg", Type: "EmptyObject"}
+		override := Type{
+			Name:       "cfg",
+			Properties: []*Type{{Name: "enabled", Type: "Boolean"}},
+		}
+
+		Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "private")
+
+		if base.Type != "NestedObject" || !base.AllowEmptyObject || !base.SendEmptyValue || len(base.Properties) != 1 {
+			t.Fatalf("got (Type=%q, AllowEmptyObject=%t, SendEmptyValue=%t, len(Properties)=%d), want (NestedObject, true, true, 1)",
+				base.Type, base.AllowEmptyObject, base.SendEmptyValue, len(base.Properties))
+		}
+	})
+
+	t.Run("promotes when override sets NestedObject without flags", func(t *testing.T) {
+		t.Parallel()
+		base := &Type{Name: "cfg", Type: "EmptyObject"}
+		override := Type{
+			Name:       "cfg",
+			Type:       "NestedObject",
+			Properties: []*Type{{Name: "mode", Type: "String"}},
+		}
+
+		Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "private")
+
+		if base.Type != "NestedObject" || !base.AllowEmptyObject || !base.SendEmptyValue || len(base.Properties) != 1 {
+			t.Fatalf("got (Type=%q, AllowEmptyObject=%t, SendEmptyValue=%t, len(Properties)=%d), want (NestedObject, true, true, 1)",
+				base.Type, base.AllowEmptyObject, base.SendEmptyValue, len(base.Properties))
+		}
+	})
+
+	t.Run("promoted child with higher min_version stays valid at lower version", func(t *testing.T) {
+		t.Parallel()
+		prod := newProduct()
+		base := &Resource{
+			Name:       "Example",
+			Properties: []*Type{{Name: "cfg", Type: "EmptyObject"}},
+		}
+		override := Resource{
+			Properties: []*Type{{
+				Name:       "cfg",
+				Properties: []*Type{{Name: "extra", Type: "String", MinVersion: "private"}},
+			}},
+		}
+
+		Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "nightly")
+		base.SetDefault(prod)
+		base.ExcludeIfNotInVersion(prod.VersionObjOrClosest("nightly"))
+
+		cfg := base.Properties[0]
+		if cfg.Type != "NestedObject" || !cfg.AllowEmptyObject || !cfg.SendEmptyValue {
+			t.Fatalf("cfg = (Type=%q, AllowEmptyObject=%t, SendEmptyValue=%t), want (NestedObject, true, true)",
+				cfg.Type, cfg.AllowEmptyObject, cfg.SendEmptyValue)
+		}
+		if got := cfg.UserProperties(); len(got) != 0 {
+			t.Errorf("cfg.UserProperties() = %v, want empty at nightly", got)
+		}
+		if errs := cfg.Validate(base.Name); len(errs) != 0 {
+			t.Errorf("cfg.Validate() = %v, want no errors", errs)
+		}
+	})
+
+	t.Run("override gated by higher min_version leaves EmptyObject unchanged", func(t *testing.T) {
+		t.Parallel()
+		base := &Type{Name: "cfg", Type: "EmptyObject"}
+		override := Type{
+			Name:       "cfg",
+			Type:       "NestedObject",
+			MinVersion: "private",
+			Properties: []*Type{{Name: "extra", Type: "String"}},
+		}
+
+		Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "nightly")
+
+		if base.Type != "EmptyObject" || base.Properties != nil || base.AllowEmptyObject || base.SendEmptyValue {
+			t.Fatalf("got %+v, want unchanged EmptyObject", base)
+		}
+	})
+
+	t.Run("output-only base or override omits send_empty_value", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			name           string
+			baseOutput     bool
+			overrideOutput bool
+		}{
+			{name: "base output", baseOutput: true},
+			{name: "override output", overrideOutput: true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				base := &Type{Name: "cfg", Type: "EmptyObject", Output: tc.baseOutput}
+				override := Type{
+					Name:       "cfg",
+					Output:     tc.overrideOutput,
+					Properties: []*Type{{Name: "state", Type: "String", Output: true}},
+				}
+
+				Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "private")
+
+				if base.Type != "NestedObject" || !base.AllowEmptyObject || base.SendEmptyValue || !base.Output {
+					t.Fatalf("got (Type=%q, Output=%t, AllowEmptyObject=%t, SendEmptyValue=%t), want (NestedObject, true, true, false)",
+						base.Type, base.Output, base.AllowEmptyObject, base.SendEmptyValue)
+				}
+			})
+		}
+	})
+
+	t.Run("promoted under output-only ancestor clears auto send_empty_value only", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			name             string
+			explicitSend     bool
+			wantSendEmptyVal bool
+		}{
+			{name: "auto-preserved cleared", explicitSend: false, wantSendEmptyVal: false},
+			{name: "explicit override kept", explicitSend: true, wantSendEmptyVal: true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				prod := newProduct()
+				base := &Resource{
+					Name: "Example",
+					Properties: []*Type{{
+						Name:       "parent",
+						Type:       "NestedObject",
+						Output:     true,
+						Properties: []*Type{{Name: "cfg", Type: "EmptyObject"}},
+					}},
+				}
+				override := Resource{
+					Properties: []*Type{{
+						Name: "parent",
+						Properties: []*Type{{
+							Name:           "cfg",
+							SendEmptyValue: tc.explicitSend,
+							Properties:     []*Type{{Name: "state", Type: "String", Output: true}},
+						}},
+					}},
+				}
+
+				Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "private")
+				base.SetDefault(prod)
+				base.SetDefault(prod)
+
+				cfg := base.Properties[0].Properties[0]
+				if cfg.Type != "NestedObject" || !cfg.AllowEmptyObject || cfg.SendEmptyValue != tc.wantSendEmptyVal {
+					t.Fatalf("cfg = (Type=%q, AllowEmptyObject=%t, SendEmptyValue=%t), want (NestedObject, true, %t)",
+						cfg.Type, cfg.AllowEmptyObject, cfg.SendEmptyValue, tc.wantSendEmptyVal)
+				}
+			})
+		}
+	})
+
+	t.Run("stale override with no properties stays EmptyObject with nil properties", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			name     string
+			override Type
+		}{
+			{name: "NestedObject with empty slice", override: Type{Name: "cfg", Type: "NestedObject", Properties: []*Type{}, Description: "updated"}},
+			{name: "NestedObject with nil properties", override: Type{Name: "cfg", Type: "NestedObject", Description: "updated"}},
+			{name: "omitted type with empty slice", override: Type{Name: "cfg", Properties: []*Type{}, Description: "updated"}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				base := &Type{Name: "cfg", Type: "EmptyObject", Description: "base"}
+				Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(tc.override), "private")
+
+				if base.Type != "EmptyObject" || base.Properties != nil || base.Description != "updated" {
+					t.Fatalf("got (Type=%q, Properties=%#v, Description=%q), want (EmptyObject, nil, updated)",
+						base.Type, base.Properties, base.Description)
+				}
+			})
+		}
+	})
+
+	t.Run("does not mask invalid non-nil empty properties on base", func(t *testing.T) {
+		t.Parallel()
+		base := &Type{Name: "cfg", Type: "EmptyObject", Properties: []*Type{}}
+		override := Type{Name: "cfg", Description: "updated"}
+
+		Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "private")
+
+		if base.Type != "EmptyObject" || base.Properties == nil {
+			t.Fatalf("got (Type=%q, Properties=%#v), want (EmptyObject, non-nil empty slice)", base.Type, base.Properties)
+		}
+	})
+}

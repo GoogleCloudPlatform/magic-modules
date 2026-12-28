@@ -608,6 +608,10 @@ func WriteObject(name string, obj *openapi3.SchemaRef, objType openapi3.Types, u
 			valueType.Type = "NestedObject"
 			valueType.Properties = buildProperties(obj.Value.AdditionalProperties.Schema.Value.Properties, obj.Value.AdditionalProperties.Schema.Value.Required, seenRefs, seenPointers)
 			field.ValueType = &valueType
+		} else if len(obj.Value.Properties) == 0 && obj.Value.AdditionalProperties.Has != nil && *obj.Value.AdditionalProperties.Has {
+			field.Type = "JsonValue"
+		} else if isEmptyObjectSchema(obj.Value) {
+			field.Type = "EmptyObject"
 		} else {
 			field.Properties = buildProperties(obj.Value.Properties, obj.Value.Required, seenRefs, seenPointers)
 		}
@@ -669,11 +673,28 @@ func WriteObject(name string, obj *openapi3.SchemaRef, objType openapi3.Types, u
 	return field
 }
 
+func isEmptyObjectSchema(s *openapi3.Schema) bool {
+	if s == nil || s.Type == nil || !s.Type.Is("object") {
+		return false
+	}
+	if len(s.Properties) > 0 || len(s.OneOf) > 0 || len(s.AnyOf) > 0 || len(s.AllOf) > 0 {
+		return false
+	}
+	if s.AdditionalProperties.Schema != nil {
+		return false
+	}
+	if s.AdditionalProperties.Has != nil && *s.AdditionalProperties.Has {
+		return false
+	}
+	return true
+}
+
 func makeOutputOnly(t *api.Type) {
 	if t == nil {
 		return
 	}
 	t.Output = true
+	t.SendEmptyValue = false
 	for _, p := range t.Properties {
 		makeOutputOnly(p)
 	}

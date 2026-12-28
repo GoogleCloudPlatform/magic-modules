@@ -388,6 +388,15 @@ func Merge(self, otherObj reflect.Value, version string) {
 		}
 	}
 
+	var baseWasEmptyObject, baseHadNilProperties bool
+	var otherType Type
+	if selfObj.CanAddr() && selfObj.Type() == reflect.TypeOf(Type{}) && otherObj.Type() == reflect.TypeOf(Type{}) {
+		selfType := selfObj.Addr().Interface().(*Type)
+		otherType = otherObj.Interface().(Type)
+		baseWasEmptyObject = selfType.Type == "EmptyObject"
+		baseHadNilProperties = selfType.Properties == nil
+	}
+
 	for i := 0; i < selfObj.NumField(); i++ {
 
 		// skip unexported fields
@@ -432,6 +441,30 @@ func Merge(self, otherObj reflect.Value, version string) {
 			Merge(selfObj.Field(i), otherObj.Field(i), version)
 		} else {
 			selfObj.Field(i).Set(otherObj.Field(i))
+		}
+	}
+
+	if baseWasEmptyObject {
+		selfType := selfObj.Addr().Interface().(*Type)
+		switch otherType.Type {
+		case "", "NestedObject", "EmptyObject":
+			if len(otherType.Properties) > 0 {
+				// Promote EmptyObject when an override adds child properties,
+				// preserving its implicit flags because SetDefault has not run yet.
+				selfType.Type = "NestedObject"
+				selfType.AllowEmptyObject = true
+				if !selfType.Output && !selfType.SendEmptyValue {
+					selfType.SendEmptyValue = true
+					selfType.autoSendEmptyValue = true
+				}
+			} else {
+				// Avoid silently downgrading EmptyObject or setting a non-nil
+				// empty Properties slice when an override adds no children.
+				selfType.Type = "EmptyObject"
+				if baseHadNilProperties {
+					selfType.Properties = nil
+				}
+			}
 		}
 	}
 }

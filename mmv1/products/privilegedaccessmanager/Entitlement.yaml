@@ -310,7 +310,6 @@ properties:
         description: |
           Optional. Additional email addresses to be notified when a principal(requester) is granted access.
         is_set: true
-        allow_empty_object: true
         item_type:
           type: String
       - name: requesterEmailRecipients
@@ -318,6 +317,5 @@ properties:
         description: |
           Optional. Additional email address to be notified about an eligible entitlement.
         is_set: true
-        allow_empty_object: true
         item_type:
           type: String

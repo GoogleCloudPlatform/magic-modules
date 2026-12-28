@@ -238,8 +238,8 @@ explicitly set in configuration. If the field is unset, the provider will
 accept API values as the default as usual with `default_from_api`.
 
 Due to a [bug](https://github.com/hashicorp/terraform-provider-google/issues/13201),
-NestedObject fields will currently be sent as `null` if unset (rather than being
-omitted.)
+`NestedObject` and `EmptyObject` fields will currently be sent as `null` if
+unset (rather than being omitted).
 
 Example:
 
@@ -412,8 +412,9 @@ understand how the resource maps to the underlying API.
 
 Setting `api_name: '.'` on a nested property maps it to its parent's API field
 in generated resource metadata (`_generated_meta.yaml`), which is useful for
-synthetic child fields representing an empty API object (for example, an
-`enabled` boolean inside a nested block). Because `api_name` is also used during
+existing synthetic child fields representing an empty API object (for example,
+an `enabled` boolean inside a nested block). For new empty API objects, use
+[`EmptyObject`](#emptyobject) instead. Because `api_name` is also used during
 code generation, `api_name: '.'` is restricted to children of a `NestedObject`
 that sets both `custom_expand` and `custom_flatten`, and cannot be used with
 `flatten_object` on the property or its parent.
@@ -573,8 +574,18 @@ NestedObject only. If true, the generated expander returns an empty map
 config with all optional subfields unset, and the generated flattener preserves
 an empty API object (`{}`) in state instead of flattening it to `nil`. Because
 `tpgresource.IsEmptyValue` still prunes empty maps from outgoing requests, pair
-this with [`send_empty_value: true`](#send_empty_value) to actually send `{}`
-to the API.
+this with [`send_empty_value: true`](#send_empty_value) on writable fields to
+actually send `{}` to the API (do not set `send_empty_value` on `output: true`
+fields). Note that pairing with `send_empty_value: true` currently sends `null`
+when the block is unset due to a
+[known bug](https://github.com/hashicorp/terraform-provider-google/issues/13201).
+
+For a direct object with no subfields, use [`EmptyObject`](#emptyobject) instead
+of `NestedObject` with `properties: []`. Keep `allow_empty_object: true` (and
+`send_empty_value: true` when writable) on a `NestedObject` that defines
+subfields in YAML but can still be configured or returned as an empty block
+`{}`, including when all subfields are `min_version: beta` (leaving the block
+empty in GA).
 
 When writing a `custom_expand` for a nested block, guard against `l[0] == nil`
 and return `make(map[string]interface{})` when empty objects should be
@@ -588,7 +599,9 @@ allow_empty_object: true
 ```
 
 ### `properties`
-NestedObject only. Defines fields nested inside the current field.
+NestedObject only. Defines fields nested inside the current field. For a direct
+object with no subfields, use [`EmptyObject`](#emptyobject) instead of
+`properties: []`.
 
 Example:
 
@@ -599,6 +612,65 @@ properties:
     description: |
       MULTI_LINE_FIELD_DESCRIPTION
 ```
+
+## `EmptyObject`
+
+Represents a REST API object with no fields (such as an empty protobuf message
+or `google.protobuf.Empty`) whose presence is meaningful, exposed in Terraform
+as an empty block (`field_name {}`).
+
+`EmptyObject` generates the same schema and runtime code as an empty
+`NestedObject` (`TypeList` with an empty nested resource, and `MaxItems: 1` for
+configurable fields). Use `EmptyObject` instead of `Boolean` or a synthetic
+`enabled` subfield so the field can later gain subfields without a breaking
+change.
+
+- **Automatic defaults:** `EmptyObject` enables
+  [`allow_empty_object`](#allow_empty_object) automatically, and enables
+  [`send_empty_value`](#send_empty_value) automatically when the field is
+  writable (neither `output: true` nor nested under an `output: true` ancestor).
+  Do not set `allow_empty_object` or `send_empty_value` explicitly on an
+  `EmptyObject`.
+- **Output-only fields:** `output: true` is supported. An output-only
+  `EmptyObject` preserves `{}` from the API response in state without enabling
+  `send_empty_value`.
+- **Unset behavior:** Because writable `EmptyObject` fields enable
+  `send_empty_value`, an unset block is currently sent as `null` rather than
+  omitted due to a
+  [known bug](https://github.com/hashicorp/terraform-provider-google/issues/13201).
+- **Restrictions:** `EmptyObject` cannot set `properties` (including
+  `properties: []`), `flatten_object`, or `is_set`, and cannot be used as an
+  `Array` `item_type` or `Map` `value_type`. For untyped or free-form JSON
+  objects (such as `google.protobuf.Struct` or `google.protobuf.Any`), use
+  [`JsonValue`](#jsonvalue) instead.
+
+Example:
+
+```yaml
+- name: 'knowledgeInfoCard'
+  type: EmptyObject
+  description: |
+    Represents an info card response. This type has no fields.
+```
+
+### Promoting an `EmptyObject` to a `NestedObject`
+
+When the API later adds fields to an empty object, promote it in place without
+breaking existing `field_name {}` configurations or Terraform state:
+
+1. Change `type: EmptyObject` to `type: NestedObject` and add the new subfields
+   under `properties`.
+2. Explicitly add `allow_empty_object: true`, and add `send_empty_value: true`
+   when the field is writable. Keep these flags even when the first child is
+   `min_version: beta` (the block remains empty in GA) or `output: true`.
+   Omitting either flag is not caught by schema diff checks and silently breaks
+   existing `field_name {}` blocks; `mmv1-lint` checks that they are preserved
+   on promotion.
+3. Do not mark new children `required: true` or add `exactly_one_of` or
+   `at_least_one_of` across them (use `conflicts` for mutually exclusive
+   optional children instead), and avoid adding an optional child with both
+   `default_value` and `immutable: true`, so existing `field_name {}` blocks
+   remain valid.
 
 ## `JsonValue`
 
