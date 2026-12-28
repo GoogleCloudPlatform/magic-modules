@@ -12,7 +12,6 @@ import (
 
 func TestAccEphemeralSecretManagerRegionalSecretVersion_basic(t *testing.T) {
 	t.Parallel()
-	acctest.SkipIfVcr(t)
 
 	secret := "tf-test-secret-" + acctest.RandString(t, 10)
 	secretData := "secret-data"
@@ -34,7 +33,6 @@ func TestAccEphemeralSecretManagerRegionalSecretVersion_basic(t *testing.T) {
 
 func TestAccEphemeralSecretManagerRegionalSecretVersion_base64(t *testing.T) {
 	t.Parallel()
-	acctest.SkipIfVcr(t)
 
 	secret := "tf-test-secret-" + acctest.RandString(t, 10)
 	secretData := "secret-data"
