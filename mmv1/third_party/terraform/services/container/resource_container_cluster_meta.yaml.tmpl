@@ -199,6 +199,10 @@ fields:
   - field: 'gateway_api_config.channel'
     api_field: 'networkConfig.gatewayApiConfig.channel'
   - api_field: 'gkeAutoUpgradeConfig.patchMode'
+{{- if ne $.TargetVersionName "ga" }}
+  - field: 'granular_nat_config.enabled'
+    api_field: 'networkConfig.granularNatConfig.enabled'
+{{- end }}
   - api_field: 'identityServiceConfig.enabled'
   - field: 'in_transit_encryption_config'
     api_field: 'networkConfig.inTransitEncryptionConfig'
@@ -291,6 +295,10 @@ fields:
   - api_field: 'network'
   - field: 'network_performance_config.total_egress_bandwidth_tier'
     api_field: 'networkConfig.networkPerformanceConfig.totalEgressBandwidthTier'
+{{- if ne $.TargetVersionName "ga" }}
+  - field: 'network_suite'
+    api_field: 'networkConfig.networkSuite'
+{{- end }}
   - api_field: 'networkPolicy.enabled'
   - api_field: 'networkPolicy.provider'
   - field: 'networking_mode'
