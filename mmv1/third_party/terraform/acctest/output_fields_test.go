@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -16,7 +18,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
-	"gopkg.in/yaml.v2"
 )
 
 func syntheticOutputSchemas() map[string]*resourceOutputSchema {
@@ -26,6 +27,7 @@ func syntheticOutputSchemas() map[string]*resourceOutputSchema {
 			"name":               {Type: schema.TypeString, Required: true},
 			"creation_timestamp": {Type: schema.TypeString, Computed: true},
 			"legacy_field":       {Type: schema.TypeString, Computed: true, Deprecated: "old"},
+			"satisfies_pzs":      {Type: schema.TypeBool, Computed: true},
 			"size":               {Type: schema.TypeInt, Computed: true},
 			"reconciling":        {Type: schema.TypeBool, Computed: true},
 			"tags":               {Type: schema.TypeList, Computed: true, Elem: &schema.Schema{Type: schema.TypeString}},
@@ -65,10 +67,14 @@ func syntheticOutputSchemas() map[string]*resourceOutputSchema {
 }
 
 func TestOutputFieldSchemaDiscovery_LiveProvider(t *testing.T) {
-	var dl map[string][]string
-	if err := yaml.Unmarshal(embeddedOutputFieldsDenylist, &dl); err != nil {
+	dl, err := loadMergedOutputFieldDenylist(nil, "")
+	if err != nil {
 		t.Fatalf("embedded denylist error: %v", err)
 	}
+	if ig, z := denylistMatch(dl, "google_any_resource", "satisfies_pzs"); ig || !z {
+		t.Errorf("expected global wildcard satisfies_pzs?zero, got ignore=%v allowZero=%v", ig, z)
+	}
+
 	compute, err := loadPackageOutputSchemas("compute")
 	if err != nil || compute["google_compute_network_endpoint_group"] == nil || compute["google_storage_bucket"] != nil {
 		t.Fatalf("unexpected compute schemas (err=%v)", err)
@@ -76,19 +82,16 @@ func TestOutputFieldSchemaDiscovery_LiveProvider(t *testing.T) {
 	if _, ok := compute["google_compute_network_endpoint_group"].leaves["self_link"]; !ok {
 		t.Errorf("expected self_link leaf on google_compute_network_endpoint_group")
 	}
-	if billing, err := loadPackageOutputSchemas("cloudbilling"); err != nil || billing["data.google_billing_account"] == nil {
-		t.Errorf("cloudbilling should own data.google_billing_account (err=%v)", err)
-	}
 	if storage, err := loadPackageOutputSchemas("storage"); err != nil || storage["google_storage_notification"] == nil || storage["google_storage_notification"].isSDKv2 {
 		t.Errorf("storage should own Framework resource google_storage_notification (err=%v)", err)
 	}
 }
 
-func TestOutputFieldObservationAndDenylist(t *testing.T) {
+func TestOutputFieldObservationAndDenylistMerge(t *testing.T) {
 	schemas := syntheticOutputSchemas()
 	wantSDK := []string{
 		"cdn_policy.signed_url_key_names", "creation_timestamp", "effective_labels",
-		"error.code", "id", "reconciling", "size", "tags", "used_by.reference",
+		"error.code", "id", "reconciling", "satisfies_pzs", "size", "tags", "used_by.reference",
 	}
 	if got := slices.Sorted(maps.Keys(schemas["google_test_sdk_resource"].leaves)); !slices.Equal(got, wantSDK) {
 		t.Fatalf("SDKv2 leaves = %v, want %v", got, wantSDK)
@@ -117,16 +120,23 @@ func TestOutputFieldObservationAndDenylist(t *testing.T) {
 		}
 	}
 
-	dl := map[string][]string{
-		"google_test_sdk_resource":      {"error.*", "size?zero", "reconciling?zero", "reconciling"},
-		"data.google_test_sdk_resource": {"*"},
+	localFile := filepath.Join(t.TempDir(), "output_fields_denylist.yaml")
+	if err := os.WriteFile(localFile, []byte("\"*\":\n  - package_wide_field\ngoogle_test_sdk_resource:\n  - size?zero\n  - reconciling\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
+	dl, err := loadMergedOutputFieldDenylist(map[string][]string{
+		"google_test_sdk_resource": {"error.*", "reconciling?zero"},
+	}, localFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	igPZS, zPZS := denylistMatch(dl, "google_test_sdk_resource", "satisfies_pzs")
+	igPkg, _ := denylistMatch(dl, "google_test_sdk_resource", "package_wide_field")
 	igErr, _ := denylistMatch(dl, "google_test_sdk_resource", "error.code")
 	igSize, zSize := denylistMatch(dl, "google_test_sdk_resource", "size")
 	igRec, _ := denylistMatch(dl, "google_test_sdk_resource", "reconciling")
-	igDS, _ := denylistMatch(dl, "data.google_test_sdk_resource", "any")
-	if !igErr || igSize || !zSize || !igRec || !igDS {
-		t.Errorf("unexpected denylist matches: err=%v size=(%v,%v) rec=%v ds=%v", igErr, igSize, zSize, igRec, igDS)
+	if igPZS || !zPZS || !igPkg || !igErr || igSize || !zSize || !igRec {
+		t.Errorf("unexpected merged denylist matches: pzs=(%v,%v) pkg=%v err=%v size=(%v,%v) rec=%v", igPZS, zPZS, igPkg, igErr, igSize, zSize, igRec)
 	}
 }
 
@@ -158,20 +168,28 @@ func TestExtendWithOutputFieldChecks_StepSelection(t *testing.T) {
 	}
 }
 
-func TestPackageOutputCollector_PassiveSplitAndDenylist(t *testing.T) {
+func TestPackageOutputCollector_ManagedOnlySplitAndDenylist(t *testing.T) {
+	dl, err := loadMergedOutputFieldDenylist(map[string][]string{
+		"google_test_sdk_resource": {"error.*", "reconciling?zero"},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	c := &packageOutputCollector{
 		pkgName:  "compute",
 		schemas:  syntheticOutputSchemas(),
-		denylist: map[string][]string{"google_test_sdk_resource": {"error.*", "reconciling?zero"}},
+		denylist: dl,
 		observed: map[string]map[string]fieldStatus{},
 	}
 	var resp plancheck.CheckPlanResponse
 	c.CheckPlan(context.Background(), plancheck.CheckPlanRequest{
 		Plan: &tfjson.Plan{PriorState: &tfjson.State{Values: &tfjson.StateValues{RootModule: &tfjson.StateModule{
 			Resources: []*tfjson.StateResource{
+				// Data sources and other-package helpers must be ignored.
+				{Mode: tfjson.DataResourceMode, Type: "google_test_fw_resource", AttributeValues: map[string]interface{}{}},
 				{Mode: tfjson.ManagedResourceMode, Type: "google_other_pkg_helper", AttributeValues: map[string]interface{}{"id": ""}},
 				{Mode: tfjson.ManagedResourceMode, Type: "google_test_sdk_resource", AttributeValues: map[string]interface{}{
-					"id": "1", "creation_timestamp": "2026-12-23", "size": json.Number("0"),
+					"id": "1", "creation_timestamp": "2026-12-23", "satisfies_pzs": false, "size": json.Number("0"),
 					"reconciling": false, "tags": []interface{}{"a"}, "effective_labels": map[string]interface{}{"k": "v"},
 				}},
 			},
@@ -187,7 +205,7 @@ func TestPackageOutputCollector_PassiveSplitAndDenylist(t *testing.T) {
 			t.Errorf("expected %q in stderr:\n%s", want, stderr.String())
 		}
 	}
-	for _, notWant := range []string{"error.code", "reconciling", "google_other_pkg_helper"} {
+	for _, notWant := range []string{"error.code", "reconciling", "satisfies_pzs", "google_other_pkg_helper", "google_test_fw_resource"} {
 		if strings.Contains(stderr.String(), notWant) {
 			t.Errorf("unexpected %q in stderr:\n%s", notWant, stderr.String())
 		}

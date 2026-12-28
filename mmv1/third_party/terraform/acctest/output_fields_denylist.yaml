@@ -1,6 +1,9 @@
-# Valid schema output fields that are legitimately absent, SDKv2 zero-valued
-# (0/false), or flaky across a package's acceptance tests.
+# Global output-field exclusions for passive acceptance test checks on managed
+# resources. Prefer marking MMv1 fields with `ignore_output_check: true` (or
+# adding a product-local `services/<pkg>/output_fields_denylist.yaml` for
+# handwritten resources) so diffs stay product-scoped.
 #
-# Keys: "<resource_type>" or "data.<data_source_type>"
+# Keys: "*" (applies to every managed resource) or "<resource_type>"
 # Patterns: "field.path", "block.*", "*", or "field?zero" (allows SDKv2 0/false)
-{}
+"*":
+  - satisfies_pzs?zero # SDKv2 bool defaults to false unless PZS is enforced

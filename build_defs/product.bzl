@@ -53,22 +53,25 @@ def _tpg_product_impl(ctx):
         outputs = [outputs[0]],
         mnemonic = "TpgGenerateProduct",
     )
+    test_main_args = [
+        "--product",
+        product.yaml.path,
+        "--version",
+        product.version,
+        "--product_name",
+        product.name,
+        "--type",
+        "product_test_main",
+        "--provider",
+        "tpg",
+        "--output",
+        outputs[1].path,
+    ]
+    for res in resources:
+        test_main_args.extend(["--resource", res.yaml.path])
     ctx.actions.run(
         executable = ctx.executable._compiler,
-        arguments = [
-            "--product",
-            product.yaml.path,
-            "--version",
-            product.version,
-            "--product_name",
-            product.name,
-            "--type",
-            "product_test_main",
-            "--provider",
-            "tpg",
-            "--output",
-            outputs[1].path,
-        ],
+        arguments = test_main_args,
         inputs = depset([i for i in inputs]),
         outputs = [outputs[1]],
         mnemonic = "TpgGenerateProductTestMain",

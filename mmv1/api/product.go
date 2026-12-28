@@ -16,6 +16,7 @@ package api
 import (
 	"fmt"
 	"log"
+	"maps"
 	"reflect"
 	"regexp"
 	"slices"
@@ -548,4 +549,65 @@ func DeepMerge(arr1, arr2 reflect.Value, version string) {
 			arr1.Set(reflect.Append(arr1, arr2.Index(i)))
 		}
 	}
+}
+
+type OutputFieldExclusionGroup struct {
+	Resource string
+	Fields   []string
+}
+
+// OutputFieldExclusions collects sorted resource -> field patterns for all
+// active properties in this product marked with ignore_output_check: true.
+func (p Product) OutputFieldExclusions() []OutputFieldExclusionGroup {
+	byRes := map[string][]string{}
+	for _, obj := range p.Objects {
+		if obj.IsExcluded() || obj.NotInVersion(p.Version) {
+			continue
+		}
+		var patterns []string
+		var appendIgnored func(prop *Type)
+		appendIgnored = func(prop *Type) {
+			if prop.Exclude || prop.Removed() {
+				return
+			}
+			if prop.FlattenObject {
+				for _, child := range prop.NestedProperties() {
+					appendIgnored(child)
+				}
+				return
+			}
+			pat := strings.Join(prop.Lineage(), ".")
+			if len(prop.NestedProperties()) > 0 {
+				pat += ".*"
+			}
+			patterns = append(patterns, pat)
+		}
+		var walk func(props []*Type)
+		walk = func(props []*Type) {
+			for _, prop := range props {
+				if prop.Exclude || prop.Removed() {
+					continue
+				}
+				if prop.IgnoreOutputCheck {
+					appendIgnored(prop)
+					continue
+				}
+				walk(prop.NestedProperties())
+			}
+		}
+		walk(obj.AllUserProperties())
+		if len(patterns) > 0 {
+			slices.Sort(patterns)
+			patterns = slices.Compact(patterns)
+			byRes[obj.TerraformName()] = patterns
+		}
+	}
+	if len(byRes) == 0 {
+		return nil
+	}
+	out := make([]OutputFieldExclusionGroup, 0, len(byRes))
+	for _, res := range slices.Sorted(maps.Keys(byRes)) {
+		out = append(out, OutputFieldExclusionGroup{Resource: res, Fields: byRes[res]})
+	}
+	return out
 }

@@ -261,6 +261,10 @@ type Type struct {
 	// like secrets where the returned API value is not helpful.
 	IgnoreRead bool `yaml:"ignore_read,omitempty"`
 
+	// Excludes this output-only field (or nested output subtree) from passive
+	// acceptance test output-field verification (propagated per product).
+	IgnoreOutputCheck bool `yaml:"ignore_output_check,omitempty"`
+
 	// Adds a ValidateFunc to the schema
 	Validation resource.Validation `yaml:"validation,omitempty"`
 
@@ -627,6 +631,10 @@ func (t *Type) Validate(rName string) (es []error) {
 
 	if t.Required && t.HasOutputAncestor() {
 		es = append(es, fmt.Errorf("property %s cannot be required because it has an output ancestor in resource %s", fullFieldPath, rName))
+	}
+
+	if t.IgnoreOutputCheck && !t.Output && !t.hasOutputAncestor() {
+		es = append(es, fmt.Errorf("property %s sets ignore_output_check without output: true or an output ancestor in resource %s", fullFieldPath, rName))
 	}
 
 	if t.MinVersion == "beta" {

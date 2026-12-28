@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -32,9 +33,13 @@ import (
 //go:embed output_fields_denylist.yaml
 var embeddedOutputFieldsDenylist []byte
 
-// EnvCheckOutputFields enables passive package-level output-field checks in
-// RunPackageTestMain when TF_ACC is set ("1"/"true"/"error", "warn", or unset/"0"/"false").
-const EnvCheckOutputFields = "TF_ACC_CHECK_OUTPUT_FIELDS"
+const (
+	// EnvCheckOutputFields enables passive package-level output-field checks in
+	// RunPackageTestMain when TF_ACC is set ("1"/"true"/"error", "warn", or unset/"0"/"false").
+	EnvCheckOutputFields = "TF_ACC_CHECK_OUTPUT_FIELDS"
+
+	localOutputFieldsDenylistFile = "output_fields_denylist.yaml"
+)
 
 type fieldStatus uint8
 
@@ -48,18 +53,53 @@ func (s fieldStatus) String() string {
 	return [...]string{"UNSET", "ZERO_OR_UNSET", "POPULATED"}[s]
 }
 
-// denylistMatch returns (ignore, allowZero) for field under resKey ("google_foo" or "data.google_foo").
-func denylistMatch(dl map[string][]string, resKey, field string) (ignore, allowZero bool) {
-	for _, raw := range dl[resKey] {
-		pat, zero := strings.CutSuffix(strings.TrimSpace(raw), "?zero")
-		prefix, isPrefix := strings.CutSuffix(pat, ".*")
-		if pat != "*" && pat != field && (!isPrefix || prefix == "" || (field != prefix && !strings.HasPrefix(field, prefix+"."))) {
-			continue
+func loadMergedOutputFieldDenylist(productExclusions map[string][]string, localPath string) (map[string][]string, error) {
+	dl := map[string][]string{}
+	merge := func(src map[string][]string) {
+		for k, pats := range src {
+			key := strings.TrimSpace(k)
+			dl[key] = append(dl[key], pats...)
 		}
-		if !zero {
-			return true, false
+	}
+
+	var global map[string][]string
+	if err := yaml.Unmarshal(embeddedOutputFieldsDenylist, &global); err != nil {
+		return nil, fmt.Errorf("embedded output_fields_denylist.yaml: %w", err)
+	}
+	merge(global)
+	merge(productExclusions)
+
+	if localPath != "" {
+		data, err := os.ReadFile(localPath)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("%s: %w", localPath, err)
 		}
-		allowZero = true
+		if err == nil {
+			var local map[string][]string
+			if err := yaml.Unmarshal(data, &local); err != nil {
+				return nil, fmt.Errorf("%s: %w", localPath, err)
+			}
+			merge(local)
+		}
+	}
+	return dl, nil
+}
+
+// denylistMatch returns (ignore, allowZero) for field on managed resource resType,
+// checking both global/package-wide "*" entries and resource-specific entries.
+func denylistMatch(dl map[string][]string, resType, field string) (ignore, allowZero bool) {
+	for _, key := range []string{"*", resType} {
+		for _, raw := range dl[key] {
+			pat, zero := strings.CutSuffix(strings.TrimSpace(raw), "?zero")
+			prefix, isPrefix := strings.CutSuffix(pat, ".*")
+			if pat != "*" && pat != field && (!isPrefix || prefix == "" || (field != prefix && !strings.HasPrefix(field, prefix+"."))) {
+				continue
+			}
+			if !zero {
+				return true, false
+			}
+			allowZero = true
+		}
 	}
 	return false, allowZero
 }
@@ -72,18 +112,12 @@ type resourceOutputSchema struct {
 
 func loadPackageOutputSchemas(pkgName string) (map[string]*resourceOutputSchema, error) {
 	out := map[string]*resourceOutputSchema{}
-	products := registry.SchemaProductNames()
+	products := registry.ResourceProductNames()
 
 	sdkProv := tpgprovider.Provider()
 	for name, res := range sdkProv.ResourcesMap {
 		if pkgName == "" || resolveSDKOwnerPackage(res, products[name]) == pkgName {
 			out[name] = buildSDKOutputSchema(res)
-		}
-	}
-	for name, ds := range sdkProv.DataSourcesMap {
-		key := "data." + name
-		if pkgName == "" || resolveSDKOwnerPackage(ds, products[key]) == pkgName {
-			out[key] = buildSDKOutputSchema(ds)
 		}
 	}
 
@@ -95,12 +129,6 @@ func loadPackageOutputSchemas(pkgName string) (map[string]*resourceOutputSchema,
 	for name, sch := range v6Resp.ResourceSchemas {
 		if pkgName == "" || strings.ToLower(products[name]) == pkgName {
 			out[name] = buildV6OutputSchema(sch)
-		}
-	}
-	for name, sch := range v6Resp.DataSourceSchemas {
-		key := "data." + name
-		if pkgName == "" || strings.ToLower(products[key]) == pkgName {
-			out[key] = buildV6OutputSchema(sch)
 		}
 	}
 	return out, nil
@@ -214,8 +242,8 @@ func buildV6OutputSchema(sch *tfprotov6.Schema) *resourceOutputSchema {
 			walkBlock(path, nb.Block, parentOut)
 		}
 	}
-	// Top-level Block.Deprecated marks the resource/data source itself; only
-	// field and nested-block deprecations exclude individual leaves.
+	// Top-level Block.Deprecated marks the resource itself; only field and
+	// nested-block deprecations exclude individual leaves.
 	walkBlock("", sch.Block, false)
 	return ros
 }
@@ -297,7 +325,7 @@ type packageOutputCollector struct {
 	schemas  map[string]*resourceOutputSchema
 	denylist map[string][]string
 	warnOnly bool
-	observed map[string]map[string]fieldStatus // resKey -> fieldPath -> best status
+	observed map[string]map[string]fieldStatus // resType -> fieldPath -> best status
 }
 
 func (c *packageOutputCollector) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, _ *plancheck.CheckPlanResponse) {
@@ -319,21 +347,17 @@ func (c *packageOutputCollector) CheckPlan(_ context.Context, req plancheck.Chec
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, res := range resources {
-		if res == nil {
+		if res == nil || res.Mode != tfjson.ManagedResourceMode {
 			continue
 		}
-		resKey := res.Type
-		if res.Mode == tfjson.DataResourceMode {
-			resKey = "data." + resKey
-		}
-		ros := c.schemas[resKey]
+		ros := c.schemas[res.Type]
 		if ros == nil || len(ros.leaves) == 0 {
 			continue
 		}
-		fields := c.observed[resKey]
+		fields := c.observed[res.Type]
 		if fields == nil {
 			fields = map[string]fieldStatus{}
-			c.observed[resKey] = fields
+			c.observed[res.Type] = fields
 		}
 		observeAttrValues("", res.AttributeValues, ros, func(path string, st fieldStatus) {
 			if st > fields[path] {
@@ -351,23 +375,23 @@ func (c *packageOutputCollector) finalize(exitCode int, stderr io.Writer) int {
 	defer c.mu.Unlock()
 
 	var buf strings.Builder
-	for _, resKey := range slices.Sorted(maps.Keys(c.observed)) {
-		best := c.observed[resKey]
+	for _, resType := range slices.Sorted(maps.Keys(c.observed)) {
+		best := c.observed[resType]
 		var missing []string
-		for _, leaf := range slices.Sorted(maps.Keys(c.schemas[resKey].leaves)) {
-			ignore, allowZero := denylistMatch(c.denylist, resKey, leaf)
+		for _, leaf := range slices.Sorted(maps.Keys(c.schemas[resType].leaves)) {
+			ignore, allowZero := denylistMatch(c.denylist, resType, leaf)
 			st := best[leaf]
 			if ignore || st == statusPopulated || (allowZero && st == statusZeroOrUnset) {
 				continue
 			}
 			hint := ""
 			if st == statusZeroOrUnset {
-				hint = fmt.Sprintf(" (SDKv2 0/false; add `%s?zero` to output_fields_denylist.yaml if expected)", leaf)
+				hint = fmt.Sprintf(" (SDKv2 0/false; set ignore_output_check: true in MMv1 YAML or add `%s?zero` to output_fields_denylist.yaml if expected)", leaf)
 			}
 			missing = append(missing, fmt.Sprintf("    - %s: %s%s", leaf, st, hint))
 		}
 		if len(missing) > 0 {
-			fmt.Fprintf(&buf, "  %s:\n%s\n", resKey, strings.Join(missing, "\n"))
+			fmt.Fprintf(&buf, "  %s:\n%s\n", resType, strings.Join(missing, "\n"))
 		}
 	}
 	if buf.Len() == 0 {
@@ -384,9 +408,12 @@ func (c *packageOutputCollector) finalize(exitCode int, stderr io.Writer) int {
 var activePackageCollector atomic.Pointer[packageOutputCollector]
 
 // RunPackageTestMain executes a package's tests and, when TF_ACC and
-// TF_ACC_CHECK_OUTPUT_FIELDS are set, passively verifies all non-denylisted
-// Computed-only output fields across the union of tests in pkgName.
-func RunPackageTestMain(m *testing.M, pkgName string) int {
+// TF_ACC_CHECK_OUTPUT_FIELDS are set, passively verifies all non-excluded
+// Computed-only output fields across managed resources owned by pkgName.
+// productExclusions holds MMv1-generated exclusions propagated into the
+// package's test_main_generated_test.go; an optional product-local
+// output_fields_denylist.yaml in the package directory is also merged.
+func RunPackageTestMain(m *testing.M, pkgName string, productExclusions map[string][]string) int {
 	if os.Getenv("TF_ACC") == "" {
 		return m.Run()
 	}
@@ -407,9 +434,9 @@ func RunPackageTestMain(m *testing.M, pkgName string) int {
 		fmt.Fprintf(os.Stderr, "output-fields: %v\n", err)
 		return 1
 	}
-	var dl map[string][]string
-	if err := yaml.Unmarshal(embeddedOutputFieldsDenylist, &dl); err != nil {
-		fmt.Fprintf(os.Stderr, "output-fields: output_fields_denylist.yaml: %v\n", err)
+	dl, err := loadMergedOutputFieldDenylist(productExclusions, localOutputFieldsDenylistFile)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "output-fields: %v\n", err)
 		return 1
 	}
 

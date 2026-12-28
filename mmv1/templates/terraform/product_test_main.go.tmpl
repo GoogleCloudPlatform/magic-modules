@@ -25,5 +25,18 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	os.Exit(acctest.RunPackageTestMain(m, "{{ lower $.Name }}"))
+{{- $exclusions := $.OutputFieldExclusions }}
+{{- if $exclusions }}
+	os.Exit(acctest.RunPackageTestMain(m, "{{ lower $.Name }}", map[string][]string{
+{{- range $exclusions }}
+		"{{ .Resource }}": {
+{{- range .Fields }}
+			"{{ . }}",
+{{- end }}
+		},
+{{- end }}
+	}))
+{{- else }}
+	os.Exit(acctest.RunPackageTestMain(m, "{{ lower $.Name }}", nil))
+{{- end }}
 }

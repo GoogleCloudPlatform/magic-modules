@@ -917,3 +917,76 @@ func TestMergeEmptyObject(t *testing.T) {
 		}
 	})
 }
+
+func TestProductOutputFieldExclusions(t *testing.T) {
+	t.Parallel()
+
+	newProduct := func(verName string) Product {
+		ga := &product.Version{Name: "ga", BaseUrl: "https://example.googleapis.com/v1/"}
+		beta := &product.Version{Name: "beta", BaseUrl: "https://example.googleapis.com/v1beta1/"}
+		p := Product{
+			Name:     "Example",
+			ApiName:  "example",
+			Versions: []*product.Version{ga, beta},
+		}
+		p.Version = p.VersionObjOrClosest(verName)
+		res := &Resource{
+			Name:              "Widget",
+			TargetVersionName: verName,
+			Properties: []*Type{
+				{Name: "destroyTime", Type: "Time", Output: true, IgnoreOutputCheck: true},
+				{Name: "betaFlag", Type: "Boolean", Output: true, MinVersion: "beta", IgnoreOutputCheck: true},
+				{
+					Name: "examples", Type: "Array", Output: true, IgnoreOutputCheck: true,
+					ItemType: &Type{
+						Type:       "NestedObject",
+						Properties: []*Type{{Name: "displayName", Type: "String", Output: true}},
+					},
+				},
+				{
+					Name: "playbook", Type: "NestedObject", Output: true,
+					Properties: []*Type{
+						{Name: "name", Type: "String", Output: true},
+						{
+							Name: "handlers", Type: "NestedObject", IgnoreOutputCheck: true,
+							Properties: []*Type{{Name: "event", Type: "String"}},
+						},
+					},
+				},
+				{
+					Name: "flattened", Type: "NestedObject", Output: true, FlattenObject: true, IgnoreOutputCheck: true,
+					Properties: []*Type{{Name: "innerLeaf", Type: "String", Output: true}},
+				},
+			},
+		}
+		res.SetDefault(&p)
+		res.ExcludeIfNotInVersion(p.Version)
+		p.Objects = []*Resource{res}
+		return p
+	}
+
+	gaExcl := newProduct("ga").OutputFieldExclusions()
+	wantGA := []OutputFieldExclusionGroup{{
+		Resource: "google_example_widget",
+		Fields:   []string{"destroy_time", "examples.*", "inner_leaf", "playbook.handlers.*"},
+	}}
+	if !reflect.DeepEqual(gaExcl, wantGA) {
+		t.Fatalf("GA OutputFieldExclusions = %+v, want %+v", gaExcl, wantGA)
+	}
+
+	betaExcl := newProduct("beta").OutputFieldExclusions()
+	wantBeta := []OutputFieldExclusionGroup{{
+		Resource: "google_example_widget",
+		Fields:   []string{"beta_flag", "destroy_time", "examples.*", "inner_leaf", "playbook.handlers.*"},
+	}}
+	if !reflect.DeepEqual(betaExcl, wantBeta) {
+		t.Fatalf("Beta OutputFieldExclusions = %+v, want %+v", betaExcl, wantBeta)
+	}
+
+	// Validate rejects ignore_output_check on a non-output property.
+	p := newProduct("ga")
+	bad := &Type{Name: "description", Type: "String", IgnoreOutputCheck: true, ResourceMetadata: p.Objects[0]}
+	if errs := bad.Validate("Widget"); len(errs) == 0 || !strings.Contains(errs[0].Error(), "ignore_output_check") {
+		t.Errorf("expected ignore_output_check validation error, got %v", errs)
+	}
+}
