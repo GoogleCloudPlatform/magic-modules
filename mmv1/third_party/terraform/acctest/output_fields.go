@@ -2,9 +2,7 @@ package acctest
 
 import (
 	"context"
-	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -27,19 +25,35 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	tpgprovider "github.com/hashicorp/terraform-provider-google/google/provider"
 	"github.com/hashicorp/terraform-provider-google/google/registry"
-	"gopkg.in/yaml.v2"
 )
 
-//go:embed output_fields_denylist.yaml
-var embeddedOutputFieldsDenylist []byte
+// EnvCheckOutputFields enables passive package-level output-field checks in
+// RunPackageTestMain when TF_ACC is set ("1"/"true"/"error", "warn", or unset/"0"/"false").
+const EnvCheckOutputFields = "TF_ACC_CHECK_OUTPUT_FIELDS"
 
-const (
-	// EnvCheckOutputFields enables passive package-level output-field checks in
-	// RunPackageTestMain when TF_ACC is set ("1"/"true"/"error", "warn", or unset/"0"/"false").
-	EnvCheckOutputFields = "TF_ACC_CHECK_OUTPUT_FIELDS"
+// globalOutputFieldExclusions holds cross-provider patterns applied to every
+// managed resource. Patterns support "field.path", "block.*", "*", and
+// "field?zero" (allows SDKv2 0/false).
+//
+// Prefer marking MMv1 fields with `ignore_output_check: true` or calling
+// ExcludeOutputFields from a service's *_test.go init() so diffs stay product-scoped.
+var globalOutputFieldExclusions = []string{
+	"satisfies_pzs?zero", // SDKv2 bool defaults to false unless PZS is enforced
+}
 
-	localOutputFieldsDenylistFile = "output_fields_denylist.yaml"
+var (
+	registeredExclusionsMu sync.Mutex
+	registeredExclusions   = map[string][]string{}
 )
+
+// ExcludeOutputFields registers product-local output-field exclusions for
+// handwritten resources (call from init() in a service's *_test.go file).
+// Use "*" as resourceType to apply patterns to every managed resource in the package.
+func ExcludeOutputFields(resourceType string, patterns ...string) {
+	registeredExclusionsMu.Lock()
+	registeredExclusions[resourceType] = append(registeredExclusions[resourceType], patterns...)
+	registeredExclusionsMu.Unlock()
+}
 
 type fieldStatus uint8
 
@@ -53,43 +67,26 @@ func (s fieldStatus) String() string {
 	return [...]string{"UNSET", "ZERO_OR_UNSET", "POPULATED"}[s]
 }
 
-func loadMergedOutputFieldDenylist(productExclusions map[string][]string, localPath string) (map[string][]string, error) {
-	dl := map[string][]string{}
-	merge := func(src map[string][]string) {
-		for k, pats := range src {
-			key := strings.TrimSpace(k)
-			dl[key] = append(dl[key], pats...)
-		}
+func mergeOutputFieldExclusions(productExclusions map[string][]string) map[string][]string {
+	exclusions := map[string][]string{
+		"*": slices.Clone(globalOutputFieldExclusions),
 	}
-
-	var global map[string][]string
-	if err := yaml.Unmarshal(embeddedOutputFieldsDenylist, &global); err != nil {
-		return nil, fmt.Errorf("embedded output_fields_denylist.yaml: %w", err)
+	for k, pats := range productExclusions {
+		exclusions[k] = append(exclusions[k], pats...)
 	}
-	merge(global)
-	merge(productExclusions)
-
-	if localPath != "" {
-		data, err := os.ReadFile(localPath)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, fmt.Errorf("%s: %w", localPath, err)
-		}
-		if err == nil {
-			var local map[string][]string
-			if err := yaml.Unmarshal(data, &local); err != nil {
-				return nil, fmt.Errorf("%s: %w", localPath, err)
-			}
-			merge(local)
-		}
+	registeredExclusionsMu.Lock()
+	for k, pats := range registeredExclusions {
+		exclusions[k] = append(exclusions[k], pats...)
 	}
-	return dl, nil
+	registeredExclusionsMu.Unlock()
+	return exclusions
 }
 
-// denylistMatch returns (ignore, allowZero) for field on managed resource resType,
+// exclusionMatch returns (ignore, allowZero) for field on managed resource resType,
 // checking both global/package-wide "*" entries and resource-specific entries.
-func denylistMatch(dl map[string][]string, resType, field string) (ignore, allowZero bool) {
+func exclusionMatch(exclusions map[string][]string, resType, field string) (ignore, allowZero bool) {
 	for _, key := range []string{"*", resType} {
-		for _, raw := range dl[key] {
+		for _, raw := range exclusions[key] {
 			pat, zero := strings.CutSuffix(strings.TrimSpace(raw), "?zero")
 			prefix, isPrefix := strings.CutSuffix(pat, ".*")
 			if pat != "*" && pat != field && (!isPrefix || prefix == "" || (field != prefix && !strings.HasPrefix(field, prefix+"."))) {
@@ -320,12 +317,12 @@ func classifyLeafValue(val interface{}, isSDKv2 bool) fieldStatus {
 }
 
 type packageOutputCollector struct {
-	mu       sync.Mutex
-	pkgName  string
-	schemas  map[string]*resourceOutputSchema
-	denylist map[string][]string
-	warnOnly bool
-	observed map[string]map[string]fieldStatus // resType -> fieldPath -> best status
+	mu         sync.Mutex
+	pkgName    string
+	schemas    map[string]*resourceOutputSchema
+	exclusions map[string][]string
+	warnOnly   bool
+	observed   map[string]map[string]fieldStatus // resType -> fieldPath -> best status
 }
 
 func (c *packageOutputCollector) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, _ *plancheck.CheckPlanResponse) {
@@ -379,14 +376,14 @@ func (c *packageOutputCollector) finalize(exitCode int, stderr io.Writer) int {
 		best := c.observed[resType]
 		var missing []string
 		for _, leaf := range slices.Sorted(maps.Keys(c.schemas[resType].leaves)) {
-			ignore, allowZero := denylistMatch(c.denylist, resType, leaf)
+			ignore, allowZero := exclusionMatch(c.exclusions, resType, leaf)
 			st := best[leaf]
 			if ignore || st == statusPopulated || (allowZero && st == statusZeroOrUnset) {
 				continue
 			}
 			hint := ""
 			if st == statusZeroOrUnset {
-				hint = fmt.Sprintf(" (SDKv2 0/false; set ignore_output_check: true in MMv1 YAML or add `%s?zero` to output_fields_denylist.yaml if expected)", leaf)
+				hint = fmt.Sprintf(" (SDKv2 0/false; set ignore_output_check: true in MMv1 YAML or register `%s?zero` via ExcludeOutputFields if expected)", leaf)
 			}
 			missing = append(missing, fmt.Sprintf("    - %s: %s%s", leaf, st, hint))
 		}
@@ -411,8 +408,8 @@ var activePackageCollector atomic.Pointer[packageOutputCollector]
 // TF_ACC_CHECK_OUTPUT_FIELDS are set, passively verifies all non-excluded
 // Computed-only output fields across managed resources owned by pkgName.
 // productExclusions holds MMv1-generated exclusions propagated into the
-// package's test_main_generated_test.go; an optional product-local
-// output_fields_denylist.yaml in the package directory is also merged.
+// package's test_main_generated_test.go; handwritten resources can also call
+// ExcludeOutputFields from init() in the package's *_test.go files.
 func RunPackageTestMain(m *testing.M, pkgName string, productExclusions map[string][]string) int {
 	if os.Getenv("TF_ACC") == "" {
 		return m.Run()
@@ -434,18 +431,13 @@ func RunPackageTestMain(m *testing.M, pkgName string, productExclusions map[stri
 		fmt.Fprintf(os.Stderr, "output-fields: %v\n", err)
 		return 1
 	}
-	dl, err := loadMergedOutputFieldDenylist(productExclusions, localOutputFieldsDenylistFile)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "output-fields: %v\n", err)
-		return 1
-	}
 
 	c := &packageOutputCollector{
-		pkgName:  pkgName,
-		schemas:  schemas,
-		denylist: dl,
-		warnOnly: warnOnly,
-		observed: map[string]map[string]fieldStatus{},
+		pkgName:    pkgName,
+		schemas:    schemas,
+		exclusions: mergeOutputFieldExclusions(productExclusions),
+		warnOnly:   warnOnly,
+		observed:   map[string]map[string]fieldStatus{},
 	}
 	activePackageCollector.Store(c)
 	defer activePackageCollector.Store(nil)

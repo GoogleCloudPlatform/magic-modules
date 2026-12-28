@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -67,11 +65,8 @@ func syntheticOutputSchemas() map[string]*resourceOutputSchema {
 }
 
 func TestOutputFieldSchemaDiscovery_LiveProvider(t *testing.T) {
-	dl, err := loadMergedOutputFieldDenylist(nil, "")
-	if err != nil {
-		t.Fatalf("embedded denylist error: %v", err)
-	}
-	if ig, z := denylistMatch(dl, "google_any_resource", "satisfies_pzs"); ig || !z {
+	exclusions := mergeOutputFieldExclusions(nil)
+	if ig, z := exclusionMatch(exclusions, "google_any_resource", "satisfies_pzs"); ig || !z {
 		t.Errorf("expected global wildcard satisfies_pzs?zero, got ignore=%v allowZero=%v", ig, z)
 	}
 
@@ -87,7 +82,7 @@ func TestOutputFieldSchemaDiscovery_LiveProvider(t *testing.T) {
 	}
 }
 
-func TestOutputFieldObservationAndDenylistMerge(t *testing.T) {
+func TestOutputFieldObservationAndExclusionMerge(t *testing.T) {
 	schemas := syntheticOutputSchemas()
 	wantSDK := []string{
 		"cdn_policy.signed_url_key_names", "creation_timestamp", "effective_labels",
@@ -120,23 +115,24 @@ func TestOutputFieldObservationAndDenylistMerge(t *testing.T) {
 		}
 	}
 
-	localFile := filepath.Join(t.TempDir(), "output_fields_denylist.yaml")
-	if err := os.WriteFile(localFile, []byte("\"*\":\n  - package_wide_field\ngoogle_test_sdk_resource:\n  - size?zero\n  - reconciling\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	dl, err := loadMergedOutputFieldDenylist(map[string][]string{
+	t.Cleanup(func() {
+		registeredExclusionsMu.Lock()
+		registeredExclusions = map[string][]string{}
+		registeredExclusionsMu.Unlock()
+	})
+	ExcludeOutputFields("*", "package_wide_field")
+	ExcludeOutputFields("google_test_sdk_resource", "size?zero", "reconciling")
+
+	exclusions := mergeOutputFieldExclusions(map[string][]string{
 		"google_test_sdk_resource": {"error.*", "reconciling?zero"},
-	}, localFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	igPZS, zPZS := denylistMatch(dl, "google_test_sdk_resource", "satisfies_pzs")
-	igPkg, _ := denylistMatch(dl, "google_test_sdk_resource", "package_wide_field")
-	igErr, _ := denylistMatch(dl, "google_test_sdk_resource", "error.code")
-	igSize, zSize := denylistMatch(dl, "google_test_sdk_resource", "size")
-	igRec, _ := denylistMatch(dl, "google_test_sdk_resource", "reconciling")
+	})
+	igPZS, zPZS := exclusionMatch(exclusions, "google_test_sdk_resource", "satisfies_pzs")
+	igPkg, _ := exclusionMatch(exclusions, "google_test_sdk_resource", "package_wide_field")
+	igErr, _ := exclusionMatch(exclusions, "google_test_sdk_resource", "error.code")
+	igSize, zSize := exclusionMatch(exclusions, "google_test_sdk_resource", "size")
+	igRec, _ := exclusionMatch(exclusions, "google_test_sdk_resource", "reconciling")
 	if igPZS || !zPZS || !igPkg || !igErr || igSize || !zSize || !igRec {
-		t.Errorf("unexpected merged denylist matches: pzs=(%v,%v) pkg=%v err=%v size=(%v,%v) rec=%v", igPZS, zPZS, igPkg, igErr, igSize, zSize, igRec)
+		t.Errorf("unexpected merged exclusion matches: pzs=(%v,%v) pkg=%v err=%v size=(%v,%v) rec=%v", igPZS, zPZS, igPkg, igErr, igSize, zSize, igRec)
 	}
 }
 
@@ -168,17 +164,13 @@ func TestExtendWithOutputFieldChecks_StepSelection(t *testing.T) {
 	}
 }
 
-func TestPackageOutputCollector_ManagedOnlySplitAndDenylist(t *testing.T) {
-	dl, err := loadMergedOutputFieldDenylist(map[string][]string{
-		"google_test_sdk_resource": {"error.*", "reconciling?zero"},
-	}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestPackageOutputCollector_ManagedOnlySplitAndExclusions(t *testing.T) {
 	c := &packageOutputCollector{
-		pkgName:  "compute",
-		schemas:  syntheticOutputSchemas(),
-		denylist: dl,
+		pkgName: "compute",
+		schemas: syntheticOutputSchemas(),
+		exclusions: mergeOutputFieldExclusions(map[string][]string{
+			"google_test_sdk_resource": {"error.*", "reconciling?zero"},
+		}),
 		observed: map[string]map[string]fieldStatus{},
 	}
 	var resp plancheck.CheckPlanResponse

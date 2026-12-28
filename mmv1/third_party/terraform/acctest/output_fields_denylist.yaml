@@ -1,9 +1,0 @@
-# Global output-field exclusions for passive acceptance test checks on managed
-# resources. Prefer marking MMv1 fields with `ignore_output_check: true` (or
-# adding a product-local `services/<pkg>/output_fields_denylist.yaml` for
-# handwritten resources) so diffs stay product-scoped.
-#
-# Keys: "*" (applies to every managed resource) or "<resource_type>"
-# Patterns: "field.path", "block.*", "*", or "field?zero" (allows SDKv2 0/false)
-"*":
-  - satisfies_pzs?zero # SDKv2 bool defaults to false unless PZS is enforced
