@@ -84,6 +84,18 @@ Computed-only (`output: true` in MMv1, or `Computed: true` without `Optional`/`R
 - The field is only populated when an optional parent block or feature is configured—extend an existing acceptance test to enable it rather than adding a new one.
 - The field has non-trivial `custom_flatten` or decoder logic—prefer a focused [unit test]({{< ref "#add-unit-tests" >}}) (and run an existing acceptance test to verify live API responses).
 
+To verify output-only fields are populated across a service package's acceptance tests, set `TF_ACC_CHECK_OUTPUT_FIELDS=1` (or `warn` to log without failing):
+
+```sh
+TF_ACC=1 TF_ACC_CHECK_OUTPUT_FIELDS=1 go test ./google-beta/services/<product>
+```
+
+Every non-deprecated `Computed`-only leaf field on each observed managed resource owned by the package must be populated in at least one test. To exclude fields that legitimately stay unset, flaky, or SDKv2 zero-valued (`0`/`false`):
+
+- **MMv1 resources:** set `ignore_output_check: true` on the field (or nested output block) in resource YAML.
+- **Handwritten resources:** call `acctest.ExcludeOutputFields("<resource_type>", "<pattern>")` from `init()` in a service `*_test.go` file (supports exact paths, `block.*`, `*`, and `field?zero`; use `"*"` as the resource type for package-wide exclusions).
+- **Global wildcards:** add cross-provider patterns to `globalOutputFieldExclusions` in `mmv1/third_party/terraform/acctest/output_fields.go`.
+
 When an acceptance test needs PEM certificates, public keys, or private keys (or other common fixtures), reuse committed shared fixtures in `mmv1/third_party/terraform/test-fixtures/` (such as `cert.pem` and `private-key.pem`) or service-local fixtures under `mmv1/third_party/terraform/services/<product>/test-fixtures/` rather than inline fake placeholders or split `"-----BEGIN " + "PRIVATE KEY-----"` strings. Reference shared fixtures via `../../test-fixtures/...` and service-local fixtures via `test-fixtures/...` (for example, `file("../../test-fixtures/cert.pem")` or `filebase64("../../test-fixtures/openapi.yaml")`)—MMv1 automatically renders all fixture paths as `/path/to/<file>` in generated docs. Add a new service-local fixture only when the shared ones do not fit.
 
 {{% tabs "add-acceptance-test" %}}

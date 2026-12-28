@@ -195,6 +195,19 @@ Example: YAML
 ignore_read: true
 ```
 
+### `ignore_output_check`
+If true, excludes this `output: true` field (or nested output block and all of
+its descendants) from passive `TF_ACC_CHECK_OUTPUT_FIELDS` verification. Use
+only for output fields that legitimately remain unset, SDKv2 zero-valued
+(`0`/`false`), or flaky across a service package's acceptance tests, with an
+adjacent YAML comment explaining why.
+
+Example:
+
+```yaml
+ignore_output_check: true
+```
+
 ### `default_value`
 Sets a client-side default value for the field. This should be used if the
 API has a default value that applies in all cases and is stable. Changing a
