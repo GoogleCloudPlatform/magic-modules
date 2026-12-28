@@ -21,7 +21,7 @@ resource "google_storage_batch_operations_job" "{{$.PrimaryResourceId}}" {
     custom_context_updates {
       updates {
         key   = "context-key"
-        value = "context-value"
+        value = "{{index $.Vars "value"}}"
       }
     }
   }

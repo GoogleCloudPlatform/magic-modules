@@ -19,8 +19,8 @@ resource "google_storage_batch_operations_job" "{{$.PrimaryResourceId}}" {
   }
   put_metadata {
     object_retention {
-      retain_until_time = "2030-01-01T00:00:00Z"
-      retention_mode    = "UNLOCKED"
+      retain_until_time = "{{index $.Vars "retain_until_time"}}"
+      retention_mode    = "{{index $.Vars "retention_mode"}}"
     }
   }
   delete_protection = false

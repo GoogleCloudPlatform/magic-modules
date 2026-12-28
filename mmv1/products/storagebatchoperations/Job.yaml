@@ -106,6 +106,9 @@ samples:
     resource_id_vars:
       bucket_name: tf-sample-bucket
       job_id: tf-job
+    vars:
+      retain_until_time: "2030-01-01T00:00:00Z"
+      retention_mode: UNLOCKED
   - name: storage_batch_operations_clear_object_retention
     primary_resource_id: tf-job
     exclude_basic_doc: true
@@ -114,6 +117,11 @@ samples:
     resource_id_vars:
       bucket_name: tf-sample-bucket
       job_id: tf-job
+    steps:
+      - name: storage_batch_operations_object_retention
+        vars:
+          retain_until_time: null
+          retention_mode: null
   - name: storage_batch_operations_set_object_acls
     primary_resource_id: tf-job
     ignore_read_extra:
@@ -136,6 +144,8 @@ samples:
     resource_id_vars:
       bucket_name: tf-sample-bucket
       job_id: tf-job
+    vars:
+      value: context-value
   - name: storage_batch_operations_update_object_custom_context_clear_keys
     primary_resource_id: tf-job
     exclude_basic_doc: true
@@ -160,6 +170,10 @@ samples:
     resource_id_vars:
       bucket_name: tf-sample-bucket
       job_id: tf-job
+    steps:
+      - name: storage_batch_operations_update_object_custom_context
+        vars:
+          value: null
 virtual_fields:
   - name: delete_protection
     type: Boolean
