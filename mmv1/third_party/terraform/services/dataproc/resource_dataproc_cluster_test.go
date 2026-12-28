@@ -5142,3 +5142,207 @@ resource "google_dataproc_cluster" "with_gpu_partition" {
 }
 `, context)
 }
+
+func TestAccDataprocCluster_preemptibleWorkerConfigFull(t *testing.T) {
+	t.Parallel()
+
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "dataproc-cluster")
+	subnetworkName := BootstrapSubnetForDataprocBatches(t, "dataproc-cluster", networkName)
+	BootstrapFirewallForDataprocSharedNetwork(t, "dataproc-cluster", networkName)
+	imageURI := "https://www.googleapis.com/compute/v1/projects/cloud-dataproc/global/images/dataproc-2-1-ubu20-20241026-165100-rc01"
+	var cluster dataproc.Cluster
+
+	rnd := acctest.RandString(t, 10)
+	context1 := map[string]interface{}{
+		"random_suffix":                  rnd,
+		"subnetwork_name":                subnetworkName,
+		"image_uri":                      imageURI,
+		"num_instances":                  1,
+		"required_registration_fraction": 0.5,
+	}
+	context2 := map[string]interface{}{
+		"random_suffix":                  rnd,
+		"subnetwork_name":                subnetworkName,
+		"image_uri":                      imageURI,
+		"num_instances":                  2,
+		"required_registration_fraction": 0.8,
+	}
+	context3 := map[string]interface{}{
+		"random_suffix":                  rnd,
+		"subnetwork_name":                subnetworkName,
+		"image_uri":                      imageURI,
+		"num_instances":                  1,
+		"required_registration_fraction": 0,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocCluster_preemptibleWorkerConfigFull(context1),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.preemptible_full", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.preemptible_full", "cluster_config.0.preemptible_worker_config.0.num_instances", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.preemptible_full", "cluster_config.0.preemptible_worker_config.0.image_uri", imageURI),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.preemptible_full", "cluster_config.0.preemptible_worker_config.0.accelerators.#", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.preemptible_full", "cluster_config.0.preemptible_worker_config.0.startup_config.0.required_registration_fraction", "0.5"),
+				),
+			},
+			{
+				Config: testAccDataprocCluster_preemptibleWorkerConfigFull(context2),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_cluster.preemptible_full", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.preemptible_full", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.preemptible_full", "cluster_config.0.preemptible_worker_config.0.num_instances", "2"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.preemptible_full", "cluster_config.0.preemptible_worker_config.0.startup_config.0.required_registration_fraction", "0.8"),
+				),
+			},
+			{
+				Config: testAccDataprocCluster_preemptibleWorkerConfigFull(context3),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("google_dataproc_cluster.preemptible_full", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.preemptible_full", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.preemptible_full", "cluster_config.0.preemptible_worker_config.0.num_instances", "1"),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.preemptible_full", "cluster_config.0.preemptible_worker_config.0.startup_config.0.required_registration_fraction", "0"),
+				),
+			},
+		},
+	})
+}
+
+func testAccDataprocCluster_preemptibleWorkerConfigFull(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_dataproc_cluster" "preemptible_full" {
+  name   = "tf-test-dp-pwc-%{random_suffix}"
+  region = "us-east1"
+
+  cluster_config {
+    gce_cluster_config {
+      subnetwork = "%{subnetwork_name}"
+      zone       = "us-east1-b"
+    }
+
+    master_config {
+      num_instances = 1
+      machine_type  = "n1-standard-2"
+      image_uri     = "%{image_uri}"
+      disk_config {
+        boot_disk_size_gb = 30
+      }
+    }
+
+    worker_config {
+      num_instances = 2
+      machine_type  = "n1-standard-2"
+      image_uri     = "%{image_uri}"
+      disk_config {
+        boot_disk_size_gb = 30
+      }
+    }
+
+    preemptible_worker_config {
+      num_instances  = %{num_instances}
+      preemptibility = "PREEMPTIBLE"
+      image_uri      = "%{image_uri}"
+      disk_config {
+        boot_disk_size_gb = 30
+      }
+      accelerators {
+        accelerator_type  = "nvidia-tesla-t4"
+        accelerator_count = 1
+      }
+      startup_config {
+        required_registration_fraction = %{required_registration_fraction}
+      }
+    }
+  }
+}
+`, context)
+}
+
+func TestAccDataprocCluster_zeroScalePreemptibleWorkerConfig(t *testing.T) {
+	t.Parallel()
+
+	networkName := tpgcompute.BootstrapSharedTestNetwork(t, "dataproc-cluster")
+	subnetworkName := BootstrapSubnetForDataprocBatches(t, "dataproc-cluster", networkName)
+	BootstrapFirewallForDataprocSharedNetwork(t, "dataproc-cluster", networkName)
+	var cluster dataproc.Cluster
+
+	context := map[string]interface{}{
+		"random_suffix":   acctest.RandString(t, 10),
+		"subnetwork_name": subnetworkName,
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckDataprocClusterDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDataprocCluster_zeroScalePreemptibleWorkerConfig(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckDataprocClusterExists(t, "google_dataproc_cluster.zero_scale_pwc", &cluster),
+					resource.TestCheckResourceAttr("google_dataproc_cluster.zero_scale_pwc", "cluster_config.0.preemptible_worker_config.0.min_cpu_platform", "Intel Cascade Lake"),
+				),
+			},
+		},
+	})
+}
+
+func testAccDataprocCluster_zeroScalePreemptibleWorkerConfig(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+resource "google_storage_bucket" "zero_scale_fs" {
+  name                        = "tf-test-dp-zs-%{random_suffix}"
+  location                    = "US-EAST1"
+  force_destroy               = true
+  uniform_bucket_level_access = true
+}
+
+resource "google_dataproc_cluster" "zero_scale_pwc" {
+  name   = "tf-test-dp-zs-%{random_suffix}"
+  region = "us-east1"
+
+  cluster_config {
+    cluster_type = "ZERO_SCALE"
+
+    gce_cluster_config {
+      subnetwork = "%{subnetwork_name}"
+      zone       = "us-east1-b"
+    }
+
+    software_config {
+      image_version = "2.3.4-debian12"
+      override_properties = {
+        "core:fs.defaultFS" = "gs://${google_storage_bucket.zero_scale_fs.name}"
+      }
+    }
+
+    preemptible_worker_config {
+      num_instances    = 1
+      preemptibility   = "SPOT"
+      min_cpu_platform = "Intel Cascade Lake"
+      disk_config {
+        boot_disk_type    = "pd-standard"
+        boot_disk_size_gb = 35
+      }
+      instance_flexibility_policy {
+        instance_selection_list {
+          machine_types = ["n2-standard-2"]
+          rank          = 1
+        }
+      }
+    }
+  }
+}
+`, context)
+}
