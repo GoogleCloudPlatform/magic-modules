@@ -55,20 +55,26 @@ resource "google_transcoder_job" "{{$.PrimaryResourceId}}" {
       key = "video-stream0"
       video_stream {
         h264 {
-          width_pixels      = 640
-          height_pixels     = 360
-          bitrate_bps       = 550000
-          frame_rate        = 60
-          pixel_format      = "yuv420p"
-          rate_control_mode = "vbr"
-          crf_level         = 21
-          gop_duration      = "3s"
-          vbv_size_bits     = 550000
-          vbv_fullness_bits = 495000
-          entropy_coder     = "cabac"
-          profile           = "high"
-          preset            = "veryfast"
-
+          width_pixels                   = 640
+          height_pixels                  = 360
+          bitrate_bps                    = 550000
+          frame_rate                     = 60
+          frame_rate_conversion_strategy = "DOWNSAMPLE"
+          pixel_format                   = "yuv420p"
+          rate_control_mode              = "vbr"
+          crf_level                      = 21
+          allow_open_gop                 = true
+          gop_duration                   = "3s"
+          enable_two_pass                = true
+          vbv_size_bits                  = 550000
+          vbv_fullness_bits              = 495000
+          entropy_coder                  = "cabac"
+          b_pyramid                      = true
+          b_frame_count                  = 3
+          aq_strength                    = 0.5
+          profile                        = "high"
+          tune                           = "film"
+          preset                         = "veryfast"
         }
       }
     }
@@ -83,10 +89,14 @@ resource "google_transcoder_job" "{{$.PrimaryResourceId}}" {
           pixel_format      = "yuv420p"
           rate_control_mode = "vbr"
           crf_level         = 21
-          gop_duration      = "3s"
+          allow_open_gop    = false
+          gop_frame_count   = 60
+          enable_two_pass   = false
           vbv_size_bits     = 2500000
           vbv_fullness_bits = 2250000
           entropy_coder     = "cabac"
+          b_pyramid         = false
+          b_frame_count     = 2
           profile           = "high"
           preset            = "veryfast"
         }
