@@ -200,3 +200,10 @@ properties:
             ACTIVE
             OUT_OF_SYNC
           output: true
+  - name: networkCookie
+    type: Integer
+    description: |-
+      Identifier used by the data-path.
+      See the NSI GENEVE format for more details:
+      https://docs.cloud.google.com/network-security-integration/docs/understand-geneve#network_id
+    output: true
