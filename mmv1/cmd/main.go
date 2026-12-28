@@ -14,16 +14,6 @@ import (
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/provider"
 )
 
-type stringSliceFlag []string
-
-func (s *stringSliceFlag) String() string { return strings.Join(*s, ",") }
-func (s *stringSliceFlag) Set(v string) error {
-	if v != "" {
-		*s = append(*s, v)
-	}
-	return nil
-}
-
 var versionFlag = flag.String("version", "", "provider version to generate")
 var productNameFlag = flag.String("product_name", "", "name of the product referenced by --product")
 var productFlag = flag.String("product", "", "path to product.yaml input file")
@@ -141,4 +131,16 @@ func main() {
 	case "sweeper":
 		generator.GenerateResourceSweeperFile(*product.Objects[0], *outputPathFlag)
 	}
+}
+
+// stringSliceFlag implements flag.Value for repeatable string flags (used by
+// --resource when generating product-level files that span multiple resources).
+type stringSliceFlag []string
+
+func (s *stringSliceFlag) String() string { return strings.Join(*s, ",") }
+func (s *stringSliceFlag) Set(v string) error {
+	if v != "" {
+		*s = append(*s, v)
+	}
+	return nil
 }
