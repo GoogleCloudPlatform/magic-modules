@@ -18,12 +18,10 @@ backends := backendsRaw.([]interface{})
 for _, backendRaw := range backends {
 	backend := backendRaw.(map[string]interface{})
 
-	if backendGroup, ok := backend["group"]; ok {
-		if match, err := regexp.MatchString("(?:global|regions/[^/]+)/networkEndpointGroups", backendGroup.(string)); err == nil && match {
-			// Remove `max_utilization` from any backend that belongs to an NEG. This field
-			// has a default value and causes API validation errors
-			backend["maxUtilization"] = nil
-		}
+	if isNegBackend(backend) {
+		// Remove `max_utilization` from any backend that belongs to an NEG. This field
+		// has a default value and causes API validation errors
+		backend["maxUtilization"] = nil
 	}
 }
 

@@ -36,21 +36,6 @@ func suppressAuthenticationConfigWhenIdentitySet(k, old, new string, d *schema.R
 	return false
 }
 
-// Whether the backend is a global or regional NEG
-func isNegBackend(backend map[string]interface{}) bool {
-	backendGroup, ok := backend["group"]
-	if !ok {
-		return false
-	}
-
-	match, err := regexp.MatchString("(?:global|regions/[^/]+)/networkEndpointGroups", backendGroup.(string))
-	if err != nil {
-		// should not happen as long as the regexp pattern compiled correctly
-		return false
-	}
-	return match
-}
-
 func resourceGoogleComputeBackendServiceBackendHash(v interface{}) int {
 	if v == nil {
 		return 0

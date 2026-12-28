@@ -38,7 +38,9 @@ exclude_sweeper: true
 async:
   actions: []
 error_retry_predicates:
-  - 'transport_tpg.IsDesignCenterServiceAgentNotFoundError'
+  - 'IsDesignCenterServiceAgentNotFoundError'
+custom_code:
+  constants: 'templates/terraform/constants/design_center_space.go.tmpl'
 iam_policy:
   method_name_separator: ':'
   parent_resource_attribute: space_id

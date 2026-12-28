@@ -34,7 +34,7 @@ func expand{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d tpgresource.T
 		transformed["tableId"] = transformedTableId
 	}
 
-	if parts := regexp.MustCompile("projects/(.+)/datasets/(.+)/tables/(.+)").FindStringSubmatch(transformedTableId.(string)); parts != nil {
+	if parts := bigqueryTableRegexp.FindStringSubmatch(transformedTableId.(string)); parts != nil {
 		transformed["projectId"] = parts[1]
 		transformed["datasetId"] = parts[2]
 		transformed["tableId"] =  parts[3]

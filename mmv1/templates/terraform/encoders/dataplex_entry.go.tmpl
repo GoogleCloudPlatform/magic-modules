@@ -2,47 +2,16 @@
 // Therefore we add validation as a part of the encoding proecess.
 aspects := obj["aspects"]
 if aspects != nil {
-	s, isSlice := aspects.([]interface{})
-	m, isMap := aspects.(map[string]interface{})
-	if !isSlice && !isMap {
-		return nil, fmt.Errorf("expected type of field %q to be array, but got %T", "aspects", aspects)
+	_, errors := NumberOfAspectsValidation(aspects, "aspects")
+	if len(errors) > 0 {
+		return nil, errors[0]
 	}
-	if len(s)+len(m) > 99 {
-		return nil, fmt.Errorf(
-			"field %q has an invalid content: %q. The maximal number of aspects is 99.",
-			"aspects", aspects,
-		)
-	}
+}
 
-	if !isSlice {
-		return nil, fmt.Errorf("TransformAspects: 'aspects' field is not a []interface{}, got %T", aspects)
-	}
-	newMap := make(map[string]interface{}, len(s))
-	for i, item := range s {
-		aspectMap, ok := item.(map[string]interface{})
-		if !ok {
-			return nil, fmt.Errorf("TransformAspects: item in 'aspects' slice at index %d is not a map[string]interface{}, got %T", i, item)
-		}
-		keyRaw, keyExists := aspectMap["key"]
-		if !keyExists {
-			return nil, fmt.Errorf("TransformAspects: 'key' not found in aspect item at index %d", i)
-		}
-		key, ok := keyRaw.(string)
-		if !ok {
-			return nil, fmt.Errorf("TransformAspects: 'key' in item at index %d is not a string, got %T", i, keyRaw)
-		}
-		valueRaw, valueExists := aspectMap["value"]
-		if !valueExists {
-			newMap[key] = map[string]interface{}{"data": map[string]interface{}{}}
-			continue
-		}
-		if value, ok := valueRaw.(map[string]interface{}); ok {
-			newMap[key] = value
-		} else {
-			newMap[key] = map[string]interface{}{"data": map[string]interface{}{}}
-		}
-	}
-	obj["aspects"] = newMap
+err := TransformAspects(obj)
+
+if err != nil {
+	return nil, err
 }
 
 return obj, nil

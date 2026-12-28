@@ -34,7 +34,7 @@ for k, v := range paramMap.(map[string]string) {
 	}
 }
 
-for _, sp := range []string{"secret_access_key"} {
+for _, sp := range sensitiveParams {
 	if auth, _ := d.GetOkExists("sensitive_params.0." + sp); auth != "" {
 		params[sp] = auth.(string)
 	}

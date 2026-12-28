@@ -1,34 +1,5 @@
-if aspectsRaw, ok := obj["aspects"]; ok && aspectsRaw != nil {
-	originalSlice, ok := aspectsRaw.([]interface{})
-	if !ok {
-		return nil, fmt.Errorf("TransformEntryLinkAspects: 'aspects' field is not a []interface{}, got %T", aspectsRaw)
-	}
-	newMap := make(map[string]interface{}, len(originalSlice))
-	for i, item := range originalSlice {
-		aspectMap, ok := item.(map[string]interface{})
-		if !ok {
-			return nil, fmt.Errorf("TransformEntryLinkAspects: item in 'aspects' slice at index %d is not a map[string]interface{}, got %T", i, item)
-		}
-		keyRaw, keyExists := aspectMap["key"]
-		if !keyExists {
-			return nil, fmt.Errorf("TransformEntryLinkAspects: 'key' not found in aspect item at index %d", i)
-		}
-		key, ok := keyRaw.(string)
-		if !ok {
-			return nil, fmt.Errorf("TransformEntryLinkAspects: 'key' in item at index %d is not a string, got %T", i, keyRaw)
-		}
-		valueRaw, valueExists := aspectMap["value"]
-		if !valueExists {
-			newMap[key] = map[string]interface{}{"data": map[string]interface{}{}}
-			continue
-		}
-		if value, ok := valueRaw.(map[string]interface{}); ok {
-			newMap[key] = value
-		} else {
-			newMap[key] = map[string]interface{}{"data": map[string]interface{}{}}
-		}
-	}
-	obj["aspects"] = newMap
+if err := TransformEntryLinkAspects(obj); err != nil {
+	return nil, err
 }
 
 return obj, nil
