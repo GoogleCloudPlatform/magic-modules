@@ -905,6 +905,7 @@ resource "google_vertex_ai_reasoning_engine" "primary" {
 }
 `, context)
 }
+{{- if ne $.TargetVersionName "ga" }}
 
 func TestAccVertexAIReasoningEngine_trafficSplitUpdate(t *testing.T) {
 	t.Parallel()
@@ -1146,6 +1147,7 @@ resource "google_vertex_ai_reasoning_engine" "reasoning_engine" {
 }
 `, context)
 }
+{{- end }}
 
 func TestAccVertexAIReasoningEngine_agentConfigSourceUpdate(t *testing.T) {
 	t.Parallel()
