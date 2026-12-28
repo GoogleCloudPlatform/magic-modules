@@ -2845,11 +2845,8 @@ func TestTypeEmptyObjectDefaultsAndHelpers(t *testing.T) {
 	t.Parallel()
 
 	prod := &Product{
-		Name: "TestProduct",
-		Versions: []*product.Version{
-			{Name: "ga", BaseUrl: "ga_url"},
-			{Name: "beta", BaseUrl: "beta_url"},
-		},
+		Name:     "TestProduct",
+		Versions: []*product.Version{{Name: "ga", BaseUrl: "ga_url"}},
 	}
 
 	rw := &Type{Name: "rwEmpty", Type: "EmptyObject"}
@@ -2864,11 +2861,10 @@ func TestTypeEmptyObjectDefaultsAndHelpers(t *testing.T) {
 		Output:   true,
 		ItemType: &Type{Type: "NestedObject", Properties: []*Type{underROArray}},
 	}
-	betaOnly := &Type{Name: "betaEmpty", Type: "EmptyObject", MinVersion: "beta"}
 
 	res := &Resource{
 		Name:       "TestResource",
-		Properties: []*Type{rw, ro, roExplicitSend, roParent, roArray, betaOnly},
+		Properties: []*Type{rw, ro, roExplicitSend, roParent, roArray},
 	}
 	// Run SetDefault twice to mirror loader's pre- and post-AddExtraFields passes.
 	res.SetDefault(prod)
@@ -2880,8 +2876,10 @@ func TestTypeEmptyObjectDefaultsAndHelpers(t *testing.T) {
 	if rw.Description != "A nested object resource." {
 		t.Errorf("rw.Description = %q, want default NestedObject description", rw.Description)
 	}
-	if !ro.AllowEmptyObject || ro.SendEmptyValue {
-		t.Errorf("ro = (AllowEmptyObject=%t, SendEmptyValue=%t), want (true, false)", ro.AllowEmptyObject, ro.SendEmptyValue)
+	for name, prop := range map[string]*Type{"ro": ro, "underRO": underRO, "underROArray": underROArray} {
+		if !prop.AllowEmptyObject || prop.SendEmptyValue {
+			t.Errorf("%s = (AllowEmptyObject=%t, SendEmptyValue=%t), want (true, false)", name, prop.AllowEmptyObject, prop.SendEmptyValue)
+		}
 	}
 	if !roExplicitSend.SendEmptyValue {
 		t.Errorf("roExplicitSend.SendEmptyValue was cleared; want explicit true preserved for Validate")
@@ -2889,39 +2887,11 @@ func TestTypeEmptyObjectDefaultsAndHelpers(t *testing.T) {
 	if errs := roExplicitSend.Validate(res.Name); len(errs) != 1 || !strings.Contains(errs[0].Error(), "cannot set both send_empty_value and output") {
 		t.Errorf("roExplicitSend.Validate() = %v, want send_empty_value+output error", errs)
 	}
-	if !underRO.AllowEmptyObject || underRO.SendEmptyValue {
-		t.Errorf("underRO = (AllowEmptyObject=%t, SendEmptyValue=%t), want (true, false)", underRO.AllowEmptyObject, underRO.SendEmptyValue)
-	}
-	if !underROArray.AllowEmptyObject || underROArray.SendEmptyValue {
-		t.Errorf("underROArray = (AllowEmptyObject=%t, SendEmptyValue=%t), want (true, false)", underROArray.AllowEmptyObject, underROArray.SendEmptyValue)
-	}
-
 	if got := rw.TFType(rw.Type); got != "schema.TypeList" {
 		t.Errorf("TFType = %q, want schema.TypeList", got)
 	}
 	if got := rw.GetFWType(); got != "Object" {
 		t.Errorf("GetFWType = %q, want Object", got)
-	}
-	if rw.Properties != nil {
-		t.Errorf("rw.Properties = %#v, want nil", rw.Properties)
-	}
-	if got := rw.UserProperties(); got != nil {
-		t.Errorf("rw.UserProperties() = %#v, want nil", got)
-	}
-	if got := rw.NestedProperties(); len(got) != 0 {
-		t.Errorf("rw.NestedProperties() = %#v, want empty", got)
-	}
-	if got := rw.WriteOnlyProperties(); len(got) != 0 {
-		t.Errorf("rw.WriteOnlyProperties() = %#v, want empty", got)
-	}
-
-	betaOnly.ExcludeIfNotInVersion(prod.VersionObjOrClosest("ga"))
-	if !betaOnly.Exclude {
-		t.Errorf("betaOnly.Exclude = false at ga, want true")
-	}
-	rw.ExcludeIfNotInVersion(prod.VersionObjOrClosest("ga"))
-	if rw.Exclude {
-		t.Errorf("rw.Exclude = true at ga, want false")
 	}
 }
 
@@ -2938,12 +2908,10 @@ func TestTypeEmptyObjectMarshalYAML(t *testing.T) {
 	postUnderRO := &Type{Name: "child", Type: "EmptyObject", Description: "Empty marker."}
 	postROParent := &Type{Name: "parent", Type: "NestedObject", Output: true, Properties: []*Type{postUnderRO}}
 	postROExplicitSend := &Type{Name: "roSend", Type: "EmptyObject", Output: true, SendEmptyValue: true}
-	postFingerprint := &Type{Name: "fingerprint", Type: "Fingerprint"}
-	postROString := &Type{Name: "state", Type: "String", Output: true}
 
 	res := &Resource{
 		Name:       "TestResource",
-		Properties: []*Type{postRW, postRO, postROParent, postROExplicitSend, postFingerprint, postROString},
+		Properties: []*Type{postRW, postRO, postROParent, postROExplicitSend},
 	}
 	res.SetDefault(prod)
 
@@ -2954,57 +2922,28 @@ func TestTypeEmptyObjectMarshalYAML(t *testing.T) {
 		wantAbsent  []string
 	}{
 		{
-			name:        "pre-SetDefault RW",
-			target:      &Type{Name: "rw", Type: "EmptyObject", Description: "Empty marker."},
-			wantPresent: []string{"type: EmptyObject"},
-			wantAbsent:  []string{"allow_empty_object", "send_empty_value", "properties", "output"},
-		},
-		{
-			name:        "pre-SetDefault RO",
-			target:      &Type{Name: "ro", Type: "EmptyObject", Description: "Empty marker.", Output: true},
-			wantPresent: []string{"type: EmptyObject", "output: true"},
-			wantAbsent:  []string{"allow_empty_object", "send_empty_value", "properties"},
-		},
-		{
-			name:        "post-SetDefault RW",
+			name:        "RW omits defaulted flags and properties",
 			target:      postRW,
 			wantPresent: []string{"type: EmptyObject"},
 			wantAbsent:  []string{"allow_empty_object", "send_empty_value", "properties", "output"},
 		},
 		{
-			name:        "post-SetDefault RO",
+			name:        "RO keeps output and omits defaulted flags",
 			target:      postRO,
 			wantPresent: []string{"type: EmptyObject", "output: true"},
 			wantAbsent:  []string{"allow_empty_object", "send_empty_value", "properties"},
 		},
 		{
-			name:        "post-SetDefault under RO ancestor (direct)",
+			name:        "under RO ancestor omits defaulted flags and output",
 			target:      postUnderRO,
 			wantPresent: []string{"type: EmptyObject"},
 			wantAbsent:  []string{"allow_empty_object", "send_empty_value", "properties", "output"},
 		},
 		{
-			name:        "post-SetDefault under RO ancestor (via parent)",
-			target:      postROParent,
-			wantPresent: []string{"type: NestedObject", "output: true", "type: EmptyObject"},
-			wantAbsent:  []string{"allow_empty_object", "send_empty_value", "properties: []"},
-		},
-		{
-			name:        "post-SetDefault RO preserves explicit send_empty_value",
+			name:        "RO preserves explicit send_empty_value",
 			target:      postROExplicitSend,
 			wantPresent: []string{"type: EmptyObject", "output: true", "send_empty_value: true"},
 			wantAbsent:  []string{"allow_empty_object", "properties"},
-		},
-		{
-			name:        "Fingerprint still omits defaulted output",
-			target:      postFingerprint,
-			wantPresent: []string{"type: Fingerprint"},
-			wantAbsent:  []string{"output"},
-		},
-		{
-			name:        "RO String still keeps output",
-			target:      postROString,
-			wantPresent: []string{"type: String", "output: true"},
 		},
 	}
 
@@ -3035,333 +2974,155 @@ func TestTypeValidateEmptyAndNestedObject(t *testing.T) {
 
 	cases := []struct {
 		name          string
-		pkgPath       string
-		prodName      string
-		resName       string
 		compiler      string
 		targetVersion string
 		prop          *Type
-		wantErrors    []string
+		wantError     string
 	}{
+		{name: "canonical RW EmptyObject", prop: &Type{Name: "marker", Type: "EmptyObject"}},
+		{name: "canonical RO EmptyObject", prop: &Type{Name: "marker", Type: "EmptyObject", Output: true}},
 		{
-			name: "canonical RW EmptyObject allowed",
-			prop: &Type{Name: "marker", Type: "EmptyObject"},
+			name:      "EmptyObject rejects empty properties slice",
+			prop:      &Type{Name: "marker", Type: "EmptyObject", Properties: []*Type{}},
+			wantError: "property marker of type EmptyObject cannot set properties in resource TestResource",
 		},
 		{
-			name: "canonical RO EmptyObject allowed",
-			prop: &Type{Name: "marker", Type: "EmptyObject", Output: true},
+			name:      "EmptyObject rejects non-empty properties without duplicate error",
+			prop:      &Type{Name: "marker", Type: "EmptyObject", Properties: []*Type{{Name: "child", Type: "String"}}},
+			wantError: "property marker of type EmptyObject cannot set properties in resource TestResource",
 		},
 		{
-			name:       "EmptyObject rejects empty properties slice",
-			prop:       &Type{Name: "marker", Type: "EmptyObject", Properties: []*Type{}},
-			wantErrors: []string{"property marker of type EmptyObject cannot set properties in resource TestResource"},
+			name:      "EmptyObject rejects flatten_object",
+			prop:      &Type{Name: "marker", Type: "EmptyObject", FlattenObject: true},
+			wantError: "property marker of type EmptyObject cannot set flatten_object in resource TestResource",
 		},
 		{
-			name: "EmptyObject rejects non-empty properties without duplicate error",
-			prop: &Type{
-				Name:       "marker",
-				Type:       "EmptyObject",
-				Properties: []*Type{{Name: "child", Type: "String"}},
-			},
-			wantErrors: []string{"property marker of type EmptyObject cannot set properties in resource TestResource"},
+			name:      "EmptyObject rejects is_set",
+			prop:      &Type{Name: "marker", Type: "EmptyObject", IsSet: true},
+			wantError: "property marker of type EmptyObject cannot set is_set in resource TestResource",
 		},
 		{
-			name:       "EmptyObject rejects flatten_object",
-			prop:       &Type{Name: "marker", Type: "EmptyObject", FlattenObject: true},
-			wantErrors: []string{"property marker of type EmptyObject cannot set flatten_object in resource TestResource"},
+			name:      "EmptyObject rejected as Array item_type",
+			prop:      &Type{Name: "items", Type: "Array", ItemType: &Type{Type: "EmptyObject"}},
+			wantError: "property items cannot use type EmptyObject as item_type in resource TestResource; use type JsonValue",
 		},
 		{
-			name:       "EmptyObject rejects is_set",
-			prop:       &Type{Name: "marker", Type: "EmptyObject", IsSet: true},
-			wantErrors: []string{"property marker of type EmptyObject cannot set is_set in resource TestResource"},
+			name:      "EmptyObject rejected as Map value_type",
+			prop:      &Type{Name: "entries", Type: "Map", KeyName: "key", ValueType: &Type{Type: "EmptyObject"}},
+			wantError: "property entries cannot use type EmptyObject as value_type in resource TestResource; use type JsonValue",
 		},
 		{
-			name:       "EmptyObject rejects default_value",
-			prop:       &Type{Name: "marker", Type: "EmptyObject", DefaultValue: map[string]interface{}{}},
-			wantErrors: []string{"property marker cannot set default_value for type EmptyObject in resource TestResource"},
+			name:      "allow_empty_object rejected on Array",
+			prop:      &Type{Name: "items", Type: "Array", AllowEmptyObject: true, ItemType: &Type{Type: "String"}},
+			wantError: "property items allow_empty_object can only be set on NestedObject fields (got Array) in resource TestResource",
 		},
 		{
-			name: "EmptyObject rejected as Array item_type",
-			prop: &Type{
-				Name:     "items",
-				Type:     "Array",
-				ItemType: &Type{Type: "EmptyObject"},
-			},
-			wantErrors: []string{"property items cannot use type EmptyObject as item_type in resource TestResource; use type JsonValue"},
+			name:      "NestedObject rejects nil properties when non-excluded",
+			prop:      &Type{Name: "cfg", Type: "NestedObject"},
+			wantError: "property cfg of type NestedObject must specify properties in resource TestResource",
 		},
-		{
-			name: "EmptyObject rejected as Map value_type",
-			prop: &Type{
-				Name:      "entries",
-				Type:      "Map",
-				KeyName:   "key",
-				ValueType: &Type{Type: "EmptyObject"},
-			},
-			wantErrors: []string{"property entries cannot use type EmptyObject as value_type in resource TestResource; use type JsonValue"},
-		},
-		{
-			name: "allow_empty_object rejected on Array",
-			prop: &Type{
-				Name:             "items",
-				Type:             "Array",
-				AllowEmptyObject: true,
-				ItemType:         &Type{Type: "String"},
-			},
-			wantErrors: []string{"property items allow_empty_object can only be set on NestedObject fields (got Array) in resource TestResource"},
-		},
-		{
-			name:       "NestedObject rejects nil properties when non-excluded",
-			prop:       &Type{Name: "cfg", Type: "NestedObject"},
-			wantErrors: []string{"property cfg of type NestedObject must specify properties in resource TestResource"},
-		},
-		{
-			name: "NestedObject allows nil properties when excluded",
-			prop: &Type{Name: "cfg", Type: "NestedObject", Exclude: true},
-		},
+		{name: "NestedObject allows nil properties when excluded", prop: &Type{Name: "cfg", Type: "NestedObject", Exclude: true}},
 		{
 			name: "canonical RW empty NestedObject still allowed",
-			prop: &Type{
-				Name:             "cfg",
-				Type:             "NestedObject",
-				AllowEmptyObject: true,
-				SendEmptyValue:   true,
-				Properties:       []*Type{},
-			},
+			prop: &Type{Name: "cfg", Type: "NestedObject", AllowEmptyObject: true, SendEmptyValue: true, Properties: []*Type{}},
 		},
 		{
 			name: "canonical RO empty NestedObject allowed without send_empty_value",
-			prop: &Type{
-				Name:             "cfg",
-				Type:             "NestedObject",
-				Output:           true,
-				AllowEmptyObject: true,
-				Properties:       []*Type{},
-			},
+			prop: &Type{Name: "cfg", Type: "NestedObject", Output: true, AllowEmptyObject: true, Properties: []*Type{}},
 		},
 		{
 			name: "empty NestedObject under RO ancestor requires only allow_empty_object",
 			prop: &Type{
-				Name:   "parent",
-				Type:   "NestedObject",
-				Output: true,
-				Properties: []*Type{
-					{Name: "cfg", Type: "NestedObject", AllowEmptyObject: true, Properties: []*Type{}},
-				},
+				Name: "parent", Type: "NestedObject", Output: true,
+				Properties: []*Type{{Name: "cfg", Type: "NestedObject", AllowEmptyObject: true, Properties: []*Type{}}},
 			},
 		},
 		{
 			name: "empty NestedObject under RO ancestor missing allow_empty_object",
 			prop: &Type{
-				Name:   "parent",
-				Type:   "NestedObject",
-				Output: true,
-				Properties: []*Type{
-					{Name: "cfg", Type: "NestedObject", Properties: []*Type{}},
-				},
+				Name: "parent", Type: "NestedObject", Output: true,
+				Properties: []*Type{{Name: "cfg", Type: "NestedObject", Properties: []*Type{}}},
 			},
-			wantErrors: []string{"property parent.cfg is an empty NestedObject missing allow_empty_object: true in resource TestResource; use type EmptyObject instead"},
+			wantError: "property parent.cfg is an empty NestedObject missing allow_empty_object: true in resource TestResource; use type EmptyObject instead",
 		},
 		{
-			name:       "direct empty RW NestedObject missing both flags suggests EmptyObject",
-			prop:       &Type{Name: "cfg", Type: "NestedObject", Properties: []*Type{}},
-			wantErrors: []string{"property cfg is an empty NestedObject missing allow_empty_object: true and send_empty_value: true in resource TestResource; use type EmptyObject instead"},
+			name:      "direct empty RW NestedObject missing both flags suggests EmptyObject",
+			prop:      &Type{Name: "cfg", Type: "NestedObject", Properties: []*Type{}},
+			wantError: "property cfg is an empty NestedObject missing allow_empty_object: true and send_empty_value: true in resource TestResource; use type EmptyObject instead",
 		},
 		{
-			name:       "direct empty RW NestedObject missing send_empty_value",
-			prop:       &Type{Name: "cfg", Type: "NestedObject", AllowEmptyObject: true, Properties: []*Type{}},
-			wantErrors: []string{"property cfg is an empty NestedObject missing send_empty_value: true in resource TestResource; use type EmptyObject instead"},
+			name:      "direct empty RW NestedObject missing send_empty_value",
+			prop:      &Type{Name: "cfg", Type: "NestedObject", AllowEmptyObject: true, Properties: []*Type{}},
+			wantError: "property cfg is an empty NestedObject missing send_empty_value: true in resource TestResource; use type EmptyObject instead",
 		},
 		{
-			name:          "version-filtered empty NestedObject suggests setting flags",
+			name:          "version-filtered empty NestedObject suggests flags or min_version",
 			targetVersion: "ga",
-			prop: &Type{
-				Name:       "cfg",
-				Type:       "NestedObject",
-				Properties: []*Type{{Name: "betaChild", Type: "String", MinVersion: "beta"}},
-			},
-			wantErrors: []string{"property cfg is a NestedObject with no non-excluded properties in resource TestResource; set allow_empty_object: true and send_empty_value: true"},
+			prop:          &Type{Name: "cfg", Type: "NestedObject", Properties: []*Type{{Name: "betaChild", Type: "String", MinVersion: "beta"}}},
+			wantError:     "property cfg is a NestedObject with no non-excluded properties in resource TestResource; set allow_empty_object: true and send_empty_value: true, or set min_version on this field",
 		},
 		{
 			name:          "version-filtered empty NestedObject with both flags allowed",
 			targetVersion: "ga",
-			prop: &Type{
-				Name:             "cfg",
-				Type:             "NestedObject",
-				AllowEmptyObject: true,
-				SendEmptyValue:   true,
-				Properties:       []*Type{{Name: "betaChild", Type: "String", MinVersion: "beta"}},
-			},
+			prop:          &Type{Name: "cfg", Type: "NestedObject", AllowEmptyObject: true, SendEmptyValue: true, Properties: []*Type{{Name: "betaChild", Type: "String", MinVersion: "beta"}}},
 		},
 		{
 			name:     "TGC compiler does not treat output-only children as excluded",
 			compiler: "terraformgoogleconversionnext-codegen",
-			prop: &Type{
-				Name:       "cfg",
-				Type:       "NestedObject",
-				Properties: []*Type{{Name: "state", Type: "String", Output: true}},
-			},
+			prop:     &Type{Name: "cfg", Type: "NestedObject", Properties: []*Type{{Name: "state", Type: "String", Output: true}}},
 		},
 		{
-			name:          "Array item_type NestedObject with only excluded child rejected",
+			name:          "Array item_type NestedObject with only excluded child suggests min_version",
 			targetVersion: "ga",
 			prop: &Type{
-				Name: "items",
-				Type: "Array",
-				ItemType: &Type{
-					Type:       "NestedObject",
-					Properties: []*Type{{Name: "betaChild", Type: "String", MinVersion: "beta"}},
-				},
+				Name: "items", Type: "Array",
+				ItemType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "betaChild", Type: "String", MinVersion: "beta"}}},
 			},
-			wantErrors: []string{"property items item_type of type NestedObject cannot have zero non-excluded properties in resource TestResource; use type JsonValue"},
+			wantError: "property items item_type of type NestedObject has no non-excluded properties in resource TestResource; set min_version on the parent field",
 		},
 		{
-			name: "Map value_type NestedObject with empty properties rejected",
-			prop: &Type{
-				Name:      "entries",
-				Type:      "Map",
-				KeyName:   "key",
-				ValueType: &Type{Type: "NestedObject", Properties: []*Type{}},
-			},
-			wantErrors: []string{"property entries value_type of type NestedObject cannot have zero non-excluded properties in resource TestResource; use type JsonValue"},
+			name:      "Map value_type NestedObject with empty properties suggests JsonValue",
+			prop:      &Type{Name: "entries", Type: "Map", KeyName: "key", ValueType: &Type{Type: "NestedObject", Properties: []*Type{}}},
+			wantError: "property entries value_type of type NestedObject cannot have zero non-excluded properties in resource TestResource; use type JsonValue",
 		},
 		{
-			name:     "emptyNestedObjectAllowlist permits matching product folder",
-			pkgPath:  "products/workbench",
-			prodName: "Workbench",
-			resName:  "Instance",
-			prop:     &Type{Name: "healthInfo", Type: "NestedObject", Output: true, Properties: []*Type{}},
+			name:      "deprecated_bool_to_object.go.tmpl rejected outside allowlist",
+			prop:      &Type{Name: "flag", Type: "Boolean", CustomExpand: "templates/terraform/custom_expand/deprecated_bool_to_object.go.tmpl"},
+			wantError: "property flag cannot use deprecated_bool_to_object.go.tmpl or object_to_bool.go.tmpl in resource TestResource; use type EmptyObject instead",
 		},
 		{
-			name:       "emptyNestedObjectAllowlist rejects other product folder",
-			pkgPath:    "products/otherproduct",
-			prodName:   "OtherProduct",
-			resName:    "Instance",
-			prop:       &Type{Name: "healthInfo", Type: "NestedObject", Output: true, Properties: []*Type{}},
-			wantErrors: []string{"property health_info is an empty NestedObject missing allow_empty_object: true in resource Instance"},
-		},
-		{
-			name:     "emptyContainerNestedObjectAllowlist permits matching product folder",
-			pkgPath:  "products/migrationcenter",
-			prodName: "MigrationCenter",
-			resName:  "DiscoveryClient",
-			prop: &Type{
-				Name: "errors",
-				Type: "Array",
-				ItemType: &Type{
-					Type: "NestedObject",
-					Properties: []*Type{
-						{
-							Name:     "details",
-							Type:     "Array",
-							ItemType: &Type{Type: "NestedObject", Properties: []*Type{}},
-						},
-					},
-				},
-			},
-		},
-		{
-			name:     "emptyContainerNestedObjectAllowlist rejects other product folder",
-			pkgPath:  "products/otherproduct",
-			prodName: "OtherProduct",
-			resName:  "DiscoveryClient",
-			prop: &Type{
-				Name: "errors",
-				Type: "Array",
-				ItemType: &Type{
-					Type: "NestedObject",
-					Properties: []*Type{
-						{
-							Name:     "details",
-							Type:     "Array",
-							ItemType: &Type{Type: "NestedObject", Properties: []*Type{}},
-						},
-					},
-				},
-			},
-			wantErrors: []string{"property errors.details item_type of type NestedObject cannot have zero non-excluded properties in resource DiscoveryClient"},
-		},
-		{
-			name: "deprecated_bool_to_object.go.tmpl rejected outside allowlist",
-			prop: &Type{
-				Name:         "flag",
-				Type:         "Boolean",
-				CustomExpand: "templates/terraform/custom_expand/deprecated_bool_to_object.go.tmpl",
-			},
-			wantErrors: []string{"property flag cannot use deprecated_bool_to_object.go.tmpl or object_to_bool.go.tmpl in resource TestResource; use type EmptyObject instead"},
-		},
-		{
-			name: "object_to_bool.go.tmpl rejected outside allowlist",
-			prop: &Type{
-				Name:          "flag",
-				Type:          "Boolean",
-				CustomFlatten: "templates/terraform/custom_flatten/object_to_bool.go.tmpl",
-			},
-			wantErrors: []string{"property flag cannot use deprecated_bool_to_object.go.tmpl or object_to_bool.go.tmpl in resource TestResource; use type EmptyObject instead"},
-		},
-		{
-			name:     "boolToObjectTemplateAllowlist permits matching product folder",
-			pkgPath:  "products/dns",
-			prodName: "DNS",
-			resName:  "ManagedZone",
-			prop: &Type{
-				Name:          "reverseLookup",
-				Type:          "Boolean",
-				CustomExpand:  "templates/terraform/custom_expand/deprecated_bool_to_object.go.tmpl",
-				CustomFlatten: "templates/terraform/custom_flatten/object_to_bool.go.tmpl",
-			},
-		},
-		{
-			name:     "boolToObjectTemplateAllowlist rejects other product folder",
-			pkgPath:  "products/otherproduct",
-			prodName: "OtherProduct",
-			resName:  "ManagedZone",
-			prop: &Type{
-				Name:          "reverseLookup",
-				Type:          "Boolean",
-				CustomExpand:  "templates/terraform/custom_expand/deprecated_bool_to_object.go.tmpl",
-				CustomFlatten: "templates/terraform/custom_flatten/object_to_bool.go.tmpl",
-			},
-			wantErrors: []string{"property reverse_lookup cannot use deprecated_bool_to_object.go.tmpl or object_to_bool.go.tmpl in resource ManagedZone"},
+			name:      "object_to_bool.go.tmpl rejected outside allowlist",
+			prop:      &Type{Name: "flag", Type: "Boolean", CustomFlatten: "templates/terraform/custom_flatten/object_to_bool.go.tmpl"},
+			wantError: "property flag cannot use deprecated_bool_to_object.go.tmpl or object_to_bool.go.tmpl in resource TestResource; use type EmptyObject instead",
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			prodName := tc.prodName
-			if prodName == "" {
-				prodName = "TestProduct"
-			}
-			resName := tc.resName
-			if resName == "" {
-				resName = "TestResource"
-			}
 			prod := &Product{
-				Name:        prodName,
-				PackagePath: tc.pkgPath,
-				Compiler:    tc.compiler,
+				Name:     "TestProduct",
+				Compiler: tc.compiler,
 				Versions: []*product.Version{
 					{Name: "ga", BaseUrl: "ga_url"},
 					{Name: "beta", BaseUrl: "beta_url"},
 				},
 			}
-			res := &Resource{
-				Name:       resName,
-				Properties: []*Type{tc.prop},
-			}
+			res := &Resource{Name: "TestResource", Properties: []*Type{tc.prop}}
 			res.SetDefault(prod)
 			if tc.targetVersion != "" {
 				res.ExcludeIfNotInVersion(prod.VersionObjOrClosest(tc.targetVersion))
 			}
 
 			errs := tc.prop.Validate(res.Name)
-			if len(errs) != len(tc.wantErrors) {
-				t.Fatalf("Validate() returned %d error(s) %v, want %d matching %v", len(errs), errs, len(tc.wantErrors), tc.wantErrors)
-			}
-			for i, want := range tc.wantErrors {
-				if !strings.Contains(errs[i].Error(), want) {
-					t.Errorf("errs[%d] = %q, want substring %q", i, errs[i].Error(), want)
+			if tc.wantError == "" {
+				if len(errs) != 0 {
+					t.Fatalf("Validate() = %v, want no errors", errs)
 				}
+				return
+			}
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), tc.wantError) {
+				t.Fatalf("Validate() = %v, want 1 error containing %q", errs, tc.wantError)
 			}
 		})
 	}

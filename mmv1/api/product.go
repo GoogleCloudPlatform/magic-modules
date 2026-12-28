@@ -447,7 +447,7 @@ func Merge(self, otherObj reflect.Value, version string) {
 	if baseWasEmptyObject {
 		selfType := selfObj.Addr().Interface().(*Type)
 		switch otherType.Type {
-		case "", "NestedObject", "EmptyObject":
+		case "", "NestedObject":
 			if len(otherType.Properties) > 0 {
 				// Promote EmptyObject when an override adds child properties,
 				// preserving its implicit flags because SetDefault has not run yet.

@@ -575,17 +575,11 @@ config with all optional subfields unset, and the generated flattener preserves
 an empty API object (`{}`) in state instead of flattening it to `nil`. Because
 `tpgresource.IsEmptyValue` still prunes empty maps from outgoing requests, pair
 this with [`send_empty_value: true`](#send_empty_value) on writable fields to
-actually send `{}` to the API (do not set `send_empty_value` on `output: true`
-fields). Note that pairing with `send_empty_value: true` currently sends `null`
-when the block is unset due to a
-[known bug](https://github.com/hashicorp/terraform-provider-google/issues/13201).
-
-For a direct object with no subfields, use [`EmptyObject`](#emptyobject) instead
-of `NestedObject` with `properties: []`. Keep `allow_empty_object: true` (and
-`send_empty_value: true` when writable) on a `NestedObject` that defines
-subfields in YAML but can still be configured or returned as an empty block
-`{}`, including when all subfields are `min_version: beta` (leaving the block
-empty in GA).
+send `{}` to the API (omit it on `output: true` fields; note the
+[unset `null` bug](https://github.com/hashicorp/terraform-provider-google/issues/13201)).
+For a direct object with no subfields, use [`EmptyObject`](#emptyobject) instead.
+Keep these flags on a `NestedObject` that can still be configured or returned as
+`{}`, including when all subfields are `min_version: beta`.
 
 When writing a `custom_expand` for a nested block, guard against `l[0] == nil`
 and return `make(map[string]interface{})` when empty objects should be
@@ -599,9 +593,7 @@ allow_empty_object: true
 ```
 
 ### `properties`
-NestedObject only. Defines fields nested inside the current field. For a direct
-object with no subfields, use [`EmptyObject`](#emptyobject) instead of
-`properties: []`.
+NestedObject only. Defines fields nested inside the current field.
 
 Example:
 
@@ -615,34 +607,14 @@ properties:
 
 ## `EmptyObject`
 
-Represents a REST API object with no fields (such as an empty protobuf message
-or `google.protobuf.Empty`) whose presence is meaningful, exposed in Terraform
-as an empty block (`field_name {}`).
+Represents an API object with no subfields (such as an empty protobuf message or `google.protobuf.Empty`) whose presence is meaningful, exposed in Terraform as an empty `field_name {}` block. Prefer it over `Boolean` or a synthetic `enabled` subfield so subfields can be added later without a breaking change.
 
-`EmptyObject` generates the same schema and runtime code as an empty
-`NestedObject` (`TypeList` with an empty nested resource, and `MaxItems: 1` for
-configurable fields). Use `EmptyObject` instead of `Boolean` or a synthetic
-`enabled` subfield so the field can later gain subfields without a breaking
-change.
+`EmptyObject` generates the same schema and runtime code as an empty `NestedObject`:
+- Automatically enables [`allow_empty_object`](#allow_empty_object), and enables [`send_empty_value`](#send_empty_value) when writable (not `output: true` and not under an `output: true` ancestor). Do not set either flag explicitly.
+- Supports `output: true`, preserving `{}` in state on read.
+- Sends `null` when a writable block is unset, due to the [`send_empty_value` bug](https://github.com/hashicorp/terraform-provider-google/issues/13201).
 
-- **Automatic defaults:** `EmptyObject` enables
-  [`allow_empty_object`](#allow_empty_object) automatically, and enables
-  [`send_empty_value`](#send_empty_value) automatically when the field is
-  writable (neither `output: true` nor nested under an `output: true` ancestor).
-  Do not set `allow_empty_object` or `send_empty_value` explicitly on an
-  `EmptyObject`.
-- **Output-only fields:** `output: true` is supported. An output-only
-  `EmptyObject` preserves `{}` from the API response in state without enabling
-  `send_empty_value`.
-- **Unset behavior:** Because writable `EmptyObject` fields enable
-  `send_empty_value`, an unset block is currently sent as `null` rather than
-  omitted due to a
-  [known bug](https://github.com/hashicorp/terraform-provider-google/issues/13201).
-- **Restrictions:** `EmptyObject` cannot set `properties` (including
-  `properties: []`), `flatten_object`, or `is_set`, and cannot be used as an
-  `Array` `item_type` or `Map` `value_type`. For untyped or free-form JSON
-  objects (such as `google.protobuf.Struct` or `google.protobuf.Any`), use
-  [`JsonValue`](#jsonvalue) instead.
+It cannot set `properties`, `flatten_object`, or `is_set`, or be used as an `Array` `item_type` or `Map` `value_type`. For free-form JSON objects (such as `google.protobuf.Struct` or `google.protobuf.Any`), use [`JsonValue`](#jsonvalue).
 
 Example:
 
@@ -653,24 +625,9 @@ Example:
     Represents an info card response. This type has no fields.
 ```
 
-### Promoting an `EmptyObject` to a `NestedObject`
+### Promoting to `NestedObject`
 
-When the API later adds fields to an empty object, promote it in place without
-breaking existing `field_name {}` configurations or Terraform state:
-
-1. Change `type: EmptyObject` to `type: NestedObject` and add the new subfields
-   under `properties`.
-2. Explicitly add `allow_empty_object: true`, and add `send_empty_value: true`
-   when the field is writable. Keep these flags even when the first child is
-   `min_version: beta` (the block remains empty in GA) or `output: true`.
-   Omitting either flag is not caught by schema diff checks and silently breaks
-   existing `field_name {}` blocks; `mmv1-lint` checks that they are preserved
-   on promotion.
-3. Do not mark new children `required: true` or add `exactly_one_of` or
-   `at_least_one_of` across them (use `conflicts` for mutually exclusive
-   optional children instead), and avoid adding an optional child with both
-   `default_value` and `immutable: true`, so existing `field_name {}` blocks
-   remain valid.
+When the API adds subfields, switch `type` to `NestedObject`, add `properties`, and explicitly set `allow_empty_object: true` (plus `send_empty_value: true` when writable), even if the new child is `min_version: beta` or `output: true`. Omitting them silently breaks existing `field_name {}` blocks and is blocked by `mmv1-lint`. Keep new configurable children optional without `exactly_one_of` or `at_least_one_of` (use `conflicts` instead), following [field-level breaking changes]({{< ref "/breaking-changes/breaking-changes#field-level-breaking-changes" >}}).
 
 ## `JsonValue`
 

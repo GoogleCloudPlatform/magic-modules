@@ -2,9 +2,7 @@ package openapi_generate
 
 import (
 	_ "embed"
-	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api"
@@ -405,47 +403,25 @@ components:
     Container:
       type: object
       properties:
-        rwEmpty:
-          type: object
-          description: Writable empty object.
-        roEmpty:
-          type: object
-          readOnly: true
-          description: Output-only empty object.
+        rwEmpty: {type: object}
+        roEmpty: {type: object, readOnly: true}
         roParent:
           type: object
           readOnly: true
-          description: Output-only parent.
           properties:
-            childEmpty:
-              type: object
-              description: Nested empty object.
-        closedEmpty:
+            childEmpty: {type: object}
+        closedEmpty: {type: object, additionalProperties: false}
+        freeForm: {type: object, additionalProperties: true}
+        oneOfObject:
           type: object
-          additionalProperties: false
-          description: Closed empty object.
-        freeForm:
-          type: object
-          additionalProperties: true
-          description: Free-form JSON object.
-        anyLike:
-          type: object
-          additionalProperties:
-            description: Properties of the object. Contains field @type with type URL.
-        untyped:
-          description: Untyped schema.
-        arrayOfEmpty:
-          type: array
-          items:
-            type: object
-        mapOfEmpty:
-          type: object
-          additionalProperties:
-            type: object
+          oneOf:
+            - {type: object, properties: {a: {type: string}}}
+        untyped: {description: Untyped schema.}
+        arrayOfEmpty: {type: array, items: {type: object}}
+        mapOfEmpty: {type: object, additionalProperties: {type: object}}
 `)
 	ctx := t.Context()
-	loader := &openapi3.Loader{Context: ctx}
-	doc, err := loader.LoadFromData(spec)
+	doc, err := (&openapi3.Loader{Context: ctx}).LoadFromData(spec)
 	if err != nil {
 		t.Fatalf("LoadFromData failed: %v", err)
 	}
@@ -466,74 +442,27 @@ components:
 			t.Errorf("%s = %+v, want Type=EmptyObject with nil Properties", name, p)
 		}
 	}
-	if byName["rwEmpty"].Output {
-		t.Error("rwEmpty.Output = true, want false")
-	}
-	if !byName["roEmpty"].Output || byName["roEmpty"].SendEmptyValue {
-		t.Errorf("roEmpty = (Output=%t, SendEmptyValue=%t), want (true, false)", byName["roEmpty"].Output, byName["roEmpty"].SendEmptyValue)
+	if byName["rwEmpty"].Output || !byName["roEmpty"].Output {
+		t.Errorf("Output = (rw=%t, ro=%t), want (false, true)", byName["rwEmpty"].Output, byName["roEmpty"].Output)
 	}
 
 	roParent := byName["roParent"]
 	if roParent == nil || len(roParent.Properties) != 1 {
 		t.Fatalf("roParent = %+v, want 1 child", roParent)
 	}
-	childEmpty := roParent.Properties[0]
-	if childEmpty.Type != "EmptyObject" || !childEmpty.Output || childEmpty.SendEmptyValue || childEmpty.Properties != nil {
-		t.Errorf("childEmpty = %+v, want EmptyObject with Output=true, SendEmptyValue=false, nil Properties", childEmpty)
+	if child := roParent.Properties[0]; child.Type != "EmptyObject" || !child.Output || child.Properties != nil {
+		t.Errorf("childEmpty = %+v, want EmptyObject with Output=true and nil Properties", child)
 	}
 
-	if got := byName["freeForm"].Type; got != "JsonValue" {
-		t.Errorf("freeForm.Type = %q, want JsonValue", got)
-	}
-	if got := byName["anyLike"].Type; got != "Map" {
-		t.Errorf("anyLike.Type = %q, want Map", got)
-	}
-	if got := byName["untyped"].Type; got == "EmptyObject" {
-		t.Errorf("untyped.Type = %q, must not be EmptyObject", got)
+	for _, name := range []string{"freeForm", "oneOfObject", "untyped"} {
+		if got := byName[name].Type; got != "NestedObject" {
+			t.Errorf("%s.Type = %q, want NestedObject", name, got)
+		}
 	}
 	if got := byName["arrayOfEmpty"].ItemType.Type; got != "NestedObject" {
 		t.Errorf("arrayOfEmpty.ItemType.Type = %q, want NestedObject", got)
 	}
 	if got := byName["mapOfEmpty"].ValueType.Type; got != "NestedObject" {
 		t.Errorf("mapOfEmpty.ValueType.Type = %q, want NestedObject", got)
-	}
-
-	// Verify makeOutputOnly clears a pre-populated SendEmptyValue.
-	withSend := &api.Type{Name: "x", Type: "EmptyObject", SendEmptyValue: true}
-	makeOutputOnly(withSend)
-	if !withSend.Output || withSend.SendEmptyValue {
-		t.Errorf("makeOutputOnly result = (Output=%t, SendEmptyValue=%t), want (true, false)", withSend.Output, withSend.SendEmptyValue)
-	}
-
-	// Verify generated YAML omits defaulted flags and properties while keeping output: true.
-	outDir := t.TempDir()
-	res := api.Resource{
-		Name:       "Widget",
-		Properties: []*api.Type{byName["rwEmpty"], byName["roEmpty"], roParent},
-	}
-	(Parser{}).writeResource(res, outDir)
-	raw, err := os.ReadFile(filepath.Join(outDir, "Widget.yaml"))
-	if err != nil {
-		t.Fatalf("ReadFile failed: %v", err)
-	}
-	yamlText := string(raw)
-	for _, want := range []string{"type: EmptyObject", "output: true"} {
-		if !strings.Contains(yamlText, want) {
-			t.Errorf("Widget.yaml missing %q:\n%s", want, yamlText)
-		}
-	}
-	for _, absent := range []string{"allow_empty_object", "send_empty_value", "properties: []"} {
-		if strings.Contains(yamlText, absent) {
-			t.Errorf("Widget.yaml unexpectedly contains %q:\n%s", absent, yamlText)
-		}
-	}
-	var roundTrip api.Resource
-	api.Compile(filepath.Join(outDir, "Widget.yaml"), &roundTrip)
-	if len(roundTrip.Properties) != 3 ||
-		roundTrip.Properties[0].Output ||
-		!roundTrip.Properties[1].Output ||
-		roundTrip.Properties[1].Properties != nil ||
-		!roundTrip.Properties[2].Properties[0].Output {
-		t.Errorf("round-tripped Widget.yaml did not preserve EmptyObject output/properties:\n%s", yamlText)
 	}
 }

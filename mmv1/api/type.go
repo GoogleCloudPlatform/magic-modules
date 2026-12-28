@@ -539,9 +539,6 @@ func (t *Type) setShallowDefaults(r *Resource) {
 			t.autoSendEmptyValue = false
 		}
 	case t.IsA("EmptyObject"):
-		if t.Name == "" {
-			t.Name = t.ParentName
-		}
 		if t.Description == "" {
 			t.Description = "A nested object resource."
 		}
@@ -726,7 +723,11 @@ func (t *Type) Validate(rName string) (es []error) {
 		} else if !t.hasNonExcludedProperty() {
 			if kind := t.containerElementKind(); kind != "" {
 				if !slices.Contains(emptyContainerNestedObjectAllowlist, t.allowlistKey(rName, fullFieldPath)) {
-					es = append(es, fmt.Errorf("property %s %s of type NestedObject cannot have zero non-excluded properties in resource %s; use type JsonValue for arbitrary JSON values such as google.protobuf.Any or google.protobuf.Struct", fullFieldPath, kind, rName))
+					if len(t.Properties) == 0 {
+						es = append(es, fmt.Errorf("property %s %s of type NestedObject cannot have zero non-excluded properties in resource %s; use type JsonValue for arbitrary JSON values such as google.protobuf.Any or google.protobuf.Struct", fullFieldPath, kind, rName))
+					} else {
+						es = append(es, fmt.Errorf("property %s %s of type NestedObject has no non-excluded properties in resource %s; set min_version on the parent field if it should be gated to a later version", fullFieldPath, kind, rName))
+					}
 				}
 			} else {
 				var missing []string
@@ -740,7 +741,7 @@ func (t *Type) Validate(rName string) (es []error) {
 					if len(t.Properties) == 0 {
 						es = append(es, fmt.Errorf("property %s is an empty NestedObject missing %s in resource %s; use type EmptyObject instead", fullFieldPath, strings.Join(missing, " and "), rName))
 					} else {
-						es = append(es, fmt.Errorf("property %s is a NestedObject with no non-excluded properties in resource %s; set %s", fullFieldPath, rName, strings.Join(missing, " and ")))
+						es = append(es, fmt.Errorf("property %s is a NestedObject with no non-excluded properties in resource %s; set %s, or set min_version on this field if it should be gated to a later version", fullFieldPath, rName, strings.Join(missing, " and ")))
 					}
 				}
 			}
