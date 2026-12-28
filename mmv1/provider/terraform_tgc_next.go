@@ -142,9 +142,6 @@ func (tgc TerraformGoogleConversionNext) GenerateResource(object api.Resource, t
 	tgc.replaceImportPath(targetFolder, fileName)
 }
 
-func (tgc TerraformGoogleConversionNext) GenerateCaiToHclObjects(outputFolder, resourceToGenerate string, generateCode, generateDocs bool) {
-}
-
 func (tgc *TerraformGoogleConversionNext) GenerateResourceTests(object api.Resource, templateData TemplateData, outputFolder string) error {
 	if len(object.TGCTests) == 0 {
 		return fmt.Errorf("No TGC tests generated for resource %s. This commonly happens when all examples in the YAML are excluded AND no matching handwritten tests were found (ensure handwritten test file names match the expected convention, e.g., resource_<product>_<resource_name>_test.go)", object.Name)
@@ -330,20 +327,6 @@ func (tgc TerraformGoogleConversionNext) CopyCommonFiles(outputFolder string, ge
 		}
 		tgc.CopyFileList(outputFolder, filteredFiles)
 	}
-}
-
-func (tgc TerraformGoogleConversionNext) CopyTfToCaiCommonFiles(outputFolder string) {
-	resourceConverters := map[string]string{
-		"pkg/tfplan2cai/converters/services/compute/image.go":                             "third_party/terraform/services/compute/image.go",
-		"pkg/tfplan2cai/converters/services/compute/disk_type.go":                         "third_party/terraform/services/compute/disk_type.go",
-		"pkg/tfplan2cai/converters/services/bigtable/bigtable_app_profile_handwritten.go": "third_party/terraform/services/bigtable/bigtable_app_profile_handwritten.go",
-	}
-	tgc.CopyFileList(outputFolder, resourceConverters)
-}
-
-func (tgc TerraformGoogleConversionNext) CopyCaiToHclCommonFiles(outputFolder string) {
-	resourceConverters := map[string]string{}
-	tgc.CopyFileList(outputFolder, resourceConverters)
 }
 
 func (tgc TerraformGoogleConversionNext) CopyFileList(outputFolder string, files map[string]string) {

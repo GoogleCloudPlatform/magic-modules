@@ -123,19 +123,6 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
     })
   }
   return transformed
-    {{- else if or ($.IsA "KeyValueLabels") (or ($.IsA "KeyValueAnnotations") ($.IsA "KeyValueTerraformLabels")) }}
-  if v == nil {
-    return v
-  }
-
-  transformed := make(map[string]interface{})
-  if l, ok := d.GetOkExists("{{ join $.Lineage ".0." }}"); ok {
-    for k := range l.(map[string]interface{}) {
-      transformed[k] = v.(map[string]interface{})[k]
-    }
-  }
-
-  return transformed
   {{- else if $.IsA "Integer" }}
 	// Handles the string fixed64 format
 	if strVal, ok := v.(string); ok {
