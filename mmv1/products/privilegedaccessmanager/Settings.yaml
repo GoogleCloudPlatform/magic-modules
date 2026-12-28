@@ -277,7 +277,6 @@ properties:
                   Notification mode for grant activation scheduled.
                 default_from_api: true
                 enum_values:
-                  - NOTIFICATION_MODE_UNSPECIFIED
                   - ENABLED
                   - DISABLED
           - name: adminNotifications
@@ -327,7 +326,6 @@ properties:
                   Notification mode for grant activation scheduled.
                 default_from_api: true
                 enum_values:
-                  - NOTIFICATION_MODE_UNSPECIFIED
                   - ENABLED
                   - DISABLED
           - name: approverNotifications
