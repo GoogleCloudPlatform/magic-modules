@@ -6,28 +6,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-provider-google/google/acctest"
-	tpgredis "github.com/hashicorp/terraform-provider-google/google/services/redis"
 )
-
-func TestUnitRedisClusterTokenAuthUser_userIdValidation(t *testing.T) {
-	t.Parallel()
-	schema := tpgredis.ResourceRedisClusterTokenAuthUser().Schema["user_id"]
-	validateFn := schema.ValidateFunc
-
-	for _, invalid := range []string{"default"} {
-		_, errs := validateFn(invalid, "user_id")
-		if len(errs) == 0 {
-			t.Errorf("expected validation error for user_id=%q, got none", invalid)
-		}
-	}
-
-	for _, valid := range []string{"valid-user-1", "user-prod", "alice"} {
-		warns, errs := validateFn(valid, "user_id")
-		if len(errs) != 0 || len(warns) != 0 {
-			t.Errorf("expected no validation errors for valid user_id=%q, got errs=%v, warns=%v", valid, errs, warns)
-		}
-	}
-}
 
 func TestAccRedisClusterTokenAuthUser_basic(t *testing.T) {
 	t.Parallel()

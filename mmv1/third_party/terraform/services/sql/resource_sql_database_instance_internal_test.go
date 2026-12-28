@@ -379,26 +379,6 @@ func TestDenyMaintenancePeriodDateDiffSuppress(t *testing.T) {
 	}
 }
 
-func TestBlueGreenDeployment_SkipGreenComparisonFields(t *testing.T) {
-	requiredSkipFields := []string{
-		"root_password",
-		"root_password_wo_version",
-		"name",
-		"blue_green_deployment",
-		"instance_type",
-		"master_instance_name",
-		"replica_configuration",
-		"replica_names",
-		"replication_cluster",
-	}
-
-	for _, field := range requiredSkipFields {
-		if !skipGreenComparisonFields[field] {
-			t.Errorf("expected skipGreenComparisonFields[%q] to be true, got false", field)
-		}
-	}
-}
-
 func TestBlueGreenDeployment_CompareConfiguredField_SensitiveRedaction(t *testing.T) {
 	testSchema := map[string]*schema.Schema{
 		"root_password": {

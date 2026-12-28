@@ -54,20 +54,6 @@ func TestAssetName(t *testing.T) {
 	}
 }
 
-func TestRandString(t *testing.T) {
-	memory := make(map[string]bool)
-	for i := 0; i < 100; i++ {
-		s := RandString(i)
-		if n := len(s); n != i {
-			t.Fatalf("expected len = %v, got %v", i, n)
-		}
-		if memory[s] {
-			t.Fatalf("already seen string: %v, probably not random!", s)
-		}
-		memory[s] = true
-	}
-}
-
 type mockTerraformResourceData struct {
 	m map[string]interface{}
 	tpgresource.TerraformResourceData

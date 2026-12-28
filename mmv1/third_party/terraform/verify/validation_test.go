@@ -444,3 +444,40 @@ func TestValidateKmsKeyWithoutVersion(t *testing.T) {
 		t.Errorf("expected an error for a versioned key, got %v", errs)
 	}
 }
+
+func TestStringNotInSlice(t *testing.T) {
+	invalid := []string{"default", "Reserved"}
+
+	t.Run("case sensitive", func(t *testing.T) {
+		cases := []StringValidationTestCase{
+			{TestName: "exact banned lowercase", Value: "default", ExpectError: true},
+			{TestName: "exact banned mixed case", Value: "Reserved", ExpectError: true},
+			{TestName: "different casing allowed", Value: "DEFAULT"},
+			{TestName: "mixed casing allowed", Value: "Default"},
+			{TestName: "non-matching value allowed", Value: "valid-user"},
+		}
+		if es := TestStringValidationCases(cases, StringNotInSlice(invalid, false)); len(es) > 0 {
+			t.Errorf("Failed to validate StringNotInSlice(ignoreCase=false): %v", es)
+		}
+	})
+
+	t.Run("ignore case", func(t *testing.T) {
+		cases := []StringValidationTestCase{
+			{TestName: "lowercase banned value", Value: "default", ExpectError: true},
+			{TestName: "uppercase banned value", Value: "DEFAULT", ExpectError: true},
+			{TestName: "mixed-case banned value", Value: "DeFaUlT", ExpectError: true},
+			{TestName: "lowercase match for mixed-case banned value", Value: "reserved", ExpectError: true},
+			{TestName: "non-matching value allowed", Value: "valid-user"},
+		}
+		if es := TestStringValidationCases(cases, StringNotInSlice(invalid, true)); len(es) > 0 {
+			t.Errorf("Failed to validate StringNotInSlice(ignoreCase=true): %v", es)
+		}
+	})
+
+	t.Run("non-string input", func(t *testing.T) {
+		_, errs := StringNotInSlice(invalid, false)(123, "field")
+		if len(errs) == 0 {
+			t.Errorf("expected error for non-string input, got none")
+		}
+	})
+}
