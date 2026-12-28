@@ -44,7 +44,7 @@ Prefer MMv1 `samples` over handwritten tests whenever possible. For full attribu
 Define shared `config_path`, `resource_id_vars`, `vars`, `test_env_vars`, `test_vars_overrides`, `oics_vars_overrides`, and `ignore_read_extra` once at the `sample` level. Steps inherit those defaults and override only what changes (`ignore_read_extra` merges without duplicates).
 
 - **0-step shorthand:** Omit `steps:` on a single-step sample to generate a single step named `<sample.name>`.
-- **Unnamed steps:** Omit `step.name` when it matches `sample.name`; `config_path` inherits from the sample (or defaults to `templates/terraform/samples/services/<product>/<step_name>.tf.tmpl`).
+- **Unnamed steps & default `config_path`:** Omit `step.name` when it matches `sample.name`, and omit `config_path` when it matches the default `templates/terraform/samples/services/<product>/<step_name>.tf.tmpl` (only set `config_path` when overriding the default template file, or on a sample whose differently named steps share one template).
 - **Unused inherited var pruning:** Sample-inherited variables unused by a step's template (for example, helper resource IDs omitted in a clear/unset step) are automatically pruned from that step's generated test `context`, while sample-level validation still fails if a variable is unused across every step.
 
 ### Mutable scalars (`string`, `bool`, `int`)
@@ -59,7 +59,6 @@ Use a single `.tf.tmpl` with `vars:` for `SET -> MODIFY -> UNSET`. Setting a `va
 samples:
   - name: example_widget_update
     primary_resource_id: default
-    config_path: templates/terraform/samples/services/example/example_widget_update.tf.tmpl
     resource_id_vars:
       widget_id: my-widget
     steps:

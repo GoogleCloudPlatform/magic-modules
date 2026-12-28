@@ -1,0 +1,18 @@
+resource "google_network_security_security_profile" "foobar" {
+  name     = "{{index $.ResourceIdVars "profile_name"}}"
+  type     = "THREAT_PREVENTION"
+  parent   = "organizations/{{index $.TestEnvVars "org_id"}}"
+  location = "global"
+}
+
+resource "google_network_security_security_profile_group" "{{$.PrimaryResourceId}}" {
+  name                      = "{{index $.ResourceIdVars "group_name"}}"
+  parent                    = "organizations/{{index $.TestEnvVars "org_id"}}"
+  location                  = "global"
+  description               = "My security profile group."
+  threat_prevention_profile = google_network_security_security_profile.foobar.id
+
+  labels = {
+    foo = "bar"
+  }
+}

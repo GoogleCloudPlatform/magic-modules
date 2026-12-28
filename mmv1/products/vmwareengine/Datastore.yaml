@@ -96,6 +96,41 @@ samples:
           resource_name: netapp-datastore
         test_env_vars:
           region: REGION
+  - name: vmware_engine_datastore_thirdparty_update
+    primary_resource_id: example_thirdparty
+    exclude_basic_doc: true
+    config_path: templates/terraform/samples/services/vmwareengine/vmware_engine_datastore_thirdparty_update.tf.tmpl
+    test_env_vars:
+      region: REGION
+    steps:
+      - name: vmware_engine_datastore_thirdparty_update_initial
+        vars:
+          description: test description
+      - name: vmware_engine_datastore_thirdparty_update
+        vars:
+          description: updated test description
+        # The handwritten test had no import step after the update step.
+        exclude_import_test: true
+  - name: vmware_engine_datastore_netapp_update
+    primary_resource_id: example_netapp
+    exclude_basic_doc: true
+    bootstrap_iam:
+      - member: serviceAccount:service-{project_number}@gcp-sa-vmwareengine.iam.gserviceaccount.com
+        role: roles/netapp.viewer
+    config_path: templates/terraform/samples/services/vmwareengine/vmware_engine_datastore_netapp_update.tf.tmpl
+    resource_id_vars:
+      network_name: datastore-test
+    test_vars_overrides:
+      network_name: servicenetworking.BootstrapSharedServiceNetworkingConnection(t, "datastore-test", servicenetworking.ServiceNetworkWithParentService("netapp.servicenetworking.goog"))
+    steps:
+      - name: vmware_engine_datastore_netapp_update_initial
+        vars:
+          description: example google_file_service.netapp datastore.
+      - name: vmware_engine_datastore_netapp_update
+        vars:
+          description: updated example google_file_service.netapp datastore.
+        # The handwritten test had no import step after the update step.
+        exclude_import_test: true
 parameters:
   - name: location
     type: String

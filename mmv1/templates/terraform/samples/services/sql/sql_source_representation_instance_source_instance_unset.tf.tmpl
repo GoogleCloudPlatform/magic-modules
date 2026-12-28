@@ -1,0 +1,24 @@
+resource "google_sql_source_representation_instance" "{{$.PrimaryResourceId}}" {
+  name             = "{{index $.ResourceIdVars "name"}}"
+  region           = "us-central1"
+  database_version = "MYSQL_8_0"
+  host             = "10.20.30.40"
+  port             = 3306
+
+  source_instance {
+    name = "my-source-instance"
+  }
+}
+
+resource "google_sql_source_representation_instance" "second" {
+  name             = "{{index $.ResourceIdVars "name_second"}}"
+  region           = "us-central1"
+  database_version = "MYSQL_8_0"
+  host             = "10.20.30.40"
+  port             = 3306
+
+  source_instance {
+    region  = "us-central1"
+    project = "{{index $.TestEnvVars "project"}}"
+  }
+}

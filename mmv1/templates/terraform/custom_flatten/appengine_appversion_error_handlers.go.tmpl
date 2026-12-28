@@ -1,0 +1,92 @@
+{{/*
+	The license inside this block applies to this file
+	Copyright 2026 Google LLC. All Rights Reserved.
+	Licensed under the Apache License, Version 2.0 (the "License");
+	you may not use this file except in compliance with the License.
+	You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+	Unless required by applicable law or agreed to in writing, software
+	distributed under the License is distributed on an "AS IS" BASIS,
+	WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+	See the License for the specific language governing permissions and
+	limitations under the License.
+*/ -}}
+func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
+	if v == nil {
+		return v
+	}
+	l, ok := v.([]interface{})
+	if !ok {
+		return v
+	}
+
+	// The API does not return mimeType in GET responses and may return entries in
+	// deployment file map order rather than configuration order. Preserve
+	// configured mime_type and entry ordering keyed by static_file (which the API
+	// requires to be unique across errorHandlers).
+	priorMimeByStaticFile := make(map[string]string)
+	priorOrder := make([]string, 0)
+	if d != nil {
+		if existing, ok := d.Get("error_handlers").([]interface{}); ok {
+			for _, rawExisting := range existing {
+				existingMap, ok := rawExisting.(map[string]interface{})
+				if !ok {
+					continue
+				}
+				staticFile, _ := existingMap["static_file"].(string)
+				if staticFile == "" {
+					continue
+				}
+				priorOrder = append(priorOrder, staticFile)
+				if mimeType, ok := existingMap["mime_type"].(string); ok {
+					priorMimeByStaticFile[staticFile] = mimeType
+				}
+			}
+		}
+	}
+
+	byStaticFile := make(map[string]map[string]interface{}, len(l))
+	apiOrder := make([]string, 0, len(l))
+	for _, raw := range l {
+		original, ok := raw.(map[string]interface{})
+		if !ok || len(original) < 1 {
+			// Do not include empty json objects coming back from the api
+			continue
+		}
+		staticFile, _ := original["staticFile"].(string)
+		errorCode, _ := original["errorCode"].(string)
+		if errorCode == "" {
+			errorCode = "ERROR_CODE_DEFAULT"
+		}
+		mimeType, _ := original["mimeType"].(string)
+		if mimeType == "" {
+			if priorMime, exists := priorMimeByStaticFile[staticFile]; exists {
+				mimeType = priorMime
+			}
+		}
+		entry := map[string]interface{}{
+			"error_code":  errorCode,
+			"mime_type":   mimeType,
+			"static_file": staticFile,
+		}
+		if _, seen := byStaticFile[staticFile]; !seen {
+			apiOrder = append(apiOrder, staticFile)
+		}
+		byStaticFile[staticFile] = entry
+	}
+
+	transformed := make([]interface{}, 0, len(byStaticFile))
+	emitted := make(map[string]bool, len(byStaticFile))
+	for _, staticFile := range priorOrder {
+		if entry, exists := byStaticFile[staticFile]; exists && !emitted[staticFile] {
+			transformed = append(transformed, entry)
+			emitted[staticFile] = true
+		}
+	}
+	for _, staticFile := range apiOrder {
+		if !emitted[staticFile] {
+			transformed = append(transformed, byStaticFile[staticFile])
+			emitted[staticFile] = true
+		}
+	}
+	return transformed
+}

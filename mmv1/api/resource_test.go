@@ -280,10 +280,20 @@ func TestProviderDefaultFieldsAreSynthesizedAndDeduplicated(t *testing.T) {
 // to files relative to this location will remain valid even if the repository structure
 // changes or the source is downloaded without git metadata.
 func TestMagicianLocation(t *testing.T) {
-	// Get the working directory for this package (safe under -trimpath and Bazel).
+	// `go test` and rules_go run tests from the package directory.
 	pwd, err := os.Getwd()
 	if err != nil {
 		t.Fatalf("Failed to get current working directory: %v", err)
+	}
+	// Other Bazel test runners start in the runfiles root, where this repository
+	// may be nested inside a larger workspace. Resolve the package directory
+	// from the test's label there, for example "//mmv1/api:api_test".
+	if _, label, ok := strings.Cut(os.Getenv("TEST_TARGET"), "//"); ok {
+		pkg, _, _ := strings.Cut(label, ":")
+		pkgDir := filepath.Join(pwd, pkg)
+		if info, err := os.Stat(pkgDir); err == nil && info.IsDir() {
+			pwd = pkgDir
+		}
 	}
 
 	// Walk up directories until we either:
@@ -296,14 +306,9 @@ func TestMagicianLocation(t *testing.T) {
 			break
 		}
 
-		// When running under bazel runtime paths are relative
-		if dir == "." {
-			break
-		}
-
 		parentDir := filepath.Dir(dir)
 		if parentDir == dir {
-			t.Fatal("Could not find mmv1 directory in parent directories")
+			t.Fatalf("Could not find mmv1 directory in parent directories of %s", pwd)
 		}
 		dir = parentDir
 	}
@@ -2385,4 +2390,86 @@ func TestResourceExtraMetadataFields(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestResource_TestSampleSetUp_RedundantConfigPath(t *testing.T) {
+	t.Parallel()
+
+	sysfs := fstest.MapFS{
+		"templates/terraform/samples/services/pubsub/topic_basic.tf.tmpl": &fstest.MapFile{
+			Data: []byte("resource \"google_pubsub_topic\" \"{{$.PrimaryResourceId}}\" {}\n"),
+		},
+	}
+
+	p := &api.Product{
+		Name:     "Pubsub",
+		Versions: []*product.Version{{Name: "ga"}},
+	}
+	p.Version = p.Versions[0]
+
+	baseResource := func(samples []*resource.Sample) *api.Resource {
+		r := &api.Resource{
+			Name:              "Topic",
+			Description:       "A Pub/Sub topic.",
+			BaseUrl:           "projects/{{project}}/topics",
+			ProductMetadata:   p,
+			SourceYamlFile:    "products/pubsub/Topic.yaml",
+			TargetVersionName: "ga",
+			Properties: []*api.Type{
+				{Name: "name", Type: "String", Description: "Topic name."},
+			},
+			Samples: samples,
+		}
+		r.SetDefault(p)
+		r.TestSampleSetUp(sysfs)
+		return r
+	}
+
+	t.Run("rejects redundant sample config_path via TestSampleSetUp and Validate", func(t *testing.T) {
+		t.Parallel()
+		r := baseResource([]*resource.Sample{
+			{
+				Name:              "topic_basic",
+				PrimaryResourceId: "primary",
+				ConfigPath:        "templates/terraform/samples/services/pubsub/topic_basic.tf.tmpl",
+				Steps:             []*resource.Step{{}},
+			},
+		})
+		errs := r.Validate()
+		if len(errs) != 1 || !strings.Contains(errs[0].Error(), "redundant `config_path`") {
+			t.Fatalf("Validate() = %v, want 1 redundant config_path error", errs)
+		}
+	})
+
+	t.Run("accepts omitted default config_path", func(t *testing.T) {
+		t.Parallel()
+		r := baseResource([]*resource.Sample{
+			{
+				Name:              "topic_basic",
+				PrimaryResourceId: "primary",
+				Steps:             []*resource.Step{{}},
+			},
+		})
+		if errs := r.Validate(); len(errs) != 0 {
+			t.Fatalf("Validate() = %v, want no errors", errs)
+		}
+	})
+
+	t.Run("accepts sample config_path inherited by differently named step", func(t *testing.T) {
+		t.Parallel()
+		r := baseResource([]*resource.Sample{
+			{
+				Name:              "topic_basic",
+				PrimaryResourceId: "primary",
+				ConfigPath:        "templates/terraform/samples/services/pubsub/topic_basic.tf.tmpl",
+				Steps: []*resource.Step{
+					{Name: "topic_basic"},
+					{Name: "topic_basic_update"},
+				},
+			},
+		})
+		if errs := r.Validate(); len(errs) != 0 {
+			t.Fatalf("Validate() = %v, want no errors", errs)
+		}
+	})
 }

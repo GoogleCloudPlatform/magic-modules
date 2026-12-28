@@ -45,6 +45,14 @@ samples:
       - name: migration_group_basic
         resource_id_vars:
           group_name: group-test
+  - name: migration_group_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      group_name: group-test
+    steps:
+      - name: migration_group_basic
+      - name: migration_group_update
 parameters:
   - name: location
     type: String

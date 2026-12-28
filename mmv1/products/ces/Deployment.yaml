@@ -88,7 +88,6 @@ samples:
   - name: ces_deployment_google_telephony_full
     primary_resource_id: my-deployment
     exclude_basic_doc: true
-    config_path: templates/terraform/samples/services/ces/ces_deployment_google_telephony_full.tf.tmpl
     resource_id_vars:
       app_display_name: my-app
       app_id: app-id
@@ -127,6 +126,67 @@ samples:
       - name: ces_deployment_experiment_config_unset_leaves
       - name: ces_deployment_experiment_config_unset_allocations
       - name: ces_deployment_experiment_config_unset
+  - name: ces_deployment_instagram_credentials
+    primary_resource_id: my-deployment
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      app_version_id: "app-version-id"
+      my_app: "my-app"
+      my_app_version: "my-app-version"
+      my_deployment: "my-deployment"
+  - name: ces_deployment_instagram_credentials_write_only
+    primary_resource_id: my-deployment
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      app_version_id: "app-version-id"
+      my_app: "my-app"
+      my_app_version: "my-app-version"
+      my_deployment: "my-deployment"
+  - name: ces_deployment_update
+    primary_resource_id: my-deployment
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      app_version_id: "app-version-id"
+      my_app: "my-app"
+      my_app_version: "my-app-version"
+      my_deployment: "my-deployment"
+    steps:
+      - name: ces_deployment_update_basic
+      - name: ces_deployment_update_step2
+      - name: ces_deployment_update
+  - name: ces_deployment_whatsapp_config
+    primary_resource_id: my-deployment
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      app_version_id: "app-version-id"
+      app_display_name: "my-app"
+      app_version_display_name: "my-app-version"
+      deployment_display_name: "my-deployment"
+    steps:
+      - name: ces_deployment_whatsapp
+      - name: ces_deployment_whatsapp_config
+  - name: ces_deployment_whatsapp_credentials
+    primary_resource_id: my-deployment
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      app_version_id: "app-version-id"
+      my_app: "my-app"
+      my_app_version: "my-app-version"
+      my_deployment: "my-deployment"
+  - name: ces_deployment_whatsapp_credentials_write_only
+    primary_resource_id: my-deployment
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_id: "app-id"
+      app_version_id: "app-version-id"
+      my_app: "my-app"
+      my_app_version: "my-app-version"
+      my_deployment: "my-deployment"
 parameters:
   - name: location
     type: String

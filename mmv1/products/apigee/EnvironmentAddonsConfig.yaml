@@ -52,6 +52,7 @@ samples:
           org_id: ORG_ID
           billing_account: BILLING_ACCT
   - name: apigee_env_addons_enable_analytics
+    primary_resource_id: apigee_org_addons
     exclude_test: true
     steps:
       - name: apigee_env_addons_enable_analytics

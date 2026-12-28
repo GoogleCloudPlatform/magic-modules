@@ -2,13 +2,16 @@ package api
 
 import (
 	"bytes"
+	"errors"
+	"os"
+	"os/exec"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/product"
 	"github.com/GoogleCloudPlatform/magic-modules/mmv1/api/resource"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 func TestProductLowestVersion(t *testing.T) {
@@ -429,6 +432,331 @@ func TestProductValidateSequentialTestGroups(t *testing.T) {
 			if fwd[i].Error() != rev[i].Error() {
 				t.Errorf("error[%d] differs across object orders:\nfwd: %s\nrev: %s", i, fwd[i], rev[i])
 			}
+		}
+	})
+}
+
+func TestMergeMinVersion(t *testing.T) {
+	t.Parallel()
+
+	t.Run("resource gate and min_version preservation", func(t *testing.T) {
+		t.Parallel()
+
+		cases := []struct {
+			name            string
+			baseMinVersion  string
+			overrideMinVer  string
+			version         string
+			wantMinVersion  string
+			wantDescription string
+			wantExclude     bool
+		}{
+			{
+				name:            "higher version override skipped on nightly",
+				baseMinVersion:  "",
+				overrideMinVer:  "internal",
+				version:         "nightly",
+				wantMinVersion:  "",
+				wantDescription: "base",
+				wantExclude:     false,
+			},
+			{
+				name:            "higher version override skipped on private",
+				baseMinVersion:  "",
+				overrideMinVer:  "internal",
+				version:         "private",
+				wantMinVersion:  "",
+				wantDescription: "base",
+				wantExclude:     false,
+			},
+			{
+				name:            "partial override preserves empty base min_version",
+				baseMinVersion:  "",
+				overrideMinVer:  "internal",
+				version:         "internal",
+				wantMinVersion:  "",
+				wantDescription: "override",
+				wantExclude:     true,
+			},
+			{
+				name:            "partial override preserves beta base min_version on private",
+				baseMinVersion:  "beta",
+				overrideMinVer:  "private",
+				version:         "private",
+				wantMinVersion:  "beta",
+				wantDescription: "override",
+				wantExclude:     true,
+			},
+			{
+				name:            "override cannot lower beta min_version to ga on beta",
+				baseMinVersion:  "beta",
+				overrideMinVer:  "ga",
+				version:         "beta",
+				wantMinVersion:  "beta",
+				wantDescription: "override",
+				wantExclude:     true,
+			},
+			{
+				name:            "override cannot lower beta min_version to ga on ga",
+				baseMinVersion:  "beta",
+				overrideMinVer:  "ga",
+				version:         "ga",
+				wantMinVersion:  "beta",
+				wantDescription: "override",
+				wantExclude:     true,
+			},
+			{
+				name:            "override cannot lower internal min_version to beta",
+				baseMinVersion:  "internal",
+				overrideMinVer:  "beta",
+				version:         "internal",
+				wantMinVersion:  "internal",
+				wantDescription: "override",
+				wantExclude:     true,
+			},
+			{
+				name:            "empty override min_version merges and preserves base min_version",
+				baseMinVersion:  "beta",
+				overrideMinVer:  "",
+				version:         "beta",
+				wantMinVersion:  "beta",
+				wantDescription: "override",
+				wantExclude:     true,
+			},
+			{
+				name:            "unknown target version skips versioned override",
+				baseMinVersion:  "",
+				overrideMinVer:  "ga",
+				version:         "unknown",
+				wantMinVersion:  "",
+				wantDescription: "base",
+				wantExclude:     false,
+			},
+			{
+				name:            "unknown target version merges unversioned override",
+				baseMinVersion:  "beta",
+				overrideMinVer:  "",
+				version:         "unknown",
+				wantMinVersion:  "beta",
+				wantDescription: "override",
+				wantExclude:     true,
+			},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				base := &Resource{
+					Name:        "Example",
+					MinVersion:  tc.baseMinVersion,
+					Description: "base",
+				}
+				override := Resource{
+					MinVersion:  tc.overrideMinVer,
+					Description: "override",
+					Exclude:     true,
+				}
+
+				Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), tc.version)
+
+				if base.MinVersion != tc.wantMinVersion {
+					t.Errorf("MinVersion = %q, want %q", base.MinVersion, tc.wantMinVersion)
+				}
+				if base.Description != tc.wantDescription {
+					t.Errorf("Description = %q, want %q", base.Description, tc.wantDescription)
+				}
+				if base.Exclude != tc.wantExclude {
+					t.Errorf("Exclude = %v, want %v", base.Exclude, tc.wantExclude)
+				}
+			})
+		}
+	})
+
+	t.Run("skipped override does not overwrite Required", func(t *testing.T) {
+		t.Parallel()
+		base := &Type{Name: "field", Required: true}
+		override := Type{Name: "field", MinVersion: "internal", Required: false}
+
+		Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "private")
+
+		if !base.Required {
+			t.Errorf("Required = false, want true when override is gated out")
+		}
+	})
+
+	t.Run("deep merge preserves matching property and sample min_version and keeps appended min_version", func(t *testing.T) {
+		t.Parallel()
+		base := &Resource{
+			Name: "Example",
+			Properties: []*Type{
+				{Name: "existing_ga", MinVersion: "", Description: "base"},
+				{Name: "existing_beta", MinVersion: "beta", Description: "base"},
+				{Name: "gated_prop", MinVersion: "", Description: "base"},
+			},
+			Samples: []*resource.Sample{
+				{
+					Name:       "basic",
+					MinVersion: "",
+					Steps: []*resource.Step{
+						{Name: "step1", MinVersion: "beta", ConfigPath: "base.tf"},
+					},
+				},
+			},
+		}
+		override := Resource{
+			MinVersion: "private",
+			Properties: []*Type{
+				{Name: "existing_ga", MinVersion: "private", Description: "updated"},
+				{Name: "existing_beta", MinVersion: "ga", Description: "updated"},
+				{Name: "gated_prop", MinVersion: "internal", Description: "updated"},
+				{Name: "new_private", MinVersion: "private", Description: "new"},
+			},
+			Samples: []*resource.Sample{
+				{
+					Name:       "basic",
+					MinVersion: "private",
+					SkipTest:   "reason",
+					Steps: []*resource.Step{
+						{Name: "step1", MinVersion: "private", ConfigPath: "override.tf"},
+					},
+				},
+				{Name: "new_sample", MinVersion: "private"},
+			},
+			Examples: []*resource.Examples{
+				{Name: "new_example", MinVersion: "private"},
+			},
+		}
+
+		Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "private")
+
+		if base.MinVersion != "" {
+			t.Errorf("base.MinVersion = %q, want %q", base.MinVersion, "")
+		}
+
+		wantProps := []struct {
+			name, minVer, desc string
+		}{
+			{"existing_ga", "", "updated"},
+			{"existing_beta", "beta", "updated"},
+			{"gated_prop", "", "base"},
+			{"new_private", "private", "new"},
+		}
+		if len(base.Properties) != len(wantProps) {
+			t.Fatalf("len(Properties) = %d, want %d", len(base.Properties), len(wantProps))
+		}
+		for i, want := range wantProps {
+			got := base.Properties[i]
+			if got.Name != want.name || got.MinVersion != want.minVer || got.Description != want.desc {
+				t.Errorf("Properties[%d] = (%q, %q, %q), want (%q, %q, %q)", i, got.Name, got.MinVersion, got.Description, want.name, want.minVer, want.desc)
+			}
+		}
+
+		if len(base.Samples) != 2 {
+			t.Fatalf("len(Samples) = %d, want 2", len(base.Samples))
+		}
+		if base.Samples[0].MinVersion != "" || base.Samples[0].SkipTest != "reason" {
+			t.Errorf("Samples[0] = (MinVersion=%q, SkipTest=%q), want (%q, %q)", base.Samples[0].MinVersion, base.Samples[0].SkipTest, "", "reason")
+		}
+		if base.Samples[0].Steps[0].MinVersion != "beta" || base.Samples[0].Steps[0].ConfigPath != "override.tf" {
+			t.Errorf("Samples[0].Steps[0] = (MinVersion=%q, ConfigPath=%q), want (%q, %q)", base.Samples[0].Steps[0].MinVersion, base.Samples[0].Steps[0].ConfigPath, "beta", "override.tf")
+		}
+		if base.Samples[1].Name != "new_sample" || base.Samples[1].MinVersion != "private" {
+			t.Errorf("Samples[1] = (%q, %q), want (%q, %q)", base.Samples[1].Name, base.Samples[1].MinVersion, "new_sample", "private")
+		}
+		if len(base.Examples) != 1 || base.Examples[0].MinVersion != "private" {
+			t.Errorf("Examples = %+v, want single example with MinVersion %q", base.Examples, "private")
+		}
+	})
+
+	t.Run("pointer field recursion preserves min_version", func(t *testing.T) {
+		t.Parallel()
+		t.Run("ItemType gated when version is lower", func(t *testing.T) {
+			t.Parallel()
+			base := &Type{
+				Name:     "items",
+				ItemType: &Type{Type: "String", MinVersion: "", Description: "base"},
+			}
+			override := Type{
+				Name:     "items",
+				ItemType: &Type{MinVersion: "private", Description: "updated"},
+			}
+
+			Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "nightly")
+
+			if base.ItemType.MinVersion != "" || base.ItemType.Description != "base" {
+				t.Errorf("ItemType = (MinVersion=%q, Description=%q), want (%q, %q)", base.ItemType.MinVersion, base.ItemType.Description, "", "base")
+			}
+		})
+
+		t.Run("ItemType merges while preserving min_version", func(t *testing.T) {
+			t.Parallel()
+			base := &Type{
+				Name:     "items",
+				ItemType: &Type{Type: "String", MinVersion: "", Description: "base"},
+			}
+			override := Type{
+				Name:     "items",
+				ItemType: &Type{MinVersion: "private", Description: "updated"},
+			}
+
+			Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "private")
+
+			if base.ItemType.MinVersion != "" || base.ItemType.Description != "updated" {
+				t.Errorf("ItemType = (MinVersion=%q, Description=%q), want (%q, %q)", base.ItemType.MinVersion, base.ItemType.Description, "", "updated")
+			}
+		})
+
+		t.Run("IamPolicy merges while preserving min_version", func(t *testing.T) {
+			t.Parallel()
+			base := &Resource{
+				Name:      "Example",
+				IamPolicy: &resource.IamPolicy{MinVersion: "beta", ParentResourceAttribute: "old"},
+			}
+			override := Resource{
+				IamPolicy: &resource.IamPolicy{MinVersion: "internal", ParentResourceAttribute: "new"},
+			}
+
+			Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "internal")
+
+			if base.IamPolicy.MinVersion != "beta" || base.IamPolicy.ParentResourceAttribute != "new" {
+				t.Errorf("IamPolicy = (MinVersion=%q, ParentResourceAttribute=%q), want (%q, %q)", base.IamPolicy.MinVersion, base.IamPolicy.ParentResourceAttribute, "beta", "new")
+			}
+		})
+
+		t.Run("nil IamPolicy in base adopts override with its min_version", func(t *testing.T) {
+			t.Parallel()
+			base := &Resource{Name: "Example"}
+			override := Resource{
+				IamPolicy: &resource.IamPolicy{MinVersion: "internal", ParentResourceAttribute: "new"},
+			}
+
+			Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "internal")
+
+			if base.IamPolicy == nil || base.IamPolicy.MinVersion != "internal" {
+				t.Errorf("IamPolicy = %+v, want non-nil with MinVersion %q", base.IamPolicy, "internal")
+			}
+		})
+	})
+
+	t.Run("unknown non-empty override min_version exits fatally", func(t *testing.T) {
+		t.Parallel()
+		if os.Getenv("TEST_MERGE_INVALID_MIN_VERSION") == "1" {
+			base := &Resource{Name: "Example", Description: "base"}
+			override := Resource{MinVersion: "internl", Description: "override"}
+			Merge(reflect.ValueOf(base).Elem(), reflect.ValueOf(override), "ga")
+			return
+		}
+
+		cmd := exec.Command(os.Args[0], "-test.run=^TestMergeMinVersion$/^unknown_non-empty_override_min_version_exits_fatally$")
+		cmd.Env = append(os.Environ(), "TEST_MERGE_INVALID_MIN_VERSION=1")
+		out, err := cmd.CombinedOutput()
+		var exitErr *exec.ExitError
+		if !errors.As(err, &exitErr) || exitErr.Success() {
+			t.Fatalf("expected non-zero exit status, got err=%v, output:\n%s", err, out)
+		}
+		want := `invalid min_version "internl" on api.Resource override`
+		if !strings.Contains(string(out), want) {
+			t.Errorf("output = %q, want substring %q", string(out), want)
 		}
 	})
 }

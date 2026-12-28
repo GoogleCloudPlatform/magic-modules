@@ -1,0 +1,111 @@
+resource "google_chronicle_native_dashboard" "my_dashboard" {
+  location     = "us"
+  instance     = "{{index $.TestEnvVars "chronicle_id"}}"
+  display_name = "tf-test-dashboard-%{random_suffix}"
+  access       = "DASHBOARD_PRIVATE"
+  type         = "CUSTOM"
+
+  filters {
+    id                            = "GlobalTimeFilter"
+    display_name                  = "Global Time Filter"
+    data_source                   = "GLOBAL"
+    is_standard_time_range_filter = true
+
+    filter_operator_and_field_values {
+      filter_operator = "PAST"
+      field_values    = ["1", "DAY"]
+    }
+  }
+}
+
+resource "google_chronicle_dashboard_chart" "{{$.PrimaryResourceId}}" {
+  location         = google_chronicle_native_dashboard.my_dashboard.location
+  instance         = google_chronicle_native_dashboard.my_dashboard.instance
+  native_dashboard = google_chronicle_native_dashboard.my_dashboard.name
+
+  chart_layout {
+    start_x = 0
+    span_x  = 24
+    start_y = 12
+    span_y  = 12
+  }
+
+  dashboard_chart {
+    display_name = "Bar Chart & Table Config"
+    tile_type    = "TILE_TYPE_VISUALIZATION"
+
+    chart_datasource {
+      data_sources = ["IOC_MATCHES"]
+    }
+
+    visualization {
+      series {
+        series_type = "BAR"
+        label       = "This is a label"
+
+        encode {
+          x = "Count"
+          y = "ID"
+        }
+      }
+
+      x_axes {
+        axis_type    = "VALUE"
+        display_name = "IOCs Count"
+      }
+
+      y_axes {
+        axis_type    = "CATEGORY"
+        display_name = "IP Address"
+      }
+
+      visual_maps {
+        visual_map_type = "PIECEWISE"
+        pieces {
+          min   = 0
+          max   = 100
+          color = "#00FF00"
+          label = "Low Risk"
+        }
+      }
+
+      table_config {
+        enable_text_wrap = true
+
+        column_render_type_settings {
+          field              = "ID"
+          column_render_type = "RENDER_TYPE_ICON_AND_TEXT"
+        }
+
+        column_tooltip_settings {
+          field               = "ID"
+          header_tooltip_text = "header tooltip text"
+          cell_tooltip_text   = "cell tooltip text"
+        }
+      }
+
+      tooltip {
+        show            = true
+        tooltip_trigger = "TOOLTIP_TRIGGER_NONE"
+      }
+    }
+  }
+
+  dashboard_query {
+    query = <<-EOT
+      ioc.ioc_type = "IOC_TYPE_IP"
+      $IOC_Value = ioc.ioc_value 
+      match: $IOC_Value
+      outcome: $IOC_Count = count(ioc.ioc_value) 
+      order: $IOC_Count desc 
+      limit: 10
+    EOT
+
+    input {
+      time_window {
+        start_time = "2026-03-17T00:00:00Z"
+        end_time   = "2026-03-18T00:00:00Z"
+      }
+    }
+  }
+}

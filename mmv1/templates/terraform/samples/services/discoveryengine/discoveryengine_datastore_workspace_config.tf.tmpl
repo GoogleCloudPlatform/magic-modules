@@ -1,0 +1,24 @@
+resource "google_discovery_engine_acl_config" "acl_config" {
+  location = "us"
+  idp_config {
+    idp_type = "GSUITE"
+  }
+}
+
+resource "google_discovery_engine_data_store" "{{$.PrimaryResourceId}}" {
+  location                     = google_discovery_engine_acl_config.acl_config.location
+  data_store_id                = "{{index $.ResourceIdVars "data_store_id"}}"
+  display_name                 = "tf-test-workspace-config-datastore"
+  industry_vertical            = "GENERIC"
+  content_config               = "GOOGLE_WORKSPACE"
+  solution_types               = ["SOLUTION_TYPE_SEARCH"]
+  acl_enabled                  = true
+  create_advanced_site_search  = false
+  skip_default_schema_creation = false
+
+  workspace_config {
+    type                        = "GOOGLE_DRIVE"
+    super_admin_email_address   = "admin@example.com"
+    super_admin_service_account = "admin-sa@example.iam.gserviceaccount.com"
+  }
+}

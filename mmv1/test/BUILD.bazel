@@ -5,6 +5,6 @@ go_test(
     srcs = ["validate_third_party_test.go"],
     deps = [
         "//mmv1/api",
-        "@in_gopkg_yaml_v3//:yaml_v3",
+        "@in_yaml_go_yaml_v3//:yaml",
     ],
 )

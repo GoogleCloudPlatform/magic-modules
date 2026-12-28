@@ -1,0 +1,147 @@
+resource "google_data_loss_prevention_deidentify_template" "{{$.PrimaryResourceId}}" {
+  parent = "organizations/{{index $.TestEnvVars "organization"}}"
+  description = "Description"
+  display_name = "Displayname"
+
+  deidentify_config {
+    info_type_transformations {
+      transformations {
+        info_types {
+          name = "DATE_SHIFT_EXAMPLE"
+        }
+
+        primitive_transformation {
+          date_shift_config {
+            # update values
+            upper_bound_days = 60
+            lower_bound_days = -60
+            context {
+              name = "DATE_SHIFT_EXAMPLE"
+            }
+            crypto_key {
+              transient {
+                # update value
+                name = "beepy-beep-updated"
+              }
+            }
+          }
+        }
+      }
+
+      transformations {
+        info_types {
+          name = "EMAIL_ADDRESS"
+        }
+        info_types {
+          name = "FIXED_BUCKETING_EXAMPLE"
+        }
+
+        primitive_transformation {
+          # update values
+          fixed_size_bucketing_config {
+            lower_bound {
+              integer_value = 0
+            }
+            upper_bound {
+              integer_value = 200
+            }
+            bucket_size = 20
+          }
+        }
+      }
+
+      transformations {
+        info_types {
+          name = "BUCKETING_EXAMPLE"
+        }
+
+        primitive_transformation {
+          bucketing_config {
+            buckets {
+              min {
+                string_value = "00:00:00"
+              }
+              max {
+                string_value = "11:59:59"
+              }
+              replacement_value {
+                string_value = "AM"
+              }
+            }
+            # Add new bucket
+            buckets {
+              min {
+                string_value = "12:00:00"
+              }
+              max {
+                string_value = "13:59:59"
+              }
+              replacement_value {
+                string_value = "Lunchtime"
+              }
+            }
+            buckets {
+              min {
+                string_value = "14:00:00"
+              }
+              max {
+                string_value = "23:59:59"
+              }
+              replacement_value {
+                string_value = "PM"
+              }
+            }
+          }
+        }
+      }
+
+      transformations {
+        info_types {
+          name = "TIME_PART_EXAMPLE"
+        }
+
+        primitive_transformation {
+          time_part_config {
+            part_to_extract = "MONTH"
+          }
+        }
+      }
+
+      transformations {
+        info_types {
+          name = "CRYPTO_HASH_TRANSIENT_UPDATED_EXAMPLE"
+        }
+
+        primitive_transformation {
+          crypto_hash_config {
+            crypto_key {
+              transient {
+                # update value
+                name = "beepy-beep-updated"
+              }
+            }
+          }
+        }
+      }
+
+      transformations {
+        info_types {
+          name = "CRYPTO_HASH_WRAPPED_EXAMPLE"
+        }
+
+        primitive_transformation {
+          crypto_hash_config {
+            crypto_key {
+              kms_wrapped {
+                wrapped_key     = "B64/WRAPPED/TOKENIZATION/KEY"
+                crypto_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
+              }
+            }
+          }
+        }
+      }
+
+      # update to remove transformations block using redact_config
+    }
+  }
+}

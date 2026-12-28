@@ -1,0 +1,9 @@
+resource "google_migration_center_source" "{{$.PrimaryResourceId}}" {
+  location     = "us-central1"
+  source_id    = "{{index $.ResourceIdVars "source_id"}}"
+  description  = "Updated Terraform integration test description"
+  display_name = "Updated integration test display"
+  priority     = 15
+  type         = "SOURCE_TYPE_CUSTOM"
+  managed      = false
+}

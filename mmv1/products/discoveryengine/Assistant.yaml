@@ -52,6 +52,22 @@ samples:
       - name: discoveryengine_assistant_full_unset_second
       - name: discoveryengine_assistant_full_unset_tool_info
       - name: discoveryengine_assistant_full_unset_enabled_tools
+  - name: discoveryengine_assistant_basic_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    resource_id_vars:
+      engine_id: "engine-id"
+      example_datastore: "example-datastore"
+      my_policy: "my-policy"
+      my_policy_updated: "my-policy-updated"
+    test_vars_overrides:
+      my_policy: '"my-policy" + randomSuffix'
+      my_policy_updated: '"my-policy-updated" + randomSuffix'
+    steps:
+      - name: discoveryengine_assistant_basic_update_basic
+      - name: discoveryengine_assistant_basic_update_step2
+      - name: discoveryengine_assistant_basic_update_step3
+      - name: discoveryengine_assistant_basic_update_basic
 parameters:
   - name: location
     type: String

@@ -1,0 +1,24 @@
+resource "google_iam_workload_identity_pool" "pool" {
+  workload_identity_pool_id = "{{index $.ResourceIdVars "workload_identity_pool_id"}}"
+}
+
+resource "google_iam_workload_identity_pool_provider" "provider" {
+  workload_identity_pool_id          = google_iam_workload_identity_pool.pool.workload_identity_pool_id
+  workload_identity_pool_provider_id = "{{index $.ResourceIdVars "workload_identity_pool_provider_id"}}"
+  attribute_mapping = {
+    "google.subject" = "assertion.sub"
+  }
+  saml {
+    idp_metadata_xml = file("test-fixtures/metadata.xml")
+  }
+}
+
+resource "google_iam_workload_identity_pool_provider_key" "{{$.PrimaryResourceId}}" {
+  workload_identity_pool_id              = google_iam_workload_identity_pool.pool.workload_identity_pool_id
+  workload_identity_pool_provider_id     = google_iam_workload_identity_pool_provider.provider.workload_identity_pool_provider_id
+  workload_identity_pool_provider_key_id = "{{index $.ResourceIdVars "workload_identity_pool_provider_key_id"}}"
+  key_data {
+    key_spec = "RSA_2048"
+  }
+  use = "ENCRYPTION"
+}

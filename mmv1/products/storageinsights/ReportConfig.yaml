@@ -41,6 +41,28 @@ samples:
           bucket_name: my-bucket
         ignore_read_extra:
           - force_destroy
+  - name: storage_insights_report_config_update
+    primary_resource_id: config
+    exclude_basic_doc: true
+    resource_id_vars:
+      bucket_name: my-bucket
+    steps:
+      - name: storage_insights_report_config_full
+      - name: storage_insights_report_config_update
+        ignore_read_extra:
+          # force_destroy is a client-side Terraform-only field not returned by the API.
+          - force_destroy
+  - name: storage_insights_report_config_parquet
+    primary_resource_id: config
+    exclude_basic_doc: true
+    resource_id_vars:
+      bucket_name: my-bucket
+    steps:
+      - name: storage_insights_report_config_parquet
+      - name: storage_insights_report_config_update_csv
+        ignore_read_extra:
+          # force_destroy is a client-side Terraform-only field not returned by the API.
+          - force_destroy
 virtual_fields:
   - name: force_destroy
     description: |

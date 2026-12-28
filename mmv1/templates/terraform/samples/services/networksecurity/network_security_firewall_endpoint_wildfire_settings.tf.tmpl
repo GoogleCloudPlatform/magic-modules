@@ -1,0 +1,22 @@
+resource "google_network_security_firewall_endpoint" "{{$.PrimaryResourceId}}" {
+  name               = "{{index $.ResourceIdVars "resource_name"}}"
+  parent             = "projects/{{index $.TestEnvVars "project"}}"
+  location           = "us-central1-a"
+  billing_project_id = "{{index $.TestEnvVars "project"}}"
+
+  wildfire_settings {
+    enabled                                 = {{index $.Vars "enabled"}}
+    wildfire_region                         = "{{index $.Vars "wildfire_region"}}"
+    wildfire_realtime_lookup_duration       = "{{index $.Vars "lookup_duration"}}"
+    wildfire_realtime_lookup_timeout_action = "{{index $.Vars "lookup_timeout_action"}}"
+    wildfire_inline_cloud_analysis_settings {
+      max_analysis_duration               = "{{index $.Vars "max_analysis_duration"}}"
+      timeout_action                      = "{{index $.Vars "inline_timeout_action"}}"
+      submission_timeout_logging_disabled = {{index $.Vars "logging_disabled"}}
+    }
+  }
+
+  labels = {
+    foo = "{{index $.Vars "label_foo"}}"
+  }
+}

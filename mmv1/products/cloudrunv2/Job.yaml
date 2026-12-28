@@ -201,6 +201,135 @@ samples:
           identity_certificate_enabled: false
         ignore_read_extra:
           - deletion_protection
+  - name: cloudrunv2_job_full_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_job_name: cloudrun-job
+      account_id: my-account
+      vpc_access_connector_name: run-vpc
+      vpc_compute_subnetwork_name: run-subnetwork
+      compute_network_name: run-network
+    ignore_read_extra:
+      # The API rewrites launch_stage on read to reflect the preview features in use, so it can differ from the configured value
+      - launch_stage
+    steps:
+      - name: cloudrunv2_job_full
+      - name: cloudrunv2_job_full_update
+        ignore_read_extra:
+          # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+          - deletion_protection
+        vars:
+          base_image_uri: us-central1-docker.pkg.dev/serverless-runtimes/google-22/runtimes/nodejs22
+          startup_cpu_boost: false
+      - name: cloudrunv2_job_full_update
+        ignore_read_extra:
+          # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+          - deletion_protection
+        vars:
+          base_image_uri: null
+          startup_cpu_boost: true
+      - name: cloudrunv2_job_full_update
+        ignore_read_extra:
+          # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+          - deletion_protection
+        vars:
+          base_image_uri: null
+          startup_cpu_boost: null
+  - name: cloudrunv2_job_with_direct_vpc_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_job_name: cloudrun-job
+    test_env_vars:
+      project: PROJECT_NAME
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+      - deletion_protection
+      # The API rewrites launch_stage on read to reflect the preview features in use, so it can differ from the configured value
+      - launch_stage
+    steps:
+      - name: cloudrunv2_job_with_direct_vpc
+      - name: cloudrunv2_job_with_direct_vpc_and_named_bin_auth_policy_update
+  - name: cloudrunv2_job_tcp_probes_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_job_name: cloudrun-job
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+      - deletion_protection
+    steps:
+      - name: cloudrunv2_job_with_empty_tcp_startup_probe
+      - name: cloudrunv2_job_update_with_tcp_startup_probe
+  - name: cloudrunv2_job_http_probes_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_job_name: cloudrun-job
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+      - deletion_protection
+    steps:
+      - name: cloudrunv2_job_with_empty_http_startup_probe
+      - name: cloudrunv2_job_update_with_http_startup_probe
+  - name: cloudrunv2_job_grpc_probes_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_job_name: cloudrun-job
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+      - deletion_protection
+    steps:
+      - name: cloudrunv2_job_with_empty_grpc_startup_probe
+      - name: cloudrunv2_job_update_with_grpc_startup_probe
+  - name: cloudrunv2_job_depends_on_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_job_name: cloudrun-job
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+      - deletion_protection
+    steps:
+      - name: cloudrunv2_job_without_depends_on
+      - name: cloudrunv2_job_with_depends_on
+      - name: cloudrunv2_job_with_depends_on_update
+  - name: cloudrunv2_job_with_start_execution_token_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_job_name: cloudrun-job
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+      - deletion_protection
+      # The API rewrites launch_stage on read to reflect the preview features in use, so it can differ from the configured value
+      - launch_stage
+    steps:
+      - name: cloudrunv2_job_with_start_execution_token
+        vars:
+          token: token1
+      - name: cloudrunv2_job_with_start_execution_token
+        vars:
+          token: token2
+  - name: cloudrunv2_job_with_run_execution_token_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      cloud_run_job_name: cloudrun-job
+    ignore_read_extra:
+      # deletion_protection is a client-side virtual field that is not returned by the API, so import always sets its default
+      - deletion_protection
+      # The API rewrites launch_stage on read to reflect the preview features in use, so it can differ from the configured value
+      - launch_stage
+    steps:
+      - name: cloudrunv2_job_with_run_execution_token
+        vars:
+          token: token1
+      - name: cloudrunv2_job_with_run_execution_token
+        vars:
+          token: token2
 virtual_fields:
   - name: deletion_protection
     description: |
@@ -465,6 +594,10 @@ properties:
                       type: KeyValuePairs
                       description: 'Only memory, CPU, and nvidia.com/gpu are supported. Use key `cpu` for CPU limit, `memory` for memory limit, `nvidia.com/gpu` for gpu limit. Note: The only supported values for CPU are ''1'', ''2'', ''4'', ''6'', and ''8''. Setting 4 CPU requires at least 2Gi of memory, setting 6 or more CPU requires at least 4Gi of memory. The values of the map is string form of the ''quantity'' k8s type: https://github.com/kubernetes/kubernetes/blob/master/staging/src/k8s.io/apimachinery/pkg/api/resource/quantity.go'
                       default_from_api: true
+                    - name: startupCpuBoost
+                      type: Boolean
+                      description: |-
+                        Determines whether CPU should be boosted on startup of a new container instance above the requested CPU threshold, this can help reduce cold-start latency.
                 - name: ports
                   type: Array
                   description: |-

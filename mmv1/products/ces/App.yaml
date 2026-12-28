@@ -124,6 +124,15 @@ samples:
           noise_suppression_level: null
           instagram_account_id: '987654321098765'
       - name: ces_app_extended_settings_unset_blocks
+  - name: ces_app_synthesize_speech_config
+    primary_resource_id: ces_app_tts
+    exclude_basic_doc: true
+    resource_id_vars:
+      app_tts: "app-tts-"
+      my_app_tts: "my-app-tts-"
+    steps:
+      - name: ces_app_synthesize_speech_config_basic
+      - name: ces_app_synthesize_speech_config
 parameters:
   - name: location
     type: String

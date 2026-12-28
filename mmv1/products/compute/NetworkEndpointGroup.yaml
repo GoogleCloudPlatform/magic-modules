@@ -73,6 +73,14 @@ samples:
         resource_id_vars:
           neg_name: 'my-lb-neg'
           network_name: 'neg-network'
+  - name: 'network_endpoint_group_annotations'
+    primary_resource_id: 'neg'
+    steps:
+      - name: 'network_endpoint_group_annotations'
+        resource_id_vars:
+          neg_name: 'my-lb-neg'
+          network_name: 'neg-network'
+          subnetwork_name: 'neg-subnetwork'
 parameters:
   - name: 'zone'
     type: ResourceRef
@@ -151,6 +159,14 @@ properties:
     description: |
       The default port used if the port number is not specified in the
       network endpoint.
+  - name: 'annotations'
+    type: KeyValueAnnotations
+    description: |
+      Metadata defined as annotations on the network endpoint group.
+  - name: 'creationTimestamp'
+    type: Time
+    description: 'Creation timestamp in RFC3339 text format.'
+    output: true
   - name: 'generated_id'
     type: Integer
     api_name: 'id'

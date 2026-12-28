@@ -1,0 +1,40 @@
+resource "google_discovery_engine_data_store" "basic" {
+  location                    = "global"
+  data_store_id               = "{{index $.ResourceIdVars "tool_ds_id"}}"
+  display_name                = "tf-test-structured-datastore"
+  industry_vertical           = "GENERIC"
+  content_config              = "NO_CONTENT"
+  solution_types              = ["SOLUTION_TYPE_SEARCH"]
+  create_advanced_site_search = false
+}
+
+resource "google_ces_app" "my-app" {
+    location     = "us"
+    display_name = "{{index $.ResourceIdVars "my_app"}}"
+    app_id       = "{{index $.ResourceIdVars "app_id"}}"
+    time_zone_settings {   
+        time_zone = "America/Los_Angeles"
+    }
+    depends_on = [google_discovery_engine_data_store.basic]
+    lifecycle {
+        ignore_changes = [data_store_settings]
+    }
+}
+
+resource "google_ces_tool" "{{$.PrimaryResourceId}}" {
+    location       = "us"
+    app            = google_ces_app.my-app.name
+    tool_id        = "{{index $.ResourceIdVars "ds"}}"
+    execution_type = "SYNCHRONOUS"
+    data_store_tool {
+        name        = "{{index $.ResourceIdVars "example_ds_tool"}}"
+        description = "example-description"
+        filter_parameter_behavior = "ALWAYS_INCLUDE"
+        data_store_source {
+            data_store {
+                name = google_discovery_engine_data_store.basic.name
+            }
+            filter = "example_field: ANY(\"specific_example\")"
+        }
+    }
+}

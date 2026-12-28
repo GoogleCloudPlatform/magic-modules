@@ -420,3 +420,171 @@ func TestSample_Validate_SequentialTestGroup(t *testing.T) {
 		})
 	}
 }
+
+func TestSample_CheckRedundantConfigPaths(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		pkg      string
+		sample   resource.Sample
+		wantErrs []string
+	}{
+		{
+			name: "flags sample-level default config_path with unnamed steps",
+			pkg:  "networkmanagement",
+			sample: resource.Sample{
+				Name:       "network_management_org_vpc_flow_logs_config_basic",
+				ConfigPath: "templates/terraform/samples/services/networkmanagement/network_management_org_vpc_flow_logs_config_basic.tf.tmpl",
+				Steps:      []*resource.Step{{}, {}},
+			},
+			wantErrs: []string{"unnamed steps inherit `sample.name`"},
+		},
+		{
+			name: "flags sample-level default config_path on 0-step shorthand",
+			pkg:  "example",
+			sample: resource.Sample{
+				Name:       "example_widget_basic",
+				ConfigPath: "templates/terraform/samples/services/example/example_widget_basic.tf.tmpl",
+			},
+			wantErrs: []string{"matches the default template path"},
+		},
+		{
+			name: "allows sample-level config_path when differently named step inherits it",
+			pkg:  "bigquery",
+			sample: resource.Sample{
+				Name:       "bigquery_dataset_linked_dataset",
+				ConfigPath: "templates/terraform/samples/services/bigquery/bigquery_dataset_linked_dataset.tf.tmpl",
+				Steps: []*resource.Step{
+					{Name: "bigquery_dataset_linked_dataset"},
+					{Name: "bigquery_dataset_linked_dataset_update"},
+				},
+			},
+		},
+		{
+			name: "allows sample-level config_path when version-gated renamed step inherits it",
+			pkg:  "bigquery",
+			sample: resource.Sample{
+				Name:       "bigquery_dataset_linked_dataset",
+				ConfigPath: "templates/terraform/samples/services/bigquery/bigquery_dataset_linked_dataset.tf.tmpl",
+				Steps: []*resource.Step{
+					{Name: "bigquery_dataset_linked_dataset"},
+					{Name: "bigquery_dataset_linked_dataset_beta", MinVersion: "beta"},
+				},
+			},
+		},
+		{
+			name: "flags sample-level default config_path when differently named step sets its own config_path",
+			pkg:  "example",
+			sample: resource.Sample{
+				Name:       "example_widget_basic",
+				ConfigPath: "templates/terraform/samples/services/example/example_widget_basic.tf.tmpl",
+				Steps: []*resource.Step{
+					{},
+					{Name: "example_widget_other", ConfigPath: "templates/terraform/samples/services/example/custom_shared.tf.tmpl"},
+				},
+			},
+			wantErrs: []string{"matches the default template path"},
+		},
+		{
+			name: "flags step-level default config_path without sample config_path",
+			pkg:  "ces",
+			sample: resource.Sample{
+				Name: "ces_tool_widget",
+				Steps: []*resource.Step{
+					{Name: "ces_tool_widget_service_directory", ConfigPath: "templates/terraform/samples/services/ces/ces_tool_widget_service_directory.tf.tmpl"},
+					{Name: "ces_tool_widget_service_directory_update", ConfigPath: "templates/terraform/samples/services/ces/ces_tool_widget_service_directory.tf.tmpl"},
+				},
+			},
+			wantErrs: []string{"for step \"ces_tool_widget_service_directory\""},
+		},
+		{
+			name: "flags step-level config_path duplicating non-redundant parent sample config_path",
+			pkg:  "example",
+			sample: resource.Sample{
+				Name:       "example_widget_full",
+				ConfigPath: "templates/terraform/samples/services/example/example_widget_shared.tf.tmpl",
+				Steps: []*resource.Step{
+					{Name: "example_widget_full", ConfigPath: "templates/terraform/samples/services/example/example_widget_shared.tf.tmpl"},
+					{Name: "example_widget_update"},
+				},
+			},
+			wantErrs: []string{"steps inherit `config_path` from the parent sample"},
+		},
+		{
+			name: "allows step-level config_path overriding non-default sample config_path back to default",
+			pkg:  "example",
+			sample: resource.Sample{
+				Name:       "example_widget_full",
+				ConfigPath: "templates/terraform/samples/services/example/example_widget_shared.tf.tmpl",
+				Steps: []*resource.Step{
+					{Name: "example_widget_full", ConfigPath: "templates/terraform/samples/services/example/example_widget_full.tf.tmpl"},
+					{Name: "example_widget_update"},
+				},
+			},
+		},
+		{
+			name: "allows cross-product and private-override config_path",
+			pkg:  "iap",
+			sample: resource.Sample{
+				Name: "instance_basic",
+				Steps: []*resource.Step{
+					{Name: "instance_basic", ConfigPath: "templates/terraform/samples/services/compute/instance_basic.tf.tmpl"},
+					{Name: "private_basic", ConfigPath: "samples/iap/private_basic.tf.tmpl"},
+				},
+			},
+		},
+		{
+			name: "flags both sample and unnamed step when both repeat default config_path",
+			pkg:  "example",
+			sample: resource.Sample{
+				Name:       "example_widget_basic",
+				ConfigPath: "templates/terraform/samples/services/example/example_widget_basic.tf.tmpl",
+				Steps: []*resource.Step{
+					{ConfigPath: "templates/terraform/samples/services/example/example_widget_basic.tf.tmpl"},
+				},
+			},
+			wantErrs: []string{"for sample \"example_widget_basic\"", "for step \"\" in sample \"example_widget_basic\""},
+		},
+		{
+			name: "keeps step config_path when sample default config_path is unused due to renamed step override",
+			pkg:  "example",
+			sample: resource.Sample{
+				Name:       "example_widget_basic",
+				ConfigPath: "templates/terraform/samples/services/example/example_widget_basic.tf.tmpl",
+				Steps: []*resource.Step{
+					{Name: "example_widget_other", ConfigPath: "templates/terraform/samples/services/example/example_widget_basic.tf.tmpl"},
+				},
+			},
+			wantErrs: []string{"for sample \"example_widget_basic\""},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s := tc.sample
+			s.CheckRedundantConfigPaths(tc.pkg, "Widget")
+			// Second call after TestSampleSetUp mutates Step.ConfigPath must be a no-op.
+			for _, st := range s.Steps {
+				if st.Name == "" {
+					st.Name = s.Name
+				}
+				if st.ConfigPath == "" {
+					st.ConfigPath = "templates/terraform/samples/services/" + tc.pkg + "/" + st.Name + ".tf.tmpl"
+				}
+			}
+			s.CheckRedundantConfigPaths(tc.pkg, "Widget")
+
+			errs := s.Validate("Widget")
+			if len(errs) != len(tc.wantErrs) {
+				t.Fatalf("Validate() returned %d error(s) (%v), want %d", len(errs), errs, len(tc.wantErrs))
+			}
+			for i, want := range tc.wantErrs {
+				if !strings.Contains(errs[i].Error(), want) {
+					t.Errorf("errs[%d] = %q, want substring %q", i, errs[i].Error(), want)
+				}
+			}
+		})
+	}
+}

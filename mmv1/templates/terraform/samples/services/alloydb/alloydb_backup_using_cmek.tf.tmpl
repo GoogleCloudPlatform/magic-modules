@@ -1,0 +1,48 @@
+resource "google_alloydb_backup" "{{$.PrimaryResourceId}}" {
+	location     = "us-east1"
+	backup_id    = "{{index $.ResourceIdVars "alloydb_backup_id"}}"
+	cluster_name = google_alloydb_cluster.default.name
+	description = "example description"
+	labels = {
+		"label" = "updated_key"
+		"label2" = "updated_key2"
+	}
+	encryption_config {
+		kms_key_name = "{{index $.ResourceIdVars "kms_key_name"}}"
+	}
+	depends_on = [
+		google_alloydb_instance.default,
+		google_kms_crypto_key_iam_member.crypto_key
+	]
+}
+	  
+resource "google_alloydb_cluster" "default" {
+	cluster_id = "{{index $.ResourceIdVars "alloydb_cluster_name"}}"
+	location   = "us-east1"
+  network_config {
+    network = data.google_compute_network.default.id
+  }
+
+  initial_user {
+    password = "{{index $.ResourceIdVars "alloydb_cluster_pass"}}"
+  }
+
+  deletion_protection = false
+}
+	  
+resource "google_alloydb_instance" "default" {
+	cluster       = google_alloydb_cluster.default.name
+	instance_id   = "{{index $.ResourceIdVars "alloydb_instance_name"}}"
+	instance_type = "PRIMARY"
+}
+	  
+data "google_compute_network" "default" {
+	name = "{{index $.ResourceIdVars "network_name"}}"
+}
+data "google_project" "project" {}
+
+resource "google_kms_crypto_key_iam_member" "crypto_key" {
+  crypto_key_id = "{{index $.ResourceIdVars "kms_key_name"}}"
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member = "serviceAccount:service-${data.google_project.project.number}@gcp-sa-alloydb.iam.gserviceaccount.com"
+}

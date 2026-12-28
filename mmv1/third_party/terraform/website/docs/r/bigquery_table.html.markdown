@@ -558,6 +558,9 @@ The following arguments are supported:
 
 * `table_format` - (Required) The table format the metadata only snapshots are stored in.
 
+* `metadata_export_mode` - (Optional) The type of Metadata Export for BigLake Managed Tables.
+  Possible values are `ASYNC` and `MANUAL`. See [BigLakeConfiguration](https://cloud.google.com/bigquery/docs/reference/rest/v2/tables#BigLakeConfiguration) for more details.
+
 <a name="nested_external_catalog_table_options"></a>The `external_catalog_table_options` block supports:
 
 * `parameters` - (Optional) A map of key value pairs defining the parameters and

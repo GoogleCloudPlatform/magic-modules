@@ -1,0 +1,85 @@
+resource "google_ces_app" "app" {
+  provider = google-beta
+  app_id = "{{index $.ResourceIdVars "app_id"}}"
+  location = "us"
+  display_name = "{{index $.ResourceIdVars "app_display_name"}}"
+
+  language_settings {
+    default_language_code    = "en-US"
+  }
+  time_zone_settings {
+    time_zone = "America/Los_Angeles"
+  }
+}
+
+resource "google_ces_tool" "tool" {
+  provider = google-beta
+  location       = "us"
+  app            = google_ces_app.app.app_id
+  tool_id        = "{{index $.ResourceIdVars "tool_update_id"}}"
+  execution_type = "SYNCHRONOUS"
+  python_function {
+    name = "example_function"
+    python_code = "def example_function() -> int: return 0"
+  }
+}
+
+resource "google_ces_evaluation" "{{$.PrimaryResourceId}}" {
+  provider = google-beta
+  evaluation_id = "{{index $.ResourceIdVars "evaluation_id"}}"
+  display_name = "my-evaluation-scenario-updated"
+  location     = "us"
+  app          = google_ces_app.app.app_id
+  description  = "Updated evaluation for testing scenario"
+  tags         = ["test", "updated", "scenario"]
+
+  scenario {
+    task = "Updated Test task"
+    max_turns = 10
+    rubrics = ["projects/${google_ces_app.app.project}/locations/us/apps/${google_ces_app.app.app_id}/rubrics/dummy-rubric-updated"]
+    user_goal_behavior = "USER_GOAL_REJECTED"
+    task_completion_behavior = "TASK_REJECTED"
+    variable_overrides = {
+      key = "updated_value"
+    }
+    evaluation_expectations = ["projects/${google_ces_app.app.project}/locations/us/apps/${google_ces_app.app.app_id}/evaluationExpectations/dummy-exp-updated"]
+
+    user_facts {
+      name = "user_name"
+      value = "Jane Doe"
+    }
+    user_facts {
+      name = "user_role"
+      value = "admin"
+    }
+
+    scenario_expectations {
+      tool_expectation {
+        expected_tool_call {
+          id = "tool-call-id-updated"
+          tool = "projects/${google_ces_app.app.project}/locations/us/apps/${google_ces_app.app.app_id}/tools/${google_ces_tool.tool.tool_id}"
+          args = {
+            param = "updated_value"
+          }
+        }
+        mock_tool_response {
+          id = "tool-call-id-updated"
+          response = { result = "mocked_updated" }
+          tool = "projects/${google_ces_app.app.project}/locations/us/apps/${google_ces_app.app.app_id}/tools/${google_ces_tool.tool.tool_id}"
+        }
+      }
+    }
+
+    scenario_expectations {
+      agent_response {
+        role = "agent"
+        chunks {
+          text = "Hello Updated"
+        }
+        chunks {
+          updated_variables = { "key": "updated_value" }
+        }
+      }
+    }
+  }
+}

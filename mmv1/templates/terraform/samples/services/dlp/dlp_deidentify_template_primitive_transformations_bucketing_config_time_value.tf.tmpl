@@ -1,0 +1,46 @@
+resource "google_data_loss_prevention_deidentify_template" "{{$.PrimaryResourceId}}" {
+  parent = "organizations/{{index $.TestEnvVars "organization"}}"
+  description = "Description"
+  display_name = "Displayname"
+
+  deidentify_config {
+    info_type_transformations {
+      transformations {
+        info_types {
+          name = "BUCKETING_EXAMPLE"
+        }
+
+        primitive_transformation {
+          bucketing_config {
+            buckets {
+              min {
+                time_value {
+                  hours   = 09
+                  minutes = 30
+                  seconds = 45
+                  nanos   = 123412
+                }
+              }
+              max {
+                time_value {
+                  hours   = 15
+                  minutes = 45
+                  seconds = 00
+                  nanos   = 523278
+                }
+              }
+              replacement_value {
+                time_value {
+                  hours   = 23
+                  minutes = 59
+                  seconds = 59
+                  nanos   = 999999
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

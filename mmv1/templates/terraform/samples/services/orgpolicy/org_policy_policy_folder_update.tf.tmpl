@@ -1,0 +1,31 @@
+resource "google_org_policy_policy" "{{$.PrimaryResourceId}}" {
+  name   = "${google_folder.basic.name}/policies/gcp.resourceLocations"
+  parent = google_folder.basic.name
+
+  spec {
+    inherit_from_parent = false
+
+    rules {
+      condition {
+        description = "A sample condition for the policy"
+        expression  = "resource.matchLabels('labelKeys/123', 'labelValues/345')"
+        title       = "sample-condition"
+      }
+
+      values {
+        allowed_values = ["projects/allowed-project"]
+        denied_values  = ["projects/denied-project"]
+      }
+    }
+
+    rules {
+      allow_all = "TRUE"
+    }
+  }
+}
+
+resource "google_folder" "basic" {
+  parent       = "organizations/{{index $.TestEnvVars "org_id"}}"
+  display_name = "{{index $.ResourceIdVars "folder_name"}}"
+  deletion_protection = false
+}

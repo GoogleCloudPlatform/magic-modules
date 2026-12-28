@@ -180,6 +180,16 @@ The following arguments are supported:
 
 * `resource_policies` (Optional) -- A list of short names of resource policies to attach to this disk for automatic snapshot creations. Currently a max of 1 resource policy is supported.
 
+* `description` - An optional description of this disk.
+
+* `enable_confidential_compute` - Whether this disk is using confidential compute mode.
+
+* `index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `licenses` - A list of publicly visible licenses.
+
+* `replica_zones` - URLs of the zones where the disk should be replicated to. Only applicable for regional disks.
+
 The `disk_encryption_key` block supports:
 
 * `kms_key_self_link` - The self link of the encryption key that is stored in Google Cloud KMS

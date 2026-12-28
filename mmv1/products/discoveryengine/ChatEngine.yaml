@@ -70,6 +70,21 @@ samples:
         resource_id_vars:
           engine_id: chat-engine-id
           data_store_id: data-store
+  - name: discoveryengine_chatengine_update
+    primary_resource_id: primary
+    exclude_basic_doc: true
+    resource_id_vars:
+      chat_engine_id: "chat-engine-id"
+      chat_engine_name: "chat-engine-name"
+      chat_engine_name_2: "chat-engine-name-2"
+      data_store_id: "data-store-id"
+      data_store_id_2: "data-store-id-2"
+    # The API may return data_store_ids in a different order than configured on import.
+    ignore_read_extra:
+      - data_store_ids
+    steps:
+      - name: discoveryengine_chatengine_update_basic
+      - name: discoveryengine_chatengine_update
 parameters:
   - name: engineId
     type: String

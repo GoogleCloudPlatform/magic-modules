@@ -111,6 +111,28 @@ samples:
           pg_schema: null
           schema_validation: null
           schema_migration: MIGRATE_COMPATIBLE
+  - name: firebasedataconnect_service_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      service_id: example-service
+    test_vars_overrides:
+      # Preserve legacy tf-fdc- prefix to match recorded VCR cassette.
+      service_id: '"tf-fdc-" + randomSuffix'
+    test_env_vars:
+      project_id: PROJECT_NAME
+    ignore_read_extra:
+      # Client-side virtual deletion policy is not returned by the API on read.
+      - deletion_policy
+    steps:
+      - name: firebasedataconnect_service_update
+        vars:
+          display_name: Original display name
+          deletion_policy: DEFAULT
+      - name: firebasedataconnect_service_update
+        vars:
+          display_name: Updated display name
+          deletion_policy: FORCE
 virtual_fields:
   - name: deletion_policy
     type: String

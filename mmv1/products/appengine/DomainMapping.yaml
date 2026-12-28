@@ -49,6 +49,19 @@ samples:
       - name: app_engine_domain_mapping_basic
         ignore_read_extra:
           - ssl_settings.0.ssl_management_type
+  - name: app_engine_domain_mapping_update
+    primary_resource_id: domain_mapping
+    exclude_basic_doc: true
+    resource_id_vars:
+      domain_name: domain
+    test_vars_overrides:
+      domain_name: '"tf-test-" + randomSuffix'
+    # The API does not return ssl_management_type on read in all states; matches existing basic sample.
+    ignore_read_extra:
+      - ssl_settings.0.ssl_management_type
+    steps:
+      - name: app_engine_domain_mapping_update_basic
+      - name: app_engine_domain_mapping_update
 parameters:
   - name: overrideStrategy
     type: Enum

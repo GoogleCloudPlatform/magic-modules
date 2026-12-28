@@ -1,0 +1,9 @@
+resource "google_data_fusion_instance" "{{$.PrimaryResourceId}}" {
+  name   = "{{index $.ResourceIdVars "instance_name"}}"
+  region = "us-central1"
+  type   = "ENTERPRISE"
+  # Mark for testing to avoid service networking connection usage that is not cleaned up
+  options = {
+    prober_test_run = "true"
+  }
+}

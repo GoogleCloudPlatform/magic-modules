@@ -71,6 +71,19 @@ samples:
         test_vars_overrides:
           # for backward compatible
           description: '"Example health source basic" + randomSuffix'
+  - name: 'region_health_source_update'
+    primary_resource_id: 'example_test_health_source'
+    exclude_basic_doc: true
+    resource_id_vars:
+      hap_name: 'hap-'
+      hc_name: 'hc-'
+      bs_name: 'bs-'
+      hap2_name: 'hap2-'
+      bs2_name: 'bs2-'
+      health_source_name: 'health-source-'
+    steps:
+      - name: 'region_health_source_update_basic'
+      - name: 'region_health_source_update'
 parameters:
   - name: 'region'
     type: String

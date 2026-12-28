@@ -1,0 +1,6 @@
+resource "google_eventarc_channel" "{{$.PrimaryResourceId}}" {
+  location             = "long/form/{{index $.TestEnvVars "region"}}"
+  project              = "projects/{{index $.TestEnvVars "project"}}"
+  name                 = "projects/{{index $.TestEnvVars "project"}}/locations/{{index $.TestEnvVars "region"}}/channels/{{index $.ResourceIdVars "channel_name"}}"
+  third_party_provider = "projects/{{index $.TestEnvVars "project"}}/locations/{{index $.TestEnvVars "region"}}/providers/datadog"
+}

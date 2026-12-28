@@ -47,3 +47,6 @@ In addition the arguments listed above, the following attributes are exported:
 * `network_endpoint_type` - Type of network endpoints in this network endpoint group.
 * `default_port` - The NEG default port.
 * `size` - Number of network endpoints in the network endpoint group.
+* `annotations` - Metadata defined as annotations on the network endpoint group.
+* `effective_annotations` - All of annotations (key/value pairs) present on the resource in GCP, including the annotations configured through Terraform, other clients and services.
+* `creation_timestamp` - Creation timestamp in RFC3339 text format.

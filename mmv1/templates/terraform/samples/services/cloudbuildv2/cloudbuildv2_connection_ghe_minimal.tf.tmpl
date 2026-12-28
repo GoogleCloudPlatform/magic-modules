@@ -1,0 +1,11 @@
+resource "google_cloudbuildv2_connection" "{{$.PrimaryResourceId}}" {
+  location = "{{index $.TestEnvVars "region"}}"
+  name     = "tf-test-connection%{random_suffix}"
+
+  github_enterprise_config {
+    host_uri = "https://ghe.proctor-staging-test.com"
+  }
+
+  project     = "{{index $.TestEnvVars "project_name"}}"
+  annotations = {}
+}

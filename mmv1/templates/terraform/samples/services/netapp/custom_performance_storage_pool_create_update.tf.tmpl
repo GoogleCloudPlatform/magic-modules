@@ -1,0 +1,15 @@
+resource "google_netapp_storage_pool" "{{$.PrimaryResourceId}}" {
+  name                       = "{{index $.ResourceIdVars "pool_name"}}"
+  location                   = "us-east4-b"
+  service_level              = "FLEX"
+  capacity_gib               = "2048"
+  network                    = data.google_compute_network.default.id
+  description                = "{{index $.Vars "description"}}"
+  custom_performance_enabled = true
+  total_throughput_mibps     = "{{index $.Vars "total_throughput_mibps"}}"
+  total_iops                 = "{{index $.Vars "total_iops"}}"
+}
+
+data "google_compute_network" "default" {
+  name = "{{index $.ResourceIdVars "network_name"}}"
+}

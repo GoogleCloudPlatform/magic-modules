@@ -57,6 +57,30 @@ samples:
       - name: vectorsearch_collection_cmek
         resource_id_vars:
           collection_id: example-cmek-collection
+  - name: vectorsearch_collection_update
+    primary_resource_id: example-collection
+    exclude_basic_doc: true
+    resource_id_vars:
+      collection_id: example-collection-id
+    steps:
+      - name: vectorsearch_collection_basic
+      - name: vectorsearch_collection_update
+  - name: vectorsearch_collection_force_destroy
+    primary_resource_id: example-collection
+    exclude_basic_doc: true
+    resource_id_vars:
+      collection_id: example-collection-id
+      data_object_id: example-data-object-id
+    ignore_read_extra:
+      # force_destroy is a client-side Terraform-only field not returned by the API.
+      - force_destroy
+    steps:
+      - name: vectorsearch_collection_force_destroy
+        vars:
+          force_destroy: "false"
+      - name: vectorsearch_collection_force_destroy
+        vars:
+          force_destroy: "true"
 virtual_fields:
   - name: force_destroy
     description: If set to true, will allow deletion of the Collection even if it contains Indexes or DataObjects. These Indexes and DataObjects will also be deleted.

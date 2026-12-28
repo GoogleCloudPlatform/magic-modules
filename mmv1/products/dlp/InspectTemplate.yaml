@@ -71,6 +71,30 @@ samples:
       - name: dlp_inspect_template_max_infotype_per_finding_default
         test_env_vars:
           project: PROJECT_NAME
+  - name: dlp_inspect_template_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_inspect_template_start
+      - name: dlp_inspect_template_update
+  - name: dlp_inspect_template_exclude_by_hotword_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_inspect_template_with_exclude_by_hotword_basic
+      - name: dlp_inspect_template_with_exclude_by_hotword_update
+  - name: dlp_inspect_template_info_types_version_update
+    primary_resource_id: basic
+    exclude_basic_doc: true
+    test_env_vars:
+      project: PROJECT_NAME
+    steps:
+      - name: dlp_inspect_template_with_info_types_version_basic
+      - name: dlp_inspect_template_with_info_types_version_update
 parameters:
   - name: parent
     type: String

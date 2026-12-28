@@ -55,6 +55,22 @@ samples:
           backend_service_name: backend-service
           health_check_name: health-check
           authentication_name: authentication
+  - name: network_security_backend_authentication_config_full_update
+    primary_resource_id: default
+    exclude_basic_doc: true
+    resource_id_vars:
+      cert_name: my-certificate
+      trust_config_name: my-trust-config
+      config_name: my-backend-authentication-config
+    steps:
+      - name: network_security_backend_authentication_config_full_update
+        vars:
+          description: my description
+          well_known_roots: PUBLIC_ROOTS
+      - name: network_security_backend_authentication_config_full_update
+        vars:
+          description: updated description
+          well_known_roots: NONE
 parameters:
   - name: name
     type: String

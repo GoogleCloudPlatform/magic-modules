@@ -1,0 +1,123 @@
+data "google_project" "project" {}
+
+resource "google_dialogflow_companion_agent" "companion_1" {
+  location           = "global"
+  companion_agent_id = "{{index $.ResourceIdVars "companion_agent_1"}}"
+  display_name       = "{{index $.ResourceIdVars "companion_agent_1"}}"
+}
+
+resource "google_dialogflow_companion_agent" "companion_2" {
+  location           = "global"
+  companion_agent_id = "{{index $.ResourceIdVars "companion_agent_2"}}"
+  display_name       = "{{index $.ResourceIdVars "companion_agent_2"}}"
+}
+
+resource "google_dialogflow_conversation_profile" "{{$.PrimaryResourceId}}" {
+  display_name  = "{{index $.ResourceIdVars "profile_name"}}"
+  location      = "global"
+  language_code = "en-US"
+
+  human_agent_assistant_config {
+    message_analysis_config {
+      enable_entity_extraction     = true
+      enable_sentiment_analysis_v3 = false
+    }
+
+    human_agent_suggestion_config {
+      skip_empty_event_based_suggestion = false
+      use_unredacted_conversation_data  = false
+      companion_agent                   = google_dialogflow_companion_agent.companion_2.name
+
+      feature_configs {
+        suggestion_feature {
+          type = "KNOWLEDGE_ASSIST"
+        }
+        enable_response_debug_info   = false
+        suggestion_trigger_event     = "AGENT_MESSAGE"
+        disable_query_search_context = false
+        rai_settings {
+          rai_category_configs {
+            category          = "HARASSMENT"
+            sensitivity_level = "BLOCK_FEW"
+          }
+        }
+        suggestion_trigger_settings {
+          no_small_talk = false
+          only_end_user = false
+        }
+        query_config {
+          context_size = 10
+          context_filter_settings {
+            drop_handoff_messages       = false
+            drop_ivr_messages           = false
+            drop_virtual_agent_messages = false
+          }
+          dialogflow_query_source {
+            agent = "projects/${data.google_project.project.project_id}/locations/global/agent"
+          }
+        }
+        conversation_model_config {
+          baseline_model_version = "2.0"
+        }
+      }
+
+      feature_configs {
+        suggestion_feature {
+          type = "CONVERSATION_SUMMARIZATION"
+        }
+        suggestion_trigger_settings {
+          no_small_talk = false
+          only_end_user = true
+        }
+        query_config {
+          context_filter_settings {
+            drop_handoff_messages       = false
+            drop_ivr_messages           = false
+            drop_virtual_agent_messages = false
+          }
+          knowledge_base_query_source {
+            knowledge_bases = ["projects/${data.google_project.project.project_id}/locations/global/knowledgeBases/kb2"]
+          }
+        }
+      }
+    }
+
+    end_user_suggestion_config {
+      skip_empty_event_based_suggestion = false
+      use_unredacted_conversation_data  = false
+
+      feature_configs {
+        suggestion_feature {
+          type = "KNOWLEDGE_ASSIST"
+        }
+        enable_response_debug_info   = false
+        suggestion_trigger_event     = "CUSTOMER_MESSAGE"
+        disable_query_search_context = false
+        rai_settings {
+          rai_category_configs {
+            category          = "SEXUALLY_EXPLICIT"
+            sensitivity_level = "BLOCK_NONE"
+          }
+        }
+        suggestion_trigger_settings {
+          no_small_talk = false
+          only_end_user = false
+        }
+        query_config {
+          context_size = 10
+          context_filter_settings {
+            drop_handoff_messages       = false
+            drop_ivr_messages           = false
+            drop_virtual_agent_messages = false
+          }
+          dialogflow_query_source {
+            agent = "projects/${data.google_project.project.project_id}/locations/global/agent"
+          }
+        }
+        conversation_model_config {
+          baseline_model_version = "2.0"
+        }
+      }
+    }
+  }
+}

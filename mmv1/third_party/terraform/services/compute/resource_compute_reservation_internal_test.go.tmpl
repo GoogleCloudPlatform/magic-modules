@@ -812,6 +812,393 @@ func TestComputeReservation_earlyAccessMaintenanceCustomizeDiffAndUpdate(t *test
 		})
 	}
 }
+
+func TestComputeReservation_schedulingTypeCustomizeDiffAndUpdate(t *testing.T) {
+	t.Parallel()
+
+	r := ResourceComputeReservation()
+	meta := &transport_tpg.Config{
+		Project: "my-project",
+		Zone:    "us-central1-a",
+	}
+
+	makeCfg := func(st string) map[string]interface{} {
+		cfg := map[string]interface{}{
+			"name":    "my-res",
+			"zone":    "us-central1-a",
+			"project": "my-project",
+			"specific_reservation": []interface{}{map[string]interface{}{
+				"count":               1,
+				"instance_properties": []interface{}{map[string]interface{}{"machine_type": "n2-standard-2"}},
+			}},
+		}
+		if st != "" {
+			cfg["scheduling_type"] = st
+		}
+		return cfg
+	}
+
+	buildState := func(t *testing.T, deploymentType, st string) *terraform.InstanceState {
+		t.Helper()
+		initDiff, err := schema.InternalMap(r.Schema).Diff(context.Background(), nil, terraform.NewResourceConfigRaw(makeCfg("")), computeReservationSchedulingTypeCustomizeDiff, meta, true)
+		if err != nil {
+			t.Fatalf("initial diff error: %v", err)
+		}
+		initData, err := schema.InternalMap(r.Schema).Data(nil, initDiff)
+		if err != nil {
+			t.Fatalf("initial data error: %v", err)
+		}
+		initData.SetId("projects/my-project/zones/us-central1-a/reservations/my-res")
+		if err := initData.Set("deployment_type", deploymentType); err != nil {
+			t.Fatalf("failed setting deployment_type: %v", err)
+		}
+		if st != "" {
+			if err := initData.Set("scheduling_type", st); err != nil {
+				t.Fatalf("failed setting scheduling_type: %v", err)
+			}
+		}
+		return initData.State()
+	}
+
+	t.Run("createWithSchedulingType_rejected", func(t *testing.T) {
+		_, err := schema.InternalMap(r.Schema).Diff(context.Background(), nil, terraform.NewResourceConfigRaw(makeCfg("GROUPED")), computeReservationSchedulingTypeCustomizeDiff, meta, true)
+		if err == nil {
+			t.Fatalf("expected error when setting scheduling_type on create, got nil")
+		}
+	})
+
+	t.Run("createWithoutSchedulingType_allowed", func(t *testing.T) {
+		_, err := schema.InternalMap(r.Schema).Diff(context.Background(), nil, terraform.NewResourceConfigRaw(makeCfg("")), computeReservationSchedulingTypeCustomizeDiff, meta, true)
+		if err != nil {
+			t.Fatalf("expected no error when omitting scheduling_type on create, got: %v", err)
+		}
+	})
+
+	for _, tc := range []struct {
+		name           string
+		deploymentType string
+	}{
+		{name: "emptyDeploymentType", deploymentType: ""},
+		{name: "unspecifiedDeploymentType", deploymentType: "DEPLOYMENT_TYPE_UNSPECIFIED"},
+	} {
+		t.Run(tc.name+"_setRejected", func(t *testing.T) {
+			state := buildState(t, tc.deploymentType, "")
+			_, err := schema.InternalMap(r.Schema).Diff(context.Background(), state, terraform.NewResourceConfigRaw(makeCfg("INDEPENDENT")), computeReservationSchedulingTypeCustomizeDiff, meta, true)
+			if err == nil {
+				t.Fatalf("expected error when setting scheduling_type with deployment_type=%q, got nil", tc.deploymentType)
+			}
+		})
+
+		t.Run(tc.name+"_omitAllowed", func(t *testing.T) {
+			state := buildState(t, tc.deploymentType, "")
+			diff, err := schema.InternalMap(r.Schema).Diff(context.Background(), state, terraform.NewResourceConfigRaw(makeCfg("")), computeReservationSchedulingTypeCustomizeDiff, meta, true)
+			if err != nil {
+				t.Fatalf("expected no error when omitting scheduling_type with deployment_type=%q, got: %v", tc.deploymentType, err)
+			}
+			if attrDiff, ok := diff.Attributes["scheduling_type"]; ok {
+				t.Fatalf("expected no diff when omitting scheduling_type, got %#v", attrDiff)
+			}
+		})
+	}
+
+	t.Run("omittingFieldOnExtendedProducesNoDiff", func(t *testing.T) {
+		state := buildState(t, "DENSE", "GROUPED")
+		diff, err := schema.InternalMap(r.Schema).Diff(context.Background(), state, terraform.NewResourceConfigRaw(makeCfg("")), computeReservationSchedulingTypeCustomizeDiff, meta, true)
+		if err != nil {
+			t.Fatalf("omit diff error: %v", err)
+		}
+		if attrDiff, ok := diff.Attributes["scheduling_type"]; ok {
+			t.Fatalf("expected no diff when omitting scheduling_type, got %#v", attrDiff)
+		}
+	})
+
+	t.Run("readReturnedValues_explicitAndOmitted", func(t *testing.T) {
+		var getPayload map[string]interface{}
+		ensureResourceManagerRegistered()
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch {
+			case req.Method == http.MethodGet && req.URL.Path == "/compute/v1/projects/my-project/zones/us-central1-a/reservations/my-res":
+				_ = json.NewEncoder(w).Encode(getPayload)
+			case req.Method == http.MethodGet && req.URL.Path == "/compute/v1/projects/my-project/zones/us-central1-a/reservations/my-res/reservationBlocks":
+				_, _ = w.Write([]byte(`{}`))
+			default:
+				http.NotFound(w, req)
+			}
+		}))
+		t.Cleanup(server.Close)
+		cfg := &transport_tpg.Config{
+			Context:      context.Background(),
+			Client:       server.Client(),
+			Project:      "my-project",
+			Zone:         "us-central1-a",
+			PollInterval: time.Millisecond,
+			CustomEndpoints: map[string]string{
+				"compute_custom_endpoint":          server.URL + "/compute/v1/",
+				"resource_manager_custom_endpoint": server.URL + "/v1/",
+			},
+		}
+
+		for _, tc := range []struct {
+			name   string
+			prior  string
+			apiVal interface{}
+			want   string
+		}{
+			{name: "standardOmittedClearsPrior", prior: "GROUPED", apiVal: nil, want: ""},
+			{name: "standardOmittedOnImportStaysEmpty", prior: "", apiVal: nil, want: ""},
+			{name: "extendedReadsIndependent", prior: "GROUPED", apiVal: "INDEPENDENT", want: "INDEPENDENT"},
+			{name: "extendedReadsGrouped", prior: "INDEPENDENT", apiVal: "GROUPED", want: "GROUPED"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				getPayload = map[string]interface{}{
+					"name": "my-res",
+					"zone": "projects/my-project/zones/us-central1-a",
+				}
+				if tc.apiVal != nil {
+					getPayload["deploymentType"] = "DENSE"
+					getPayload["schedulingType"] = tc.apiVal
+				}
+				state := buildState(t, "", tc.prior)
+				d, err := schema.InternalMap(r.Schema).Data(state, nil)
+				if err != nil {
+					t.Fatalf("failed creating ResourceData: %v", err)
+				}
+				if err := r.Read(d, cfg); err != nil {
+					t.Fatalf("Read failed: %v", err)
+				}
+				if got := d.Get("scheduling_type").(string); got != tc.want {
+					t.Fatalf("scheduling_type = %q, want %q", got, tc.want)
+				}
+			})
+		}
+	})
+
+	for _, tc := range []struct {
+		name           string
+		deploymentType string
+		oldVal         string
+		newVal         string
+	}{
+		{name: "denseGroupedToIndependent", deploymentType: "DENSE", oldVal: "GROUPED", newVal: "INDEPENDENT"},
+		{name: "flexibleIndependentToGrouped", deploymentType: "FLEXIBLE", oldVal: "INDEPENDENT", newVal: "GROUPED"},
+	} {
+		t.Run(tc.name+"_updatesInPlace", func(t *testing.T) {
+			state := buildState(t, tc.deploymentType, tc.oldVal)
+			diff, err := schema.InternalMap(r.Schema).Diff(context.Background(), state, terraform.NewResourceConfigRaw(makeCfg(tc.newVal)), computeReservationSchedulingTypeCustomizeDiff, meta, true)
+			if err != nil {
+				t.Fatalf("update diff error: %v", err)
+			}
+			if diff.RequiresNew() {
+				t.Fatalf("expected in-place update when deployment_type=%q, got RequiresNew: %#v", tc.deploymentType, diff.Attributes)
+			}
+			d, err := schema.InternalMap(r.Schema).Data(state, diff)
+			if err != nil {
+				t.Fatalf("update data error: %v", err)
+			}
+			_, reqs, cfg := newReservationTestServer(t)
+			if err := r.Update(d, cfg); err != nil {
+				t.Fatalf("Update failed: %v", err)
+			}
+			want := []recordedReservationReq{
+				{
+					method: http.MethodPatch,
+					path:   "/compute/v1/projects/my-project/zones/us-central1-a/reservations/my-res",
+					paths:  []string{"schedulingType"},
+					body: map[string]interface{}{
+						"name":           "my-res",
+						"zone":           "projects/my-project/global/zones/us-central1-a",
+						"schedulingType": tc.newVal,
+					},
+				},
+			}
+			if !reflect.DeepEqual(*reqs, want) {
+				t.Fatalf("recorded requests mismatch:\ngot:  %#v\nwant: %#v", *reqs, want)
+			}
+		})
+	}
+}
+
+func TestComputeReservation_resourcePoliciesDiffSuppress(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		k    string
+		old  string
+		new  string
+		want bool
+	}{
+		{
+			name: "mapSizeKeyNotSuppressed",
+			k:    "resource_policies.%",
+			old:  "1",
+			new:  "0",
+			want: false,
+		},
+		{
+			name: "projectNumberVsSelfLink",
+			k:    "resource_policies.policy1",
+			old:  "projects/123456789012/regions/us-central1/resourcePolicies/my-policy",
+			new:  "https://www.googleapis.com/compute/v1/projects/my-project/regions/us-central1/resourcePolicies/my-policy",
+			want: true,
+		},
+		{
+			name: "projectNumberVsRelativeProjectId",
+			k:    "resource_policies.policy1",
+			old:  "projects/123456789012/regions/us-central1/resourcePolicies/my-policy",
+			new:  "projects/my-project/regions/us-central1/resourcePolicies/my-policy",
+			want: true,
+		},
+		{
+			name: "projectNumberVsPartialRegionPath",
+			k:    "resource_policies.policy1",
+			old:  "projects/123456789012/regions/us-central1/resourcePolicies/my-policy",
+			new:  "regions/us-central1/resourcePolicies/my-policy",
+			want: true,
+		},
+		{
+			name: "differentPolicyNameNotSuppressed",
+			k:    "resource_policies.policy1",
+			old:  "projects/123456789012/regions/us-central1/resourcePolicies/policy-a",
+			new:  "https://www.googleapis.com/compute/v1/projects/my-project/regions/us-central1/resourcePolicies/policy-b",
+			want: false,
+		},
+		{
+			name: "differentRegionNotSuppressed",
+			k:    "resource_policies.policy1",
+			old:  "projects/123456789012/regions/us-central1/resourcePolicies/my-policy",
+			new:  "https://www.googleapis.com/compute/v1/projects/my-project/regions/us-west1/resourcePolicies/my-policy",
+			want: false,
+		},
+		{
+			name: "differentProjectIdsNotSuppressed",
+			k:    "resource_policies.policy1",
+			old:  "projects/proj-a/regions/us-central1/resourcePolicies/my-policy",
+			new:  "projects/proj-b/regions/us-central1/resourcePolicies/my-policy",
+			want: false,
+		},
+		{
+			name: "differentProjectNumbersNotSuppressed",
+			k:    "resource_policies.policy1",
+			old:  "projects/111111/regions/us-central1/resourcePolicies/my-policy",
+			new:  "projects/222222/regions/us-central1/resourcePolicies/my-policy",
+			want: false,
+		},
+		{
+			name: "emptyOldNotSuppressed",
+			k:    "resource_policies.policy1",
+			old:  "",
+			new:  "projects/my-project/regions/us-central1/resourcePolicies/my-policy",
+			want: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := computeReservationResourcePoliciesDiffSuppress(tc.k, tc.old, tc.new, nil); got != tc.want {
+				t.Fatalf("computeReservationResourcePoliciesDiffSuppress(%q, %q, %q) = %v, want %v", tc.k, tc.old, tc.new, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestComputeReservation_readOutputOnlyFields(t *testing.T) {
+	t.Parallel()
+
+	r := ResourceComputeReservation()
+	ensureResourceManagerRegistered()
+
+	payload := map[string]interface{}{
+		"name":                    "my-res",
+		"zone":                    "projects/my-project/zones/us-central1-a",
+		"deploymentType":          "DENSE",
+		"confidentialComputeType": "CONFIDENTIAL_COMPUTE_TYPE_TDX",
+		"protectionTier":          "CAPACITY_OPTIMIZED",
+		"advancedDeploymentControl": map[string]interface{}{
+			"reservationOperationalMode": "HIGHLY_AVAILABLE_CAPACITY",
+		},
+		"resourceMetadata": map[string]interface{}{
+			"apiVersion":   "v1",
+			"resourceType": "compute.googleapis.com/Reservation",
+		},
+		"aggregateReservation": map[string]interface{}{
+			"vmFamily":     "VM_FAMILY_CLOUD_TPU_LITE_POD_SLICE_CT5LP",
+			"workloadType": "BATCH",
+			"reservedResources": []interface{}{
+				map[string]interface{}{
+					"accelerator": map[string]interface{}{
+						"acceleratorCount": 8,
+						"acceleratorType":  "projects/my-project/zones/us-central1-a/acceleratorTypes/ct5lp",
+					},
+				},
+			},
+			"inUseResources": []interface{}{
+				map[string]interface{}{
+					"accelerator": map[string]interface{}{
+						"acceleratorCount": 4,
+						"acceleratorType":  "projects/my-project/zones/us-central1-a/acceleratorTypes/ct5lp",
+					},
+				},
+			},
+		},
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case req.Method == http.MethodGet && req.URL.Path == "/compute/v1/projects/my-project/zones/us-central1-a/reservations/my-res":
+			_ = json.NewEncoder(w).Encode(payload)
+		case req.Method == http.MethodGet && req.URL.Path == "/compute/v1/projects/my-project/zones/us-central1-a/reservations/my-res/reservationBlocks":
+			_, _ = w.Write([]byte(`{}`))
+		default:
+			http.NotFound(w, req)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	cfg := &transport_tpg.Config{
+		Context:      context.Background(),
+		Client:       server.Client(),
+		Project:      "my-project",
+		Zone:         "us-central1-a",
+		PollInterval: time.Millisecond,
+		CustomEndpoints: map[string]string{
+			"compute_custom_endpoint":          server.URL + "/compute/v1/",
+			"resource_manager_custom_endpoint": server.URL + "/v1/",
+		},
+	}
+
+	d := schema.TestResourceDataRaw(t, r.Schema, map[string]interface{}{
+		"name":    "my-res",
+		"zone":    "us-central1-a",
+		"project": "my-project",
+	})
+	d.SetId("projects/my-project/zones/us-central1-a/reservations/my-res")
+
+	if err := r.Read(d, cfg); err != nil {
+		t.Fatalf("Read failed: %v", err)
+	}
+
+	checks := map[string]interface{}{
+		"confidential_compute_type":                                               "CONFIDENTIAL_COMPUTE_TYPE_TDX",
+		"protection_tier":                                                         "CAPACITY_OPTIMIZED",
+		"advanced_deployment_control.0.reservation_operational_mode":              "HIGHLY_AVAILABLE_CAPACITY",
+		"resource_metadata.0.api_version":                                         "v1",
+		"resource_metadata.0.resource_type":                                       "compute.googleapis.com/Reservation",
+		"aggregate_reservation.0.vm_family":                                       "VM_FAMILY_CLOUD_TPU_LITE_POD_SLICE_CT5LP",
+		"aggregate_reservation.0.workload_type":                                   "BATCH",
+		"aggregate_reservation.0.reserved_resources.0.accelerator.0.accelerator_count": 8,
+		"aggregate_reservation.0.reserved_resources.0.accelerator.0.accelerator_type":  "projects/my-project/zones/us-central1-a/acceleratorTypes/ct5lp",
+		"aggregate_reservation.0.in_use_resources.0.accelerator.0.accelerator_count":   4,
+		"aggregate_reservation.0.in_use_resources.0.accelerator.0.accelerator_type":    "projects/my-project/zones/us-central1-a/acceleratorTypes/ct5lp",
+	}
+	for k, want := range checks {
+		if got := d.Get(k); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %#v, want %#v", k, got, want)
+		}
+	}
+}
 {{- if ne $.TargetVersionName "ga" }}
 
 func TestComputeReservationUpdate_betaShareSettingsProjects(t *testing.T) {

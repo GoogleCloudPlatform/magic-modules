@@ -163,6 +163,41 @@ func TestAccComputeInstanceFromMachineImage_preemptionNoticeDuration(t *testing.
 	})
 }
 
+func TestAccComputeInstanceFromMachineImage_encryptionIpv6AndRequestValidForDuration(t *testing.T) {
+	t.Parallel()
+
+	var instance map[string]interface{}
+	suffix := acctest.RandString(t, 10)
+	resourceName := "google_compute_instance_from_machine_image.foobar"
+	context := map[string]interface{}{
+		"suffix":                     suffix,
+		"instance_name":              fmt.Sprintf("tf-test-%s", suffix),
+		"generated_instance_name":    fmt.Sprintf("tf-test-generated-%s", suffix),
+		"local_ssd_encryption_mode":  "STANDARD_ENCRYPTION",
+		"private_ipv6_google_access": "ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE",
+		"seconds":                    "120",
+		"nanos":                      "500",
+	}
+
+	acctest.VcrTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.AccTestPreCheck(t) },
+		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
+		CheckDestroy:             testAccCheckComputeInstanceFromMachineImageDestroyProducer(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccComputeInstanceFromMachineImage_encryptionIpv6AndRequestValidForDuration(context),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckComputeInstanceExists(t, resourceName, &instance),
+					resource.TestCheckResourceAttr(resourceName, "local_ssd_encryption_mode", "STANDARD_ENCRYPTION"),
+					resource.TestCheckResourceAttr(resourceName, "private_ipv6_google_access", "ENABLE_OUTBOUND_VM_ACCESS_TO_GOOGLE"),
+					resource.TestCheckResourceAttr(resourceName, "params.0.request_valid_for_duration.0.seconds", "120"),
+					resource.TestCheckResourceAttr(resourceName, "params.0.request_valid_for_duration.0.nanos", "500"),
+				),
+			},
+		},
+	})
+}
+
 func TestAccComputeInstanceFromMachineImage_terminationTime(t *testing.T) {
 	// Uses time.Now
 	acctest.SkipIfVcr(t)
@@ -1001,6 +1036,69 @@ resource "google_compute_instance_from_machine_image" "foobar" {
 	on_instance_stop_action {
 		discard_local_ssd = %{discard_local_ssd}
 	}
+  }
+}
+`, context)
+}
+
+func testAccComputeInstanceFromMachineImage_encryptionIpv6AndRequestValidForDuration(context map[string]interface{}) string {
+	return acctest.Nprintf(`
+data "google_compute_image" "my_image" {
+  family  = "debian-13"
+  project = "debian-cloud"
+}
+
+resource "google_compute_instance" "vm" {
+  name         = "%{instance_name}-source"
+  machine_type = "e2-micro"
+  zone         = "us-central1-a"
+
+  boot_disk {
+    initialize_params {
+      image = data.google_compute_image.my_image.self_link
+      size  = 50
+    }
+  }
+
+  network_interface {
+    network = "default"
+  }
+}
+
+resource "google_compute_machine_image" "foobar" {
+  name            = "tf-test-image-%{suffix}"
+  source_instance = google_compute_instance.vm.self_link
+}
+
+resource "google_compute_instance_from_machine_image" "foobar" {
+  name                       = "%{generated_instance_name}"
+  zone                       = "us-central1-a"
+  machine_type               = "g2-standard-4"
+  source_machine_image       = google_compute_machine_image.foobar.self_link
+  local_ssd_encryption_mode  = "%{local_ssd_encryption_mode}"
+  private_ipv6_google_access = "%{private_ipv6_google_access}"
+
+  guest_accelerator {
+    type  = "nvidia-l4"
+    count = 1
+  }
+
+  scheduling {
+    provisioning_model          = "FLEX_START"
+    automatic_restart           = false
+    on_host_maintenance         = "TERMINATE"
+    instance_termination_action = "DELETE"
+    max_run_duration {
+      nanos   = 0
+      seconds = 3600
+    }
+  }
+
+  params {
+    request_valid_for_duration {
+      seconds = %{seconds}
+      nanos   = %{nanos}
+    }
   }
 }
 `, context)

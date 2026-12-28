@@ -37,7 +37,7 @@ Use `custom_code.constants` to inject top-level code in a resource file. This is
   CustomizeDiff functions, and so on.
 - Methods
 
-Any custom functions added should have thorough [unit tests]({{< ref "/test/test#add-unit-tests" >}}).
+Custom functions with non-trivial logic (branching, parsing, canonicalization, or error handling) should have focused [unit tests]({{< ref "/test/test#add-unit-tests" >}}).
 
 ## Modify the API request or response
 

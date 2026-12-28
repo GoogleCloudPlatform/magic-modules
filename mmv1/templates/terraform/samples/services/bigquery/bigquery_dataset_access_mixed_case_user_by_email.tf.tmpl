@@ -1,0 +1,8 @@
+resource "google_bigquery_dataset" "{{$.PrimaryResourceId}}" {
+  dataset_id = "{{index $.ResourceIdVars "dataset_id"}}"
+
+  access {
+    role          = "OWNER"
+    user_by_email = "alicE@google.COM"
+  }
+}
