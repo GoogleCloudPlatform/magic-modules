@@ -1035,6 +1035,11 @@ func ResourceContainerCluster() *schema.Resource {
 							Optional:    true,
 							Description: `Specifies whether default compute class behaviour is enabled. If enabled, cluster autoscaler will use Compute Class with name default for all the workloads, if not overriden.`,
 						},
+						"default_compute_class": {
+							Type:        schema.TypeString,
+							Optional:    true,
+							Description: `Specifies the name of the built-in default compute class to use for all workloads if not overridden (for example, "autopilot" or "autopilot-spot"). Requires default_compute_class_enabled to be set to true. See https://docs.cloud.google.com/kubernetes-engine/docs/how-to/run-pods-default-compute-classes#built-in-cc-cluster-default for supported values and minimum GKE version requirements.`,
+						},
 					},
 				},
 			},

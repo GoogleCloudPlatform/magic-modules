@@ -848,6 +848,12 @@ func expandClusterAutoscaling(configured interface{}, d tpgresource.TerraformRes
 			Enabled: defaultCCEnabled.(bool),
 		}
 	}
+	if defaultCC, ok := config["default_compute_class"].(string); ok && defaultCC != "" {
+		if defaultCCConfig == nil {
+			defaultCCConfig = &container.DefaultComputeClassConfig{}
+		}
+		defaultCCConfig.ComputeClass = defaultCC
+	}
 	return &container.ClusterAutoscaling{
 		EnableNodeAutoprovisioning:       config["enabled"].(bool),
 		ResourceLimits:                   resourceLimits,
