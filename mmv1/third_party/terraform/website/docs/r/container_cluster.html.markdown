@@ -343,6 +343,10 @@ region are guaranteed to support the same version.
 
 * `network_performance_config` - (Optional) Network bandwidth tier configuration. Structure is [documented below](#nested_network_performance_config).
 
+* `network_suite` - (Optional, [Beta](../guides/provider_versions.html.markdown)) The network suite tier for this cluster. Accepted values are `NETWORK_SUITE_ESSENTIALS`, `NETWORK_SUITE_STANDARD` and `NETWORK_SUITE_ENTERPRISE`. [Granular NAT](https://cloud.google.com/kubernetes-engine/docs/how-to/configure-granular-nat) requires `NETWORK_SUITE_STANDARD`.
+
+* `granular_nat_config` - (Optional, [Beta](../guides/provider_versions.html.markdown)) Configuration for [Granular NAT](https://cloud.google.com/kubernetes-engine/docs/how-to/configure-granular-nat). Structure is [documented below](#nested_granular_nat_config).
+
 * `node_config` -  (Optional) Parameters used in creating the default node pool.
     Generally, this field should not be used at the same time as a
     `google_container_node_pool` or a `node_pool` block; this configuration
@@ -1520,6 +1524,10 @@ updating them on an existing node pool.
 <a name="nested_network_performance_config"></a>The `network_performance_config` block supports:
 
 * `total_egress_bandwidth_tier` (Required) - Specifies the total network bandwidth tier for NodePools in the cluster.
+
+<a name="nested_granular_nat_config"></a>The `granular_nat_config` block supports:
+
+* `enabled` (Required) - Whether Granular NAT is enabled for this cluster. Granular NAT requires a VPC-native cluster with `datapath_provider` set to `ADVANCED_DATAPATH`. Changing this field recreates all the node pools of the cluster. Delete the `TrafficSelector` and `CloudNATGateway` resources in the cluster before disabling it.
 
 <a name="nested_workload_identity_config"></a> The `workload_identity_config` block supports:
 

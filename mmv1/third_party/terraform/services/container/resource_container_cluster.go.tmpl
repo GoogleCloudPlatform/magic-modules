@@ -3092,6 +3092,31 @@ func ResourceContainerCluster() *schema.Resource {
 					},
 				},
 			},
+{{- if ne $.TargetVersionName "ga" }}
+			"network_suite": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				Computed:     true,
+				Description:  `The network suite tier for this cluster. Granular NAT requires NETWORK_SUITE_STANDARD.`,
+				ValidateFunc: validation.StringInSlice([]string{"NETWORK_SUITE_ESSENTIALS", "NETWORK_SUITE_STANDARD", "NETWORK_SUITE_ENTERPRISE"}, false),
+			},
+			"granular_nat_config": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				Computed:    true,
+				MaxItems:    1,
+				Description: `Configuration of Granular NAT for this cluster.`,
+				Elem: &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"enabled": {
+							Type:        schema.TypeBool,
+							Required:    true,
+							Description: `Whether Granular NAT is enabled for this cluster.`,
+						},
+					},
+				},
+			},
+{{- end }}
 			"anonymous_authentication_config": {
 				Type:        schema.TypeList,
 				Optional:    true,
@@ -3404,6 +3429,10 @@ func resourceContainerClusterCreate(d *schema.ResourceData, meta interface{}) er
 			DefaultEnablePrivateNodes:            expandDefaultEnablePrivateNodes(d),
 			EnableFqdnNetworkPolicy:              d.Get("enable_fqdn_network_policy").(bool),
 			NetworkPerformanceConfig:          	  expandNetworkPerformanceConfig(d.Get("network_performance_config")),
+{{- if ne $.TargetVersionName "ga" }}
+			NetworkSuite:                         d.Get("network_suite").(string),
+			GranularNatConfig:                    expandGranularNatConfig(d.Get("granular_nat_config")),
+{{- end }}
 	    },
 		MasterAuth:     expandMasterAuth(d.Get("master_auth")),
 		NotificationConfig: expandNotificationConfig(d.Get("notification_config")),
@@ -4154,6 +4183,14 @@ func resourceContainerClusterRead(d *schema.ResourceData, meta interface{}) erro
 	if err := d.Set("network_performance_config", flattenNetworkPerformanceConfig(cluster.NetworkConfig.NetworkPerformanceConfig)); err != nil {
 		return err
 	}
+{{- if ne $.TargetVersionName "ga" }}
+	if err := d.Set("network_suite", cluster.NetworkConfig.NetworkSuite); err != nil {
+		return fmt.Errorf("Error setting network_suite: %s", err)
+	}
+	if err := d.Set("granular_nat_config", flattenGranularNatConfig(cluster.NetworkConfig.GranularNatConfig)); err != nil {
+		return err
+	}
+{{- end }}
 	if err := d.Set("fleet", flattenFleet(cluster.Fleet)); err != nil {
 		return err
 	}
@@ -5463,6 +5500,62 @@ func resourceContainerClusterUpdate(d *schema.ResourceData, meta interface{}) er
 			log.Printf("[INFO] GKE cluster %s Network Performance Config has been updated", d.Id())
 		}
 	}
+
+{{- if ne $.TargetVersionName "ga" }}
+
+	if d.HasChange("network_suite") || d.HasChange("granular_nat_config") {
+		granularNat := expandGranularNatConfig(d.Get("granular_nat_config"))
+
+		updateNetworkSuite := func() error {
+			if !d.HasChange("network_suite") {
+				return nil
+			}
+			suite := d.Get("network_suite").(string)
+			req := &container.UpdateClusterRequest{
+				Update: &container.ClusterUpdate{
+					DesiredNetworkSuite: suite,
+				},
+			}
+			updateF := updateFunc(req, "updating GKE network suite")
+			// Call update serially.
+			if err := updateF(); err != nil {
+				return err
+			}
+			log.Printf("[INFO] GKE cluster %s network suite has been updated to %s", d.Id(), suite)
+			return nil
+		}
+
+		updateGranularNat := func() error {
+			if !d.HasChange("granular_nat_config") || granularNat == nil {
+				return nil
+			}
+			req := &container.UpdateClusterRequest{
+				Update: &container.ClusterUpdate{
+					DesiredGranularNatConfig: granularNat,
+				},
+			}
+			updateF := updateFunc(req, "updating GKE Granular NAT config")
+			// Call update serially.
+			if err := updateF(); err != nil {
+				return err
+			}
+			log.Printf("[INFO] GKE cluster %s Granular NAT config has been updated", d.Id())
+			return nil
+		}
+
+		// Granular NAT requires the STANDARD network suite: change the suite first
+		// when enabling Granular NAT, and last when disabling it.
+		order := []func() error{updateNetworkSuite, updateGranularNat}
+		if granularNat != nil && !granularNat.Enabled {
+			order = []func() error{updateGranularNat, updateNetworkSuite}
+		}
+		for _, f := range order {
+			if err := f(); err != nil {
+				return err
+			}
+		}
+	}
+{{- end }}
 
 	if d.HasChange("gateway_api_config") {
 		if gac, ok := d.GetOk("gateway_api_config"); ok {
@@ -7664,6 +7757,21 @@ func expandNetworkPerformanceConfig(configured interface{}) *container.ClusterNe
 	}
 }
 
+{{- if ne $.TargetVersionName "ga" }}
+func expandGranularNatConfig(configured interface{}) *container.GranularNATConfig {
+	l := configured.([]interface{})
+	if len(l) == 0 || l[0] == nil {
+		return nil
+	}
+
+	config := l[0].(map[string]interface{})
+	return &container.GranularNATConfig{
+		Enabled:         config["enabled"].(bool),
+		ForceSendFields: []string{"Enabled"},
+	}
+}
+{{- end }}
+
 func expandGatewayApiConfig(configured interface{}) *container.GatewayAPIConfig {
 	l := configured.([]interface{})
 	if len(l) == 0 || l[0] == nil {
@@ -8995,6 +9103,19 @@ func flattenNetworkPerformanceConfig(c *container.ClusterNetworkPerformanceConfi
 		},
 	}
 }
+
+{{- if ne $.TargetVersionName "ga" }}
+func flattenGranularNatConfig(c *container.GranularNATConfig) []map[string]interface{} {
+	if c == nil {
+		return nil
+	}
+	return []map[string]interface{}{
+		{
+			"enabled": c.Enabled,
+		},
+	}
+}
+{{- end }}
 
 func flattenGatewayApiConfig(c *container.GatewayAPIConfig) []map[string]interface{} {
 	if c == nil {
