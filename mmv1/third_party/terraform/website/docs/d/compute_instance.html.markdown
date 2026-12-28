@@ -129,6 +129,22 @@ The following arguments are supported:
 * `source` - The name or self_link of an existing disk (such as those managed by
     `google_compute_disk`) that was attached to the instance.
 
+* `architecture` - The architecture of the attached disk.
+
+* `boot` - Indicates that this is a boot disk.
+
+* `index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `kind` - Type of the resource. Always `compute#attachedDisk` for attached disks.
+
+* `licenses` - Any valid publicly visible licenses.
+
+* `saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
+
+* `shielded_instance_initial_state` - Any shielded instance initial state. Structure is [documented below](#nested_disk_shielded_instance_initial_state).
+
+* `type` - Specifies the type of the disk, either `SCRATCH` or `PERSISTENT`.
+
 <a name="nested_initialize_params"></a>The `initialize_params` block supports:
 
 * `size` - The size of the image in gigabytes.
@@ -141,9 +157,27 @@ The following arguments are supported:
 
 * `resource_policies` - A list of self_links to resource policies attached to the selected `boot_disk`
 
+* `description` - An optional description of the disk.
+
+* `disk_name` - Specifies the disk name.
+
+* `licenses` - A list of publicly visible licenses. Reserved for Google's use.
+
 <a name="nested_scratch_disk"></a>The `scratch_disk` block supports:
 
 * `interface` - The disk interface used for attaching this disk. One of `SCSI` or `NVME`.
+
+* `architecture` - The architecture of the attached disk.
+
+* `boot` - Indicates that this is a boot disk.
+
+* `index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `kind` - Type of the resource. Always `compute#attachedDisk` for attached disks.
+
+* `saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
+
+* `type` - Specifies the type of the disk, either `SCRATCH` or `PERSISTENT`.
 
 <a name="nested_attached_disk"></a>The `attached_disk` block supports:
 
@@ -153,6 +187,38 @@ The following arguments are supported:
     under `/dev/disk/by-id/`
 
 * `mode` - Read/write mode for the disk. One of `"READ_ONLY"` or `"READ_WRITE"`.
+
+* `architecture` - The architecture of the attached disk.
+
+* `boot` - Indicates that this is a boot disk.
+
+* `index` - A zero-based index to this disk, where 0 is reserved for the boot disk.
+
+* `kind` - Type of the resource. Always `compute#attachedDisk` for attached disks.
+
+* `licenses` - Any valid publicly visible licenses.
+
+* `saved_state` - For LocalSSD disks on VM Instances in `STOPPED` or `SUSPENDED` state, this field is set to `PRESERVED` if the LocalSSD data has been saved to a persistent location by customer request.
+
+* `shielded_instance_initial_state` - Any shielded instance initial state. Structure is [documented below](#nested_disk_shielded_instance_initial_state).
+
+* `type` - Specifies the type of the disk, either `SCRATCH` or `PERSISTENT`.
+
+<a name="nested_disk_shielded_instance_initial_state"></a>The `shielded_instance_initial_state` block contains:
+
+* `dbs` - The Key Database (db). Structure is [documented below](#nested_disk_shielded_instance_initial_state_file_content_buffer).
+
+* `dbxs` - The forbidden key database (dbx). Structure is [documented below](#nested_disk_shielded_instance_initial_state_file_content_buffer).
+
+* `keks` - The Key Exchange Key (KEK). Structure is [documented below](#nested_disk_shielded_instance_initial_state_file_content_buffer).
+
+* `pk` - The Platform Key (PK). Structure is [documented below](#nested_disk_shielded_instance_initial_state_file_content_buffer).
+
+<a name="nested_disk_shielded_instance_initial_state_file_content_buffer"></a>The `dbs`, `dbxs`, `keks`, and `pk` blocks contain:
+
+* `content` - The raw content in the secure keys file.
+
+* `file_type` - The file type of source file.
 
 <a name="nested_network_interface"></a>The `network_interface` block supports:
 
