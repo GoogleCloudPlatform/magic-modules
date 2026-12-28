@@ -54,6 +54,10 @@ Use `sequential_test_group` when acceptance tests within the same product/servic
   * `min_version`: Group membership respects resource, sample, and step `min_version` filtering for each target provider build. Samples excluded at the target version (or left with zero active steps) are omitted from that build's group, and groups with no active members are omitted (along with the runner file if no groups remain).
   * `skip_test`, `skip_func`, `skip_vcr`, `external_providers`, and `bootstrap_iam`: Preserved inside each member sample's helper function in `resource_<product>_<resource>_generated_test.go`, so skipping one sample skips only that subtest while the rest of the group still runs.
 
+### Sample Ordering & `FirstTestConfig()`
+
+`FirstTestConfig()` (`mmv1/api/resource.go`) selects the first sample step without `exclude_test: true` whose sample-level and step-level `min_version` do not exceed the target version (ignoring `skip_test`) to scaffold generated IAM and datasource tests. Place a runnable, GA-compatible minimal sample first in `samples`.
+
 ---
 
 ## Step Attributes
