@@ -187,8 +187,9 @@ func DatasourceMap() map[string]*schema.Resource {
 // Framework resource was registered with, or "" if it isn't registered.
 func ResourceProductName(name string) string {
 	schemas.RLock()
-	defer schemas.RUnlock()
-	if r, ok := schemas.r[name]; ok {
+	r, ok := schemas.r[name]
+	schemas.RUnlock()
+	if ok {
 		return r.ProductName
 	}
 	framework.RLock()

@@ -1911,22 +1911,29 @@ func ignoreReadFields(props []*Type) []string {
 // IgnoreOutputCheckFields returns patterns for the fields marked with
 // `ignore_output_check: true`, using "block.*" for nested objects.
 func (r Resource) IgnoreOutputCheckFields() []string {
-	return ignoreOutputCheckFields(r.AllUserProperties())
+	return ignoreOutputCheckFields(r.AllUserProperties(), false)
 }
 
-func ignoreOutputCheckFields(props []*Type) []string {
+func ignoreOutputCheckFields(props []*Type, inherited bool) []string {
 	var fields []string
 	for _, tp := range props {
-		nested := tp.NestedProperties()
-		field := strings.Join(tp.Lineage(), ".")
-		switch {
-		case !tp.IgnoreOutputCheck:
-			fields = append(fields, ignoreOutputCheckFields(nested)...)
-		case len(nested) > 0:
-			fields = append(fields, field+".*")
-		default:
-			fields = append(fields, field)
+		if tp.Removed() {
+			continue
 		}
+		nested := tp.NestedProperties()
+		if !inherited && !tp.IgnoreOutputCheck {
+			fields = append(fields, ignoreOutputCheckFields(nested, false)...)
+			continue
+		}
+		if tp.FlattenObject {
+			fields = append(fields, ignoreOutputCheckFields(nested, true)...)
+			continue
+		}
+		field := strings.Join(tp.Lineage(), ".")
+		if len(nested) > 0 {
+			field += ".*"
+		}
+		fields = append(fields, field)
 	}
 	return fields
 }

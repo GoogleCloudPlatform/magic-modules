@@ -11,16 +11,20 @@ import (
 	"testing"
 
 	tfjson "github.com/hashicorp/terraform-json"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 
+	tpgprovider "github.com/hashicorp/terraform-provider-google/google/provider"
 	"github.com/hashicorp/terraform-provider-google/google/registry"
 )
 
 // EnvCheckOutputFields enables package-level output-field checks in
-// RunPackageTestMain. "warn" logs unset fields; "1" also fails the package.
+// RunPackageTestMain when TF_ACC is set. "warn" logs unset fields;
+// "1"/"true"/"error" also fails the package.
 const EnvCheckOutputFields = "TF_ACC_CHECK_OUTPUT_FIELDS"
 
 // outputFieldExclusions maps a resource type to path.Match patterns for fields
@@ -45,6 +49,19 @@ func isOutputFieldExcluded(resourceType, field string) bool {
 	})
 }
 
+func parseOutputFieldsMode(raw string) (enabled, warnOnly bool, err error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "0", "false", "off":
+		return false, false, nil
+	case "warn":
+		return true, true, nil
+	case "1", "true", "error":
+		return true, false, nil
+	default:
+		return false, false, fmt.Errorf("%s: invalid value %q (expected 1/true/error, warn, or 0/false)", EnvCheckOutputFields, raw)
+	}
+}
+
 // outputFields is non-nil while output-field checks are enabled.
 var outputFields *outputFieldCollector
 
@@ -55,29 +72,42 @@ type outputFieldCollector struct {
 	populated map[string]map[string]bool // resource type -> field path
 }
 
-// RunPackageTestMain runs a service package's tests. When EnvCheckOutputFields
-// is set, it then checks that every output-only field on the product's tested
-// resources was populated by at least one test.
+// RunPackageTestMain runs a service package's tests. When TF_ACC and
+// EnvCheckOutputFields are set (and RELEASE_DIFF is not enabled), it then checks
+// that every output-only field on the product's tested resources was populated
+// by at least one test.
 func RunPackageTestMain(m *testing.M, productName string) int {
-	mode := os.Getenv(EnvCheckOutputFields)
-	if mode == "" || mode == "0" || mode == "false" {
+	if os.Getenv("TF_ACC") == "" || isReleaseDiffEnabled() {
+		return m.Run()
+	}
+	enabled, warnOnly, err := parseOutputFieldsMode(os.Getenv(EnvCheckOutputFields))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if !enabled {
 		return m.Run()
 	}
 
-	outputFields = &outputFieldCollector{populated: map[string]map[string]bool{}}
+	c := &outputFieldCollector{populated: map[string]map[string]bool{}}
+	outputFields = c
+	defer func() { outputFields = nil }()
 	if code := m.Run(); code != 0 {
 		return code
 	}
-	schemas, err := productResourceSchemas(productName)
+	if len(c.populated) == 0 {
+		return 0
+	}
+	leavesByResource, err := productOutputLeaves(productName)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %v\n", EnvCheckOutputFields, err)
 		return 1
 	}
-	report := outputFields.report(schemas)
+	report := c.report(leavesByResource)
 	if report == "" {
 		return 0
 	}
-	if mode == "warn" {
+	if warnOnly {
 		fmt.Fprintf(os.Stderr, "WARN: %s (package %s):\n%s", EnvCheckOutputFields, productName, report)
 		return 0
 	}
@@ -85,21 +115,23 @@ func RunPackageTestMain(m *testing.M, productName string) int {
 	return 1
 }
 
-// observeStep records state after apply, both before and after refresh, and
-// after RefreshState steps.
+// observeStep records state after apply (before and after refresh) and after
+// RefreshState steps, skipping non-applying and expected-error steps.
 func (c *outputFieldCollector) observeStep(s resource.TestStep) resource.TestStep {
-	if s.Config != "" {
+	if s.ExpectError != nil || s.PlanOnly || s.Destroy || s.ImportState || s.Query || s.StateStore {
+		return s
+	}
+	if strings.TrimSpace(s.Config) != "" || s.ConfigFile != nil || s.ConfigDirectory != nil {
 		s.ConfigPlanChecks.PostApplyPreRefresh = append(slices.Clone(s.ConfigPlanChecks.PostApplyPreRefresh), c)
 		s.ConfigPlanChecks.PostApplyPostRefresh = append(slices.Clone(s.ConfigPlanChecks.PostApplyPostRefresh), c)
-	}
-	if s.RefreshState {
+	} else if s.RefreshState {
 		s.RefreshPlanChecks.PostRefresh = append(slices.Clone(s.RefreshPlanChecks.PostRefresh), c)
 	}
 	return s
 }
 
 func (c *outputFieldCollector) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, _ *plancheck.CheckPlanResponse) {
-	if req.Plan.PriorState == nil || req.Plan.PriorState.Values == nil {
+	if req.Plan == nil || req.Plan.PriorState == nil || req.Plan.PriorState.Values == nil {
 		return
 	}
 	c.mu.Lock()
@@ -112,7 +144,7 @@ func (c *outputFieldCollector) recordModule(m *tfjson.StateModule) {
 		return
 	}
 	for _, r := range m.Resources {
-		if r.Mode != tfjson.ManagedResourceMode {
+		if r == nil || r.Mode != tfjson.ManagedResourceMode {
 			continue
 		}
 		if c.populated[r.Type] == nil {
@@ -153,16 +185,16 @@ func recordPopulated(field string, val any, populated map[string]bool) {
 	populated[field] = true
 }
 
-// report lists the unset output fields of each tested resource in schemas.
-func (c *outputFieldCollector) report(schemas map[string]*tfprotov5.Schema) string {
+// report lists the unset output fields of each tested resource in leavesByResource.
+func (c *outputFieldCollector) report(leavesByResource map[string][]string) string {
 	var lines []string
 	for resourceType, populated := range c.populated {
-		schema, ok := schemas[resourceType]
+		leaves, ok := leavesByResource[resourceType]
 		if !ok {
 			continue
 		}
 		var unset []string
-		for _, field := range outputLeaves("", schema.Block) {
+		for _, field := range leaves {
 			if !populated[field] && !isOutputFieldExcluded(resourceType, field) {
 				unset = append(unset, fmt.Sprintf("    - %s: UNSET\n", field))
 			}
@@ -176,36 +208,76 @@ func (c *outputFieldCollector) report(schemas map[string]*tfprotov5.Schema) stri
 	return strings.Join(lines, "")
 }
 
-func productResourceSchemas(productName string) (map[string]*tfprotov5.Schema, error) {
-	ctx := context.Background()
-	newServer, err := MuxedProviders("")
-	if err != nil {
-		return nil, err
-	}
-	resp, err := newServer().GetProviderSchema(ctx, &tfprotov5.GetProviderSchemaRequest{})
-	if err != nil {
-		return nil, err
-	}
-	schemas := map[string]*tfprotov5.Schema{}
-	for name, schema := range resp.ResourceSchemas {
+// productOutputLeaves returns non-deprecated output-only leaf paths for every
+// managed resource owned by productName. SDKv2 and Plugin Framework schemas are
+// walked directly because protocol v5 drops per-field Deprecated flags inside
+// Computed-only nested objects.
+func productOutputLeaves(productName string) (map[string][]string, error) {
+	out := map[string][]string{}
+	sdkProv := tpgprovider.Provider()
+	for name, res := range sdkProv.ResourcesMap {
 		if strings.EqualFold(registry.ResourceProductName(name), productName) {
-			schemas[name] = schema
+			out[name] = sdkOutputLeaves("", res.Schema, false)
 		}
 	}
-	return schemas, nil
+	fwServer := providerserver.NewProtocol6(NewFrameworkTestProvider("", sdkProv))()
+	resp, err := fwServer.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
+	if err != nil {
+		return nil, err
+	}
+	for name, sch := range resp.ResourceSchemas {
+		if strings.EqualFold(registry.ResourceProductName(name), productName) {
+			out[name] = v6BlockLeaves("", sch.Block, false)
+		}
+	}
+	return out, nil
 }
 
-// outputLeaves returns the paths of non-deprecated output-only fields.
-func outputLeaves(prefix string, block *tfprotov5.SchemaBlock) []string {
+func sdkOutputLeaves(prefix string, fields map[string]*schema.Schema, parentOut bool) []string {
 	var leaves []string
-	for _, attr := range block.Attributes {
-		if attr.Computed && !attr.Optional && !attr.Deprecated {
-			leaves = append(leaves, typeLeaves(prefix+attr.Name, attr.Type)...)
+	for name, s := range fields {
+		if s == nil || s.Deprecated != "" {
+			continue
+		}
+		field := prefix + name
+		isOut := parentOut || (s.Computed && !s.Optional && !s.Required)
+		if r, ok := s.Elem.(*schema.Resource); ok && len(r.Schema) > 0 {
+			leaves = append(leaves, sdkOutputLeaves(field+".", r.Schema, isOut)...)
+			continue
+		}
+		// SDKv2 state can't distinguish an unset boolean or number from false or 0.
+		if isOut && s.Type != schema.TypeBool && s.Type != schema.TypeInt && s.Type != schema.TypeFloat {
+			leaves = append(leaves, field)
 		}
 	}
+	return leaves
+}
+
+func v6BlockLeaves(prefix string, block *tfprotov6.SchemaBlock, parentOut bool) []string {
+	if block == nil {
+		return nil
+	}
+	leaves := v6AttrLeaves(prefix, block.Attributes, parentOut)
 	for _, nested := range block.BlockTypes {
-		if !nested.Block.Deprecated {
-			leaves = append(leaves, outputLeaves(prefix+nested.TypeName+".", nested.Block)...)
+		if nested.Block != nil && !nested.Block.Deprecated {
+			leaves = append(leaves, v6BlockLeaves(prefix+nested.TypeName+".", nested.Block, parentOut)...)
+		}
+	}
+	return leaves
+}
+
+func v6AttrLeaves(prefix string, attrs []*tfprotov6.SchemaAttribute, parentOut bool) []string {
+	var leaves []string
+	for _, attr := range attrs {
+		if attr.Deprecated {
+			continue
+		}
+		field := prefix + attr.Name
+		isOut := parentOut || (attr.Computed && !attr.Optional && !attr.Required)
+		if attr.NestedType != nil {
+			leaves = append(leaves, v6AttrLeaves(field+".", attr.NestedType.Attributes, isOut)...)
+		} else if isOut {
+			leaves = append(leaves, typeLeaves(field, attr.Type)...)
 		}
 	}
 	return leaves
@@ -226,8 +298,8 @@ func typeLeaves(field string, ty tftypes.Type) []string {
 		}
 		return leaves
 	}
-	// SDKv2 state can't distinguish an unset boolean or number from false or 0.
-	if ty.Is(tftypes.Bool) || ty.Is(tftypes.Number) {
+	// SDKv2/proto3 state can't distinguish an unset boolean or number from false or 0.
+	if ty != nil && (ty.Is(tftypes.Bool) || ty.Is(tftypes.Number)) {
 		return nil
 	}
 	return []string{field}
