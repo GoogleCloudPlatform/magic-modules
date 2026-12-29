@@ -10,21 +10,29 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-// CreateTenant ignores recaptchaConfig on POST, so apply it via PATCH immediately after creation.
+// CreateTenant ignores recaptchaConfig and autodeleteAnonymousUsers on POST,
+// so apply them via PATCH immediately after creation when set.
+patchBody := make(map[string]interface{})
+updateMask := []string{}
 if recaptchaConfig, ok := obj["recaptchaConfig"]; ok {
+	patchBody["recaptchaConfig"] = recaptchaConfig
+	updateMask = append(updateMask, "recaptchaConfig")
+}
+if v, ok := d.GetOk("autodelete_anonymous_users"); ok && v.(bool) {
+	patchBody["autodeleteAnonymousUsers"] = true
+	updateMask = append(updateMask, "autodeleteAnonymousUsers")
+}
+if len(updateMask) > 0 {
 	url, err = tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}")
 	if err != nil {
-		return fmt.Errorf("error constructing recaptcha_config update URL for Tenant %q: %w", d.Id(), err)
+		return fmt.Errorf("error constructing post-create update URL for Tenant %q: %w", d.Id(), err)
 	}
-	url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": "recaptchaConfig"})
+	url, err = transport_tpg.AddQueryParams(url, map[string]string{"updateMask": strings.Join(updateMask, ",")})
 	if err != nil {
-		return fmt.Errorf("error adding updateMask query param for Tenant %q recaptcha_config: %w", d.Id(), err)
+		return fmt.Errorf("error adding updateMask query param for Tenant %q: %w", d.Id(), err)
 	}
 
-	patchBody := map[string]interface{}{
-		"recaptchaConfig": recaptchaConfig,
-	}
-	log.Printf("[DEBUG] Updating Tenant %q recaptcha_config after creation: %#v", d.Id(), patchBody)
+	log.Printf("[DEBUG] Updating Tenant %q after creation: %#v", d.Id(), patchBody)
 	res, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
 		Config:    config,
 		Method:    "PATCH",
@@ -36,6 +44,6 @@ if recaptchaConfig, ok := obj["recaptchaConfig"]; ok {
 		Headers:   headers,
 	})
 	if err != nil {
-		return fmt.Errorf("error updating Tenant %q recaptcha_config after creation: %w", d.Id(), err)
+		return fmt.Errorf("error updating Tenant %q after creation: %w", d.Id(), err)
 	}
 }
