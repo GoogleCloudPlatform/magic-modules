@@ -238,8 +238,8 @@ explicitly set in configuration. If the field is unset, the provider will
 accept API values as the default as usual with `default_from_api`.
 
 Due to a [bug](https://github.com/hashicorp/terraform-provider-google/issues/13201),
-NestedObject fields will currently be sent as `null` if unset (rather than being
-omitted.)
+`NestedObject` and `EmptyObject` fields will currently be sent as `null` if
+unset (rather than being omitted).
 
 Example:
 
@@ -412,8 +412,9 @@ understand how the resource maps to the underlying API.
 
 Setting `api_name: '.'` on a nested property maps it to its parent's API field
 in generated resource metadata (`_generated_meta.yaml`), which is useful for
-synthetic child fields representing an empty API object (for example, an
-`enabled` boolean inside a nested block). Because `api_name` is also used during
+existing synthetic child fields representing an empty API object (for example,
+an `enabled` boolean inside a nested block). For new empty API objects, use
+[`EmptyObject`](#emptyobject) instead. Because `api_name` is also used during
 code generation, `api_name: '.'` is restricted to children of a `NestedObject`
 that sets both `custom_expand` and `custom_flatten`, and cannot be used with
 `flatten_object` on the property or its parent.
@@ -573,8 +574,12 @@ NestedObject only. If true, the generated expander returns an empty map
 config with all optional subfields unset, and the generated flattener preserves
 an empty API object (`{}`) in state instead of flattening it to `nil`. Because
 `tpgresource.IsEmptyValue` still prunes empty maps from outgoing requests, pair
-this with [`send_empty_value: true`](#send_empty_value) to actually send `{}`
-to the API.
+this with [`send_empty_value: true`](#send_empty_value) on writable fields to
+send `{}` to the API (omit it on `output: true` fields; note the
+[unset `null` bug](https://github.com/hashicorp/terraform-provider-google/issues/13201)).
+For a direct object with no subfields, use [`EmptyObject`](#emptyobject) instead.
+Keep these flags on a `NestedObject` that can still be configured or returned as
+`{}`, including when all subfields are `min_version: beta`.
 
 When writing a `custom_expand` for a nested block, guard against `l[0] == nil`
 and return `make(map[string]interface{})` when empty objects should be
@@ -599,6 +604,30 @@ properties:
     description: |
       MULTI_LINE_FIELD_DESCRIPTION
 ```
+
+## `EmptyObject`
+
+Represents an API object with no subfields (such as an empty protobuf message or `google.protobuf.Empty`) whose presence is meaningful, exposed in Terraform as an empty `field_name {}` block. Prefer it over `Boolean` or a synthetic `enabled` subfield so subfields can be added later without a breaking change.
+
+`EmptyObject` generates the same schema and runtime code as an empty `NestedObject`:
+- Automatically enables [`allow_empty_object`](#allow_empty_object), and enables [`send_empty_value`](#send_empty_value) when writable (not `output: true` and not under an `output: true` ancestor). Do not set either flag explicitly.
+- Supports `output: true`, preserving `{}` in state on read.
+- Sends `null` when a writable block is unset, due to the [`send_empty_value` bug](https://github.com/hashicorp/terraform-provider-google/issues/13201).
+
+It cannot set `properties`, `flatten_object`, or `is_set`, or be used as an `Array` `item_type` or `Map` `value_type`. For free-form JSON objects (such as `google.protobuf.Struct` or `google.protobuf.Any`), use [`JsonValue`](#jsonvalue).
+
+Example:
+
+```yaml
+- name: 'knowledgeInfoCard'
+  type: EmptyObject
+  description: |
+    Represents an info card response. This type has no fields.
+```
+
+### Promoting to `NestedObject`
+
+When the API adds subfields, switch `type` to `NestedObject`, add `properties`, and explicitly set `allow_empty_object: true` (plus `send_empty_value: true` when writable), even if the new child is `min_version: beta` or `output: true`. Omitting them silently breaks existing `field_name {}` blocks and is blocked by `mmv1-lint`. Keep new configurable children optional without `exactly_one_of` or `at_least_one_of` (use `conflicts` instead), following [field-level breaking changes]({{< ref "/breaking-changes/breaking-changes#field-level-breaking-changes" >}}).
 
 ## `JsonValue`
 

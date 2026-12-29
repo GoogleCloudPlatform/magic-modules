@@ -272,7 +272,6 @@ properties:
             description: |
               The components to be enabled.
             send_empty_value: true
-            allow_empty_object: true
             item_type:
               type: Enum
               description: |

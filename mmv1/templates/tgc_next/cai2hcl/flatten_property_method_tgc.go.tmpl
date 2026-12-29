@@ -36,7 +36,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
         {{- customTemplate $ $.CustomFlatten false }}
     {{ else }}
 func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
-  {{- if $.IsA "NestedObject" }}
+  {{- if or ($.IsA "NestedObject") ($.IsA "EmptyObject") }}
     {{- if and $.HasRequiredProperty $.FlattenObject }}
       {{- if $.UserProperties }}
   original := make(map[string]interface{}, 0)

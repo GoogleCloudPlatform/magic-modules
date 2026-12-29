@@ -74,7 +74,7 @@ Default value: {{ .ItemType.DefaultValue -}}
     {{- end -}}
     {{- " "}}Possible values: [{{- .EnumValuesToString "\"" false -}}]
   {{- end -}}`,
-{{ if eq .Type "NestedObject" -}}
+{{ if or (eq .Type "NestedObject") (eq .Type "EmptyObject") -}}
   {{ if not .Output -}}
   MaxItems: 1,
   {{ end -}}

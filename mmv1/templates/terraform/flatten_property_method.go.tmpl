@@ -20,7 +20,7 @@
 func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.ResourceData, config *transport_tpg.Config) interface{} {
   {{- if or $.IgnoreRead $.ClientSide }}
   return d.Get("{{ join $.Lineage ".0." }}")
-  {{- else if $.IsA "NestedObject" }}
+  {{- else if or ($.IsA "NestedObject") ($.IsA "EmptyObject") }}
   if v == nil {
     return nil
   }
