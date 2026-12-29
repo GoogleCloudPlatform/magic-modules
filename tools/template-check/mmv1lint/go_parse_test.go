@@ -133,3 +133,32 @@ func TestAccDataflow(t *testing.T) {}
 		t.Fatalf("got %d parsed versions, want 1", len(parsed))
 	}
 }
+
+func TestParseGoFiles_EscapedBraceLiterals(t *testing.T) {
+	src := []byte(`package container
+
+func flatten() any {
+	return []map[string]any{{"{{"}}
+		"enabled": true,
+	{{"}}"}}
+}
+`)
+	parsed, err := parseGoFiles("mmv1/third_party/terraform/services/container/c.go.tmpl", src, 0)
+	if err != nil {
+		t.Fatalf("parseGoFiles error: %v", err)
+	}
+	if len(parsed) != 1 {
+		t.Fatalf("got %d parsed versions, want 1", len(parsed))
+	}
+}
+
+func TestMaskGoTemplate_PreservesDefineBlocks(t *testing.T) {
+	src := []byte("{{- define \"helper\" }}\n_, _ = time.ParseDuration(s)\n{{- end }}\n")
+	masked, err := maskGoTemplate(src, "beta")
+	if err != nil {
+		t.Fatalf("maskGoTemplate error: %v", err)
+	}
+	if got := lineAt(masked, 2); got != "_, _ = time.ParseDuration(s)" {
+		t.Errorf("line 2 = %q, want define body preserved", got)
+	}
+}

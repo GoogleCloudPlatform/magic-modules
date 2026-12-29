@@ -574,6 +574,8 @@ func WriteObject(name string, obj *openapi3.SchemaRef, objType openapi3.Types, u
 				enums = append(enums, fmt.Sprintf("%v", enum))
 			}
 			additionalDescription = fmt.Sprintf("\n Possible values:\n %s", strings.Join(enums, "\n"))
+		} else if obj.Value.Format == "google-duration" {
+			field.Type = "Duration"
 		}
 	case "integer":
 		field.Type = "Integer"
@@ -620,6 +622,9 @@ func WriteObject(name string, obj *openapi3.SchemaRef, objType openapi3.Types, u
 		switch typ[0] {
 		case "string":
 			subField.Type = "String"
+			if obj.Value.Items.Value.Format == "google-duration" && len(obj.Value.Items.Value.Enum) == 0 {
+				subField.Type = "Duration"
+			}
 		case "integer":
 			subField.Type = "Integer"
 		case "number":

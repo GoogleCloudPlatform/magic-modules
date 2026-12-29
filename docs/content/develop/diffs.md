@@ -115,7 +115,7 @@ In cases where the API normalizes and returns a value in a simple, predictable w
 The `tpgresource` package in each provider supplies diff suppress functions for the following common cases:
 
 - `tpgresource.CaseDiffSuppress`: Suppress diffs from capitalization differences between the user's configuration and the API.
-- `tpgresource.DurationDiffSuppress`: Suppress diffs from duration format differences such as "60.0s" vs "60s". This is necessary for [`Duration`](https://developers.google.com/protocol-buffers/docs/reference/google.protobuf#duration) API fields.
+- `tpgresource.DurationDiffSuppress`: Suppress diffs from duration format differences such as "60.0s" vs "60s" for [`Duration`](https://developers.google.com/protocol-buffers/docs/reference/google.protobuf#duration) API fields. In MMv1 YAML, use [`type: Duration`]({{< ref "/reference/field#duration" >}}) instead, which sets it automatically; use `tpgresource.DurationDiffSuppress` directly only in handwritten resources or custom wrappers.
 - `tpgresource.ProjectNumberDiffSuppress`: Suppress diffs caused by the provider sending a project ID and the API returning a project number.
 
 

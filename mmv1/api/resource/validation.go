@@ -16,6 +16,7 @@ package resource
 import (
 	"fmt"
 	"regexp"
+	"strings"
 )
 
 // Support for schema ValidateFunc functionality.
@@ -34,9 +35,13 @@ func (v Validation) Validate(rName, fieldPath, fieldType string) (es []error) {
 		es = append(es, fmt.Errorf("property %s cannot set both validation.function and validation.regex in resource %s", fieldPath, rName))
 	}
 
+	if fieldType == "Duration" && (strings.Contains(v.Function, "verify.ValidateDuration") || strings.Contains(v.Function, "verify.ValidateNonNegativeDuration")) {
+		es = append(es, fmt.Errorf("property %s of type Duration cannot use %s in resource %s; it validates Go time.ParseDuration syntax rather than protobuf Duration", fieldPath, v.Function, rName))
+	}
+
 	if v.Regex != "" {
-		if fieldType != "" && fieldType != "String" && fieldType != "ResourceRef" {
-			es = append(es, fmt.Errorf("property %s validation.regex is only supported on String and ResourceRef fields (got %s) in resource %s", fieldPath, fieldType, rName))
+		if fieldType != "" && fieldType != "String" && fieldType != "ResourceRef" && fieldType != "Duration" {
+			es = append(es, fmt.Errorf("property %s validation.regex is only supported on String, ResourceRef, and Duration fields (got %s) in resource %s", fieldPath, fieldType, rName))
 		}
 		if _, err := regexp.Compile(v.Regex); err != nil {
 			es = append(es, fmt.Errorf("property %s has invalid validation.regex %q in resource %s: %w", fieldPath, v.Regex, rName, err))

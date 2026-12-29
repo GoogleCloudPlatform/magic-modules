@@ -56,6 +56,8 @@
   DiffSuppressFunc: {{ .DiffSuppressFunc }},
 {{ else if and (eq .Type "ResourceRef") (not .Output) -}}
   DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
+{{ else if and (eq .Type "Duration") (not .Output) (not .HasOutputAncestor) -}}
+  DiffSuppressFunc: tpgresource.DurationDiffSuppress,
 {{ end -}}
 {{ if .StateFunc -}}
 	StateFunc: {{ .StateFunc }},
@@ -126,6 +128,13 @@ Default value: {{ .ItemType.DefaultValue -}}
         {{- if not .Output }}
         DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
         {{- end }}
+    {{ else if eq .ItemType.Type "Duration" -}}
+        Type: schema.TypeString,
+        {{- if .ItemType.DiffSuppressFunc }}
+        DiffSuppressFunc: {{ .ItemType.DiffSuppressFunc }},
+        {{- else if and (not .Output) (not .HasOutputAncestor) (not .ItemType.Output) }}
+        DiffSuppressFunc: tpgresource.DurationDiffSuppress,
+        {{- end }}
     {{ else if eq .ItemType.Type "JsonValue" -}}
         Type: schema.TypeString,
         {{- if not .Output }}
@@ -143,7 +152,7 @@ Default value: {{ .ItemType.DefaultValue -}}
   {{ if .IsSet -}}
     {{ if .SetHashFunc -}}
     Set: {{ .SetHashFunc -}},
-    {{ else if or (eq .ItemType.Type "String") (eq .ItemType.Type "Enum") (eq .ItemType.Type "JsonValue") -}}
+    {{ else if or (eq .ItemType.Type "String") (eq .ItemType.Type "Enum") (eq .ItemType.Type "JsonValue") (eq .ItemType.Type "Duration") -}}
     Set: schema.HashString,
     {{ else -}}
     // Default schema.HashSchema is used.

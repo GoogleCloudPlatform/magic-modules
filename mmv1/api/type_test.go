@@ -1600,20 +1600,20 @@ func TestTypeValidateRequiredUnderOutput(t *testing.T) {
 		})
 	}
 
-	t.Run("hasOutputAncestor is nil-safe and cycle-safe", func(t *testing.T) {
+	t.Run("HasOutputAncestor is nil-safe and cycle-safe", func(t *testing.T) {
 		t.Parallel()
 		var nilType *Type
-		if nilType.hasOutputAncestor() {
+		if nilType.HasOutputAncestor() {
 			t.Errorf("expected nil Type to return false")
 		}
 		a := &Type{Name: "a", Type: "NestedObject"}
 		b := &Type{Name: "b", Type: "NestedObject", ParentMetadata: a}
 		a.ParentMetadata = b
-		if a.hasOutputAncestor() {
+		if a.HasOutputAncestor() {
 			t.Errorf("expected cycle without output ancestor to return false")
 		}
 		b.Output = true
-		if !a.hasOutputAncestor() {
+		if !a.HasOutputAncestor() {
 			t.Errorf("expected cycle with output ancestor to return true")
 		}
 	})
@@ -3126,4 +3126,162 @@ func TestTypeValidateEmptyAndNestedObject(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTypeValidateDuration(t *testing.T) {
+	t.Parallel()
+
+	prod := &Product{Name: "TestProduct", Versions: []*product.Version{{Name: "ga", BaseUrl: "ga_url"}}}
+	validate := func(prop *Type) []error {
+		res := &Resource{Name: "TestResource", Properties: []*Type{prop}}
+		res.SetDefault(prod)
+		return prop.Validate(res.Name)
+	}
+
+	cases := []struct {
+		name      string
+		prop      *Type
+		wantError string
+	}{
+		{name: "writable scalar", prop: &Type{Name: "ttl", Type: "Duration"}},
+		{name: "output-only scalar", prop: &Type{Name: "ttl", Type: "Duration", Output: true}},
+		{name: "custom diff_suppress_func override", prop: &Type{Name: "ttl", Type: "Duration", DiffSuppressFunc: "suppressOmittedMaxDuration"}},
+		{name: "validation.regex allowed", prop: &Type{Name: "ttl", Type: "Duration", Validation: resource.Validation{Regex: `^[0-9]+s$`}}},
+		{
+			name: "Array item_validation.regex allowed",
+			prop: &Type{Name: "ttls", Type: "Array", ItemType: &Type{Type: "Duration"}, ItemValidation: resource.Validation{Regex: `^[0-9]+s$`}},
+		},
+		{
+			name:      "redundant diff_suppress_func on scalar",
+			prop:      &Type{Name: "ttl", Type: "Duration", DiffSuppressFunc: "tpgresource.DurationDiffSuppress"},
+			wantError: "property ttl of type Duration must not set redundant diff_suppress_func: tpgresource.DurationDiffSuppress",
+		},
+		{
+			name:      "redundant diff_suppress_func on Array item_type",
+			prop:      &Type{Name: "ttls", Type: "Array", ItemType: &Type{Type: "Duration", DiffSuppressFunc: "tpgresource.DurationDiffSuppress"}},
+			wantError: "property ttls of type Duration must not set redundant diff_suppress_func: tpgresource.DurationDiffSuppress",
+		},
+		{
+			name:      "rejects verify.ValidateDuration on scalar",
+			prop:      &Type{Name: "ttl", Type: "Duration", Validation: resource.Validation{Function: "verify.ValidateDuration()"}},
+			wantError: "property ttl of type Duration cannot use verify.ValidateDuration()",
+		},
+		{
+			name:      "rejects verify.ValidateNonNegativeDuration on Array item_validation",
+			prop:      &Type{Name: "ttls", Type: "Array", ItemType: &Type{Type: "Duration"}, ItemValidation: resource.Validation{Function: "verify.ValidateNonNegativeDuration()"}},
+			wantError: "property ttls[] of type Duration cannot use verify.ValidateNonNegativeDuration()",
+		},
+		{
+			name:      "rejects Map value_type without duplicate TypeSet error",
+			prop:      &Type{Name: "entries", Type: "Map", KeyName: "key", ValueType: &Type{Type: "Duration"}},
+			wantError: "property entries must use KeyValuePairs instead of Map with value_type: Duration",
+		},
+		{
+			name:      "writable Array set without set_hash_func",
+			prop:      &Type{Name: "ttls", Type: "Array", IsSet: true, ItemType: &Type{Type: "Duration"}},
+			wantError: "property ttls is a writable Duration inside TypeSet ttls without set_hash_func",
+		},
+		{
+			name: "writable Array set with set_hash_func",
+			prop: &Type{Name: "ttls", Type: "Array", IsSet: true, SetHashFunc: "hashDuration", ItemType: &Type{Type: "Duration"}},
+		},
+		{
+			name: "output-only Array set without set_hash_func",
+			prop: &Type{Name: "ttls", Type: "Array", IsSet: true, Output: true, ItemType: &Type{Type: "Duration"}},
+		},
+		{
+			name: "writable Duration nested in Array set without set_hash_func",
+			prop: &Type{
+				Name: "rules", Type: "Array", IsSet: true,
+				ItemType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "ttl", Type: "Duration"}}},
+			},
+			wantError: "property rules.ttl is a writable Duration inside TypeSet rules without set_hash_func",
+		},
+		{
+			name: "writable Duration nested in Map without set_hash_func",
+			prop: &Type{
+				Name: "rules", Type: "Map", KeyName: "id",
+				ValueType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "ttl", Type: "Duration"}}},
+			},
+			wantError: "property rules.ttl is a writable Duration inside TypeSet rules without set_hash_func",
+		},
+		{
+			name: "writable Duration nested in Map with set_hash_func",
+			prop: &Type{
+				Name: "rules", Type: "Map", KeyName: "id", SetHashFunc: "hashRule",
+				ValueType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "ttl", Type: "Duration"}}},
+			},
+		},
+		{
+			name: "outer unhashed set rejected even when inner set has set_hash_func",
+			prop: &Type{
+				Name: "outer", Type: "Array", IsSet: true,
+				ItemType: &Type{Type: "NestedObject", Properties: []*Type{
+					{Name: "inner", Type: "Array", IsSet: true, SetHashFunc: "hashDuration", ItemType: &Type{Type: "Duration"}},
+				}},
+			},
+			wantError: "property outer.inner is a writable Duration inside TypeSet outer without set_hash_func",
+		},
+		{
+			name: "output-only Duration nested in writable Map",
+			prop: &Type{
+				Name: "rules", Type: "Map", KeyName: "id",
+				ValueType: &Type{Type: "NestedObject", Properties: []*Type{{Name: "ttl", Type: "Duration", Output: true}}},
+			},
+		},
+		{
+			name: "Duration under output-only NestedObject inside Array set",
+			prop: &Type{
+				Name: "rules", Type: "Array", IsSet: true,
+				ItemType: &Type{Type: "NestedObject", Properties: []*Type{
+					{Name: "status", Type: "NestedObject", Output: true, Properties: []*Type{{Name: "ttl", Type: "Duration"}}},
+				}},
+			},
+		},
+		{
+			name: "excluded Duration inside Array set",
+			prop: &Type{Name: "ttls", Type: "Array", IsSet: true, Exclude: true, ItemType: &Type{Type: "Duration"}},
+		},
+		{
+			name:      "non-string default_value",
+			prop:      &Type{Name: "ttl", Type: "Duration", DefaultValue: 60},
+			wantError: "expected string for Duration",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			errs := validate(tc.prop)
+			if tc.wantError == "" {
+				if len(errs) != 0 {
+					t.Fatalf("Validate() = %v, want no errors", errs)
+				}
+				return
+			}
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), tc.wantError) {
+				t.Fatalf("Validate() = %v, want 1 error containing %q", errs, tc.wantError)
+			}
+		})
+	}
+
+	t.Run("default_value protobuf duration syntax", func(t *testing.T) {
+		t.Parallel()
+		for _, val := range []string{"0s", "-0s", "-0.5s", "3.5s", "3.500s", "315576000000.999999999s", "-315576000000.999999999s"} {
+			if errs := validate(&Type{Name: "ttl", Type: "Duration", DefaultValue: val}); len(errs) != 0 {
+				t.Errorf("default_value %q: got %v, want valid", val, errs)
+			}
+		}
+		invalid := []string{
+			"", "0", "05s", "00s", "-00s", "+5s", "5.s", ".5s", ".s", "1.0000000001s",
+			"315576000001s", "-315576000001s", "99999999999999999999s",
+			"60S", "1m", "100ms", "1e2s", " 5s", "5s\n", "NaNs",
+		}
+		for _, val := range invalid {
+			errs := validate(&Type{Name: "ttl", Type: "Duration", DefaultValue: val})
+			if len(errs) != 1 || !strings.Contains(errs[0].Error(), "invalid protobuf duration default_value") {
+				t.Errorf("default_value %q: got %v, want invalid protobuf duration error", val, errs)
+			}
+		}
+	})
 }

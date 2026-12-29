@@ -605,6 +605,24 @@ properties:
       MULTI_LINE_FIELD_DESCRIPTION
 ```
 
+## `Duration`
+
+Represents a `google.protobuf.Duration` JSON string (seconds ending in `s` with up to nine fractional digits, such as `"3.5s"`), exposed in Terraform as a string (`TypeString`). Do not use it for ISO-8601 durations, multi-unit strings (such as `"1m"` or `"1d"`), or `{seconds, nanos}` objects.
+
+- Automatically sets [`diff_suppress_func`](#diff_suppress_func) to `tpgresource.DurationDiffSuppress` when writable (not `output: true` and not under an `output: true` ancestor), with no automatic `ValidateFunc` or `state_func`.
+- Supports `output: true`, `Array` `item_type`, [`validation.regex`](#validation), and explicit `diff_suppress_func` overrides (for custom wrappers).
+- Cannot set redundant `diff_suppress_func: tpgresource.DurationDiffSuppress`, `verify.ValidateDuration()` or `verify.ValidateNonNegativeDuration()`, or be used as a `Map` `value_type`.
+- Requires [`set_hash_func`](#set_hash_func) on any enclosing `TypeSet` (`Array` with `is_set: true`, or `Map`) when writable, because SDKv2 hashes raw strings before running `DiffSuppressFunc`.
+
+Example:
+
+```yaml
+- name: 'noSpeechTimeout'
+  type: Duration
+  description: |
+    Maximum duration to wait for speech input, in seconds ending with `s`.
+```
+
 ## `EmptyObject`
 
 Represents an API object with no subfields (such as an empty protobuf message or `google.protobuf.Empty`) whose presence is meaningful, exposed in Terraform as an empty `field_name {}` block. Prefer it over `Boolean` or a synthetic `enabled` subfield so subfields can be added later without a breaking change.
