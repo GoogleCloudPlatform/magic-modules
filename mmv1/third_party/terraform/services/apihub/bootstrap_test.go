@@ -223,17 +223,17 @@ func waitForApihubInstanceActive(t *testing.T, config *transport_tpg.Config, pro
 
 const (
 	// Dedicated persistent project prefix for ApiHubInstance update tests.
-	// An inline google_project + google_apihub_api_hub_instance cannot be used
-	// in the test because provisioning a new API Hub instance takes 25-60+
-	// minutes (exceeding the resource's 20m create timeout and causing routine
-	// test timeouts), and instances cannot be deleted independently of their
-	// project (exclude_delete with one instance per project). A separate
-	// persistent project from bootstrapApihubProjectPrefix is required because
-	// patching agent_registry_sync_config transitions the instance into
-	// UPDATING state and would conflict with concurrent apihub tests. The
-	// derived project ID is reused as api_hub_instance_id (4-40 chars) because
-	// API Hub enforces global uniqueness across projects while keeping the ID
-	// deterministic for VCR replay.
+	// An inline google_project + google_apihub_api_hub_instance is avoided
+	// because provisioning a new API Hub instance takes 25-60+ minutes
+	// (exceeding the resource's 20m default create timeout and causing routine
+	// timeouts), and the Terraform resource still has exclude_delete: true
+	// with only one instance allowed per project. A separate persistent project
+	// from bootstrapApihubProjectPrefix is used because that project's instance
+	// has a random server-generated ID (not predictable during VCR replay) and
+	// hosts concurrent deployment tests while toggling agent_registry_sync_config
+	// syncs deployments. The derived project ID is reused as api_hub_instance_id
+	// (4-40 chars) because API Hub enforces global uniqueness across projects
+	// while keeping the ID deterministic for VCR replay.
 	bootstrapApihubInstanceProjectPrefix = "tf-boot-ah-inst-"
 )
 
@@ -254,8 +254,8 @@ func bootstrapApihubInstanceProjectID() string {
 //
 // Used instead of an inline google_project + google_apihub_api_hub_instance
 // because instance creation takes 25-60+ minutes (exceeding the resource's 20m
-// create timeout) and API Hub instances cannot be deleted independently of
-// their project.
+// default create timeout) and the Terraform resource has exclude_delete: true
+// with only one instance allowed per project.
 func BootstrapApihubInstance(t *testing.T) (string, string) {
 	t.Helper()
 
