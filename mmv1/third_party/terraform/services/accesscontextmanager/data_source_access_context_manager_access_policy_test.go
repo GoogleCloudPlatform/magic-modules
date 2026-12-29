@@ -13,7 +13,7 @@ import (
 
 func testAccDataSourceAccessContextManagerServicePerimeter_basicTest(t *testing.T) {
 
-	org := envvar.GetTestOrgFromEnv(t)
+	org := envvar.GetTestOrgTargetFromEnv(t)
 	policyTitle := "my title"
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -49,8 +49,8 @@ func testAccDataSourceAccessContextManagerServicePerimeter_scopedPolicyTest(t *t
 		t.Skip("GOOGLE_ACM_SCOPED_POLICIES_ENABLED is not set; skipping test that requires a scoped AccessPolicy")
 	}
 
-	org := envvar.GetTestOrgFromEnv(t)
-	project := envvar.GetTestProjectNumberFromEnv()
+	org := envvar.GetTestOrgTargetFromEnv(t)
+	projectSuffix := acctest.RandString(t, 10)
 	policyTitle := "my title"
 
 	acctest.VcrTest(t, resource.TestCase{
@@ -58,7 +58,7 @@ func testAccDataSourceAccessContextManagerServicePerimeter_scopedPolicyTest(t *t
 		ProtoV5ProviderFactories: acctest.ProtoV5ProviderFactories(t),
 		Steps: []resource.TestStep{
 			{
-				Config: testAccAccessContextManagerServicePerimeterDataSource_scopedPolicy(org, project, policyTitle),
+				Config: testAccAccessContextManagerServicePerimeterDataSource_scopedPolicy(org, projectSuffix, policyTitle),
 				Check: resource.ComposeTestCheckFunc(
 					acctest.CheckDataSourceStateMatchesResourceState("data.google_access_context_manager_access_policy.policy", "google_access_context_manager_access_policy.policy"),
 				),
@@ -67,18 +67,25 @@ func testAccDataSourceAccessContextManagerServicePerimeter_scopedPolicyTest(t *t
 	})
 }
 
-func testAccAccessContextManagerServicePerimeterDataSource_scopedPolicy(org, project, policyTitle string) string {
+func testAccAccessContextManagerServicePerimeterDataSource_scopedPolicy(org, projectSuffix, policyTitle string) string {
 	return acctest.Nprintf(`
+resource "google_project" "project" {
+  project_id      = "tf-test-acm-%{projectSuffix}"
+  name            = "tf-test-acm-%{projectSuffix}"
+  org_id          = "%{org}"
+  deletion_policy = "DELETE"
+}
+
 resource "google_access_context_manager_access_policy" "policy" {
   parent = "organizations/%{org}"
   title  = "%{policyTitle}"
-  scopes = ["projects/%{project}"]
+  scopes = ["projects/${google_project.project.number}"]
 }
 
 data "google_access_context_manager_access_policy" "policy" {
   parent = "organizations/%{org}"
-  scopes = ["projects/%{project}"]
+  scopes = ["projects/${google_project.project.number}"]
   depends_on = [ google_access_context_manager_access_policy.policy ]
 }
-`, map[string]interface{}{"org": org, "policyTitle": policyTitle, "project": project})
+`, map[string]interface{}{"org": org, "policyTitle": policyTitle, "projectSuffix": projectSuffix})
 }
