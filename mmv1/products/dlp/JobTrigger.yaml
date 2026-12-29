@@ -270,6 +270,48 @@ properties:
     type: Time
     description: The timestamp of the last time this trigger executed.
     output: true
+  - name: errors
+    type: Array
+    description: |
+      A stream of errors encountered when the trigger was activated. Repeated errors may result in the JobTrigger automatically being paused.
+      Will return the last 100 errors. Whenever the JobTrigger is modified this list will be cleared.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: details
+          type: NestedObject
+          description: Detailed error codes and messages.
+          output: true
+          properties:
+            - name: code
+              type: Integer
+              description: The status code, which should be an enum value of google.rpc.Code.
+              output: true
+            - name: message
+              type: String
+              description: |
+                A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the google.rpc.Status.details field, or localized by the client.
+              output: true
+            - name: details
+              type: Array
+              description: |
+                A list of messages that carry the error details. Each message is a JSON-encoded string. There is a common set of message types for APIs to use.
+              output: true
+              item_type:
+                type: JsonValue
+        - name: timestamps
+          type: Array
+          description: The times the error occurred. List includes the oldest timestamp and the last 9 timestamps.
+          output: true
+          item_type:
+            type: String
+        - name: extraInfo
+          type: String
+          description: |
+            Additional information about the error. Possible values include `ERROR_INFO_UNSPECIFIED`, `IMAGE_SCAN_UNAVAILABLE_IN_REGION`, and `FILE_STORE_CLUSTER_UNSUPPORTED`.
+            See https://cloud.google.com/dlp/docs/reference/rest/v2/Error#errorextrainfo for more details.
+          output: true
   - name: status
     type: Enum
     description: |
