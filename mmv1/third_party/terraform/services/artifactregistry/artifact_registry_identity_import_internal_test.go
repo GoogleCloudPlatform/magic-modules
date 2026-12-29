@@ -47,6 +47,12 @@ func TestArtifactRegistryIdentityImport_location(t *testing.T) {
 			config:   &transport_tpg.Config{},
 			wantErr:  true,
 		},
+		"rule defaults to the provider region": {
+			resource: ResourceArtifactRegistryRule(),
+			identity: map[string]string{"project": "my-project", "repository_id": "my-repo", "rule_id": "my-rule"},
+			config:   &transport_tpg.Config{Region: "us-central1"},
+			wantId:   "projects/my-project/locations/us-central1/repositories/my-repo/rules/my-rule",
+		},
 		"project config defaults to the provider region": {
 			resource: ResourceArtifactRegistryProjectConfig(),
 			identity: projectConfig,
