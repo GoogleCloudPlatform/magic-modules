@@ -469,5 +469,5 @@ properties:
       - name: memoryCost
         type: Integer
         description: |
-          Memory cost for hash calculation. Used by scrypt and other similar password derivation algorithms. See https://tools.ietf.org/html/rfc7914 for explanation of field.
+          Memory cost for hash calculation. Used by scrypt and other similar password derivation algorithms. See RFC 7914 for explanation of field.
         output: true
