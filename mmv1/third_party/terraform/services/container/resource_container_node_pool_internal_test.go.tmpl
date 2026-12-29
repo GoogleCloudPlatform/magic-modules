@@ -413,6 +413,217 @@ func TestLinuxNodeConfigKernelOverridesExpandFlatten(t *testing.T) {
 	}
 }
 
+func TestUnitKubeletConfigReservedResources(t *testing.T) {
+	t.Parallel()
+
+	t.Run("expand returns nil for empty or effective-only blocks", func(t *testing.T) {
+		cases := map[string]interface{}{
+			"nil":         nil,
+			"empty slice": []interface{}{},
+			"nil element": []interface{}{nil},
+			"effective only": []interface{}{
+				map[string]interface{}{
+					"cpu_reserved_millicore":           0,
+					"memory_reserved_mib":              0,
+					"effective_cpu_reserved_millicore": 70,
+					"effective_memory_reserved_mib":    1819,
+				},
+			},
+		}
+		for name, input := range cases {
+			if got := expandReservedResourcesConfig(input); got != nil {
+				t.Errorf("%s: expandReservedResourcesConfig() = %#v, want nil", name, got)
+			}
+		}
+	})
+
+	t.Run("expand sets inputs without ForceSendFields or NullFields", func(t *testing.T) {
+		cases := []struct {
+			name     string
+			input    map[string]interface{}
+			want     *container.ReservedResourcesConfig
+			wantJSON string
+		}{
+			{
+				name: "cpu only",
+				input: map[string]interface{}{
+					"cpu_reserved_millicore":           200,
+					"memory_reserved_mib":              0,
+					"effective_cpu_reserved_millicore": 200,
+					"effective_memory_reserved_mib":    1819,
+				},
+				want:     &container.ReservedResourcesConfig{CpuReservedMillicore: 200},
+				wantJSON: `{"cpuReservedMillicore":"200"}`,
+			},
+			{
+				name: "memory only",
+				input: map[string]interface{}{
+					"cpu_reserved_millicore":           0,
+					"memory_reserved_mib":              2048,
+					"effective_cpu_reserved_millicore": 70,
+					"effective_memory_reserved_mib":    2048,
+				},
+				want:     &container.ReservedResourcesConfig{MemoryReservedMib: 2048},
+				wantJSON: `{"memoryReservedMib":"2048"}`,
+			},
+			{
+				name: "both set",
+				input: map[string]interface{}{
+					"cpu_reserved_millicore": 400,
+					"memory_reserved_mib":    2560,
+				},
+				want: &container.ReservedResourcesConfig{
+					CpuReservedMillicore: 400,
+					MemoryReservedMib:    2560,
+				},
+				wantJSON: `{"cpuReservedMillicore":"400","memoryReservedMib":"2560"}`,
+			},
+		}
+		for _, tc := range cases {
+			got := expandReservedResourcesConfig([]interface{}{tc.input})
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("%s: expandReservedResourcesConfig mismatch (-want +got):\n%s", tc.name, diff)
+			}
+			if got == nil {
+				continue
+			}
+			if len(got.ForceSendFields) != 0 || len(got.NullFields) != 0 {
+				t.Errorf("%s: expected empty ForceSendFields/NullFields, got %v / %v", tc.name, got.ForceSendFields, got.NullFields)
+			}
+			raw, err := json.Marshal(got)
+			if err != nil {
+				t.Fatalf("%s: json.Marshal() error = %v", tc.name, err)
+			}
+			if string(raw) != tc.wantJSON {
+				t.Errorf("%s: json.Marshal() = %s, want %s", tc.name, raw, tc.wantJSON)
+			}
+		}
+	})
+
+	t.Run("expandKubeletConfig omits ReservedResourcesConfig when key absent", func(t *testing.T) {
+		// Mirrors the node_pool_auto_config.node_kubelet_config caller, whose
+		// schema only includes insecure_kubelet_readonly_port_enabled.
+		got := expandKubeletConfig([]interface{}{
+			map[string]interface{}{
+				"insecure_kubelet_readonly_port_enabled": "FALSE",
+			},
+		})
+		if got == nil {
+			t.Fatal("expandKubeletConfig() = nil, want non-nil")
+		}
+		if got.ReservedResourcesConfig != nil {
+			t.Errorf("ReservedResourcesConfig = %#v, want nil", got.ReservedResourcesConfig)
+		}
+		for _, f := range got.ForceSendFields {
+			if f == "ReservedResourcesConfig" {
+				t.Errorf("ForceSendFields unexpectedly contains ReservedResourcesConfig: %v", got.ForceSendFields)
+			}
+		}
+		if len(got.NullFields) != 0 {
+			t.Errorf("NullFields = %v, want empty", got.NullFields)
+		}
+	})
+
+	t.Run("UpdateNodePoolRequest serializes empty kubeletConfig when clearing", func(t *testing.T) {
+		cases := map[string]interface{}{
+			"nil element": []interface{}{nil},
+			"effective only": []interface{}{
+				map[string]interface{}{
+					"cpu_reserved_millicore":           0,
+					"memory_reserved_mib":              0,
+					"effective_cpu_reserved_millicore": 200,
+					"effective_memory_reserved_mib":    2048,
+				},
+			},
+		}
+		for name, rrc := range cases {
+			req := &container.UpdateNodePoolRequest{
+				NodePoolId: "np",
+				KubeletConfig: expandKubeletConfig([]interface{}{
+					map[string]interface{}{
+						"reserved_resources_config": rrc,
+					},
+				}),
+			}
+			raw, err := json.Marshal(req)
+			if err != nil {
+				t.Fatalf("%s: json.Marshal() error = %v", name, err)
+			}
+			want := `{"kubeletConfig":{},"nodePoolId":"np"}`
+			if string(raw) != want {
+				t.Errorf("%s: json.Marshal() = %s, want %s", name, raw, want)
+			}
+		}
+	})
+
+	t.Run("flatten", func(t *testing.T) {
+		cases := []struct {
+			name  string
+			input *container.ReservedResourcesConfig
+			want  []map[string]interface{}
+		}{
+			{
+				name:  "nil",
+				input: nil,
+				want:  []map[string]interface{}{},
+			},
+			{
+				name: "effective only",
+				input: &container.ReservedResourcesConfig{
+					EffectiveCpuReservedMillicore: 70,
+					EffectiveMemoryReservedMib:    1819,
+				},
+				want: []map[string]interface{}{
+					{
+						"cpu_reserved_millicore":           int64(0),
+						"memory_reserved_mib":              int64(0),
+						"effective_cpu_reserved_millicore": int64(70),
+						"effective_memory_reserved_mib":    int64(1819),
+					},
+				},
+			},
+			{
+				name: "single field",
+				input: &container.ReservedResourcesConfig{
+					CpuReservedMillicore:          200,
+					EffectiveCpuReservedMillicore: 200,
+					EffectiveMemoryReservedMib:    1819,
+				},
+				want: []map[string]interface{}{
+					{
+						"cpu_reserved_millicore":           int64(200),
+						"memory_reserved_mib":              int64(0),
+						"effective_cpu_reserved_millicore": int64(200),
+						"effective_memory_reserved_mib":    int64(1819),
+					},
+				},
+			},
+			{
+				name: "all four fields",
+				input: &container.ReservedResourcesConfig{
+					CpuReservedMillicore:          400,
+					MemoryReservedMib:             2560,
+					EffectiveCpuReservedMillicore: 400,
+					EffectiveMemoryReservedMib:    2560,
+				},
+				want: []map[string]interface{}{
+					{
+						"cpu_reserved_millicore":           int64(400),
+						"memory_reserved_mib":              int64(2560),
+						"effective_cpu_reserved_millicore": int64(400),
+						"effective_memory_reserved_mib":    int64(2560),
+					},
+				},
+			},
+		}
+		for _, tc := range cases {
+			if diff := cmp.Diff(tc.want, flattenReservedResourcesConfig(tc.input)); diff != "" {
+				t.Errorf("%s: flattenReservedResourcesConfig mismatch (-want +got):\n%s", tc.name, diff)
+			}
+		}
+	})
+}
+
 func TestLinuxNodeConfigLruGenDiffSuppress(t *testing.T) {
 	t.Parallel()
 

@@ -1026,6 +1026,37 @@ func schemaNodeConfig() *schema.Schema {
 									},
 								},
 							},
+							"reserved_resources_config": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								Computed:    true,
+								MaxItems:    1,
+								Description: `Controls the reserved resources for system daemons on the node.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"cpu_reserved_millicore": {
+											Type:        schema.TypeInt,
+											Optional:    true,
+											Description: `The amount of CPU to reserve for system daemons, in millicores. If unspecified, GKE determines the default based on the node version.`,
+										},
+										"memory_reserved_mib": {
+											Type:        schema.TypeInt,
+											Optional:    true,
+											Description: `The amount of memory to reserve for system daemons, in MiB. If unspecified, GKE determines the default based on the node version.`,
+										},
+										"effective_cpu_reserved_millicore": {
+											Type:        schema.TypeInt,
+											Computed:    true,
+											Description: `The effective amount of CPU reserved for system daemons, in millicores. Uses cpu_reserved_millicore if specified; otherwise, the GKE default is applied.`,
+										},
+										"effective_memory_reserved_mib": {
+											Type:        schema.TypeInt,
+											Computed:    true,
+											Description: `The effective amount of memory reserved for system daemons, in MiB. Uses memory_reserved_mib if specified; otherwise, the GKE default is applied.`,
+										},
+									},
+								},
+							},
 						},
 					},
 				},
@@ -2129,7 +2160,35 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 	if val, ok := cfg["crash_loop_back_off"]; ok {
 		kConfig.CrashLoopBackOff = expandCrashLoopBackOffConfig(val)
 	}
+	if val, ok := cfg["reserved_resources_config"]; ok {
+		kConfig.ReservedResourcesConfig = expandReservedResourcesConfig(val)
+	}
 	return kConfig
+}
+
+func expandReservedResourcesConfig(v interface{}) *container.ReservedResourcesConfig {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 || ls[0] == nil {
+		return nil
+	}
+	cfg := ls[0].(map[string]interface{})
+	var cpu, mem int64
+	if val, ok := cfg["cpu_reserved_millicore"]; ok {
+		cpu = int64(val.(int))
+	}
+	if val, ok := cfg["memory_reserved_mib"]; ok {
+		mem = int64(val.(int))
+	}
+	if cpu == 0 && mem == 0 {
+		return nil
+	}
+	return &container.ReservedResourcesConfig{
+		CpuReservedMillicore: cpu,
+		MemoryReservedMib:    mem,
+	}
 }
 
 func expandCrashLoopBackOffConfig(v interface{}) *container.CrashLoopBackOffConfig {
@@ -3262,9 +3321,43 @@ func flattenKubeletConfig(v interface{}) []map[string]interface{} {
 		"eviction_soft_grace_period":                  flattenEvictionGracePeriod(c["evictionSoftGracePeriod"]),
 		"eviction_minimum_reclaim":                    flattenEvictionMinimumReclaim(c["evictionMinimumReclaim"]),
 		"crash_loop_back_off":                         flattenCrashLoopBackOffConfig(c["crashLoopBackOff"]),
+		"reserved_resources_config":                   flattenReservedResourcesConfig(c["reservedResourcesConfig"]),
 	}
 
 	return []map[string]interface{}{transformed}
+}
+
+func flattenReservedResourcesConfig(v interface{}) []map[string]interface{} {
+	if v == nil {
+		return nil
+	}
+	c, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+
+	// Only flatten user-configurable fields and omit effective-only payloads so
+	// default node pools do not emit empty reserved_resources_config blocks.
+	transformed := map[string]interface{}{}
+	if cpu, ok := c["cpuReservedMillicore"]; ok && isNonEmptyReservedResource(cpu) {
+		transformed["cpu_reserved_millicore"] = cpu
+	}
+	if mem, ok := c["memoryReservedMib"]; ok && isNonEmptyReservedResource(mem) {
+		transformed["memory_reserved_mib"] = mem
+	}
+	if len(transformed) == 0 {
+		return nil
+	}
+
+	return []map[string]interface{}{transformed}
+}
+
+func isNonEmptyReservedResource(v interface{}) bool {
+	if v == nil {
+		return false
+	}
+	s := fmt.Sprint(v)
+	return s != "" && s != "0"
 }
 
 func flattenCrashLoopBackOffConfig(v interface{}) []map[string]interface{} {

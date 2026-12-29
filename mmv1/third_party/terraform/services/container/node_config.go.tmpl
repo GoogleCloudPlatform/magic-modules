@@ -1084,6 +1084,37 @@ func schemaNodeConfig() *schema.Schema {
 									},
 								},
 							},
+							"reserved_resources_config": {
+								Type:        schema.TypeList,
+								Optional:    true,
+								Computed:    true,
+								MaxItems:    1,
+								Description: `Controls the reserved resources for system daemons on the node.`,
+								Elem: &schema.Resource{
+									Schema: map[string]*schema.Schema{
+										"cpu_reserved_millicore": {
+											Type:        schema.TypeInt,
+											Optional:    true,
+											Description: `The amount of CPU to reserve for system daemons, in millicores. If unspecified, GKE determines the default based on the node version.`,
+										},
+										"memory_reserved_mib": {
+											Type:        schema.TypeInt,
+											Optional:    true,
+											Description: `The amount of memory to reserve for system daemons, in MiB. If unspecified, GKE determines the default based on the node version.`,
+										},
+										"effective_cpu_reserved_millicore": {
+											Type:        schema.TypeInt,
+											Computed:    true,
+											Description: `The effective amount of CPU reserved for system daemons, in millicores. Uses cpu_reserved_millicore if specified; otherwise, the GKE default is applied.`,
+										},
+										"effective_memory_reserved_mib": {
+											Type:        schema.TypeInt,
+											Computed:    true,
+											Description: `The effective amount of memory reserved for system daemons, in MiB. Uses memory_reserved_mib if specified; otherwise, the GKE default is applied.`,
+										},
+									},
+								},
+							},
 						},
 					},
 				},
@@ -2471,7 +2502,39 @@ func expandKubeletConfig(v interface{}) *container.NodeKubeletConfig {
 		}
 		kConfig.CrashLoopBackOff = crashLoopBackOff
 	}
+	if v, ok := cfg["reserved_resources_config"]; ok {
+		kConfig.ReservedResourcesConfig = expandReservedResourcesConfig(v)
+	}
 	return kConfig
+}
+
+func expandReservedResourcesConfig(v interface{}) *container.ReservedResourcesConfig {
+	if v == nil {
+		return nil
+	}
+	ls := v.([]interface{})
+	if len(ls) == 0 || ls[0] == nil {
+		return nil
+	}
+	cfg := ls[0].(map[string]interface{})
+	var cpu, mem int64
+	if val, ok := cfg["cpu_reserved_millicore"]; ok {
+		cpu = int64(val.(int))
+	}
+	if val, ok := cfg["memory_reserved_mib"]; ok {
+		mem = int64(val.(int))
+	}
+	// An empty reserved_resources_config {} block still yields a non-nil map when
+	// computed effective_* values remain in state. Omit the message (and omit
+	// zero fields via omitempty without ForceSendFields or NullFields) so updates
+	// clear user overrides instead of sending an empty object or explicit zeros.
+	if cpu == 0 && mem == 0 {
+		return nil
+	}
+	return &container.ReservedResourcesConfig{
+		CpuReservedMillicore: cpu,
+		MemoryReservedMib:    mem,
+	}
 }
 
 func expandTopologyManager(v interface{}) *container.TopologyManager {
@@ -3917,6 +3980,7 @@ func flattenKubeletConfig(c *container.NodeKubeletConfig) []map[string]interface
 			"eviction_soft_grace_period":             flattenEvictionGracePeriod(c.EvictionSoftGracePeriod),
 			"eviction_minimum_reclaim":               flattenEvictionMinimumReclaim(c.EvictionMinimumReclaim),
 			"crash_loop_back_off":                    flattenCrashLoopBackOffConfig(c.CrashLoopBackOff),
+			"reserved_resources_config":              flattenReservedResourcesConfig(c.ReservedResourcesConfig),
 		})
 	}
 	return result
@@ -3958,6 +4022,19 @@ func flattenCrashLoopBackOffConfig(c *container.CrashLoopBackOffConfig) []map[st
 	if c != nil {
 		result = append(result, map[string]interface{}{
 			"max_container_restart_period": c.MaxContainerRestartPeriod,
+		})
+	}
+	return result
+}
+
+func flattenReservedResourcesConfig(c *container.ReservedResourcesConfig) []map[string]interface{} {
+	result := []map[string]interface{}{}
+	if c != nil {
+		result = append(result, map[string]interface{}{
+			"cpu_reserved_millicore":           c.CpuReservedMillicore,
+			"memory_reserved_mib":              c.MemoryReservedMib,
+			"effective_cpu_reserved_millicore": c.EffectiveCpuReservedMillicore,
+			"effective_memory_reserved_mib":    c.EffectiveMemoryReservedMib,
 		})
 	}
 	return result

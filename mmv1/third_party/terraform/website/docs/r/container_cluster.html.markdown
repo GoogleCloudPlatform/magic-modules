@@ -1905,6 +1905,8 @@ those in the Guaranteed QoS class, by influencing NUMA affinity. Structure is [d
 
 * `crash_loop_back_off` - (Optional) Contains configuration options to modify node-level parameters for container restart behavior. Structure is [documented below](#nested_crash_loop_back_off).
 
+* `reserved_resources_config` - (Optional) Controls the CPU and memory reserved for system daemons on the node. Supported on Standard node pools running Linux and GKE version `1.36.6-gke.1146000` or later. See [System resource reservations](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/node-system-config#system-resource-reservations) for details. Because GKE populates this block with the effective reservations by default, omitting the block leaves any previously configured overrides unchanged; to clear configured overrides and revert to GKE defaults, specify an empty `reserved_resources_config {}` block (after applying, the block may be omitted). Structure is [documented below](#nested_reserved_resources_config).
+
 * `shutdown_grace_period_seconds` - (Optional) The grace period (in seconds) to use during a graceful node shutdown. This is the time allocated for all pods (critical and non-critical) to terminate. The value must be between 10 and 10000. This field can only be configured if the node pool uses Spot VMs or Preemptible VMs.
 
 * `shutdown_grace_period_critical_pods_seconds` - (Optional) The grace period (in seconds) to use during a graceful node shutdown for critical pods. This value must be less than or equal to `shutdown_grace_period_seconds`. This field can only be configured if the node pool uses Spot VMs or Preemptible VMs.
@@ -1952,6 +1954,16 @@ those in the Guaranteed QoS class, by influencing NUMA affinity. Structure is [d
 <a name="nested_crash_loop_back_off"></a>The `crash_loop_back_off` block supports:
 
 * `max_container_restart_period` - (Optional) The maximum duration the backoff delay can accrue to for container restarts. If not set, defaults to the internal crashloopbackoff maximum. The value must be a positive duration string no more than `"5m"` and no less than `"1s"`, such as `"30s"`, `"1m30s"`, `"2.5m"`. Valid time units are "ns", "us" (or "µs"), "ms", "s", "m", "h". See [Configurable container restart delay](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#configurable-container-restart-delay) for more details.
+
+<a name="nested_reserved_resources_config"></a>The `reserved_resources_config` block supports:
+
+* `cpu_reserved_millicore` - (Optional) The amount of CPU to reserve for system daemons, in millicores. Must be greater than or equal to the default CPU reservation and less than 50% of the node's total CPU capacity. If unspecified, GKE determines the default based on the node version.
+
+* `memory_reserved_mib` - (Optional) The amount of memory to reserve for system daemons, in mebibytes (MiB). Must be greater than or equal to the default memory reservation and less than 50% of the node's total memory capacity. If unspecified, GKE determines the default based on the node version.
+
+* `effective_cpu_reserved_millicore` - (Output) The effective amount of CPU reserved for system daemons, in millicores. If `cpu_reserved_millicore` is specified, the user-specified value is used; otherwise, the GKE default is applied.
+
+* `effective_memory_reserved_mib` - (Output) The effective amount of memory reserved for system daemons, in mebibytes (MiB). If `memory_reserved_mib` is specified, the user-specified value is used; otherwise, the GKE default is applied.
 
 <a name="nested_linux_node_config"></a>The `linux_node_config` block supports:
 
