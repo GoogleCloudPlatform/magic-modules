@@ -116,17 +116,16 @@ func (tgc *TerraformGoogleConversionNext) shouldGenerateProduct(resourceToGenera
 }
 
 // hasServiceFiles reports whether the product has any service-specific files
-// copied or compiled under pkg/services/<product>/ beyond generated resources.
+// under pkg/services/<product>/ beyond generated resources.
 func (tgc *TerraformGoogleConversionNext) hasServiceFiles() bool {
 	if tgc.Product == nil {
 		return false
 	}
+	// Some copied service helpers (e.g. pkg/services/storage/client.go and
+	// pkg/services/resourcemanagerv3/client.go) reference Product from
+	// product.go even though those services have no include_in_tgc_next
+	// resources or third_party/tgc_next/pkg/services/ files.
 	servicePrefix := path.Join("pkg/services", tgc.Product.ApiName) + "/"
-	for target := range tgcNextCompiledCommonFiles {
-		if strings.HasPrefix(target, servicePrefix) {
-			return true
-		}
-	}
 	for target := range tgcNextCopiedCommonFiles {
 		if strings.HasPrefix(target, servicePrefix) {
 			return true
@@ -224,29 +223,10 @@ func (tgc *TerraformGoogleConversionNext) GenerateProduct(outputFolder string) {
 	tgc.replaceImportPath(targetFolder, "product.go")
 }
 
-var tgcNextCompiledCommonFiles = map[string]string{
-	// common
-	"pkg/transport/config.go":                    "third_party/terraform/transport/config.go.tmpl",
-	"pkg/tpgresource/common_diff_suppress.go":    "third_party/terraform/tpgresource/common_diff_suppress.go",
-	"pkg/provider/provider.go":                   "third_party/terraform/provider/provider.go.tmpl",
-	"pkg/provider/provider_validators.go":        "third_party/terraform/provider/provider_validators.go",
-	"pkg/provider/provider_register_services.go": "templates/tgc_next/provider/provider_register_services.go.tmpl",
-	"pkg/registry/registry.go":                   "third_party/terraform/registry/registry.go",
-
-	// services
-	"pkg/services/compute/compute_instance_helpers.go":      "third_party/terraform/services/compute/compute_instance_helpers.go.tmpl",
-	"pkg/services/compute/compute_instance_http_helpers.go": "third_party/terraform/services/compute/compute_instance_http_helpers.go.tmpl",
-	"pkg/services/compute/metadata.go":                      "third_party/terraform/services/compute/metadata.go.tmpl",
-	"pkg/services/container/client.go":                      "third_party/terraform/services/container/client.go.tmpl",
-
-	// tfplan2cai
-	"pkg/tfplan2cai/converters/resource_converters.go": "templates/tgc_next/tfplan2cai/resource_converters.go.tmpl",
-
-	// cai2hcl
-	"pkg/cai2hcl/converters/resource_converters.go": "templates/tgc_next/cai2hcl/resource_converters.go.tmpl",
-	"pkg/cai2hcl/converters/convert_resource.go":    "templates/tgc_next/cai2hcl/convert_resource.go.tmpl",
-}
-
+// tgcNextCopiedCommonFiles lists files copied verbatim from third_party/terraform/
+// into tgc_next. Hoisted to package scope so hasServiceFiles can retain
+// product.go for services like storage and resourcemanagerv3 whose copied
+// client.go files reference Product despite having no tgc_next resources.
 var tgcNextCopiedCommonFiles = map[string]string{
 	// common
 	"pkg/envvar/envvar_utils.go":              "third_party/terraform/envvar/envvar_utils.go",
@@ -280,11 +260,34 @@ var tgcNextCopiedCommonFiles = map[string]string{
 }
 
 func (tgc TerraformGoogleConversionNext) CompileCommonFiles(outputFolder string, products []*api.Product, overridePath string) {
+	resourceConverters := map[string]string{
+		// common
+		"pkg/transport/config.go":                    "third_party/terraform/transport/config.go.tmpl",
+		"pkg/tpgresource/common_diff_suppress.go":    "third_party/terraform/tpgresource/common_diff_suppress.go",
+		"pkg/provider/provider.go":                   "third_party/terraform/provider/provider.go.tmpl",
+		"pkg/provider/provider_validators.go":        "third_party/terraform/provider/provider_validators.go",
+		"pkg/provider/provider_register_services.go": "templates/tgc_next/provider/provider_register_services.go.tmpl",
+		"pkg/registry/registry.go":                   "third_party/terraform/registry/registry.go",
+
+		// services
+		"pkg/services/compute/compute_instance_helpers.go":      "third_party/terraform/services/compute/compute_instance_helpers.go.tmpl",
+		"pkg/services/compute/compute_instance_http_helpers.go": "third_party/terraform/services/compute/compute_instance_http_helpers.go.tmpl",
+		"pkg/services/compute/metadata.go":                      "third_party/terraform/services/compute/metadata.go.tmpl",
+		"pkg/services/container/client.go":                      "third_party/terraform/services/container/client.go.tmpl",
+
+		// tfplan2cai
+		"pkg/tfplan2cai/converters/resource_converters.go": "templates/tgc_next/tfplan2cai/resource_converters.go.tmpl",
+
+		// cai2hcl
+		"pkg/cai2hcl/converters/resource_converters.go": "templates/tgc_next/cai2hcl/resource_converters.go.tmpl",
+		"pkg/cai2hcl/converters/convert_resource.go":    "templates/tgc_next/cai2hcl/convert_resource.go.tmpl",
+	}
+
 	templateData := NewTemplateData(outputFolder, tgc.TargetVersionName, tgc.templateFS)
 	filteredFiles := make(map[string]string)
 
 	if tgc.Product != nil {
-		for target, source := range tgcNextCompiledCommonFiles {
+		for target, source := range resourceConverters {
 			if strings.Contains(target, "/services/"+tgc.Product.ApiName+"/") {
 				filteredFiles[target] = source
 			}
@@ -293,7 +296,7 @@ func (tgc TerraformGoogleConversionNext) CompileCommonFiles(outputFolder string,
 	} else {
 		// Shared compilation
 		tgc.generateResourcesForVersion(products)
-		for target, source := range tgcNextCompiledCommonFiles {
+		for target, source := range resourceConverters {
 			if !strings.Contains(target, "/services/") {
 				filteredFiles[target] = source
 			}
