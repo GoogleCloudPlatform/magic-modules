@@ -1308,6 +1308,9 @@ func flattenClusterAutoscaling(v interface{}, enableAutopilot bool) []map[string
 	}
 	if dccc, ok := a["defaultComputeClassConfig"].(map[string]interface{}); ok {
 		transformed["default_compute_class_enabled"] = dccc["enabled"]
+		if cc, ok := dccc["computeClass"].(string); ok && cc != "" {
+			transformed["default_compute_class"] = cc
+		}
 	}
 
 	if len(transformed) == 0 {

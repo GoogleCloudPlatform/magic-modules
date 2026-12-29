@@ -2121,3 +2121,101 @@ func TestUnitContainerCluster_recurringMaintenanceWindowDuration(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateDefaultComputeClassConfig(t *testing.T) {
+	t.Parallel()
+
+	caElemType := cty.Object(map[string]cty.Type{
+		"default_compute_class_enabled": cty.Bool,
+		"default_compute_class":         cty.String,
+	})
+	withCA := func(enabled, computeClass cty.Value) cty.Value {
+		return cty.ObjectVal(map[string]cty.Value{
+			"cluster_autoscaling": cty.ListVal([]cty.Value{
+				cty.ObjectVal(map[string]cty.Value{
+					"default_compute_class_enabled": enabled,
+					"default_compute_class":         computeClass,
+				}),
+			}),
+		})
+	}
+
+	cases := map[string]struct {
+		rawPlan cty.Value
+		wantErr bool
+	}{
+		"null raw plan": {
+			rawPlan: cty.NullVal(cty.EmptyObject),
+		},
+		"unknown raw plan": {
+			rawPlan: cty.UnknownVal(cty.EmptyObject),
+		},
+		"missing cluster_autoscaling attribute": {
+			rawPlan: cty.EmptyObjectVal,
+		},
+		"null cluster_autoscaling block list": {
+			rawPlan: cty.ObjectVal(map[string]cty.Value{
+				"cluster_autoscaling": cty.NullVal(cty.List(caElemType)),
+			}),
+		},
+		"empty cluster_autoscaling block list": {
+			rawPlan: cty.ObjectVal(map[string]cty.Value{
+				"cluster_autoscaling": cty.ListValEmpty(caElemType),
+			}),
+		},
+		"unknown cluster_autoscaling block list": {
+			rawPlan: cty.ObjectVal(map[string]cty.Value{
+				"cluster_autoscaling": cty.UnknownVal(cty.List(caElemType)),
+			}),
+		},
+		"null cluster_autoscaling element": {
+			rawPlan: cty.ObjectVal(map[string]cty.Value{
+				"cluster_autoscaling": cty.ListVal([]cty.Value{cty.NullVal(caElemType)}),
+			}),
+		},
+		"unknown cluster_autoscaling element": {
+			rawPlan: cty.ObjectVal(map[string]cty.Value{
+				"cluster_autoscaling": cty.ListVal([]cty.Value{cty.UnknownVal(caElemType)}),
+			}),
+		},
+		"both unset": {
+			rawPlan: withCA(cty.NullVal(cty.Bool), cty.NullVal(cty.String)),
+		},
+		"enabled false with unset compute class": {
+			rawPlan: withCA(cty.False, cty.NullVal(cty.String)),
+		},
+		"enabled false with empty compute class": {
+			rawPlan: withCA(cty.False, cty.StringVal("")),
+		},
+		"enabled true with unset compute class": {
+			rawPlan: withCA(cty.True, cty.NullVal(cty.String)),
+		},
+		"enabled true with compute class": {
+			rawPlan: withCA(cty.True, cty.StringVal("autopilot")),
+		},
+		"enabled false with compute class": {
+			rawPlan: withCA(cty.False, cty.StringVal("autopilot")),
+			wantErr: true,
+		},
+		"enabled omitted with compute class": {
+			rawPlan: withCA(cty.NullVal(cty.Bool), cty.StringVal("autopilot")),
+			wantErr: true,
+		},
+		"enabled unknown with compute class": {
+			rawPlan: withCA(cty.UnknownVal(cty.Bool), cty.StringVal("autopilot")),
+		},
+		"enabled false with unknown compute class": {
+			rawPlan: withCA(cty.False, cty.UnknownVal(cty.String)),
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			err := validateDefaultComputeClassConfig(tc.rawPlan)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("validateDefaultComputeClassConfig() error = %v, wantErr %v", err, tc.wantErr)
+			}
+		})
+	}
+}
