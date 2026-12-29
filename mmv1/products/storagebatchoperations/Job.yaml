@@ -141,6 +141,96 @@ properties:
     description: |
       State of the job.
     output: true
+  - name: counters
+    type: NestedObject
+    description: |
+      Information about the progress of the job.
+    output: true
+    properties:
+      - name: totalObjectCount
+        type: String
+        description: |
+          Number of objects listed.
+        output: true
+      - name: succeededObjectCount
+        type: String
+        description: |
+          Number of objects completed.
+        output: true
+      - name: failedObjectCount
+        type: String
+        description: |
+          The number of objects that failed due to user errors or service errors.
+        output: true
+      - name: totalBytesFound
+        type: String
+        description: |
+          Number of bytes found from source. This field is only populated for jobs with a prefix list object configuration.
+        output: true
+      - name: objectCustomContextsCreated
+        type: String
+        description: |
+          Number of object custom contexts created. This field is only populated for jobs with the UpdateObjectCustomContext transformation.
+        output: true
+      - name: objectCustomContextsDeleted
+        type: String
+        description: |
+          Number of object custom contexts deleted. This field is only populated for jobs with the UpdateObjectCustomContext transformation.
+        output: true
+      - name: objectCustomContextsUpdated
+        type: String
+        description: |
+          Number of object custom contexts updated. This counter tracks custom contexts where the key already existed, but the payload was modified. This field is only populated for jobs with the UpdateObjectCustomContext transformation.
+        output: true
+      - name: totalBytesTransformed
+        type: String
+        description: |
+          The total number of bytes affected by the transformation. For example, this counts bytes deleted for `DeleteObject` operations and bytes rewritten for `RewriteObject` operations.
+        output: true
+  - name: errorSummaries
+    type: Array
+    description: |
+      Summarizes errors encountered with sample error log entries.
+    output: true
+    item_type:
+      type: NestedObject
+      properties:
+        - name: errorCode
+          type: String
+          description: |
+            The canonical error code.
+            See [Code](https://docs.cloud.google.com/storage/docs/storagebatchoperations/reference/rest/v1/ErrorSummary#Code) for possible values.
+          output: true
+        - name: errorCount
+          type: String
+          description: |
+            Number of errors encountered per `error_code`.
+          output: true
+        - name: errorLogEntries
+          type: Array
+          description: |
+            Sample error logs.
+          output: true
+          item_type:
+            type: NestedObject
+            properties:
+              - name: objectUri
+                type: String
+                description: |
+                  Object URL. e.g. `gs://my_bucket/object.txt`.
+                output: true
+              - name: errorDetails
+                type: Array
+                description: |
+                  At most 5 error log entries are recorded for a given error code for a job.
+                output: true
+                item_type:
+                  type: String
+  - name: isMultiBucketJob
+    type: Boolean
+    description: |
+      If true, this job operates on multiple buckets. Multi-bucket jobs are subject to different quota limits than single-bucket jobs.
+    output: true
   - name: bucketList
     type: NestedObject
     description: List of buckets and their objects to be transformed. Currently, only one bucket configuration is supported. If multiple buckets are specified, an error will be returned
