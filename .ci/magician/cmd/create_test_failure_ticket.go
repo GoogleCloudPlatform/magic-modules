@@ -461,10 +461,11 @@ func computeTicketRouting(testFailure *testFailure) ([]string, bool, error) {
 		failureRatelabel,
 	}
 
-	var labels []string
 	if IsCrash(testFailure) {
-		labels = append(labels, "crash")
+		ticketLabels = append(ticketLabels, "crash")
 	}
+
+	var labels []string
 
 	shouldAssign := false
 
