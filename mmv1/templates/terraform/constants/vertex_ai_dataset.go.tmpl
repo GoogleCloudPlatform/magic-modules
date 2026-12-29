@@ -1,4 +1,3 @@
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 func vertexAIDatasetFetchSavedQueries(d *schema.ResourceData, res map[string]interface{}, config *transport_tpg.Config, billingProject, userAgent, baseUrl string, headers http.Header) error {
 	if _, ok := res["savedQueries"]; ok {
 		return nil
@@ -42,4 +41,3 @@ func vertexAIDatasetFetchSavedQueries(d *schema.ResourceData, res map[string]int
 	}
 	return nil
 }
-{{- end }}

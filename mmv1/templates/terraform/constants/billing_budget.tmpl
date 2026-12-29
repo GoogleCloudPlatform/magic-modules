@@ -21,7 +21,6 @@ func checkValAndDefaultStringSuppress(defaultVal string, checkVal string) schema
 		return (old == "" && new == defaultVal) || (new == "" && old == defaultVal)
 	}
 }
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 
 // The API refuses to turn a regular budget into a spend cap budget, so adding
 // a spend_cap block replaces the budget. Removing it is an in-place update.
@@ -43,4 +42,3 @@ func billingBudgetSpendCapAddedCustomizeDiffFunc(diff tpgresource.TerraformResou
 	}
 	return nil
 }
-{{- end }}

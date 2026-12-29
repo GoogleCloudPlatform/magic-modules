@@ -1,4 +1,3 @@
-{{ if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") -}}
 func vertexAiModelMergeVersionAliases(d *schema.ResourceData, config *transport_tpg.Config, timeout time.Duration) error {
 	baseURL, err := tpgresource.ReplaceVars(d, config, transport_tpg.BaseUrl(Product, config)+"{{$.SelfLinkUri}}")
 	if err != nil {
@@ -85,4 +84,3 @@ func vertexAiModelFilterVersionAliases(aliases []interface{}, keepDefault bool) 
 	}
 	return filtered
 }
-{{- end }}

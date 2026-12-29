@@ -94,7 +94,11 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
 {{- end }}
 	}
 
+{{- if $.ResourceMetadata.IsTgcCompiler }}
+	transformed := schema.NewSet(schema.HashResource(bigqueryDatasetReplicasSchema()), []interface{}{})
+{{- else }}
 	transformed := schema.NewSet(resourceBigqueryDatasetReplicasHash, []interface{}{})
+{{- end }}
 	for _, raw := range l {
 		original, ok := raw.(map[string]interface{})
 		if !ok || len(original) < 1 {

@@ -9,7 +9,6 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-{{- if ne $.ProductMetadata.Compiler "terraformgoogleconversion-codegen" }}
 func computeDhcpOptionsConfigAssociationHash(v interface{}) int {
 	if v == nil {
 		return 0
@@ -41,4 +40,3 @@ func computeDhcpOptionsConfigAssociationNetworkDiffSuppress(k, old, new string, 
 	return tpgresource.CompareSelfLinkRelativePathsIgnoreProjectId(k, old, new, d) ||
 		tpgresource.CompareSelfLinkRelativePathsIgnoreProjectId(k, new, old, d)
 }
-{{- end }}

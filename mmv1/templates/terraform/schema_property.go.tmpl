@@ -40,7 +40,7 @@
 {{ if .IsForceNew -}}
   ForceNew: true,
 {{ end -}}
-{{ if not .Output -}}
+{{ if and (not .Output) (not .ResourceMetadata.IsTgcCompiler) -}}
 	{{ if .Validation.Regex -}}
   ValidateFunc: verify.ValidateRegexp(`{{ .Validation.Regex -}}`),
 	{{ else if .Validation.Function -}}
@@ -49,19 +49,21 @@
   ValidateFunc: validation.StringIsJSON,
 	{{ end  -}}
 {{ end -}}
-{{ if and (eq .Type "Enum") (not .Output) -}}
+{{ if and (eq .Type "Enum") (not .Output) (not .ResourceMetadata.IsTgcCompiler) -}}
 	ValidateFunc: verify.ValidateEnum([]string{ {{- .EnumValuesToString "\"" true -}} }),
 {{ end -}}
 {{ if .DiffSuppressFunc -}}
+{{ if or (not .ResourceMetadata.IsTgcCompiler) (hasPrefix .DiffSuppressFunc "tpgresource.") -}}
   DiffSuppressFunc: {{ .DiffSuppressFunc }},
+{{ end -}}
 {{ else if and (eq .Type "ResourceRef") (not .Output) -}}
   DiffSuppressFunc: tpgresource.CompareSelfLinkOrResourceName,
 {{ else if and (eq .Type "Duration") (not .Output) (not .HasOutputAncestor) -}}
   DiffSuppressFunc: tpgresource.DurationDiffSuppress,
 {{ end -}}
-{{ if .StateFunc -}}
+{{ if and .StateFunc (not .ResourceMetadata.IsTgcCompiler) -}}
 	StateFunc: {{ .StateFunc }},
-{{ else if and (eq .Type "JsonValue") (not .Output) -}}
+{{ else if and (eq .Type "JsonValue") (not .Output) (not .ResourceMetadata.IsTgcCompiler) -}}
 	StateFunc: func(v interface{}) string { s, _ := structure.NormalizeJsonString(v); return s },
 {{ end -}}
   Description: `{{ replace .GetDescription "`" "'" -1 -}}
@@ -109,7 +111,7 @@ Default value: {{ .ItemType.DefaultValue -}}
   {{ else if eq .ItemType.Type "String" -}}
       Elem: &schema.Schema{
         Type: schema.Type{{ .ItemTypeClass -}},
-        {{- if .ItemType.DiffSuppressFunc }}
+        {{- if and .ItemType.DiffSuppressFunc (or (not .ResourceMetadata.IsTgcCompiler) (hasPrefix .ItemType.DiffSuppressFunc "tpgresource.")) }}
         DiffSuppressFunc: {{ .ItemType.DiffSuppressFunc }},
         {{- end }}
         {{ template "ItemValidation" . -}}
@@ -117,7 +119,7 @@ Default value: {{ .ItemType.DefaultValue -}}
   {{ else if eq .ItemType.Type "Enum" -}}
       Elem: &schema.Schema{
         Type: schema.TypeString,
-        {{- if not .Output }}
+        {{- if and (not .Output) (not .ResourceMetadata.IsTgcCompiler) }}
         ValidateFunc: verify.ValidateEnum([]string{ {{- .ItemType.EnumValuesToString "\"" false -}} }),
         {{- end }}
       },
@@ -137,7 +139,7 @@ Default value: {{ .ItemType.DefaultValue -}}
         {{- end }}
     {{ else if eq .ItemType.Type "JsonValue" -}}
         Type: schema.TypeString,
-        {{- if not .Output }}
+        {{- if and (not .Output) (not .ResourceMetadata.IsTgcCompiler) }}
           {{- if not (or .ItemValidation.Regex .ItemValidation.Function) }}
         ValidateFunc: validation.StringIsJSON,
           {{- end }}
@@ -150,7 +152,7 @@ Default value: {{ .ItemType.DefaultValue -}}
       },
   {{ end -}}
   {{ if .IsSet -}}
-    {{ if .SetHashFunc -}}
+    {{ if and .SetHashFunc (or (not .ResourceMetadata.IsTgcCompiler) (hasPrefix .SetHashFunc "tpgresource.")) -}}
     Set: {{ .SetHashFunc -}},
     {{ else if or (eq .ItemType.Type "String") (eq .ItemType.Type "Enum") (eq .ItemType.Type "JsonValue") (eq .ItemType.Type "Duration") -}}
     Set: schema.HashString,
@@ -166,7 +168,7 @@ Default value: {{ .ItemType.DefaultValue -}}
 			"{{ .KeyName -}}": {
 				Type:     schema.TypeString,
 				Required: true,
-				{{ if .KeyDiffSuppressFunc -}}
+				{{ if and .KeyDiffSuppressFunc (or (not .ResourceMetadata.IsTgcCompiler) (hasPrefix .KeyDiffSuppressFunc "tpgresource.")) -}}
 					DiffSuppressFunc: {{ .KeyDiffSuppressFunc }},
 				{{ end -}}
 				{{ if .IsForceNew -}}
@@ -178,7 +180,7 @@ Default value: {{ .ItemType.DefaultValue -}}
       {{- end }}
 		},
 	},
-	{{ if .SetHashFunc -}}
+	{{ if and .SetHashFunc (or (not .ResourceMetadata.IsTgcCompiler) (hasPrefix .SetHashFunc "tpgresource.")) -}}
 	Set: {{ .SetHashFunc -}},
 	{{ end -}}
 {{ end -}}
@@ -207,7 +209,7 @@ Default value: {{ .ItemType.DefaultValue -}}
 {{- end -}}
 {{- end -}}
 {{- define "ItemValidation" -}}
-  {{ if not .Output -}}
+  {{ if and (not .Output) (not .ResourceMetadata.IsTgcCompiler) -}}
     {{ if .ItemValidation -}}
       {{ if .ItemValidation.Regex -}}
       ValidateFunc: verify.ValidateRegexp(`{{ .ItemValidation.Regex -}}`),

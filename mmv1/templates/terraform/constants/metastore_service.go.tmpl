@@ -11,7 +11,6 @@
 	limitations under the License.
 */ -}}
 
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 import (
 	neturl "net/url"
 
@@ -112,4 +111,3 @@ func deleteDataprocMetastoreServicePscEndpoints(d *schema.ResourceData, config *
 
 	return nil
 }
-{{- end }}

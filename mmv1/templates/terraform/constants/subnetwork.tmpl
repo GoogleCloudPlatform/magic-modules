@@ -77,7 +77,7 @@ func resourceComputeSubnetworkSecondaryIpRangeCustomDiff(_ context.Context, diff
 }
 
 func resourceComputeSubnetworkSecondaryIpRangeCustomDiffFunc(diff tpgresource.TerraformResourceDiff) error {
-{{ if and (ne $.TargetVersionName `ga`) (and (ne $.ProductMetadata.Compiler `terraformgoogleconversion-codegen`) (ne $.ProductMetadata.Compiler `terraformgoogleconversionnext-codegen`)) -}}
+{{ if ne $.TargetVersionName `ga` -}}
 	log.Printf("[DEBUG] CustomDiff: starting")
 	if len(diff.GetChangedKeysPrefix("secondary_ip_range")) == 0 {
 		log.Printf("[DEBUG] CustomDiff: no changed keys prefix for secondary_ip_range")
@@ -231,7 +231,6 @@ func resourceComputeSubnetworkIpv6ConditionalForceNew(_ context.Context, diff *s
 }
 
 func resourceComputeSubnetworkIpv6ConditionalForceNewFunc(diff tpgresource.TerraformResourceDiff) error {
-{{ if and (ne $.ProductMetadata.Compiler `terraformgoogleconversion-codegen`) (ne $.ProductMetadata.Compiler `terraformgoogleconversionnext-codegen`) -}}
 	oldStackType, newStackType := diff.GetChange("stack_type")
 	if oldStackType == "IPV4_ONLY" && newStackType == "IPV4_IPV6" {
 		// These fields can be set in-place as part of the dual-stack upgrade.
@@ -264,12 +263,8 @@ func resourceComputeSubnetworkIpv6ConditionalForceNewFunc(diff tpgresource.Terra
 	}
 
 	return nil
-{{ else -}}
-	return nil
-{{ end -}}
 }
 
-{{ if and (ne $.ProductMetadata.Compiler `terraformgoogleconversion-codegen`) (ne $.ProductMetadata.Compiler `terraformgoogleconversionnext-codegen`) -}}
 // Reports whether the given top-level string field is set to a non-empty value, or to a value that is
 // not yet known, in the raw configuration.
 func subnetworkFieldIsSetInConfig(diff tpgresource.TerraformResourceDiff, field string) bool {
@@ -299,7 +294,6 @@ func subnetworkIpv6FieldValuesEquivalent(field, old, new string) bool {
 		return old == new
 	}
 }
-{{ end -}}
 
 func ipEqual(old, new string) bool {
 	if old == "" || new == "" {

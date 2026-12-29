@@ -135,7 +135,6 @@ func icebergTablePartitionFieldsWithIds(fields, existingSpecs []interface{}, las
 	return result, lastPartitionId
 }
 
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // addIcebergTableAccessDelegationHeader sets the X-Iceberg-Access-Delegation
 // header that the Iceberg REST catalog requires for every table operation when
 // the parent catalog uses credential_mode = CREDENTIAL_MODE_VENDED_CREDENTIALS.
@@ -215,4 +214,3 @@ func assignIcebergTablePartitionFieldIds(d *schema.ResourceData, config *transpo
 	})
 	return nil
 }
-{{- end }}

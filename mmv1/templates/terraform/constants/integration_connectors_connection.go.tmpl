@@ -1,4 +1,3 @@
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // waitforConnectionReady waits for an connecion to leave the
 // "CREATING" state, to indicate that it's ready.
 func waitforConnectionReady(d *schema.ResourceData, config *transport_tpg.Config, timeout time.Duration) error {
@@ -17,4 +16,3 @@ func waitforConnectionReady(d *schema.ResourceData, config *transport_tpg.Config
 	return nil
 	})
 }
-{{- end }}

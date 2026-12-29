@@ -10,7 +10,6 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-{{- if not $.ProductMetadata.IsTgcCompiler }}
 // IsIntegrationConnectorsEventSubscriptionTransientError retries only when
 // creating an Integration Connectors EventSubscription fails with a transient
 // internal LRO error (code 13), which frequently occurs immediately after the
@@ -22,4 +21,3 @@ func IsIntegrationConnectorsEventSubscriptionTransientError(err error) (bool, st
 	}
 	return false, ""
 }
-{{- end }}

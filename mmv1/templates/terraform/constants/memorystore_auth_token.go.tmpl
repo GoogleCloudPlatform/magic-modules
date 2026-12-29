@@ -1,4 +1,3 @@
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // latestMemorystoreAuthToken selects the AuthToken resource name with the highest sequential
 // "version-N" ID from a ListAuthTokens response slice, because :addAuthToken returns
 // the parent TokenAuthUser rather than the newly created token.
@@ -35,4 +34,3 @@ func latestMemorystoreAuthToken(rawTokens interface{}) (string, error) {
 	}
 	return latestName, nil
 }
-{{- end }}

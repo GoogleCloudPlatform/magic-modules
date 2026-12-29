@@ -50,10 +50,6 @@ import (
   "google.golang.org/api/googleapi"
 )
 
-{{if $.CustomCode.Constants -}} 
-    {{- customTemplate $ $.CustomCode.Constants true -}}
-{{- end}}
-
 var (
     _ = bytes.Clone
     _ = context.WithCancel

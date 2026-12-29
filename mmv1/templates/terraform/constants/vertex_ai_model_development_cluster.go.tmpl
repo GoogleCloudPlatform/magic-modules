@@ -87,7 +87,6 @@ func vertexAiModelDevelopmentClusterGkeVersionDiffSuppress(k, old, new string, d
 	return vertexAiModelDevelopmentClusterGkeVersionMatches(old, new)
 }
 
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 type vertexAiModelDevelopmentClusterGetter interface {
 	GetOk(string) (interface{}, bool)
 	GetRawConfig() cty.Value
@@ -183,4 +182,3 @@ func resourceVertexAIModelDevelopmentClusterCustomDiff(_ context.Context, diff *
 	}
 	return validateVertexAIModelDevelopmentClusterNodePoolVersions(diff)
 }
-{{- end }}

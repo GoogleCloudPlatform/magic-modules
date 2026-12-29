@@ -1,4 +1,3 @@
-{{- if not $.ProductMetadata.IsTgcCompiler }}
 // Retry when DELETE is called while the NetworkMonitoringProvider is still ACTIVATING
 // (400 FAILED_PRECONDITION: Cannot delete the resource in state ACTIVATING).
 func IsNetworkMonitoringProviderActivatingError(err error) (bool, string) {
@@ -9,4 +8,3 @@ func IsNetworkMonitoringProviderActivatingError(err error) (bool, string) {
 	}
 	return false, ""
 }
-{{- end }}

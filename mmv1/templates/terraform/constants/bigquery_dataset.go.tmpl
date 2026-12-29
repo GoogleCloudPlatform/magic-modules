@@ -30,7 +30,6 @@ func validateDefaultTableExpirationMs(v interface{}, k string) (ws []string, err
     return
 }
 
-{{- if ne $.ProductMetadata.Compiler "terraformgoogleconversion-codegen" }}
 // resourceBigqueryDatasetReplicasHash normalizes the 'location' field to lowercase
 // before hashing so case-insensitive BigQuery locations (e.g. "us" vs "US") hash identically.
 func resourceBigqueryDatasetReplicasHash(v interface{}) int {
@@ -47,9 +46,7 @@ func resourceBigqueryDatasetReplicasHash(v interface{}) int {
 	}
 	return schema.HashResource(bigqueryDatasetReplicasSchema())(normalized)
 }
-{{- end }}
 
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 type bigQueryDatasetReplicaIdentity struct {
 	id       string
 	location string
@@ -780,9 +777,7 @@ func cleanupBigQueryDatasetReplicationBeforeDelete(d *schema.ResourceData, confi
 
 	return nil
 }
-{{- end }}
 
-{{- if ne $.ProductMetadata.Compiler "terraformgoogleconversion-codegen" }}
 // bigqueryDatasetAccessHash is a custom hash function for the access block.
 // It normalizes
 // 1) the 'role' field before hashing, treating legacy roles
@@ -817,4 +812,3 @@ func resourceBigqueryDatasetAccessHash(v interface{}) int {
 	// Use the default HashResource function on the (potentially modified) copy.
 	return schema.HashResource(bigqueryDatasetAccessSchema())(copy)
 }
-{{- end }}

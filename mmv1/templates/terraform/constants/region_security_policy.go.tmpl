@@ -1,4 +1,3 @@
-{{- if ne $.ProductMetadata.Compiler "terraformgoogleconversion-codegen" }}
 func resourceComputeRegionSecurityPolicySpecRulesDiffSuppress(k, o, n string, d *schema.ResourceData) bool {
     oldCount, newCount := d.GetChange("rules.#")
     var count int
@@ -28,4 +27,3 @@ func resourceComputeRegionSecurityPolicySpecRulesDiffSuppress(k, o, n string, d 
     return oldSet.Equal(newSet)
 }
 
-{{- end }}

@@ -1,4 +1,3 @@
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // waitForAttachmentToBeProvisioned waits for an attachment to leave the
 // "UNPROVISIONED" state, to indicate that it's either ready or awaiting partner
 // activity.
@@ -71,4 +70,3 @@ func computeInterconnectAttachmentInterconnectForceNew(_ context.Context, d *sch
 	}
 	return d.ForceNew("interconnect")
 }
-{{- end }}

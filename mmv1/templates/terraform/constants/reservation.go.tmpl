@@ -82,7 +82,6 @@ func computeReservationResourcePoliciesDiffSuppress(k, old, new string, d *schem
 	return ok1 && ok2 && oldTail != "" && oldTail == newTail && tpgresource.CompareProjectNames("", oldProj, newProj, nil)
 }
 
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 func computeReservationEnableEmergentMaintenanceForceNew(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
 	if d.Id() == "" || !d.HasChange("enable_emergent_maintenance") {
 		return nil
@@ -112,4 +111,3 @@ func computeReservationSchedulingTypeCustomizeDiff(_ context.Context, d *schema.
 	}
 	return nil
 }
-{{- end }}

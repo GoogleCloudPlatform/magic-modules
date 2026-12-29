@@ -11,7 +11,6 @@
 	limitations under the License.
 */ -}}
 
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // spannerBackupReferencesInstancePartition reports whether a backup stores data in
 // the instance partition with the given ID. The backup must belong to the
 // partition's instance, because only the ID is compared.
@@ -83,4 +82,3 @@ func deleteBackupsReferencingSpannerInstancePartition(d *schema.ResourceData, co
 
 	return deleteSpannerBackups(d, config, map[string]interface{}{"backups": backups}, userAgent, billingProject)
 }
-{{- end }}

@@ -1,7 +1,6 @@
 func DataConnectorJsonStructFieldsDiffSuppress(k, old, new string, d *schema.ResourceData) bool {
 	return (old == "" && new == "{}") || (old == "{}" && new == "")
 }
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 
 func shouldSkipDataConnectorReadyPoll(dataSource, syncMode string) bool {
 	return strings.EqualFold(dataSource, "bigquery") && strings.EqualFold(syncMode, "STREAMING")
@@ -32,7 +31,6 @@ func waitForDataConnectorReady(d *schema.ResourceData, config *transport_tpg.Con
 		return nil
 	})
 }
-{{- end }}
 
 // Placeholder parent entities for publicly supported hierarchical Discovery Engine connectors.
 // Because the decoder strips empty placeholder entities from state, DiffSuppressFunc suppresses
@@ -287,7 +285,6 @@ func dataConnectorEntityConfigsEqual(oldEntity, newEntity dataConnectorEntityCon
 	}
 	return reflect.DeepEqual(oldEntity.keyPropertyMappings, newEntity.keyPropertyMappings)
 }
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 
 // isDataConnectorImportRead reports whether Read is running immediately after
 // ImportState rather than during Create, Update, or Refresh of an already-managed
@@ -325,4 +322,3 @@ func isDataConnectorImportRead(d *schema.ResourceData) bool {
 	// neither RawConfig nor RawState; treat them as an import read.
 	return true
 }
-{{- end }}

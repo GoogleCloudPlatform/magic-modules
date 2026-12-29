@@ -14,7 +14,6 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // preserveDlpDeidentifyTemplateEmptyValues restores explicitly configured
 // zero values inside DLP Value blocks (a proto3 oneof). The generated
 // expanders drop Go zero values (false, 0, "", and midnight time_value), and
@@ -103,4 +102,3 @@ func dlpSnakeToCamel(s string) string {
 	}
 	return strings.Join(parts, "")
 }
-{{- end }}

@@ -1,4 +1,3 @@
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // cesDeploymentChannelTypeForceNewIfGoogleTelephonyConfig forces replacement
 // when channel_profile.channel_type changes on a deployment with
 // google_telephony_config, which the CES API rejects on in-place update.
@@ -14,4 +13,3 @@ func cesDeploymentChannelTypeForceNewIfGoogleTelephonyConfig(_ context.Context, 
 	}
 	return nil
 }
-{{- end }}

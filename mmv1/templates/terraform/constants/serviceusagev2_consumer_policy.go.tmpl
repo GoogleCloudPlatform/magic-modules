@@ -154,7 +154,6 @@ func isTimeoutError(err error) bool {
 	return errors.As(err, &timeoutErr)
 }
 
-{{- if not $.ProductMetadata.IsTgcCompiler }}
 func transformServiceUsageV2ConsumerPolicyReadError(err error) error {
 	var gErr *googleapi.Error
 	if errors.As(err, &gErr) {
@@ -169,4 +168,3 @@ func transformServiceUsageV2ConsumerPolicyReadError(err error) error {
 	}
 	return err
 }
-{{- end }}

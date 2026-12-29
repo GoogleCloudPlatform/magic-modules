@@ -10,7 +10,6 @@
 	See the License for the specific language governing permissions and
 	limitations under the License.
 */ -}}
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // The global location is served by aiplatform.<domain>, not global-aiplatform.<domain>.
 func vertexAIPublisherModelConfigGlobalURL(url string) string {
 	return strings.Replace(url, "://global-aiplatform.", "://aiplatform.", 1)
@@ -31,4 +30,3 @@ func vertexAIPublisherModelConfigOutputUriDiffSuppress(_, old, new string, _ *sc
 	}
 	return old == new
 }
-{{- end }}

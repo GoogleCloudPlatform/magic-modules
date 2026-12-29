@@ -1,4 +1,3 @@
-{{- if not (contains $.ProductMetadata.Compiler "terraformgoogleconversion") }}
 // apihubApiOperationCustomizeDiff forces replacement when switching an existing
 // operation between HTTP and MCP tool types, since the API does not allow
 // changing operation type in place.
@@ -29,4 +28,3 @@ func apihubApiOperationCustomizeDiff(_ context.Context, diff *schema.ResourceDif
 	}
 	return nil
 }
-{{- end }}

@@ -79,7 +79,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
   }
   l := v.([]interface{})
     {{- if $.IsSet }}
-      {{- if $.SetHashFunc }}
+      {{- if and $.SetHashFunc (hasPrefix $.SetHashFunc "tpgresource.") }}
   transformed := schema.NewSet({{ $.SetHashFunc }}, []interface{}{})
       {{- else }}
   transformed := schema.NewSet(schema.HashResource({{ $.NamespaceProperty }}Schema()), []interface{}{})
@@ -177,7 +177,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
     transformed = append(transformed, string(b))
   }
   {{- if $.IsSet }}
-    {{- if $.SetHashFunc }}
+    {{- if and $.SetHashFunc (hasPrefix $.SetHashFunc "tpgresource.") }}
   return schema.NewSet({{- $.SetHashFunc }}, transformed)
     {{- else }}
   return schema.NewSet(schema.HashString, transformed)
@@ -189,7 +189,7 @@ func flatten{{$.GetPrefix}}{{$.TitlelizeProperty}}(v interface{}, d *schema.Reso
   if v == nil {
     return v
   }
-    {{- if $.SetHashFunc }}
+    {{- if and $.SetHashFunc (hasPrefix $.SetHashFunc "tpgresource.") }}
   return schema.NewSet({{- $.SetHashFunc }}, v.([]interface{}))
     {{- else if or ($.ItemType.IsA "String") ($.ItemType.IsA "Enum") ($.ItemType.IsA "Duration") }}
   return schema.NewSet(schema.HashString, v.([]interface{}))
