@@ -72,13 +72,8 @@ func getChangedFieldsFromSchemaDiff(schemaDiff diff.SchemaDiff) map[string]Resou
 			// Ignore condition fields on iam resources because we always generate them whether or not
 			// they're supported.
 			// Longer-term fix tracked at https://github.com/hashicorp/terraform-provider-google/issues/18412
-			if strings.HasPrefix(field, "condition.") {
-				switch {
-				case strings.HasSuffix(resource, "_iam_member"),
-					strings.HasSuffix(resource, "_iam_policy"),
-					strings.HasSuffix(resource, "_iam_binding"):
-					continue
-				}
+			if isIAMResource(resource) && strings.HasPrefix(field, "condition.") {
+				continue
 			}
 			if fieldDiff.New == nil {
 				// Skip deleted fields.
